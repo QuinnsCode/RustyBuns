@@ -14,7 +14,7 @@ export type BoardWords = { title: string; lines: BoardLine[]; foot: string };
 /** What the board says for a lesson as it stands (null: none on). `done` is the line under a finished lesson; on a touch
  *  screen the foot says how to get about by touch, not the keys. */
 export function boardWords(s: LessonView | null, done: string, touch = false): BoardWords {
-  if (!s) return { title: "Gear room: build what you like", lines: BUILDS.map((b) => ({ text: b.words })), foot: touch ? "Stick to walk, drag to look, tap to use what's ahead. Pause has the lesson" : "Esc pauses: the lesson and the keys are there" };
+  if (!s) return { title: "Gear room: build what you like", lines: BUILDS.map((text) => ({ text })), foot: touch ? "Stick to walk, drag to look, tap to use what's ahead. Pause has the lesson" : "Esc pauses: the lesson and the keys are there" };
   const lines = s.steps.map((st, i): BoardLine => {
     const w = stepWords(st.job);
     return st.done ? { text: w.what, mark: "done" } : i === s.next ? { text: w.what, how: w.how || undefined, mark: "next" } : { text: w.what };

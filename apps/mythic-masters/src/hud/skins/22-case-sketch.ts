@@ -52,5 +52,5 @@ ${S} .bind small { display: block; font-size: 15px; color: #5a554b; }
   render: (v) => `<svg class="defs" aria-hidden="true"><filter id="mm-pencil-cs"><feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="7"/><feDisplacementMap in="SourceGraphic" scale="3"/></filter></svg>`
     + v.sides.map((f, i) => side(f, i, v)).join("")
     + `<div class="clock" title="Seconds left"><small>TIME</small>${v.clock}</div>`
-    + (v.bind ? `<div class="bind">${icon("link")} may be recruited: <b>${Math.round(v.bind.chance * 100)}%</b> · ink ${v.bind.ink} · [${esc(v.bind.key)}]${v.bind.note ? `<small>${esc(v.bind.note)}</small>` : ""}</div>` : ""),
+    + (v.bind ? `<div class="bind">${icon("link")} may be recruited: <b>${v.bind.word}</b> · ink ${v.bind.ink} · [${esc(v.bind.key)}]${v.bind.note ? `<small>${esc(v.bind.note)}</small>` : ""}</div>` : ""),
 };

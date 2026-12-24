@@ -8,6 +8,7 @@ import { LINK_HEADER, LLMS_TXT, ROBOTS_TXT } from "./src/discover.ts";
 import { buildGitpath } from "./src/gitpath/build.ts";
 import { buildLucide } from "./src/lucide-subset.ts";
 import { isLocale, localize, pickLocale } from "../../packages/cms/src/locale.ts";
+import { buildPlayKit } from "./src/play-kit.ts";
 import { UNKERNEL_DIR, UNKERNEL_VERSION } from "./scripts/unkernel-files.ts";
 
 await mkdir("dist/client", { recursive: true });
@@ -59,6 +60,9 @@ if (!qr.success) { for (const l of qr.logs) console.error(l); process.exit(1); }
 // Self-heal: the "copy a fix prompt for your agent" text (src/fix-prompt.ts) behind a failure's toast.
 const fp = await Bun.build({ entrypoints: ["src/fix-prompt.ts"], outdir: "dist/client", target: "browser", format: "esm", minify: true, naming: "fix-prompt.js" });
 if (!fp.success) { for (const l of fp.logs) console.error(l); process.exit(1); }
+// The parts of @rustybuns/util a game imports when it plays from its repo (src/play.ts), as modules under /play-kit/. eqosys's is the stand-in
+// that asks the page around the game.
+await buildPlayKit("dist/client/play-kit");
 // The UI kit (packages/ui) as a plain script that sets `ui` (ui.toast, ...) for the page's classic script (src/ui-global.ts).
 const ui = await Bun.build({ entrypoints: ["src/ui-global.ts"], outdir: "dist/client", target: "browser", format: "iife", minify: true, naming: "ui.js" });
 if (!ui.success) { for (const l of ui.logs) console.error(l); process.exit(1); }

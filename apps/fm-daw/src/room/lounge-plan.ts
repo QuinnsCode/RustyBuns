@@ -20,6 +20,11 @@ export const RACKING = { x0: -6, x1: -4.95, bays: [[0.1, 2.6], [2.6, 5.1]] as [n
 /** The lounge rug and the zone round it. */
 export const RUG = { at: [3.95, 2.6] as [number, number], w: 3.3, d: 3.0 };
 
+/** The two desks you can sit at (desks.ts draws them), each its middle and its size (w, d before the turn): the computer
+ *  against the right wall, and the CAD bench with its back to the racking. */
+export const COMPUTER_AT: [number, number] = [5.6, -0.55], COMPUTER_SIZE: [number, number] = [1.5, 0.7];
+export const BENCH_AT: [number, number] = [-3.55, 3.1], BENCH_SIZE: [number, number] = [1.9, 0.75];
+
 /** A model from LOUNGE_MODELS standing somewhere: `yaw` turns its front (+z) about y; `on` stands it on another's top. */
 export interface Piece { model: LoungeModel; at: [number, number]; yaw: number; on?: number; y?: number; foot?: [number, number] }
 
@@ -34,7 +39,7 @@ export const PIECES: Piece[] = [
   { model: "potted_plant_04", at: [4.0, 2.35], yaw: 0, on: 1 },
   { model: "wooden_bookshelf_worn", at: [3.35, -2.68], yaw: 0, foot: [1.4, 0.6] },
   { model: "worn_metal_rack", at: [4.85, -2.68], yaw: 0, foot: [0.95, 0.6] },
-  { model: "vintage_suitcase", at: [5.62, -1.55], yaw: -Math.PI / 2, foot: [0.3, 1.6] },
+  { model: "vintage_suitcase", at: [5.15, 5.65], yaw: Math.PI, foot: [1.6, 0.3] },
   { model: "wooden_crate_02", at: [-4.4, 5.35], yaw: 0, foot: [0.55, 1.2] },
   { model: "boombox", at: [-4.4, 5.35], yaw: 0.3, on: 10 },
   { model: "metal_stool_02", at: [-4.3, -1.0], yaw: 0, foot: [0.45, 0.45] },
@@ -42,7 +47,7 @@ export const PIECES: Piece[] = [
   { model: "plastic_crate_01", at: [5.0, -2.1], yaw: 0.2, foot: [0.32, 0.42] },
   { model: "plastic_crate_01", at: [5.0, -2.1], yaw: -0.15, on: 14 },
   { model: "cardboard_box_01", at: [4.2, 5.5], yaw: 0.4, foot: [0.45, 0.55] },
-  { model: "potted_plant_02", at: [1.95, 5.45], yaw: 2.1, foot: [0.6, 0.6] },
+  { model: "potted_plant_02", at: [2.85, 5.6], yaw: 2.1, foot: [0.6, 0.6] },
   { model: "potted_plant_02", at: [-3.5, 5.5], yaw: -0.9, foot: [0.6, 0.6] },
   { model: "potted_plant_04", at: [3.0, -2.68], yaw: 0.4, on: 7 },
 ];
@@ -117,4 +122,6 @@ export const BAY_SOLIDS: Rect[] = [
   ...PIECES.flatMap((p) => (p.foot && p.on === undefined ? [turned(p.at[0], p.at[1], p.foot, p.yaw)] : [])),
   ...CASES.flatMap((c) => (c.y ? [] : [turned(c.at[0], c.at[1], [c.size[0], c.size[2]], c.yaw)])),
   ...PEDAL_ROOM_SOLIDS,
+  turned(...COMPUTER_AT, COMPUTER_SIZE, -Math.PI / 2),
+  turned(...BENCH_AT, BENCH_SIZE, Math.PI / 2),
 ];

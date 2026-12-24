@@ -5,6 +5,6 @@
     "types": ["bun"], "lib": ["ESNext", "DOM", "DOM.Iterable"]
   },
   "include": ["src", "test", "rustybuns.config.ts"],
-  "//": "full-circle.test.ts runs codeSplitter, so it is checked with codeSplitter's settings, in apps/codesplitter/tsconfig.json.",
-  "exclude": ["test/full-circle.test.ts"]
+  "//": "full-circle.test.ts and play-link.test.ts (on play-rig.ts) run codeSplitter, so they are checked with codeSplitter's settings, in apps/codesplitter/tsconfig.json.",
+  "exclude": ["test/full-circle.test.ts", "test/play-link.test.ts", "test/play-rig.ts"]
 }

@@ -9,6 +9,7 @@
 // the page with the land (`solid`, row by row from the north-west, "1" for a wall); buildings and tall boxes mark their own.
 
 import { DAY, PLOT } from "./land.ts";
+import { heights, newGo, score, shut, step } from "./play.ts";
 
 export const KIT = `
 import * as THREE from "https://esm.sh/three@0.170.0";
@@ -19,6 +20,8 @@ export const SIZE = ${PLOT};
 // Hills come down to level at the property line, so one plot's ground meets the next with no step.
 const level = (x, z) => Math.max(0, Math.min(1, (SIZE / 2 - Math.max(Math.abs(x), Math.abs(z))) / 24));
 const frames = [];
+// Run once, before the first frame: what has to see the world as its code left it.
+const later = [];
 let made = null, height = () => 0, wet = () => false, seed = 7, sun, fill, falling = null;
 const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 const between = (a, b) => a + rnd() * (b - a);
@@ -56,7 +59,9 @@ export function world({ orbit = 0, distance = 280, angle = 38 } = {}) {
     const v = cam(dt), a = v.yaw, up = v.up;
     camera.position.set(v.x + Math.sin(a) * Math.cos(up) * distance, v.y + Math.sin(up) * distance, v.z + Math.cos(a) * Math.cos(up) * distance);
     camera.lookAt(v.x, v.y, v.z);
+    for (const f of later.splice(0)) f();
     for (const f of frames) f(t, dt);
+    playing(t, dt);
     renderer.render(scene, camera);
     requestAnimationFrame(loop);
   };
@@ -253,18 +258,43 @@ export function move(o, { path, time = 20, face = true, spin = 0, axis = "y", sw
   scene.add(g);
   g.updateMatrixWorld(true);
   g.attach(o);
-  if (movers.length >= 64) return g;
   const m = {
     at: [at.x, at.y, at.z].map((v) => Math.round(v * 100) / 100),
     ...(pts.length >= 2 ? { path: pts.flatMap((q) => q.slice(0, 3)), s: within(time, 1, 600, 20), face: face !== false } : { face: false }),
     spin: within(spin, -6, 6, 0), axis: AXES[axis] ? axis : "y", swing: within(swing, 0, Math.PI, 0), slam: slam === true,
     bob: within(bob, 0, 40, 0), pulse: within(pulse, 0, 0.9, 0), rate: within(rate, 0, 20, 1), phase: within(phase, 0, 600, 0),
   };
-  g.userData.mover = movers.length;
-  movers.push(m);
+  // Past the 64th it moves here only, and stands still in the galaxy.
+  if (movers.length < 64) { g.userData.mover = movers.length; movers.push(m); }
   pose(m, 0, g);
   every((t) => pose(m, t, g));
   return g;
+}
+// A placed part's wheel, turning round its own z: with move() where that is a line the galaxy can turn it round (the part
+// faces north, south, east or west) and the part isn't itself carried by a mover; here only where not. Settled once the
+// world's code has run, so a part it moved or scaled keeps its wheel.
+const carried = (o) => { for (let p = o.parent; p; p = p.parent) if (p.userData.mover !== undefined) return true; return false; };
+function turning(wheel, spin) {
+  later.push(() => {
+    wheel.updateWorldMatrix(true, false);
+    const z = new THREE.Vector3(0, 0, 1).applyQuaternion(wheel.getWorldQuaternion(new THREE.Quaternion()));
+    const axis = Math.abs(z.x) > 0.9999 ? "x" : Math.abs(z.z) > 0.9999 ? "z" : null;
+    if (!axis || carried(wheel)) return every((t) => (wheel.rotation.z = t * spin));
+    move(wheel, { spin: spin * Math.sign(z[axis]), axis });
+  });
+}
+// A loop of ground points at one speed, as the path and time move() takes: 64 spots the same way apart.
+function along(points, speed) {
+  const pts = (Array.isArray(points) ? points : []).filter((q) => Array.isArray(q) && Number.isFinite(q[0]) && Number.isFinite(q[1])).slice(0, 32);
+  const legs = pts.map((p, i) => { const q = pts[(i + 1) % pts.length]; return [p, q, Math.hypot(q[0] - p[0], q[1] - p[1])]; }), loop = legs.reduce((a, l) => a + l[2], 0);
+  if (!loop || !(speed > 0)) return null;
+  const path = Array.from({ length: 64 }, (_, n) => {
+    let d = (n / 64) * loop, leg = legs[0];
+    for (const l of legs) { leg = l; if (d <= l[2]) break; d -= l[2]; }
+    const [p, q, l] = leg, k = l ? Math.min(1, d / l) : 0, x = p[0] + (q[0] - p[0]) * k, z = p[1] + (q[1] - p[1]) * k;
+    return [x, height(x, z), z];
+  });
+  return { path, time: loop / speed };
 }
 let stop = null;
 /** A stop at x, z: in Agent Galaxy a walker who stands there still gets on what move(o, { path }) answered as it comes
@@ -505,10 +535,13 @@ const pair = (n, a, aColor, b, bColor, o) => {
   return scatter(n, b, mat(bColor), o);
 };
 
+let sea;
 /** A sheet of water at height y: the whole plot, or width x depth centred on x, z. waves: true (or 0 to 3, how high)
  *  rolls them in to the shore; current: [x, z], units a second, drifts streaks (and ducks) along. */
 export function water({ y = 0.1, x = 0, z = 0, width = SIZE, depth = SIZE, color = "#1b6f9f", waves, current } = {}) {
   const inside = (px, pz) => Math.abs(px - x) < width / 2 && Math.abs(pz - z) < depth / 2;
+  // At the plot's edge the galaxy stands this up as a wall of water.
+  sea = { y, c: "#" + new THREE.Color(color).getHexString(), x, z, w: width, d: depth };
   wet = (px, pz, py) => py <= y && inside(px, pz);
   const amp = waves === true ? 1 : within(waves, 0, 3, 0);
   const cur = Array.isArray(current) && Number.isFinite(current[0]) && Number.isFinite(current[1]) ? [current[0], current[1]] : [0, 0];
@@ -840,15 +873,14 @@ export function flyers(n = 6) {
 
 /** cb(player, at) as a visitor walks the plot: player is { x, z } from 0 to 1, at is that spot in world units.
  *  cb(null, null) when nobody is there. React to them (light a lamp, open a door); don't draw them. */
-export function onPlayer(cb) {
-  addEventListener("message", (e) => {
-    if (e.source !== parent || e.data?.agentworld !== true) return;
-    const p = e.data.player;
-    if (p === null) return cb(null, null);
-    if (typeof p?.x !== "number" || typeof p?.z !== "number") return;
-    const x = (p.x - 0.5) * SIZE, z = (p.z - 0.5) * SIZE;
-    cb({ x: p.x, z: p.z }, { x, y: height(x, z), z });
-  });
+export const onPlayer = (cb) => void watchers.push(cb);
+const watchers = [];
+// Where the visitor is, 0 to 1 across, or null: said by the page, or by the kit's own walker in a game (below).
+function visit(p) {
+  if (p === null) { viewer = null; for (const cb of watchers) cb(null, null); return; }
+  const x = (p.x - 0.5) * SIZE, z = (p.z - 0.5) * SIZE;
+  viewer = { x, z };
+  for (const cb of watchers) cb({ x: p.x, z: p.z }, { x, y: height(x, z), z });
 }
 
 // ---------- models the room keeps ----------
@@ -1081,10 +1113,13 @@ export function sign(text, { x = 0, z = 0, size = 0.45, turn = 0, board = "#8a5a
 
 // Where the visitor is on this plot, in world units, or null: for creatures and near().
 let viewer = null;
+let guest = false;
 addEventListener("message", (e) => {
   if (e.source !== parent || e.data?.agentworld !== true || !("player" in e.data)) return;
   const p = e.data.player;
-  viewer = typeof p?.x === "number" && typeof p?.z === "number" ? { x: (p.x - 0.5) * SIZE, z: (p.z - 0.5) * SIZE } : null;
+  if (p !== null && (typeof p?.x !== "number" || typeof p?.z !== "number")) return;
+  guest = p !== null;
+  visit(p);
 });
 
 /** Something alive on the ground: { sprite: rows, palette } or { voxels: layers, palette }, in area [x0, z0, x1, z1].
@@ -1205,7 +1240,7 @@ export function windmill({ x = 0, z = 0, turn = 0, h = 14, color = "#efe6d4", sa
   bit(hub, GEO.ball(), "#4b2e18", [0, 0, 0.2], [0.6, 0.6, 0.6]);
   g.add(hub);
   const spin = within(speed, -2, 2, 0.12) * Math.PI * 2;
-  every((t, dt) => (hub.rotation.z -= spin * dt));
+  turning(hub, -spin);
   return stand(g, x, z, turn, 7, 7);
 }
 /** A striped lighthouse whose lamp sweeps a beam round, brightest under a dark sky. */
@@ -1316,21 +1351,13 @@ export function car({ x = 0, z = 0, turn = 0, color = "#d9443a", route, speed = 
   cubes(g, "#cfe6f2", [[-0.3, 1.55, 0, 2.4, 0.9, 1.8]], paintOf("#cfe6f2"));
   cubes(g, "#1e1e24", [[1.4, 0, 1, 0.9, 0.9, 0.3], [1.4, 0, -1, 0.9, 0.9, 0.3], [-1.4, 0, 1, 0.9, 0.9, 0.3], [-1.4, 0, -1, 0.9, 0.9, 0.3]], paintOf("#1e1e24"));
   cubes(g, "#fff4c2", [[2.2, 0.7, 0.6, 0.1, 0.3, 0.4], [2.2, 0.7, -0.6, 0.1, 0.3, 0.4]], paintOf("#fff4c2", 1.5));
-  const pts = (Array.isArray(route) ? route : []).filter((q) => Array.isArray(q) && Number.isFinite(q[0]) && Number.isFinite(q[1])).slice(0, 32);
-  const m = stand(g, x, z, turn, 0, 0);
-  if (pts.length < 2) return m;
-  const legs = pts.map((p, i) => { const q = pts[(i + 1) % pts.length]; return [p, q, Math.hypot(q[0] - p[0], q[1] - p[1])]; }), loop = legs.reduce((a, l) => a + l[2], 0) || 1;
-  every((t) => {
-    let d = (t * within(speed, 0, 40, 9)) % loop;
-    for (const [p, q, l] of legs) {
-      if (d > l) { d -= l; continue; }
-      const k = l ? d / l : 0, px = p[0] + (q[0] - p[0]) * k, pz = p[1] + (q[1] - p[1]) * k;
-      g.position.set(px, height(px, pz), pz);
-      g.rotation.y = Math.atan2(-(q[1] - p[1]), q[0] - p[0]);
-      return;
-    }
-  });
-  return m;
+  const way = along(route, within(speed, 0, 40, 9));
+  if (!way) return stand(g, x, z, turn, 0, 0);
+  // Its nose points east; a mover's faces south.
+  const nose = new THREE.Group();
+  g.rotation.y = -Math.PI / 2;
+  nose.add(g);
+  return move(nose, way);
 }
 /** A sailing boat that rides the waves where there's water (it sits on the ground where there isn't). */
 export function boat({ x = 0, z = 0, turn = 0, color = "#f4f1ea", sail = "#ffffff" } = {}) {
@@ -1370,15 +1397,20 @@ export function ferris({ x = 0, z = 0, turn = 0, r = 10, color = "#f2f2f2", cabi
   bit(wheel, GEO.ball(), "#5a6070", [0, 0, 0], [0.8, 0.8, 1.6]);
   g.add(wheel);
   const tints = (Array.isArray(cabins) && cabins.length ? cabins : ["#e8423a"]).slice(0, 8);
-  const seats = tints.map((c, n) => { const at = []; for (let k = n; k < 8; k += tints.length) at.push(k); const m = new THREE.InstancedMesh(BOX, paintOf(c), at.length); g.add(m); return [m, at]; });
-  const o = new THREE.Object3D();
-  every((t) => {
-    const a0 = t * 0.18;
-    wheel.rotation.z = a0;
-    for (const [m, at] of seats) {
-      at.forEach((k, n) => { const a = a0 + (k * Math.PI) / 4; o.position.set(Math.cos(a) * r, up + Math.sin(a) * r - 2.2, 0); o.scale.set(1.8, 1.8, 2); o.updateMatrix(); m.setMatrixAt(n, o.matrix); });
-      m.instanceMatrix.needsUpdate = true;
-    }
+  const lap = (Math.PI * 2) / 0.18, seat = (a) => [Math.cos(a) * r, up + Math.sin(a) * r - 2.2, 0];
+  turning(wheel, 0.18);
+  const seats = Array.from({ length: 8 }, (_, k) => { const c = new THREE.Group(), tint = tints[k % tints.length]; bit(c, BOX, tint, [0, 0, 0], [1.8, 1.8, 2]); c.position.set(...seat((k * Math.PI) / 4)); g.add(c); return c; });
+  // Each cabin goes round without turning, so it hangs level.
+  later.push(() => {
+    g.updateWorldMatrix(true, false);
+    const still = carried(seats[0]);
+    seats.forEach((c, k) => {
+      if (still) return every((t) => c.position.set(...seat(t * 0.18 + (k * Math.PI) / 4)));
+      g.getWorldQuaternion(c.quaternion); g.getWorldScale(c.scale);
+      c.removeFromParent();
+      c.position.set(0, 0, 0);
+      move(c, { path: Array.from({ length: 32 }, (_, i) => g.localToWorld(new THREE.Vector3(...seat((i / 32) * Math.PI * 2))).toArray()), time: lap, face: false, phase: (k / 8) * lap });
+    });
   });
   return stand(g, x, z, turn, r * 1.2, 4);
 }
@@ -1405,6 +1437,178 @@ export const mushrooms = (n = 30, o = {}) => layered(n, [
   [once("cap", () => new THREE.SphereGeometry(0.7, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2).translate(0, 0.85, 0)), o.color ?? "#d8382f"],
 ], { size: [0.8, 1.8], ...o });
 
+// ---------- a small game: counters by name, played here and in Agent Galaxy ----------
+// Every call below is numbers and words (play.ts's Game), and its rules are play.ts's own source, so the frame and the
+// galaxy play one game the same way. A counter is made by naming it: pickup({ add: "gem" }) counts gems and
+// goal({ gem: 5 }) wants five.
+
+const step = ${step.toString()};
+const shut = ${shut.toString()};
+const heights = ${heights.toString()};
+const score = ${score.toString()};
+const newGo = ${newGo.toString()};
+let game = null;
+const carriers = {};
+const theGame = () => (game ??= { spots: [], gates: [] });
+const inPlot = (v) => within(v, -SIZE / 2, SIZE / 2, 0);
+const counter = (v) => (v === undefined || v === null ? undefined : String(v).toLowerCase().replace(/[^a-z0-9]+/g, " ").trim().slice(0, 16) || undefined);
+const words = (v) => (typeof v === "string" ? v.slice(0, 80).replace(/\\p{C}/gu, " ").trim() || undefined : undefined);
+const needs = (o) => Object.entries(o ?? {}).map(([n, k]) => ({ n: counter(n), k: within(Math.round(k), 1, 99, 1) })).filter((c) => c.n).slice(0, 6);
+const ringOn = (x, z, r, color) => { const g = new THREE.Group(); bit(g, GEO.ring(), color, [0, 0.25, 0], [r, r, 1], [Math.PI / 2, 0, 0], paintOf(color, 1)); return stand(g, x, z, 0, 0, 0); };
+/** o as a mover the game can put away or follow; null when the land's 64 are used up. */
+function carry(o, moving) {
+  if (movers.length >= 64) return null;
+  const g = move(o, moving), a = g.userData.mover;
+  carriers[a] = g;
+  return a;
+}
+/** Where a visitor starts, and goes back to. In the kit's own frame they walk with WASD, or a tap on the ground. */
+export function spawn({ x = 0, z = 0, color = "#ffffff" } = {}) {
+  theGame().spawn = { x: inPlot(x), z: inPlot(z) };
+  if (color) ringOn(x, z, 3, color);
+}
+/** Something to collect at x, z: walk within r and it is gone, one more on the counter it adds to. o: your own shape,
+ *  built round 0, 0, 0, in place of the gem. */
+export function pickup({ x = 0, z = 0, y, r = 4, add: n = "gem", color = "#ffd24a", o, say } = {}) {
+  if (theGame().spots.length >= 60) return;
+  if (!o) { o = new THREE.Group(); bit(o, once("gem", () => new THREE.OctahedronGeometry(1)), color, [0, 0, 0], [1.2, 1.8, 1.2], [0, 0, 0], paintOf(color, 1)); }
+  o.position.set(x, height(x, z) + (y ?? 3), z);
+  const a = carry(o, { spin: 1.5, bob: 0.4, rate: 2 });
+  if (a !== null) game.spots.push({ x: inPlot(x), z: inPlot(z), r: within(r, 1, 60, 4), a, take: true, n: counter(n), enter: words(say) });
+}
+/** A round place r wide: coming in adds one to a counter (once) or says enter, going out says leave, and back: true
+ *  sends a visitor to the spawn. color: false draws no ring. */
+export function zone({ x = 0, z = 0, r = 6, add: n, enter, leave, back = false, color = back ? "#ff4a3a" : "#7bdcff" } = {}) {
+  if (theGame().spots.length >= 60) return;
+  if (color) ringOn(x, z, r, color);
+  game.spots.push({ x: inPlot(x), z: inPlot(z), r: within(r, 1, 60, 6), n: counter(n), enter: words(enter), leave: words(leave), back: back === true || undefined });
+}
+/** Someone who walks a loop of [[x, z], ...] (two points: there and back). Coming within r says enter, and back: true
+ *  sends a visitor to the spawn. o: your own shape, built at 0, 0, 0 facing south. */
+export function walker({ path, speed = 6, r = 4, enter, back = false, color = "#c8503a", o } = {}) {
+  const way = along(path, within(speed, 0, 40, 6));
+  if (!way) return;
+  if (!o) {
+    o = new THREE.Group();
+    cubes(o, color, [[0, 1, 0, 1.8, 2.4, 1.2]], paintOf(color));
+    cubes(o, "#e8c39a", [[0, 3.5, 0, 1.3, 1.3, 1.3]], paintOf("#e8c39a"));
+    cubes(o, "#2a2430", [[-0.5, 0, 0, 0.6, 1, 0.8], [0.5, 0, 0, 0.6, 1, 0.8], [-0.3, 4, 0.66, 0.2, 0.3, 0.1], [0.3, 4, 0.66, 0.2, 0.3, 0.1]], paintOf("#2a2430"));
+  }
+  o.position.set(0, 0, 0);
+  if (!enter && !back) return move(o, way);
+  const a = carry(o, way);
+  if (a === null || theGame().spots.length >= 60) return;
+  game.spots.push({ x: 0, z: 0, r: within(r, 1, 60, 4), a, enter: words(enter), back: back === true || undefined });
+  return carriers[a];
+}
+/** A gate w wide (d deep, h high) that nobody passes till the counters reach needs, like { gem: 5 }; with none, till
+ *  the goal is won. */
+export function gate({ x = 0, z = 0, w = 12, d = 2, h = 7, color = "#8a5a33", needs: wants, o } = {}) {
+  if (theGame().gates.length >= 16) return;
+  if (!o) {
+    const n = Math.max(2, Math.round(Math.max(w, d) / 2)), wide = w >= d;
+    o = new THREE.Group();
+    cubes(o, color, Array.from({ length: n }, (_, i) => { const k = ((i + 0.5) / n - 0.5) * (wide ? w : d); return wide ? [k, 0, 0, 1.1, h, 0.8] : [0, 0, k, 0.8, h, 1.1]; }), paintOf(color));
+    cubes(o, "#d9b44a", [0.25, 0.75].map((up) => (wide ? [0, h * up, 0, w, 0.7, 1.2] : [0, h * up, 0, 1.2, 0.7, d])), paintOf("#d9b44a"));
+  }
+  o.position.set(x, height(x, z), z);
+  const a = carry(o, {});
+  // Thick enough that a step never crosses it.
+  if (a !== null) game.gates.push({ a, x: inPlot(x), z: inPlot(z), w: within(Math.max(4, w), 4, 200, 12), d: within(Math.max(4, d), 4, 200, 4), needs: needs(wants) });
+}
+/** What wins: goal({ gem: 5, flag: 1 }, { time: 60, win: "You did it!" }). The clock starts at the first thing counted,
+ *  and when it runs out all goes back as it was. After a win, the spawn starts a new go. */
+export function goal(wants, { time, win } = {}) {
+  const k = needs(wants);
+  if (k.length) theGame().goal = k;
+  theGame().time = Number.isFinite(time) ? within(time, 5, 600, 60) : undefined;
+  game.win = words(win);
+}
+
+// The visitor in this frame, when nobody outside says where one is: a small walker (WASD, or a press on the ground),
+// the score over the world, and a word to the page as they change.
+// { agentworld: true, walk: [x, z] } from the page walks it there, as a press does (the probe and the tests).
+let me = null, run = null, board = null, told = "", played = 0;
+const held = new Set(), WALK = { KeyW: [0, 1], KeyS: [0, -1], KeyA: [-1, 0], KeyD: [1, 0] };
+function enterGame() {
+  run = newGo();
+  const g = new THREE.Group(), at = game.spawn ?? { x: 0, z: SIZE * 0.35 };
+  cubes(g, "#3aa8e8", [[0, 1, 0, 2, 2.4, 1.4]], paintOf("#3aa8e8"));
+  cubes(g, "#ffe0b8", [[0, 3.5, 0, 1.6, 1.5, 1.5]], paintOf("#ffe0b8"));
+  cubes(g, "#1f2a44", [[-0.5, 0, 0, 0.7, 1, 0.9], [0.5, 0, 0, 0.7, 1, 0.9]], paintOf("#1f2a44"));
+  bit(g, GEO.funnel(), "#ffe14a", [0, 6.4, 0], [0.9, 1.6, 0.9], [0, 0, 0], paintOf("#ffe14a", 1));
+  me = { g: live(g), x: at.x, z: at.z, to: null };
+  const typing = (e) => e.metaKey || e.ctrlKey || e.altKey || e.target?.tagName === "INPUT" || e.target?.tagName === "TEXTAREA" || e.target?.isContentEditable;
+  addEventListener("keydown", (e) => { if (WALK[e.code] && !typing(e)) { held.add(e.code); me.to = null; } });
+  addEventListener("keyup", (e) => held.delete(e.code));
+  addEventListener("blur", () => held.clear());
+  const canvas = made.renderer.domElement, ray = new THREE.Raycaster(), spot = new THREE.Vector3();
+  const toward = (e) => {
+    ray.setFromCamera(new THREE.Vector2((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2), made.camera);
+    if (ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -height(me.x, me.z)), spot)) me.to = [spot.x, spot.z];
+  };
+  addEventListener("message", (e) => {
+    const w = e.data?.walk;
+    if (e.source === parent && e.data?.agentworld === true && Array.isArray(w) && w.slice(0, 2).every(Number.isFinite)) { me.to = [w[0], w[1]]; told = ""; }
+  });
+  let down = false;
+  canvas.style.touchAction = "none";
+  canvas.addEventListener("pointerdown", (e) => { down = true; toward(e); });
+  canvas.addEventListener("pointermove", (e) => { if (down) toward(e); });
+  for (const k of ["pointerup", "pointercancel"]) addEventListener(k, () => { down = false; });
+  const host = document.createElement("div"), root = host.attachShadow({ mode: "open" }), css = document.createElement("style");
+  css.textContent = ":host{all:initial;position:fixed;left:0;right:0;top:14px;z-index:2147483000;display:grid;justify-items:center;gap:8px;pointer-events:none;font:600 16px system-ui,sans-serif;color:#fff}div{padding:8px 14px;border-radius:14px;background:rgba(14,16,28,.72);max-width:80vw;text-align:center}div:empty{display:none}";
+  const line = document.createElement("div"), said = document.createElement("div");
+  said.setAttribute("role", "status");
+  root.append(css, line, said);
+  document.body.append(host);
+  board = { line, said };
+}
+function walk(dt) {
+  let dx = 0, dz = 0;
+  if (held.size) {
+    // Up the screen is away from the camera.
+    const f = made.camera.getWorldDirection(new THREE.Vector3()), l = Math.hypot(f.x, f.z) || 1, fx = f.x / l, fz = f.z / l;
+    for (const k of held) { const [s, a] = WALK[k]; dx += fx * a - fz * s; dz += fz * a + fx * s; }
+  } else if (me.to) { dx = me.to[0] - me.x; dz = me.to[1] - me.z; }
+  const l = Math.hypot(dx, dz);
+  if (l < 0.01 || (me.to && l < 0.5)) { me.to = null; return; }
+  const far = Math.min(28 * dt, me.to ? l : Infinity), free = (x, z) => !blocked(x, z) && !shut(game, run, x, z);
+  dx *= far / l; dz *= far / l;
+  me.g.rotation.y = Math.atan2(dx, dz);
+  if (!free(me.x, me.z) || free(me.x + dx, me.z + dz)) { me.x += dx; me.z += dz; }
+  else if (free(me.x + dx, me.z)) me.x += dx;
+  else if (free(me.x, me.z + dz)) me.z += dz;
+  else me.to = null;
+  const edge = SIZE / 2 - 1;
+  me.x = Math.max(-edge, Math.min(edge, me.x)); me.z = Math.max(-edge, Math.min(edge, me.z));
+}
+// Its clock is the frames' own, so a tab put away or a slow device never costs a visitor time.
+function playing(_, dt) {
+  if (!game) return;
+  if (!run) enterGame();
+  const t = (played += dt);
+  me.g.visible = !guest;
+  if (!guest) {
+    walk(dt);
+    me.g.position.set(me.x, height(me.x, me.z), me.z);
+    visit({ x: me.x / SIZE + 0.5, z: me.z / SIZE + 0.5 });
+  }
+  const where = {};
+  for (const p of game.spots) if (p.a !== undefined && !p.take) { const c = carriers[p.a].position; where[p.a] = [c.x, c.z]; }
+  const what = step(game, run, viewer.x, viewer.z, t, where);
+  if (what === "back" && game.spawn) { me.x = game.spawn.x; me.z = game.spawn.z; me.to = null; }
+  if (what === "got") ring(880);
+  if (what === "won") for (const f of [523, 659, 784]) ring(f);
+  if (what === "back") ring(196);
+  for (const [a, k] of Object.entries(heights(game, run, t))) { const c = carriers[a]; c.visible = k > 0; c.scale.y *= Math.max(k, 0.001); }
+  const line = score(game, run, t), says = run.at && t - run.at < 5 ? run.say : run.from === null && !guest ? "WASD, or press the ground, to walk" : run.won !== null ? "Stand on the start to play again" : "";
+  if (line + says === told) return;
+  told = line + says;
+  board.line.textContent = line; board.said.textContent = says;
+  parent.postMessage({ agentworld_world: true, kind: "game", game: { score: line, says: run.say, won: run.won !== null, at: [viewer.x, viewer.z] } }, "*");
+}
+
 // Agent Galaxy asks for the land as shapes (land.ts): corners, faces, colours, glow and where copies stand, with the
 // land's mood. Data only, nothing of this world's code goes with it. Stars, falling rain, the sun and moon, moving
 // smoke and cars stay home: the galaxy draws its own from the mood. Shapes of one colour are merged into one (s), so a
@@ -1429,6 +1633,9 @@ function colourOf(m) {
   return averages.get(m.map).clone().multiply(m.color);
 }
 function land() {
+  for (const f of later.splice(0)) f();
+  // As the game begins: what a visitor here has taken or opened stands again (its next frame puts it away).
+  for (const c of Object.values(carriers)) { c.visible = true; c.scale.setScalar(1); }
   made.scene.updateMatrixWorld(true);
   windowsOn();
   const parts = [], merged = new Map(), to = (n) => (v) => Math.round(v * n) / n;
@@ -1487,7 +1694,8 @@ function land() {
   });
   return {
     parts: parts.slice(0, 300), mood: air ? { ...air, smoke: chimneys, cars: flying } : undefined, solid: solid.includes(1) ? solidGrid() : undefined,
-    moves: movers.length ? movers : undefined, hop: hop || undefined, chimes: chimes.length ? chimes : undefined, ride: stop ?? undefined,
+    moves: movers.length ? movers : undefined, hop: hop || undefined, chimes: chimes.length ? chimes : undefined, ride: stop ?? undefined, sea,
+    game: game ?? undefined,
   };
 }
 addEventListener("message", (e) => {

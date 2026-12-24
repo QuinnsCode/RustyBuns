@@ -111,6 +111,16 @@
              demand open the left page (drawJournal in src/main.ts). -->
         <header><h1><span class="rh">The Compendium</span><span class="rh chapter" id="runningHead"></span></h1><button id="closeJournal" title="Close (Tab)" aria-label="Close">x</button></header>
         <div id="journalBody" class="leaf"></div>
+        <p class="folio-no" aria-hidden="true"></p><p class="folio-no" aria-hidden="true"></p>
+      </div>
+    </section>
+    <!-- the Book's middle, opened over a fight to trace a beast's signs (src/cast.ts) -->
+    <section id="cast" class="select journal cast" hidden aria-label="Binding">
+      <div class="tome paper c-binding">
+        <i class="boards" aria-hidden="true"></i>
+        <header><h1><span class="rh">The Compendium</span><span class="rh chapter">Binding</span></h1></header>
+        <div class="leaf"><div class="page verso cast-foe"></div><div class="page recto cast-sign"><h2 class="cast-name"></h2><div class="pad"></div><p class="cast-says" role="status"></p><button id="castAway" type="button">Shut the Book</button></div></div>
+        <p class="folio-no" aria-hidden="true"></p><p class="folio-no" aria-hidden="true"></p>
       </div>
     </section>
     <section id="select" class="select" aria-label="Pick your fighters" hidden>
@@ -162,19 +172,20 @@
     <!-- Fight a Friend (src/versus.ts): your Qollab friends and their challenges, then a duel's room -->
     <section id="friends" class="select starters friends" aria-label="Fight a friend" hidden></section>
     <header id="worldHud" class="world-hud" hidden>
-      <div class="where"></div>
+      <section class="place" aria-label="Where you are">
+        <div class="where"></div>
+        <div class="near"><canvas class="map" aria-label="The map: press for a bigger one, press again for the whole page, then press a region you have won to travel there"></canvas><kbd class="map-key" aria-hidden="true"></kbd></div>
+        <div class="map-tools"></div>
+      </section>
       <div class="together" role="status" hidden></div>
       <div class="lobby" hidden></div>
       <div class="dread" aria-hidden="true"></div>
       <div class="toast" role="status" hidden></div>
       <div class="road" hidden></div>
-      <p class="goal" role="status" data-copy="world.goal" hidden></p>
       <div class="arrive" aria-live="polite" hidden></div>
       <div class="tag" hidden></div>
       <button id="openJournal" class="book" title="The Compendium (Tab)" aria-label="The Compendium"></button>
-      <canvas class="map" aria-label="The supercontinent: tap to open it big, then tap a region whose arena you won to travel there"></canvas>
-      <button class="info" popovertarget="aboutWorld" title="How it works" aria-label="How it works"></button>
-      <div id="aboutWorld" class="about" popover><p class="keys" id="worldKeys"></p></div>
+      <p class="keys" id="worldKeys" hidden></p>
     </header>
     <script type="module" src="/src/main.ts"></script>
   </body>

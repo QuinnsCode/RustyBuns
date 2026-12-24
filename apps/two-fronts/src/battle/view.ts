@@ -20,7 +20,8 @@ import { buildWorld } from "./terrain.ts";
 import { mission, sameMission, standing, type Mission, type Standing } from "./mission.ts";
 import { makeSfx } from "./sfx.ts";
 import { isTouch, mountTouch } from "./touch.ts";
-import { keyName, lookTurn, settings } from "../settings.ts";
+import { keyName, lookTurn, settings, stickTurn } from "../settings.ts";
+import { type PadMove, battlePad, onPad, padButton, paused } from "../pad.ts";
 import { icon } from "../ui/icons.ts";
 import { makeBubbles } from "../ui/bubbles.ts";
 import { chatterFor } from "./lines.ts";
@@ -382,6 +383,24 @@ export function playBattle(spec: BattleSpec, canvas: HTMLCanvasElement, hud: HTM
     ],
   }) : null;
 
+  // A pad: the left stick moves, the right looks, the rest as pad.ts binds it. Read once a frame.
+  let padF = 0, padR = 0, padFire = false;
+  const readPad = (dt: number) => {
+    const p = battlePad.poll(), hit = (id: PadMove) => p.pressed.has(id);
+    padF = -p.left.y; padR = p.left.x;
+    if (!p.connected) return void (padFire = false);
+    if (p.raw.length) sfx.wake();
+    const t = stickTurn(p.right.x, p.right.y, dt);
+    yaw += t.yaw; pitch = Math.max(-0.9, Math.min(0.5, pitch + t.pitch));
+    if (settings.fireToggle) { if (hit("fire")) firing = !firing; } else padFire = p.held.has("fire");
+    if (hit("strike")) strike = true;
+    if (hit("use")) use = true;
+    if (hit("cover")) cover = true;
+    if (hit("grenade")) nade = true;
+    if (hit("rewind") && opts.rewind) rewind = true;
+    for (const k of ORDERS) if (hit(k)) order = k;
+  };
+
   const aimPoint = () => {
     const ray = new THREE.Raycaster();
     ray.setFromCamera(new THREE.Vector2(0, 0), camera);
@@ -421,6 +440,7 @@ export function playBattle(spec: BattleSpec, canvas: HTMLCanvasElement, hud: HTM
   resize();
   // With the mouse free, the player can hand the rest of the battle to the AI.
   let handOver = false;
+  paused.handOver = () => { handOver = true; };
   hud.onpointerdown = (e) => { if ((e.target as HTMLElement).id === "b-auto") handOver = true; };
 
   const champName = isHorde(b, heroSide) ? "Warbur" : "Gumpert";
@@ -532,7 +552,7 @@ export function playBattle(spec: BattleSpec, canvas: HTMLCanvasElement, hud: HTM
       </div>
       <ul class="b-feed">${feedLines()}</ul>
       ${orderBar()}
-      ${touch ? `<div class="b-help"><button id="b-auto" type="button">Let the AI finish it</button></div>` : document.pointerLockElement === canvas ? "" : `<div class="b-help">Click the field to take control · ${keyName(settings.keys.forward)}${keyName(settings.keys.left)}${keyName(settings.keys.back)}${keyName(settings.keys.right)} move · mouse look · click fire · ${keyName(settings.keys.strike)} orbital strike · ${keyName(settings.keys.use)} vehicle · ${keyName(settings.keys.cover)} cover · ${keyName(settings.keys.grenade)} grenade · 1-4 squad orders · ${keyName(settings.keys.mute)} sound · ${opts.rewind ? `${keyName(settings.keys.rewind)} rewind 3 s · ` : ""} Esc to let go, then the gear for Controls<button id="b-auto" type="button">Let the AI finish it</button></div>`}`;
+      ${touch ? `<div class="b-help"><button id="b-auto" type="button">Let the AI finish it</button></div>` : document.pointerLockElement === canvas ? "" : onPad() ? (b.time < 12 ? `<div class="b-help"><span>Left stick moves, right stick looks · <kbd>${padButton("fire")}</kbd> fire · <kbd>${padButton("use")}</kbd> vehicle · <kbd>${padButton("cover")}</kbd> cover · <kbd>${padButton("grenade")}</kbd> grenade · <kbd>${padButton("strike")}</kbd> strike</span></div>` : "") : `<div class="b-help">Click the field to take control · ${keyName(settings.keys.forward)}${keyName(settings.keys.left)}${keyName(settings.keys.back)}${keyName(settings.keys.right)} move · mouse look · click fire · ${keyName(settings.keys.strike)} orbital strike · ${keyName(settings.keys.use)} vehicle · ${keyName(settings.keys.cover)} cover · ${keyName(settings.keys.grenade)} grenade · 1-4 squad orders · ${keyName(settings.keys.mute)} sound · ${opts.rewind ? `${keyName(settings.keys.rewind)} rewind 3 s · ` : ""} Esc to let go, then the gear for Controls<button id="b-auto" type="button">Let the AI finish it</button></div>`}`;
   };
 
   return new Promise((resolve) => {
@@ -551,6 +571,9 @@ export function playBattle(spec: BattleSpec, canvas: HTMLCanvasElement, hud: HTM
       });
     };
     const frame = (now: number) => {
+      // Paused: hold the battle, and swallow the pad so the press that closes the menu isn't a shot.
+      if (paused.on) { battlePad.poll(); firing = padFire = false; keys.clear(); last = now; raf = requestAnimationFrame(frame); return; }
+      readPad(Math.min(0.1, (now - last) / 1000));
       // The first Mossback of the battle gets its moment.
       const big = !stung && !noCuts ? b.units.find((u) => u.role === "mossback" && !seenBig.has(u.id)) : undefined;
       if (big) {
@@ -568,9 +591,9 @@ export function playBattle(spec: BattleSpec, canvas: HTMLCanvasElement, hud: HTM
       while (handOver && !b.over) step(b, null);
       while (acc >= DT && !b.over) {
         const input = rec.take({
-          forward: Math.max(-1, Math.min(1, (keys.has(settings.keys.forward) ? 1 : 0) - (keys.has(settings.keys.back) ? 1 : 0) + stickF)),
-          right: Math.max(-1, Math.min(1, (keys.has(settings.keys.right) ? 1 : 0) - (keys.has(settings.keys.left) ? 1 : 0) + stickR)),
-          yaw, fire: firing, use, cover, nade,
+          forward: Math.max(-1, Math.min(1, (keys.has(settings.keys.forward) ? 1 : 0) - (keys.has(settings.keys.back) ? 1 : 0) + stickF + padF)),
+          right: Math.max(-1, Math.min(1, (keys.has(settings.keys.right) ? 1 : 0) - (keys.has(settings.keys.left) ? 1 : 0) + stickR + padR)),
+          yaw, fire: firing || padFire, use, cover, nade,
           strike: strike ? aimPoint() ?? undefined : undefined,
           order: order ? { kind: order, ...gunPoint() } : undefined,
         });
@@ -902,7 +925,7 @@ export function playBattle(spec: BattleSpec, canvas: HTMLCanvasElement, hud: HTM
       if (wayIconOf !== job.verb) { wayIcon.innerHTML = icon(VERB_ICON[job.verb], 16); wayIconOf = job.verb; }
       wayDist.textContent = `${Math.round(jobDist)} m`;
       wayPos.set(job.x, ground(job.x, job.z) + 5, job.z).project(camera);
-      const W = canvas.clientWidth, H = canvas.clientHeight, EDGE = 44, behind = wayPos.z > 1;
+      const W = canvas.clientWidth, H = canvas.clientHeight, EDGE = Math.max(44, W * 0.05 + 40), behind = wayPos.z > 1;
       let wx = (behind ? -wayPos.x : wayPos.x) * 0.5 * W, wy = -(behind ? -wayPos.y : wayPos.y) * 0.5 * H; // from the centre
       const off = behind || Math.abs(wx) > W / 2 - EDGE || Math.abs(wy) > H / 2 - EDGE;
       if (off) {
@@ -969,7 +992,7 @@ export function playBattle(spec: BattleSpec, canvas: HTMLCanvasElement, hud: HTM
         cross?.classList.remove("hit");
         composer.dispose();
         renderer.dispose();
-        hud.onpointerdown = null;
+        hud.onpointerdown = paused.handOver = null;
         battleOnShow = null;
         resolve({ ...b.over, inputs: rec.log() });
         return;

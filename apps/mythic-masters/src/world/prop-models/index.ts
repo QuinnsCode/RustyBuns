@@ -1,4 +1,4 @@
-// The forty-eight props by id, each a function of the kit (kit.ts), and how one is built at a detail level.
+// The props by id, each a function of the kit (kit.ts), and how one is built at a detail level.
 import type { BufferGeometry } from "three";
 import { crabBoil, gator, pirogueRack, spoonbill, steamer, stiltCabin } from "./bayou.ts";
 import { balancedRock, freightWagon, gasPump, lizard, roadrunner, windPump } from "./desert.ts";
@@ -8,6 +8,7 @@ import { bellBuoy, gull, iceShanty, lighthouse, plover, shipwreck } from "./lake
 import { bateau, grayJay, hare, logJammer, logSled, rollway } from "./northwoods.ts";
 import { armadillo, derrick, gristMill, hayWagon, quail, stormCellar } from "./ozarks.ts";
 import { boxTurtle, charcoalKiln, cranberryCart, fireTower, heron, ironFurnace } from "./pines.ts";
+import { axolotl, cuicuilco, monarchFir, toltecWarrior, trajinera } from "./valley.ts";
 import { nurseLog, slug, sparTree, springboardStump, squirrel, steamDonkey } from "./rainforest.ts";
 
 export const MODELS: Readonly<Record<string, (k: Kit) => void>> = {
@@ -19,6 +20,7 @@ export const MODELS: Readonly<Record<string, (k: Kit) => void>> = {
   "wind-pump": windPump, "balanced-rock": balancedRock, "freight-wagon": freightWagon, "gas-pump": gasPump, roadrunner, "collared-lizard": lizard,
   steamer, "stilt-cabin": stiltCabin, pirogue: pirogueRack, "crab-boil": crabBoil, spoonbill, gator,
   "grist-mill": gristMill, derrick, "storm-cellar": stormCellar, "hay-wagon": hayWagon, armadillo, quail,
+  cuicuilco, "toltec-warrior": toltecWarrior, trajinera, "monarch-fir": monarchFir, axolotl,
 };
 /** Prop `id` at detail `d` (0 close, 1 across a clearing, 2 far): its geometry, `living` when it has joints to move. */
 export function build(id: string, d: 0 | 1 | 2, living = false): BufferGeometry {

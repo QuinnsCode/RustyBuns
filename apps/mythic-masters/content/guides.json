@@ -19,7 +19,7 @@
         { "id": "swing", "cue": "fought", "where": "fight", "title": "The attack and the heavy", "say": "The attack is quick. The heavy is slow, costs stamina, and hurts.", "keys": ["light", "heavy"], "show": "keys" },
         { "id": "guard", "cue": "hurt", "where": "fight", "title": "Guard", "say": "That hurt. Hold guard as they swing and a hit does a fraction.", "keys": ["guard"], "show": "keys" },
         { "id": "dodge", "cue": "hurt", "where": "fight", "title": "Dodge into it", "say": "Dash toward the swing, just as it comes. It goes through where you were and they are left wide open. Dash away and you are only safe.", "keys": ["dash"], "show": "keys" },
-        { "id": "bind", "cue": "worn", "where": "fight", "title": "Wear it down, then bind", "say": "It is weak now. Press bind. Three drops of ink a fight, so three tries. I am thirsty.", "keys": ["bind"], "show": "keys" },
+        { "id": "bind", "cue": "worn", "where": "fight", "title": "Wear it down, then bind", "say": "It is weak now. Press bind and trace its signs on my middle page. Close enough will do. Three drops of ink a fight, so three tries.", "keys": ["bind"], "show": "keys" },
         { "id": "next", "cue": "fell", "where": "fight", "title": "When your lead falls", "say": "It is down, not gone. The next in your line-up steps in. Wake the flat ones at a lit fire." }
       ]
     },

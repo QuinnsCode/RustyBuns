@@ -15,6 +15,7 @@
 import { hear as toScope } from "../scope-tap.ts";
 import "../brand.css";
 import "./studio.css";
+import "./spots.css";
 import { mountShell } from "../shell.ts";
 import { mountScope } from "../scope-button.ts";
 import * as THREE from "three";
@@ -27,7 +28,8 @@ import workletUrl from "../amp/worklet.ts?worker&url";
 import deskWorkletUrl from "./desk-worklet.ts?worker&url";
 import type { ToDesk } from "./desk-worklet.ts";
 import { WallLine, moduleButtons } from "./wall-page.ts";
-import { keysList, menuCard, menuLesson, speakersButton, tapTips } from "./menu-card.ts";
+import { drawMenu, keysList, nextRigLesson, speakersButton, tapTips } from "./menu-card.ts";
+import { keepSpot, landAt, SPOT_IDS, spotOf, spotView, type SpotId } from "./spots.ts";
 import { mountRoomStates, padCard } from "../room-states.ts";
 import { boardWords, chalkboard } from "./chalkboard.ts";
 import { PANELS, type Panel } from "../../circuits/wall-panels.ts";
@@ -50,15 +52,15 @@ import { BuildSheet, savedDrive, savedEdits, savedSwaps } from "../kit/sheet.ts"
 import { riff } from "../circuit/riff.ts";
 import { bench, type Bench, type BenchPedal } from "../circuit/bench.ts";
 import { applyStudio, patchOps, sanitizePatch, type Board, type Patch, type StudioServer } from "../studio.ts";
-import { check, obj, raw, rec, str, type Of } from "@rustybuns/util/guard";
+import { check, obj, oneOf, raw, rec, str, type Of } from "@rustybuns/util/guard";
 import { type Answer, EYE, bringModule, benchGear, boardFor, boardIn, bodyOf, furnish, benchIn, hear, left, type Heard, type Room, aimed, drop, gearOf, hand, heldId, hint, knobValue, lead, listen, lookAt, moduleAt, newRoom, pedalAt, pickUp, plug, putDown, setKnob, snapshot, startPatch, step, turnHeld, unplug, use, walkTo } from "./room.ts";
 import { GearScene } from "./gear-scene.ts";
 import { lounge } from "./lounge.ts";
 import { loadQuality } from "../studio/look.ts";
 import { Lessons, markAt, RIG_LESSONS, type Mark } from "../studio/lessons.ts";
 import { mountLessonCard } from "../studio/lesson-card.ts";
-import { roomGuide } from "../studio/lesson-guide.ts";
-import { GuideCam, type Pose, aimOff } from "./guide-cam.ts";
+import { reducedMotion, roomGuide } from "../studio/lesson-guide.ts";
+import { GuideCam, glide, type Pose, aimOff } from "./guide-cam.ts";
 import { askedFor } from "../studio/page-lesson.ts";
 import { speakers as cardSpeakers } from "../sound-card.ts";
 import { pacer, pokePower, setText } from "../power-watch.ts";
@@ -208,6 +210,7 @@ const states = mountRoomStates({
   parent: document.body,
   items: () => [
     { id: "lesson", label: lessons.state() ? "Leave the lesson" : "Start the lesson", icon: "graduation-cap", run: () => { if (lessons.state()) lessons.leave(); else lessons.start("guitar"); lessonShown(); play(); } },
+    { id: "spots", label: "Do something else", icon: "armchair", run: () => { if (lessons.state()) lessons.leave(); toSpot(spot); phase = "menu"; states.pause(false); menu(); lessonShown(); } },
     { id: "keys", label: "Keys", icon: "keyboard", detail: keysList },
     { id: "settings", label: "Settings", icon: "settings", run: () => controls.open() },
     { id: "sound", label: speakersUp ? "Sound: speakers down" : "Sound: speakers up", icon: "volume-2", run: () => void speakers(!speakersUp).then(() => states.refresh()) },
@@ -523,7 +526,21 @@ function openSheetHere() {
   const p = pedalAt(room), m = p ? null : moduleAt(room);
   if (p) void openSheet(p); else if (m) void openModuleSheet(m); else say(no("Look at a pedal or a sound wall module, or hold one, for its build sheet"));
 }
-function play() { phase = "play"; states.away(false); menu(); lock(); }
+function play() {
+  // in from a spot: you stand where the view was, facing it
+  if (phase === "menu" && !lessons.state()) {
+    const { at, yaw } = spotView(spotOf(spot), 1);
+    Object.assign(room.you, { x: at[0], z: at[2], yaw, pitch: -0.15 });
+    fly();
+  }
+  phase = "play"; states.away(false); menu(); lock();
+}
+// ---- the spots (spots.ts): with no lesson on, the start card is at one of them and the view sits there ----
+let spot: SpotId = landAt(location.search);
+/** Where the view was when it last set off, and when: it glides from there to wherever it should be now. */
+let flight: { from: Pose; t0: number } | null = null, seen: Pose | null = null;
+function fly() { flight = seen && !reducedMotion() ? { from: seen, t0: performance.now() } : null; }
+function toSpot(id: SpotId) { fly(); spot = id; keepSpot(id); lessonShown(); }
 // ---- touch (../studio/touch.ts, as the jam room has it): the stick walks, a drag on the room looks, a tap uses what is
 // in the middle of the view (F, or a click, on the keys) ----
 const touch = touchScreen() ? new TouchControls(canvas, {
@@ -559,7 +576,7 @@ function lessonShown() {
   lessonCard.frame();
   lessonMark = s?.mark ?? null;
   board.write(boardWords(s, LESSON_DONE, !!touch));
-  menuLesson($("menu"), s);
+  drawMenu($("menu"), s, spot);
 }
 { const asked = RIG_LESSONS.find((id) => askedFor(location.search, id)); if (asked) lessons.start(asked); }
 
@@ -580,7 +597,7 @@ function frame(now: number) {
   const gp = pad.poll();
   if (gp.raw.length) { states.poke(); pokePower(); }
   if (states.isAway) { if (gp.raw.length) play(); }
-  else if (phase === "menu") { if (padCard(gp, $("menu"), $("play")) === "start") play(); }
+  else if (phase === "menu") { if (padCard(gp, $("menu"), $("play")) === "start") $("play").click(); }
   else if (phase === "pause") { const card = states.active; if (card && padCard(gp, card, card.querySelector(".rs-resume")) === "start") play(); }
   else if (phase === "play" && gp.raw.includes(PAD_START)) pause();
   if (phase === "play") {
@@ -619,7 +636,11 @@ function frame(now: number) {
   glow(heard);
   // moving or looking brings a guide's view straight home
   if (guideCam.on && (WALK_KEYS.some((k) => keys.has(k)) || Math.hypot(gp.left.x, gp.left.y, gp.right.x, gp.right.y) > 0.3)) guideCam.home(now / 1000);
-  const view = guideCam.pose(eyePose(), now / 1000) ?? eyePose();
+  const atSpot = phase === "menu" && !lessons.state();
+  const goal = guideCam.pose(eyePose(), now / 1000) ?? (atSpot ? spotView(spotOf(spot), camera.aspect) : eyePose());
+  const view = flight ? glide(flight.from, goal, (now - flight.t0) / 1000) : goal;
+  if (view === goal) flight = null;
+  seen = view;
   camera.position.set(...view.at);
   camera.rotation.set(view.pitch, view.yaw, 0);
   if (ctx && panner) {
@@ -634,7 +655,7 @@ function frame(now: number) {
   setText($("hint"), now < flash.until ? flash.text : hint(room, a));
   setText($("heard"), (heard.playing ? `Playing: ${heard.chain.map((id) => { const p = room.studio.patch.placed.find((x) => x.id === id); return (p && gearOf(p)?.name) ?? id; }).join(" > ")}${hopText()}${heard.problems.length ? `. ${heard.problems[0]}` : ""}` : `Silent: ${heard.problems[0] ?? ""}`) +
     (heard.wall.playing ? `. Sound wall playing, ${heard.wall.modules.length} modules${heard.wall.problems[0] ? `: ${heard.wall.problems[0]}` : ""}` : ""));
-  roomBusy = heard.playing || heard.wall.playing || guideCam.on;
+  roomBusy = heard.playing || heard.wall.playing || guideCam.on || !!flight;
   if (drawNow(now)) renderer.render(scene, camera);
   requestAnimationFrame(frame);
 }
@@ -699,6 +720,8 @@ const harness = {
   },
   /** What the chalkboard over the rack says: its title, each line (done, next or neither) and the line under them. */
   board: () => board.words(),
+  /** The spot the start card is at, after going to `id` when one is given; what the view looks at, and whether it is on its way. */
+  spot: (id?: SpotId) => { if (id) toSpot(id); return { at: spot, card: phase === "menu" && !lessons.state(), flying: !!flight, view: seen }; },
   /** Into the room, without asking for the mouse. */
   start: () => { phase = "play"; menu(); },
   /** On a touch screen, what the touch controls show (../studio/touch.ts state()); null with a mouse. */
@@ -751,13 +774,23 @@ const controls = mountControls({
   onChange: (s) => { ctl = s; },
   onToggle: (open) => { if (open) document.exitPointerLock?.(); },
 });
-$("menu").innerHTML = menuCard();
-// the Lesson section's own buttons: start the lesson, or leave it (what you made stays)
+// the start card's buttons: another spot, in where you stand, a lesson, or out of one (what you made stays)
+const startLesson = (id: string) => { play(); lessons.start(id); lessonShown(); };
 $("menu").addEventListener("click", (e) => {
-  const b = e.target instanceof Element ? e.target.closest("[data-lesson]") : null;
-  if (!(b instanceof HTMLElement)) return;
-  if (b.dataset.lesson === "leave") lessons.leave(); else lessons.start(b.dataset.lesson ?? "guitar");
-  lessonShown();
+  const b = e.target instanceof Element ? e.target.closest("button") : null;
+  if (!b) return;
+  const to = check(oneOf(SPOT_IDS), b.dataset.spot);
+  if (to) toSpot(to);
+  else if (b.dataset.run === "play") play();
+  else if (b.dataset.run === "lesson") startLesson(nextRigLesson().id);
+  else if (b.dataset.lesson === "leave") { fly(); lessons.leave(); lessonShown(); }
+  else if (b.dataset.lesson) startLesson(b.dataset.lesson);
+});
+// the arrow keys go from spot to spot
+document.addEventListener("keydown", (e) => {
+  const by = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+  if (!by || phase !== "menu" || lessons.state() || (e.target instanceof HTMLElement && e.target.closest("input, dialog"))) return;
+  toSpot(SPOT_IDS[(SPOT_IDS.indexOf(spot) + by + SPOT_IDS.length) % SPOT_IDS.length]!);
 });
 lessonShown();
 tapTips(document);
@@ -777,7 +810,6 @@ const letters = mountKeyMode({
 shell.slot("sound").append($("speakers"));
 shell.slot("settings").append($("controls-host"));
 speakersButton($("speakers"), false);
-$("play").addEventListener("click", play);
 $("desk-close").addEventListener("click", () => openDesk(false));
 $("modules-close").addEventListener("click", () => openModules(false));
 $("speakers").addEventListener("click", () => void speakers(!speakersUp));

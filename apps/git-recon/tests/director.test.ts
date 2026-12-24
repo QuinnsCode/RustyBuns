@@ -276,3 +276,14 @@ test("closing on a held compound calls a barrage: shells land round its yard a b
   expect(d.stage.caption).toContain("Splash");
   void until;
 });
+
+test("a jump pressed the moment the ride starts still lands you inside the arena, on every level that flies you in", () => {
+  // From the pad journey (#8322): A starts the level, and A again was a jump 40 m outside the edge, where no shot lands.
+  for (const def of LEVELS) {
+    const game = Game.fromRepo(def.ground(), def.repo, def.seed, missionFor(def.id)), d = new Director(game, CAMPAIGN.find((c) => c.level === def.id));
+    if (d.beat?.id !== "insertion") continue;
+    for (let i = 0; i < 60 * 30 && d.beat?.id === "insertion"; i++) d.step(1 / 60, game.step((1 / 60) * d.scale, d.steer({ ...idle, jump: i === 0 })));
+    const you = game.you();
+    expect([def.id, d.beat?.id === "insertion", Math.hypot(you.x, you.z) < game.terrain.R]).toEqual([def.id, false, true]);
+  }
+});

@@ -11,7 +11,7 @@
 **How to play:** pick the first open chapter on the menu and fight your way through the orange guards.
 Your guns are named after git commands. Battles with other players are on the same menu.
 
-**Controls:** Desktop: click the view, then WASD move, mouse aim, click fire, Space jump, R reload, F get in a vehicle. · Phone: a stick on the left, drag to aim, buttons on the right to fire, jump and reload.
+**Controls:** Desktop: click the view, then WASD move, mouse aim, click fire, Space jump, R reload, F get in a vehicle, Esc pause. · Gamepad: every menu and the whole game (left stick or D-pad and A in the menus, B back; in a level RT fire, LT scope, A jump, Start pause). · Phone: a stick on the left, drag to aim, buttons on the right to fire, jump and reload.
 
 **Account:** not needed. Sign in with eqosys to play online battles under your own name.
 
@@ -45,6 +45,7 @@ The story: somebody committed the nuclear launch codes to main, and the Conflict
 - **Guards hunt gunfire.** A shot carries about 85 metres (further for the sniper, bazooka and shotgun; a stash is silent), and every guard that hears it comes looking toward where it was fired for a quarter of a minute, well past its yard. Camping out of sight brings them to you.
 - **Missions.** *El Capitan*: carry a commit from the farthest yard back to HEAD (go down and you drop it). *The Backyard*: defend main for two minutes while the compounds raid it in waves; guards standing on it overwrite it.
 - **Sound.** Every weapon has its own synthesized voice, panned by where it was fired. The cog's Controls panel turns effects up, down or off, and switches off gunfire, blasts, hits, shield, pickups or set-piece cues one by one.
+- **A gamepad does everything.** Focus starts on the thing you most likely want and moves the way the screen is laid out; the orange ring and the button names only show while a pad (or the arrow keys) was the last thing touched. A plays the next chapter from the title, Start or Esc pauses (resume, restart, settings, quit), B goes one step back. The pad buzzes on a hit, and lightly when a whole burst hits nothing; the Rumble setting turns that off. The menus' half is `createPadMenu` in `@rustybuns/game-controls`.
 - **Controls cog.** Look X and Y, touch X and Y, invert Y, brightness, camera zoom and tilt, and the sound pieces, saved between visits.
 - **Your soldier.** A soft clay mannequin: fat rounded limbs, a ball for a head, no face. It kneels to crouch, lies flat prone, balls up for a dive-roll, tucks a knee in a jump and dips on landing, flails when a blast throws it, and puts its hands up when it goes down. Poses blend into each other; it strafes with its legs going sideways and backs up with the stride reversed, leans into a run, leans back to aim up, and jolts away from a hit.
 - **The camera.** Over your right shoulder: aim is instant, but the camera eases after your body through a crouch or going prone, dips when you land, and widens while you run and in a dive-roll. It never goes through a wall or a file to show you what's behind it: the shoulder offset stops short of a wall beside you and the camera comes in along its line to your side of one behind you, snapping in so a wall never flashes through and easing back out (`cameraReach` in `game.ts`). The head is a slot: the plain ball, or a white block with a logo on its four sides (`src/ui/heads.ts`; a logo is a row there and an image in `public/heads/`). Builds are looks only, with one hitbox for all.
@@ -104,6 +105,10 @@ bun test               # terrain, the repo mapping, live loading, heads, movemen
 ```
 
 The Controls sheet's reset tags come in three takes, picked with `?menu=a` (a tab on the changed key's bottom edge), `?menu=b` (a stub in a lane under it) or `?menu=c` (tape inside the key, the default). `?screen=settings&menu=b` opens the sheet on one. Orange on a key cap means only "changed": a rebound key gets the orange edge and top tick, and every other cap is plain grain with one corner mark (`tests/key-caps.test.ts`). Visual checks drive the page through `bun run probe git-recon`: there's no pointer lock in automation, so rebind a key by clicking its cap and dispatching a `keydown` on it.
+
+**Screen layout.** From 1100x600 up, `src/ui/console.css` lays every screen out in `--u`, one pixel of a 1280x720 screen, so 1920x1080 is the same picture, larger. What must be read is 24 of them or more, and nothing sits in the outer 5%. Smaller screens keep the phone layout in `styles.css`.
+
+**Frame budget.** `bun run probe git-recon --cmd recon_budget` plays five seconds of all seven levels (`'{"level":"kitchen"}'` for one) and exits 1 if a level's p95 frame is over 18 ms, any frame is over 45 ms, or Auto quality had to step down. Whatever first shows up mid-fight must be built while the level loads: `World.warm` draws it once so its shader exists, and `wake` opens the sound card.
 
 A battle in dev: `bun run battle` serves the world on 127.0.0.1:4180 (Vite proxies `/ws` to it), then `bun run dev`. Host in one tab and Join with no address in another: each tab is its own player.
 

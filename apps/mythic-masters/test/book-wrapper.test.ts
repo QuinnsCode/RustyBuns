@@ -49,17 +49,22 @@ test.skipIf(!chromePath())("pause, the field chart and the line-up all open in t
       await tab.eval("mythicMasters.settings(false)");
       await sees("the pause shut", "!mythicMasters.overflow().pages.length");
 
-      // the field wheel under the cog: the chart, on the Book's paper
-      await click(tab, ".controls-host .fc-open");
-      await onPage("the field chart", "fchart paper");
-      await tab.eval("mythicMasters.chart.close()");
-      await sees("the chart shut", "!mythicMasters.overflow().pages.length");
-
-      // the line-up: Tab opens the Compendium at its line-up. The chart unpauses on its dialog's close event, a task
+      // the line-up: Tab opens the Compendium at its line-up. Settings unpauses on its dialog's close event, a task
       // that can land after the look above on a slow runner, and a key while paused is dropped: press until one lands
       const JOURNAL = "mythicMasters.overflow().pages.includes('journal')";
       for (let i = 0; i < 10 && !(await tab.eval<boolean>(JOURNAL)); i++) { await tabKey(); for (let k = 0; k < 20 && !(await tab.eval<boolean>(JOURNAL)); k++) await Bun.sleep(150); }
-      await onPage("the line-up", "journal");
+      await onPage("the Journal", "journal");
+      expect(await tab.eval<boolean>("!!document.querySelector('#journalBody .owed')")).toBe(true); // it opens on what you owe
+      // every chapter keeps its ink on the paper, the ones new to the Book too
+      for (const t of ["binding", "settings", "lineup"]) { await tab.eval(`mythicMasters.journey.tab('${t}')`); await onPage(`the ${t} chapter`, "journal"); }
+
+      // the field chart is in the Book's last pages on a spread, a ribbon of it on a phone, laid down on its page
+      if (size.w >= 960) { await tab.eval("mythicMasters.journey.tab('settings')"); await click(tab, "#journalBody [data-works=chart]"); } else await click(tab, ".controls-host .fc-open");
+      await onPage("the field chart", "fchart paper");
+      await tab.eval("mythicMasters.chart.close()");
+      await sees("the chart shut", "!mythicMasters.overflow().pages.includes('fchart paper')");
+      await sees("the keys back", "!document.querySelector('dialog[open]')");
+      await tab.eval("mythicMasters.journey.tab('lineup')");
       expect(await tab.eval<boolean>("!!document.querySelector('#journalBody .lineup')")).toBe(true);
 
       // a bound beast's folio on the same leaf: its column is the paper's width, not its longest line's (#7814)
@@ -67,11 +72,38 @@ test.skipIf(!chromePath())("pause, the field chart and the line-up all open in t
       await sees("the hodag's folio", "!!document.querySelector('#journalBody .folio')");
       await onPage("the hodag's folio", "journal");
 
+      // the leaf falls on a page that is still the one you were reading: the new chapter used to show there, writing
+      // itself, while the leaf was in the air. And what the leaf brought is not written a second time once it lands.
+      if (size.w >= 960) {
+        const turn = await tab.eval<{ was: string; under: string; wet: number }>(`(() => {
+          const head = (el) => el?.querySelector("#runningHead, .rh.chapter")?.textContent ?? "";
+          const tome = document.querySelector("#journal .tome"), was = head(tome);
+          document.querySelector("#journalTabs [data-tab=regions]").click();
+          const box = tome.getBoundingClientRect(), half = box.left + box.width / 2;
+          const wet = [...document.querySelectorAll("#journalBody .ink")].filter((b) => { const r = b.getBoundingClientRect(); return r.width && r.left + r.width / 2 < half; }).length;
+          return { was, under: head(document.querySelector("#journal .turning.under:not(.any)")), wet };
+        })()`);
+        expect(turn).toEqual({ was: "Bestiary", under: "Bestiary", wet: 0 });
+        await sees("the leaf down", "!document.querySelector('#journal .turning')");
+      }
+
       // shut mid-turn: a chapter's leaf is still swinging when the book closes, and the page that turns away carries
       // none of it (#7920: its frozen strips hung on the closing sheet as fifteen more tomes)
       const stuck = await tab.eval<number>("document.querySelector('#journalTabs [data-tab=lineup]').click(); mythicMasters.journey.journal(false); document.querySelectorAll('.turning-page .turning').length");
       expect({ size: size.name, stuck }).toEqual({ size: size.name, stuck: 0 });
-      await tab.eval("mythicMasters.journey.journal(true)");
+      // the book opens on its spine: the cover turns, the leaf under it lies still. The whole spread used to swing in as
+      // one stiff sheet hinged on its left edge, so on any frame of that the open book was narrower than it is.
+      const opened = await tab.eval<{ covers: number; narrowed: number }>(`(async () => {
+        mythicMasters.journey.journal(true);
+        const tome = document.querySelector("#journal .tome"), cover = () => document.querySelectorAll("#journal > .book-cover").length, covers = cover();
+        let narrowed = 0;
+        for (const end = performance.now() + 20000; performance.now() < end; await new Promise(requestAnimationFrame)) {
+          narrowed = Math.max(narrowed, Math.round(tome.offsetWidth - tome.getBoundingClientRect().width));
+          if (!cover()) break;
+        }
+        return { covers, narrowed };
+      })()`);
+      expect({ size: size.name, ...opened }).toEqual({ size: size.name, covers: 1, narrowed: 0 });
       await sees("the book again", JOURNAL);
 
       // back to play: Tab closes the Book on the walk

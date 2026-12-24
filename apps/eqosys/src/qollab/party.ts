@@ -147,6 +147,12 @@ export class Party {
     }
     if (url.pathname === "/erase") return this.erase(url.searchParams.get("id") ?? "");
     if (url.pathname === "/peek") return json(await this.peek(url.searchParams.get("id") ?? "", now));
+    // Who holds this party, to a link that carries its key (play.tsx lets a draft's friend in by it); null for a wrong key or somebody blocked.
+    if (url.pathname === "/link") {
+      const s = this.ctx.storage, live = (await s.get<number>("expires") ?? 0) > now, blocked = (await s.get<Member[]>("blocked") ?? []).some((m) => m.id === url.searchParams.get("id"));
+      const holds = live && !blocked && url.searchParams.get("app") === await s.get<string>("app") && url.searchParams.get("invite") === await s.get<string>("invite");
+      return json({ host: holds ? await s.get<string>("host") ?? null : null });
+    }
     // Signed out (members.ts closeMany): these people's sockets here (one `id` each) close if their cut tokens were this party's app's. They stay members and may come back.
     if (url.pathname === "/out") {
       const ids = new Set(url.searchParams.getAll("id")), app = url.searchParams.get("app") ?? "*";

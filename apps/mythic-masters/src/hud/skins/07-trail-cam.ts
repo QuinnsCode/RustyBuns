@@ -60,5 +60,5 @@ ${S} .bind small { display: block; opacity: .75; }
   render: (v) => `<div class="strip"><span>CAM 04 ${v.over ? "STOP" : "REC"}</span><span>IR 850nm ${two(Math.floor(v.tick / 3600))}:${two(Math.floor(v.tick / 60) % 60)}:${two(v.tick % 60)}</span><span>MOTION ${v.hits.length ? "TRIGGER" : "IDLE"}</span></div>`
     + v.sides.map((f, i) => side(f, i, v)).join("")
     + `<div class="clock" title="Seconds left">${v.clock}</div>`
-    + (v.bind ? `<div class="bind">${icon("link")} SUBJECT LOCK ${Math.round(v.bind.chance * 100)}% · ink ${v.bind.ink} · [${esc(v.bind.key)}]${v.bind.note ? `<small>${esc(v.bind.note)}</small>` : ""}</div>` : ""),
+    + (v.bind ? `<div class="bind">${icon("link")} SUBJECT LOCK ${v.bind.word} · ink ${v.bind.ink} · [${esc(v.bind.key)}]${v.bind.note ? `<small>${esc(v.bind.note)}</small>` : ""}</div>` : ""),
 };

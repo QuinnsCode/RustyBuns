@@ -1,0 +1,18 @@
+{
+  "id": "launch-liberation",
+  "about": "How the Liberation launches: some always out, the rest dropped off open racks and gone every way at once.",
+  "seconds": 14,
+  "order": 71,
+  "cast": { "hearthfire": "war.launch-liberation.hearthfire", "hornets": "war.launch-liberation.hornets" },
+  "assets": { "set.war": "war.origin" },
+  "takes": [
+    { "shot": "dolly", "seconds": 4, "from": { "on": "hearthfire", "offset": [ 116, 40, 152 ] }, "to": { "on": "hearthfire", "offset": [ 104, 34, 136 ] }, "look": { "on": "hearthfire", "offset": [ 0, 0, 0 ] }, "lens": 46 },
+    { "shot": "dolly", "seconds": 3.6, "from": { "on": "hearthfire", "offset": [ 62, -34, 78 ] }, "to": { "on": "hearthfire", "offset": [ 54, -32, 84 ] }, "look": { "on": "hearthfire", "offset": [ -10, -8, 34 ] }, "lens": 46 },
+    { "shot": "dolly", "seconds": 6.4, "from": { "on": "hearthfire", "offset": [ 190, 30, 190 ] }, "to": { "on": "hearthfire", "offset": [ 222, 26, 170 ] }, "look": { "on": "hearthfire", "offset": [ 40, 0, 24 ] }, "lens": 50 }
+  ],
+  "events": [
+    { "at": 0.2, "card": { "text": "The Liberation", "sub": "Never all aboard", "kind": "chapter" }, "seconds": 2.2 },
+    { "at": 4, "line": { "who": "Deck boss", "text": "Whoever's strapped in, go. Go!" }, "seconds": 2.2 },
+    { "at": 8.6, "line": { "who": "Hornet lead", "text": "Form up on somebody. Anybody." }, "seconds": 2.6 }
+  ]
+}

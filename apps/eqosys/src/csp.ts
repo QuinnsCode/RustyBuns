@@ -3,9 +3,9 @@
 // doesn't govern, so Qlave's origin in connect-src is all voice needs.
 import { qlaveUrl } from "./qollab/qlave.ts";
 
-/** The policy, with `script` as script-src and `connect` as connect-src. The type is eqosys's own (Glass.tsx). */
-export const pageCsp = (script: string, connect = "'self'") =>
-  `default-src 'none'; img-src 'self'; media-src 'self'; script-src ${script}; connect-src ${connect}; style-src 'unsafe-inline'; font-src 'self'; frame-ancestors 'none'; base-uri 'none'`;
+/** The policy, with `script` as script-src, `connect` as connect-src and `frame` as frame-src (codeSplitter, on /play/<id>). The type is eqosys's own (Glass.tsx). */
+export const pageCsp = (script: string, connect = "'self'", frame = "'none'") =>
+  `default-src 'none'; frame-src ${frame}; img-src 'self'; media-src 'self'; script-src ${script}; connect-src ${connect}; style-src 'unsafe-inline'; font-src 'self'; frame-ancestors 'none'; base-uri 'none'`;
 
 /** /spaces' connect-src: eqosys, and Qlave's origin over https and its socket (http and ws for a local Qlave). */
 export function spacesConnect(conf: { QLAVE_URL?: string }) {

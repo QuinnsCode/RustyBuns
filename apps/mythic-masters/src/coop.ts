@@ -4,11 +4,10 @@
 // health that one has left, and a keeper's section cleared (only the next one of your own trail: nobody skips ahead
 // on a friend's walk).
 //
-// Binding it (#4430): a press of bind is a bit in that tick's input (net/duel.ts `pressedBind`), so every page hears
-// it on the same tick and rolls the same dice for it, seeded by the room's seed and the tick. The lowest seat that
-// pressed tries first; the first whose ink holds binds it, into their own journey, and the rest read who did.
-import { mulberry32 } from "@rustybuns/util";
-import { bind, bindChance, boundLine, clearSection, cleared, shareXp, see, sections, wound, type Journey, type Member } from "./journey.ts";
+// Binding it (#4430): a friend who traces its signs (src/cast.ts) sends that as a bit in the next tick's input (net/duel.ts
+// `pressedBind`), so every page hears it on the same tick. It is theirs if the wild one is still under the line then,
+// the lowest seat first when two finish at once; it goes into their own journey, and the rest read who did.
+import { bind, bindEase, boundLine, clearSection, cleared, shareXp, see, sections, wound, type Journey, type Member } from "./journey.ts";
 import type { Region } from "./regions.ts";
 import { creature } from "./roster.ts";
 
@@ -16,15 +15,10 @@ import { creature } from "./roster.ts";
  *  whether this page walked in (the host, whose fight report the Region believes). */
 export interface CoopAt { region: Region; kind: "wild" | "keeper"; k: number; foe: { id: string; level: number }; host: boolean }
 
-/** Who of `pressed` (seats that pressed bind on tick `tick`) binds the foe at `foeFrac` of its health, or null when the
- *  ink tore free for each of them. The same on every page: the dice are the room's `seed`, the tick and the seat. */
-export function coopBind(pressed: readonly number[], foeFrac: number, seed: number, tick: number): number | null {
-  const chance = bindChance(foeFrac, false);
-  if (chance <= 0) return null;
-  for (const s of [...pressed].sort((a, b) => a - b)) {
-    if (mulberry32(seed ^ Math.imul(tick, 0x9e3779b1) ^ Math.imul(s + 1, 0x85ebca6b))() < chance) return s;
-  }
-  return null;
+/** Who of `traced` (seats whose signs held this tick) binds the foe at `foeFrac` of its health, or null when it is over the
+ *  line. The same on every page. */
+export function coopBind(traced: readonly number[], foeFrac: number): number | null {
+  return bindEase(foeFrac, false) === null || !traced.length ? null : Math.min(...traced);
 }
 
 /** A co-op fight against `at.foe` ended: `me` fought for this page and has `hpLeft` (a fraction of full) to show for it.

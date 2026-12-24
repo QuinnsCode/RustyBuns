@@ -18,13 +18,20 @@ const mix = (a: Pose, b: Pose, k: number): Pose => ({
   yaw: turn(a.yaw, b.yaw, k), pitch: a.pitch + (b.pitch - a.pitch) * k,
 });
 
+/** The pose at `at` that looks straight at `target`. */
+export function facing(at: Vec3, target: Vec3): Pose {
+  const fx = target[0] - at[0], fy = target[1] - at[1], fz = target[2] - at[2];
+  return { at, yaw: Math.atan2(-fx, -fz), pitch: Math.atan2(fy, Math.hypot(fx, fz)) };
+}
+
+/** The view on its way from `from` to `to`, `t` seconds in; it stays at `to` once there. */
+export const glide = (from: Pose, to: Pose, t: number): Pose => (t >= FLY_S ? to : mix(from, to, ease(t / FLY_S)));
+
 /** The pose that looks at `target` from a little short of it, coming from `eye`. */
 export function viewOf(target: Vec3, eye: Vec3): Pose {
   const dx = eye[0] - target[0], dz = eye[2] - target[2], flat = Math.hypot(dx, dz) || 1;
   const back = Math.min(SHORT_M, flat);
-  const at: Vec3 = [target[0] + (dx / flat) * back, target[1] + UP_M, target[2] + (dz / flat) * back];
-  const fx = target[0] - at[0], fy = target[1] - at[1], fz = target[2] - at[2];
-  return { at, yaw: Math.atan2(-fx, -fz), pitch: Math.atan2(fy, Math.hypot(fx, fz)) };
+  return facing([target[0] + (dx / flat) * back, target[1] + UP_M, target[2] + (dz / flat) * back], target);
 }
 
 /** Degrees between where a pose looks and the way to `target` (0: dead on). */

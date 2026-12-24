@@ -449,12 +449,14 @@ export class Director {
       if (!this.high && passed(b, dt, 1.9)) this.say(LINES.pilotMakeThatFive, 1.6);
       if (passed(b, dt, APPROACH)) this.say(LINES.pilotThisIsYour, 2.2);
       this.stage.title = ch && b.t > 0.6 ? { text: ch.title, sub: ch.height } : null;
-      this.stage.prompt = "Space · jump";
+      // The ride starts outside the arena, where a round dies in the air: a jump pressed early waits for the edge to pass under you.
+      const over = len(h.x, h.z) < game.terrain.R - 4;
+      this.stage.prompt = over ? "Space · jump" : null;
       // Coming in, a wide shot from off to the side; over HEAD, low on the ground looking up.
       this.stage.shot = b.t < APPROACH
         ? { from: { x: sp.x + side.x * 16 - f.x * 4, y: g0 + 3, z: sp.z + side.z * 16 - f.z * 4 }, at: { x: h.x, y: h.y, z: h.z }, mix: 1 }
         : this.lowShot(you, sp, g0);
-      if (this.jumped || b.t >= APPROACH + HOVER) {
+      if ((this.jumped && over) || b.t >= APPROACH + HOVER) {
         // Jumped while it was still coming in: you keep some of its way on.
         if (b.t < APPROACH) you.vx = f.x * 6, you.vz = f.z * 6;
         this.left = { x: h.x, y: h.y, z: h.z, t: this.heliT };

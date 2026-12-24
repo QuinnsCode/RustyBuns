@@ -1,5 +1,5 @@
-// The gear room's lessons past the basics, in headless Chrome over CDP: the start card's Lesson section offers every
-// lesson the room's own gear takes, each with its own Start. The A/B split one is started from there and played
+// The gear room's lessons past the basics, in headless Chrome over CDP: the start card at the chalkboard offers every
+// lesson the room's own gear takes. The A/B split one is started from there and played
 // through with the player's moves, ticked on the card and chalked on the board over the rack as it goes; then the
 // build sheet one, read tab by tab and its kit downloaded. They check state, not pictures, so WebGL draws nothing.
 import { expect, setDefaultTimeout, test } from "bun:test";
@@ -24,15 +24,15 @@ async function gearRoom(path: string) {
 }
 
 test.skipIf(!hasChrome)("the start card offers the split lesson; played through, the board and the card tick each step", async () => {
-  const { page, until } = await gearRoom("studio.html");
-  await until("the gear room's start card", `!!window.qstudio && !!document.querySelector("#menu-lesson [data-lesson]")`);
-  const offered = await page<string[]>(`[...document.querySelectorAll("#menu-lesson [data-lesson]")].map((b) => b.dataset.lesson)`);
+  const { page, until } = await gearRoom("studio.html?spot=learn");
+  await until("the chalkboard's card", `!!window.qstudio && !!document.querySelector("#menu [data-lesson]")`);
+  const offered = await page<string[]>(`[...document.querySelectorAll("#menu [data-lesson]")].map((b) => b.dataset.lesson)`);
   expect(offered).toEqual(["guitar", "signal", "gain", "safe", "split", "loop", "wall", "sheet"]);
-  await page(`document.querySelector('#menu-lesson [data-lesson="split"]').click()`);
+  await page(`document.querySelector('#menu [data-lesson="split"]').click()`);
   await until("the split lesson on", `qstudio.lesson().lesson?.id === "split"`);
   expect((await page<Board>("qstudio.board()")).title).toBe("Lesson: Two pedals side by side: an A/B split");
   expect(await page<string>(`document.querySelector("#menu-now").textContent`)).toContain("Step 1 of 5");
-  expect(await page<string>(`document.querySelector("#menu-lesson li.next b").textContent`)).toBe("Plug the guitar into Q Split's In");
+  expect(await page<string>(`document.querySelector("#menu li.next b").textContent`)).toBe("Plug the guitar into Q Split's In");
   // the guitar into Q Split: ticked on the board, and the next step's how-to chalked under it
   await page(`qstudio.lead("guitar", "out") && qstudio.plug("split", "in")`);
   await until("step one ticked on the board", `qstudio.board().lines[0].mark === "done" && qstudio.board().lines[1].mark === "next"`);
@@ -42,8 +42,8 @@ test.skipIf(!hasChrome)("the start card offers the split lesson; played through,
   await page(`qstudio.lead("fuzz", "out") && qstudio.plug("split", "return-b")`);
   await page(`qstudio.lead("split", "out") && qstudio.plug("brit", "in")`);
   await page(`qstudio.lead("brit", "speaker") && qstudio.plug("cab", "in")`);
-  await until("four steps ticked on the board and the card", `qstudio.board().lines.filter((l) => l.mark === "done").length === 4 && document.querySelectorAll("#menu-lesson li.done").length === 4`);
-  expect(await page<string>(`document.querySelector("#menu-lesson li.next b").textContent`)).toBe("Turn Q Split's Blend to 7 or more");
+  await until("four steps ticked on the board and the card", `qstudio.board().lines.filter((l) => l.mark === "done").length === 4 && document.querySelectorAll("#menu li.done").length === 4`);
+  expect(await page<string>(`document.querySelector("#menu li.next b").textContent`)).toBe("Turn Q Split's Blend to 7 or more");
   await page(`qstudio.knob("split", "blend", 8)`);
   await until("the split lesson done", `qstudio.lesson().lesson.done && qstudio.board().lines.every((l) => l.mark === "done")`);
   expect(await page<boolean>(`qstudio.state().heard.playing && qstudio.state().heard.chain.includes("split")`)).toBe(true);

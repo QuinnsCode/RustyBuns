@@ -20,10 +20,10 @@ const keys = new Set<string>();
  *  `ready` is this player's Ready, which the host's Start waits on (eqosys's party rule: everyone ready). */
 const crew = { code: "", members: [] as PartyMember[], room: "", seat: -1, note: "", host: false, ready: false, invite: "" };
 
-/** The invite link (Invite copies it): this page's address with the party's code, and the invite key eqosys gave this member
+/** The invite link (Invite copies it): this page's address (its canonical one, when the page names it) with the party's code, and the invite key eqosys gave this member
  *  (`invite`, when the party's rules let them hand one out), the party link eqosys's door checks. No account token is in it. */
 function inviteLink(): string {
-  const u = new URL(location.pathname, location.origin);
+  const u = new URL(document.querySelector<HTMLLinkElement>("link[rel=canonical]")?.href ?? location.origin + location.pathname);
   u.searchParams.set("party", crew.code);
   if (crew.invite) u.searchParams.set("invite", crew.invite);
   return u.toString();

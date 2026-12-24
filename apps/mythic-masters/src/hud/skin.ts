@@ -42,7 +42,7 @@ export interface HudView {
   /** Hits in the last two seconds, newest first, `age` in ticks. */
   hits: HudHit[];
   /** In a journey fight against a wild one that can be bound: the odds, ink left, the key and a note. */
-  bind: { chance: number; ink: number; key: string; note: string } | null;
+  bind: { ease: number | null; word: string; ink: number; key: string; note: string } | null;
   over: boolean;
 }
 export interface HudSkin {

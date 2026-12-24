@@ -59,6 +59,11 @@ const master = () => {
   return out;
 };
 
+/** Opens the sound card before it is wanted: the first `new AudioContext` holds the page up for 80 to 100 ms, which is a hitch if it is the first shot that asks. */
+export function wake() {
+  if (typeof AudioContext !== "undefined") master();
+}
+
 /** 0: hearing fine; 1: half deaf, everything dull and far away. */
 export function muffle(k: number) {
   if (!out) return;

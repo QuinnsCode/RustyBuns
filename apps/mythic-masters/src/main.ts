@@ -57,7 +57,7 @@ import { CHOICES, type Choice, choose, FIGHT_VIEWS, fightView, keepFightView, lo
 import { music as score, SCORE, type Cue } from "./music.ts";
 import { tutorial } from "@rustybuns/util/tutorial";
 import { accountChip, achieve, achievements, canSignIn, finishSignIn, fresh, login, ready, reportButton, SIGN_IN_FROM } from "./account.ts";
-import { asCreature, atLevel, bind, boundLine, elusive, PARTY_MAX, downed, heal, hpOf, wound, bindBelow, bindChance, clearSection, cleared, shareXp, INK, loadJourney, moveUp, mythicOf, newJourney, nextUp, call, owns, OWN_MAX, PICKS, release, rest, roomLeft, SAVE_KEY, SECTIONS, sections, see, slots, STARTERS, TRAIL_REGIONS, toNext, bookSays, type Journey, mend, maul, contacted } from "./journey.ts";
+import { asCreature, atLevel, bind, boundLine, elusive, PARTY_MAX, downed, heal, hpOf, wound, bindBelow, bindEase, logged, clearSection, cleared, shareXp, INK, loadJourney, moveUp, mythicOf, newJourney, nextUp, call, owns, OWN_MAX, PICKS, release, rest, roomLeft, SAVE_KEY, SECTIONS, sections, see, slots, STARTERS, TRAIL_REGIONS, toNext, bookSays, type Journey, mend, maul, contacted } from "./journey.ts";
 import { LORE } from "./lore.ts";
 import { Lore as LoreGuard, type Lore as LoreFile } from "./lore/corpus.ts";
 import { papersOf, sealedBy } from "./lore/papers.ts";
@@ -65,7 +65,13 @@ import { Bout, circleLineOf, handOf, knownOf, PAGE_INK, poolOf, ribbonsOf, summo
 import { deckDemandOf, demandOf, menuLineOf, pageLineOf, reactionOf, settingsLineOf, SIGNATURE, thumbAt, worldLineOf, type Back, type MenuWord, type Outcome } from "./demand.ts";
 import { tierOf } from "./tiers.ts";
 import { menuDir, menuStep } from "./menu-nav.ts";
-import { book, cardTurn, fly, penSound, pressed, soak, thumb, turnLeaf } from "./page.ts";
+import { dial, dialRest, HOLD_MS } from "./dial.ts";
+import { mark } from "./symbols.ts";
+import { book3d, leavesFor, letGo as leafTimes } from "./book3d.ts";
+import { pad as signPad, rite, type Hand } from "./cast.ts";
+import { happenings, quests } from "./happenings.ts";
+import { SIGILS, pathOf, signsFor, type SigilId } from "./sigils.ts";
+import { book, cardTurn, fly, embody, penSound, pressed, riffle, soak, stillPages, stopRiffle, thumb, turnCover, turnLeaf } from "./page.ts";
 import { inkOff, openPages } from "./overflow.ts";
 import { emblem, frame as ring, inkUrl, seal, tear } from "./ornaments.ts";
 import { stitchUrl } from "./stitch.ts";
@@ -666,9 +672,12 @@ const coop = { ink: 0, press: false, seed: 1, names: [] as string[], bound: null
 const inCoop = () => versusOn && !!coopAt;
 /** The one a bind is aimed at: a world fight's foe, or a co-op round's wild one (the last fighter). */
 const bindFoe = (m: Match) => (inCoop() ? m.f[m.f.length - 1]! : m.f[1]);
-/** The chance a try holds on the foe as it stands: none on a region's boss met away from its lair (journey.ts `elusive`). */
+/** How easy the foe's signs are to trace as it stands, or null when none holds: it is too strong yet, or a region's boss met
+ *  away from its lair (journey.ts `elusive`). */
 const foeElusive = (m: Match) => !!journey && trip?.kind !== "mythic" && elusive(journey, plain(bindFoe(m).c.id));
-const bindOdds = (m: Match) => { const f = bindFoe(m); return foeElusive(m) ? 0 : bindChance(f.hp / f.b.hp, trip?.kind === "mythic"); };
+const easeOf = (m: Match) => { const f = bindFoe(m); return foeElusive(m) ? null : bindEase(f.hp / f.b.hp, trip?.kind === "mythic"); };
+/** The signs it takes. */
+const signsOf = (m: Match) => signsFor(bindFoe(m).c, trip?.kind === "mythic");
 /** Ink left to bind with in the fight on now, or null when it is no fight you can bind in. */
 const inkNow = () => (inCoop() ? coop.ink : trip && bindable(trip) ? trip.ink : null);
 /** "Join the fight": a friend in this region walked into a den or a keeper and is waiting in a co-op room. */
@@ -1102,13 +1111,14 @@ function drawTalk() {
   talkEl.dataset.open = first ? mo.talk.id : "";
   talkEl.classList.toggle("first-open", first);
   talkEl.innerHTML = first
-    ? `<div class="title" role="dialog" aria-label="The Book"><div class="tome paper opening-spread${again ? " again" : ""}"><i class="boards" aria-hidden="true"></i><i class="cover" aria-hidden="true"></i><div class="leaf">`
+    ? `<div class="title" role="dialog" aria-label="The Book"><div class="tome paper opening-spread${again ? " again" : ""}"><i class="boards" aria-hidden="true"></i><div class="leaf">`
       + `<div class="page recto"><p class="imprint-head">The Compendium</p>${lines}<hr class="flourish" /><div class="menu replies">${buttons}</div>${wait}</div>`
       + `<div class="page verso"><figure class="plate" aria-hidden="true"><div class="frontis">${emblem("title")}</div><span class="ring">${ring()}</span></figure><p class="plate-caption">It fell on your chest. It is warm.</p></div></div></div></div>`
     : `<div class="note paper" role="dialog" aria-label="The Book">${lines}<div class="replies">${buttons}</div>${wait}</div>`;
   talkEl.hidden = false;
   const paper = talkEl.querySelector<HTMLElement>(".paper");
   if (paper) thumb(paper, journey?.talk?.heard.length ?? 0);
+  if (paper?.parentElement && first && !again) void turnCover(paper.parentElement, paper, true, 1500, 550);
 }
 /** Answer the open moment with reply `id`: this page's click, or the host's answer arriving at a guest's page. A click
  * on a held page does nothing; the host's own answer goes out to the party. */
@@ -1484,8 +1494,8 @@ $("#starterCards").addEventListener("click", (e) => {
 });
 $("#setOut").addEventListener("click", () => begin(chosen));
 
-type Tab = "lineup" | "bestiary" | "regions" | "factions" | "guides";
-let tab: Tab = "lineup", picked = -1, journalOpen = false;
+type Tab = "journal" | "binding" | "settings" | "lineup" | "bestiary" | "regions" | "factions" | "guides";
+let tab: Tab = "journal", picked = -1, journalOpen = false;
 /** A release asked once and waiting for the second press that makes it so ("party:2", "journal:0"). */
 let letting: string | null = null;
 /** The mark that lets a cryptid go, for good: the first press asks, the second releases it where you stand. */
@@ -1497,7 +1507,22 @@ const letGo = (from: "party" | "journal", i: number, can: boolean) => {
  * opening has it (#3747); a turned page, a folio or a shut book ends it (null), and every page after starts on the
  * Book's demand in one line, so the chapter starts at the top of the leaf. */
 let front: Tab | null | undefined;
-const TABS: [Tab, string][] = [["lineup", "Line-up"], ["bestiary", "Bestiary"], ["regions", "Regions"], ["factions", "Factions"], ["guides", "Guides"]];
+const TABS: [Tab, string][] = [["journal", "Journal"], ["lineup", "Line-up"], ["bestiary", "Bestiary"], ["binding", "Binding"], ["regions", "Regions"], ["factions", "Factions"], ["guides", "Guides"], ["settings", "Settings"]];
+/** The leaf each chapter starts on, of the Book's 600 (book3d.ts): what you owe at the front, binding in the middle, the
+ * works at the back. How far apart two are is how many leaves go by between them, and how thick the Book lies each side. */
+const LEAF: Record<Tab, number> = { journal: 9, lineup: 84, bestiary: 172, binding: 300, regions: 372, factions: 440, guides: 508, settings: 588 };
+/** The numbers at the foot of the open pages. */
+const folioNos = (el: Element, at: number) => el.querySelectorAll(":scope > .folio-no").forEach((p, i) => { p.textContent = String(at * 2 + i); });
+/** To another chapter: the Book is flipped there, back or forward, more leaves the further it is (page.ts `riffle`). */
+let flipping = false;
+function flipTo(to: Tab, then?: () => void) {
+  const host = $("#journal"), tome = host.querySelector<HTMLElement>(".tome");
+  if (!tome || to === tab) { then?.(); return; }
+  const was = tomeNow(), from = LEAF[tab], at = LEAF[to], n = leavesFor(at - from);
+  openFolio = null; practise?.stop(); practise = null; tab = to; flipping = true; drawJournal(false); flipping = false;
+  if (!stillPages()) { const ms = 130 + n * 14; pen.leaves([0, ...leafTimes(n).map((t) => 184 + t * ms)], 184 + ms + 480); }
+  void riffle(host, tome, was, from, at, innerWidth >= 960, n, () => { soak($("#journalBody")); if (tab === "binding") practice(); then?.(); });
+}
 /** A leaf of the tome swings over on its spine when you change chapter, the whole page you were reading on its front
  * and the next one's facing half on its back: forward from the right, back from the left (a phone's single page
  * turns from its left edge). */
@@ -1508,16 +1533,54 @@ function turnPage(forward: boolean, was: Node | null) {
 /** The whole tome as it is now (header, chapter and all), for the leaf that turns away once it is redrawn. */
 const tomeNow = () => { const t = $("#journal").querySelector(".tome"); return t ? pressed(t) : null; };
 const dots = (c: Creature) => c.fields.map((f) => `<i style="background:${hex(f)}" title="${f}"></i>`).join("");
-function openJournal(open = !journalOpen) {
+function openJournal(open = !journalOpen, to: Tab = "journal") {
   if (!journey || (open && !world.shown)) return;
+  const host = $("#journal"), was = journalOpen;
   journalOpen = open; keys.clear();
-  pages.show(open ? $("#journal") : null);
+  practise?.stop(); practise = null; clearTimeout(flipLater);
+  stopRiffle(host, LEAF[tab]);
+  if (open && !was) {
+    // it always opens at the front, on what you owe and what has happened; asked for another chapter, it flips on there
+    tab = "journal"; openFolio = null; embody(book3d());
+    host.hidden = false; book3d()?.lie(host, host.querySelector<HTMLElement>(".tome")!, LEAF.journal); host.hidden = true;
+  }
+  pages.show(open ? host : null);
+  if (open && to !== tab) { if (stillPages()) tab = to; else flipLater = window.setTimeout(() => { if (journalOpen) flipTo(to, to === "settings" ? () => controls.open() : undefined); }, 640); }
   if (open) drawJournal(false);
   else if (front !== undefined) front = null;
 }
+let flipLater = 0;
+/** The first pages: what you owe, and the Journal of Happenstance (src/happenings.ts). */
+function journalPage(j: Journey) {
+  const day = (at: number | null) => (at === null ? "undated" : new Date(at).toLocaleDateString(undefined, { day: "numeric", month: "short" }));
+  const MARK = { bound: "bound", released: "pack", keeper: "keeper", lost: "rest", begun: "folio" } as const;
+  const [now, ...rest] = quests(j), log = happenings(j);
+  return spread(`<h2>${mark("quest")}What you owe</h2><div class="owed"><p class="now">${scrawl(now!.line)}</p></div>`
+      + (rest.length ? `<ol class="pages quests">${rest.map((q) => `<li><b>${esc(q.title)}</b> ${esc(q.line)}</li>`).join("")}</ol>` : `<p class="dim jot">${scrawl("Nobody else wants anything from you. Give it a mile or two.")}</p>`)
+      + `<i class="vignette rest" aria-hidden="true">${emblem("title")}</i>`,
+    `<h2>${mark("notes")}A journal of happenstance</h2><ol class="happenings">${log.map((h) => `<li><time>${esc(day(h.at))}</time>${mark(MARK[h.kind])}<span>${esc(h.line)}</span></li>`).join("")}</ol>`);
+}
+/** The middle of the Book: every sign it knows, and one to practise on. The signs of what you have met are named. */
+let practise: ReturnType<typeof signPad> | null = null, practised: SigilId = "stone";
+function bindingPage(j: Journey) {
+  const uses = (id: SigilId) => (id === "seal" ? "a region's boss, on top of its own" : ROSTER.filter((c) => (c.fields as readonly string[]).includes(id) && (j.seen.includes(c.id) || owns(j, c.id))).slice(0, 3).map((c) => c.name).join(", ") || "none you have met");
+  return spread(`<h2>${mark("bound")}The signs</h2><p class="dim">Wear a beast down, call me with ${esc(bindKey())}, and draw a sign for each of its fields. Near the line will do, nearer the stronger it is. Stray and you spill my ink.</p>
+    <div class="signs">${SIGILS.map((id) => `<button type="button" data-sign="${id}" aria-pressed="${id === practised}" title="Practise the ${id} sign"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="${pathOf(id)}"/></svg><b>${id === "seal" ? "my seal" : id}</b><small>${esc(uses(id))}</small></button>`).join("")}</div>`,
+    `<h2>${mark("folio")}Practise</h2><div class="pad practise"></div><p class="dim cast-says">Trace it. No ink is spent here.</p>`);
+}
+function practice() {
+  practise?.stop(); practise = null;
+  const at = document.querySelector<HTMLElement>("#journalBody .pad"), says = document.querySelector<HTMLElement>("#journalBody .cast-says");
+  if (!at || !says || tab !== "binding" || !journalOpen) return;
+  const p = (practise = signPad(at, practised, { ease: 0.5, boss: practised === "seal", endless: true, hand: () => null }));
+  void p.done.then((r) => { if (r !== "held") return; says.textContent = "That would hold."; setTimeout(() => { if (practise === p) practice(); }, 1300); });
+}
+/** The last pages: the works. Each word opens Settings, which lies on this same spread. */
+const settingsPage = () => spread(`<h2>${mark("notes")}The works</h2><p class="dim">How I sound, how I look, and which key does what.</p><p class="row"><button class="go" type="button" data-works="settings">Open the settings</button></p>`,
+  `<h2>${mark("folio")}The field chart</h2><p class="dim">Which field beats which. Worth a look before a fight.</p><p class="row"><button class="go" type="button" data-works="chart">Open the chart</button></p><i class="vignette rest" aria-hidden="true">${emblem("settings")}</i>`);
 /** The Book's Guides chapter: the three tracks, each step it has shown you with a replay mark, the rest still to come. */
 function guidesPage(j: Journey) {
-  const track = (t: (typeof GUIDES.tracks)[number]) => `<h2>${esc(t.title)}</h2><ol class="guides">${GUIDE_STEPS().filter((d) => d.track === t).map((d) => guideSeen(j, d.key)
+  const track = (t: (typeof GUIDES.tracks)[number]) => `<h2>${mark(({ travel: "travel", combat: "combat", play: "play" } as const)[t.id])}${esc(t.title)}</h2><ol class="guides">${GUIDE_STEPS().filter((d) => d.track === t).map((d) => guideSeen(j, d.key)
     ? `<li><b>${esc(d.step.title)}</b> <button data-guide="${esc(d.key)}" title="Show it again" aria-label="Show ${esc(d.step.title)} again">${icon("rotate-ccw")}</button></li>`
     : `<li class="dim">${esc(d.step.title)} <small>when it matters</small></li>`).join("")}</ol>`;
   const [travel, combat, play] = GUIDES.tracks;
@@ -1530,7 +1593,10 @@ function drawJournal(edit = true) {
   if (!j) return;
   drawDemand();
   // a chapter's ribbon carries its word, and on a phone the closed ones only its initial, stitched like a monogram
-  $("#journalTabs").innerHTML = TABS.map(([id, label]) => `<button class="ribbon r-${id}${tab === id ? " on" : ""}" style="--em:${stitchUrl(id)}" data-tab="${id}" aria-pressed="${tab === id}" title="${label}" aria-label="${label}"><span class="ri" aria-hidden="true">${label[0]}</span><span class="rl">${label}</span></button>`).join("");
+  const here = TABS.findIndex(([id]) => id === tab), ribbon = ([id, label]: (typeof TABS)[number]) => `<button class="ribbon r-${id}${tab === id ? " on" : ""}" style="--em:${stitchUrl(id)}" data-tab="${id}" aria-pressed="${tab === id}" title="${label}" aria-label="${label}"><span class="ri" aria-hidden="true">${label[0]}</span><span class="rl">${label}</span></button>`;
+  // a ribbon hangs from the leaf it marks: the chapters behind you on the left, those ahead on the right
+  $("#journalTabs").innerHTML = `<span class="turned">${TABS.slice(0, here + 1).map(ribbon).join("")}</span><span class="ahead">${TABS.slice(here + 1).map(ribbon).join("")}</span>`;
+  folioNos($("#journal").querySelector(".tome")!, LEAF[tab]);
   $("#runningHead").textContent = TABS.find(([id]) => id === tab)?.[1] ?? ""; // the bookmark takes the chapter's colour
   for (const [c] of TABS) $("#journal").querySelector(".tome")?.classList.toggle(`c-${c}`, c === tab);
   const body = $("#journalBody");
@@ -1543,8 +1609,11 @@ function drawJournal(edit = true) {
     soak(body, edit);
     return;
   }
-  if (tab === "guides") { letting = null; body.innerHTML = guidesPage(j); soak(body, edit); return; }
-  if (tab === "lineup") {
+  if (tab === "guides") { letting = null; body.innerHTML = guidesPage(j); if (!flipping) soak(body, edit); return; }
+  if (tab === "journal" || tab === "binding" || tab === "settings") {
+    letting = null; body.innerHTML = tab === "journal" ? journalPage(j) : tab === "binding" ? bindingPage(j) : settingsPage();
+    if (tab === "binding" && !flipping) practice();
+  } else if (tab === "lineup") {
     const row = (mm: Journey["party"][number], i: number) => {
       const c = creature(mm.id);
       // written as an entry in the book, not a row of a form (#3662 round 79): its name, a sentence on what it is and how
@@ -1557,10 +1626,10 @@ function drawJournal(edit = true) {
         ${letGo("party", i, j.party.length > 1)}</span></li>`;
     };
     const fire = atFire();
-    body.innerHTML = spread(`<h2>Line-up · ${j.party.length} of ${slots(j)}</h2><ol class="lineup">${j.party.map(row).join("")}</ol><div class="book-says">${cryptidLines(j).map((l) => `<p>${scrawl(l)}</p>`).join("")}</div><p class="catch" aria-hidden="true">Drawn</p>`,
+    body.innerHTML = spread(`<h2>${mark("three")}Line-up · ${j.party.length} of ${slots(j)}</h2><ol class="lineup">${j.party.map(row).join("")}</ol><div class="book-says">${cryptidLines(j).map((l) => `<p>${scrawl(l)}</p>`).join("")}</div><p class="catch" aria-hidden="true">Drawn</p>`,
       // the line-up drawn from life across the facing leaf (#3671 round 90): each in its thorn ring, one that is down struck through
-      `<h2>Drawn from life</h2><div class="drawn">${j.party.map((mm) => `<div>${notePlate(creature(mm.id), hpOf(mm) <= 0)}<p>${esc(creature(mm.id).name)}</p></div>`).join("")}</div>`
-      + `<h2>Resting in these pages · ${j.journal.length}</h2>${j.journal.length && !fire ? `<p class="dim jot">${scrawl("Sit at a lit campfire to call one up or let one go.")}</p>` : ""}`
+      `<h2>${mark("folio")}Drawn from life</h2><div class="drawn">${j.party.map((mm) => `<div>${notePlate(creature(mm.id), hpOf(mm) <= 0)}<p>${esc(creature(mm.id).name)}</p></div>`).join("")}</div>`
+      + `<h2>${mark("rest")}Resting in these pages · ${j.journal.length}</h2>${j.journal.length && !fire ? `<p class="dim jot">${scrawl("Sit at a lit campfire to call one up or let one go.")}</p>` : ""}`
       + (j.journal.length ? `<ul class="resting">${j.journal.map((mm, e) => { const c = creature(mm.id); return `<li><span class="who">${dots(c)}<b>${esc(c.name)}</b><small>Lv ${mm.level}</small><small class="use">${esc(usesOf(c))}</small></span>
         <button data-act="call" data-e="${e}" title="${!fire ? "Only at a lit campfire" : j.party.length < slots(j) ? "Call it into the line-up" : `Swap it with ${esc(creature(j.party[picked >= 0 ? picked : j.party.length - 1]!.id).name)}`}" aria-label="Call it into the line-up"${fire ? "" : " disabled"}>${icon("arrow-left-right")}</button>
         ${letGo("journal", e, fire)}</li>`; }).join("")}</ul>`
@@ -1568,9 +1637,9 @@ function drawJournal(edit = true) {
           // the scribe ruled the blanks ahead of time (#7875 round 140), so the bare lower leaf reads as a page kept waiting
           + `<ol class="blanks" aria-hidden="true">${["j", "ij", "iij", "iv"].map((n) => `<li><i>${n}.</i></li>`).join("")}</ol>`)
       // the letter you carry between the believers' fires (believers.ts `carrying`)
-      + (carrying(j) ? `<h2 class="of-you">In your pack</h2><p class="spoken">${esc(carrying(j)!)}</p>` : "")
+      + (carrying(j) ? `<h2 class="of-you">${mark("pack")}In your pack</h2><p class="spoken">${esc(carrying(j)!)}</p>` : "")
       // the Book's ledger on you, every note it has kept, newest first, in its own hand
-      + (notesOf(j).length ? `<h2 class="of-you">What the Book has written of you</h2><ol class="book-notes">${[...notesOf(j)].reverse().map((n) => `<li>${esc(n)}</li>`).join("")}</ol>` : "")
+      + (notesOf(j).length ? `<h2 class="of-you">${mark("notes")}What the Book has written of you</h2><ol class="book-notes">${[...notesOf(j)].reverse().map((n) => `<li>${esc(n)}</li>`).join("")}</ol>` : "")
       + `<i class="vignette rest" aria-hidden="true">${emblem("cauldron")}</i>`);
   } else if (tab === "bestiary") {
     letting = null;
@@ -1585,7 +1654,7 @@ function drawJournal(edit = true) {
       return `<h3>${n}. ${esc(REGIONS[n - 1]!.name)}<small class="gloss">${met ? `${met} of ${here.length} met` : "none met"}</small></h3><div class="entries">${here.map((c) => entry(c, known(c), tierOf(c.id), dots(c), j.seen.includes(c.id))).join("")}`
         + `${here.length <= 2 ? `<i class="vignette" aria-hidden="true" style="--va:${["start", "center", "end"][n % 3]};--vj:${["start", "center", "end"][(n >> 1) % 3]};--vr:${(n % 9) - 4}deg;--vw:${140 + (n % 4) * 20}px">${emblem(VIGNETTES[n % VIGNETTES.length]!)}</i>` : ""}</div>`; };
     const [l, r] = halves(groups, (n) => 1 + ROSTER.filter((c) => c.region === n).length);
-    body.innerHTML = spread(`<h2>Bound ${owned.size} · seen ${j.seen.length} · of ${ROSTER.length}</h2><p class="dim">What you have not met is a blot on the page. Meet it in the wild and its shape shows through the stain; bind it and the ink holds it. The arrows or a d-pad walk the quill; Enter or A opens a page, Esc or B turns back.</p>${l.map(region).join("")}`,
+    body.innerHTML = spread(`<h2>${mark("bound")}Bound ${owned.size} · ${mark("seen")}seen ${j.seen.length} · of ${ROSTER.length}</h2><p class="dim">What you have not met is a blot on the page. Meet it in the wild and its shape shows through the stain; bind it and the ink holds it. The arrows or a d-pad walk the quill; Enter or A opens a page, Esc or B turns back.</p>${l.map(region).join("")}`,
       r.map(region).join(""));
     markCursor();
   } else if (tab === "factions") {
@@ -1593,9 +1662,9 @@ function drawJournal(edit = true) {
     const book = ledgerOf(j);
     const side = (l: Ledger) => `<h3>${esc(l.name)}<small class="gloss">they call you ${esc(l.calls)}</small></h3><p class="dim">${esc(l.standing)}</p>`
       + (l.done.length ? `<ol class="pages">${l.done.map((d) => `<li><b>${esc(d.title)}</b> ${esc(d.log)}</li>`).join("")}</ol>` : "")
-      + (l.next ? `<p class="unwritten">Next: ${esc(l.next.title)}, at ${esc(l.next.where)}.</p>` : `<p class="unwritten">Their quest is closed.</p>`);
+      + (l.next ? `<p class="unwritten">${mark("quest")}Next: ${esc(l.next.title)}, at ${esc(l.next.where)}.</p>` : `<p class="unwritten">Their quest is closed.</p>`);
     const [l, r] = halves(book, (x) => 2 + x.done.length);
-    body.innerHTML = spread(`<h2>Behind you · ${book.length} of ${FACTIONS.length} met</h2>`
+    body.innerHTML = spread(`<h2>${mark("met")}Behind you · ${book.length} of ${FACTIONS.length} met</h2>`
       + (book.length ? "" : `<p class="dim">Nobody has stepped out of the trees yet. Clear a few sections and look behind you.</p>`) + l.map(side).join(""),
       r.map(side).join("") + (book.length && book.length < FACTIONS.length ? `<p class="unwalked">${FACTIONS.length - book.length === 1 ? "One more has" : "Two more have"} not shown themselves yet.</p>` : "") + societyTokens(tokensOf(j)) + `<i class="vignette rest" aria-hidden="true">${emblem("factions")}</i>`);
   } else {
@@ -1603,11 +1672,11 @@ function drawJournal(edit = true) {
     /** The titans you lived through in region n: too big to bind, so a page is all the Book gets. */
     const titanPages = (jj: Journey, n: number) => {
       const met = TITANS.filter((t) => t.region === n && (jj.titans?.[t.id]?.lived ?? 0) > 0);
-      return met.length ? `<p class="dim">Too big to bind</p><ol class="pages">${met.map((t) => { const s = jj.titans![t.id]!; return `<li><b>${esc(WORDS[t.id].name)}</b> ${esc(WORDS[t.id].page)}${s.taken ? ` It has had you ${s.taken === 1 ? "once" : `${s.taken} times`}.` : ""}</li>`; }).join("")}</ol>` : "";
+      return met.length ? `<p class="dim">${mark("titan")}Too big to bind</p><ol class="pages">${met.map((t) => { const s = jj.titans![t.id]!; return `<li><b>${esc(WORDS[t.id].name)}</b> ${esc(WORDS[t.id].page)}${s.taken ? ` It has had you ${s.taken === 1 ? "once" : `${s.taken} times`}.` : ""}</li>`; }).join("")}</ol>` : "";
     };
     // a pack's island (src/packs.ts): its tapes found there, under its name, once you've found one
     const isles = PACKS.map((pk) => ({ pk, reels: isleTapesFound(j, pk) })).filter((i) => i.reels.length)
-      .map(({ pk, reels }) => `<h3>${esc(pk.name)}</h3><p class="dim">Found tapes · ${reels.length}</p><ol class="pages">${reels.map(reel).join("")}</ol>`).join("");
+      .map(({ pk, reels }) => `<h3>${esc(pk.name)}</h3><p class="dim">${mark("tape")}Found tapes · ${reels.length}</p><ol class="pages">${reels.map(reel).join("")}</ol>`).join("");
     const page = (g: (typeof TRAIL_REGIONS)[number]) => {
       const done = cleared(j, g.n), secs = sections(g);
       const reels = tapesFound(j, g.n);
@@ -1619,7 +1688,7 @@ function drawJournal(edit = true) {
         j.pages.includes(`${g.n}:${sec.k}`) ? `<li><b>${esc(sec.name)}</b> ${esc(sec.lore)}</li>` : sec.k === done ? `<li class="dim">${esc(sec.name)}</li>` : "").join("")}`
         + `${blank ? `<li class="unwritten">and ${blank} ${blank === 1 ? "page" : "pages"} still unwritten</li>` : ""}</ol>`
         + titanPages(j, g.n)
-        + (reels.length ? `<p class="dim">Found tapes · ${reels.length}</p><ol class="pages">${reels.map(reel).join("")}</ol>` : "")
+        + (reels.length ? `<p class="dim">${mark("tape")}Found tapes · ${reels.length}</p><ol class="pages">${reels.map(reel).join("")}</ol>` : "")
         + (lore ? `<div class="lore"><p>${esc(lore.legend)}</p><p><b>From</b> ${esc(lore.from)}</p></div>` : "");
     };
     // the case you are on opens the chapter; the ones behind you stand with their region
@@ -1634,7 +1703,7 @@ function drawJournal(edit = true) {
     const still = unknown.length ? `<p class="unwalked"><b>Not yet walked:</b> ${unknown.map((g) => `${g.n}.&nbsp;${esc(g.name)}`).join("; ")}.</p>` : "";
     // what you've seen to its end, kept to watch again (memories): a tape, an arrival, a landmark, a first binding
     const kept = memories.list();
-    const recalled = kept.length ? `<h3>Remembered · ${kept.length}</h3><ol class="pages memories">${kept.map((mm) => `<li><button data-recall="${esc(mm.id)}" title="Watch it again" aria-label="Watch ${esc(mm.title)} again">${icon("play")}</button><b>${esc(mm.title)}</b>${mm.sub ? ` <span class="dim">${esc(mm.sub)}</span>` : ""}</li>`).join("")}</ol>` : "";
+    const recalled = kept.length ? `<h3>${mark("remembered")}Remembered · ${kept.length}</h3><ol class="pages memories">${kept.map((mm) => `<li><button data-recall="${esc(mm.id)}" title="Watch it again" aria-label="Watch ${esc(mm.title)} again">${icon("play")}</button><b>${esc(mm.title)}</b>${mm.sub ? ` <span class="dim">${esc(mm.sub)}</span>` : ""}</li>`).join("")}</ol>` : "";
     body.innerHTML = spread(chart().replace('class="chart"', 'class="chart one-page"') + still.replace('class="unwalked"', 'class="unwalked one-page"') + desk.page(open.n) + recalled + l.map(page).join(""),
       chart().replace('class="chart"', 'class="chart two-leaves"') + still.replace('class="unwalked"', 'class="unwalked two-leaves"') + r.map(page).join("") + isles);
   }
@@ -1651,7 +1720,7 @@ function drawJournal(edit = true) {
   const said = pageLineOf(tab, j);
   for (const p of body.querySelectorAll("[data-page]")) p.innerHTML = hand(said.ask, said.signed);
   drawDemand();
-  soak(body, edit);
+  if (!flipping) soak(body, edit);
   handsLater(body);
 }
 
@@ -1707,8 +1776,7 @@ function journalNav(cmd: Dir | "ok" | "back" | "prev" | "next"): boolean {
   if (cmd === "prev" || cmd === "next") {
     const at = TABS.findIndex(([id]) => id === tab), to = TABS[at + (cmd === "next" ? 1 : -1)];
     if (!to) return true;
-    const was = tomeNow();
-    openFolio = null; tab = to[0]; drawJournal(); turnPage(cmd === "next", was);
+    flipTo(to[0]);
     return true;
   }
   if (openFolio) {
@@ -1745,14 +1813,17 @@ $("#journalTabs").addEventListener("click", (e) => {
   const t = (e.target as HTMLElement).closest<HTMLElement>("[data-tab]")?.dataset.tab;
   const next = TABS.find(([id]) => id === t)?.[0];
   if (!next || next === tab) return;
-  const at = (t: Tab) => TABS.findIndex(([id]) => id === t), forward = at(next) > at(tab), was = tomeNow();
-  openFolio = null; tab = next; drawJournal(); turnPage(forward, was);
+  flipTo(next, next === "settings" ? () => controls.open() : undefined);
 });
 $("#journalBody").addEventListener("click", (e) => {
   const j = journey, el = e.target as HTMLElement, b = el.closest<HTMLButtonElement>("button[data-act]");
   if (!j) return;
   const again1 = el.closest<HTMLElement>("[data-guide]")?.dataset.guide, d = again1 ? byKey(again1) : null;
   if (d) { replayGuide = d; openJournal(false); return; }
+  const sign = SIGILS.find((s) => s === el.closest<HTMLElement>("[data-sign]")?.dataset.sign), works = el.closest<HTMLElement>("[data-works]")?.dataset.works;
+  if (sign) { practised = sign; for (const s of document.querySelectorAll<HTMLElement>("#journalBody [data-sign]")) s.setAttribute("aria-pressed", String(s.dataset.sign === sign)); practice(); return; }
+  if (works) { if (works === "settings") controls.open(); else chart.open(); return; }
+  if (el.closest(".pad")) return;
   const go = el.closest<HTMLElement>("[data-go]")?.dataset.go;
   if (go) { journalNav(go === "back" ? "back" : go === "next" ? "right" : "left"); return; }
   const again = el.closest<HTMLElement>("[data-recall]")?.dataset.recall;
@@ -1786,44 +1857,100 @@ for (const [name, c] of [["--verso-hands", "title"], ["--verso-rest", "cauldron"
 document.documentElement.style.setProperty("--ink-cauldron", inkUrl(emblem("cauldron")));
 document.documentElement.style.setProperty("--ink-ring", inkUrl(ring()));
 $("#closeJournal").addEventListener("click", () => openJournal(false));
-$("#openJournal").innerHTML = icon("book-open");
+// the Book from the walk: the little wheel, its key or Start brings up the dial, a tap of the key the Book itself
+const bookDial = dial(TABS, (i) => openJournal(true, TABS[i]?.[0]));
+const dialAllowed = () => world.shown && !!journey && !journalOpen && !talking && !paused && cineEl.hidden;
+let bookKey: { code: string; at: number; timer: number } | null = null;
+const holdBook = (code: string) => {
+  if (bookKey) return;
+  bookKey = { code, at: performance.now(), timer: window.setTimeout(() => { if (dialAllowed()) bookDial.open(TABS.findIndex(([t]) => t === tab), true); }, HOLD_MS) };
+};
+const letBook = () => {
+  if (!bookKey) return;
+  const quick = performance.now() - bookKey.at < HOLD_MS; // held and put away with Esc: nothing opens
+  clearTimeout(bookKey.timer); bookKey = null;
+  if (bookDial.shown) bookDial.letGo(); else if (quick) openJournal(true);
+};
+$("#openJournal").innerHTML = dialRest(TABS.length);
 for (const b of document.querySelectorAll<HTMLElement>("button.info")) b.innerHTML = icon("circle-help"); // each opens its screen's words (a popover)
-$("#openJournal").addEventListener("click", () => openJournal());
+$("#openJournal").addEventListener("click", () => { if (dialAllowed()) bookDial.open(TABS.findIndex(([t]) => t === tab), false); });
 
 // --- binding: the Book's ink, B in a fight ---------------------------------------------------------------------------
 /** A word under the bind box that is not a rule (a friend fighting it too, caught in the dark). */
 let bindNote = "";
+/** The Book open at its middle over the fight, a hand on its signs (src/cast.ts), or null. The fight waits, but for a
+ *  co-op one: there your beast stands while your friends hold the foe off. */
+let casting: { rite: ReturnType<typeof rite>; m: Match } | null = null;
+/** The keys or a pad as the nib: the move keys or the left stick push it, Space, Enter or A puts it down. */
+function castHand(): Hand | null {
+  const st = pad.poll(), k = keyActions(), kx = +k.has("right") - +k.has("left"), ky = +k.has("back") - +k.has("forward");
+  const live = Math.hypot(st.left.x, st.left.y) > 0.2;
+  return { x: kx || (live ? st.left.x : 0), y: ky || (live ? st.left.y : 0), down: keys.has("Space") || keys.has("Enter") || pad.down().includes(0) };
+}
+/** Opens the Book on the foe's signs. True when every one held, false when the ink ran dry, null when it was shut (or the
+ *  fight moved on) with nothing drawn. */
+async function castAt(cur: Match, ease: number): Promise<boolean | null> {
+  const host = $("#cast"), tome = host.querySelector<HTMLElement>(".tome")!, foe = bindFoe(cur).c, boss = trip?.kind === "mythic", signs = signsOf(cur);
+  const says = host.querySelector<HTMLElement>(".cast-says")!, name = host.querySelector<HTMLElement>(".cast-name")!, c = creature(plain(foe.id));
+  host.querySelector(".cast-foe")!.innerHTML = `<h2>${mark("unmet")}${esc(foe.name)}</h2><div class="drawn cast-plate"><div>${notePlate(c, false)}</div></div><ol class="cast-signs">${signs.map((s) => `<li><svg viewBox="0 0 100 100" aria-hidden="true"><path d="${pathOf(s)}"/></svg><b>${s === "seal" ? "my seal" : s}</b></li>`).join("")}</ol>`;
+  says.textContent = "Trace it before the ink runs dry."; name.textContent = "";
+  keys.clear(); fingers.clear(); document.body.classList.add("casting");
+  host.hidden = false; folioNos(tome, LEAF.binding);
+  embody(book3d()); book3d()?.lie(host, tome, LEAF.binding);
+  void turnCover(host, tome, true, 560);
+  const steps = [...host.querySelectorAll(".cast-signs li")];
+  const r = rite(host.querySelector<HTMLElement>(".pad")!, signs, { ease, boss, hand: castHand, on: (i) => { steps.forEach((li, k) => { li.classList.toggle("on", k === i); li.classList.toggle("done", k < i); }); name.textContent = signs[i] === "seal" ? "My seal" : `The ${signs[i]} sign`; } });
+  casting = { rite: r, m: cur };
+  const held = await r.over;
+  casting = null; keys.clear();
+  steps.forEach((li) => { li.classList.remove("on"); if (held) li.classList.add("done"); });
+  await turnCover(host, tome, false, 420);
+  host.hidden = true; document.body.classList.remove("casting");
+  return held === null && r.touched ? false : held;
+}
+$("#castAway").addEventListener("click", () => casting?.rite.stop());
 /** The Book's last word on a try (src/ink.ts): with the Book full (#3031), pressed too early (#5386, dropped once the
  *  ink can hold), torn free, the ink spent. Empty: it says what to do next instead. */
 let inkSaid: InkSay | "" = "";
 /** This fight is the journey's first with ink, so the Book says what ink is. */
 let inkTell = false;
-function tryBind() {
+function tryBind(hand?: (cur: Match, ease: number) => Promise<boolean | null>) {
+  if (casting) return;
   if (inCoop()) { coopTry(); return; }
   if (!m || m.over || !trip || !journey || !bindable(trip) || trip.ink <= 0) return;
-  const chance = bindOdds(m);
+  const cur = m, t = trip, ease = easeOf(m);
   if (foeElusive(m)) return; // the Book has been saying so all fight
   if (!roomLeft(journey)) { inkSaid = "full"; return; }
-  if (chance <= 0) { inkSaid = "early"; return; }
-  trip.ink--;
-  if (Math.random() < chance) { m.over = true; m.winner = 0; ended(m, true); return; }
-  inkSaid = trip.ink ? "tore" : "spent";
-  director.gag(trip.ink ? "inkMissed" : "inkSpent");
-  say("bind-fail", { n: trip.region.n, regionId: trip.region.id });
+  if (ease === null) { inkSaid = "early"; return; }
+  void (hand ?? castAt)(cur, ease).then((held) => {
+    if (held === null || m !== cur || cur.over || trip !== t) return;
+    t.ink--;
+    if (held) { cur.over = true; cur.winner = 0; ended(cur, true); return; }
+    inkSaid = t.ink ? "tore" : "spent";
+    director.gag(t.ink ? "inkMissed" : "inkSpent");
+    say("bind-fail", { n: t.region.n, regionId: t.region.id });
+  });
 }
-/** A bind pressed in a co-op fight: the ink is spent here, and the press rides the next input out, so every page rolls
- *  it on the same tick (`coopRoll`). */
+/** A bind in a co-op fight: the ink is spent here, and signs that held ride the next input out, so every page hears of
+ *  them on the same tick (`coopHeld`). */
 function coopTry() {
   if (!m || m.over || coop.ink <= 0 || coop.press) return;
   if (foeElusive(m)) return;
   if (journey && !roomLeft(journey)) { inkSaid = "full"; return; }
-  if (bindOdds(m) <= 0) { inkSaid = "early"; return; }
-  coop.ink--; coop.press = true; inkSaid = "";
+  const cur = m, ease = easeOf(m);
+  if (ease === null) { inkSaid = "early"; return; }
+  void castAt(cur, ease).then((held) => {
+    if (held === null || m !== cur || cur.over) return;
+    coop.ink--; inkSaid = "";
+    if (held) { coop.press = true; return; }
+    inkSaid = coop.ink ? "tore" : "spent";
+    director.gag(coop.ink ? "inkMissed" : "inkSpent");
+  });
 }
-/** The tick just played had binds pressed (`pressed`, seats): the same dice on every page say whose ink held. */
-function coopRoll(cur: Match, pressed: readonly number[]) {
+/** The tick just played brought signs that held (`pressed`, seats): every page gives it to the same one. */
+function coopHeld(cur: Match, pressed: readonly number[]) {
   if (cur.over || !pressed.length) return;
-  const f = bindFoe(cur), by = coopBind(pressed, f.hp / f.b.hp, coop.seed, cur.tick);
+  const f = bindFoe(cur), by = coopBind(pressed, f.hp / f.b.hp);
   if (by !== null) { coop.bound = by; cur.over = true; cur.winner = 0; return; }
   if (!pressed.includes(mine)) return;
   inkSaid = coop.ink ? "tore" : "spent";
@@ -1832,9 +1959,15 @@ function coopRoll(cur: Match, pressed: readonly number[]) {
 
 window.addEventListener("keydown", (e: KeyboardEvent) => {
   if (paused) return; // the Controls dialog is open: a key there may be a new binding, not a move
+  if (casting) { if (e.code === "Escape") casting.rite.stop(); else if (!e.repeat && document.activeElement?.id !== "castAway") keys.add(e.code); if (e.code !== "Tab" && document.activeElement?.id !== "castAway") e.preventDefault(); return; }
   if (director.skippable && !e.repeat) poke = true;
   const id = actionOf(e.code); // the key pressed, as the action it is bound to
-  if (id === "journal" && (world.shown || journalOpen)) { e.preventDefault(); openJournal(); return; }
+  if (id === "journal" && (world.shown || journalOpen)) {
+    e.preventDefault();
+    if (e.repeat) return;
+    if (dialAllowed()) holdBook(e.code); else if (!bookKey) openJournal();
+    return;
+  }
   if (journalOpen && !e.repeat && !(e.target instanceof HTMLInputElement) && journalKey(e)) { e.preventDefault(); return; }
   const page = menuPage(), dir = page && !(e.target instanceof HTMLInputElement) ? menuDir(e.code) : null;
   if (page && dir) { e.preventDefault(); menuStep(page, dir); return; } // a menu: the arrows walk its buttons, Enter or Space presses one
@@ -1842,8 +1975,8 @@ window.addEventListener("keydown", (e: KeyboardEvent) => {
   keys.add(e.code);
   if (m && !m.over && id && id !== "journal") e.preventDefault(); // Space, the arrows, ; and ' don't scroll or search the page
 });
-window.addEventListener("keyup", (e: KeyboardEvent) => keys.delete(e.code));
-addEventListener("blur", () => { keys.clear(); fingers.clear(); stickFinger = null; lookFinger = null; mouseLook = false; });
+window.addEventListener("keyup", (e: KeyboardEvent) => { keys.delete(e.code); if (e.code === bookKey?.code) letBook(); });
+addEventListener("blur", () => { if (bookKey) { clearTimeout(bookKey.timer); bookKey = null; } keys.clear(); fingers.clear(); stickFinger = null; lookFinger = null; mouseLook = false; });
 /** The actions the keyboard and mouse hold now. Read through the bindings each frame, so a rebind mid-hold just works. */
 const keyActions = () => { const out = new Set<string>(); for (const c of keys) { const a = actionOf(c); if (a) out.add(a); } return out; };
 
@@ -1942,7 +2075,10 @@ function padEdges() {
   const now = new Set<string>(), down = paused ? [] : pad.down();
   if (down.includes(PAD_START)) now.add("start");
   if (down.includes(pad.binds.get("bind"))) now.add("bind");
-  if (now.has("start") && !padHeld.has("start")) openJournal();
+  if (now.has("start") && !padHeld.has("start")) { if (dialAllowed()) holdBook("pad"); else if (!bookKey) openJournal(); }
+  if (!now.has("start") && bookKey?.code === "pad") letBook();
+  if (bookDial.shown) { const { left, right } = pad.poll(); bookDial.push(left.x, left.y, 0.4); bookDial.push(right.x, right.y, 0.4); }
+  if (casting && down.includes(1)) casting.rite.stop();
   if (now.has("bind") && !padHeld.has("bind") && !journalOpen) tryBind();
   if (journalOpen && !paused) {
     const { left } = pad.poll(); // the sim is not reading the pad while the book is open
@@ -1991,16 +2127,17 @@ const bindKey = () => keymap.get("bind").map(keyName).join(" / ") || "?";
 function bindView(m: Match) {
   const ink = inkNow();
   if (ink === null) return null;
-  return { chance: bindOdds(m), ink, key: bindKey(), note: bindNote };
+  const ease = easeOf(m);
+  return { ease, word: ease === null ? "not yet" : "ready", ink, key: bindKey(), note: bindNote };
 }
 /** The Book's word on binding right now, in its voice (src/ink.ts), or "" when there is no ink in this fight. */
 function inkWord(m: Match): string {
   const ink = inkNow();
   if (ink === null) return "";
-  const mythic = trip?.kind === "mythic", chance = bindOdds(m);
-  if (chance > 0 && inkSaid === "early") inkSaid = ""; // worn down since: that word no longer holds
-  const say: InkSay | "" = foeElusive(m) ? "elusive" : inkSaid || (!ink ? "" : chance > 0 ? "now" : "wear");
-  const c = { key: bindKey(), pct: Math.round(bindBelow(mythic) * 100), left: ink, drops: INK, max: OWN_MAX, odds: chance, boss: mythic };
+  const mythic = trip?.kind === "mythic", ready = easeOf(m) !== null;
+  if (ready && inkSaid === "early") inkSaid = ""; // worn down since: that word no longer holds
+  const say: InkSay | "" = foeElusive(m) ? "elusive" : inkSaid || (!ink ? "" : ready ? "now" : "wear");
+  const c = { key: bindKey(), pct: Math.round(bindBelow(mythic) * 100), left: ink, drops: INK, max: OWN_MAX, signs: signsOf(m).length };
   const line = say ? inkLine(inkTake, say, c) : "";
   return inkTell ? `${inkFirst(inkTake, c)} ${line}`.trim() : line;
 }
@@ -2016,7 +2153,7 @@ function drawGap() {
   if (w && w.at === null) w.at = performance.now();
   const gapOn = !!w && w.at !== null && performance.now() - w.at < GAP_SHOW;
   if (inkTell && live && m && m.tick > INK_FIRST) inkTell = false; // what ink is, once; then only what to do
-  const teaching = (coach.state().running || (!!guideUp && !guideUp.el.hidden)) && !gapOn && !(m && inkNow() && bindView(m)!.chance > 0); // the keys first; the ink speaks up when it can hold
+  const teaching = (coach.state().running || (!!guideUp && !guideUp.el.hidden)) && !gapOn && !(m && inkNow() && bindView(m)!.ease !== null); // the keys first; the ink speaks up when it can hold
   const line = !live || !m || teaching ? "" : gapOn ? w!.line : inkWord(m);
   if (line && gapEl.dataset.line !== line) {
     const t = thumbAt(weighed?.n ?? 0);
@@ -2036,7 +2173,7 @@ function hud(m: Match) {
     bind: bindView(m), you: mine,
   });
   root.innerHTML = skinNow().render(view) + crewHtml(view);
-  root.classList.toggle("bind-ready", (inkNow() ?? 0) > 0 && bindOdds(m) > 0);
+  root.classList.toggle("bind-ready", (inkNow() ?? 0) > 0 && easeOf(m) !== null);
   if (choosing) chooser();
 }
 /** ?hud=: a chip in the bottom left that names the skin and steps through them. */
@@ -2290,6 +2427,7 @@ function captured(foe: Creature, level: number, went: "party" | "journal") {
  * a region's roads opened; or, lost, the next of the line-up steps in, until none is left. */
 function tripOver(m: Match, bound: boolean, how: string, ringOut = false) {
   const t = trip!, j = journey!, won = m.winner === 0, me = j.party[t.slot]!, foe = creature(t.foe.id);
+  if (!won && nextUp(j, new Set([...t.out, t.slot])) < 0) logged(j, { at: Date.now(), kind: "lost", n: t.region.n, id: foe.id }); // for the Book's journal
   online?.fought(foe.id, t.foe.level, won, bound, m.tick / HZ); // the room checks it against the den we walked into
   void achieve("first-fight");
   if (won) void achieve("first-win");
@@ -2427,7 +2565,7 @@ const MOVE_CARD = `${KEY}.moveCard`;
 let moveCardOn = (() => { try { return localStorage.getItem(MOVE_CARD) !== "off"; } catch { return true; } })();
 const moveCard = Object.assign(document.createElement("aside"), { id: "moveKeys", className: "move-keys", hidden: true, ariaLabel: "Movement keys" });
 document.body.append(moveCard);
-const cineEl = $("#cine"), goalEl = $("#worldHud .goal");
+const cineEl = $("#cine");
 // The Book speaks up on the trail (src/chatter.ts says when, src/bleed.ts writes it in blood ink): Settings > Controls
 // > Book chatter (saved per browser). Seeded per session; a step is STRIDE metres walked.
 const CHATTER_KEY = `${KEY}.chatter`, STRIDE = 0.8;
@@ -2527,7 +2665,7 @@ function guideFrame(dt: number) {
     cue("fight");
     if (fightT > 5) cue("fought");
     if (me.hp < fightHp - 1) cue("hurt");
-    if ((bindView(m)?.chance ?? 0) > 0) cue("worn");
+    if ((bindView(m)?.ease ?? null) !== null) cue("worn");
   } else fightT = 0;
   if (world.shown && !fighting) {
     cue("world");
@@ -2849,8 +2987,6 @@ function frame(now: number) {
   // the keys to fight with, only while you can use them
   const card = document.querySelector<HTMLElement>(".eq-coach:not(.mm-guide):not(.eq-coach-done)");
   if (card) { const up = !!m && !m.over && !world.shown && !paused && !director.holding && !versusOn && cineEl.hidden; card.hidden = !up; if (up) coached += dt; }
-  // the first goal stays on screen in the world until it is done: the first keeper of the Pine Barrens beaten
-  goalEl.hidden = !(world.shown && journey && cleared(journey, 1) === 0 && !talking && cineEl.hidden);
   crowdOf(arena)?.update(dt);
   tickArena(arena, performance.now() / 1000);
   const moving = world.shown || (!!m && !m.over && !bots[0]);
@@ -2858,7 +2994,7 @@ function frame(now: number) {
   touchEl.hidden = !(touchy && moving);
   const where = world.shown ? "world" : inkNow() !== null ? "hunt" : "fight";
   if (moveCardFor !== where) drawMoveCard(where);
-  moveCard.hidden = !moveCardOn || touchy || !moving || paused || journalOpen || !!talking || !cineEl.hidden;
+  moveCard.hidden = !moveCardOn || world.shown || touchy || !moving || paused || journalOpen || !!talking || !cineEl.hidden;
   touchEl.classList.toggle("world", world.shown);
   touchEl.classList.toggle("bindable", inkNow() !== null);
   touchEl.classList.toggle("ult-ready", !!m && m.f[mine].energy >= 100);
@@ -2878,7 +3014,8 @@ function frame(now: number) {
   shareLair();
   // A fight against a friend never pauses: a menu open over it only stops your hands.
   if (lab && m && !step) dt = lab.pace(dt); // the frame lab's slow motion and step: the fight and its drawing run on this
-  if (m && live && !m.over && !staged?.still && (step || ((!paused && !journalOpen) && !versusOn)) && !director.holding && !talking) {
+  if (casting && (casting.m !== m || casting.m.over)) casting.rite.stop(); // a friend finished it, or the fight is gone
+  if (m && live && !m.over && !staged?.still && (step || ((!paused && !journalOpen && !casting) && !versusOn)) && !director.holding && !talking) {
     pollPad();
     // Paused in the frame lab, a step is that many ticks: a blow's hold, from before the pause or in the step, takes none of them.
     const stepping = !!lab && !step && lab.speed === 0;
@@ -2886,11 +3023,11 @@ function frame(now: number) {
     if (hitStop > 0) hitStop -= dt; else acc += dt;
     while (acc >= 1 / HZ && !m.over && hitStop <= 0) {
       const cur = m, left = acc;
-      const seats = step ? step.next(() => { if (paused || journalOpen) return IDLE; const bind = coop.press; coop.press = false; return { ...playerInput(), bind }; }) : null;
+      const seats = step ? step.next(() => { if (paused || journalOpen) return IDLE; const bind = coop.press; if (casting) return IDLE; coop.press = false; return { ...playerInput(), bind }; }) : null;
       const both: Input[] | null = step ? seats && (wildBot ? [...seats, wildBot(cur)] : seats) : cur.f.map((_, k) => { const b = bots[k]; return b ? b(cur) : k === 0 ? playerInput() : IDLE; });
       if (!both) { acc = Math.min(acc, 0.25); break; } // the friend's input isn't in yet: wait a frame, never guess
       live.step(both);
-      if (step && coopAt) coopRoll(cur, step.binds);
+      if (step && coopAt) coopHeld(cur, step.binds);
       moveFx.events(cur, cur.events); cosmic.events(cur, cur.events); camKicks(cur);
       rememberHud(hudMem.now, cur);
       // a perfect dodge or guard holds the fight a longer beat than any hit: the beat to see the opening and take it
@@ -3046,7 +3183,7 @@ void signedIn.then((back) => {
 // The event the whole game shares (src/legend.ts). /event is only behind the live page (or a local edge, `?event`);
 // anywhere else nothing asks. `onEvent` is the one hook: once titans are in, it is `(what) => world.titans.summon(what)`.
 const legend = mountLegend({
-  here: () => (journey && world.shown && !m && !director.beat && !paused && !journalOpen && !talking && !sheet && !camp && (!guideUp || guideUp.el.hidden) ? world.pose().region : null),
+  here: () => (journey && world.shown && !m && !director.beat && !paused && !journalOpen && !talking && !sheet && !camp ? world.pose().region : null), // a guide card up doesn't hold it: the toast moves aside for one (styles.css)
   say: (line) => world.note(`<p class="demand">${hand(line, true)}</p>`, 7000),
   startle: () => world.startle(),
   onEvent: (what) => world.titans.summon(what),
@@ -3210,13 +3347,15 @@ Object.assign(window, {
     journey: {
       state: () => journey, trip: tripState,
       begin,
-      bind: tryBind,
+      bind: (held = true) => tryBind(() => Promise.resolve(held)),
+      /** Opens the Book on the foe's signs, as its key does. `signs()` is what is being traced: the signs, how far in. */
+      cast: () => tryBind(), signs: () => (m && casting ? { signs: signsOf(m), ease: easeOf(m) } : null),
       /** The bind box the HUD shows in the current fight (odds, ink, key, note), with `word`, the Book's line on binding
        *  on its scrap under it (src/ink.ts), or null. */
       prompt: () => { if (!m) return null; const box = bindView(m); return box && { ...box, word: inkWord(m) }; },
       /** Sets the foe's health to `frac` of full in the current fight, to try a bind without fighting it down; `side` 0 wears yours, to lose a round. */
       wear: (frac: number, side: 0 | 1 = 1) => { if (m && !m.over) m.f[side].hp = m.f[side].b.hp * clamp(frac, 0.01, 1); },
-      journal: (open: boolean) => openJournal(open), tab: (t: Tab) => { tab = t; openFolio = null; drawJournal(); },
+      journal: (open: boolean) => openJournal(open), tab: (t: Tab) => { stopRiffle($("#journal"), LEAF[t]); tab = t; openFolio = null; drawJournal(); }, flip: (t: Tab) => flipTo(t),
       /** The bestiary's folio of a beast (`null` turns back), and a d-pad press while the book is open (`"up"`, `"ok"`, `"back"`, ...); `quill()` says where the quill rests. */
       folio: (id: string | null) => { showFolio(id); return openFolio; }, nav: (cmd: Dir | "ok" | "back" | "prev" | "next") => journalNav(cmd), quill: () => ({ cursor, folio: openFolio, tab }),
       /** Starts a fight in the region you stand in, as if you walked into it: `"wild"` (section k's first wild one), `"keeper"` (section k's),

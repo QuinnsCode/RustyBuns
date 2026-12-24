@@ -27,8 +27,11 @@ per person. Everyone of a rank looks the same.
 **Re-dress someone:** change `"wears"` on their line. `bun run scene check <scene file>` flags a uniform that doesn't
 exist or belongs to the other side.
 
+**Change their body:** `"body"` on their line: `build` (`leanTall`, `slimUpright`, `broadBurly`, `compactWiry`, `heavySet`),
+`height`, skin, hair, hat, and `seed` for the face. See them with `bun run wardrobe lineup`.
+
 **Models:** `<person>.glb` (`cast.admiral.glb`) is that person. `<uniform>.glb` (`uni.navy.flag.glb`), a mannequin,
-stands in for anyone in that uniform who has none of their own. Until then the placeholder is coloured by uniform.
+stands in for anyone in that uniform who has none of their own. Until then the shared human wears the uniform's colours.
 `cast.captain` is a slot: the battle fills it with `cast.zealot`, `cast.pragmatist` or `cast.cagey`, so there is no
 `cast.captain.glb`. `cast.commander` is a slot too: you, at your career step (`cast.recruit`, `cast.engineer`, `cast.strategist`).
 

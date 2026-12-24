@@ -5,6 +5,7 @@
 //
 // A number the code keeps only as an unnamed literal inside main.ts is left out of the words here, not copied by hand
 // (the far south's wild one, the reach of a campfire for calling a resting beast): name it there first, then say it here.
+import { ENOUGH } from "./sigils.ts";
 import { keyName } from "@rustybuns/game-controls";
 import { ACTIONS } from "./binds.ts";
 import office from "../content/faction-office.json";
@@ -12,7 +13,7 @@ import { FACTIONS } from "./factions/model.ts";
 import { FIELDS, STRONG, typeMul } from "./fields.ts";
 import { GAP_FAR, GAP_OVER } from "./gap.ts";
 import {
-  atLevel, baseLevel, bindBelow, bindChance, gainXp, INK, MAULED, OUTNUMBERED, OWN_MAX, PARTY_FIRST, PARTY_MAX, PICKS, SAVE_KEY, SECTIONS, sectionLevel,
+  atLevel, baseLevel, bindBelow, gainXp, INK, MAULED, OUTNUMBERED, OWN_MAX, PARTY_FIRST, PARTY_MAX, PICKS, SAVE_KEY, SECTIONS, sectionLevel,
   START_LEVEL, STARTERS, toNext, TRAIL_REGIONS, WATCH_SHARE, type Member,
 } from "./journey.ts";
 import { MAX_PLAYERS } from "./net/party.ts";
@@ -120,14 +121,16 @@ export const RULES: Rule[] = [
     ],
   },
   {
-    n: 7, title: "Binding", from: "src/journey.ts INK, bindBelow, bindChance, elusive; src/ink.ts",
-    numbers: { INK, "bindBelow(false) %": pc(bindBelow(false)), "bindBelow(true) %": pc(bindBelow(true)), "bindChance top %": pc(bindChance(bindBelow(false), false)), "bindChance best %": pc(bindChance(0, false)), "boss top %": pc(bindChance(bindBelow(true), true)), "boss best %": pc(bindChance(0, true)) },
+    n: 7, title: "Binding", from: "src/journey.ts INK, bindBelow, bindEase, elusive; src/sigils.ts signsFor, reach, ENOUGH; src/ink.ts",
+    numbers: { INK, "bindBelow(false) %": pc(bindBelow(false)), "bindBelow(true) %": pc(bindBelow(true)), "ENOUGH %": pc(ENOUGH) },
     says: [
       `You can try to bind a creature when its health is under ${pc(bindBelow(false))}%. For a region's boss it must be under ${pc(bindBelow(true))}%. Press ${key("bind")}.`,
       "You can meet a region's boss before you reach its lair, in the wild or on a trail's stone. You can fight it there, but you cannot bind it until you have beaten it in its own lair.",
-      `You get ${INK} tries of ink in each fight. A try holds ${pc(bindChance(bindBelow(false), false))}% of the time at the line and up to ${pc(bindChance(0, false))}% as its health goes to nothing. A boss is half as easy: ${pc(bindChance(bindBelow(true), true))}% up to ${pc(bindChance(0, true))}%.`,
+      `The Book opens at its middle and you trace the creature's signs, one for each of its fields. A region's boss needs the Book's seal too. Trace ${pc(ENOUGH)}% of each sign close enough and the creature is bound. No dice are rolled.`,
+      `The weaker the creature is, the further off the line your hand may be, and the longer the ink lasts. A boss forgives less.`,
+      `You get ${INK} tries of ink in each fight. Ink runs out slowly while you draw and fast when you stray. If it runs dry, the creature tears free and the try is gone. The fight waits while you draw, except in a co-op fight, where your friends hold it off.`,
       `You cannot bind a creature that is knocked out. If you knock it out first, it gets away.`,
-      `In a fight the Book says this itself, on its scrap of paper under the bind box: how far to wear the foe down, the odds a try holds at the foe's health now (in tenths, from the same chance the fight rolls), that a knocked-out one can't be bound, when to press, and how a try went. On a journey's first fight with ink, it says what ink is.`,
+      `In a fight the Book says this itself, on its scrap of paper under the bind box: how far to wear the foe down, how many signs it takes, that a knocked-out one can't be bound, when to press, and how a try went. On a journey's first fight with ink, it says what ink is.`,
     ],
   },
   {
@@ -220,7 +223,7 @@ export const RULES: Rule[] = [
     says: [
       `A friend joins your world through a party link. Up to ${MAX_PLAYERS} players share a region.`,
       `When you walk into a wild one or a keeper, friends in the region can join the fight. A lone creature that faces a team hits harder: ${OUTNUMBERED[2].edge} times against two, ${OUTNUMBERED[3].edge} against three, ${OUTNUMBERED[4].edge} against four. It has more health too: ${OUTNUMBERED[2].hp}, ${OUTNUMBERED[3].hp} and ${OUTNUMBERED[4].hp} times.`,
-      `Each player's own beast earns the XP (the rest of that player's line-up gets half), and each player has the usual ${INK} tries of ink. The first bind that holds takes the creature. A keeper beaten together clears the stone only for a player whose next stone it is.`,
+      `Each player's own beast earns the XP (the rest of that player's line-up gets half), and each player has the usual ${INK} tries of ink. The first to finish its signs takes the creature. A keeper beaten together clears the stone only for a player whose next stone it is.`,
     ],
   },
   {

@@ -1,0 +1,79 @@
+{
+ "id": "ahuejote",
+ "name": "Ahuejote willow",
+ "biome": "valley",
+ "generator": "tree",
+ "seed": 11,
+ "height": 13,
+ "budget": [
+  7800,
+  1700
+ ],
+ "note": "The willow of the garden islands, planted along the canals to hold the banks: slim and upright like a poplar, branches swept up close to the trunk, narrow bright leaves that hang.",
+ "trunk": {
+  "radius": 0.24,
+  "lean": 0.05,
+  "wobble": 0.2,
+  "taper": 0.92,
+  "taper_power": 0.9,
+  "segments": 12,
+  "sides": 9,
+  "flare": 0.5,
+  "lobes": 5,
+  "flute": 0.18,
+  "length": 0.95
+ },
+ "bark": {
+  "colors": [ "#83735c", "#54463a" ],
+  "pattern": "fibrous"
+ },
+ "levels": [
+  {
+   "count": 26,
+   "start": 0.2,
+   "end": 0.98,
+   "angle": 30,
+   "absolute": 0.24,
+   "shape": "round",
+   "droop": 0,
+   "rise": 0.35,
+   "wobble": 0.25,
+   "kink": 0.05,
+   "segments": 5,
+   "radius": 0.36,
+   "sides": 5
+  },
+  {
+   "count": 4,
+   "start": 0.3,
+   "end": 1,
+   "angle": 38,
+   "length": 0.42,
+   "droop": 0.25,
+   "segments": 3,
+   "radius": 0.45,
+   "sides": 3,
+   "lo": 0.5
+  }
+ ],
+ "foliage": [
+  {
+   "type": "leaves",
+   "colors": [ "#6f9440", "#7fa348", "#5f8438" ],
+   "tip_colors": [ "#b4c66a" ],
+   "size": 0.052,
+   "per": 18,
+   "start": 0.15,
+   "end": 1,
+   "width": 0.2,
+   "hang": 0.75,
+   "outward": 0.5,
+   "spread": 1.5,
+   "lo": 0.35,
+   "lo_size": 1.9,
+   "core": 0.2,
+   "core_dark": 0.45
+  }
+ ],
+ "ao_reach": 0.2
+}

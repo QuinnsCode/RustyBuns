@@ -162,9 +162,9 @@ export class Kit {
     const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3));
     this.add(g, paint, 0.03);
   }
-  /** A rough stone about `r` across, squashed by `sy`. */
+  /** A rough stone about `r` across, squashed by `sy`; `cut` is how finely, when a pile of them must stay cheap. */
   rock(r: number, x: number, y: number, z: number, hex: number, o: { sy?: number; sx?: number; cut?: number } = {}) {
-    const g = new THREE.IcosahedronGeometry(r, this.d === 0 && r > 0.5 ? 2 : this.d < 2 && r > 0.25 ? 1 : 0), P = g.getAttribute("position"), s = this.roll(0, 99), sy = o.sy ?? 0.75, sx = o.sx ?? 1;
+    const g = new THREE.IcosahedronGeometry(r, o.cut ?? (this.d === 0 && r > 0.5 ? 2 : this.d < 2 && r > 0.25 ? 1 : 0)), P = g.getAttribute("position"), s = this.roll(0, 99), sy = o.sy ?? 0.75, sx = o.sx ?? 1;
     for (let i = 0; i < P.count; i++) {
       const X = P.getX(i) / r, Y = P.getY(i) / r, Z = P.getZ(i) / r, k = 0.86 + 0.14 * Math.sin(X * 3.1 + s) + 0.12 * Math.sin(Y * 4.3 + Z * 2.7 + s * 2) + 0.07 * Math.sin(Z * 7 + X * 5 + s * 3);
       P.setXYZ(i, X * r * k * sx, Y * r * k * sy, Z * r * k);
