@@ -1972,16 +1972,23 @@ $("#closeJournal").addEventListener("click", () => openJournal(false));
 // the Book from the walk: the little wheel, its key or Start brings up the dial, a tap of the key the Book itself
 const bookDial = dial(TABS, (i) => openJournal(true, TABS[i]?.[0]));
 const dialAllowed = () => world.shown && !!journey && !journalOpen && !talking && !paused && cineEl.hidden;
-let bookKey: { code: string; at: number; timer: number } | null = null;
-const holdBook = (code: string) => {
-  if (bookKey) return;
-  bookKey = { code, at: performance.now(), timer: window.setTimeout(() => { if (dialAllowed()) bookDial.open(TABS.findIndex(([t]) => t === tab), true); }, HOLD_MS) };
+// A press is timed by when the key moved, not by when a slow frame got round to it (#8357). `held`: long enough for the dial.
+let bookKey: { code: string; at: number; timer: number; held: boolean } | null = null;
+const bookHeld = () => {
+  if (!bookKey || bookKey.held) return;
+  bookKey.held = true;
+  if (dialAllowed()) bookDial.open(TABS.findIndex(([t]) => t === tab), true);
 };
-const letBook = () => {
+/** `at`: the event's own time. Start has no events, so no timer either: `padEdges` calls it held once a poll still finds it down. */
+const holdBook = (code: string, at: number) => {
+  if (bookKey) return;
+  bookKey = { code, at, held: false, timer: code === "pad" ? 0 : window.setTimeout(bookHeld, Math.max(0, HOLD_MS - (performance.now() - at))) };
+};
+const letBook = (at: number) => {
   if (!bookKey) return;
-  const quick = performance.now() - bookKey.at < HOLD_MS; // held and put away with Esc: nothing opens
+  const tap = !bookKey.held || at - bookKey.at < HOLD_MS; // the timer can beat a key up that was already waiting
   clearTimeout(bookKey.timer); bookKey = null;
-  if (bookDial.shown) bookDial.letGo(); else if (quick) openJournal(true);
+  if (tap) { bookDial.close(); openJournal(true); } else bookDial.letGo(); // held and put away with Esc: nothing opens
 };
 $("#openJournal").innerHTML = dialRest(TABS.length);
 for (const b of document.querySelectorAll<HTMLElement>("button.info")) b.innerHTML = icon("circle-help"); // each opens its screen's words (a popover)
@@ -2077,7 +2084,7 @@ window.addEventListener("keydown", (e: KeyboardEvent) => {
   if (id === "journal" && (world.shown || journalOpen)) {
     e.preventDefault();
     if (e.repeat) return;
-    if (dialAllowed()) holdBook(e.code); else if (!bookKey) openJournal();
+    if (dialAllowed()) holdBook(e.code, e.timeStamp); else if (!bookKey) openJournal();
     return;
   }
   if (journalOpen && !e.repeat && !(e.target instanceof HTMLInputElement) && journalKey(e)) { e.preventDefault(); return; }
@@ -2087,7 +2094,7 @@ window.addEventListener("keydown", (e: KeyboardEvent) => {
   keys.add(e.code);
   if (m && !m.over && id && id !== "journal") e.preventDefault(); // Space, the arrows, ; and ' don't scroll or search the page
 });
-window.addEventListener("keyup", (e: KeyboardEvent) => { keys.delete(e.code); if (e.code === bookKey?.code) letBook(); });
+window.addEventListener("keyup", (e: KeyboardEvent) => { keys.delete(e.code); if (e.code === bookKey?.code) letBook(e.timeStamp); });
 addEventListener("blur", () => { if (bookKey) { clearTimeout(bookKey.timer); bookKey = null; } keys.clear(); fingers.clear(); stickFinger = null; lookFinger = null; mouseLook = false; });
 /** The actions the keyboard and mouse hold now. Read through the bindings each frame, so a rebind mid-hold just works. */
 const keyActions = () => { const out = new Set<string>(); for (const c of keys) { const a = actionOf(c); if (a) out.add(a); } return out; };
@@ -2187,8 +2194,8 @@ function padEdges() {
   const now = new Set<string>(), down = paused ? [] : pad.down();
   if (down.includes(PAD_START)) now.add("start");
   if (down.includes(pad.binds.get("bind"))) now.add("bind");
-  if (now.has("start") && !padHeld.has("start")) { if (dialAllowed()) holdBook("pad"); else if (!bookKey) openJournal(); }
-  if (!now.has("start") && bookKey?.code === "pad") letBook();
+  if (now.has("start") && !padHeld.has("start")) { if (dialAllowed()) holdBook("pad", performance.now()); else if (!bookKey) openJournal(); }
+  if (bookKey?.code === "pad") { if (!now.has("start")) letBook(performance.now()); else if (performance.now() - bookKey.at >= HOLD_MS) bookHeld(); }
   if (bookDial.shown) { const { left, right } = pad.poll(); bookDial.push(left.x, left.y, 0.4); bookDial.push(right.x, right.y, 0.4); }
   if (casting && down.includes(1)) casting.rite.stop();
   if (now.has("bind") && !padHeld.has("bind") && !journalOpen) tryBind();
