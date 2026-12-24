@@ -1,8 +1,9 @@
-// What stands on the landforms and isn't ground: the rock arches, and the cairn with a pennant on each lookout, so you can
+// What stands on the landforms and isn't ground: the rock arches, the bayou's great cypresses, and the cairn with a pennant on each lookout, so you can
 // tell from below which hill is worth the climb. landform.ts says where.
 import * as THREE from "three";
 import { hash } from "./seed.ts";
-import { ARCHES, LOOKOUTS, type Arch } from "./landform.ts";
+import { ARCHES, GREATS, LOOKOUTS, type Arch } from "./landform.ts";
+import type { Flora } from "./flora.ts";
 
 const SHOW_R = 2600; // metres off that one is still drawn
 
@@ -24,8 +25,36 @@ function archOf(a: Arch, seed: number): THREE.BufferGeometry {
   return g;
 }
 
+/** Metres off to which a great cypress is drawn in full, as the kind's light model, and as its flat far card. */
+const GREAT_TIERS = [110, 600, SHOW_R] as const;
+/** The great cypresses: the bayou's own bald cypress from `plants`, once it is in, a mesh for each tier. Picked again
+ * every 40 m you walk; nothing is made or drawn until you come near one. */
+function greats(group: THREE.Group, plants: Flora, yAt: (x: number, z: number) => number) {
+  let tiers: THREE.InstancedMesh[] = [], at = { x: NaN, z: NaN };
+  const o = new THREE.Object3D();
+  const copy = (m: THREE.InstancedMesh) => { const c = new THREE.InstancedMesh(m.geometry, m.material, GREATS.length); c.frustumCulled = false; group.add(c); return c; };
+  return (me: { x: number; z: number }) => {
+    if (Math.hypot(me.x - at.x, me.z - at.z) < 40) return;
+    const near = GREATS.filter((g) => Math.hypot(g.x - me.x, g.z - me.z) < SHOW_R);
+    if (near.length && !tiers.length) {
+      const full = plants.meshes.get("bald-cypress"), card = plants.cards.get("bald-cypress");
+      if (!full || !card) return; // not in yet: asked again next frame
+      tiers = [full, plants.lo.get("bald-cypress") ?? full, card].map(copy);
+    }
+    at = { x: me.x, z: me.z };
+    for (const m of tiers) m.count = 0;
+    for (const g of near) {
+      const d = Math.hypot(g.x - me.x, g.z - me.z), m = tiers[GREAT_TIERS.findIndex((r) => d < r)]!;
+      o.position.set(g.x, yAt(g.x, g.z) - 0.6, g.z); o.rotation.y = g.yaw; o.scale.set(g.h * 0.9, g.h, g.h * 0.9); o.updateMatrix();
+      m.setMatrixAt(m.count++, o.matrix);
+    }
+    for (const m of tiers) { m.visible = m.count > 0; m.instanceMatrix.needsUpdate = true; }
+  };
+}
+
 /** Stands them in `group`, each on the ground as `yAt` has it. */
-export function landMarks(group: THREE.Group, yAt: (x: number, z: number) => number) {
+export function landMarks(group: THREE.Group, yAt: (x: number, z: number) => number, plants: Flora) {
+  const cypresses = greats(group, plants, yAt);
   const rock = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, flatShading: true, side: THREE.DoubleSide });
   const stone = new THREE.MeshStandardMaterial({ color: 0x8f8a80, roughness: 1, flatShading: true }), cloth = new THREE.MeshStandardMaterial({ color: 0xc8452f, roughness: 0.9, side: THREE.DoubleSide }), wood = new THREE.MeshStandardMaterial({ color: 0x5c4632, roughness: 1 });
   const block = new THREE.DodecahedronGeometry(1, 0), pole = new THREE.CylinderGeometry(0.05, 0.07, 4.6, 5), flag = new THREE.PlaneGeometry(1.5, 0.8);
@@ -42,6 +71,7 @@ export function landMarks(group: THREE.Group, yAt: (x: number, z: number) => num
   return {
     /** Shows the ones near `me`, on the ground under them. */
     update(me: { x: number; z: number }) {
+      cypresses(me);
       for (const m of all) {
         const d = Math.hypot(m.x - me.x, m.z - me.z);
         m.o.visible = d < SHOW_R;
