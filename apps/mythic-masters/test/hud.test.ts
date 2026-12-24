@@ -48,8 +48,8 @@ describe("fight HUD skins", () => {
     for (const sel of rules) for (const part of sel.split(",")) expect(part.trim()).toStartWith(`.hud[data-skin="${s.id}"]`);
     const { m, mem } = fight();
     expect(s.render(viewOf(m, mem, extras)).length).toBeGreaterThan(0);
-    const bind = s.render(viewOf(m, mem, { ...extras, art: () => null, bind: { chance: 0.42, ink: 2, key: "B", note: "wear it down first" } }));
-    expect(bind).toContain("42%");
+    const bind = s.render(viewOf(m, mem, { ...extras, art: () => null, bind: { ease: 0.5, word: "ready", ink: 2, key: "B", note: "wear it down first" } }));
+    expect(bind).toContain("ready");
   });
 
   test("the chunk a hit takes off trails behind the HP bar, then drains to meet it", () => {

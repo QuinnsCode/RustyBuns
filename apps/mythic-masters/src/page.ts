@@ -571,7 +571,7 @@ export const contactAt = (p: number, lift: number) => (p >= 1 ? 0 : Math.min(1, 
 
 /** The Book's drawn body (src/book3d.ts), once there is one: its cover turns with the DOM's, and its leaves stream by. */
 interface Body {
-  cover(host: HTMLElement, box: Box, opening: boolean, ms: number, wait: number): boolean;
+  cover(host: HTMLElement, tome: HTMLElement, box: Box, opening: boolean, ms: number, wait: number): boolean;
   stream(box: Box, spread: boolean, forward: boolean, to: number, n: number, ms: number, page?: (p: number) => void): Promise<void>;
   prints(): string[];
   halt(p: number): void;
@@ -601,7 +601,7 @@ export async function riffle(host: HTMLElement, tome: HTMLElement, was: Node | n
   await new Promise((ok) => setTimeout(ok, FIRST * 0.46));
   if (me !== going) return;
   const nos = under.querySelectorAll(".folio-no");
-  await b.stream(box, spread, forward, to, n, 130 + n * 17, (p) => { nos.forEach((el, i) => { el.textContent = String(Math.round(p) * 2 + i); }); });
+  await b.stream(box, spread, forward, to, n, 130 + n * 14, (p) => { nos.forEach((el, i) => { el.textContent = String(Math.round(p) * 2 + i); }); });
   if (me !== going) return;
   under.remove(); landed();
   turnLeaf(host, box, blank, tome, forward, spread, LAST);
@@ -630,7 +630,7 @@ export function turnCover(host: HTMLElement, tome: HTMLElement, opening: boolean
   Object.assign(layer.style, { left: `${box.left}px`, top: `${box.top}px`, width: `${box.width}px`, height: `${box.height}px` });
   cover.className = "cover"; cover.style.left = `${half}px`;
   layer.append(cover); host.append(layer);
-  if (half && body?.cover(host, { left: box.left, top: box.top, width: box.width, height: box.height } as DOMRect, opening, ms, wait)) layer.classList.add("drawn");
+  if (half && body?.cover(host, tome, { left: box.left, top: box.top, width: box.width, height: box.height } as DOMRect, opening, ms, wait)) layer.classList.add("drawn");
   // the live book moves first: ink on it waits for a page that is still moving (`landing`)
   const shut = `translateX(${-half / 2}px)`, flat = "translateX(0px)", path = opening ? [shut, flat] : [flat, shut];
   const clipPath = half ? "inset(-60px -60px -90px 50%)" : "inset(-60px -60px -90px -60px)";

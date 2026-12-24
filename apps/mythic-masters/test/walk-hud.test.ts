@@ -3,11 +3,18 @@
 import { expect, setDefaultTimeout, test } from "bun:test";
 import { chromePath, launchChrome, load, openTab, startVite, waitFor } from "./chrome-kit.ts";
 import { toward } from "../src/dial.ts";
+import { leavesFor, letGo } from "../src/book3d.ts";
 
 setDefaultTimeout(90_000); // slow: vite serves the game cold, then the world builds in headless Chrome (6 s on the builder, about 4 times that on CI)
 
 test("a push points at the chapter it leans to, the first at the top and round to the right; a rest points at none", () => {
   expect([[0, -50], [50, -15], [30, 40], [-30, 40], [-50, -15], [3, 3]].map(([x, y]) => toward(x!, y!, 5))).toEqual([0, 1, 2, 3, 4, null]);
+});
+
+test("the further the chapter, the more leaves go by, and they all let go in order inside the flip", () => {
+  const near = leavesFor(70), far = leavesFor(-580);
+  expect([near < far / 3, far <= 46, leavesFor(3) >= 5]).toEqual([true, true, true]);
+  for (const n of [1, near, far]) { const t = letGo(n); expect([t[0], t.every((v, i) => v >= 0 && v <= 1 && (!i || v >= t[i - 1]!))]).toEqual([0, true]); }
 });
 
 test.skipIf(!chromePath())("walking: the map in three sizes, and the Book's dial on its key", async () => {
@@ -42,15 +49,15 @@ test.skipIf(!chromePath())("walking: the map in three sizes, and the Book's dial
     await mouse("mouseMoved", { x: 640, y: 400 });
     await key("keyDown", "Tab", 9);
     await sees("the dial", "!document.querySelector('#bookDial').hidden");
-    await mouse("mouseMoved", { x: 700, y: 385 });
-    await sees("the Bestiary lit", "document.querySelector('#bookDial button.on')?.dataset.i === '1'");
+    await mouse("mouseMoved", { x: 710, y: 400 });
+    await sees("the Bestiary lit", "document.querySelector('#bookDial button.on')?.dataset.i === '2'");
     await key("keyUp", "Tab", 9);
     await sees("the Book at the Bestiary", "document.querySelector('#bookDial').hidden && !document.querySelector('#journal').hidden && document.querySelector('#runningHead').textContent === 'Bestiary'");
-    // a tap shuts it, and a tap opens it where you left it, with no dial
+    // a tap shuts it, and a tap opens it at the front, on what you owe, with no dial
     await key("keyDown", "Tab", 9); await key("keyUp", "Tab", 9);
     await sees("the walk again", "document.querySelector('#journal').hidden");
     await key("keyDown", "Tab", 9); await key("keyUp", "Tab", 9);
-    await sees("the Book where you left it", "!document.querySelector('#journal').hidden && document.querySelector('#runningHead').textContent === 'Bestiary'");
+    await sees("the Book at its Journal", "!document.querySelector('#journal').hidden && document.querySelector('#runningHead').textContent === 'Journal' && !!document.querySelector('#journalBody .owed') && !!document.querySelector('#journalBody .happenings li')");
   } finally {
     chrome.stop(); vite.stop();
   }

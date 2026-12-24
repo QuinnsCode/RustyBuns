@@ -1960,8 +1960,10 @@ body:has(#worldHud:not([hidden])):not(:has(.title:not([hidden]), .select:not([hi
 .journal .tome.c-journal::after { --mark: linear-gradient(#80602f, #563d1a); } .journal .tome.c-binding::after { --mark: linear-gradient(#6d1824, #420c15); } .journal .tome.c-settings::after { --mark: linear-gradient(#56544e, #33322d); }
 .journal .tome > .ribbons > span { display: flex; gap: inherit; }
 @media (min-width: 960px) {
-  .journal .tome > .ribbons { left: 28px; right: 150px; gap: 7px; justify-content: space-between; }
-  .journal .tome > .ribbons .ribbon { font-size: 16px; padding: 9px 10px 16px; }
+  .journal .tome > .ribbons { left: 28px; right: 62px; gap: 5px; justify-content: space-between; }
+  .journal .tome > .ribbons .ribbon { font-size: 16px; padding: 9px 8px 16px; }
+  body:has(#journal:not([hidden])) .controls-host { visibility: hidden; } /* Settings and the chart are the Book's last pages */
+  .journal .leaf > .page > h2:first-child { margin-top: 14px; }
   .journal .tome > .ribbons > .ahead { justify-content: flex-end; }
 }
 .folio-no { display: none; }
@@ -2008,13 +2010,13 @@ body:has(#worldHud:not([hidden])):not(:has(.title:not([hidden]), .select:not([hi
 .cast-says { text-align: center; }
 /* over a fight: the Book small enough that the ring still shows round it */
 .journal.cast { z-index: 12; background: radial-gradient(ellipse at center, rgba(12, 8, 4, 0.45), rgba(4, 2, 1, 0.78)); }
-.cast-foe .cast-plate { display: grid; place-items: center; margin: 6px auto 12px; } .cast-plate :is(img, svg, canvas) { max-width: min(260px, 60%); max-height: 34vh; height: auto; }
+.journal.cast .tome .cast-plate { margin: 34px 0 40px; } .journal.cast .tome .cast-plate .note-plate { width: min(300px, 34vh); }
 .leaf ol.cast-signs { display: flex; justify-content: center; gap: 26px; list-style: none; margin: 0; padding: 0; }
 .cast-signs li { display: grid; justify-items: center; gap: 2px; opacity: 0.45; } .cast-signs li:is(.on, .done) { opacity: 1; } .cast-signs li.done svg { stroke: var(--moss); }
 .cast-signs b { font: 600 17px/1.1 var(--f-title); }
 .cast-sign { text-align: center; }
 #castAway { display: block; margin: 4px auto 0; }
 @media (max-width: 959px) { .cast-foe h2, .cast-foe .cast-plate { display: none; } .cast .leaf { padding-top: 0; } }
-body.casting :is(.gapnote, #touch, .controls-host, .eq-coach, .mm-guide, .bleed) { visibility: hidden; }
+body.casting :is(.gapnote, #touch, #moveKeys, .controls-host, .eq-coach, .mm-guide, .bleed) { display: none !important; }
 @media (prefers-reduced-motion: reduce) { .sigil *, .pad.off .sigil { animation: none !important; } }
 body.still :is(.sigil *, .pad.off .sigil) { animation: none !important; }

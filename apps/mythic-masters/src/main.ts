@@ -1520,7 +1520,7 @@ function flipTo(to: Tab, then?: () => void) {
   if (!tome || to === tab) { then?.(); return; }
   const was = tomeNow(), from = LEAF[tab], at = LEAF[to], n = leavesFor(at - from);
   openFolio = null; practise?.stop(); practise = null; tab = to; flipping = true; drawJournal(false); flipping = false;
-  if (!stillPages()) { const ms = 130 + n * 17; pen.leaves([0, ...leafTimes(n).map((t) => 184 + t * ms)], 184 + ms + 480); }
+  if (!stillPages()) { const ms = 130 + n * 14; pen.leaves([0, ...leafTimes(n).map((t) => 184 + t * ms)], 184 + ms + 480); }
   void riffle(host, tome, was, from, at, innerWidth >= 960, n, () => { soak($("#journalBody")); if (tab === "binding") practice(); then?.(); });
 }
 /** A leaf of the tome swings over on its spine when you change chapter, the whole page you were reading on its front
@@ -1893,7 +1893,7 @@ function castHand(): Hand | null {
 async function castAt(cur: Match, ease: number): Promise<boolean | null> {
   const host = $("#cast"), tome = host.querySelector<HTMLElement>(".tome")!, foe = bindFoe(cur).c, boss = trip?.kind === "mythic", signs = signsOf(cur);
   const says = host.querySelector<HTMLElement>(".cast-says")!, name = host.querySelector<HTMLElement>(".cast-name")!, c = creature(plain(foe.id));
-  host.querySelector(".cast-foe")!.innerHTML = `<h2>${mark("unmet")}${esc(foe.name)}</h2><div class="cast-plate">${notePlate(c, false)}</div><ol class="cast-signs">${signs.map((s) => `<li><svg viewBox="0 0 100 100" aria-hidden="true"><path d="${pathOf(s)}"/></svg><b>${s === "seal" ? "my seal" : s}</b></li>`).join("")}</ol>`;
+  host.querySelector(".cast-foe")!.innerHTML = `<h2>${mark("unmet")}${esc(foe.name)}</h2><div class="drawn cast-plate"><div>${notePlate(c, false)}</div></div><ol class="cast-signs">${signs.map((s) => `<li><svg viewBox="0 0 100 100" aria-hidden="true"><path d="${pathOf(s)}"/></svg><b>${s === "seal" ? "my seal" : s}</b></li>`).join("")}</ol>`;
   says.textContent = "Trace it before the ink runs dry."; name.textContent = "";
   keys.clear(); fingers.clear(); document.body.classList.add("casting");
   host.hidden = false; folioNos(tome, LEAF.binding);
@@ -2428,6 +2428,7 @@ function captured(foe: Creature, level: number, went: "party" | "journal") {
  * a region's roads opened; or, lost, the next of the line-up steps in, until none is left. */
 function tripOver(m: Match, bound: boolean, how: string, ringOut = false) {
   const t = trip!, j = journey!, won = m.winner === 0, me = j.party[t.slot]!, foe = creature(t.foe.id);
+  if (!won && nextUp(j, new Set([...t.out, t.slot])) < 0) logged(j, { at: Date.now(), kind: "lost", n: t.region.n, id: foe.id }); // for the Book's journal
   online?.fought(foe.id, t.foe.level, won, bound, m.tick / HZ); // the room checks it against the den we walked into
   void achieve("first-fight");
   if (won) void achieve("first-win");

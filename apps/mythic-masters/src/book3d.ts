@@ -7,7 +7,7 @@
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { mulberry32 } from "@rustybuns/util";
-import { emblem, ring } from "./ornaments.ts";
+import { emblem, frame } from "./ornaments.ts";
 import { turnEase } from "./page.ts";
 
 const DEPTH = 2400, THICK = 30, RIM = { x: 34, y: 20 }, DPR = 2;
@@ -27,6 +27,8 @@ function printed(paper: CanvasImageSource | null): HTMLCanvasElement {
   const g = c.getContext("2d")!, rnd = mulberry32(41);
   g.fillStyle = "#d9c391"; g.fillRect(0, 0, c.width, PH);
   if (paper) { const p = g.createPattern(paper, "repeat"); if (p) { g.fillStyle = p; g.fillRect(0, 0, c.width, PH); } }
+  // aged like the pages it flies between (tome.css --sheet), not fresh paper
+  g.globalCompositeOperation = "multiply"; g.fillStyle = "#f3e5cb"; g.fillRect(0, 0, c.width, PH); g.globalCompositeOperation = "source-over";
   for (let k = 0; k < PAGES; k++) {
     const x0 = k * PW, m = 58;
     const edge = g.createRadialGradient(x0 + PW / 2, PH / 2, PH * 0.34, x0 + PW / 2, PH / 2, PH * 0.66);
@@ -70,10 +72,10 @@ void main() {
   bool front = vN.z >= 0.0; vec3 n = normalize(front ? vN : -vN);
   float u = (front == (uDir > 0.0)) ? vUv.x : 1.0 - vUv.x, page = mod(floor(vPage * 97.0) + (front ? 0.0 : 1.0), 4.0);
   vec3 c = texture2D(uInk, vec2((page + clamp(u, 0.004, 0.996)) / 4.0, vUv.y)).rgb;
-  float lit = 0.5 + 0.56 * max(dot(n, normalize(vec3(-0.42, 0.3, 0.86))), 0.0);
+  float lit = 0.66 + 0.42 * max(dot(n, normalize(vec3(-0.42, 0.3, 0.86))), 0.0);
   float through = pow(1.0 - abs(n.z), 2.0) * 0.16; // lamplight coming through a leaf on edge
   float gutter = 0.6 + 0.4 * smoothstep(0.0, 0.16, vUv.x), rim = 1.0 - 0.22 * smoothstep(0.985, 1.0, vUv.x);
-  gl_FragColor = vec4(c * (lit * gutter * rim) + vec3(1.0, 0.72, 0.38) * through, 1.0);
+  gl_FragColor = vec4(c * mix(vec3(1.0, 0.9, 0.76), vec3(1.0), smoothstep(0.66, 1.0, lit)) * (lit * gutter * rim) + vec3(1.0, 0.72, 0.38) * through, 1.0);
 }`;
 
 function build() {
@@ -87,15 +89,15 @@ function build() {
   const lamp = new THREE.DirectionalLight(0xffe2b4, 2.3); lamp.position.set(-0.5, 0.75, 0.9); body.add(lamp, new THREE.AmbientLight(0x9a7a58, 0.5));
   const tile = (url: string, x: number, y: number, colour = true) => { const t = loader.load(url, () => paint()); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(x, y); if (colour) t.colorSpace = THREE.SRGBColorSpace; return t; };
   // the extruded boards' UVs are their own CSS pixels
-  const bark = tile("/paper/bark.png", 1 / 260, 1 / 260), rough = tile("/paper/bark.png", 1 / 260, 1 / 260, false);
-  const wood = new THREE.MeshStandardMaterial({ map: bark, bumpMap: rough, bumpScale: 5, roughness: 0.62, color: 0xc79a74 });
+  const bark = tile("/paper/bark.png", 1 / 400, 1 / 400), rough = tile("/paper/bark.png", 1 / 400, 1 / 400, false);
+  const wood = new THREE.MeshStandardMaterial({ map: bark, bumpMap: rough, bumpScale: 5, roughness: 0.62, color: 0xa87f60 });
   const leather = new THREE.MeshStandardMaterial({ color: 0x3b1a10, roughness: 0.55, bumpMap: rough, bumpScale: 2 });
   const brass = new THREE.MeshStandardMaterial({ color: 0xc9964a, metalness: 1, roughness: 0.3 });
   const worn = new THREE.MeshStandardMaterial({ color: 0x8f6428, metalness: 1, roughness: 0.42 });
   // the edges of the leaves: hairlines of paper, no two alike
   const lines = (() => { const c = document.createElement("canvas"); c.width = 8; c.height = 128; const g = c.getContext("2d")!, r = mulberry32(7); for (let y = 0; y < 128; y++) { const v = r(); g.fillStyle = v < 0.3 ? "#7d6238" : v < 0.65 ? "#b89c68" : "#d8c292"; g.fillRect(0, y, 8, 1); } const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; })();
   const edgeMat = new THREE.MeshStandardMaterial({ map: lines, roughness: 0.95, vertexColors: true, side: THREE.DoubleSide });
-  const under = new THREE.MeshStandardMaterial({ color: 0x9c8155, roughness: 1 });
+  const under = new THREE.MeshStandardMaterial({ map: tile("/paper/vellum.png", 3, 4), color: 0x94866c, roughness: 1 }); // the endpaper
 
   const left = new THREE.Group(), right = new THREE.Group(), whole = new THREE.Group(); // the cover turns with the left
   whole.add(left, right); body.add(whole);
@@ -106,7 +108,7 @@ function build() {
   /** The cover's outside: two ruled frames, the thorn ring and the Book's own engraving, in gold. */
   const tooling = document.createElement("canvas"); tooling.width = 768; tooling.height = 1024;
   const toolTex = new THREE.CanvasTexture(tooling); goldMat.alphaMap = toolTex;
-  void Promise.all([ring(), emblem("title")].map((s) => image(`data:image/svg+xml,${encodeURIComponent(s.replace("<svg", `<svg xmlns="http://www.w3.org/2000/svg" color="#fff"`).replaceAll("currentColor", "#fff"))}`))).then(([r, e]) => {
+  void Promise.all([frame(), emblem("title")].map((s) => image(`data:image/svg+xml,${encodeURIComponent(s.replace("<svg", `<svg xmlns="http://www.w3.org/2000/svg" color="#fff"`).replaceAll("currentColor", "#fff"))}`))).then(([r, e]) => {
     const g = tooling.getContext("2d")!; g.fillStyle = "#000"; g.fillRect(0, 0, 768, 1024); g.strokeStyle = "#fff";
     for (const [i, w] of [[52, 7], [72, 2.5]] as const) { g.lineWidth = w; g.beginPath(); g.roundRect(i, i, 768 - i * 2, 1024 - i * 2, 16); g.stroke(); }
     if (r) g.drawImage(r, 184, 312, 400, 400);
@@ -214,22 +216,25 @@ function build() {
       h.classList.add("bodied"); paint();
     },
     /** The cover turning with the DOM's left leaf (page.ts `turnCover`): the same swing, the same slide. */
-    cover(h: HTMLElement, b: Box, opening: boolean, ms: number, wait: number): boolean {
+    cover(h: HTMLElement, t: HTMLElement, b: Box, opening: boolean, ms: number, wait: number): boolean {
       if (innerWidth < 960 || (h !== host && !h.classList.contains("bodied"))) return false;
       if (back.parentElement !== h) h.prepend(back);
       if (!front.isConnected) document.body.append(front);
       const me = ++count; run = me; front.hidden = false; front.style.opacity = "1";
-      const t0 = performance.now() + wait;
+      // on the DOM's own clock, so the boards and the leaf lying on them never part
+      const t0 = performance.now(); let clock: Animation | undefined;
       const step = () => {
         if (run !== me) return;
-        const t = Math.min(1, Math.max(0, (performance.now() - t0) / ms)), e = turnEase(t), open = opening ? e : 1 - e, a = Math.PI * (1 - open);
+        clock ??= t.getAnimations().find((a) => a.id === "book-cover");
+        const gone = clock && clock.playState !== "idle" ? Number(clock.currentTime ?? 0) : performance.now() - t0;
+        const p = Math.min(1, Math.max(0, (gone - wait) / ms)), e = turnEase(p), open = opening ? e : 1 - e, a = Math.PI * (1 - open);
         aim(b, b.width / 2); whole.position.x = (-b.width / 4) * (1 - open); left.rotation.y = a;
         const over = a > Math.PI / 2; // its outside faces you: over the page. Past that it lies under the left leaf
         for (const c of whole.children) c.visible = c === left ? !over : true;
         bodyTo(b); gl.clear();
         if (over) { for (const c of whole.children) c.visible = c === left; gl.render(body, cam); }
         for (const c of whole.children) c.visible = true;
-        if (t < 1) { requestAnimationFrame(step); return; }
+        if (p < 1 && performance.now() - t0 < wait + ms + 4000) { requestAnimationFrame(step); return; }
         run = 0;
         if (opening) { front.hidden = true; paint(); } else { front.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160 }).finished.catch(() => undefined).finally(() => { if (!run) front.hidden = true; }); }
       };
