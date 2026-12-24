@@ -111,7 +111,27 @@ function signpost(rnd: () => number): string {
   ].join("");
 }
 
-const SEWN = { bestiary: beast, regions: chart, factions: shield, lineup: quill, guides: signpost } as const;
+/** An open book for the Journal: two gold leaves either side of a cream spine, lines inked across them. */
+function journal(rnd: () => number): string {
+  return [
+    sew(satin(line([7, 5.4], [7, 18.8]), () => 8.4, rnd, 0.4, 0.6), ...GOLD), sew(satin(line([17, 5.4], [17, 18.8]), () => 8.4, rnd, -0.4, 0.6), ...GOLD),
+    sew(satin(line([12, 4.6], [12, 20.6]), () => 1.8, rnd, 0, 0.55), ...CREAM), running("M4.4 9h5.4M4.4 12h5.4M4.4 15h3.6M14.4 9h5.2M14.4 12h5.2", 0.6),
+  ].join("");
+}
+/** A sign in its ring for Binding: the ring in gold, the triangle in cream. */
+function sign(rnd: () => number): string {
+  const round: Curve = (t) => [12 + 9 * Math.cos(t * Math.PI * 2), 12 + 9 * Math.sin(t * Math.PI * 2)];
+  const tri = ([[[12, 5.4], [17.6, 15.6]], [[17.6, 15.6], [6.4, 15.6]], [[6.4, 15.6], [12, 5.4]]] as [P, P][]).flatMap(([a, b]) => satin(line(a, b), () => 1.7, rnd, 0, 0.5));
+  return [sew(satin(round, () => 2.4, rnd, 0.2, 0.55), ...GOLD), sew(tri, ...CREAM), knot(12, 12.4, 1)].join("");
+}
+/** A cog for Settings, eight gold teeth round a cream hub. */
+function cog(rnd: () => number): string {
+  const round = (r: number): Curve => (t) => [12 + r * Math.cos(t * Math.PI * 2), 12 + r * Math.sin(t * Math.PI * 2)];
+  const teeth = Array.from({ length: 8 }, (_, i) => { const a = (i / 8) * Math.PI * 2, c = Math.cos(a), s = Math.sin(a); return satin(line([12 + 6.6 * c, 12 + 6.6 * s], [12 + 10.4 * c, 12 + 10.4 * s]), () => 3, rnd, 0, 0.55); }).flat();
+  return [sew(teeth, ...GOLD), sew(satin(round(5.6), () => 3, rnd, 0.2, 0.55), ...GOLD), sew(satin(round(2.2), () => 1.7, rnd, 0, 0.5), ...CREAM)].join("");
+}
+
+const SEWN = { journal, binding: sign, settings: cog, bestiary: beast, regions: chart, factions: shield, lineup: quill, guides: signpost } as const;
 export type Emblem = keyof typeof SEWN;
 const urls = new Map<Emblem, string>();
 /** The ribbon's emblem as a CSS url(), sewn once and kept. */

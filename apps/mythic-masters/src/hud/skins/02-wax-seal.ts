@@ -76,5 +76,5 @@ ${S} .bind small { display: block; font-style: italic; opacity: 0.85; }
 }`,
   render: (v) => v.sides.map((f, i) => side(v, f, i)).join("")
     + `<div class="clock">${glass(v.clock)}<b>${v.clock}</b></div>`
-    + (v.bind ? `<div class="bind">Bind <b>${Math.round(v.bind.chance * 100)}%</b> · press <b>${esc(v.bind.key)}</b> · ink ${v.bind.ink}${v.bind.note ? `<small>${esc(v.bind.note)}</small>` : ""}</div>` : ""),
+    + (v.bind ? `<div class="bind">Bind <b>${v.bind.word}</b> · press <b>${esc(v.bind.key)}</b> · ink ${v.bind.ink}${v.bind.note ? `<small>${esc(v.bind.note)}</small>` : ""}</div>` : ""),
 };

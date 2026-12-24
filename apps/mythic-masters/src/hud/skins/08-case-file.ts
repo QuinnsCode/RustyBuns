@@ -58,5 +58,5 @@ ${S} .bind b { background: #14110d; color: #14110d; padding: 0 4px; } ${S} .bind
 }`,
   render: (v) => v.sides.map((f, i) => side(f, i, v)).join("")
     + `<div class="clock" title="Seconds left"><small>TIME</small>${v.clock}</div>`
-    + (v.bind ? `<div class="bind">${icon("link")} Subject may be recruited: <b>${Math.round(v.bind.chance * 100)}%</b> · ink ${v.bind.ink} · [${esc(v.bind.key)}]${v.bind.note ? `<small>${esc(v.bind.note)}</small>` : ""}</div>` : ""),
+    + (v.bind ? `<div class="bind">${icon("link")} Subject may be recruited: <b>${v.bind.word}</b> · ink ${v.bind.ink} · [${esc(v.bind.key)}]${v.bind.note ? `<small>${esc(v.bind.note)}</small>` : ""}</div>` : ""),
 };

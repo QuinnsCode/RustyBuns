@@ -117,7 +117,7 @@ export function menuLineOf(w: MenuWord, j: Journey | null, burning = false): str
 }
 
 /** A compendium chapter the Book writes its own line over (#4166): the line-up, the bestiary, the regions, the factions. */
-export type Chapter = "lineup" | "bestiary" | "regions" | "factions";
+export type Chapter = "journal" | "binding" | "settings" | "lineup" | "bestiary" | "regions" | "factions";
 
 /** The book's line at the head of a compendium chapter, about your record there instead of the shared demand: who you
  * lead with and who is hurt, the last beast you bound and where, the last page you wrote it, or the fights you keep
@@ -132,6 +132,9 @@ export function pageLineOf(ch: Chapter, j: Journey | null, roster: readonly Crea
     if (hurt) return { ask: `The ${name(lead.id)} leads. The ${name(hurt.id)} is dripping on my page.`, signed: false };
     return { ask: `The ${name(lead.id)} leads. Nobody is dripping. Go and earn the ink.`, signed: true };
   }
+  if (ch === "journal") return { ask: demandOf(j, roster), signed: true };
+  if (ch === "binding") return { ask: "Draw its sign and it is mine. Near enough will do. I am not proud.", signed: true };
+  if (ch === "settings") return { ask: "These are my works. Turn what you like. Do not oil me.", signed: true };
   if (ch === "bestiary") {
     const last = [...j.party, ...j.journal].filter((m) => m.caught && m.caught.where !== BOOK_PAGE).sort((a, b) => a.caught!.at - b.caught!.at).at(-1);
     if (!last) return { ask: "Three from my own five. You have not bound one yourself. Yet.", signed: true };

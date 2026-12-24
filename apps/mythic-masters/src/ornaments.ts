@@ -79,8 +79,24 @@ const SIGNPOST = svg(120, 64, [
   `<path d="M50 60l2 -5M69 59l2 -5" stroke-width="0.8"/>`,
 ].join(""));
 
-export type Chapter = "guides" | "lineup" | "bestiary" | "regions" | "factions" | "title" | "cauldron";
-const EMBLEMS: Record<Chapter, string> = { lineup: STONES, bestiary: EYE, regions: ROSE, factions: LAMP, guides: SIGNPOST, title: GRIMOIRE, cauldron: CAULDRON };
+/** The Journal: a quill over the line it is writing. */
+const JOTTING = svg(120, 64, [
+  `<path d="M84 4q-22 4 -32 22q-6 11 -9 24q14 -4 23 -13q14 -13 18 -33z" stroke-width="1.4"/><path d="M79 10Q58 24 40 56" stroke-width="1.2"/>`,
+  `<path d="M72 11l-3 8M65 15l-4 9M58 21l-4 9M80 17l-9 5M76 25l-10 5M69 33l-10 4" stroke-width="0.7" opacity="0.75"/><path d="M28 58q8 -5 13 -1t12 0t12 0t12 -1t14 0" stroke-width="1.1"/>`,
+].join(""));
+/** Binding: a sign half traced inside its ring. */
+const SIGN = svg(120, 64, [
+  `<circle cx="60" cy="32" r="29" stroke-width="1.4"/><circle cx="60" cy="32" r="26" stroke-width="0.6"/>`,
+  `<path d="M60 11L78 43H42z" stroke-width="1.5"/><path d="M60 53L42 22H78z" stroke-width="0.8" stroke-dasharray="2.5 2.5"/><path d="M52 34q8 -7 16 0q-8 7 -16 0z" stroke-width="1"/><circle cx="60" cy="34" r="1.8" fill="currentColor"/>`,
+].join(""));
+/** Settings: the works, two wheels in mesh. */
+const WORKS = svg(120, 64, (() => {
+  const wheel = (x: number, y: number, r: number, n: number, turn: number) => `<circle cx="${x}" cy="${y}" r="${r}" stroke-width="1.3"/><circle cx="${x}" cy="${y}" r="${(r * 0.32).toFixed(1)}" stroke-width="1.1"/><path d="${Array.from({ length: n }, (_, i) => { const a = (i / n) * Math.PI * 2 + turn, c = Math.cos(a), s = Math.sin(a); return `M${(x + r * c).toFixed(1)} ${(y + r * s).toFixed(1)}L${(x + (r + 4.5) * c).toFixed(1)} ${(y + (r + 4.5) * s).toFixed(1)}`; }).join("")}" stroke-width="3" stroke-linecap="butt"/><path d="${Array.from({ length: 5 }, (_, i) => { const a = (i / 5) * Math.PI * 2 + turn, c = Math.cos(a), s = Math.sin(a); return `M${(x + r * 0.32 * c).toFixed(1)} ${(y + r * 0.32 * s).toFixed(1)}L${(x + r * c).toFixed(1)} ${(y + r * s).toFixed(1)}`; }).join("")}" stroke-width="0.8"/>`;
+  return wheel(49, 35, 19, 13, 0) + wheel(79, 20, 11, 8, 0.3);
+})());
+
+export type Chapter = "journal" | "binding" | "settings" | "guides" | "lineup" | "bestiary" | "regions" | "factions" | "title" | "cauldron";
+const EMBLEMS: Record<Chapter, string> = { lineup: STONES, bestiary: EYE, regions: ROSE, factions: LAMP, guides: SIGNPOST, journal: JOTTING, binding: SIGN, settings: WORKS, title: GRIMOIRE, cauldron: CAULDRON };
 
 /** The frontispiece of a chapter (or of the title scroll and the Book's five). */
 export const emblem = (c: Chapter): string => EMBLEMS[c];
@@ -207,7 +223,7 @@ export const rumour = (n: number): string =>
 
 /** What each engraving weighs, in bytes, as the PR says it. */
 export const weights = (): Record<Chapter | "frame" | "marginalia", number> =>
-  ({ lineup: STONES.length, bestiary: EYE.length, regions: ROSE.length, factions: LAMP.length, guides: SIGNPOST.length, title: GRIMOIRE.length, cauldron: CAULDRON.length, frame: frame().length, marginalia: marginalia(["ember", "tide"]).length });
+  ({ lineup: STONES.length, bestiary: EYE.length, regions: ROSE.length, factions: LAMP.length, guides: SIGNPOST.length, journal: JOTTING.length, binding: SIGN.length, settings: WORKS.length, title: GRIMOIRE.length, cauldron: CAULDRON.length, frame: frame().length, marginalia: marginalia(["ember", "tide"]).length });
 
 /** An engraving as a CSS image, inked in the book's faded brown: for a leaf drawn by CSS alone (the facing leaf of
  * the Settings and result spreads, #3671 round 81), where there is no element to hold the svg. */

@@ -259,7 +259,15 @@ const frac = (v: number) => v - Math.floor(v);
 
 type Curve = readonly [number, number, number, number]; // a cubic-bezier's two inner points, x1 y1 x2 y2
 const TURN_CURVE: Curve = [0.45, 0.05, 0.3, 1];
-const TURN = { duration: 640, easing: `cubic-bezier(${TURN_CURVE.join(",")})` };
+const TURN_MS = 640, TURN_EASE = `cubic-bezier(${TURN_CURVE.join(",")})`;
+const TURN = { duration: TURN_MS, easing: TURN_EASE };
+/** How far a turn has gone at `t` of its time, both 0 to 1: what the browser plays, for what is drawn beside it. */
+export function turnEase(t: number) {
+  if (t <= 0 || t >= 1) return t <= 0 ? 0 : 1;
+  let lo = 0, hi = 1;
+  for (let i = 0; i < 24; i++) { const m = (lo + hi) / 2; if (bezier(TURN_CURVE, m).x < t) lo = m; else hi = m; }
+  return bezier(TURN_CURVE, (lo + hi) / 2).y;
+}
 const PERSPECTIVE = 2400;
 const tilt = (deg: number) => `perspective(${PERSPECTIVE}px) rotateY(${deg}deg)`;
 
@@ -327,7 +335,7 @@ export function sheetOf(page: Element): HTMLElement {
   for (const el of sheet.querySelectorAll("[id]")) el.removeAttribute("id");
   // a leaf still turning on the page (its strips, their shadow, a plate in flight) is not printed on it: copied, it
   // would hang frozen mid-swing on the sheet, fifteen more tomes for a slow GPU to draw while the book shuts (#7920)
-  for (const el of sheet.querySelectorAll(".turning, .turn-shade, .flying, .book-cover")) el.remove();
+  for (const el of sheet.querySelectorAll(".turning, .turn-shade, .flying, .book-cover, .book-body")) el.remove();
   sheet.classList.add("turning-page");
   sheet.setAttribute("aria-hidden", "true");
   return sheet;
@@ -341,15 +349,16 @@ export function sheetOf(page: Element): HTMLElement {
  * The leaf bends instead of swinging as a card: it is cut into strips (`STRIPS`, from the spine out) hinged one to the
  * next, the free edge leading, lifted first and laid down last (`leafFrames`). Each strip is shaded by its own angle
  * to the lamp, the free edge is deckled, the spine side curls out of the gutter, and a shadow follows the free edge. */
-export function turnLeaf(host: Element, box: DOMRect, was: Node | null, now: Node | null, forward: boolean, spread: boolean) {
+export function turnLeaf(host: Element, box: DOMRect, was: Node | null, now: Node | null, forward: boolean, spread: boolean, ms: number = TURN_MS) {
   if (stillPages()) return;
+  const TURN = { duration: ms, easing: TURN_EASE };
   const fromRight = forward || !spread, w = spread ? box.width / 2 : box.width, side: 1 | -1 = fromRight ? 1 : -1;
   const top = Math.max(box.top, 0), h = Math.min(box.bottom, innerHeight) - top;
   if (h <= 0) return;
   const [from, to] = !spread && !forward ? [-180, 0] : [0, forward ? -180 : 180];
   // its front is the half it lifts off (or, coming back over a phone's page, the page it lands on); its back, the
   // half of the new page it lands on
-  const live = now instanceof Element ? pressed(now) : now; // the page under the leaf, off-screen parts emptied
+  const live = now instanceof Element && now.isConnected ? pressed(now) : now; // the page under the leaf, off-screen parts emptied
   const front = !spread && !forward ? live : was, back = spread ? live : null;
   const at = (lifted: boolean) => (fromRight === lifted ? -(box.width - w) : 0); // where the tome sits under the leaf
   const left = fromRight ? box.right - w : box.left, frames = leafFrames(from, to), n = frames.length - 1;
@@ -406,10 +415,10 @@ export function turnLeaf(host: Element, box: DOMRect, was: Node | null, now: Nod
     const x = fromRight ? box.left : box.right - w;
     Object.assign(under.style, { left: `${x}px`, top: `${top}px`, width: `${w}px`, height: `${h}px` });
     print(under, was, at(false), box.top - top, box.width, "face", true);
-    if (now instanceof Element) for (const ink of now.querySelectorAll(".ink")) { const r = ink.getBoundingClientRect(), mid = r.left + r.width / 2; if (mid >= x && mid <= x + w) ink.classList.remove("ink", "pen"); }
+    if (now instanceof Element && now.isConnected) for (const ink of now.querySelectorAll(".ink")) { const r = ink.getBoundingClientRect(), mid = r.left + r.width / 2; if (mid >= x && mid <= x + w) ink.classList.remove("ink", "pen"); }
   }
   const spine = (fromRight ? left : left + w) - box.left, view = viewOf(host, box.left);
-  const shade = castShadow(box, top, h, spine, frames, edge.map((e) => edgeSeen(e.t, e.depth, fromRight, w, h, spine, view)));
+  const shade = castShadow(box, top, h, spine, frames, edge.map((e) => edgeSeen(e.t, e.depth, fromRight, w, h, spine, view)), ms);
   if (under) host.append(under);
   host.append(shade, ...strips);
   void strips[0]!.getAnimations()[0]?.finished.catch(() => undefined).finally(() => { for (const s of strips) s.remove(); shade.remove(); under?.remove(); });
@@ -508,7 +517,8 @@ function print(seg: HTMLElement, tome: Node, x: number, y: number, width: number
  * darkening as the leaf comes down; and a tight contact band hugging the edge's own arc, darkest as the edge nears the
  * paper (#3748: placed by a flat model of the leaf, the soft band lay 80 to 140 px off the edge and read as the page
  * dimming). Both go as the leaf lies flat. */
-function castShadow(box: DOMRect, top: number, h: number, spine: number, frames: ReturnType<typeof leafFrames>, edges: { x: number; y: number }[][]) {
+function castShadow(box: DOMRect, top: number, h: number, spine: number, frames: ReturnType<typeof leafFrames>, edges: { x: number; y: number }[][], ms: number) {
+  const TURN = { duration: ms, easing: TURN_EASE };
   const shade = document.createElement("div"), band = document.createElement("i"), contact = document.createElement("b"), line = document.createElement("span");
   shade.className = "turn-shade";
   shade.setAttribute("aria-hidden", "true");
@@ -559,6 +569,48 @@ export const shadowAt = (p: number) => (p >= 1 ? 0 : Math.min(1, p / 0.1) * (0.6
  * down), faint with the leaf stood high, gone once it lies flat. `lift` is how far off the page the leaf stands. */
 export const contactAt = (p: number, lift: number) => (p >= 1 ? 0 : Math.min(1, p / 0.06) * (0.35 + 0.65 * (1 - lift) ** 1.5));
 
+/** The Book's drawn body (src/book3d.ts), once there is one: its cover turns with the DOM's, and its leaves stream by. */
+interface Body {
+  cover(host: HTMLElement, box: Box, opening: boolean, ms: number, wait: number): boolean;
+  stream(box: Box, spread: boolean, forward: boolean, to: number, n: number, ms: number, page?: (p: number) => void): Promise<void>;
+  prints(): string[];
+  halt(p: number): void;
+}
+let body: Body | null = null;
+export const embody = (b: Body | null) => { body = b; };
+
+let going = 0;
+/** Another part of the Book, `from` one page number `to` another: the leaf you were reading lifts, `n` more stream
+ * after it off your thumb, and the last one lays down the page you wanted, in under two seconds however far it is.
+ * The first and last carry their real words (`turnLeaf`); the ones between are the body's, and the pages under them a
+ * written blank. `landed` runs when the new page starts to show. A second call, or `stopRiffle`, ends the first. */
+export async function riffle(host: HTMLElement, tome: HTMLElement, was: Node | null, from: number, to: number, spread: boolean, n: number, landed: () => void) {
+  const me = ++going, forward = to > from, box = tome.getBoundingClientRect(), b = body;
+  sweep(host);
+  if (stillPages() || !b || !was) { b?.halt(to); landed(); return; }
+  const blank = pressed(tome) as HTMLElement, [verso, recto] = b.prints();
+  for (const h of blank.querySelectorAll(".rh, .rh.chapter, .folio-no")) h.textContent = "";
+  blank.querySelector(".leaf")?.replaceChildren();
+  blank.style.setProperty("--verso", verso!); blank.style.setProperty("--recto", recto!); blank.classList.add("anypage");
+  const under = document.createElement("div"), top = Math.max(box.top, 0), h = Math.min(box.bottom, innerHeight) - top;
+  under.className = "turning under any"; under.setAttribute("aria-hidden", "true");
+  Object.assign(under.style, { left: `${box.left}px`, top: `${top}px`, width: `${box.width}px`, height: `${h}px` });
+  print(under, blank, 0, box.top - top, box.width, "face", true);
+  host.append(under);
+  turnLeaf(host, box, was, blank, forward, spread, FIRST);
+  await new Promise((ok) => setTimeout(ok, FIRST * 0.46));
+  if (me !== going) return;
+  const nos = under.querySelectorAll(".folio-no");
+  await b.stream(box, spread, forward, to, n, 130 + n * 17, (p) => { nos.forEach((el, i) => { el.textContent = String(Math.round(p) * 2 + i); }); });
+  if (me !== going) return;
+  under.remove(); landed();
+  turnLeaf(host, box, blank, tome, forward, spread, LAST);
+}
+const FIRST = 400, LAST = 520;
+/** Everything a turn left in the air over `host`, gone. */
+function sweep(host: Element) { for (const el of host.querySelectorAll(":scope > :is(.turning, .turn-shade)")) el.remove(); }
+export function stopRiffle(host: Element, at: number) { going++; sweep(host); body?.halt(at); }
+
 /** The bound book opening or shutting over `tome` (laid out in `host`). Shut, only its right half is there, in the
  * middle of the screen under the cover. The cover turns on the spine, and its back is the left half of the spread, so
  * the right leaf lies still under it and the two halves stay one book, sliding over as it opens to keep it centred.
@@ -578,6 +630,7 @@ export function turnCover(host: HTMLElement, tome: HTMLElement, opening: boolean
   Object.assign(layer.style, { left: `${box.left}px`, top: `${box.top}px`, width: `${box.width}px`, height: `${box.height}px` });
   cover.className = "cover"; cover.style.left = `${half}px`;
   layer.append(cover); host.append(layer);
+  if (half && body?.cover(host, { left: box.left, top: box.top, width: box.width, height: box.height } as DOMRect, opening, ms, wait)) layer.classList.add("drawn");
   // the live book moves first: ink on it waits for a page that is still moving (`landing`)
   const shut = `translateX(${-half / 2}px)`, flat = "translateX(0px)", path = opening ? [shut, flat] : [flat, shut];
   const clipPath = half ? "inset(-60px -60px -90px 50%)" : "inset(-60px -60px -90px -60px)";

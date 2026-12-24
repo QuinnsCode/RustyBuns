@@ -24,7 +24,7 @@ export function dial(chapters: readonly (readonly [Chapter, string])[], opened: 
   const el = Object.assign(document.createElement("div"), { id: "bookDial", className: "book-dial", hidden: true });
   el.setAttribute("role", "menu"); el.setAttribute("aria-label", "The Book's chapters");
   el.innerHTML = `<div class="wheel"><svg viewBox="0 0 400 400" aria-hidden="true"><circle class="disc" cx="200" cy="200" r="184"/>${chapters.map((_, i) => {
-    const m = i * turn, a = on(OUT, m - turn / 2 + 1), b = on(OUT, m + turn / 2 - 1), c = on(IN, m + turn / 2 - 3), d = on(IN, m - turn / 2 + 3);
+    const m = i * turn, a = on(OUT, m - turn / 2 + 0.8), b = on(OUT, m + turn / 2 - 0.8), c = on(IN, m + turn / 2 - 2), d = on(IN, m - turn / 2 + 2);
     return `<path class="part" d="M${a}A${OUT} ${OUT} 0 0 1 ${b}L${c}A${IN} ${IN} 0 0 0 ${d}z"/>`;
   }).join("")}<circle class="hub" cx="200" cy="200" r="62"/><circle class="rim" cx="200" cy="200" r="52"/><g class="stick"><circle class="knob" cx="200" cy="200" r="25"/><circle class="knob-ring" cx="200" cy="200" r="15"/></g></svg>`
     + chapters.map(([id, label], i) => { const [x, y] = on(MID, i * turn); return `<button type="button" role="menuitem" data-i="${i}" style="left:${x / 4}%;top:${y / 4}%">${emblem(id)}<span>${esc(label)}</span></button>`; }).join("")

@@ -42,5 +42,5 @@ ${S} .bind small { flex-basis: 100%; text-align: center; font-size: 15px; color:
   render: (v) => `<svg class="defs" aria-hidden="true"><filter id="mm-pencil"><feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="4"/><feDisplacementMap in="SourceGraphic" scale="4"/></filter></svg>`
     + v.sides.map((f, i) => side(f, i, v.hits.find((h) => h.by !== i)?.age)).join("")
     + `<div class="clock">${v.clock}</div>`
-    + (v.bind ? `<div class="bind">${icon("link")}<b>${esc(v.bind.key)}</b> bind ${Math.round(v.bind.chance * 100)}% · ink ${v.bind.ink}${v.bind.note ? `<small>${esc(v.bind.note)}</small>` : ""}</div>` : ""),
+    + (v.bind ? `<div class="bind">${icon("link")}<b>${esc(v.bind.key)}</b> bind ${v.bind.word} · ink ${v.bind.ink}${v.bind.note ? `<small>${esc(v.bind.note)}</small>` : ""}</div>` : ""),
 };

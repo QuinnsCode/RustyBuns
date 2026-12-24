@@ -73,5 +73,5 @@ ${S} .bind small { display: block; opacity: .75; }
 }`,
   render: (v) => v.sides.map((f, i) => side(f, i, v)).join("")
     + `<div class="mid"><span class="rec ${v.tick % 60 < 40 && !v.over ? "" : "off"}"><i></i>REC</span><span class="tc" title="Seconds left">00:${two(Math.floor(v.clock / 60))}:${two(v.clock % 60)}:${two(v.tick % 30)}</span></div>`
-    + (v.bind ? `<div class="bind">${icon("link")} TRACKING LOCK ${Math.round(v.bind.chance * 100)}% · tape ${v.bind.ink} · [${esc(v.bind.key)}]${v.bind.note ? `<small>${esc(v.bind.note)}</small>` : ""}</div>` : ""),
+    + (v.bind ? `<div class="bind">${icon("link")} TRACKING LOCK ${v.bind.word} · tape ${v.bind.ink} · [${esc(v.bind.key)}]${v.bind.note ? `<small>${esc(v.bind.note)}</small>` : ""}</div>` : ""),
 };
