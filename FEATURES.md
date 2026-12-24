@@ -1107,6 +1107,16 @@ If the set is not ready, the game plays the usual intro, and thus a fight never 
 
 </details>
 
+### Real places stand in a game's world at their real size
+
+In Mythic Masters, the Valley of Mexico has things that only it has. You can walk up to Tula's four stone warriors, the round pyramid of Cuicuilco, two painted canal boats with wild axolotls beside them, and firs covered in monarch butterflies.
+
+<details><summary>More</summary>
+
+Each one stands near its own stone on the trail. `SPOTS` in `apps/mythic-masters/src/world/props.ts` says which stone, how many, and how far apart. The pyramid is 110 m across, and thus it is set into the canyon wall. A canal stands level on uneven ground, and the axolotls float at its water line. `mythicMasters.world.toProp("trajinera")` puts you in front of one.
+
+</details>
+
 ### Bake a game's models smaller, with lower-detail copies and a credits list
 
 `bun run bake <app>` shrinks every GLB under the app's `public/`, turns its textures into KTX2, and makes two lower-detail copies of each. The originals are not changed. Mythic Masters' 124 models go from 31 MB to 17 MB, and its beasts now load the baked copies, the lower-detail ones when far off.
