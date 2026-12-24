@@ -89,6 +89,19 @@ A bare address opens on the logo: a redwood whose trunk runs down into the end o
 
 With no level in the address there is no rider: a slow camera tours a park chosen at random (`?tour=half-dome` picks one, `?at=40` starts forty seconds in) behind the title menu and the park picker, whose text sits in rounded, 80% opaque panels. It sweeps round the spawn, the park's landmark and its biggest pieces from a high, narrow, near-isometric angle, then flies up the hill to the highest ground for one wide pan over everything (`src/render/tour.ts`, a pure function of time). It is the live game scene, so nothing is recorded or served as video. On the picker, **Ride** starts the park on show, **Next park** flies over another, and a card per park starts that one.
 
+## The trailer
+
+A 38-second film shot in the running game: a fingerboard the size of a car over a volcano, one line in each of four parks, six quick tricks, the roadster swap in mid-air, the name. One command, at the repo root, shoots it again and puts it on eqosys, in about two minutes:
+
+```
+bun scripts/trailers.ts skate-tech-park/trailer
+```
+
+- `trailer/rides.ts` holds the lines, as the moves an agent sends (`skate_line`). The real sim rides them, so each trick call on screen is one the game made. `shoot.ts` names the second if a change to the feel makes one of them fall.
+- `trailer/film.json` is the shot list (`@rustybuns/util/lab/shotlist`): cameras, cuts and captions. A take's note is its ride and the second of it to start at. The cameras keep the board between themselves and the park's landmark.
+- `trailer/score.ts` makes the music from code, with a clack where the board pops or lands. `trailer/timeline.ts` holds the seconds the music turns on: move a cut there and in `film.json` together.
+- `bun apps/skate-tech-park/trailer/shoot.ts --stills` draws the middle of every shot on one sheet, and `--at 1,2.5` just those seconds. The 1080p film lands in `trailer/out/`, which git ignores.
+
 ## An agent can ride it
 
 For fun: in a browser with WebMCP (`document.modelContext`), the page hands an agent the board. `src/agent.ts` registers

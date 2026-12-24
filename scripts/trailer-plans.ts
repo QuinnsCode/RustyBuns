@@ -9,7 +9,6 @@ export interface Take { name: string; path: string; /** The window, for a page l
 /**
  * A piece of a take, 3 s or less: `fx` are push (a slow zoom), punch (a fast one), slow, fast, shake, flash, glitch, mono, dark,
  * calm (a slow sideways glide in muted colour: the quiet before) and burst (a snap-zoom, flash, shake and colour split: busting in).
- * `calmThenBurst` below lays them out the way a reel opens: two or three calm shots, then it busts in.
  */
 export type Cut = { take: string; at: number; len?: number; fx?: string[]; say?: string; sub?: string } | { card: string; kicker?: string; line?: string; code?: string; len?: number; end?: boolean };
 export interface Reel { name: string; title: string; cuts: Cut[]; crf?: number; /** A film the app shoots itself, in place of cuts: its script (it makes the picture and the score), the 1080p file that writes, both from the repo root, and the still's second. */ film?: { script: string; file: string; still: number } }
@@ -36,12 +35,6 @@ const taps = (keys: string[], secs: number, every: number, from = 0.3): Step[] =
 /** Clicks the first button or link whose words start with `text`. */
 const press = (text: string): string => `[...document.querySelectorAll("button,a,[role=button]")].find((e) => e.textContent.trim().toLowerCase().startsWith(${JSON.stringify(text.toLowerCase())}))?.click()`;
 const mm = (name: string, q: string, secs: number): Take => ({ name, path: `/?${q}`, wait: 8000, secs, css: noHud() });
-
-/** A reel's opening: the calm shots glide in muted colour, then the first burst shot busts in (any app's reel can use it). */
-const calmThenBurst = (calm: Cut[], burst: Cut[]): Cut[] => [
-  ...calm.map((c): Cut => ("take" in c ? { ...c, fx: ["calm", ...(c.fx ?? [])] } : c)),
-  ...burst.map((c, i): Cut => (i === 0 && "take" in c ? { ...c, fx: ["burst", ...(c.fx ?? []).filter((f) => f !== "flash")] } : c)),
-];
 
 // Qollab Studio's jam room with a band in it: three people dressed and seated (qjam.live, the events a sesh brings), so a
 // take shows what meeting up there looks like without a server. `__band.play()` has them press keys on their tracks.
@@ -458,32 +451,12 @@ export const STAGES: Record<string, Stage> = {
         { seconds: 1.6, push: 1, jets: true }, { seconds: 1.3, ollie: true, trick: "tre flip", jets: true }, { seconds: 1.4, push: 1, jets: true, fan: true }, { seconds: 1.3, ollie: true, manual: "tail", steer: 1 },
         { seconds: 1.4, push: 1, jets: true }, { seconds: 1.4, ollie: true, trick: "double kickflip" }, { seconds: 1.4, push: 1, jets: true }, { seconds: 1.4, ollie: true, trick: "laser flip", steer: -1 }, { seconds: 2, push: 1, jets: true },
       ] }) }] })),
-      // A slow roll with no tricks, steering gently past the park's ramps: the calm before the burst.
-      ...[["cruise-yosemite", "yosemite-falls", "creek%20halfpipe"], ["cruise-canyon", "grand-canyon", "vert"], ["cruise-arches", "arches", "vert"]].map(([name, level, spawn]): Take => ({ name, path: `/?level=${level}&spawn=${spawn}&nosweep`, css: noHud(), secs: 9, steps: [{ at: 0.5, js: run("skate_line", { moves: [
-        { seconds: 1.2, push: 0.6 }, { seconds: 2, push: 0.25, steer: 0.35 }, { seconds: 2, push: 0.25, steer: -0.3 }, { seconds: 2.5, push: 0.2 },
-      ] }) }] })),
-      ...[["rail", "el-capitan"], ["rail-teton", "grand-teton"]].map(([name, level]): Take => ({ name, path: `/?level=${level}&spawn=rail&nosweep`, css: noHud(), secs: 12, steps: [{ at: 0.5, js: run("skate_line", { moves: [
+      ...[["rail-teton", "grand-teton"]].map(([name, level]): Take => ({ name, path: `/?level=${level}&spawn=rail&nosweep`, css: noHud(), secs: 12, steps: [{ at: 0.5, js: run("skate_line", { moves: [
         { seconds: 1.2, push: 1 }, { seconds: 0.4, ollie: true }, { seconds: 2.5, push: 0.3 }, { seconds: 1.2, ollie: true, trick: "kickflip" }, { seconds: 1.5, push: 1 }, { seconds: 0.4, ollie: true }, { seconds: 2, push: 0.3 },
       ] }) }] })),
     ],
     reels: [
-      // The quiet park first (a slow roll past the ramps, nobody doing anything), then it busts in shredding.
-      { name: "shred-the-parks", title: "Shred the parks", crf: 29, cuts: calmThenBurst([
-        { take: "cruise-yosemite", at: 1, len: 2.8, say: "Yosemite Falls", sub: "a quiet evening at the park" },
-        { take: "cruise-canyon", at: 1.5, len: 2.6, say: "Grand Canyon" },
-        { take: "cruise-arches", at: 1.5, len: 2.4, say: "Arches" },
-      ], [
-        { take: "halfpipe", at: 3.6, len: 2.4, fx: ["slow"], say: "Tre flip" },
-        { take: "vert-capitan", at: 3, len: 1.6, fx: ["punch", "shake"] },
-        { take: "vert-canyon", at: 0.6, len: 1.6, fx: ["punch", "flash"] },
-        { take: "rail", at: 1, len: 2, fx: ["push"], say: "Grind it" },
-        { take: "vert-capitan", at: 5.4, len: 2, fx: ["slow", "flash"], say: "Jets on" },
-        { take: "vert-arches", at: 5, len: 1.4, fx: ["punch", "glitch"] },
-        { take: "halfpipe", at: 9, len: 2.4, fx: ["slow", "shake"], say: "360 hardflip" },
-        { take: "rail-teton", at: 1.5, len: 1.6, fx: ["punch"] },
-        { take: "vert-capitan", at: 7.2, len: 1.8, fx: ["fast", "shake"] },
-        { card: "Skate Tech Park", kicker: "Fingerboard National Parks", line: "Every national park in America, on a board with jets.", end: true, len: 2.4 },
-      ]) },
+      { name: "trailer", title: "The trailer", crf: 30, cuts: [], film: { script: "apps/skate-tech-park/trailer/shoot.ts", file: "apps/skate-tech-park/trailer/out/skate-tech-park-trailer.mp4", still: 11.8 } },
       { name: "parks", title: "The parks", cuts: [
         { take: "halfpipe", at: 0.3, len: 2.6, fx: ["push"], say: "Yosemite Falls" },
         { take: "vert-capitan", at: 0.3, len: 2.6, fx: ["push"], say: "El Capitan" },
