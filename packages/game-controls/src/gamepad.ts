@@ -83,18 +83,31 @@ export interface PadState {
 }
 
 /** The slice of a browser Gamepad this reads, so a test can hand in a plain object. */
-export interface PadSnapshot { connected: boolean; axes: readonly number[]; buttons: readonly { pressed: boolean; value?: number }[] }
+export interface PadSnapshot {
+  connected: boolean; axes: readonly number[]; buttons: readonly { pressed: boolean; value?: number }[];
+  vibrationActuator?: { playEffect?: (type: "dual-rumble", p: { duration: number; strongMagnitude: number; weakMagnitude: number }) => Promise<unknown> } | null;
+}
+
+const browserPads = (): ArrayLike<PadSnapshot | null> => (typeof navigator !== "undefined" ? navigator.getGamepads?.() ?? [] : []);
+/** The first pad plugged in, or null. */
+export function firstPad(list: ArrayLike<PadSnapshot | null> = browserPads()): PadSnapshot | null {
+  for (let i = 0; i < list.length; i++) if (list[i]?.connected) return list[i]!;
+  return null;
+}
+/** Shake the pad: `strong` is the low motor, `weak` the buzz, 0 to 1. A pad that can't is left alone. The game checks its own Rumble setting first. */
+export function rumble(strong: number, weak: number, ms: number, pad = firstPad()): void {
+  const run = pad?.vibrationActuator?.playEffect?.("dual-rumble", { duration: ms, strongMagnitude: strong, weakMagnitude: weak });
+  run?.catch(() => {}); // unplugged mid-shake
+}
 
 const empty = (): PadState => ({ connected: false, left: { x: 0, y: 0 }, right: { x: 0, y: 0 }, held: new Set(), pressed: new Set(), raw: [] });
 
 /** Read the first connected pad once a frame, or the one in slot `index` (a couch game gives each seat its own). `zone` is the stick dead zone. */
-export function createPad(binds: PadBindingSet, zone = 0.15, read: () => ArrayLike<PadSnapshot | null> = () => (typeof navigator !== "undefined" ? navigator.getGamepads?.() ?? [] : []), index?: number) {
+export function createPad(binds: PadBindingSet, zone = 0.15, read: () => ArrayLike<PadSnapshot | null> = browserPads, index?: number) {
   let prev = new Set<number>();
   const first = (): PadSnapshot | null => {
     const list = read();
-    if (index !== undefined) return list[index]?.connected ? list[index] : null;
-    for (let i = 0; i < list.length; i++) if (list[i]?.connected) return list[i];
-    return null;
+    return index === undefined ? firstPad(list) : list[index]?.connected ? list[index] : null;
   };
   return {
     binds,

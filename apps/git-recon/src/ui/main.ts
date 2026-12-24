@@ -22,7 +22,7 @@ import { briefing, missionFor, OVERRUN } from "../sim/missions.ts";
 import { CAMPAIGN, chapterOf, nextChapter, opened } from "../sim/campaign.ts";
 import { Director, type Stage } from "../sim/director.ts";
 import { isSetPiece, rollTake, SET_PIECES, stageTake, type SetPieceId, type Take } from "../sim/rewatch.ts";
-import { CircleHelp, createElement, Lock, LogIn, LogOut, Play, Users } from "lucide";
+import { CircleHelp, createElement, Lock, LogIn, LogOut, Play, RotateCcw, Settings, Users } from "lucide";
 import { tutorial } from "@rustybuns/util/tutorial";
 import { achieve, achievements, canSignIn, finishSignIn, fresh, login, reportButton, signInHere, signOut } from "../eqosys.ts";
 import { signInToJoin } from "@rustybuns/util/lobby";
@@ -30,15 +30,15 @@ import { KEYS, keyLabel, WEAPONS, type WeaponId } from "../sim/weapons.ts";
 import { isRole, nextRole, ROLE_ORDER, ROLES, type RoleId } from "../sim/roles.ts";
 import { STREAKS, VEHICLES, vehicleName } from "../sim/vehicles.ts";
 import { weaponIcon } from "./icons.ts";
-import { FIELD, muffle, place, play, VOICES, type Voice } from "./audio.ts";
+import { FIELD, muffle, place, play, VOICES, type Voice, wake } from "./audio.ts";
 import { BUILDS, type BuildId } from "./figure.ts";
 import { Battle } from "./net.ts";
 import { joinParty, makeParty, partyCode, ROOM } from "./lobby.ts";
 import { headById, headCanvas, HEADS, isOpen } from "./heads.ts";
 import { blockOf, buildWorld, type World } from "./scene.ts";
 import { mountTouch } from "./touch.ts";
-import { bind, KEY, pad } from "./bindings.ts";
-import { DEFAULTS, mountControls, volumeOf } from "@rustybuns/game-controls";
+import { bind, KEY, pad, PAD_ACTIONS, PAD_BACK } from "./bindings.ts";
+import { buttonName, createPadMenu, DEFAULTS, mountControls, type PadState, rumble, volumeOf } from "@rustybuns/game-controls";
 import { addCommands, howToPlay, wordsOf } from "@rustybuns/util/commands";
 import { mountPalette } from "@rustybuns/util/palette";
 import { drawTally } from "./tally.ts";
@@ -117,7 +117,7 @@ function showCampaign() {
     if (locked) b.querySelector("code")!.replaceChildren(createElement(Lock));
     b.disabled = locked;
     // Boot camp from the menu is where a first-timer starts: the tutorial runs over it.
-    b.onclick = () => { start(def); if (i === 0) coach.start(); };
+    b.onclick = () => launch(def, i === 0 ? () => coach.start() : undefined);
     list.append(b);
   });
   showRepo();
@@ -189,7 +189,7 @@ $("place").onsubmit = async (e) => {
   try {
     const def = placeLevel(await groundFor(at.lat, at.lon));
     status.textContent = "";
-    start(def);
+    launch(def);
   } catch (err) {
     status.textContent = err instanceof Error ? err.message : String(err);
     status.classList.add("bad");
@@ -269,12 +269,58 @@ function start(def: LevelDef) {
   if (ch) feed(ch.story);
 }
 
+/** A screen gives way to the next under one short fade of paper (styles in console.css; none under reduced motion). */
+function turn() {
+  const v = $("veil");
+  v.classList.remove("on");
+  void v.offsetWidth;
+  v.classList.add("on");
+}
+/** Puts focus on the button a screen is there for, so Enter, the arrows and a pad all start from it. */
+const land = (el: HTMLElement | null | undefined) => { el?.focus({ preventScroll: true }), el?.scrollIntoView({ block: "nearest" }); };
+
+/** A level from a menu: the skeleton goes up and is painted, the level is built behind it, and it lifts on the first frame. */
+let loading = false;
+function launch(def: LevelDef, then?: () => void) {
+  if (loading) return;
+  loading = true;
+  $("loading-name").textContent = def.name;
+  $("menu").hidden = $("results").hidden = true, $("loading").hidden = false;
+  turn();
+  const soon = (f: () => void) => requestAnimationFrame(() => requestAnimationFrame(f));
+  soon(() => {
+    try { start(def), then?.(); }
+    catch (err) { toMenu(); throw err; }
+    finally { soon(() => { loading = false, $("loading").hidden = true, turn(); }); }
+  });
+}
+
+/** Paused, on your own the level stands still; a battle goes on without you. The mouse is let go, so Esc lands here too. */
+let paused = false, pausedAt = 0;
+function pause(on: boolean) {
+  if (on === paused || (on && (loading || !current || current.take || film.beat || current.game.status !== "playing"))) return;
+  paused = on, pausedAt = performance.now();
+  $("paused").hidden = !on;
+  document.documentElement.toggleAttribute("data-paused", on);
+  turn();
+  if (!on) return void (current && !onPad() && lock());
+  keys.clear(), fire = zoom = false, touch.fire = false;
+  document.exitPointerLock?.();
+  $("restart").hidden = !!current!.net;
+  $("quit").lastChild!.textContent = current!.net ? "Leave the battle" : "Quit to levels";
+  $("paused-body").textContent = current!.net ? "The battle goes on without you." : `${current!.def.name}, ${clock(current!.game.time)} in. ${briefing(missionFor(current!.def.id))}.`;
+  land($("resume"));
+}
+
 /** Into a level: the scene, the camera behind you, the HUD. On your own or in a battle (net). */
 function begin(def: LevelDef, repo: RepoSnapshot, game: Game, brief: string, net?: Net, take?: Take) {
   if (!take) void achieve("played"), void achieve("alpha");
+  pause(false), missAt = Infinity;
+  current?.world.dispose();
   const world = buildWorld(game.map, { head: me.head, build: me.build }, repo.text, auto.quality);
   suns.splice(0, suns.length, world.sun);
   applyQuality(auto.quality, renderer, suns);
+  world.warm(renderer, camera), wake();
   // The chapter's set pieces, on your own; a battle has none.
   const director = take?.director ?? new Director(game, net ? undefined : CAMPAIGN[chapterOf(def.id)]);
   current = { def, repo, game, world, director, started: performance.now(), net, take };
@@ -300,30 +346,52 @@ function begin(def: LevelDef, repo: RepoSnapshot, game: Game, brief: string, net
 
 /** The first-time tutorial (@rustybuns/util/tutorial) over Boot camp: look, move, scope, fire and swap, each ticked once
  *  the player has done it (`did`, from their own input each frame; `yaw` and `weapon` are where the level started). */
+/** Whether the pad was the last thing touched, so the page names its buttons and not the keys. */
+const onPad = () => "pad" in document.documentElement.dataset;
+/** The pad's button for an action, by the name on it. */
+const btn = (id: string) => buttonName(pad.binds.get(id));
+/** A tutorial step's keys and words for whoever is playing: read as the card is drawn. */
+const step = (title: string, keys: string[], say: string, padKeys: string[] | (() => string[]), padSay: string | (() => string), done: () => boolean) => ({
+  title, done,
+  get keys() { return !onPad() ? keys : typeof padKeys === "function" ? padKeys() : padKeys; },
+  get say() { return !onPad() ? say : typeof padSay === "function" ? padSay() : padSay; },
+});
 const did = { yaw: 0, weapon: "", look: false, move: false, scope: false, fire: false, swap: false };
 const coach = tutorial({
   prefix: "git-recon",
   account: { achieve, achievements },
   steps: [
-    { title: "Look around", keys: ["Mouse"], say: "Click the field first to take the mouse. On a phone, drag away from the stick.", done: () => did.look },
-    { title: "Move", keys: ["W", "A", "S", "D"], say: "Or the left stick. Space jumps, Shift dive-rolls.", done: () => did.move },
-    { title: "Scope in", keys: ["Right click"], say: "With rebase in hand: again steps in further, a third time out.", done: () => did.scope || !current?.game.you().kit.includes("rebase") },
-    { title: "Fire", keys: ["Click"], say: "At whatever the crosshair is on. R reloads.", done: () => did.fire },
-    { title: "Swap guns", keys: ["Wheel"], say: "Or the number keys: each gun is a git command.", done: () => did.swap },
+    step("Look around", ["Mouse"], "Click the field first to take the mouse. On a phone, drag away from the stick.", ["Right stick"], "Start pauses.", () => did.look),
+    step("Move", ["W", "A", "S", "D"], "Or the left stick. Space jumps, Shift dive-rolls.", ["Left stick"], () => `${btn("jump")} jumps, ${btn("roll")} dive-rolls.`, () => did.move),
+    step("Scope in", ["Right click"], "With rebase in hand: again steps in further, a third time out.", () => [btn("scope")], "With rebase in hand: again steps in further, a third time out.", () => did.scope || !current?.game.you().kit.includes("rebase")),
+    step("Fire", ["Click"], "At whatever the crosshair is on. R reloads.", () => [btn("fire")], () => `At whatever the crosshair is on. ${btn("reload")} reloads.`, () => did.fire),
+    step("Swap guns", ["Wheel"], "Or the number keys: each gun is a git command.", () => [btn("prevGun"), btn("nextGun")], "Each gun is a git command.", () => did.swap),
   ],
 });
 
 function toMenu() {
   const net = current?.net;
+  pause(false);
+  current?.world.dispose();
   current = null;
   undaze();
   if (net) leaveBattle(net);
   document.exitPointerLock?.();
   $("menu").hidden = false, $("hud").hidden = true, $("results").hidden = true, $("board").hidden = true;
   showHeads();
+  turn(), landMenu();
 }
-$("again").onclick = () => current && start(current.def);
+/** The menu starts on the furthest chapter open to you: the one to play next. */
+const nextLevel = () => [...list.querySelectorAll<HTMLElement>("button.level:not(:disabled)")].at(-1);
+const landMenu = () => land(nextLevel());
+$("again").onclick = () => current && launch(current.def);
 $("back").onclick = toMenu;
+for (const [id, icon, act] of [
+  ["resume", Play, () => pause(false)],
+  ["restart", RotateCcw, () => current && launch(current.def)],
+  ["settings", Settings, () => document.querySelector<HTMLButtonElement>(".gc-cog")?.click()],
+  ["quit", LogOut, toMenu],
+] as const) $(id).prepend(createElement(icon)), ($(id).onclick = () => void act());
 
 /* ---------------- battles ---------------- */
 
@@ -592,10 +660,15 @@ window.addEventListener("keydown", (e) => {
   if (film.beat) { filmSkip = true; return; }
   if (!current) return;
   if (current.take) { if (!e.repeat) toMenu(); return; }
+  if (loading) return;
+  // Esc pauses and goes on again; captured, the browser takes that Esc to let go of the mouse (pointerlockchange pauses).
+  if (e.code === "Escape" && !e.repeat && current.game.status === "playing" && performance.now() - pausedAt > 250) return pause(!paused);
+  if (paused) return;
   // A key you moved arrives as the code the game knows the action by.
   const code = e.code === "Escape" ? e.code : bind.canon(e.code);
   keys.add(code);
-  if (code === "Space") jump = true, prone = false, e.preventDefault();
+  // On the debrief, Space presses the button it's on.
+  if (code === "Space" && current.game.status === "playing") jump = true, prone = false, e.preventDefault();
   // Z drops you prone and gets you up again; crouching or jumping gets you up too.
   if (code === "KeyZ" && !e.repeat) prone = !prone;
   if (code === "KeyC" || code === "ControlLeft") prone = false;
@@ -643,11 +716,12 @@ let dazed = 0; // how knocked silly the view is, 0..1 (cinema)
 mountControls({
   key: KEY, bindings: bind, pad, parent: $("controls-host"), title: "Controls",
   skin: "house",
-  show: ["touchAxes", "audio", "view"], hide: ["music", "musicOn"],
+  show: ["touchAxes", "audio", "view"], hide: ["music", "musicOn"], enable: ["rumble"],
   sounds: [["guns", "Gunfire"], ["blasts", "Blasts and falling files"], ["hits", "Hits and kills"], ["shield", "Shield"], ["pickups", "Pickups"], ["setpieces", "Set-piece cues"]],
-  keys: [["Mouse / right stick", "Aim"], ["Left stick", "Move"], ["Click / Right click", "Fire / Scope (rebase: a press steps in, again further, again out)"], ["Wheel", "Swap gun"], ["Esc", "Let go of the mouse"]],
+  keys: [["Mouse / right stick", "Aim"], ["Left stick", "Move"], ["Click / Right click", "Fire / Scope (rebase: a press steps in, again further, again out)"], ["Wheel", "Swap gun"], ["Esc / Start", "Pause"]],
   onChange: (s) => { ctl = s; paint(); },
-  onToggle: (open) => { if (open) document.exitPointerLock?.(); },
+  // Mid-level, the settings are a page of the pause menu: they open over it and close back onto it.
+  onToggle: (open) => { if (open) pause(true); else if (paused) land($("settings")); else if (!current) landMenu(); },
 });
 // The field manual's way out is pinned in a footer at the foot of the page (styles.css, round 14): the same close
 // button, moved, so the list scrolls between the stamped head and it.
@@ -660,6 +734,51 @@ mountControls({
     card.append(foot);
   }
 }
+/* ---------------- the pad in the menus ---------------- */
+
+/** The screen on top, the one focus may be in; null while you're playing or watching. */
+function screen(): HTMLElement | null {
+  if (film.beat || loading || current?.take) return null;
+  const about = $("about");
+  if (about.matches(":popover-open")) return about;
+  for (const el of [document.querySelector<HTMLElement>(".gc-dialog"), $("paused"), $("results"), $("menu")]) if (el && !el.hidden) return el;
+  return null;
+}
+const more = document.querySelector<HTMLDetailsElement>(".more")!;
+/** B: out of whatever is on top, one step. */
+function backOut() {
+  const at = screen();
+  if (at === $("about")) at.hidePopover();
+  else if (at?.matches(".gc-dialog")) at.querySelector<HTMLButtonElement>(".gc-close")?.click();
+  else if (at === $("paused")) pause(false);
+  else if (at === $("results")) toMenu();
+  else if (more.open) more.open = false, landMenu();
+}
+const padMenu = createPadMenu({
+  scope: screen,
+  // A row waiting for its new button has the pad to itself; so does the command palette, which is typed into.
+  enabled: () => !document.querySelector(".gc-key.on, .rb-pal:not([hidden])"),
+  first: (root) => root === $("menu") ? nextLevel() ?? null : root === $("results") ? ($("next").hidden ? $("again").hidden ? $("back") : $("again") : $("next")) : root === $("paused") ? $("resume") : root.querySelector(".gc-tab, .gc-profiles button"),
+  // The role pickers are drawn again on every pick: the same role keeps the focus.
+  key: (el) => el.id || (el.parentElement?.id ? `${el.parentElement.id}/${el.textContent}` : null),
+  onB: backOut,
+  onStart: () => (screen()?.matches(".gc-dialog") ? backOut() : screen() === $("results") ? $("back").click() : current ? pause(!paused) : document.activeElement?.closest<HTMLElement>("button.level")?.click()),
+  // The settings are long: the shoulders jump a section.
+  onShoulder: (dir) => {
+    const heads = [...document.querySelectorAll<HTMLElement>(".gc-dialog:not([hidden]) .gc-sec-h")], y = document.activeElement?.getBoundingClientRect().y ?? 0;
+    land(dir > 0 ? heads.find((h) => h.getBoundingClientRect().y > y + 1) : heads.findLast((h) => h.getBoundingClientRect().y < y - 1));
+  },
+});
+// The how-to's pad half, by the buttons as they are bound now.
+$("about").addEventListener("beforetoggle", () => {
+  const rows = [["Left stick", "move"], ["Right stick", "aim"], ...PAD_ACTIONS.map((a) => [btn(a.id), a.label.toLowerCase()]), ["Start", "pause"], ["Back", "the scoreboard, in a battle"]];
+  $("pad-keys").replaceChildren(...rows.flatMap(([k, does]) => [Object.assign(document.createElement("dt"), { textContent: k }), Object.assign(document.createElement("dd"), { textContent: does })]));
+});
+/** Shakes the pad, if it is the pad you're playing on and the cog's Rumble is on. */
+const buzz = (strong: number, weak: number, ms: number) => { if (onPad() && ctl.more.rumble !== false) rumble(strong, weak, ms); };
+/** When the shots in the air have had their time to land: past it with no hit, the burst missed. */
+let missAt = Infinity;
+
 /** The next (or previous) gun of yours with rounds left. */
 function cycle(dir: 1 | -1) {
   if (!current) return;
@@ -669,7 +788,11 @@ function cycle(dir: 1 | -1) {
   scopeLevel = 0;
 }
 window.addEventListener("wheel", (e) => cycle(e.deltaY > 0 ? 1 : -1));
+let captured = false;
 document.addEventListener("pointerlockchange", () => {
+  // The mouse let go mid-level (Esc, or a switch to another window) is a pause.
+  if (captured && document.pointerLockElement !== canvas) pause(true);
+  captured = document.pointerLockElement === canvas;
   $("clickme").hidden = document.pointerLockElement === canvas || !current || touch.on;
   $("clickme").textContent = current?.net ? "Click to aim · Q to leave the battle" : "Click to aim · Esc to let go of the mouse";
 });
@@ -919,6 +1042,16 @@ function mark(kind: (typeof MARKS)[number]) {
 const wp = new THREE.Vector3();
 /** The marker tags: #waypoint, and copies of it when a set piece offers more than one place to go. */
 const tags: HTMLElement[] = [];
+/** A tag's size, measured when its words or the window change: reading it back every frame made the browser lay the page out again. */
+const tagSize = new WeakMap<HTMLElement, { of: string; w: number; h: number }>();
+/** Writes a line of the HUD, only when it says something new: most frames change none of them. */
+const said = new Map<string, string>();
+function put(id: string, text: string, html = false) {
+  if (said.get(id) === text) return;
+  said.set(id, text);
+  if (html) $(id).innerHTML = text;
+  else $(id).textContent = text;
+}
 function waypoints(game: Game, offered: Waypoint[]) {
   const list = offered.length ? offered : [game.waypoint()];
   while (tags.length < list.length) {
@@ -935,15 +1068,19 @@ function waypoint(game: Game, el: HTMLElement, to: Waypoint | null) {
   // Close in, the tag would sit on the entrance you're looking for: you've arrived, so drop it.
   if (dist < 14) return void (el.hidden = true);
   el.hidden = false;
-  el.querySelector("b")!.textContent = to.label;
-  el.querySelector("small")!.textContent = `${Math.round(dist)} m`;
+  const far = `${Math.round(dist)} m`, of = `${to.label} ${far.length} ${innerWidth}`;
+  const name = el.querySelector("b")!, small = el.querySelector("small")!;
+  if (name.textContent !== to.label) name.textContent = to.label;
+  if (small.textContent !== far) small.textContent = far;
+  let size = tagSize.get(el);
+  if (size?.of !== of) tagSize.set(el, (size = { of, w: el.offsetWidth, h: el.offsetHeight }));
   // Held well above the gate, its bottom edge on the point, so the opening stays clear.
   wp.set(to.x, to.y + 9, to.z).project(camera);
   // Behind the camera, project() mirrors the point: flip it so the arrow points the right way.
   const behind = wp.z > 1;
   let x = (behind ? -wp.x : wp.x) * 0.5 + 0.5, y = (behind ? wp.y : -wp.y) * 0.5 + 0.5;
   // The margin keeps the whole tag on the screen, whatever its width.
-  const w = innerWidth, h = innerHeight, mx = 16 + el.offsetWidth / 2, my = 16 + el.offsetHeight / 2;
+  const w = innerWidth, h = innerHeight, mx = Math.max(16, w * 0.05) + size.w / 2, my = Math.max(16, h * 0.05) + size.h / 2;
   let px = x * w, py = y * h;
   const edge = behind || px < mx || px > w - mx || py < my || py > h - my;
   if (edge) {
@@ -997,7 +1134,11 @@ function objective(game: Game): [string, string] {
   return [merged, "Down every guard in a compound to merge its folder. Merge them all to win."];
 }
 
-function hud(game: Game, aimingAt: Block | null) {
+/** A prompt's key, or the pad's button for it. */
+const key = (k: string, action: string) => (onPad() ? btn(action) : k);
+/** A set piece's prompt ("Space · jump") names its key; on a pad it names the button. */
+const promptFor = (p: string) => p.replace(/^(Space|Shift|F)(?= ·)/, (k) => key(k, k === "Space" ? "jump" : k === "Shift" ? "roll" : "use"));
+function hud(game: Game, aimingAt: Block | null, asked: string | null) {
   const you = game.you();
   $("hp").style.width = `${(you.hp / you.maxHp) * 100}%`;
   $("hp").classList.toggle("low", you.hp < 35);
@@ -1006,50 +1147,55 @@ function hud(game: Game, aimingAt: Block | null) {
   $("shield-bar").classList.toggle("charging", you.shield > 0 && you.shield < you.maxShield && you.shieldT >= SHIELD_DELAY);
   if (game.mode) {
     // A battle has no reflog to spend: what you've downed, and how often you've gone down.
-    $("lives").textContent = `${you.score} · ${you.deaths}`;
+    put("lives", `${you.score} · ${you.deaths}`);
     $("lives").title = "Players you've downed · times you went down";
-  } else $("lives").textContent = "●".repeat(game.lives) + "○".repeat(Math.max(0, 3 - game.lives));
+  } else put("lives", "●".repeat(game.lives) + "○".repeat(Math.max(0, 3 - game.lives)));
   const [line, tip] = objective(game);
-  $("progress").textContent = line;
+  put("progress", line);
   $("progress").title = tip;
   // A battle won on downs counts down.
-  $("clock").textContent = clock(game.mode && game.mode !== "coop" ? Math.max(0, BATTLE_SECONDS - game.time) : game.time);
+  put("clock", clock(game.mode && game.mode !== "coop" ? Math.max(0, BATTLE_SECONDS - game.time) : game.time));
   const ride = game.vehicles.find((v) => v.id === you.vehicle), near = !ride && you.alive ? game.boardable(you) : null;
-  $("stance").textContent = game.mode && !you.alive ? "down: back in a moment" : ride ? `${vehicleName(ride.kind)} ${Math.ceil((ride.hp / ride.maxHp) * 100)}%${ride.kind === "roadster" ? ` · thrust ${Math.round(ride.fuel * 100)}%` : ""}` : you.burn > 0 ? "on fire: roll!" : you.chute ? "parachute" : you.reload > 0 ? "reloading" : you.prone ? "prone" : you.crouch ? "crouched" : "";
+  put("stance", game.mode && !you.alive ? "down: back in a moment" : ride ? `${vehicleName(ride.kind)} ${Math.ceil((ride.hp / ride.maxHp) * 100)}%${ride.kind === "roadster" ? ` · thrust ${Math.round(ride.fuel * 100)}%` : ""}` : you.burn > 0 ? "on fire: roll!" : you.chute ? "parachute" : you.reload > 0 ? "reloading" : you.prone ? "prone" : you.crouch ? "crouched" : "");
   $("stance").classList.toggle("hot", you.burn > 0 || (!!ride && ride.hp < ride.maxHp * 0.3));
   // High enough up with nothing under you, Space opens the parachute (and cuts it again).
   const high = !ride && you.alive && !you.grounded && you.y - game.ground(you.x, you.z, Infinity) > CHUTE_MIN;
-  $("prompt").textContent = near ? `F · get in the ${vehicleName(near.kind)}` : ride ? `F · get out${ride.kind === "heli" ? " · Space up · C down · right click rockets" : " · hold Space for thrusters"}` : high ? (you.chute ? "Space · cut away" : "Space · parachute") : "";
+  const useKey = key("F", "use"), up = key("Space", "jump");
+  put("prompt", asked ? promptFor(asked) : near ? `${useKey} · get in the ${vehicleName(near.kind)}` : ride ? `${useKey} · get out${ride.kind === "heli" ? ` · ${up} up · ${key("C", "crouch")} down · ${key("right click", "scope")} rockets` : ` · hold ${up} for thrusters`}` : high ? `${up} · ${you.chute ? "cut away" : "parachute"}` : "");
   // Kills, and what the next streak brings.
   const next = STREAKS.find((st) => st.kills > game.kills);
-  $("kills").textContent = next ? `${game.kills}/${next.kills} kills` : `${game.kills} kills`;
+  put("kills", next ? `${game.kills}/${next.kills} kills` : `${game.kills} kills`);
   $("kills").title = next ? `A ${vehicleName(next.kind)} at ${next.kills} kills` : "";
   const role = game.role ? ROLES[game.role].name : "", after = game.nextRole ? ROLES[game.nextRole].name : "";
-  $("role").textContent = after ? `${role} · next life: ${after}` : role;
+  put("role", after ? `${role} · next life: ${after}` : role);
   $("role").title = "N picks your role for your next life";
   // What you carry: the magazine and what's left in all. In a vehicle, its guns. Every one is
   // git, so a row is its drawing and the command without "git".
   const row = (w: WeaponId) => `${weaponIcon(w)}<code>${WEAPONS[w].cmd.replace(/^git /, "")}</code>`;
   if (ride) {
     const spec = VEHICLES[ride.kind];
-    $("weapons").innerHTML = `<li class="on"><kbd title="click">L</kbd>${row(spec.gun)}<span>∞</span></li>` +
-      (spec.rockets ? `<li class="on"><kbd title="right click">R</kbd>${row(spec.rockets)}<span>∞</span></li>` : "");
+    put("weapons", `<li class="on"><kbd title="click">L</kbd>${row(spec.gun)}<span>∞</span></li>` +
+      (spec.rockets ? `<li class="on"><kbd title="right click">R</kbd>${row(spec.rockets)}<span>∞</span></li>` : ""), true);
   } else {
-    $("weapons").innerHTML = you.kit.map((w, i) => {
+    put("weapons", you.kit.map((w, i) => {
       const a = you.ammo[w], l = you.loaded[w];
       return `<li class="${w === you.weapon ? "on" : ""}${a === 0 ? " out" : ""}" title="${WEAPONS[w].cmd}"><kbd>${KEYS[i] ? keyLabel(KEYS[i]) : ""}</kbd>${row(w)}<span>${l}<small>/${a < 0 ? "∞" : a}</small></span></li>`;
-    }).join("");
+    }).join(""), true);
   }
   // The crosshair rings round while a magazine goes in.
   const c = $("crosshair");
   c.classList.toggle("reloading", you.reload > 0);
   c.style.setProperty("--reload", `${you.reload > 0 ? 1 - you.reload / WEAPONS[you.weapon].reload : 0}`);
   // What's under the crosshair, and how much of it is left.
-  $("target").textContent = aimingAt ? `${aimingAt.path} · ${aimingAt.lines.toLocaleString()} lines` : "";
+  put("target", aimingAt ? `${aimingAt.path} · ${aimingAt.lines.toLocaleString()} lines` : "");
 }
 
 function results(game: Game) {
+  pause(false);
   document.exitPointerLock?.();
+  turn();
+  // Its buttons are ready once this has filled the form in.
+  queueMicrotask(() => land($("next").hidden ? $("again").hidden ? $("back") : $("again") : $("next")));
   if (game.mode && game.mode !== "coop") {
     const you = game.you(), mine = game.mode === "teams" ? game.winner === you.team : game.winner === you.name;
     $("results-title").textContent = !game.winner ? "A draw." : mine ? "Merged." : `${game.winner} merged.`;
@@ -1086,7 +1232,7 @@ function results(game: Game) {
   // On the climb, a win leads on to the next chapter.
   const next = won && !game.mode ? nextChapter(current!.def.id) : null;
   $("next").hidden = !next;
-  if (next) $("next").textContent = `Next: ${next.title}`, $("next").onclick = () => start(levelById(next.level));
+  if (next) $("next").textContent = `Next: ${next.title}`, $("next").onclick = () => launch(levelById(next.level));
   else if (won && !game.mode && chapterOf(current!.def.id) === CAMPAIGN.length - 1) {
     $("results-body").textContent += " That's the top of the climb.";
     // The end of the campaign: Command's newsreel, then the credits roll, with the outtakes.
@@ -1128,14 +1274,21 @@ function sound(game: Game, e: GameEvent) {
 
 let last = performance.now();
 /** The pad's scope button was down last frame, so letting go ends the zoom (the mouse owns it otherwise). */
-let padScoping = false;
+let padScoping = false, padBoard = false;
+/** What the pad gives the game while a menu has it: nothing. */
+const IDLE: PadState = { connected: false, left: { x: 0, y: 0 }, right: { x: 0, y: 0 }, held: new Set(), pressed: new Set(), raw: [] };
 function frame(now: number) {
   requestAnimationFrame(frame);
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
-  if (film.beat) return filmFrame(dt);
+  // The menus read the pad first. It is polled for the game either way, so the press that shut a menu isn't also a jump.
+  const inMenu = padMenu.step(now), polled = pad.poll();
+  if (film.beat) { if (polled.raw.length && !inMenu) filmSkip = true; return filmFrame(dt); }
   if (!current) return;
   const { game, world, director, net, take } = current;
+  if (take && polled.raw.length && !inMenu) return toMenu();
+  // On your own a pause holds the level where it is, under the menu.
+  if (paused && !net) return void auto.tick(performance.now());
   const you = game.you(), me = game.me;
   // A set piece watched again: the camera behind you looks where the take has you looking.
   if (take) look.yaw = you.yaw, look.pitch = -0.05;
@@ -1149,7 +1302,7 @@ function frame(now: number) {
   if (touch.tap.delete("scope")) stepScope();
   if (touch.tap.delete("leave")) return toMenu();
   // A pad: the right stick turns the view (slower down the scope, as the mouse is), its buttons are the keys' one-shots.
-  const gp = pad.poll();
+  const gp = inMenu || loading ? IDLE : polled;
   if (gp.connected) {
     const k = 2.6 * dt * Math.min(1, cam.fov / 64);
     look.yaw -= gp.right.x * k * ctl.lookX;
@@ -1166,6 +1319,9 @@ function frame(now: number) {
     else if (padScoping && !gp.held.has("scope")) zoom = false;
   }
   padScoping = gp.held.has("scope");
+  // Back holds up a battle's scoreboard, as Tab does.
+  const showing = !!net && gp.connected && pad.down().includes(PAD_BACK);
+  if (showing !== padBoard) $("board").hidden = !(padBoard = showing);
   placeCamera(game, dt);
   frameShot(director.stage.shot);
   const aim = aimPoint(game, world);
@@ -1220,15 +1376,16 @@ function frame(now: number) {
       look.pitch = Math.min(1.0, look.pitch + w.kick * k * (0.7 + Math.random() * 0.6));
       look.yaw += (Math.random() - 0.5) * w.kick * k * 0.5;
       shake = Math.max(shake, w.kick * 2.5);
+      if (missAt === Infinity && w.damage > 0) missAt = game.time + Math.min(1, w.life) + 0.1;
     } else if (e.kind === "boom") {
       shake = Math.max(shake, Math.min(0.6, e.r * 0.1) * Math.max(0, 1 - Math.hypot(e.x - you.x, e.z - you.z) / 40));
     } else if (e.kind === "razed") {
       if (e.by === me) feed(`deleted ${e.path} (${e.lines.toLocaleString()} lines)`);
     } else if (e.kind === "hit" && e.by === me && e.target !== me) {
-      mark(e.head ? "head" : "hit");
+      mark(e.head ? "head" : "hit"), buzz(0.35, 0.6, 60);
       if (e.head) feed("headshot");
     }
-    if (e.kind === "down" && e.by === me && e.id !== me) mark("kill");
+    if (e.kind === "down" && e.by === me && e.id !== me) mark("kill"), buzz(0.8, 0.5, 140);
     if (e.kind === "boom" || e.kind === "razed" || e.kind === "fire" || (e.kind === "hit" && e.by === me && e.target !== me)) continue;
     const name = (id: number) => game.soldiers[id]?.name ?? "someone";
     if (e.kind === "down" && e.id === me) feed(e.by !== me && !game.soldiers[e.by]?.brain && game.mode ? `${name(e.by)} resolved you` : "you went down", true);
@@ -1243,20 +1400,21 @@ function frame(now: number) {
     else if (e.kind === "blamed") feed(`blamed ${game.soldiers[e.id]!.name}`);
     else if (e.kind === "reverted") feed(`reverted ${game.soldiers[e.id]!.name}`);
     else if (e.kind === "objective") banner(e.text), feed(e.text, true);
-    else if (e.kind === "streak") banner(`${e.kills} kills: ${vehicleName(e.vehicle)} inbound`), feed(`${vehicleName(e.vehicle)} dropping in beside you · F to get in`, true);
+    else if (e.kind === "streak") banner(`${e.kills} kills: ${vehicleName(e.vehicle)} inbound`), feed(`${vehicleName(e.vehicle)} dropping in beside you · ${key("F", "use")} to get in`, true);
     else if (e.kind === "chute") e.id === me && feed(e.open ? "parachute open" : "cut away");
     else if (e.kind === "wrecked") feed(`${vehicleName(e.vehicle)} wrecked`, true);
     else if (e.kind === "hit" && e.target === me) {
-      hitFrom(game, e.by);
+      hitFrom(game, e.by), buzz(0.9, 0.3, 160);
       // A hit knocks you out of the scope.
       scopeLevel = 0;
       if (!e.shield) $("hud").classList.add("hurt"), setTimeout(() => $("hud").classList.remove("hurt"), 120);
     } else if (e.kind === "shield" && e.id === me && e.state === "broke") feed("shield down", true);
   }
+  if (events.some((e) => e.kind === "hit" && e.by === me && e.target !== me)) missAt = Infinity;
+  else if (game.time > missAt) buzz(0, 0.25, 40), missAt = Infinity;
   world.sync(game, dt * director.scale);
   world.stage(director.stage, game.time, dt);
-  hud(game, aim.block);
-  if (director.stage.prompt) $("prompt").textContent = director.stage.prompt;
+  hud(game, aim.block, director.stage.prompt);
   cinema(director.stage);
   waypoints(game, director.markers);
   renderer.render(world.scene, camera);
@@ -1269,7 +1427,7 @@ function frame(now: number) {
 requestAnimationFrame(frame);
 
 // In dev, the running game is on the page for poking at from the console: `__recon.current.game`.
-if (import.meta.env.DEV) Object.assign(window, { __recon: { get current() { return current; }, look, cam, stepScope } });
+if (import.meta.env.DEV) Object.assign(window, { __recon: { get current() { return current; }, get paused() { return paused; }, look, cam, stepScope, renderer } });
 
 // The page's commands (@rustybuns/util/commands): WebMCP tools for an agent in the browser, window.__commands for a
 // harness, and the Cmd/Ctrl+K palette for a person. Unlike __recon they ship in every build. No corner button: the
@@ -1290,12 +1448,37 @@ const reconState = () => {
   };
 };
 /** A one-frame press, as the keys make one: the next frame reads it and lets go. */
-const press = (fn: () => void) => () => { playing(); fn(); };
+const press = (fn: () => void) => () => { playing(); pause(false); fn(); };
+/**
+ * A level timed under a stress scene: running, turning and a blast every half second for five seconds, the frames counted
+ * from when it starts to draw. Over budget is a 95th percentile past 18 ms (a missed beat at 60 a second), a single frame
+ * past 45 ms (a hitch you feel), or the picture dropping a quality tier to keep up.
+ */
+const FRAME_MS = 18, HITCH_MS = 45;
+async function timeLevel(def: LevelDef) {
+  const tier = auto.quality, gaps: number[] = [];
+  start(def);
+  const frame = () => new Promise<number>((r) => requestAnimationFrame(r));
+  for (let i = 0; i < 20; i++) await frame();
+  let was = await frame(), blast = was;
+  const end = was + 5000;
+  keys.add("KeyW");
+  while (was < end && current) {
+    const now = await frame();
+    gaps.push(now - was), was = now, look.yaw += 0.02;
+    if (now > blast) blast = now + 500, current.world.event(current.game, { kind: "boom", x: current.game.you().x + Math.sin(look.yaw) * -12, y: current.game.you().y + 1, z: current.game.you().z - Math.cos(look.yaw) * 12, r: 3 });
+  }
+  keys.delete("KeyW");
+  gaps.sort((a, b) => a - b);
+  const at = (q: number) => +(gaps[Math.min(gaps.length - 1, Math.floor(gaps.length * q))] ?? Infinity).toFixed(1);
+  const row = { level: def.id, frames: gaps.length, median: at(0.5), p95: at(0.95), worst: at(1), tier: auto.quality };
+  return { ...row, over: row.p95 > FRAME_MS || row.worst > HITCH_MS || row.tier !== tier };
+}
 addCommands([
   // The "?" panel's words (the lede, the touch line, the key list) and the coach card's steps.
   howToPlay("recon", () => {
     const at = (sel: string) => wordsOf(document.querySelector(`#about ${sel}`)), steps = coach.steps();
-    return { goal: at(".lede"), desktop: at("dl.keys"), phone: at(".touch-hint"), first: `Pick the first open level on the menu. Then ${steps[0]?.title.toLowerCase()}: ${steps[0]?.say ?? ""}`, steps };
+    return { goal: at(".lede"), desktop: at("dl.keys:not(.pad-keys)"), phone: at(".touch-hint"), first: `Pick the first open level on the menu. Then ${steps[0]?.title.toLowerCase()}: ${steps[0]?.say ?? ""}`, steps };
   }),
   { name: "recon_state", title: "Look at the fight", group: "Level", description: "The level, status, lives, objective, scope step, look angles and your soldier (hp, shield, gun, rounds, kit, position); on the menu, your role and wins.",
     annotations: { readOnlyHint: true }, execute: reconState },
@@ -1313,7 +1496,22 @@ addCommands([
     } },
   { name: "recon_restart", title: "Restart the level", group: "Level", description: "Start this level again from the top; the fight so far is lost.",
     annotations: { destructiveHint: true }, execute: () => { const c = playing(); if (c.net) throw new Error("a battle can't be restarted"); start(c.def); return reconState(); } },
-  { name: "recon_menu", title: "Back to the menu", group: "Level", keys: "Esc", description: "Leave the level (or the battle) for the menu; the fight so far is lost.",
+  { name: "recon_pause", title: "Pause or go on", group: "Level", keys: "Esc", description: "Hold the level under the pause menu (resume, restart, settings, quit), or go on. A battle goes on without you.",
+    execute: () => { playing(); pause(!paused); return { paused }; } },
+  { name: "recon_budget", title: "Time the frames", group: "Level", palette: false, description: `Plays a level (or, with none named, all of them, locked ones too) under a stress scene for five seconds each and times its frames. Fails when one is over budget: a 95th percentile past ${FRAME_MS} ms, a frame past ${HITCH_MS} ms, or a dropped quality tier.`,
+    inputSchema: { type: "object", properties: { level: { type: "string", enum: LEVELS.map((l) => l.id) } } },
+    execute: async (a) => {
+      const id = arg(a, "level"), rows = [];
+      if (current?.net) throw new Error("in a battle: recon_menu leaves it first");
+      const defs = CAMPAIGN.map((ch) => levelById(ch.level)).filter((l) => id === undefined || l.id === id);
+      if (!defs.length) throw new Error(`no level "${String(id)}"`);
+      for (const def of defs) rows.push(await timeLevel(def));
+      toMenu();
+      const over = rows.filter((r) => r.over);
+      if (over.length) throw new Error(`over the frame budget: ${over.map((r) => `${r.level} (p95 ${r.p95} ms, worst ${r.worst} ms, ${r.tier})`).join(", ")}`);
+      return rows;
+    } },
+  { name: "recon_menu", title: "Back to the menu", group: "Level", description: "Leave the level (or the battle) for the menu; the fight so far is lost.",
     annotations: { destructiveHint: true }, execute: () => { playing(); toMenu(); } },
   { name: "recon_role", title: "Pick a role", group: "Level", ask: "role", description: `Your role for the next level or respawn: ${ROLE_ORDER.join(", ")}.`,
     inputSchema: { type: "object", properties: { role: { type: "string", enum: [...ROLE_ORDER] } }, required: ["role"] },
@@ -1347,6 +1545,7 @@ addCommands([
   { name: "recon_prone", title: "Go prone or get up", group: "Move", keys: "Z", description: "Drop flat, or get up again.", execute: () => { playing(); prone = !prone; return { prone }; } },
 ]);
 mountPalette();
+landMenu();
 
 // `?scene=<name>&t=<seconds>` (@rustybuns/util/director) plays one of the film's scenes, held at second t: the credits,
 // the newsreel's footage, or an outtake's frame (`bun run probe git-recon "/?scene=credits&t=18" --shot out.png`).

@@ -19,6 +19,7 @@ import { Bridge, reachRings, shipAt as anyShipAt, type Look, type Overlay } from
 import { Minimap, mapBounds } from "./view/minimap.ts";
 import { Watch, type MomentKind } from "./cinema/moments.ts";
 import { setPiece } from "./cinema/setpiece.ts";
+import { makeSound } from "./sound/sound.ts";
 import { mountStory } from "./story/mount.ts";
 import { dressOf, personOf, wardrobe } from "./story/wardrobe.ts";
 import { coreBars, drawTakedown } from "./view/takedown.ts";
@@ -40,6 +41,7 @@ const params = new URLSearchParams(location.search);
 
 const canvas = $<HTMLCanvasElement>("stage");
 const bridge = new Bridge(canvas, 7);
+const sound = makeSound();
 const minimap = new Minimap($<HTMLCanvasElement>("minimap"));
 
 /** The brains a battle runs: the theater adds its sensors, mines and strongpoints in front of the usual ones. */
@@ -904,6 +906,8 @@ document.addEventListener("keydown", (e) => {
     else setFormation(key === "z" ? "tight" : key === "x" ? "screen" : "loose");
     return;
   }
+  // Shift+M is the sound: M alone is the Trance.
+  if (e.shiftKey && key === "m") { sound.toggle(); return; }
   if (VIEW_KEYS.has(e.code)) { held.add(e.code); return; }
   if (e.code.startsWith("Arrow")) held.add(e.code);
   const n = Number(e.key);
@@ -1332,6 +1336,9 @@ function frame(now: number) {
     bridge.view.yaw = Math.sin(now / 20000) * 0.4; bridge.view.x = 250 + Math.sin(now / 13000) * 300;
   }
   if (w && ui.screen !== "table") bridge.draw(w, 0, w ? overlay(w) : { selected: ui.sel, target: 0, lines: [], rings: [], glows: [] }, real);
+  // A battle on the screen is heard from the camera; the one behind the menu only faintly, and none under a scene.
+  const heard = w && !story.busy && (ui.screen === "menu" || ui.screen === "battle") ? w : null;
+  sound.battle(heard, w ? { eye: bridge.camera.position, right: bridge.axes().right, level: ui.screen === "menu" ? 0.3 : 1, seen: (id) => sees(w, "navy", id) } : undefined);
   requestAnimationFrame(frame);
 }
 
@@ -1395,6 +1402,7 @@ const harness = {
       } : null,
       chase: chase.state(),
       story: story.state(),
+      sound: sound.state(),
     };
   },
   quick: (seed = 1) => { startQuick(seed); return harness.state(); },
@@ -1515,7 +1523,7 @@ addCommands([
 ]);
 mountPalette();
 // ?scene=<name>&t=<s>, window.__scenes, and each scene at its beat (src/story/). The battle's banner comes back after one.
-const story = mountStory(() => { if (ui.screen === "battle" && ui.banner.text) flash(ui.banner.text); });
+const story = mountStory(sound, () => { if (ui.screen === "battle" && ui.banner.text) flash(ui.banner.text); });
 
 /** The menu's buttons: each its symbol and key; the line that says what it is goes in the tooltip. */
 const MENU: [id: string, glyph: IconNode, key: string][] = [
@@ -1534,6 +1542,11 @@ function buildMenu() {
   dress($("to-menu"), { glyph: House, name: "Menu", key: "Esc" });
   dress($("look"), { glyph: Layers, name: "View", word: "View", more: "Holo table or cinema.", key: "L", size: 18 });
   dress($("quit"), { glyph: LogOut, name: "Leave the battle", word: "Leave", key: "Esc", size: 18 });
+  const help = $("help");
+  $("view-btns").prepend(sound.button("icon", { key: "⇧M" }));
+  const row = Object.assign(document.createElement("div"), { className: "menu-row" });
+  $("help").replaceWith(row);
+  row.append(help, sound.button("ib menu-mute"));
   $("speed").innerHTML = `1x${'<kbd aria-hidden="true">.</kbd>'}`;
   retip($("speed"), "Battle speed", "1x, 2x or 4x.", ".");
 }

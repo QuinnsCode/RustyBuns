@@ -19,7 +19,13 @@ select { font: inherit; color: inherit; background: var(--ui-soft); border: 1px 
 .war-room { display: grid; grid-template-columns: 1fr 360px; height: 100vh; }
 .map { position: relative; min-width: 0; background: radial-gradient(ellipse at 50% 40%, #0d1226 0%, #04050c 75%); overflow: hidden; }
 .map-view { display: flex; align-items: center; justify-content: center; height: 100%; padding: 134px 16px 64px 254px; }
-.galaxy { width: 100%; height: 100%; max-height: calc(100vh - 116px); border-radius: 10px; }
+.sky { position: relative; width: 100%; height: 100%; max-height: calc(100vh - 116px); }
+.sky > div { position: absolute; inset: 0; }
+.galaxy { display: block; width: 100%; height: 100%; border-radius: 10px; }
+/* The moving lines get a layer of their own, so their repaint leaves the sky and the worlds alone. */
+.sky > :nth-child(2) { will-change: transform; }
+.live-sheet, .world-sheet { pointer-events: none; }
+.world-sheet .system { pointer-events: auto; }
 .icon { flex: none; pointer-events: none; }
 /* The HUD over the star map: bevelled dark-glass plates, like a space empire's command screen. */
 .topbar, .overview { position: absolute; background: linear-gradient(180deg, rgb(26 34 58 / 0.92), rgb(12 16 30 / 0.92)); border: 1px solid #34406a; box-shadow: 0 2px 12px rgb(0 0 0 / 0.5); }
@@ -100,7 +106,7 @@ button.card .icon { color: var(--accent); }
 .move-open { color: #cbd5e1; pointer-events: none; }
 .pulse { fill: none; stroke: #e0483a; stroke-width: 0.5; transform-box: fill-box; transform-origin: center; animation: pulse 1.6s ease-out infinite; pointer-events: none; }
 @keyframes pulse { 0% { transform: scale(0.7); opacity: 1; } 100% { transform: scale(1.7); opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .pulse { animation: none; opacity: 0.7; } }
+@media (prefers-reduced-motion: reduce) { .pulse, .lane.front { animation: none; } .pulse { opacity: 0.7; } }
 /* The planet board (map.ts drawPlanet): sectors as wedges round the world, the orbit outside. */
 .planet-board { display: block; width: 100%; max-width: 260px; margin: 6px auto 2px; }
 .planet-board .wedge { fill: #6b7280; fill-opacity: 0.25; stroke: #0b111a; stroke-width: 0.6; }
@@ -108,7 +114,8 @@ button.card .icon { color: var(--accent); }
 .planet-board .wedge-held { fill: url(#board-hatch); pointer-events: none; }
 .planet-board .wedge-fight { fill: url(#board-fight); opacity: 0.45; stroke: #e0483a; stroke-width: 0.8; pointer-events: none; }
 .planet-board .hold-rim { fill: none; stroke: var(--marines); stroke-width: 1; stroke-dasharray: 2 1.4; }
-.planet-board .terr { color: var(--marines); }
+.planet-board .terr { color: var(--marines); cursor: pointer; outline: none; }
+.planet-board .terr:hover .wedge, .planet-board .terr:focus-visible .wedge { stroke: var(--accent); stroke-width: 1.6; }
 .planet-board .board-orbit { fill: none; stroke-width: 0.8; opacity: 0.8; }
 .planet-board .board-planet { fill: #1d2738; stroke: #3a4560; stroke-width: 0.6; }
 .planet-board .board-name { font-size: 4.2px; font-weight: 700; text-anchor: middle; fill: var(--marines); }
@@ -122,7 +129,7 @@ button.card .icon { color: var(--accent); }
 .hatch { stroke: #e0483a; stroke-width: 0.35; opacity: 0.55; }
 .borders path { fill: none; stroke-width: 0.3; stroke-dasharray: 1 0.8; opacity: 0.55; pointer-events: none; }
 .lane { stroke: #6a7ba0; stroke-width: 0.25; stroke-dasharray: 0.4 0.8; opacity: 0.7; pointer-events: none; }
-.lane.front { stroke: #ff5a2a; stroke-width: 0.5; stroke-dasharray: 1.4 0.8; opacity: 1; animation: march 1.2s linear infinite; }
+.lane.front { stroke: #ff5a2a; stroke-width: 0.5; stroke-dasharray: 1.4 0.8; opacity: 1; animation: march 1.2s steps(12) infinite; }
 @keyframes march { to { stroke-dashoffset: -2.2; } }
 .region { fill: #a7b4d0; font-size: 2.6px; font-weight: 700; text-anchor: middle; letter-spacing: 0.15px; text-transform: uppercase; opacity: 0.75; paint-order: stroke; stroke: #060814; stroke-width: 0.6px; }
 .badge path { fill: #141b30; stroke: #5b6678; stroke-width: 0.3; }
@@ -414,7 +421,7 @@ body.in-battle .war-room { display: none; }
   .phasebar { position: relative; top: 0; order: 2; padding: 5px 8px; }
   .topbar { flex-wrap: wrap; gap: 10px; position: relative; top: 0; order: 3; }
   .map-view { order: 4; padding: 8px; background: radial-gradient(ellipse at 50% 40%, #0d1226 0%, #04050c 75%); }
-  .galaxy { max-height: 60vh; }
+  .sky { height: auto; max-height: 60vh; }
   .legend { order: 5; position: relative; left: 0; right: 0; bottom: 0; justify-content: flex-start; padding: 0 12px 18px; background: #04050c; }
   .sheet { order: 6; position: relative; margin: -10px 0 0; padding: 8px 14px 14px; background: var(--panel); border: 1px solid var(--line); border-width: 1px 0 0; border-radius: 16px 16px 0 0; }
   .grip { display: block; }

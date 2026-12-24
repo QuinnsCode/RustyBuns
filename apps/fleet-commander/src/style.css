@@ -143,7 +143,8 @@ body.mapped #deck { left: 268px; }
 .tiles button svg { color: var(--navy); }
 .tiles .primary { background: linear-gradient(180deg, rgba(90, 150, 255, 0.35), rgba(40, 80, 160, 0.35)); border-color: rgba(159, 216, 255, 0.6); }
 .tiles button > kbd { right: 6px; bottom: auto; top: 6px; }
-#help { width: 40px; height: 38px; }
+.menu-row { display: flex; justify-content: center; gap: 8px; }
+#help, .menu-mute { width: 40px; height: 38px; }
 #account:empty, #note:empty { display: none; }
 .row { display: flex; gap: 10px; }
 .kicker { margin: 0; color: var(--navy); letter-spacing: 0.3em; text-transform: uppercase; font-size: 13px; }
@@ -199,6 +200,7 @@ body.mapped #deck { left: 268px; }
   #focus .bar { width: 36px; }
   #view-btns { gap: 2px; }
   .power, .icon { width: 30px; min-width: 30px; height: 34px; padding: 0; }
+  #view-btns .icon > svg { transform: none; }
   kbd, :is(.ib, .play, .ord, .power, .icon, .tiles button) > kbd { display: none; }
   #comms { display: none; }
   body.mapped #minimap { width: 130px; height: 82px; right: 8px; bottom: calc(var(--deck-h, 180px) + 44px); left: auto; }

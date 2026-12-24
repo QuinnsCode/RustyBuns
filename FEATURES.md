@@ -1109,6 +1109,16 @@ If the set is not ready, the game plays the usual intro, and thus a fight never 
 
 </details>
 
+### Real places stand in a game's world at their real size
+
+In Mythic Masters, the Valley of Mexico has things that only it has. You can walk up to Tula's four stone warriors, the round pyramid of Cuicuilco, two painted canal boats with wild axolotls beside them, and firs covered in monarch butterflies.
+
+<details><summary>More</summary>
+
+Each one stands near its own stone on the trail. `SPOTS` in `apps/mythic-masters/src/world/props.ts` says which stone, how many, and how far apart. The pyramid is 110 m across, and thus it is set into the canyon wall. A canal stands level on uneven ground, and the axolotls float at its water line. `mythicMasters.world.toProp("trajinera")` puts you in front of one.
+
+</details>
+
 ### Bake a game's models smaller, with lower-detail copies and a credits list
 
 `bun run bake <app>` shrinks every GLB under the app's `public/`, turns its textures into KTX2, and makes two lower-detail copies of each. The originals are not changed. Mythic Masters' 124 models go from 31 MB to 17 MB, and its beasts now load the baked copies, the lower-detail ones when far off.
@@ -1153,6 +1163,16 @@ A scene's lights are data now. The optional `look` block in `@rustybuns/util/lab
 The eight scene tools (`stage_scenes_list`, `stage_scene_play`, `stage_scene_state`, `stage_scene_anchors`, `stage_scene_schema`, `stage_scene_check`, `stage_scene_try`, `stage_scene_cut`) are commands. An agent plays a scene, holds a second, and reads what the camera frames in words and numbers. It can also check a draft shot list and play it. `bun apps/stage/scripts/storyboard.ts <app>` draws every scene as panels and a top-down map of the camera's path.
 
 Two lab pieces came with it: `@rustybuns/util/lab/timeline` (lanes of regions over time, stacked by mask, with eased curves: the model under Stage's tracks and an animation mixer) and `@rustybuns/util/lab/profiler` (a nested per-frame profiler with baselines, watches and spike records; Stage's `stage_frame_report` reads it). All of this came from Druids' Curse.
+
+</details>
+
+### Fleet Commander has sound, and every sound is code
+
+Battles and films in Fleet Commander are heard now. Your guns are tight and electric, and theirs are slow and rough. A shield hit rings and a hull hit thuds. Give an order and you hear the key click, then the wings answer when the radio reaches them.
+
+<details><summary>More</summary>
+
+There are no audio files. [`src/sound/`](apps/fleet-commander/README.md#sound) makes every sound with arithmetic, in a worker, after your first tap or key. A film's sound comes from its shot list and its staging, so there is no second timeline: move a blast and its sound moves too. The score builds up, stops just before the worst moment, and leaves very little after it. At most 20 sounds play at one time, and the important ones win. Shift+M or the speaker button turns the sound off, Cmd+K sets how loud it is, and the game remembers both.
 
 </details>
 
@@ -2447,6 +2467,21 @@ A script plays each app for real in Chrome, records it, and cuts short reels fro
 
 </details>
 
+### Two Fronts plays with only a gamepad, at arm's length
+
+You can play the full war in Two Fronts with a gamepad: the title, the map, the cards and the battles. Two presses take you from the title to your first move.
+
+<details><summary>More</summary>
+
+- A yellow ring always shows which control is in your hand. It moves the way the screen is laid out. The shoulder buttons go through the phases of the turn.
+- At 1280x720, each letter is 24 px or more, and nothing is in the outer 5% of the screen. The phone layout did not change.
+- Start or Esc opens the pause menu: resume, how to play, settings and quit.
+- A new phase, a played card and a fight result each get one short movement. A fight result also shakes the pad. You can turn off the two effects: use reduced motion for the first and the Rumble setting for the second.
+
+See [the game's README](apps/two-fronts/README.md).
+
+</details>
+
 ### Every screen, from a small phone to an open foldable, checked by a robot
 
 One command opens each web app on seven phones and a desktop, and draws a board of screenshots with each place where a layout broke.
@@ -2454,6 +2489,23 @@ One command opens each web app on seven phones and a desktop, and draws a board 
 <details><summary>More</summary>
 
 `bun scripts/phone-smoke.ts` boots each app's dev server and drives Chrome over CDP at an iPhone SE, an iPhone 15, an iPhone 15 Pro Max, a Pixel 8, a Galaxy S23, a folding phone (outer screen and open, upright and sideways) and a desktop. It writes `dist/phone-smoke/index.html`: a screenshot for each screen, and a finding for a page wider than the screen, or a button that is cut off, covered or gone since the laptop layout. It needs only Chrome. `--shard 2/4` splits the apps across runners, and the daily release ring runs it at every size.
+
+</details>
+
+### Git Recon plays on a gamepad from the title to the debrief
+
+You can play all of Git Recon with a gamepad and never touch the keyboard. One press on the title starts your next level.
+
+<details><summary>More</summary>
+
+- An orange ring shows where you are. It moves the way the screen is laid out, and B goes one step back.
+- Start or Esc opens the pause menu: resume, restart, settings and quit.
+- At 1280x720, all the text that you must read is 24 px or more, and nothing is in the outer 5% of the screen. The phone layout did not change.
+- The pad shakes when you hit, and lightly when you miss. The Rumble setting turns it off.
+- `bun run probe git-recon --cmd recon_budget` plays each level and fails one that goes over its frame budget.
+- Other games can use the same menu control: `createPadMenu` in `@rustybuns/game-controls`, with `fakePad` for tests.
+
+See [the game's README](apps/git-recon/README.md).
 
 </details>
 

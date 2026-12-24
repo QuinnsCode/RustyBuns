@@ -33,7 +33,7 @@ export function makeSfx(far = 1) {
       const d = noise.getChannelData(0);
       for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     }
-    if (ctx.state === "suspended") void ctx.resume();
+    if (ctx.state === "suspended") ctx.resume().catch(() => { /* the fight closed it first */ });
   };
 
   // A chain for one sound at a place: gain for distance, pan for side. `reach` is how far it carries.
