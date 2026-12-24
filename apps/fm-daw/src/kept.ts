@@ -1,12 +1,13 @@
-// What a person keeps on their Profile besides designs (#6741): pedal boards, speaker stacks and sets. One shape, three
-// kinds, so the Worker (src/kept-store.ts) and every page that saves or opens one (src/kept-client.ts) read the same
+// What a person keeps on their Profile besides designs (#6741): pedal boards, speaker stacks, sets, and QDAW's saved
+// pedalboards and amps (#8296). One shape, four kinds, so the Worker (src/kept-store.ts) and every page that saves or opens one (src/kept-client.ts) read the same
 // guard. Pure: no DOM.
 import { arr, int, num, obj, raw, str, type Guard } from "@rustybuns/util/guard";
 import { RackPreset } from "./rack/presets.ts";
+import { StackDevice } from "./stack.ts";
 import { DESIGN_MAX, MAX_MY_DESIGNS } from "./studio/designs.ts";
 
-/** The kinds, and the path each is kept at (`/pedals`, `/stacks`, `/sets`). */
-export const KINDS = ["pedals", "stacks", "sets"] as const;
+/** The kinds, and the path each is kept at (`/pedals`, `/stacks`, `/sets`, `/setups`). */
+export const KINDS = ["pedals", "stacks", "sets", "setups"] as const;
 export type Kind = (typeof KINDS)[number];
 export const isKind = (s: string): s is Kind => KINDS.some((k) => k === s);
 
@@ -30,13 +31,15 @@ const itemOf = <B,>(body: Guard<B>): Guard<Item<B>> => (v) => {
 };
 const listOf = <B,>(body: Guard<B>) => arr(itemOf(body), KEPT_MAX, { drop: true });
 
-/** What `/pedals`, `/stacks` and `/sets` answer with: the list as it now stands. */
+/** What each path answers with: the list as it now stands. */
 export const PedalsReply = listOf(RackPreset);
 export const StacksReply = listOf(Stack);
 export const SetsReply = listOf(Links);
+/** A QPedals pedalboard or a QAmps amp, as a track's stack has it (src/stack.ts). */
+export const SetupsReply = listOf(StackDevice);
 /** The same by kind, as the Worker reads them. */
-export const REPLY: Record<Kind, Guard<Item<unknown>[]>> = { pedals: PedalsReply, stacks: StacksReply, sets: SetsReply };
-export const ONE: Record<Kind, Guard<Item<unknown>>> = { pedals: itemOf(RackPreset), stacks: itemOf(Stack), sets: itemOf(Links) };
+export const REPLY: Record<Kind, Guard<Item<unknown>[]>> = { pedals: PedalsReply, stacks: StacksReply, sets: SetsReply, setups: SetupsReply };
+export const ONE: Record<Kind, Guard<Item<unknown>>> = { pedals: itemOf(RackPreset), stacks: itemOf(Stack), sets: itemOf(Links), setups: itemOf(StackDevice) };
 
 /** The one saved last, or null for none. */
 export const newestOf = (list: readonly { id: string; at: number }[]): string | null =>

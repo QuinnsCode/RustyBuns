@@ -66,7 +66,10 @@ export class StackPump {
   /** Track `t`'s live nodes in the stack's order; nothing touched when they're the ones already joined. */
   private join(t: number) {
     const track = this.project?.tracks[t];
-    const runs = track ? pageStack(track).flatMap((d) => { const r = this.runs.get(nameOf(t, d.id)); return d.on && r?.node ? [r] : []; }) : [];
+    const on = track ? pageStack(track).filter((d) => d.on).map((d) => ({ d, r: this.runs.get(nameOf(t, d.id)) })) : [];
+    // half an amp is a raw preamp or a cab with nothing driving it: one that isn't all here yet is passed by whole
+    const half = new Set(on.flatMap(({ d, r }) => (d.cut && d.kind === "rig" && !r?.node ? [d.cut] : [])));
+    const runs = on.flatMap(({ d, r }) => (r?.node && !(d.cut && half.has(d.cut)) ? [r] : []));
     const is = runs.map((r) => r.slot).join(",");
     if ((this.wired.get(t) ?? "") === is) return;
     this.wired.set(t, is);

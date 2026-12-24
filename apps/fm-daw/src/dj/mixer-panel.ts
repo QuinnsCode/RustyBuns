@@ -111,7 +111,8 @@ const lightMeter = (lit: HTMLElement, v: number) => { lit.style.clipPath = `inse
 const round = (icon: string, title: string, cls = "") => button(icon, title, `mx-rb ${cls}`);
 
 /** A three-way flip switch (1, OFF, 2 or X, OFF, Y): a lever in a slot, each position printed under it and pressed to set it.
- * A press on the slot (or anywhere on the switch off its words) flips it to the side pressed, and a drag along it slides it. */
+ * A press on the slot (or anywhere on the switch off its words) flips it to the side pressed, and a drag along it slides it.
+ * On the phone face the words are too small to aim at (mixer.css lets a touch through them): a tap anywhere steps it on. */
 function flip<T>(title: string, cls: string, opts: readonly { v: T; label: string; title: string }[], get: () => T, put: (v: T) => void) {
   const box = el("div", { class: `mx-flip ${cls}`, title });
   const bs = opts.map((x) => { const b = button(x.label, x.title); b.addEventListener("click", () => put(x.v)); box.append(b); return b; });
@@ -120,12 +121,23 @@ function flip<T>(title: string, cls: string, opts: readonly { v: T; label: strin
   // the slot's three stops are 10 px apart about the middle: nearer the left or right stop than the middle, that end
   const at = (e: PointerEvent) => { const r = box.getBoundingClientRect(), d = e.clientX - (r.left + r.width / 2); return d < -5 ? 0 : d > 5 ? 2 : 1; };
   const pick = (e: PointerEvent) => { const x = opts[at(e)]; if (x && x.v !== get()) put(x.v); };
+  let tapX: number | null = null; // on the phone face, where a finger went down, until it slides or lifts
   box.addEventListener("pointerdown", (e) => {
     if (e.target instanceof HTMLButtonElement) return;
-    e.preventDefault(); pick(e);
+    e.preventDefault();
+    if (box.closest(".phone-face")) tapX = e.clientX; else pick(e);
     try { box.setPointerCapture(e.pointerId); } catch { /* a pointer that has already gone */ }
   });
-  box.addEventListener("pointermove", (e) => { if (box.hasPointerCapture(e.pointerId)) pick(e); });
+  box.addEventListener("pointermove", (e) => {
+    if (!box.hasPointerCapture(e.pointerId) || (tapX !== null && Math.abs(e.clientX - tapX) < 8)) return;
+    tapX = null; pick(e);
+  });
+  box.addEventListener("pointerup", () => {
+    const next = opts[(opts.findIndex((x) => x.v === get()) + 1) % opts.length];
+    if (tapX !== null && next) put(next.v);
+    tapX = null;
+  });
+  box.addEventListener("pointercancel", () => { tapX = null; });
   return { box, draw() { const at = opts.findIndex((x) => x.v === get()); bs.forEach((b, i) => b.classList.toggle("on", i === at)); lever.dataset.at = String(at); } };
 }
 

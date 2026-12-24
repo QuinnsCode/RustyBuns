@@ -53,6 +53,16 @@ describe("the cities' streets (#8279)", () => {
       expect(life.reacts.length).toBeLessThanOrEqual(4);
     });
   }
+  test("nothing stands in a road: its poles are at the kerb, its cars and stalls off the asphalt (#8289)", () => {
+    const stood: string[] = []; let roads = 0;
+    for (const { name, plan: p } of CITIES.values()) for (const f of p.floors.filter((q) => q.mat === "asphalt")) {
+      roads++; const life = lifeOf(p), on = (o: { x: number; z: number }, pad = 0) => o.x > f.x0 - pad && o.x < f.x1 + pad && o.z > f.z0 - pad && o.z < f.z1 + pad, low = (o: P3) => Math.abs(o.y - f.y) < 1;
+      for (const o of life.solids) if (low(o) && on(o, o.r)) stood.push(`${name}: something solid at ${o.x.toFixed(1)}, ${o.z.toFixed(1)}`);
+      for (const o of [...p.things, ...life.mids, ...life.feet.filter((q) => q.kind !== "drift")]) if (low(o) && on(o)) stood.push(`${name}: ${o.kind} at ${o.x.toFixed(1)}, ${o.z.toFixed(1)}`);
+      for (const s of life.spans) ([s.a, s.b] as const).forEach((e, i) => { if (s.posts[i] && Math.abs(s.feet[i]! - f.y) < 1 && on(e)) stood.push(`${name}: a pole at ${e.x.toFixed(1)}, ${e.z.toFixed(1)}`); });
+    }
+    expect(roads).toBeGreaterThan(0); expect(stood).toEqual([]);
+  });
   test("no two cities are filled the same", () => {
     const seen = [...CITIES.values()].map((c) => { const l = lifeOf(c.plan); return [l.wrong, [...new Set(l.mids.map((m) => m.kind))].sort().join(" ")]; });
     expect(new Set(seen.map((s) => s[0])).size).toBe(9); expect(new Set(seen.map((s) => s[1])).size).toBe(9);

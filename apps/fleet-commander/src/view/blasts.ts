@@ -31,11 +31,18 @@ const RING = 14;
 /** Debris: a shard of scale (SX, SY, SZ) tumbling from (RX, RY, RZ) at (WX, WY, WZ) radians a second, grey level SHADE. */
 const SX = 11, SY = 12, SZ = 13, RX = 14, RY = 15, RZ = 16, WX = 17, WY = 18, WZ = 19, DEBRIS = 20;
 
-export const CAP = { glows: 1536, sparks: 2048, rings: 96, debris: 640 } as const;
+/** Flares: a patch of a ship's shield, facing `TURN`, on a shell of radius S0. */
+const TURN = 12, FLARE = 13;
+
+/** `wrecks` is the debris that stays: its own ring, so a fighter's splinters never push a capital ship's wreck out. */
+export const CAP = { glows: 1536, sparks: 2048, rings: 96, debris: 640, wrecks: 192, flares: 64 } as const;
+/** Seconds a wreck drifts where its ship went down. */
+const STAYS = 90;
+const SHAKES = 8;
 /** Ships whose death is a set piece: light on the hulls round it and a shake. */
 export const CAPITAL = new Set(["destroyer", "cruiser", "carrier", "station", "bulwark", "dreadnought"]);
 
-const HOT = 0xfff2dc, FIRE = 0xff8a30, EMBER = 0x8a3a12, CORE = 0xffffff, SHOCK = 0xffe2b8;
+const HOT = 0xfff2dc, FIRE = 0xff8a30, EMBER = 0x8a3a12, CORE = 0xffffff, SHOCK = 0xffe2b8, SHELL = 0x7fc4ff;
 
 /** A shockwave's front: a soft bright edge, nothing inside it. */
 function ringTexture() {
@@ -47,14 +54,26 @@ function ringTexture() {
   return new THREE.CanvasTexture(c);
 }
 
+/** A patch of shell facing +x, bright in the middle and gone at its edge. */
+function flareGeometry() {
+  const wide = 0.95, g = new THREE.SphereGeometry(1, 18, 10, Math.PI - wide, wide * 2, Math.PI / 2 - wide, wide * 2);
+  const at = g.getAttribute("position"), col = new Float32Array(at.count * 3), edge = Math.cos(wide);
+  for (let i = 0; i < at.count; i++) col.fill(Math.max(0, (at.getX(i) - edge) / (1 - edge)) ** 1.5, i * 3, i * 3 + 3);
+  g.setAttribute("color", new THREE.BufferAttribute(col, 3));
+  return g;
+}
+
 export class Blasts {
   private glows = new Pool(CAP.glows, GLOW);
   private sparks = new Pool(CAP.sparks, SPARK);
   private rings = new Pool(CAP.rings, RING);
   private debris = new Pool(CAP.debris, DEBRIS);
+  private wrecks = new Pool(CAP.wrecks, DEBRIS);
+  private flares = new Pool(CAP.flares, FLARE);
   private glowMesh: THREE.InstancedMesh;
   private ringMesh: THREE.InstancedMesh;
   private debrisMesh: THREE.InstancedMesh;
+  private flareMesh: THREE.InstancedMesh;
   private sparkGeo = new THREE.BufferGeometry();
   private sparkPos = new Float32Array(CAP.sparks * 6);
   private sparkCol = new Float32Array(CAP.sparks * 6);
@@ -62,29 +81,30 @@ export class Blasts {
   private lights: THREE.PointLight[] = [];
   private lit = new Float32Array(2 * 5); // born, life, peak, x, z
   /** Shakes: born, life, strength. */
-  private shakes = new Float32Array(4 * 3);
+  private shakes = new Float32Array(SHAKES * 3);
   private shakeN = 0;
   private seed = 1;
   private dummy = new THREE.Object3D();
   private tmp = new THREE.Color();
   private hex = new THREE.Color();
   /** How many of each the battle has set off, and what is live on the last frame: for the harness and the tests. */
-  readonly fired = { pop: 0, torp: 0, hull: 0, capital: 0, shakes: 0 };
-  private live = { glows: 0, sparks: 0, rings: 0, debris: 0, light: 0, shake: 0 };
+  readonly fired = { pop: 0, torp: 0, hull: 0, capital: 0, shakes: 0, shieldHit: 0, hullHit: 0, struck: 0, shield: 0, drive: 0, engine: 0 };
+  private live = { glows: 0, sparks: 0, rings: 0, debris: 0, wrecks: 0, flares: 0, light: 0, shake: 0 };
 
   constructor(scene: THREE.Scene, dot: THREE.Texture) {
     const add = { map: dot, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending } as const;
     this.glowMesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial(add), CAP.glows);
     this.ringMesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ ...add, map: ringTexture(), side: THREE.DoubleSide }), CAP.rings);
     // A shard: a tetrahedron squashed per piece into plates and splinters.
-    this.debrisMesh = new THREE.InstancedMesh(new THREE.TetrahedronGeometry(1), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.75, metalness: 0.4, flatShading: true }), CAP.debris);
-    for (const m of [this.glowMesh, this.ringMesh, this.debrisMesh]) {
+    this.debrisMesh = new THREE.InstancedMesh(new THREE.TetrahedronGeometry(1), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.75, metalness: 0.4, flatShading: true }), CAP.debris + CAP.wrecks);
+    this.flareMesh = new THREE.InstancedMesh(flareGeometry(), new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }), CAP.flares);
+    for (const m of [this.glowMesh, this.ringMesh, this.debrisMesh, this.flareMesh]) {
       m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(m.count * 3), 3);
       m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.instanceColor.setUsage(THREE.DynamicDrawUsage);
       m.frustumCulled = false; m.count = 0; scene.add(m);
     }
     // Drawn after the fog, as the other fire is: a blast in the dark still shows.
-    this.glowMesh.renderOrder = 3; this.ringMesh.renderOrder = 3;
+    this.glowMesh.renderOrder = 3; this.ringMesh.renderOrder = 3; this.flareMesh.renderOrder = 3;
     this.sparkGeo.setAttribute("position", new THREE.BufferAttribute(this.sparkPos, 3).setUsage(THREE.DynamicDrawUsage));
     this.sparkGeo.setAttribute("color", new THREE.BufferAttribute(this.sparkCol, 3).setUsage(THREE.DynamicDrawUsage));
     this.sparkGeo.setDrawRange(0, 0);
@@ -111,8 +131,9 @@ export class Blasts {
     f[o + X] = x; f[o + Y] = y; f[o + Z] = z; f[o + VX] = vx; f[o + VZ] = vz; f[o + BORN] = born; f[o + LIFE] = life;
     f[o + S0] = s0; f[o + S1] = s1; f[o + MINPX] = minPx; f[o + R] = this.hex.r; f[o + G] = this.hex.g; f[o + B] = this.hex.b;
   }
-  private spark(x: number, y: number, z: number, born: number, life: number, speed: number, hex: number) {
-    const f = this.sparks.f, o = this.sparks.take(), a = this.rand() * Math.PI * 2, up = this.span(-0.35, 0.5); this.hex.setHex(hex);
+  /** `toward`: thrown out that way in a fan, not all round. */
+  private spark(x: number, y: number, z: number, born: number, life: number, speed: number, hex: number, toward?: number) {
+    const f = this.sparks.f, o = this.sparks.take(), a = toward === undefined ? this.rand() * Math.PI * 2 : toward + this.span(-0.7, 0.7), up = this.span(-0.35, 0.5); this.hex.setHex(hex);
     const k = speed * this.span(0.5, 1);
     f[o + X] = x; f[o + Y] = y; f[o + Z] = z; f[o + VX] = Math.cos(a) * k; f[o + VY] = up * k; f[o + VZ] = Math.sin(a) * k;
     f[o + BORN] = born; f[o + LIFE] = life * this.span(0.6, 1.2); f[o + R] = this.hex.r; f[o + G] = this.hex.g; f[o + B] = this.hex.b;
@@ -123,8 +144,8 @@ export class Blasts {
     f[o + R] = this.hex.r; f[o + G] = this.hex.g; f[o + B] = this.hex.b;
   }
   /** A shard flung out at `speed`, `size` across, tumbling, for `life` seconds. Darker the further from the core. */
-  private shard(x: number, y: number, z: number, born: number, life: number, speed: number, size: number) {
-    const f = this.debris.f, o = this.debris.take(), a = this.rand() * Math.PI * 2, k = speed * this.span(0.3, 1);
+  private shard(x: number, y: number, z: number, born: number, life: number, speed: number, size: number, pool = this.debris) {
+    const f = pool.f, o = pool.take(), a = this.rand() * Math.PI * 2, k = speed * this.span(0.3, 1);
     f[o + X] = x; f[o + Y] = y; f[o + Z] = z;
     f[o + VX] = Math.cos(a) * k; f[o + VY] = this.span(-0.3, 0.3) * k; f[o + VZ] = Math.sin(a) * k;
     f[o + BORN] = born; f[o + LIFE] = life * this.span(0.7, 1.2);
@@ -158,6 +179,55 @@ export class Blasts {
     for (let i = 0; i < 3; i++) this.shard(x, y, z, now, 4, 60, 5);
   }
 
+  /** A hit the shield took: a flare on the shell on the side it came from (`toward`), nothing thrown off. */
+  shieldHit(x: number, z: number, toward: number, r: number, share: number, now: number) {
+    this.fired.shieldHit++;
+    const f = this.flares.f, o = this.flares.take(), k = Math.min(1.6, 0.8 + share * 8), R0 = r * 1.18; this.hex.setHex(SHELL);
+    f[o + X] = x; f[o + Z] = z; f[o + BORN] = now; f[o + LIFE] = 0.7; f[o + S0] = R0; f[o + TURN] = toward;
+    f[o + R] = this.hex.r * k; f[o + G] = this.hex.g * k; f[o + B] = this.hex.b * k;
+    this.glow(x + Math.cos(toward) * R0, 6, z + Math.sin(toward) * R0, now, 0.35, r * 0.2, r * 0.5, SHELL, 9);
+  }
+
+  /** A hit on the plating: hot sparks fanning back the way it came, a lick of fire, and splinters off a hard one. The
+   *  hull lies along `a`, long and narrow; `from` is the hit's bearing off its bow. */
+  hullHit(x: number, z: number, a: number, from: number, r: number, share: number, now: number) {
+    this.fired.hullHit++;
+    const u = Math.cos(from) * r * 0.7 + this.span(-0.2, 0.2) * r, v = Math.sin(from) * r * 0.32;
+    const px = x + Math.cos(a) * u - Math.sin(a) * v, pz = z + Math.sin(a) * u + Math.cos(a) * v, hard = Math.min(1, share * 12);
+    this.glow(px, 14, pz, now, 0.25, r * 0.12, r * 0.3, HOT, 8);
+    this.glow(px, 14, pz, now + 0.03, 0.8, r * 0.14, r * (0.3 + hard * 0.3), FIRE, 5);
+    for (let i = 0; i < 8 + hard * 14; i++) this.spark(px, 16, pz, now, 0.75, r * (1.6 + hard), i % 3 ? FIRE : HOT, a + from);
+    for (let i = 0; i < hard * 3; i++) this.shard(px, 14, pz, now, 6, r * 0.3, r * 0.04);
+  }
+
+  /** One stage of a ship breaking. The shield goes in a cold ring; the drive blows at the stern; the engines go
+   *  in a bigger blast that tears plating off. */
+  broke(part: "shield" | "drive" | "engine", x: number, z: number, a: number, r: number, now: number) {
+    this.fired[part]++;
+    if (part === "shield") {
+      this.ring(x, 6, z, now, 0.9, r * 1.1, r * 2.4, SHELL, 14);
+      for (let i = 0; i < 20; i++) this.spark(x, 10, z, now, 0.8, r * 3, SHELL);
+      return;
+    }
+    const big = part === "engine" ? 1.6 : 1, px = x - Math.cos(a) * r * 0.75, pz = z - Math.sin(a) * r * 0.75;
+    this.glow(px, 12, pz, now, 0.45, r * 0.3 * big, r * 0.8 * big, HOT, 14);
+    this.glow(px, 12, pz, now + 0.05, 1.6, r * 0.4 * big, r * big, FIRE, 10);
+    this.ring(px, 6, pz, now, 0.8, r * 0.2, r * 1.3 * big, SHOCK, 12);
+    for (let i = 0; i < 16 * big; i++) this.spark(px, 14, pz, now, 0.9, r * 2.6 * big, i % 3 ? FIRE : HOT);
+    for (let i = 0; i < 3 * big; i++) this.shard(px, 12, pz, now, STAYS, r * 0.12, r * this.span(0.05, 0.1), this.wrecks);
+  }
+
+  /** A puff of fire from a broken ship: at the stern, and along the whole hull once its engines are gone. */
+  burn(x: number, z: number, a: number, r: number, all: boolean, now: number) {
+    for (let i = 0; i < (all ? 2 : 1); i++) {
+      const u = (i ? this.span(-0.5, 0.5) : -0.7) * r, v = this.span(-0.18, 0.18) * r, s = this.span(4, 14), b = this.rand() * Math.PI * 2;
+      this.glow(x + Math.cos(a) * u - Math.sin(a) * v, 14, z + Math.sin(a) * u + Math.cos(a) * v, now, this.span(0.9, 1.6), r * 0.1, r * 0.34, i ? EMBER : FIRE, 0, Math.cos(b) * s, Math.sin(b) * s);
+    }
+  }
+
+  /** The flagship is hit: her view shakes. */
+  struck(now: number, strength: number) { this.fired.struck++; this.shake(now, 0.4, strength); }
+
   /** A hull breaking up: blasts walking along it over `fuse` seconds, a last fireball, debris that drifts and tumbles
    *  and a glow that cools where it was. A capital ship's last blast is a set piece: a core flash, a wide shockwave,
    *  light on the hulls round it and (unless `calm`) a shake for `near` (0 far off, 1 under the camera).
@@ -181,7 +251,8 @@ export class Blasts {
       this.glow(x, 6, z, end + 0.3, 4.5, r * 2, r * 2.4, EMBER, 0);
       this.ring(x, 4, z, end, 0.8, r, r * 4, SHOCK, 20);
       for (let j = 0; j < 16; j++) this.spark(x, 12, z, end, 0.9, r * 4, j % 2 ? HOT : FIRE);
-      for (let j = 0; j < 10; j++) this.shard(x, 10, z, end, 10, r * 0.5, r * this.span(0.06, 0.16));
+      for (let j = 0; j < 6; j++) this.shard(x, 10, z, end, 10, r * 0.5, r * this.span(0.06, 0.12));
+      for (let j = 0; j < 4; j++) this.shard(x, 10, z, end, STAYS, r * 0.12, r * this.span(0.1, 0.2), this.wrecks);
       for (let j = 0; j < 4; j++) { const a = this.rand() * Math.PI * 2, s = this.span(4, 14); this.glow(x, 10, z, end + 0.2, this.span(2, 4), r * 0.2, r * 0.12, FIRE, 0, Math.cos(a) * s, Math.sin(a) * s); }
       return end + 0.15;
     }
@@ -195,8 +266,8 @@ export class Blasts {
     this.ring(x, 4, z, end + 0.15, 2.4, r * 0.8, r * 6, FIRE, 0);
     for (let j = 0; j < 40; j++) this.spark(x, 14, z, end, 1.3, r * 6, j % 3 ? FIRE : HOT);
     for (let j = 0; j < 22; j++) this.shard(x, 10, z, end, 14, r * 0.55, r * this.span(0.05, 0.14));
-    // A few great pieces of the hull, slow and turning.
-    for (let j = 0; j < 5; j++) this.shard(x, 10, z, end, 18, r * 0.18, r * this.span(0.2, 0.34));
+    // Great pieces of the hull, slow and turning: they stay.
+    for (let j = 0; j < 10; j++) this.shard(x, 10, z, end, STAYS, r * 0.14, r * this.span(0.1, 0.34), this.wrecks);
     for (let j = 0; j < 10; j++) { const a = this.rand() * Math.PI * 2, s = this.span(6, 24); this.glow(x, 10, z, end + 0.3, this.span(3, 6), r * 0.22, r * 0.12, FIRE, 0, Math.cos(a) * s, Math.sin(a) * s); }
     this.light(x, z, end, 2.2, 9, r * 18);
     if (!calm && near > 0) this.shake(end, 0.7, near);
@@ -210,14 +281,14 @@ export class Blasts {
     this.lights[i].distance = reach;
   }
   private shake(born: number, life: number, strength: number) {
-    const o = (this.shakeN++ % 4) * 3; this.fired.shakes++;
+    const o = (this.shakeN++ % SHAKES) * 3; this.fired.shakes++;
     this.shakes[o] = born; this.shakes[o + 1] = life; this.shakes[o + 2] = strength;
   }
 
   /** How far to throw the camera this frame, in world units (`dist` out), into `out`. Zero when nothing shakes. */
   shakeAt(now: number, dist: number, out: THREE.Vector3) {
     let s = 0;
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < SHAKES; i++) {
       const o = i * 3, k = (now - this.shakes[o]) / this.shakes[o + 1];
       if (this.shakes[o + 1] > 0 && k >= 0 && k < 1) s += this.shakes[o + 2] * (1 - k) * (1 - k);
     }
@@ -255,10 +326,22 @@ export class Blasts {
         m.setMatrixAt(n, d.matrix); m.setColorAt(n, c.setRGB(f[o + R] * fade, f[o + G] * fade, f[o + B] * fade)); n++;
       }
       m.count = n; this.live.rings = n; m.instanceMatrix.needsUpdate = true; m.instanceColor!.needsUpdate = true; }
+    // Flares: a patch of shell, swelling a little as it fades.
+    n = 0;
+    { const f = this.flares.f, m = this.flareMesh;
+      for (let o = 0; o < f.length; o += FLARE) {
+        const life = f[o + LIFE], t = now - f[o + BORN];
+        if (life <= 0 || t < 0 || t >= life) continue;
+        const k = t / life, rad = f[o + S0] * (1 + k * 0.08), fade = (1 - k) * (1 - k);
+        d.position.set(f[o + X], 4, f[o + Z]); d.rotation.set(0, -f[o + TURN], 0); d.scale.set(rad, rad * 0.5, rad); d.updateMatrix();
+        m.setMatrixAt(n, d.matrix); m.setColorAt(n, c.setRGB(f[o + R] * fade, f[o + G] * fade, f[o + B] * fade)); n++;
+      }
+      m.count = n; this.live.flares = n; m.instanceMatrix.needsUpdate = true; m.instanceColor!.needsUpdate = true; }
     // Debris: drifting (no drag in space, a touch of it so a battle's wreckage stays near where it fell), tumbling,
     // shrinking away at the end of its life.
     n = 0;
-    { const f = this.debris.f, m = this.debrisMesh;
+    for (const { f } of [this.debris, this.wrecks]) {
+      const m = this.debrisMesh, from = n;
       for (let o = 0; o < f.length; o += DEBRIS) {
         const life = f[o + LIFE], t = now - f[o + BORN];
         if (life <= 0 || t < 0 || t >= life) continue;
@@ -268,7 +351,7 @@ export class Blasts {
         d.scale.set(f[o + SX] * s, f[o + SY] * s, f[o + SZ] * s); d.updateMatrix();
         m.setMatrixAt(n, d.matrix); m.setColorAt(n, c.setRGB(f[o + R], f[o + G], f[o + B])); n++;
       }
-      m.count = n; this.live.debris = n; m.instanceMatrix.needsUpdate = true; m.instanceColor!.needsUpdate = true; }
+      m.count = n; this.live[f === this.wrecks.f ? "wrecks" : "debris"] = n - from; m.instanceMatrix.needsUpdate = true; m.instanceColor!.needsUpdate = true; }
     // Sparks: a line from where it is to where it was a moment ago, slowing (1 - e^-3t) and fading.
     n = 0;
     { const f = this.sparks.f, p = this.sparkPos, col = this.sparkCol;
@@ -302,7 +385,7 @@ export class Blasts {
 
   /** A new battle: every piece and every count gone. */
   reset() {
-    for (const p of [this.glows, this.sparks, this.rings, this.debris]) p.clear();
+    for (const p of [this.glows, this.sparks, this.rings, this.debris, this.wrecks, this.flares]) p.clear();
     this.lit.fill(0); this.shakes.fill(0); this.shakeN = 0;
     for (const k of Object.keys(this.fired) as (keyof typeof this.fired)[]) this.fired[k] = 0;
   }

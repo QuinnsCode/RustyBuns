@@ -1,4 +1,4 @@
-// Every line a player reads, found where it is written: the strings in `content/*.json` and the ones still inside
+// Every line a person reads, found where it is written: the strings in `content/*.json` and the ones still inside
 // `src/*.ts` and `index.html`. TypeScript's own parser reads both, so a line is edited in place: its few characters
 // change and nothing else in the file does. A hole the game fills (`${foe.name}`) shows as `{foe.name}` and has to
 // stay; a string that holds HTML shows only the words between its tags.

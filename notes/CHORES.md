@@ -22,6 +22,8 @@ Dexter counts code-mode programs and tool calls per reply: a session at 0 progra
   classifier reads that as pushing someone else's work and turns it away (#5839). If `kick` is turned away too, tell the
   PR's worker to run it (`office-workers tell <name>`), or hand the PR number to the owner; don't look for another way to push.
 - `bun run issue <n> [n ...]`: an issue's brief (header, PRs that close it, body cut at a paragraph, last three comments); `--full` for all of it.
+- `bun run flow <app>`: the app as a flow of screens, with pictures on each device and a read of each look (`--shots` takes them, `--find` drafts
+  the list for an app that has none). A new screen is a row in `apps/<app>/scripts/flow.ts`.
 - `bun run probe <app> [path] [--js <expr>]`: a game's state as JSON from headless Chrome, plus its errors, in one call: no tabs,
   navigate, resize, script and screenshot. `--list` names each game's `window` handle (`mythicMasters`, `twoFronts`, `golf`, `__recon`)
   and what it does; `--shot out.png` when you need to see it; `--url` for a server already running.

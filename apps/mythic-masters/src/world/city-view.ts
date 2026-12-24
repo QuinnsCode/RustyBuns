@@ -11,14 +11,18 @@ import { dressStreets, livelyStreets } from "./city-life-view.ts";
 import { volcanoes } from "../arena-sets.ts";
 import { folkInto, folkSoon, type Folk } from "./people.ts";
 import { sign } from "./town-view.ts";
+import { desertEdge, desertThing, WEAR } from "./desert-props.ts";
+import { desertLook } from "./desert-look.ts";
 
 type RGB = readonly [number, number, number];
 const TAU = Math.PI * 2;
 /** Shapes on their way to being one mesh, each with its colour, placed by `at` (the frame they are drawn in). */
 export class Bag {
-  private pos: number[] = []; private nor: number[] = []; private col: number[] = [];
+  private pos: number[] = []; private nor: number[] = []; private col: number[] = []; private worn: number[] = [];
   private rnd: () => number;
   at = new THREE.Matrix4();
+  /** What is being drawn is made of (WEAR in desert-props.ts): only the desert strip says, and only its shader reads it. */
+  wear = 0;
   constructor(seed = 1) { this.rnd = mulberry32(seed); }
   get empty() { return this.pos.length === 0; }
   roll() { return this.rnd(); }
@@ -29,7 +33,7 @@ export class Bag {
     for (let i = 0; i < p.count; i++) {
       v.fromBufferAttribute(p, i).applyMatrix4(this.at); this.pos.push(v.x, v.y, v.z);
       v.fromBufferAttribute(q, i).applyMatrix3(nm).normalize(); this.nor.push(v.x, v.y, v.z);
-      this.col.push(c.r * k, c.g * k, c.b * k);
+      this.col.push(c.r * k, c.g * k, c.b * k); this.worn.push(this.wear);
     }
     if (n !== g) n.dispose(); g.dispose();
   }
@@ -45,13 +49,14 @@ export class Bag {
   mesh(m: THREE.Material): THREE.Mesh {
     const g = new THREE.BufferGeometry();
     for (const [name, a] of [["position", this.pos], ["normal", this.nor], ["color", this.col]] as const) g.setAttribute(name, new THREE.BufferAttribute(new Float32Array(a), 3));
-    this.pos = []; this.nor = []; this.col = [];
+    if (this.worn.some((w) => w > 0)) g.setAttribute("wear", new THREE.BufferAttribute(new Float32Array(this.worn), 1));
+    this.pos = []; this.nor = []; this.col = []; this.worn = [];
     return new THREE.Mesh(g, m);
   }
 }
 /** What a city is sorted into. */
-export interface Bags { solid: Bag; /** Lamps and neon: always lit, brighter after dark. */ lamp: Bag; /** Windows with someone in, after dark. */ lit: Bag; /** Only by day, only by night: shutters, goods. */ day: Bag; night: Bag; /** What shines: puddles, and what is wet only after dark. */ wet: Bag; nightWet: Bag; /** Too small, or too high, for its shadow to be worth drawing it twice. */ small: Bag }
-const bagsFor = (seed: number, lamp = new Bag(seed)): Bags => ({ solid: new Bag(seed), lamp, lit: new Bag(seed), day: new Bag(seed + 1), night: new Bag(seed + 1), wet: new Bag(seed), nightWet: new Bag(seed), small: new Bag(seed) });
+export interface Bags { solid: Bag; /** Lamps and neon: always lit, brighter after dark. */ lamp: Bag; /** Windows with someone in, after dark. */ lit: Bag; /** Only by day, only by night: shutters, goods. */ day: Bag; night: Bag; /** What shines: puddles, and what is wet only after dark. */ wet: Bag; nightWet: Bag; /** Too small, or too high, for its shadow to be worth drawing it twice. */ small: Bag; /** What you see through: the desert strip's cars. */ glass: Bag }
+const bagsFor = (seed: number, lamp = new Bag(seed)): Bags => ({ solid: new Bag(seed), lamp, lit: new Bag(seed), day: new Bag(seed + 1), night: new Bag(seed + 1), wet: new Bag(seed), nightWet: new Bag(seed), small: new Bag(seed), glass: new Bag(seed) });
 export const place = (bags: Bags, x: number, y: number, z: number, yaw: number, s = 1) => { const m = new THREE.Matrix4().makeRotationY(yaw).scale(new THREE.Vector3(s, s, s)).setPosition(x, y, z); for (const b of Object.values(bags)) b.at = m; };
 export const shade = (c: number, k: number) => new THREE.Color(c).multiplyScalar(k).getHex();
 const bright = (c: number) => { const h = new THREE.Color(c); return 0.3 * h.r + 0.59 * h.g + 0.11 * h.b > 0.3; };
@@ -78,6 +83,7 @@ function building(g: Bags, b: Building, i: number, n: number) {
   const s = g.solid, { w, d, h } = b, r = mulberry32(n * 100 + i * 7 + 3), front = d / 2, trim = bright(b.wall) ? shade(b.top, 1.15) : 0xe8dfcc, leaf = [0x3f6a5a, 0x7a3a34, 0x46607a, 0x8a6a34][Math.floor(r() * 4)]!;
   place(g, b.x, b.y, b.z, TURN[b.face]);
   const foot = b.legs ? 0.25 : 1.2;
+  if (n === 6 && b.clad === "plaster") s.wear = WEAR.plaster;
   s.box(0, (h - foot) / 2, 0, w, h + foot, d, b.wall, 0.02);
   if (b.legs) { for (const x of [-w / 2 + 0.4, 0, w / 2 - 0.4]) for (const z of [-d / 2 + 0.4, d / 2 - 0.4]) s.cyl(x, -b.legs - 0.4, z, 0.16, 0.2, b.legs + 0.4, 0x5a4836, 7); s.box(0, -0.2, 0, w + 0.5, 0.3, d + 0.5, 0x6a543c); }
   else s.box(0, 0.12, 0, w + 0.24, 0.5, d + 0.24, b.clad === "log" || b.clad === "boards" ? 0x7c766a : shade(b.wall, 0.62), 0.05);
@@ -122,6 +128,7 @@ function building(g: Bags, b: Building, i: number, n: number) {
     else if (r() < 0.6) { s.box(w * 0.25, h + 0.8, -d * 0.2, 1.3, 1, 1, 0x8a8e90); s.cyl(-w * 0.3, h + 0.2, -d * 0.2, 0.14, 0.14, 1.3, 0x6a6e70, 7); }
   }
   if (b.roof !== "flat" && b.roof !== "front" && r() < 0.75) { const x = (r() < 0.5 ? -1 : 1) * w * 0.28; s.box(x, h + 1.7, -d * 0.12, 0.7, 2.6, 0.7, b.clad === "brick" ? shade(b.wall, 0.8) : 0x8a5a4a); s.box(x, h + 3, -d * 0.12, 0.9, 0.2, 0.9, 0x5a4a42); }
+  s.wear = 0;
   // the door, a step, a lamp by it
   const shop = !!b.sign, dx = shop ? 0 : -w * 0.22, z = front + 0.04;
   s.box(dx, 1.08, z, 1.15, 2.15, 0.1, leaf); s.box(dx, 1.55, z + 0.06, 0.7, 0.7, 0.03, GLASS); s.box(dx, 0.6, z + 0.06, 0.75, 0.6, 0.03, shade(leaf, 0.75)); s.lump(dx + 0.42, 1.05, z + 0.1, 0.05, 0xd8b050);
@@ -155,9 +162,12 @@ function building(g: Bags, b: Building, i: number, n: number) {
 
 // --- the ground -----------------------------------------------------------------------------------------------------------
 const EARTH: Record<Ground, number> = { sand: 0xc4b084, boards: 0x9a7a56, cobble: 0x8c867a, dirt: 0x7c664a, asphalt: 0x4a4a4e, logs: 0x7a5636, stone: 0x9a9488, grass: 0x5e7240 };
+/** The desert strip's ground: redder than a beach, and what each floor of it wears as. */
+const DESERT: Partial<Record<Ground, readonly [color: number, wear: number]>> = { sand: [0xc89e72, WEAR.sand], cobble: [0xa8967c, WEAR.stone], asphalt: [0x565452, WEAR.asphalt] };
 /** Every floor, topped with what it is made of: planks across the way you walk, set stones, ruts, painted lines, logs. */
-function floor(g: Bags, f: Floor, base: number, r: () => number) {
-  const s = g.solid, w = f.x1 - f.x0, d = f.z1 - f.z0, cx = (f.x0 + f.x1) / 2, cz = (f.z0 + f.z1) / 2, c = EARTH[f.mat], long = w > d;
+function floor(g: Bags, f: Floor, base: number, r: () => number, n: number, roads: readonly Floor[]) {
+  const s = g.solid, w = f.x1 - f.x0, d = f.z1 - f.z0, cx = (f.x0 + f.x1) / 2, cz = (f.z0 + f.z1) / 2, own = n === 6 ? DESERT[f.mat] : undefined, c = own?.[0] ?? EARTH[f.mat], long = w > d;
+  s.wear = own?.[1] ?? 0;
   if (f.to !== undefined) {
     // a flight of steps, each a tread on its riser
     const n = Math.max(3, Math.round(Math.abs(f.to - f.y) / 0.2)), alongX = f.along === "x", run = alongX ? w : d;
@@ -189,15 +199,22 @@ function floor(g: Bags, f: Floor, base: number, r: () => number) {
     } else if (f.mat === "asphalt") {
       for (let z = f.z0 + 1.5; z < f.z1; z += 4.4) s.box(cx, f.y + 0.005, z, 0.22, 0.02, 2.4, 0xe0b040);
       for (const k of [-1, 1]) { s.box(cx + k * (w / 2 - 0.5), f.y + 0.005, cz, 0.14, 0.02, d, 0xd8d4c8); s.box(cx + k * (w / 2 - 0.05), f.y + 0.05, cz, 0.3, 0.18, d, 0xa8a294); }
-      for (let i = 0; i < 26; i++) s.box(f.x0 + 1 + r() * (w - 2), f.y + 0.003, f.z0 + r() * d, 0.5 + r() * 1.6, 0.015, 0.4 + r(), 0x3e3e42, 0.08, r() * 3);
-    } else for (let i = 0; i < Math.min(160, area * 0.12); i++) {
+      // where it has been dug up and filled again, square to the kerb
+      for (let i = 0; i < 12; i++) s.box(f.x0 + 1.6 + r() * (w - 3.2), f.y + 0.003, f.z0 + 3 + r() * (d - 6), 0.9 + r() * 1.4, 0.015, 1.2 + r() * 3, 0x46444a, 0.08);
+    } else if (!own) for (let i = 0; i < Math.min(160, area * 0.12); i++) {
       const rad = 0.3 + r() * 0.8;
       s.add(new THREE.CylinderGeometry(rad, rad, 0.02, 9).scale(1.5, 1, 0.8).rotateY(r() * 3).translate(f.x0 + 1 + r() * Math.max(0.1, w - 2), f.y + 0.012 + (i % 9) * 0.004, f.z0 + r() * d), shade(c, 0.87 + r() * 0.15), 0.02);
     }
   }
   if (f.posts) {
+    // over a road it is carried from kerb to kerb: no leg stands in a lane
+    for (const q of roads) if (q.x0 > f.x0 && q.x1 < f.x1 && q.z0 < f.z0 && q.z1 > f.z1) for (const z of [f.z0 + 0.12, f.z1 - 0.12]) {
+      const n = 8, a = q.x0 - 0.2, step = (q.x1 - q.x0 + 0.4) / n, hi = f.y - 0.3, lo = f.y - 0.95;
+      for (const y of [hi, lo]) s.box((q.x0 + q.x1) / 2, y, z, q.x1 - q.x0 + 0.5, 0.14, 0.16, 0x5a4836);
+      for (let i = 0; i < n; i++) s.bar([a + i * step, i % 2 ? hi : lo, z], [a + (i + 1) * step, i % 2 ? lo : hi, z], 0.055, 0x6a543c);
+    }
     const nx = Math.max(1, Math.round(w / 5)), nz = Math.max(1, Math.round(d / 5));
-    for (let i = 0; i <= nx; i++) for (let j = 0; j <= nz; j++) if (i === 0 || j === 0 || i === nx || j === nz) s.cyl(f.x0 + (w * i) / nx, base - 0.6, f.z0 + (d * j) / nz, 0.15, 0.19, f.y - base + 0.45, 0x5a4836, 6, 0.12);
+    for (let i = 0; i <= nx; i++) for (let j = 0; j <= nz; j++) if ((i === 0 || j === 0 || i === nx || j === nz) && !roads.some((q) => { const x = f.x0 + (w * i) / nx, z = f.z0 + (d * j) / nz; return x > q.x0 && x < q.x1 && z > q.z0 && z < q.z1; })) s.cyl(f.x0 + (w * i) / nx, base - 0.6, f.z0 + (d * j) / nz, 0.15, 0.19, f.y - base + 0.45, 0x5a4836, 6, 0.12);
   }
 }
 /** A rail along every edge you would fall from: a floor's edge with no floor past it and a drop (or the water) below. */
@@ -230,6 +247,7 @@ const goneOut = (c: City, t: Thing) => c.n === 2 && t.x === 4.4 && t.z === -8.2;
 function thing(g: Bags, t: Thing, c: City, i: number) {
   const s = g.solid, r = mulberry32(i * 91 + c.n * 13);
   place(g, t.x, t.y, t.z, t.yaw, t.s);
+  if (c.n === 6 && desertThing(g, t, i, r)) return;
   switch (t.kind) {
     case "lamp": {
       const tall = 3.1; s.cyl(0, 0, 0, 0.1, 0.17, 0.5, IRON, 8); s.cyl(0, 0.4, 0, 0.055, 0.07, tall - 0.4, IRON, 7); s.box(0, tall + 0.05, 0, 0.36, 0.07, 0.36, IRON); s.add(new THREE.ConeGeometry(0.32, 0.24, 6).translate(0, tall + 0.66, 0), IRON); s.lump(0, tall + 0.82, 0, 0.06, IRON);
@@ -274,12 +292,11 @@ function thing(g: Bags, t: Thing, c: City, i: number) {
       const tall = 9 + r() * 5; s.cyl(0, -1, 0, 0.35, 0.6, tall, 0x7a6a58, 9); s.add(new THREE.ConeGeometry(1.5, 3, 9).translate(0, 0.5, 0), 0x6e5e4c);
       for (let j = 0; j < 6; j++) { const a = j * 1.05 + r(), q = 1.6 + r() * 1.4, y = tall * (0.62 + r() * 0.3); s.bar([0, y - 1, 0], [Math.cos(a) * q, y, Math.sin(a) * q], 0.13, 0x7a6a58); s.lump(Math.cos(a) * q, y + 0.3, Math.sin(a) * q, 1.5, shade(0x5a7044, 0.85 + r() * 0.3), 0.45, 1); for (let m = 0; m < 3; m++) s.add(new THREE.ConeGeometry(0.16, 1.8 + r() * 1.6, 5).rotateX(Math.PI).translate(Math.cos(a) * q + (r() - 0.5) * 1.6, y - 1, Math.sin(a) * q + (r() - 0.5) * 1.6), 0x98a088); } break;
     }
-    case "rock": for (let j = 0; j < 4; j++) s.lump((r() - 0.5) * 1.6, 0.3 + r() * 0.5, (r() - 0.5) * 1.6, 0.8 + r() * 0.6, c.n === 6 ? 0xb8714a : 0x86807a, 0.8, 0, 0.12); break;
+    case "rock": s.wear = c.n === 6 ? WEAR.stone : 0; for (let j = 0; j < 4; j++) s.lump((r() - 0.5) * 1.6, 0.3 + r() * 0.5, (r() - 0.5) * 1.6, 0.8 + r() * 0.6, c.n === 6 ? 0xb8714a : 0x86807a, 0.8, 0, 0.12); s.wear = 0; break;
     case "logpile": for (let j = 0; j < 9; j++) { const row = j < 4 ? 0 : j < 7 ? 1 : 2, u = [-1.05, -0.35, 0.35, 1.05, -0.7, 0, 0.7, -0.35, 0.35][j]!; s.add(new THREE.CylinderGeometry(0.34, 0.34, 3.4, 9).rotateX(Math.PI / 2).translate(u, 0.34 + row * 0.6, 0), 0x7a5636, 0.12); for (const k of [-1, 1]) s.add(new THREE.CylinderGeometry(0.29, 0.29, 0.02, 9).rotateX(Math.PI / 2).translate(u, 0.34 + row * 0.6, k * 1.71), 0xd8b078, 0.08); } break;
     case "well": for (let j = 0; j < 12; j++) for (let k = 0; k < 2; k++) { const a = ((j + k / 2) / 12) * TAU; s.box(Math.cos(a) * 0.95, 0.22 + k * 0.42, Math.sin(a) * 0.95, 0.34, 0.4, 0.5, STONE, 0.14, -a); } s.cyl(0, 0.3, 0, 0.8, 0.8, 0.04, 0x1a2a34, 12); for (const x of [-1, 1]) s.box(x, 1.3, 0, 0.14, 2.6, 0.14, WOOD); for (const k of [-1, 1]) s.add(new THREE.BoxGeometry(2.7, 0.09, 1.1).rotateX(k * 0.6).translate(0, 2.75, k * 0.42), 0x6a3a30); s.bar([-1, 2, 0], [1, 2, 0], 0.09, WOOD); break;
     case "cart":
-      if (c.n === 6) { const cc = [0x4a9a9a, 0xd87a5a, 0xe8d8a8][i % 3]!; s.box(0, 0.62, 0, 1.85, 0.55, 4.3, cc, 0.02); s.box(0, 1.12, 0.2, 1.6, 0.55, 2, GLASS); s.box(0, 1.42, 0.2, 1.55, 0.1, 1.8, cc); for (const x of [-0.85, 0.85]) for (const z of [-1.35, 1.35]) s.add(new THREE.CylinderGeometry(0.36, 0.36, 0.24, 12).rotateZ(Math.PI / 2).translate(x, 0.36, z), 0x1c1c1e); for (const k of [-0.6, 0.6]) { g.lamp.box(k, 0.66, -2.16, 0.3, 0.2, 0.04, 0xfff0c8); g.lamp.box(k, 0.66, 2.16, 0.3, 0.14, 0.04, 0xff4a3a); } s.box(0, 0.4, -2.2, 1.9, 0.14, 0.12, 0xc8ccd0); }
-      else { s.box(0, 0.85, 0, 1.3, 0.5, 2, c.n === 2 ? 0x4a4644 : 0x8a6440); for (const x of [-0.75, 0.75]) for (const z of c.n === 2 ? [-0.6, 0.6] : [0]) { s.add(new THREE.TorusGeometry(c.n === 2 ? 0.26 : 0.55, 0.07, 6, 14).rotateY(Math.PI / 2).translate(x, c.n === 2 ? 0.3 : 0.55, z), IRON); s.bar([x, 0.3, z], [x, 0.8, z], 0.04, WOOD); } for (let j = 0; j < 9; j++) s.lump((r() - 0.5) * 0.9, 1.14, (r() - 0.5) * 1.6, 0.26, c.n === 2 ? 0x1e1c1c : [0xd8b050, 0x8a9a4a][j % 2]!); } break;
+      { s.box(0, 0.85, 0, 1.3, 0.5, 2, c.n === 2 ? 0x4a4644 : 0x8a6440); for (const x of [-0.75, 0.75]) for (const z of c.n === 2 ? [-0.6, 0.6] : [0]) { s.add(new THREE.TorusGeometry(c.n === 2 ? 0.26 : 0.55, 0.07, 6, 14).rotateY(Math.PI / 2).translate(x, c.n === 2 ? 0.3 : 0.55, z), IRON); s.bar([x, 0.3, z], [x, 0.8, z], 0.04, WOOD); } for (let j = 0; j < 9; j++) s.lump((r() - 0.5) * 0.9, 1.14, (r() - 0.5) * 1.6, 0.26, c.n === 2 ? 0x1e1c1c : [0xd8b050, 0x8a9a4a][j % 2]!); } break;
     case "statue": {
       s.cyl(0, 0, 0, 1.25, 1.35, 0.3, STONE, 12); s.cyl(0, 0.3, 0, 0.72, 0.85, 1.1, shade(STONE, 1.12), 8); s.cyl(0, 1.4, 0, 0.88, 0.88, 0.14, STONE, 8);
       // the town's own, in old bronze: whatever it is proud of
@@ -292,7 +309,7 @@ function thing(g: Bags, t: Thing, c: City, i: number) {
     case "neon": {
       // a roadside sign: a pole, a bent arrow of bulbs, and a shape in tubes
       const cc = TUBES[i % 4]!, c2 = [0x3ae0e0, 0xffc040, 0xff4a8a, 0xff7a3a][i % 4]!;
-      s.cyl(0, 0, 0, 0.13, 0.18, 6.4, 0x8a8e94, 8); s.box(0, 5.2, 0, 2.5, 1.9, 0.3, 0x24202c, 0, 0);
+      s.wear = WEAR.sign; s.cyl(0, 0, 0, 0.13, 0.18, 6.4, 0x8a8e94, 8); s.box(0, 5.2, 0, 2.5, 1.9, 0.3, 0x24202c, 0, 0); s.box(0, 6.18, 0, 2.66, 0.1, 0.4, 0xb8563c); s.box(0, 4.22, 0, 2.66, 0.1, 0.4, 0xb8563c); s.wear = 0;
       for (const k of [-1, 1]) { for (const [x0, y0, x1, y1] of [[-1.15, 4.35, 1.15, 4.35], [1.15, 4.35, 1.15, 6.05], [1.15, 6.05, -1.15, 6.05], [-1.15, 6.05, -1.15, 4.35]] as const) g.lamp.bar([x0, y0, k * 0.2], [x1, y1, k * 0.2], 0.045, cc);
         if (i % 3 === 0) g.lamp.add(new THREE.TorusGeometry(0.5, 0.05, 6, 20).translate(0, 5.2, k * 0.22), c2, 0); else if (i % 3 === 1) for (let j = 0; j < 5; j++) { const a = Math.PI / 2 + (j * 4 * Math.PI) / 5, b = a + (4 * Math.PI) / 5; g.lamp.bar([Math.cos(a) * 0.65, 5.2 + Math.sin(a) * 0.65, k * 0.22], [Math.cos(b) * 0.65, 5.2 + Math.sin(b) * 0.65, k * 0.22], 0.045, c2); } else { g.lamp.bar([0, 4.6, k * 0.22], [0, 5.8, k * 0.22], 0.05, c2); for (const m of [-1, 1]) { g.lamp.bar([0, 5.1, k * 0.22], [m * 0.5, 5.1, k * 0.22], 0.05, c2); g.lamp.bar([m * 0.5, 5.1, k * 0.22], [m * 0.5, 5.5, k * 0.22], 0.05, c2); } } }
       for (let j = 0; j < 9; j++) g.lamp.lump(1.7 - Math.sin(j / 3) * 0.5, 6.7 - j * 0.42, 0, 0.09, 0xffe0a0); break;
@@ -410,11 +427,11 @@ function cave(g: Bags, r: () => number) {
 /** What stands on the skyline all round, and the ground out to it. */
 function skyline(g: Bags, p: Plan, r: () => number) {
   const s = g.solid; place(g, 0, 0, 0, 0);
+  if (p.far.sky === "mesas") { desertEdge(g, p); return; }
   const y = p.water === undefined ? -0.12 : -1.4;
   for (let i = 0; i < 120; i++) {
     const a = (i / 120) * TAU + r() * 0.04, far = 120 + r() * 90, x = Math.cos(a) * far, z = -45 + Math.sin(a) * far, k = p.far.sky;
     if (k === "water" && Math.sin(a) < 0.1) continue; // open lake that way
-    if (k === "mesas") { if (i % 9 === 0) { const h = 14 + r() * 22, w = 14 + r() * 16; for (let j = 0; j < 4; j++) s.cyl(x * 1.5, y + (j * h) / 4, z * 1.5, w * (1 - j * 0.07), w * (1.04 - j * 0.07), h / 4, [0xb8623e, 0xc87a4e, 0xa85638, 0xd08a5a][j]!, 9, 0.04); } continue; }
     if (k === "hills" || k === "bluffs" || k === "water" || k === "volcanoes") { if (i % 3 === 0) s.lump(x * 1.25, y - 4, z * 1.25, 26 + r() * 22, k === "hills" ? shade(0x4e5a3c, 0.8 + r() * 0.35) : shade(0x64704a, 0.8 + r() * 0.35), k === "hills" ? 1.1 : 0.55, 1); if (k === "water" || k === "volcanoes") continue; }
     const h = k === "firs" ? 20 + r() * 22 : 7 + r() * 7;
     if (k === "cypress" || k === "bluffs" || k === "hills") { s.cyl(x, y, z, 0.3, 0.7, h, 0x6a5a48, 5); s.lump(x, y + h, z, 3 + r() * 2, shade(0x54683e, 0.75 + r() * 0.4), 0.7); }
@@ -433,6 +450,11 @@ const patch = (color: number, add: boolean) => new THREE.ShaderMaterial({
 });
 const shared = () => mats ??= { solid: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92 }), wet: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.06, metalness: 0.35 }), pool: patch(0xffffff, true), blob: patch(0x000000, false) };
 
+/** What else throws light down the desert strip: the big star, and the dinosaur where the road ends. */
+const stripLights = (p: Plan) => [
+  { x: p.landmark.x, y: 0, z: p.landmark.z, up: 21, tint: new THREE.Color(0xff6a7a), neon: true },
+  ...p.things.flatMap((t) => t.kind === "dino" ? [{ x: t.x, y: 0, z: t.z, up: 5.2, tint: new THREE.Color(0x3ae0e0), neon: true }, { x: t.x - 5, y: 0, z: t.z + 3, up: 10.8, tint: new THREE.Color(0xff4a8a), neon: true }] : t.kind === "pump" ? [{ x: t.x, y: 0, z: t.z, up: 2, tint: new THREE.Color(0xffd8a0), neon: false }] : []),
+];
 const LIGHTS = 5, LIT_R = 26; // the lamps nearest you that light what is round them, and how far off one fades out
 const sprite = () => new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
 
@@ -441,14 +463,16 @@ export function buildCity(c: City) {
   const p = c.plan, group = new THREE.Group(), g = bagsFor(c.n * 7 + 1), moving = bagsFor(c.n), r = mulberry32(c.n * 331 + 5), base = p.water ?? 0, M = shared(), life = lifeOf(p);
   place(g, 0, 0, 0, 0); place(moving, 0, 0, 0, 0);
   for (const l of p.land) {
-    const w = l.x1 - l.x0, d = l.z1 - l.z0, cx = (l.x0 + l.x1) / 2, cz = (l.z0 + l.z1) / 2, col = c.n === 8 && l.y > 1 ? 0x76804e : c.n === 2 ? 0x605a40 : EARTH[l.mat];
+    const w = l.x1 - l.x0, d = l.z1 - l.z0, cx = (l.x0 + l.x1) / 2, cz = (l.z0 + l.z1) / 2, own = c.n === 6 ? DESERT[l.mat] : undefined, col = c.n === 8 && l.y > 1 ? 0x76804e : c.n === 2 ? 0x605a40 : own?.[0] ?? EARTH[l.mat];
+    g.solid.wear = own?.[1] ?? 0;
     if (l.y > 1) {
       g.solid.box(cx, l.y / 2 - 1, cz, w, l.y + 1.6, d, c.n === 8 ? 0x9a8c74 : 0x6c655a, 0.02); g.solid.box(cx, l.y - 0.15, cz, w + 0.2, 0.3, d + 0.2, col);
       // the face toward the gate: courses of rough stone
       for (let i = 0; i < Math.min(260, w * l.y * 0.5); i++) { const u = l.x0 + r() * w, v = l.y * r(); if (v < l.y - 5.4) continue; const k = 0.5 + r() * 0.7; g.solid.box(u, v - 0.2, l.z1, k * 1.6, k * 0.7, 0.24 + r() * 0.5, shade(c.n === 8 ? 0xa89a80 : 0x787064, 0.75 + r() * 0.45), 0.05); }
-    } else { g.solid.box(cx, l.y - 0.9, cz, w, 1.8, d, col, 0.02); for (let i = 0; i < 90; i++) { const k = 0.8 + r() * 2.2; g.solid.add(new THREE.CylinderGeometry(k, k, 0.02, 8).scale(1.5, 1, 1).translate(l.x0 + r() * w, l.y + 0.002 + (i % 9) * 0.003, l.z0 + r() * d), shade(col, 0.86 + r() * 0.16), 0.02); if (i % 2) for (let j = 0; j < 3; j++) { const tx = l.x0 + r() * w, tz = l.z0 + r() * d; if (!p.floors.some((f) => tx > f.x0 && tx < f.x1 && tz > f.z0 && tz < f.z1)) g.solid.add(new THREE.ConeGeometry(0.07, 0.45, 3).translate(tx, l.y + 0.2, tz), c.n === 6 ? 0xb8a468 : 0x66783e, 0.15); } } }
+    } else { g.solid.box(cx, l.y - 0.9, cz, w, 1.8, d, col, 0.02); for (let i = 0; i < 90; i++) { const k = 0.8 + r() * 2.2; if (!own) g.solid.add(new THREE.CylinderGeometry(k, k, 0.02, 8).scale(1.5, 1, 1).translate(l.x0 + r() * w, l.y + 0.002 + (i % 9) * 0.003, l.z0 + r() * d), shade(col, 0.86 + r() * 0.16), 0.02); if (i % 2) for (let j = 0; j < 3; j++) { const tx = l.x0 + r() * w, tz = l.z0 + r() * d; if (!p.floors.some((f) => tx > f.x0 && tx < f.x1 && tz > f.z0 && tz < f.z1)) g.solid.add(new THREE.ConeGeometry(0.07, 0.45, 3).translate(tx, l.y + 0.2, tz), c.n === 6 ? 0xb8a468 : 0x66783e, 0.15); } } }
   }
-  for (const f of p.floors) floor(g, f, base, r);
+  for (const f of p.floors) floor(g, f, base, r, c.n, p.floors.filter((q) => q.mat === "asphalt"));
+  g.solid.wear = 0;
   rails(g, p, base);
   p.buildings.forEach((b, i) => building(g, b, i, c.n));
   p.things.forEach((t, i) => thing(g, t, c, i));
@@ -460,11 +484,16 @@ export function buildCity(c: City) {
     g.solid.box(29, 1.4, -5.4, 4.6, 3.4, 3.4, 0x8a4030); g.solid.box(29, 3.3, -5.4, 5.2, 0.3, 4, 0x3a2e2a);
   }
   skyline(g, p, r); gateway(g, c); dressStreets(g, c, life);
-  const solid = g.solid.mesh(M.solid); solid.castShadow = solid.receiveShadow = true;
+  // lamps: a pool of light under each, and a few real lights that go to the lamps nearest you
+  const posts = p.things.flatMap((t, i) => t.kind === "lamp" ? goneOut(c, t) ? [] : [{ ...t, up: 3.1, tint: new THREE.Color(0xffb468) }] : t.kind === "neon" ? [{ ...t, up: 4.6, tint: new THREE.Color(TUBES[i % 4]!) }] : []);
+  // the desert strip's surfaces, its signs' light and what blows through it are its own (desert-look.ts)
+  const desert = c.n === 6 ? desertLook([...posts.map((t) => ({ ...t, neon: t.kind === "neon" })), ...stripLights(p)], (seed) => new Bag(seed)) : null, coat = desert?.solid ?? M.solid;
+  if (desert) { group.add(desert.group); if (!g.glass.empty) group.add(g.glass.mesh(desert.glass)); }
+  const solid = g.solid.mesh(coat); solid.castShadow = solid.receiveShadow = true;
   const lampMat = new THREE.MeshBasicMaterial({ vertexColors: true }), litMat = new THREE.MeshBasicMaterial({ vertexColors: true });
-  const lamp = g.lamp.mesh(lampMat), lit = g.lit.mesh(litMat), day = g.day.mesh(M.solid), dusk = g.night.mesh(M.solid);
+  const lamp = g.lamp.mesh(lampMat), lit = g.lit.mesh(litMat), day = g.day.mesh(coat), dusk = g.night.mesh(coat);
   day.receiveShadow = dusk.receiveShadow = true;
-  const small = g.small.mesh(M.solid), wet = g.wet.mesh(M.wet), damp = g.nightWet.mesh(M.wet);
+  const small = g.small.mesh(coat), wet = g.wet.mesh(M.wet), damp = g.nightWet.mesh(M.wet);
   wet.visible = wet.geometry.getAttribute("position").count > 0; small.receiveShadow = wet.receiveShadow = true;
   group.add(solid, small, lamp, lit, day, dusk, wet, damp);
   // the part that moves: the wheel turns, the car climbs, the paddles roll
@@ -488,10 +517,9 @@ export function buildCity(c: City) {
   // the ground out to the skyline, or the water
   const outer = new THREE.Mesh(new THREE.CircleGeometry(700, 40).rotateX(-Math.PI / 2), p.water === undefined ? new THREE.MeshStandardMaterial({ color: p.far.ground, roughness: 1 }) : new THREE.MeshStandardMaterial({ color: c.n === 7 ? 0x3a4a38 : c.n === 3 ? 0x2e4a50 : 0x2c5a72, roughness: 0.22, metalness: 0.1 }));
   outer.position.set(0, p.water ?? -0.15, -45); outer.receiveShadow = p.water === undefined; group.add(outer);
-  // lamps: a pool of light under each, and a few real lights that go to the lamps nearest you
-  const posts = p.things.flatMap((t, i) => t.kind === "lamp" ? goneOut(c, t) ? [] : [{ ...t, up: 3.1, tint: new THREE.Color(0xffb468) }] : t.kind === "neon" ? [{ ...t, up: 4.6, tint: new THREE.Color(TUBES[i % 4]!) }] : []), pools = new THREE.InstancedMesh(sprite(), M.pool, posts.length), m4 = new THREE.Matrix4(), size = new THREE.Vector3(), flat = new THREE.Quaternion(), v = new THREE.Vector3();
+  const pools = new THREE.InstancedMesh(sprite(), M.pool, posts.length), m4 = new THREE.Matrix4(), size = new THREE.Vector3(), flat = new THREE.Quaternion(), v = new THREE.Vector3();
   posts.forEach((t, i) => { const w = t.kind === "neon" ? 15 : 9; pools.setMatrixAt(i, m4.compose(v.set(t.x, t.y + 0.07, t.z), flat, size.set(w, 1, w))); pools.setColorAt(i, t.tint); });
-  pools.frustumCulled = false; group.add(pools);
+  pools.frustumCulled = false; if (!desert) group.add(pools);
   const lights = Array.from({ length: LIGHTS }, () => { const l = new THREE.PointLight(0xffb468, 0, 21, 1.4); group.add(l); return l; });
   // the people
   const six = peopleOf(c.n).map((x, i) => ({ x, f: folkInto(group, x.id, c.n * 40 + i) })), crowd = new Map<number, Folk>();
@@ -519,6 +547,7 @@ export function buildCity(c: City) {
       // the real lights
       const near = posts.map((t) => ({ t, d: Math.hypot(t.x - you.x, t.z - you.z) + Math.abs(t.y - you.y) * 2 })).sort((a, b) => a.d - b.d);
       lights.forEach((l, i) => { const n = near[i]; if (!n) { l.intensity = 0; return; } l.position.set(n.t.x, n.t.y + n.t.up, n.t.z); l.color.copy(n.t.tint); l.intensity = 34 * night * clamp((LIT_R - n.d) / 8, 0, 1); });
+      desert?.update(clock, night, you, cam, lights.slice(-2)); // two of them stand behind you there
       // the six, each turned to you when you stand by them
       b = 0; let k = 0;
       six.forEach(({ x, f }, i) => {
@@ -551,7 +580,7 @@ export function buildCity(c: City) {
     street: () => ({ wrong: life.wrong, working: working.size, homing: homing.size, reacts: street.reacts() }),
     dispose() {
       for (const f of [...six.map((s) => s.f), ...crowd.values(), ...working.values(), ...homing.values()]) f.dispose();
-      street.dispose();
+      street.dispose(); desert?.dispose();
       group.traverse((o) => { if (o instanceof THREE.InstancedMesh) o.dispose(); if (o instanceof THREE.Mesh) o.geometry.dispose(); });
       for (const m of [lampMat, litMat, markMat, outer.material, beam?.material]) if (m instanceof THREE.Material) m.dispose();
       for (const l of lights) l.dispose();

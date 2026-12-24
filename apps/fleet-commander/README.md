@@ -260,6 +260,15 @@ arrays drawn as one instanced mesh a kind (`src/view/blasts.ts`): no garbage a f
 big battle; the harness's `state().view` has `blasts` (what fired, what is live) and `drawMs` (the view's last 240
 draws). Test: `test/blasts-journey.test.ts`.
 
+**Hits you can feel:** a hit on the shield is a pale blue flare on the shell, on the side it came from; a hit on the
+hull is orange sparks and fire off the plating, for either side's ships. `hitOn` (`src/view/hits.ts`) says which it is
+for the picture and for the sound, so they never disagree. A ship breaks in stages: its shields go in a cold ring, its
+drive blows at the stern and burns, and its engines go in a bigger blast, its lights out and fire along the hull. Ships
+with no drive and engine in the sim (ours, corvettes, stations) show the last two under 60% and 30% hull and keep their
+lights. The big pieces of a dead ship drift where it fell for about 90 s, in a pool of their own (`CAP.wrecks`) that
+small splinters can't push them out of. Your flagship's view shakes when she is hit, harder for the hull; not behind the
+menu, and not at all under *reduce motion*. Test: `test/hits-journey.test.ts`.
+
 **The Table:** from the menu, and after every battle. Right-drag a line round the dummy target (pick Maul, Warden or
 Dart first, or tap the line's badge to change it; Shift adds an arm), name it and keep it. Four cards ride in your hand
 on **7 8 9 0**: mark a Lumidian ship, hover a card to see its lines round it, press the key, and the wings hear the
@@ -434,7 +443,7 @@ muffled by distance. The sim knows nothing of it.
 | --- | --- |
 | `kit.ts`, `kit-worker.ts` | every sound as a recipe (`KIT`: length, takes, level, and the arithmetic), rendered once in a worker after the first tap or key |
 | `battle.ts` | `BattleEar` reads the world once a frame and says what there is to hear: the sim's `fx`, shields and hulls going down (a ring, a thud), wings launched and lost, an order keyed and answered over the radio, the flagship's alarm (shields gone, half hull, a quarter) |
-| `film.ts` | `filmSound` works a film's sound out from its shot list and its `Staging`. The score builds, stops `HUSH` before the worst blow, and leaves a thin tone after it. A ship that goes with no warning (`lead` under 0.5) gets none from the score. Set pieces in a battle have no score |
+| `film.ts` | `filmSound` works a film's sound out from its shot list and its `Staging` (craft launching: one sound a tube salvo, one a craft off the racks). The score builds, stops `HUSH` before the worst blow, and leaves a thin tone after it. A ship that goes with no warning (`lead` under 0.5) gets none from the score. Set pieces in a battle have no score |
 | `mix.ts` | who gets heard: `VOICES` at most, the important ones first (`RANK`), each turned down as the room fills |
 | `sound.ts` | the page's speakers, the engines and the score's bed, the mute buttons and the volume |
 

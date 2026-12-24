@@ -1,17 +1,11 @@
 // Mythic Masters as a player walks through it: every screen in the order they meet it, where its buttons lead, how to
-// stand on it for a picture, and where its words are written (`file#path`, `*` for anything; see lines.ts for paths).
+// stand on it for a picture, and where its words are written (`file#path`, `*` for anything; see scripts/flow/lines.ts for paths).
 // A path takes everything under it; a `!` at the end takes only itself. The first screen to ask for a line gets it. Whatever no screen asks for lands in "Words nobody placed" at the end,
 // so a new line shows up here on its own.
-import type { Stop } from "../../../../packages/cms/src/flow.ts";
+import type { Step } from "../../../../packages/cms/src/flow-shapes.ts";
 import believers from "../../content/believers.json";
 import { REGIONS } from "../../src/regions.ts";
 import { ROSTER } from "../../src/roster.ts";
-
-export interface Step extends Stop {
-  from: string[];
-  /** How to get there in a fresh page: the address, then a script (`g` is `mythicMasters`, `wait(ms)`). */
-  shot?: { path: string; js?: string; settle?: number };
-}
 
 const book = (...ids: string[]) => ids.map((id) => `content/book.json#${id}`);
 const main = (...names: string[]) => names.map((n) => `src/main.ts#${n}`);

@@ -303,8 +303,8 @@ export const FLOWS: readonly Flow[] = [
   ] },
 ];
 
-/** What a flow step can open of yours, kept on your Profile: a room (#6623), a pedal board, a speaker stack or a set (#6741). */
-export type Opens = "designs" | "pedals" | "stacks" | "sets";
+/** What a flow step can open of yours, kept on your Profile: a room (#6623), a pedal board, a speaker stack or a set (#6741), a QDAW pedalboard or amp (#8296). */
+export type Opens = "designs" | "pedals" | "stacks" | "sets" | "setups";
 /** The newest saved id of each kind, signed in. */
 export type Newest = Partial<Record<Opens, string | null>>;
 /** A flow step's tool that can open one of your saved things: Stage Builder a room, Amps & Pedals a board, Speakers a stack, Q2Decks a set. */
@@ -312,6 +312,7 @@ const DESIGN_OPENS: Partial<Record<PathId, { kind: Opens; href: (id: string) => 
   planner: { kind: "designs", href: (id) => `/rooms.html?design=${encodeURIComponent(id)}` },
   amps: { kind: "pedals", href: (id) => `/amp.html?board=${encodeURIComponent(id)}` },
   speakers: { kind: "stacks", href: (id) => `/speakers.html?stack=${encodeURIComponent(id)}` },
+  daw: { kind: "setups", href: (id) => `/desk?stack=1&setup=${encodeURIComponent(id)}` },
   instruments: { kind: "sets", href: (id) => `/decks.html?set=${encodeURIComponent(id)}` },
 };
 /** Where a flow step goes: its own link (a lesson, a seat), else your newest saved design of its kind when there is

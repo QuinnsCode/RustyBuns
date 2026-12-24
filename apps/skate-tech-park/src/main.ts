@@ -486,14 +486,37 @@ Object.assign(window, { skateTechPark: {
   state: () => ({ tutorial: coach.state(), level: levelId, mode, speed: sim.speed, air: sim.air, grind: sim.grind, score: sim.score, sweep: sweep.on }),
   /** Forget the tutorial was done in this browser, so the next ride runs it again. */
   forgetTutorial: coach.forget,
+  /** Hand the ride to a film (trailer/stage.ts): the page stops drawing for good, and the film draws each frame at its own second. */
+  film: () => {
+    filming = true;
+    return {
+      level, driver, state: () => sim, swap,
+      /** Put the board down at a speed, for the start of a shot. */
+      put: (p: { x: number; z: number; yaw: number; speed: number }, ms: number) => {
+        sim = { ...start(p.x, p.z, p.yaw, level), speed: p.speed, vx: Math.sin(p.yaw) * p.speed, vz: Math.cos(p.yaw) * p.speed };
+        before = poseOf(sim); acc = 0; then = lastFrame = critterAt = ms; chase.snap(sim, skins.current); ui.reset();
+      },
+      /** Draw second `ms` through the film's camera, or the player's own without one. */
+      draw: (ms: number, cam: FilmCam | null) => { shot = cam; frame(ms); },
+    };
+  },
 } });
+
+/** A film's camera, in place of the chase: from, at, the vertical lens and a roll. */
+export type FilmCam = { from: [number, number, number]; at: [number, number, number]; fov: number; roll: number };
+let filming = false, shot: FilmCam | null = null;
 
 // The pad has no buttons to rebind here: the right stick flicks a trick and the triggers hold a manual (no dead zone; the gesture has its own).
 const gamepad = createPad(createPadBindings([]), 0);
 
+function loop(now: number) {
+  if (filming) return;
+  frame(now);
+  requestAnimationFrame(loop);
+}
 function frame(now: number) {
-  if (touring) { tourFrame(now); requestAnimationFrame(frame); return; }
-  if (pause?.paused() || cogOpen) { then = lastFrame = critterAt = now; keys.clear(); renderer.render(scene, camera); requestAnimationFrame(frame); return; }
+  if (touring) return tourFrame(now);
+  if (pause?.paused() || cogOpen) { then = lastFrame = critterAt = now; keys.clear(); renderer.render(scene, camera); return; }
   acc = Math.min(acc + (now - then) / 1000, 0.25);
   then = now;
   if (sweep.on && driver.driving) sweepEnd();
@@ -582,6 +605,12 @@ function frame(now: number) {
     cine.style.setProperty("--bars", shot.mix.toFixed(3));
     if (sweep.t >= SWEEP_SECONDS) sweepEnd();
   }
+  if (shot) {
+    camera.position.set(...shot.from);
+    camera.position.y = Math.max(camera.position.y, level.height(camera.position.x, camera.position.z) + 0.3);
+    camera.lookAt(...shot.at); camera.rotateZ(shot.roll);
+    camera.fov = shot.fov; camera.updateProjectionMatrix();
+  }
   followCamera(air, camera);
   precip.update(dt, camera.position);
   const flash = lightning?.update(dt) ?? 0;
@@ -618,9 +647,9 @@ function frame(now: number) {
   taps.update(dt, pivot, skins.current, camera);
   renderer.render(scene, camera);
   if (scenario.weak) for (const end = performance.now() + scenario.weak; performance.now() < end;); // a slow machine, on demand
+  if (filming) return; // a film's clock is not the machine's
   perf.frame(now);
   auto.tick(now);
-  requestAnimationFrame(frame);
 }
 
 function resize() {
@@ -630,4 +659,4 @@ function resize() {
 }
 window.addEventListener("resize", resize);
 resize();
-requestAnimationFrame(frame);
+requestAnimationFrame(loop);

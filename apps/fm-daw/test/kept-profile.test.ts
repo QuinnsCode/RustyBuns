@@ -4,10 +4,10 @@ import { afterAll, expect, test } from "bun:test";
 import Profile from "../src/profile.ts";
 import worker from "../src/worker.ts";
 import { APP } from "../src/account.ts";
-import { FLOWS, stepHref, type Newest } from "../src/paths.ts";
+import { FLOWS, savedHref, stepHref, type Newest } from "../src/paths.ts";
 import { keptClient } from "../src/kept-client.ts";
 import { FACTORY } from "../src/rack/presets.ts";
-import { idOf, KEPT_MAX, newestOf, PedalsReply, SetsReply, StacksReply } from "../src/kept.ts";
+import { idOf, KEPT_MAX, newestOf, PedalsReply, SetsReply, SetupsReply, StacksReply } from "../src/kept.ts";
 import { jwksOf, newKey, sign } from "@rustybuns/util/token";
 
 const EQ = "https://eqosys.kept.test", HERE = "https://fm-daw.test";
@@ -32,19 +32,21 @@ globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) =>
 }) as typeof fetch;
 afterAll(() => { globalThis.fetch = real; });
 
-/** One browser's three clients, signed in as `token` (null: signed out). */
+/** One browser's clients, signed in as `token` (null: signed out). */
 function browser(token: string | null) {
   const t = () => token;
   return {
     pedals: keptClient("pedals", PedalsReply, HERE, t),
     stacks: keptClient("stacks", StacksReply, HERE, t),
     sets: keptClient("sets", SetsReply, HERE, t),
+    setups: keptClient("setups", SetupsReply, HERE, t),
   };
 }
 const step = (flow: string, say: string) => FLOWS.find((f) => f.id === flow)!.steps.find((s) => s.say === say)!;
 
 const board = { ...FACTORY[1]!, name: "Crunch for Friday" };
 const stack = { plan: "sealed", material: "mdf", braces: 2 };
+const setup = { id: "b", on: true, kind: "pedals" as const, board: { name: "Dirt", pedals: [], cables: [{ from: "in", to: "out" }] } };
 const set = [{ id: "dQw4w9WgXcQ", title: "Opener" }];
 
 test("a stack, a board and a set kept on one browser are what the second browser's flow steps open", async () => {
@@ -73,13 +75,21 @@ test("a stack, a board and a set kept on one browser are what the second browser
   expect(await phone.stacks.list()).toEqual([]);
 });
 
-test.each(["pedals", "stacks", "sets"] as const)("%s: only a body of its own shape is kept, and no more than designs keep", async (kind) => {
+test("a pedalboard saved in QDAW on one computer opens on the desk from another", async () => {
+  await browser(ana).setups.keep({ id: "pedals-1", name: "Dirt", at: 1, body: setup });
+  const [there] = (await browser(ana).setups.list())!;
+  expect(there).toEqual({ id: "pedals-1", name: "Dirt", at: 1, body: setup });
+  expect(savedHref("daw", there!.id)).toBe("/desk?stack=1&setup=pedals-1");
+  expect(await browser(bo).setups.list()).toEqual([]);
+});
+
+test.each(["pedals", "stacks", "sets", "setups"] as const)("%s: only a body of its own shape is kept, and no more than designs keep", async (kind) => {
   const t = await tokenFor(`cy-${kind}`);
   const put = (body: unknown) => fetch(`${HERE}/${kind}?token=${t}`, { method: "PUT", body: JSON.stringify(body) }).then((r) => r.status);
   expect(await put({ id: "a", name: "A", at: 1, body: "a barn" })).toBe(400);
   expect(await put({ id: "A B", name: "A", at: 1, body: [] })).toBe(400);
   expect((await fetch(`${HERE}/${kind}`)).status).toBe(401);
-  const good = { pedals: board, stacks: stack, sets: set }[kind];
+  const good = { pedals: board, stacks: stack, sets: set, setups: setup }[kind];
   for (let i = 0; i < KEPT_MAX; i++) expect(await put({ id: `k-${i}`, name: `K ${i}`, at: i, body: good })).toBe(200);
   expect(await put({ id: "one-more", name: "More", at: 99, body: good })).toBe(409);
   expect(await put({ id: "k-0", name: "Changed", at: 100, body: good })).toBe(200);
