@@ -65,7 +65,7 @@ import { Bout, circleLineOf, handOf, knownOf, PAGE_INK, poolOf, ribbonsOf, summo
 import { deckDemandOf, demandOf, menuLineOf, pageLineOf, reactionOf, settingsLineOf, SIGNATURE, thumbAt, worldLineOf, type Back, type MenuWord, type Outcome } from "./demand.ts";
 import { tierOf } from "./tiers.ts";
 import { menuDir, menuStep } from "./menu-nav.ts";
-import { book, cardTurn, fly, penSound, pressed, soak, thumb, turnLeaf } from "./page.ts";
+import { book, cardTurn, fly, penSound, pressed, soak, thumb, turnCover, turnLeaf } from "./page.ts";
 import { inkOff, openPages } from "./overflow.ts";
 import { emblem, frame as ring, inkUrl, seal, tear } from "./ornaments.ts";
 import { stitchUrl } from "./stitch.ts";
@@ -1102,13 +1102,14 @@ function drawTalk() {
   talkEl.dataset.open = first ? mo.talk.id : "";
   talkEl.classList.toggle("first-open", first);
   talkEl.innerHTML = first
-    ? `<div class="title" role="dialog" aria-label="The Book"><div class="tome paper opening-spread${again ? " again" : ""}"><i class="boards" aria-hidden="true"></i><i class="cover" aria-hidden="true"></i><div class="leaf">`
+    ? `<div class="title" role="dialog" aria-label="The Book"><div class="tome paper opening-spread${again ? " again" : ""}"><i class="boards" aria-hidden="true"></i><div class="leaf">`
       + `<div class="page recto"><p class="imprint-head">The Compendium</p>${lines}<hr class="flourish" /><div class="menu replies">${buttons}</div>${wait}</div>`
       + `<div class="page verso"><figure class="plate" aria-hidden="true"><div class="frontis">${emblem("title")}</div><span class="ring">${ring()}</span></figure><p class="plate-caption">It fell on your chest. It is warm.</p></div></div></div></div>`
     : `<div class="note paper" role="dialog" aria-label="The Book">${lines}<div class="replies">${buttons}</div>${wait}</div>`;
   talkEl.hidden = false;
   const paper = talkEl.querySelector<HTMLElement>(".paper");
   if (paper) thumb(paper, journey?.talk?.heard.length ?? 0);
+  if (paper?.parentElement && first && !again) void turnCover(paper.parentElement, paper, true, 1500, 550);
 }
 /** Answer the open moment with reply `id`: this page's click, or the host's answer arriving at a guest's page. A click
  * on a held page does nothing; the host's own answer goes out to the party. */

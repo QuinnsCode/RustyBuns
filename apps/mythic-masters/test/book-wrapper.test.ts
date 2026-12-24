@@ -71,7 +71,19 @@ test.skipIf(!chromePath())("pause, the field chart and the line-up all open in t
       // none of it (#7920: its frozen strips hung on the closing sheet as fifteen more tomes)
       const stuck = await tab.eval<number>("document.querySelector('#journalTabs [data-tab=lineup]').click(); mythicMasters.journey.journal(false); document.querySelectorAll('.turning-page .turning').length");
       expect({ size: size.name, stuck }).toEqual({ size: size.name, stuck: 0 });
-      await tab.eval("mythicMasters.journey.journal(true)");
+      // the book opens on its spine: the cover turns, the leaf under it lies still. The whole spread used to swing in as
+      // one stiff sheet hinged on its left edge, so on any frame of that the open book was narrower than it is.
+      const opened = await tab.eval<{ covers: number; narrowed: number }>(`(async () => {
+        mythicMasters.journey.journal(true);
+        const tome = document.querySelector("#journal .tome"), cover = () => document.querySelectorAll("#journal > .book-cover").length, covers = cover();
+        let narrowed = 0;
+        for (const end = performance.now() + 20000; performance.now() < end; await new Promise(requestAnimationFrame)) {
+          narrowed = Math.max(narrowed, Math.round(tome.offsetWidth - tome.getBoundingClientRect().width));
+          if (!cover()) break;
+        }
+        return { covers, narrowed };
+      })()`);
+      expect({ size: size.name, ...opened }).toEqual({ size: size.name, covers: 1, narrowed: 0 });
       await sees("the book again", JOURNAL);
 
       // back to play: Tab closes the Book on the walk
