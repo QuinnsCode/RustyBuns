@@ -88,6 +88,7 @@ import { designList } from "./design-list.ts";
 import { changeLayoutHref } from "./design-back.ts";
 import { heardDesigns, type Design } from "./designs.ts";
 import { myDesigns } from "./my-designs.ts";
+import { seshBuiltKey } from "./setup.ts";
 import { DESK_REACH, deskPlace } from "./design-place.ts";
 import { BoardRig, newBoard } from "../amp/board-rig.ts";
 import { baleSeat } from "./bales.ts";
@@ -180,10 +181,9 @@ const $ = (id: string) => { const e = document.getElementById(id); if (!e) throw
 const here = fromLink(location.search);
 const pick = here?.studio ?? "";
 // "yours" in a sesh is the room its leader built and sent with the move (kept here by sesh), else the one this browser built
-const SESH_BUILT = (room: string) => `qollab-studio:sesh-built:${room}`;
 function seshBuilt(): StudioDef | null {
   if (!here) return null;
-  try { const s = localStorage.getItem(SESH_BUILT(here.room)); return s ? check(Studio, JSON.parse(s)) : null; } catch { return null; }
+  try { const s = localStorage.getItem(seshBuiltKey(here.room)); return s ? check(Studio, JSON.parse(s)) : null; } catch { return null; }
 }
 // a harness's builtLink (qrooms.enter()) brings its room along in the link, ahead of the sesh's and this browser's
 const picked = (pick === "yours" ? fromBuilt(location.search) ?? seshBuilt() ?? yours() : ROOMS[pick]) ?? LIVE_ROOM;
@@ -1561,10 +1561,20 @@ let lane: LaneModel | null = null;
 /** What you hear: the room's level (the remote's master fader, src/remote/) on the jam room's own. */
 const masterMsg = (p: Project) => ({ t: "master" as const, gain: dbToGain(START_DB) * roomGain(p) });
 function groove(p: Project) { const was = project.master; project = p; out?.send(loadMsg(p)); syncTakes(p); deskSync(); if (p.master !== was) out?.send(masterMsg(p)); drawMade(); drawAdded(); dressKeys(); lane?.refresh(); keepBuilt(p); walkOver(p); rigOver(p); ampsOver(); lightRoom(); }
+/** The room Build's quick start (../build-start.ts) set up for this sesh, until the sesh has it: its maker's first walk in (?in=1). */
+let settingUp = here && pick === "yours" && !partyFrom(location.search) && new URLSearchParams(location.search).get("in") === "1" ? seshBuilt() : null;
+/** Hands it to the sesh, so whoever joins by the link stands in the same room. */
+function setUp() {
+  if (!settingUp || !iLead()) return;
+  const built = settingUp;
+  settingUp = null;
+  if (!project.studio) player.edit({ t: "studio", id: "yours", built });
+}
 /** The sesh's built room: kept for this sesh, and walked into again when it isn't the one standing here. */
 function keepBuilt(p: Project) {
   if (!here) return;
-  const key = SESH_BUILT(here.room);
+  const key = seshBuiltKey(here.room);
+  if (settingUp && !p.studio) return; // set up a moment ago, and the sesh hasn't heard of it yet
   // the sesh has no build of its own now: forget the old one, so "yours" is this browser's room again
   if (partyOwner || p.studio !== "yours" || !p.built) { try { localStorage.removeItem(key); } catch { /* no storage */ } return; }
   const json = JSON.stringify(p.built);
@@ -2010,7 +2020,7 @@ function pauseRoom() { phase = "menu"; releaseAll(); document.exitPointerLock?.(
 
 if (here) net = connect({
   onGuests(list) { rights.guests = list; enforce(); people(); },
-  onGrants(m) { lastGrants = m; rights.grants = m.grants; peerIds = m.peers; deskSync(); rights.asked = (rights.me && m.asks[rights.me]) || null; enforce(); people(); roomStudios(); card.draw(); },
+  onGrants(m) { lastGrants = m; rights.grants = m.grants; peerIds = m.peers; setUp(); deskSync(); rights.asked = (rights.me && m.asks[rights.me]) || null; enforce(); people(); roomStudios(); card.draw(); },
   onSpin,
   onRewound: back.answer,
   onStudio(m) {
@@ -3080,3 +3090,12 @@ const harness = {
   live: (peer: number, e: Live) => { onLive(peer, e); return harness.state().others; },
 };
 window.qjam = harness;
+// walked in from Build's quick start (../build-start.ts, ?in=1): Go was the Enter, so stand in the room. A browser that
+// holds sound back until this page is touched starts it at the first press. Only this once: a reload asks at the card.
+if (here && new URLSearchParams(location.search).get("in") === "1") {
+  const u = new URL(location.href);
+  u.searchParams.delete("in"); history.replaceState(null, "", u);
+  play();
+  const wake = () => { if (out?.ctx.state === "suspended") void out.ctx.resume(); };
+  addEventListener("pointerdown", wake, { once: true }); addEventListener("keydown", wake, { once: true });
+}
