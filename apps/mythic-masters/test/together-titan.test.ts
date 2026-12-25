@@ -3,6 +3,8 @@
 // hunts on, on both pages, while one of them is in the city or a lair's dungeon (#8398).
 import { expect, setDefaultTimeout, test } from "bun:test";
 import { chromePath, waitFor } from "../../../scripts/chrome.ts";
+import { REGIONS } from "../src/regions.ts";
+import { arenaOf } from "../src/world/world.ts";
 import { noise, together, until, type Page } from "./together-kit.ts";
 
 setDefaultTimeout(150_000); // slow: two pages open the world (20 s), then up to 38 s of a titan's omens, rise and hunt play in real time; about 60 s for the longer
@@ -57,7 +59,7 @@ test.skipIf(!chromePath())("two friends see one titan: it rises in one place, wi
 }));
 
 type Here = { t: number | null; phase: string | null; safe: boolean; friends: { id: string; safe: boolean }[]; soul: unknown; film: boolean; pill: boolean };
-const HERE = `(() => { const s = mythicMasters.titans.state(); return { t: s.hunt?.t ?? null, phase: s.hunt?.phase ?? null, safe: s.safe, friends: s.friends, soul: s.soul, film: mythicMasters.films.state().playing !== null, pill: !document.querySelector(".titan-eye").hidden }; })()`;
+const HERE = `(() => { const s = mythicMasters.titans.state(); return { t: s.hunt?.t ?? null, phase: s.hunt?.phase ?? null, safe: !!s.hunt?.safe, friends: s.hunt?.friends ?? [], soul: s.soul, film: mythicMasters.films.state().playing !== null, pill: !document.querySelector(".titan-eye").hidden }; })()`;
 
 test.skipIf(!chromePath())("the hunt goes on while a friend is in the city or a lair's dungeon, and can't take them there", () => together(async ({ open }) => {
   const a = await open("hodag"), b = await open("squonk");
@@ -84,9 +86,9 @@ test.skipIf(!chromePath())("the hunt goes on while a friend is in the city or a 
   expect(await stand(a, -50)).toBe(true);
   await inside("city");
   await a.eval("mythicMasters.world.leaveCity()");
-  const lair = await a.eval<{ x: number; z: number }>("(() => { mythicMasters.world.travel(3); const { x, z } = mythicMasters.world.state(); return { x, z }; })()");
-  expect(Number.isFinite(lair.x)).toBe(true);
-  expect(await a.eval<boolean>("mythicMasters.world.enterLock(3)")).toBe(true);
+  // At the lair's mouth, where walking up to it takes you in.
+  const lair = arenaOf(REGIONS[2]!);
+  expect(await a.eval<boolean>(`mythicMasters.world.teleport(${lair.x}, ${lair.z}) && mythicMasters.world.enterLock(3)`)).toBe(true);
   await inside("lock");
   expect(noise(a, b)).toEqual([]);
 }));
