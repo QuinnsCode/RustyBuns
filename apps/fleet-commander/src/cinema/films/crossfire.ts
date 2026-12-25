@@ -9,7 +9,7 @@ import { adrift, behind, beside, between, helm, over, round, track, type Way } f
 import { CORE_GRADE } from "./core.ts";
 
 /** Seconds: broadside; the frigate is in the way; the cruiser's drives go; she breaks. */
-export const LEVEL = 32, SCREEN = 40, LOST = 54, BROKE = 80;
+export const LEVEL = 32, SCREEN = 41.5, LOST = 54, BROKE = 80;
 const END = 112, PACE = 9;
 /** Both lines run the same way, and from far apart come together: `x` along the line, from this `z` in to that one. */
 const line = (x: number, y: number, far: number, near: number, late = 0): Way => (t) => [x + PACE * t, y, near + (far - near) * (1 - smooth((t + 6 - late) / (LEVEL + 6)))];
@@ -17,10 +17,10 @@ const flagship = line(0, 0, 1300, 240), vigil = line(445, 46, 1420, 285, 1), cal
 const openHand = line(-50, 70, -1500, -470, 2), tidewall = line(-330, 6, -1330, -285, 1), harrow0 = line(130, -26, -1300, -260), chance0 = line(410, -8, -1340, -235, 1);
 /** Hit, she slides back down her own line and across it, between her friends' guns and us. */
 const chance = adrift(chance0, LOST, [-9.5, 0.6, 5.2]);
-const harrow: Way = (t) => { const p = harrow0(t), k = smooth((t - 60) / 16); return [p[0] - 20 * k, p[1] - 34 * k, p[2] - 120 * k]; };
+const harrow: Way = (t) => { const p = harrow0(t), k = smooth((t - 56) / 14); return [p[0] - 20 * k, p[1] - 34 * k, p[2] - 120 * k]; };
 /** Tidewall is coming up the line to take her place, and has to climb over a friend who has just turned across her bow. */
-const tide = round(over(tidewall, beside(tidewall, [310, 0, 10]), 56, 92), harrow, 100, [0, 1, 0.25]);
-const anchor = over(beside(flagship, [330, 34, -60]), between(beside(flagship, [-20, -30, 0]), openHand, 0.27), 33, SCREEN);
+const tide = round(over(tidewall, beside(tidewall, [310, 0, 10]), 54, 82), harrow, 100, [0, 1, 0.25]);
+const anchor = over(beside(flagship, [330, 40, -150]), between(beside(flagship, [-20, -30, 0]), openHand, 0.27), 35, SCREEN);
 /** She stops the beam, and it is the last thing she does under power. */
 const stopped = adrift(anchor, 47, [-1.4, -2.4, 1.6]);
 const shoal = over(beside(calder, [104, 44, -120]), between(calder, tide, 0.24), 62, 70);
@@ -39,24 +39,24 @@ const HOLE: Way = (t) => chance(t);
 const guns = (from: string, to: string, side: "navy" | "rim", start: number, end: number, every: number, x = 0.2, more: Partial<Volley> = {}): Volley => ({ from: { on: from, where: [x, 0.4, side === "navy" ? -0.4 : 0.4] }, to: { on: to }, gun: "bolt", side, start, end, every, size: 1.5, spread: [24, 9, 14], ...more });
 const beam = (from: string, to: string, start: number, end: number, where: Vec = [0, 0.3, 0.6], more: Partial<Volley> = {}): Volley => ({ from: { on: from, where: [0.3, 0.3, -0.4] }, to: { on: to, where }, gun: "phase", side: "navy", start, end, every: 1, ...more });
 /** Two of ours with somebody of theirs between them: both stop, and start again when she is out. */
-const HELD = [63.4, 70.2] as const;
+const HELD = [64.8, 69.4] as const;
 const guard = (from: string, to: string, side: "navy" | "rim", start: number, end: number, x: number, z: number, every = 0.07): Volley => ({ from: { on: from, where: [x, 0.4, z] }, to: { on: to }, gun: "pdc", side, start, end, every, spread: [16, 8, 16] });
 
 export const crossfire: Staging = {
   sky: { deep: "#030711", dust: "#1b2338", glow: "#131b2c", sun: [-0.45, 0.5, 0.3], sunTint: "#ffe2bd", sunSize: 1.4, fill: 0.24 },
   grade: { ...CORE_GRADE, exposure: 1.08 }, hand: 0.22,
   actors: [
-    { id: "flagship", kind: "dreadnought", at: [0, 0, 0], path: track(flagship, -6, END), steers: about(OURS), heavy: 1, drive: 0.7, shield: { until: 1e4 }, power: { cores: 2, plan: [{ at: -10, shield: 0.7, drive: 1, guns: 0.2 }, { at: 24, shield: 0.8, drive: 0.3, guns: 0.9 }] } },
+    { id: "flagship", kind: "dreadnought", at: [0, 0, 0], path: track(flagship, -6, END), steers: helm([[19, OURS], [42, 0]], -6, END), heavy: 1, drive: 0.7, shield: { until: 1e4 }, power: { cores: 2, plan: [{ at: -10, shield: 0.7, drive: 1, guns: 0.2 }, { at: 24, shield: 0.8, drive: 0.3, guns: 0.9 }] } },
     { id: "vigil", kind: "destroyer", at: [0, 0, 0], path: track(vigil, -6, END), steers: about(OURS, 1), heavy: 1, shield: { until: 1e4 }, power: { cores: 1, plan: [{ at: -10, shield: 0.3, drive: 0.7, guns: 0 }, { at: 26, shield: 0.4, drive: 0.1, guns: 0.5 }] } },
     { id: "calder", kind: "destroyer", at: [0, 0, 0], path: track(calder, -6, END), steers: about(OURS, 2), heavy: 1, shield: { until: 57, failing: 16 }, armor: 1e4, power: { cores: 1, plan: [{ at: -10, shield: 0.3, drive: 0.7, guns: 0 }, { at: 28, shield: 0.9, drive: 0.1, guns: 0 }] }, wounds: [{ at: 58.5, where: [0.1, 0.3, -0.5], size: 12 }, { at: 60.4, where: [-0.4, 0.2, -0.5], size: 10 }] },
     { id: "anchor", kind: "frigate", at: [0, 0, 0], path: track(stopped, -6, END), steers: about(OURS, -2, [40, 14]), heavy: 1, spin: [0.012, 0.004, 0.02], shield: { until: 44.6, failing: 5 }, armor: 45.6, dark: 47, wounds: [{ at: 45.7, where: [0.1, 0.2, -0.6], size: 12 }, { at: 46.5, where: [-0.4, 0.1, -0.5], size: 10 }] },
     { id: "shoal", kind: "frigate", at: [0, 0, 0], path: track(shoal, -6, END), steers: about(OURS, 0, [60, 0], [66, 30], [74, 0]), heavy: 1, shield: { until: 1e4 } },
     { id: "patience", kind: "tender", at: [0, 0, 0], path: track(docks, -6, END), heavy: 1.5, drive: 0.5 },
     { id: "open-hand", kind: "carrier", at: [0, 0, 0], path: track(openHand, -6, END), steers: about(THEIRS, 1), heavy: 1, shield: { until: 57.6, failing: 8 }, armor: 1e4, wounds: [{ at: 60, where: [0.2, 0.4, 0.5], size: 15 }, { at: 60.9, where: [-0.4, 0.3, 0.5], size: 13 }] },
-    { id: "harrow", kind: "cruiser", at: [0, 0, 0], path: track(harrow, -6, END), steers: about(THEIRS, 0, [58, 0], [70, 44, -8], [90, 10]), heavy: 1, shield: { until: 1e4 } },
-    { id: "tidewall", kind: "bulwark", at: [0, 0, 0], path: track(tide, -6, END), steers: about(THEIRS, 1, [60, 0], [72, -12, 16], [90, 0]), heavy: 1, shield: { until: 1e4 } },
+    { id: "harrow", kind: "cruiser", at: [0, 0, 0], path: track(harrow, -6, END), steers: about(THEIRS, 0, [55, 0], [65, 44, -8], [86, 10]), heavy: 1, shield: { until: 1e4 } },
+    { id: "tidewall", kind: "bulwark", at: [0, 0, 0], path: track(tide, -6, END), steers: about(THEIRS, 1, [58, 0], [68, -10, 14], [84, 0]), heavy: 1, shield: { until: 1e4 } },
     { id: "chance", kind: "cruiser", at: [0, 0, 0], path: track(chance, -6, END), steers: about(THEIRS), heavy: 1, spin: [-0.02, 0.003, 0.014], shield: { until: 42, failing: 9 }, armor: 52, dark: LOST, breaks: { at: BROKE, cuts: [0.06], apart: 1.5, lead: 2.6, how: "magazine" }, wounds: [{ at: 52.6, where: [-0.5, 0.2, 0.5], size: 14 }, { at: 53.6, where: [-0.8, 0.1, 0.3], size: 16 }, { at: 55, where: [0.3, 0.3, 0.5], size: 12 }] },
-    { id: "gull", kind: "corvette", at: [0, 0, 0], path: track(gull, -6, END), drive: 1, shield: { until: 1e4 } },
+    { id: "gull", kind: "corvette", at: [0, 0, 0], path: track(gull, -6, END), drive: 0.3, shield: { until: 1e4 } },
   ],
   volleys: [
     // Long shots on the way in, walked on. Then everything.
@@ -70,11 +70,11 @@ export const crossfire: Staging = {
     { ...beam("open-hand", "flagship", 36.4, SCREEN - 0.6, [0, -0.5, -0.5]), side: "rim", from: { on: "open-hand", where: [0.4, 0.4, 0.4] } }, { ...beam("open-hand", "anchor", SCREEN - 0.6, 46.6, [0, 0.2, -0.5]), side: "rim", from: { on: "open-hand", where: [0.4, 0.4, 0.4] }, size: 1.4 },
     // The carrier's own guards have a friend's hull between them and the bombers.
     guard("open-hand", "harrow", "rim", 49, 52, 0.3, 0.5, 0.12),
-    ...([["vigil", -0.5, -0.4], ["vigil", -0.6, 0.4], ["flagship", 0.8, -0.3], ["flagship", 0.6, 0.4]] as const).flatMap(([on, x, z]) => [guard(on, "gull", "navy", 57, HELD[0], x, z), guard(on, "gull", "navy", HELD[1] + 1.4, 78, x, z)]),
+    ...([["vigil", -0.5, -0.4], ["vigil", -0.6, 0.4], ["flagship", 0.8, -0.3], ["flagship", 0.6, 0.4]] as const).flatMap(([on, x, z]) => [guard(on, "gull", "navy", 57, HELD[0], x, z), guard(on, "gull", "navy", HELD[1] + 1, 78, x, z)]),
     ...[0.5, -0.3].map((x) => guard("shoal", "tidewall", "navy", 66, 90, x, -0.4, 0.09)),
   ],
-  launches: [{ kind: "tubes", id: "bats", from: "flagship", role: "interceptor", at: 21.4, salvos: 3, every: 1.5, until: 37 }],
-  patrols: [{ id: "loose", from: "open-hand", role: "interceptor", count: 10, over: true }],
+  launches: [{ kind: "tubes", id: "bats", from: "flagship", role: "interceptor", at: 21.4, salvos: 2, every: 1.8, until: 29.6 }],
+  patrols: [{ id: "loose", from: "open-hand", role: "interceptor", count: 6, over: true }],
   flights: [
     { id: "mauls", side: "navy", role: "bomber", count: 10, flock: true, spread: [16, 5, 5], path: legs([[36, flagship, [330, 10, 60]], [44, harrow, [250, 6, 190]], [48.5, shadow, [110, -4, 12]], [52, shadow, [20, -4, 4]], [55.5, shadow, [-85, -2, 2]], [58.4, openHand, [30, 34, 70]], [61, openHand, [-130, 90, -70]], [70, openHand, [-500, 260, -500]]]), lost: { count: 2, from: 57.4, to: 60 } },
     { id: "darts", side: "navy", role: "interceptor", count: 10, flock: true, spread: [10, 6, 6], path: legs([[60, vigil, [260, 90, 60]], [74, HOLE, [330, 60, 110]], [80, HOLE, [170, 24, 60]], [85.4, HOLE, [6, 2, 2]], [89, HOLE, [-120, -10, -50]], [97, HOLE, [-420, 60, 60]], [110, HOLE, [-900, 160, 200]]]) },

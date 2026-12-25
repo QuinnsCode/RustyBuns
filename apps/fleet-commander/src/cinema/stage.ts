@@ -296,7 +296,7 @@ export class WarStage {
     this.aim(shot, air.hand, t, w / Math.max(1, h));
     this.streak();
     // In the wheelhouse only while the lens is: over her own keel line. A cut outside in the middle of a speech has no glass round it.
-    const helm = this.staged?.s.actors.find((a) => a.id === "flagship"), sat = helm && poseOf(helm, t), eye = this.camera.position, inside = sat && Math.abs(eye.z - sat.z) < 14 && eye.x > sat.x && eye.x < sat.x + 95;
+    const helm = this.staged?.s.actors.find((a) => a.id === "flagship"), sat = helm && poseOf(helm, t), eye = this.camera.position, out = sat ? [eye.x - sat.x, eye.z - sat.z] as const : [0, 0] as const, cy = Math.cos(sat?.yaw ?? 0), sy = Math.sin(sat?.yaw ?? 0), fore = out[0] * cy - out[1] * sy, inside = sat && Math.abs(out[0] * sy + out[1] * cy) < 14 && fore > 0 && fore < 95;
     const on = inside ? this.staged?.s.bridge?.find((b) => t >= b.from && t < b.to) : undefined;
     this.fire.shared.uRoom.value = on ? 9 : 0;
     if (on && !this.watcher) { this.watcher = new Watcher(); this.scene.add(this.watcher.root); }

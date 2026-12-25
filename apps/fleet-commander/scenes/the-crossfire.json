@@ -1,31 +1,32 @@
 {
   "id": "the-crossfire",
   "about": "Two lines come in from a long way off and turn broadside. Everybody smaller is in between: a frigate, a tender, a cruiser adrift, and the craft of both sides.",
-  "seconds": 99.14,
+  "seconds": 99.9,
   "order": 45,
   "cast": { "flagship": "war.the-crossfire.flagship", "vigil": "war.the-crossfire.vigil", "calder": "war.the-crossfire.calder", "anchor": "war.the-crossfire.anchor", "shoal": "war.the-crossfire.shoal", "patience": "war.the-crossfire.patience", "open-hand": "war.the-crossfire.open-hand", "harrow": "war.the-crossfire.harrow", "tidewall": "war.the-crossfire.tidewall", "chance": "war.the-crossfire.chance", "gull": "war.the-crossfire.gull", "mauls": "war.the-crossfire.mauls", "darts": "war.the-crossfire.darts" },
   "assets": { "set.war": "war.origin" },
   "takes": [
-    { "shot": "dolly", "seconds": 11, "from": [ -900, 330, 1560 ], "to": [ -830, 300, 1480 ], "look": [ 420, -120, -400 ], "lens": [ 40, 36 ] },
-    { "shot": "dolly", "seconds": 10, "from": { "on": "flagship", "offset": [ 30, 104, -46 ] }, "to": { "on": "flagship", "offset": [ 30, 104, -46 ] }, "look": { "on": "flagship", "offset": [ 70, 60, -1500 ] }, "lens": [ 42, 36 ] },
-    { "shot": "dolly", "seconds": 8.5, "from": { "on": "flagship", "offset": [ 190, -120, 150 ] }, "to": { "on": "flagship", "offset": [ 170, -104, 130 ] }, "look": { "on": "flagship", "offset": [ -30, -10, -110 ] }, "lens": [ 54, 58 ] },
+    { "shot": "dolly", "seconds": 11, "from": [ -760, 300, 1990 ], "to": [ -700, 270, 1860 ], "look": [ 170, -60, 300 ], "lens": [ 46, 42 ] },
+    { "shot": "dolly", "seconds": 10, "from": { "on": "flagship", "offset": [ 17, 118, -68 ] }, "to": { "on": "flagship", "offset": [ 17, 118, -68 ] }, "look": { "on": "flagship", "offset": [ 130, 40, -1500 ] }, "lens": [ 40, 34 ] },
+    { "shot": "dolly", "seconds": 8, "from": { "on": "flagship", "offset": [ 190, -120, 150 ] }, "to": { "on": "flagship", "offset": [ 170, -104, 130 ] }, "look": { "on": "flagship", "offset": [ -30, -10, -110 ] }, "lens": [ 54, 58 ] },
     { "shot": "dolly", "seconds": 7.5, "from": { "on": "anchor", "offset": [ 190, 40, 60 ] }, "to": { "on": "anchor", "offset": [ 170, 36, 50 ] }, "look": { "on": "anchor", "offset": [ -420, -20, -40 ] }, "lens": [ 54, 50 ] },
-    { "shot": "dolly", "seconds": 10, "from": { "on": "anchor", "offset": [ 120, 24, 96 ] }, "to": { "on": "anchor", "offset": [ 100, 20, 86 ] }, "look": { "on": "anchor", "offset": [ -40, 10, -160 ] }, "lens": [ 54, 50 ] },
-    { "shot": "dolly", "seconds": 8, "from": { "on": "mauls", "offset": [ -46, 14, 26 ] }, "to": { "on": "mauls", "offset": [ -38, 11, 22 ] }, "look": { "on": "mauls", "offset": [ 60, 2, -14 ] }, "lens": [ 62, 58 ] },
-    { "shot": "dolly", "seconds": 8.14, "from": { "on": "chance", "offset": [ 170, 40, 130 ] }, "to": { "on": "chance", "offset": [ 180, 44, 138 ] }, "look": { "on": "chance", "offset": [ -90, -10, -40 ] }, "lens": [ 50, 47 ], "slow": 0.9828 },
-    { "shot": "dolly", "seconds": 9, "from": { "on": "gull", "offset": [ 70, 34, -120 ] }, "to": { "on": "gull", "offset": [ 60, 30, -110 ] }, "look": { "on": "gull", "offset": [ 0, 0, 40 ] }, "lens": [ 58, 54 ] },
+    { "shot": "dolly", "seconds": 10, "from": { "on": "flagship", "offset": [ -330, 34, -160 ] }, "to": { "on": "flagship", "offset": [ -300, 26, -168 ] }, "look": { "on": "flagship", "offset": [ 40, -6, -190 ] }, "lens": [ 52, 46 ] },
+    { "shot": "dolly", "seconds": 8, "from": { "on": "mauls", "offset": [ -62, -16, 42 ] }, "to": { "on": "mauls", "offset": [ -52, -13, 36 ] }, "look": { "on": "mauls", "offset": [ 50, 16, -26 ] }, "lens": [ 64, 60 ] },
+    { "shot": "dolly", "seconds": 8.14, "from": { "on": "chance", "offset": [ 180, 84, 140 ] }, "to": { "on": "chance", "offset": [ 190, 90, 150 ] }, "look": { "on": "chance", "offset": [ -90, -10, -40 ] }, "lens": [ 50, 47 ], "slow": 0.9828 },
+    { "shot": "dolly", "seconds": 9, "from": { "on": "gull", "offset": [ -104, 34, 104 ] }, "to": { "on": "gull", "offset": [ -90, 30, 92 ] }, "look": { "on": "gull", "offset": [ 20, 4, -14 ] }, "lens": [ 60, 56 ] },
     { "shot": "dolly", "seconds": 8, "from": { "on": "patience", "offset": [ -110, 40, 90 ] }, "to": { "on": "patience", "offset": [ -96, 34, 80 ] }, "look": { "on": "patience", "offset": [ 60, 14, -160 ] }, "lens": [ 54, 50 ] },
-    { "shot": "dolly", "seconds": 10, "from": { "on": "chance", "offset": [ -150, 34, 120 ] }, "to": { "on": "chance", "offset": [ -160, 36, 128 ] }, "look": { "on": "chance", "offset": [ 20, 0, 0 ] }, "lens": [ 50, 47 ] },
-    { "shot": "dolly", "seconds": 9, "from": [ 560, 300, 620 ], "to": [ 570, 330, 660 ], "look": [ 900, 0, -60 ], "lens": [ 50, 54 ] }
+    { "shot": "dolly", "seconds": 9, "from": { "on": "chance", "offset": [ -150, 34, 120 ] }, "to": { "on": "chance", "offset": [ -160, 36, 128 ] }, "look": { "on": "chance", "offset": [ 20, 0, 0 ] }, "lens": [ 50, 47 ] },
+    { "shot": "dolly", "seconds": 11.26, "from": { "on": "anchor", "offset": [ -84, 22, 66 ] }, "to": { "on": "anchor", "offset": [ -200, 74, 130 ] }, "look": { "on": "anchor", "offset": [ 130, 24, -130 ] }, "lens": [ 58, 62 ], "slow": 0.9769 }
   ],
   "events": [
     { "at": 0, "card": { "text": "The crossfire", "sub": "Nobody small is out of range.", "kind": "chapter" }, "seconds": 3.4 },
     { "at": 12.8, "line": { "who": "Captain Marrow", "text": "They're not turning." }, "seconds": 2.43 },
     { "at": 16.93, "line": { "who": "Commander", "text": "Neither are we." }, "seconds": 2.06 },
-    { "at": 57.6, "line": { "who": "Captain Marrow", "text": "She's drifting across her own guns." }, "seconds": 3.54 },
-    { "at": 64.94, "line": { "who": "Captain Marrow", "text": "Hold fire." }, "seconds": 1.8 },
-    { "at": 67.29, "line": { "who": "Captain Marrow", "text": "We'd hit the Vigil." }, "seconds": 2.36 },
-    { "at": 94.1, "line": { "who": "Commander", "text": "Count theirs too." }, "seconds": 2.21 },
-    { "at": 95.54, "card": { "text": "The crossfire", "sub": "Forty-one minutes. Nobody called it a win.", "kind": "chapter" }, "seconds": 3.6 }
+    { "at": 57.1, "line": { "who": "Captain Marrow", "text": "She's drifting across her own guns." }, "seconds": 3.54 },
+    { "at": 64.44, "line": { "who": "Captain Marrow", "text": "Hold fire." }, "seconds": 1.8 },
+    { "at": 66.79, "line": { "who": "Captain Marrow", "text": "We'd hit the Vigil." }, "seconds": 2.36 },
+    { "at": 91.04, "line": { "who": "Captain Marrow", "text": "The Anchor isn't answering." }, "seconds": 2.95 },
+    { "at": 95.69, "line": { "who": "Commander", "text": "Count theirs too." }, "seconds": 2.21 },
+    { "at": 96.7, "card": { "text": "The crossfire", "sub": "Forty-one minutes. Nobody called it a win.", "kind": "chapter" }, "seconds": 3.2 }
   ]
 }
