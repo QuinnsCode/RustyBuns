@@ -3,11 +3,11 @@
 // patch on the same two voices (src/engine/params.ts), so they're this repo's
 // own and both engines play them alike. Loading one keeps the track's pan.
 import { P } from "./engine/params.ts";
-import { feel, keepDuck, patch, type Feel } from "./presets.ts";
+import { brass, feel, keepDuck, patch, type Feel } from "./presets.ts";
 import { KEYS_VOICES } from "./studio/keys-voice.ts";
 import { BOX_BASS, MONO_BASS } from "./studio/mono-bass.ts";
 
-export interface Sound { name: string; group: "Bass" | "Lead" | "Keys and pads" | "Minimal" | "Plucked and struck"; params: number[] }
+export interface Sound { name: string; group: "Bass" | "Lead" | "Keys and pads" | "Minimal" | "Plucked and struck" | "Brass"; params: number[] }
 
 // How each sound is played, on top of its patch: per-note drift (a few cents and a little envelope speed, a new draw
 // every note), and slow movement (a free sine under a third of a hertz on the cutoff, or the FM depth) on the keys,
@@ -153,6 +153,11 @@ export const SOUNDS: Sound[] = [
   S("Marimba", "Plucked and struck", model(3, { ring: 1.2, damp: 0.4, bright: 0.35, top: 0.1, noise: [0.08, 0.008, 0.3], velTone: 0.5 })),
   S("Vibraphone", "Plucked and struck", model(3, { ring: 4, damp: 0.5, bright: 0.4, top: 0.9, chorus: 7, send: 0.4 })),
   S("Glockenspiel", "Plucked and struck", model(3, { ring: 3, damp: 1, bright: 0.6, top: 0.9, free: true, noise: [0.05, 0.004, 0.9], gain: 0.45 })),
+  // blown brass (src/engine/brass.ts): play harder and it opens up, hold it and the vibrato comes in
+  S("Trumpets", "Brass", brass({ hard: 0.6, bell: 0, section: 0.5, low: 0.45, gain: 0.4 })),
+  S("Solo trumpet", "Brass", brass({ hard: 0.55, bell: 0, breath: 0.6, gain: 0.42 })),
+  S("French horns", "Brass", brass({ hard: 0.45, bell: 0.45, section: 0.4, attack: 0.08, crack: 0.3, vibrato: [4.8, 0.14], release: 0.35, gain: 0.5, send: 0.6 })),
+  S("Low brass", "Brass", brass({ hard: 0.62, bell: 1, section: 0.35, low: 0.5, attack: 0.065, vibrato: [4.6, 0.1], gain: 0.4 })),
   // the classics that stand in the jam room (src/studio/keys-voice.ts, mono-bass.ts), to put on any track
   S("Analog poly", "Keys and pads", KEYS_VOICES["wood-poly"]),
   S("FM electric piano", "Keys and pads", KEYS_VOICES["fm-slab"]),

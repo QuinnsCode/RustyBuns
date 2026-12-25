@@ -211,6 +211,57 @@ test("rust matches ts on the plucked string and the struck bar (guitar, harp, ma
   return compare("cdylib, string + bar", () => createNativeEngine(SR), p);
 });
 
+test("rust matches ts on blown brass, and on a glide through every voice", async () => {
+  const p = wobbleLab();
+  const pick = ["Trumpets", "French horns", "Low brass", "Harp", "Vibraphone", "FM electric piano"].map((n) => SOUNDS.find((s) => s.name === n)!);
+  let k = 0;
+  p.tracks.forEach((t) => {
+    if (t.kind !== "synth" || !t.notes.length) return;
+    t.params = pick[k++ % pick.length].params.slice();
+    t.params[P.GLIDE] = 0.06;
+  });
+  for (let i = 0; k < pick.length; i++) { // the rest of them on the tracks the song leaves empty
+    if (p.tracks[i].notes.length) continue;
+    p.tracks[i] = { ...p.tracks[i], params: pick[k++].params.map((v, j) => (j === P.GLIDE ? 0.06 : v)), notes: [{ s: 0, l: 0.4, m: 48, v: 0.9 }, { s: 0.5, l: 0.8, m: 60, v: 0.6 }] };
+  }
+  await compare("cdylib, brass + glide", () => createNativeEngine(SR), p);
+});
+
+/** One sound played alone: [second, seconds, note, velocity], mono. */
+function solo(name: string, notes: [number, number, number, number][], seconds: number, set: [number, number][] = []): Float32Array {
+  const e = new TsEngine(SR), out = new Float32Array(SR * seconds * 2);
+  e.setMaster(0.5);
+  SOUNDS.find((s) => s.name === name)!.params.forEach((v, i) => e.setParam(0, i, v));
+  for (const [i, v] of [[P.PAN, 0], [P.CHORUS, 0], ...set]) e.setParam(0, i, v);
+  const cues = notes.flatMap(([at, l, m, v], id) => [{ at, on: () => e.noteOn(0, id, m, v) }, { at: at + l, on: () => e.noteOff(0, id) }]).sort((a, b) => a.at - b.at);
+  for (let f = 0; f < SR * seconds; f += 64) {
+    while (cues.length && cues[0].at * SR <= f) cues.shift()!.on();
+    e.render(out.subarray(f * 2, (f + 64) * 2), 64);
+  }
+  return Float32Array.from({ length: SR * seconds }, (_, i) => out[i * 2]);
+}
+/** The power at one frequency between two times (Goertzel). */
+function power(a: Float32Array, hz: number, from: number, to: number) {
+  const c = 2 * Math.cos((2 * Math.PI * hz) / SR), n = Math.round((to - from) * SR), o = Math.round(from * SR);
+  let s1 = 0, s2 = 0;
+  for (let i = 0; i < n; i++) { const s0 = a[o + i] * (0.5 - 0.5 * Math.cos((2 * Math.PI * i) / n)) + c * s1 - s2; s2 = s1; s1 = s0; }
+  return s1 * s1 + s2 * s2 - c * s1 * s2;
+}
+
+test("brass blown harder is brighter, not just louder", () => {
+  const tilt = (v: number) => { const a = solo("Solo trumpet", [[0, 0.9, 69, v]], 1); return power(a, 440 * 4, 0.3, 0.8) / power(a, 440, 0.3, 0.8); };
+  expect(tilt(1)).toBeGreaterThan(tilt(0.5) * 4);
+});
+
+test("glide slides every kind of voice from the note before", () => {
+  for (const name of ["FM electric piano", "Harp", "Vibraphone", "Trumpets"]) {
+    // C5 then C4 with a long glide: just after the second note starts it is still nearer the first
+    const a = solo(name, [[0, 0.2, 72, 0.9], [0.5, 0.9, 60, 0.9]], 2, [[P.GLIDE, 0.4], [P.release(0), 0.05]]);
+    const at = (hz: number) => power(a, hz, 0.53, 0.63);
+    expect({ name, slid: at(490) > at(261.6) }).toEqual({ name, slid: true });
+  }
+});
+
 test("a marimba bar rings at its tuned overtones (4x and 9.9x the note), not a string's 2x and 3x", () => {
   const e = new TsEngine(SR);
   e.setMaster(1);

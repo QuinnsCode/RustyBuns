@@ -21,6 +21,7 @@
 //! the wasm build leaves them out.
 
 pub use q_amp as circuit;
+mod brass;
 pub mod enclosure;
 pub mod eq;
 pub mod remote;
@@ -98,8 +99,8 @@ const OP_RANGES: [(f64, f64); 6] = [(0.25, 16.0), (0.0, 1.0), (0.0005, 4.0), (0.
 const TAIL_RANGES: [(f64, f64); 41] = [
     (0.0, 3.0), (0.0, 1.0), (0.0, 48.0), (0.005, 2.0), (0.0, 1.0),
     (0.005, 2.0), (0.0, 1.0), (0.0, 1.0), (-1.0, 1.0), (0.0, 1.0),
-    // mode (0 FM, 1 analog, 2 plucked string, 3 struck bar); analog: detune, sub, cutoff, res, fenv amt/attack/decay, lfo rate/cut/pitch, glide, drive
-    (0.0, 3.0), (0.0, 1.0), (0.0, 1.0), (0.0, 1.0), (0.0, 1.0),
+    // mode (0 FM, 1 analog, 2 plucked string, 3 struck bar, 4 blown brass); analog: detune, sub, cutoff, res, fenv amt/attack/decay, lfo rate/cut/pitch, glide, drive
+    (0.0, 4.0), (0.0, 1.0), (0.0, 1.0), (0.0, 1.0), (0.0, 1.0),
     (-1.0, 1.0), (0.0005, 4.0), (0.005, 8.0), (0.02, 20.0), (0.0, 1.0),
     (0.0, 1.0), (0.0, 1.0), (0.0, 1.0),
     (0.0, 1.0), // send to Space
@@ -240,7 +241,7 @@ fn xorshift(mut x: u32) -> u32 {
 
 /// engine.ts pluck(): fill a voice's string (`buf`, STR_LEN long) with its pick.
 fn pluck(buf: &mut [f64], vo: &mut Voice, params: &[f64; NPARAMS], sr: f64, births: f64, vel: f64) {
-    let len = ((sr / vo.freq).round()).max(2.0).min((STR_LEN - 2) as f64) as usize;
+    let len = ((sr / vo.freq_now).round()).max(2.0).min((STR_LEN - 2) as f64) as usize;
     let bright = (params[P_CUTOFF] + params[P_VEL_TONE] * (vel - 0.5)).max(0.02).min(1.0);
     let g = bright * bright;
     let pick = ((len as f64 * (0.05 + 0.45 * params[P_DETUNE])).round() as usize).max(1);
@@ -272,7 +273,7 @@ fn strike(vo: &mut Voice, params: &[f64; NPARAMS], sr: f64, vel: f64) {
     let hard = (params[P_CUTOFF] + params[P_VEL_TONE] * (vel - 0.5)).max(0.0).min(1.0);
     let mut a = 1.0;
     for i in 0..BAR_MODES {
-        let f = vo.freq * ratios[i];
+        let f = vo.freq_now * ratios[i];
         vo.bar_y1[i] = if f < BAR_TOP * sr { BAR_GAIN[i] * a * ((TAU * f) / sr).sin() } else { 0.0 };
         vo.bar_y2[i] = 0.0;
         a *= hard;
@@ -291,6 +292,7 @@ struct Voice {
     str_w: usize, str_z: f64, bar_y1: [f64; BAR_MODES], bar_y2: [f64; BAR_MODES],
     // per-note drift: its start offset and envelope speed (-1..1), its wander's rate (Hz) and phase; the stack's pitch
     d_off: f64, d_env: f64, d_rate: f64, d_ph: f64, spread: f64,
+    br_z: [f64; brass::Z],
 }
 
 #[derive(Clone, Copy)]
@@ -305,6 +307,7 @@ struct Track {
     lp_on: bool, hp_on: bool, lp_k: [f64; 3], hp_k: [f64; 3], lp_s: [f64; 2], hp_s: [f64; 2],
     ss_det: f64, ss_c: f64, ss_s: f64, ss_n: f64,
     bar_r: [f64; BAR_MODES], bar_rr: [f64; BAR_MODES],
+    br_k: [f64; brass::K],
     voices: [Voice; VOICES],
 }
 
@@ -321,6 +324,7 @@ impl Default for Track {
             lp_on: false, hp_on: false, lp_k: [0.0; 3], hp_k: [0.0; 3], lp_s: [0.0; 2], hp_s: [0.0; 2],
             ss_det: 0.0, ss_c: 0.0, ss_s: 0.0, ss_n: 0.0,
             bar_r: [0.0; BAR_MODES], bar_rr: [0.0; BAR_MODES],
+            br_k: [0.0; brass::K],
             voices: [Voice::default(); VOICES],
         }
     }
@@ -337,6 +341,7 @@ pub struct Engine {
     ch_buf: Vec<f64>, ch_w: usize, ch_k: f64,
     /// Each voice's plucked-string delay line: [(t * VOICES + v) * STR_LEN + i].
     str_buf: Vec<f64>,
+    brass: brass::Brass,
     click_env: f64, click_phase: f64, click_freq: f64, click_coef: f64,
     dc_xl: f64, dc_yl: f64, dc_xr: f64, dc_yr: f64, dc_r: f64,
     master_target: f64, master: f64,
@@ -364,6 +369,7 @@ impl Engine {
             tempo: 120.0,
             beat: 0.0,
             str_buf: vec![0.0; TRACKS * VOICES * STR_LEN],
+            brass: brass::Brass::new(sr),
             ch_buf: vec![0.0; TRACKS * CH_LEN], ch_w: 0, ch_k: 1.0 - ((-TAU * CH_TONE) / sr).exp(),
             click_env: 0.0, click_phase: 0.0, click_freq: 0.0, click_coef: decay_coef(0.04, sr),
             dc_xl: 0.0, dc_yl: 0.0, dc_xr: 0.0, dc_yr: 0.0, dc_r: 1.0 - (TAU * 10.0) / sr,
@@ -417,6 +423,7 @@ impl Engine {
         else if i == P_HICUT { tr.lp_on = v > 0.001; tr.lp_k = svf_coefs(1.0 - v, sr); }
         else if i == P_LOCUT { tr.hp_on = v > 0.001; tr.hp_k = svf_coefs(v, sr); }
         else if i == P_DRIVE { tr.drive_g = 1.0 + 6.0 * v; tr.drive_norm = 1.0 / (1.0 + 6.0 * v).tanh(); }
+        if i == P_WAVE { tr.br_k = brass::Brass::tune(sr, v); }
         if i == 3 || i == 5 || i == P_RES || i == P_WAVE {
             // engine.ts tuneBar()
             let ratios = if tr.params[P_WAVE] >= 0.5 { &BAR_FREE } else { &BAR_TUNED };
@@ -504,7 +511,11 @@ impl Engine {
         vo.fb1 = 0.0; vo.fb2 = 0.0;
         vo.phase = [ph; OPS]; vo.env = [0.0; OPS]; vo.stage = [0; OPS];
         let mode = tr.params[P_MODE].round();
-        if mode >= 2.0 {
+        if mode == 4.0 {
+            let mut z = [0.0; brass::Z];
+            for i in 0..4 { z[i] = self.next_drift(); }
+            self.tracks[t].voices[slot].br_z = z;
+        } else if mode >= 2.0 {
             vo.env[0] = 1.0; vo.stage[0] = 1;
             let o = (t * VOICES + slot) * STR_LEN;
             if mode == 2.0 { pluck(&mut self.str_buf[o..o + STR_LEN], vo, &tr.params, self.sr, births, vel); }
@@ -658,6 +669,48 @@ impl Engine {
                         } else { 1.0 }) * dm;
                         let pitch_coef = self.tracks[t].pitch_coef;
                         self.tracks[t].voices[v].pitch_env *= pitch_coef;
+                        {
+                            let glide = self.tracks[t].glide_coef;
+                            let vo = &mut self.tracks[t].voices[v];
+                            vo.freq_now = vo.freq + (vo.freq_now - vo.freq) * glide;
+                        }
+                        if vmode == 4 {
+                            // engine.ts, the blown brass branch
+                            let hiss = self.next_noise();
+                            let brass = &self.brass;
+                            let tr = &mut self.tracks[t];
+                            let vo = &mut tr.voices[v];
+                            let age = vo.age;
+                            vo.age = age + 1.0 / sr;
+                            let x = (tr.params[P_CUTOFF] + tr.params[P_LFO_CUT] * 0.4 * lfo + vel_tone * 2.0 * (vo.vel - 0.75)).max(0.0).min(1.0);
+                            let mut e = vo.env[0];
+                            let st = vo.stage[0];
+                            if st == 0 {
+                                let up = (vo.br_z[4] + (tr.atk_inc[0] * jit) / (1.6 - 1.2 * x)).min(1.0);
+                                vo.br_z[4] = up;
+                                e = up * up * (3.0 - 2.0 * up);
+                                if up >= 1.0 { vo.stage[0] = 1; }
+                            } else if st == 1 {
+                                let s = tr.params[4];
+                                e = s + (e - s) * tr.dec_coef[0];
+                            } else { e *= tr.rel_coef[0]; }
+                            vo.env[0] = e;
+                            let settle = (-age / 0.09).exp();
+                            let fade = ((age - 0.42) / 0.5).max(0.0).min(1.0) * lfo;
+                            let body = (0.78 + (0.2 + x * x) * tr.params[P_RES] * settle) * (0.9 + 0.24 * (age / 1.8).min(1.0).powf(1.6));
+                            let cents = fade * vib_amt * 50.0 - (60.0 + 120.0 * x) * tr.params[P_FENV_AMT] * (-age / 0.024).exp() + 12.0 * (age * 95.0).sin() * (-age / 0.035).exp();
+                            let lag = 1.0 / (1.0 + sr * tr.params[P_FENV_ATTACK] * (1.45 - 1.05 * x));
+                            let blow = brass::Blow {
+                                f: vo.freq_now * pm * bend * (2.0f64).powf(cents / 1200.0), loud: e * body, x, lag, settle,
+                                wob: fade * (vib_amt * 3.0).min(1.0), hiss, kind: wave, section: tr.params[P_DETUNE], low: sub,
+                                air: noise * (6.8 - 4.8 * x), tone: tr.params[P_NOISE_TONE],
+                            };
+                            let mut y = brass.step(&mut vo.br_z, &tr.br_k, &blow);
+                            if drive { y = (y * tr.drive_g).tanh() * tr.drive_norm; }
+                            mono += y * tr.params[1] * vo.amp;
+                            if st != 0 && e < SILENT { vo.active = false; }
+                            continue;
+                        }
                         if vmode >= 2 {
                             let o = (t * VOICES + v) * STR_LEN;
                             let (y, e) = {
@@ -665,7 +718,7 @@ impl Engine {
                                 let vo = &mut tr.voices[v];
                                 let released = vo.stage[0] == 2;
                                 let c = if released { tr.dec_coef[0].min(tr.rel_coef[0]) } else { tr.dec_coef[0] };
-                                let base = vo.freq * pm * bend;
+                                let base = vo.freq_now * pm * bend;
                                 let mut y = 0.0;
                                 if vmode == 2 {
                                     let buf = &mut self.str_buf[o..o + STR_LEN];
@@ -719,8 +772,6 @@ impl Engine {
                             let (y, e, attacking) = {
                                 let tr = &mut self.tracks[t];
                                 let vo = &mut tr.voices[v];
-                                let target = vo.freq;
-                                vo.freq_now = target + (vo.freq_now - target) * tr.glide_coef;
                                 let fade = (vo.age / VIB_FADE).min(1.0);
                                 vo.age += 1.0 / sr;
                                 let vib = if vib_amt > 0.0 { (2.0f64).powf((lfo * vib_amt * 0.5 * fade) / 12.0) } else { 1.0 };
@@ -854,7 +905,7 @@ impl Engine {
                             if !attacking && e < SILENT { vo.active = false; }
                             continue;
                         }
-                        let base = self.tracks[t].voices[v].freq * pm * bend;
+                        let base = self.tracks[t].voices[v].freq_now * pm * bend;
                         let mv = (1.0 + vel_tone * (2.0 * self.tracks[t].voices[v].vel - 1.0)) * fm_wob;
                         let (mut o3, mut o2, mut o1) = (0.0f64, 0.0f64, 0.0f64);
                         let mut carrier_sum = 0.0;

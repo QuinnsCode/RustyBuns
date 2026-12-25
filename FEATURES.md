@@ -1435,6 +1435,19 @@ A drum track with an 808 or 909 drum has the old machine's knobs above its patch
 
 </details>
 
+### QDAW: blown brass, and a glide on every voice
+
+**Load a sound** has a **Brass** group: **Trumpets**, **Solo trumpet**, **French horns** and **Low brass**. Play harder and they get brighter, not just louder. Hold a note and the vibrato comes in. **Glide** now slides every kind of sound from one note to the next: a slur on brass, a slide on a string, a bend on an electric piano.
+
+<details><summary>More</summary>
+
+- **Brass** sits beside FM, Analog, String and Bar in the sound panel: how hard it's **Blown**, the **Bell** (trumpet to horn to low brass), the **Section** (a soloist to a group), a player an **Octave down**, and how a note starts (**Attack**, **Crack**, **Scoop**).
+- It's a model, with no recordings: a lip buzz through a bell whose resonances stay put whatever note is played, with breath in time with the wave. Players in a section are apart by beats a second, so high notes don't wobble.
+- Written twice, in `apps/fm-daw/src/engine/brass.ts` and `native/crates/fm_daw/src/brass.rs`, and the same to the sample (`test/engine.test.ts`).
+- `bun apps/fm-daw/scripts/audition.ts <dir> [--shard i/n] [sound...]` renders every bank sound on one line to compare them: short notes, long notes, slides and a run.
+
+</details>
+
 ### QDAW: plucked strings and struck bars
 
 A track can be a plucked string or a struck bar as well as FM or analog: **String** and **Bar** beside FM and Analog in its sound panel. They ring the way the real ones do: a string starts bright and mellows, a bar's overtones die before its note, and every note is its own take. **Load a sound** has seven under **Plucked and struck**: **Nylon guitar**, **Steel guitar**, **Harp**, **Synth pluck**, **Marimba**, **Vibraphone** and **Glockenspiel**.
