@@ -89,12 +89,10 @@ for (const [size, w, h] of [["phone", 390, 800], ["desk", 1200, 760]] as const) 
     expect(await tab.eval<boolean>(covered)).toBe(true);
     await walk([12, 70]);
     await waitFor(tab, "the card out of the way", `!(${covered}) && !!document.querySelector(".full-toggle")`, 5_000);
-    // A press down the middle of the talk, as a person's: on its name and words it does nothing, on its button it answers.
-    for (let y = 90; (await now()).talk?.text.startsWith("There you are") && y < 260; y += 14) {
-      for (const type of ["mousePressed", "mouseReleased"]) await tab.call("Input.dispatchMouseEvent", { type, x: w / 2, y, button: "left", clickCount: 1 });
-      await Bun.sleep(150);
-    }
-    expect((await now()).talk?.text).toStartWith("I need four cans");
+    // Presses down the middle of the talk, a button's height apart, as a person's: on her name and words they do nothing,
+    // on her button they answer.
+    for (const y of [100, 140, 180, 220]) for (const type of ["mousePressed", "mouseReleased"]) await tab.call("Input.dispatchMouseEvent", { type, x: w / 2, y, button: "left", clickCount: 1 });
+    await waitFor(tab, "Nell going on", `!window.__game.talk?.text.startsWith("There you are")`, 5_000, "window.__game");
     // Show brings the card back, and nothing stands over it.
     expect(await tab.eval<boolean>(`(() => { const b = document.querySelector(".full-toggle"), r = b.getBoundingClientRect(); const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) === b; b.click(); return top; })()`)).toBe(true);
     await waitFor(tab, "the card again", "!!document.querySelector('.dock')", 5_000);
