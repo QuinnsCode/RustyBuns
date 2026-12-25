@@ -7,7 +7,7 @@ import { EXIT, groundBrain, layGround, lookAround } from "../src/sim/ground.ts";
 import { STRANGE, phaseWorld } from "../src/chase/phases.ts";
 import { newChase } from "../src/chase/campaign.ts";
 import { landsAt } from "../src/sim/plays.ts";
-import { armada, armadaGround, quick, quickGround } from "../src/sim/scenarios.ts";
+import { TEMPERS, armada, armadaGround, battle, quick, quickGround } from "../src/sim/scenarios.ts";
 import { BIG, COMMS_LAG, addShip, addWing, emptyWorld, sees, step, type World } from "../src/sim/world.ts";
 import type { ShipKind, Side } from "../src/names.ts";
 
@@ -154,6 +154,15 @@ test("their carrier still leaves on time when your flagship is hidden from it", 
   let away = Infinity;
   while (!w.outcome && w.t < 470) { Object.assign(fl, { x: fog.x, z: fog.z, v: 0, gunCd: 9, loudUntil: 0 }); for (const g of w.wings) if (g.side === "navy") g.state = "docked"; for (const s of w.ships) if (s.side === "navy" && s !== fl) s.dead = true; step(w, brains); away = Math.hypot(her.x - w.ground!.exits!.rim.x, her.z - w.ground!.exits!.rim.z); }
   expect([her.core!.jumped, away < EXIT.r]).toEqual([true, true]);
+});
+
+test("a fleet that never launches wins nothing, whatever road the anomalies send her down", () => {
+  // Seeds 8 and 9 once let the flagship's guns walk into reach of a carrier that kept off the frigate alone.
+  for (const seed of [8, 9]) for (const temper of TEMPERS) {
+    const w = battle({ seed, kind: "assault", strength: 2, temper, ground: quickGround(seed) });
+    while (!w.outcome) { autoCommander(w, "torpedo-run", "never"); step(w, brains); }
+    expect([seed, temper, w.outcome === "win"]).toEqual([seed, temper, false]);
+  }
 });
 
 test("a seed lays two or three different kinds, every kind and every find turns up, and it plays the same twice", () => {

@@ -143,8 +143,12 @@ export function captain(w: World, s: Ship) {
   if (run) { /* On her way out already. */ }
   else if (ground) s.order = { k: "move", x: ground.x, z: ground.z };
   else if (quarry) {
-    const keep = gunRange(w, focus) * KEEP, d = Math.max(1, dm.hypot(s.x - focus.x, s.z - focus.z));
-    s.order = d < keep ? { k: "move", x: focus.x + ((s.x - focus.x) / d) * keep * 1.2, z: focus.z + ((s.z - focus.z) / d) * keep * 1.2 } : { k: "hold" };
+    // Off whichever hull she can see is nearest to having her in reach, not only the one she is after.
+    const slack = (o: Ship) => dm.hypot(s.x - o.x, s.z - o.z) - gunRange(w, o) * KEEP;
+    let hunter = focus;
+    for (const o of w.ships) if (!o.dead && o.side === foeSide && seen(o) && slack(o) < slack(hunter)) hunter = o;
+    const keep = gunRange(w, hunter) * KEEP, d = Math.max(1, dm.hypot(s.x - hunter.x, s.z - hunter.z));
+    s.order = d < keep ? { k: "move", x: hunter.x + ((s.x - hunter.x) / d) * keep * 1.2, z: hunter.z + ((s.z - hunter.z) / d) * keep * 1.2 } : { k: "hold" };
   }
   else if (w.hunt && s.side === "navy" && !!focus.core?.spool && focus.core.drive > 0) {
     const stand = gunRange(w, s) * KEEP * 1.1, d = Math.max(1, dm.hypot(s.x - focus.x, s.z - focus.z));
