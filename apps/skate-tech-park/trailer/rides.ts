@@ -76,7 +76,7 @@ export const RIDES: Record<string, Ride> = {
   lip: { ...LEAP, face: 1.6, marks: { ...MARKS, wide: [2, 3, 9], wide2: [1, 2.6, 7.5], look: [0, -1, -10] } },
   leap: { ...LEAP, face: -1.2, marks: { ...MARKS, low: [0, -2, 8], low2: [0.6, -1.4, 6], look: [0, 1.6, -10] } },
   // from the valley floor, where it comes down
-  land: { ...LEAP, face: -1.2, stay: 5.85, marks: { ...MARKS, wide: [2.4, 1.2, 8], wide2: [1.8, 1, 6.5] } },
+  land: { ...LEAP, face: -1.2, stay: 5.42, marks: { ...MARKS, wide: [2.4, 0.4, 8], wide2: [1.8, 0.2, 6.5] } },
   rocket: { park: "zion", weather: "golden", at: { x: 92.83, z: -864.16, yaw: -2.3562, speed: 24.55 }, face: 2.706, marks: { ...MARKS, side: [-1.4, 0.6, 6], low: [0.6, 0.3, 5], look: [-0.6, 2, -10] }, moves: [
     { seconds: 1.4, push: 1, jets: true }, { seconds: 0.4333, ollie: true }, { seconds: 1.4 },
   ] },
