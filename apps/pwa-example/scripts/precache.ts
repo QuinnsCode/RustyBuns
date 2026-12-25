@@ -3,7 +3,7 @@
 import { createHash } from "node:crypto";
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
-import { transformWithEsbuild, type Plugin } from "vite";
+import { transformWithOxc, type Plugin } from "vite";
 
 /** Files the service worker must not cache: itself, and Cloudflare's headers file (never served). */
 const SKIP = new Set(["sw.js", "_headers"]);
@@ -34,7 +34,7 @@ export function precache(): Plugin {
       for (const f of files) hash.update(f).update(readFileSync(join(outDir, f === "/" ? "index.html" : f)));
       const version = hash.digest("hex").slice(0, 12);
       const src = readFileSync(join(root, "src/sw.ts"), "utf8");
-      const { code } = await transformWithEsbuild(src, "sw.ts", { loader: "ts", target: "es2022" });
+      const { code } = await transformWithOxc(src, "sw.ts", { lang: "ts", target: "es2022" });
       writeFileSync(join(outDir, "sw.js"), `const VERSION = ${JSON.stringify(version)};\nconst FILES = ${JSON.stringify(files)};\n${code}`);
     },
   };

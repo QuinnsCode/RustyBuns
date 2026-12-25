@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { APPS, appsFor, crateUsers, docRead, dropSample, generatedOnly, importWalk, laneCommands, packageTests, packageUsers, rowsIn, sharedCode, slowRun, sparseDirs, testsReaching, weigh, wideLanes } from "./ci-apps.ts";
+import { APPS, appsFor, crateUsers, docRead, dropSample, filters, generatedOnly, importWalk, laneCommands, packageTests, packageUsers, rowsIn, sharedCode, slowRun, sparseDirs, testsReaching, weigh, wideLanes } from "./ci-apps.ts";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -268,4 +268,10 @@ test("a PR that edits an app's row runs that app, whether or not the row ends in
   expect(rowsIn(diff(...noted))).toEqual(new Set(["fm-daw"]));
   expect(rowsIn(diff(...bare, ...noted))).toEqual(new Set(["two-fronts", "fm-daw"]));
   for (const other of ['+  // "fm-daw": { test: "bun test test" },', '+  { runner: "ubuntu-latest", target: "linux-x64" },', "+}; // the end"]) expect(rowsIn(diff(...noted, other))).toBe("all");
+});
+
+// #8420: stage runs fleet-commander's code, and failed on a missing package once the two landed in different lanes.
+test("a lane installs the apps its own apps run code from, each once", () => {
+  expect(filters(["stage", "load-in"]).split(" --filter ").sort()).toEqual(["--filter ./apps/stage", "./apps/fleet-commander", "./apps/load-in"].sort());
+  expect(filters(["fleet-commander", "stage"])).toBe("--filter ./apps/fleet-commander --filter ./apps/stage");
 });
