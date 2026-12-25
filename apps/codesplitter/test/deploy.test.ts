@@ -4,6 +4,7 @@ import { local as boot } from "../src/local.ts";
 import type { Runner } from "../src/preview.ts";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
+import { stillClock } from "./still-clock.ts";
 
 // These run the app end to end (real git, password hashes, in-process D1): fine alone,
 // but a full run on a busy machine can stretch one past bun's 5s default.
@@ -232,7 +233,7 @@ test("a failed deploy keeps the end of its output in the log", async () => {
   expect(d.history[0].out).toContain("Unauthorized");
 });
 
-test("over the deploy limit, a press still ships, and the caller is flagged for an admin to look at", async () => {
+test("over the deploy limit, a press still ships, and the caller is flagged for an admin to look at", stillClock(async () => {
   const { runner } = fake();
   const { call } = await app(runner, { ADMINS: "boss" });   // else everyone is an admin, and never limited
   await call.env.DB.prepare("INSERT INTO limit_rules (name, max, window_s, enabled, on_fail) VALUES ('deploy', 1, 3600, 1, 'flag')").run();
@@ -248,7 +249,7 @@ test("over the deploy limit, a press still ships, and the caller is flagged for 
   // It can't be set to queue.
   const put = await call("boss", "/api/admin/limits", { method: "PUT", body: JSON.stringify({ rules: [{ name: "deploy", max: 10, window_s: 3600, enabled: true, on_fail: "queue" }] }) });
   expect(put.status).toBe(400);
-});
+}));
 
 test("the next desktop deploy updates the same stack: its Alchemy state is kept outside the temp clone", async () => {
   const { existsSync, mkdirSync, readFileSync, writeFileSync, statSync } = await import("node:fs");

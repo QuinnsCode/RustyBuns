@@ -25,8 +25,8 @@ export function toyFrame(el: HTMLElement, o: { name: string; still: boolean; hei
   const { c, redraw } = figureCanvas(f, o.name, o.height, (cv) => o.draw(cv, sec));
   // nothing on the picture is dragged, so a finger on it still scrolls the page
   c.canvas.style.touchAction = "auto";
-  frameLoop(f, o.still, (dt) => { sec += dt; o.tick?.(dt); redraw(); });
-  return { f, c, redraw };
+  const run = frameLoop(f, o.still, (dt) => { sec += dt; o.tick?.(dt); redraw(); });
+  return { f, c, redraw, run };
 }
 
 /** The usual toy height: tall on a phone, wide and short on a desk. */
@@ -346,7 +346,9 @@ export function toySound(f: Frame, words: string, build: (ctx: AudioContext, out
     playing?.end();
     playing = me;
     ctx ??= new AudioContext();
-    void ctx.resume();
+    const c = ctx;
+    // a figure scrolled away closes its sound, and a start still waiting for the speakers is then refused: that one is fine
+    c.resume().catch((e: unknown) => { if (c.state !== "closed") throw e; });
     out = ctx.createGain();
     out.gain.value = 0;
     out.connect(ctx.destination);

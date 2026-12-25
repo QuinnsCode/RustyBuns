@@ -144,7 +144,7 @@ export const mount: MountFigure = (el, { still }) => {
     hits.length = 0; hits.push(...keep);
   }
 
-  const { f, redraw } = toyFrame(el, {
+  const { f, redraw, run } = toyFrame(el, {
     name: "Four friends in a practice room from four places: pings settling each one's clock, and the band as you hear it",
     still,
     height: (w) => (w < 560 ? Math.round(Math.max(420, w * 1.2)) : Math.round(Math.min(400, Math.max(300, w * 0.42)))),
@@ -270,16 +270,18 @@ export const mount: MountFigure = (el, { still }) => {
     snd = { ctx, t0: ctx.currentTime - T / 1000 };
     live = { ctx, out, noise, timer: window.setInterval(ahead, 40), horizon: ctx.currentTime };
     if (step === "invite" || step === "join") setStep("count");
+    run(true);
     ahead();
     return () => {
       if (live) clearInterval(live.timer);
       live = null; snd = null;
+      run(false);
     };
   });
 
-  const stepRow = choice(f, "Step", STEPS, step, (s) => setStep(s));
-  const listenRow = choice(f, "Hear the others", LISTENS.map((id) => ({ id, words: LISTEN_WORDS[id] })), listen, (id) => { listen = id; show(); });
-  choice(f, "Shared clock", [{ id: "on", words: "On" }, { id: "off", words: "Off" }] as const, shared ? "on" : "off", (id) => { shared = id === "on"; show(); });
+  const stepRow = choice(f, "Step", STEPS, step, (s) => { setStep(s); settle(); });
+  const listenRow = choice(f, "Hear the others", LISTENS.map((id) => ({ id, words: LISTEN_WORDS[id] })), listen, (id) => { listen = id; show(); settle(); });
+  choice(f, "Shared clock", [{ id: "on", words: "On" }, { id: "off", words: "Off" }] as const, shared ? "on" : "off", (id) => { shared = id === "on"; show(); settle(); });
 
   function show() {
     for (const b of stepRow.querySelectorAll("button")) b.setAttribute("aria-pressed", String(b.textContent === STEPS.find((s) => s.id === step)!.words));
@@ -314,8 +316,14 @@ export const mount: MountFigure = (el, { still }) => {
     redraw();
   }
   const fmt = (ms: number) => (ms >= 1000 ? `${(ms / 1000).toFixed(1)} s` : `${Math.round(ms)} ms`);
+  /** A still picture (Reduce Motion) has no frames to move on: a change is drawn a few seconds on, the clocks settled and
+   *  the band heard the way you picked. With the sound on, the room runs in its own time. */
+  function settle() {
+    if (!still || snd) return;
+    for (const end = T + 8000; T < end;) advance(T + 50);
+    show();
+  }
   setStep(step);
-  // a still picture (reduced motion) shows the room a few seconds on, the clocks already settled
-  if (still) { for (let t = 50; t <= 8000; t += 50) advance(t); show(); }
+  settle();
   return f.dispose;
 };

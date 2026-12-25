@@ -8,7 +8,9 @@
 //                 { "shot": "push", "subject": "you", "seconds": 4, "into": { "blend": 0.6 }, "slow": 0.5 } ],
 //     "events": [ { "at": 0, "cue": "hail.open" }, { "at": 1, "line": { "who": "Captain", "text": "Commander." } } ],
 //     "look":   { "sky": "#02040a", "sun": { "color": "#fff1dc", "intensity": 1.6, "from": [40, 80, 55] },
-//                 "lights": [ { "name": "ring", "at": "them", "color": "#7fd8ff", "intensity": 30 } ] } }
+//                 "lights": [ { "name": "ring", "at": "them", "color": "#7fd8ff", "intensity": 30 } ] },
+//     "clips":  [ { "on": "you", "clip": "salute", "at": 1, "seconds": 2 },            // the game's animation, by name
+//                 { "on": "them", "move": [0, 0, -3], "at": 3, "seconds": 2 } ] }      // walks 3 m from its anchor
 //
 //   const c = compile(json, resolve);   // throws Bad: "takes.1.subject: no cast name \"yuo\" (you, them)"
 //   director.play(c.scene);             // c.reel.at(t) is the camera
@@ -20,12 +22,18 @@
 // `look` is the scene's lighting as data (optional: without it a game keeps its own): the sky, fog, a sun, the sky's
 // bounce, exposure and point lights standing at points like any take's. A studio edits it like the takes.
 //
+// `clips` is what the cast does (optional): a clip is an animation the game knows by name, played over `seconds` of
+// the world from `at`, on whatever stands at that cast member's anchor; a move carries it from where its anchor has
+// it, and the camera and the lights on it follow. Clips stack: the one that starts later wins where two overlap, and
+// `mask` keeps one to the upper or lower body. They compile to a timeline (timeline.ts), so any second can be asked for.
+//
 // One definition is both the guard and the JSON Schema (`shotListSchema`), so the two can't disagree.
 import { lerp, clamp } from "../index.ts";
 import { arr, Bad, int, isRecord, num, obj, oneOf, str, type Guard, type Of } from "../guard.ts";
 import { smoothstep as smooth } from "../motion.ts";
 import { crane, dollyZoom, orbit, reel, truck, type Cam, type Reel, type Shot, type Take } from "../reel.ts";
 import type { Look, Scene } from "../director.ts";
+import { CURVES, DEFAULT_IMPACT, evaluate, warp, type Hit, type Lane } from "./timeline.ts";
 import type { Vec3 } from "../sweep.ts";
 
 // --- a guard that also knows its schema ---------------------------------------------------------------------------
@@ -169,6 +177,28 @@ const look = exact({
 export type SceneLook = Of<typeof look>;
 export type SceneLamp = Of<typeof lamp>;
 
+const time = { on: name, at, seconds: n(0.05, 50), curve: may(one(CURVES)), /** "strike" only: where in it (0 to 1) it connects. */ impact: may(n(0.05, 0.95)) };
+const CLIPS = {
+  /** An animation of the game's, by name. */
+  clip: exact({
+    ...time, clip: name,
+    /** How many times it plays through in its seconds (default 1). */
+    times: may(n(0.5, 100)),
+    mask: may(one(["full", "upper", "lower"])),
+    gain: may(n(0, 1)), fadeIn: may(n(0, 60)), fadeOut: may(n(0, 60)),
+    /** Keeps its last pose after it ends; the first such clip also keeps its first pose before it starts. */
+    hold: may(flag),
+  }),
+  /** Carries it `move` metres from where its anchor has it, turning it `turn` radians, and leaves it there. */
+  move: exact({ ...time, move: vec, turn: may(n(-100, 100)) }),
+};
+const sceneClip = s((v: unknown): SceneClip => {
+  if (isRecord(v) && "move" in v) return CLIPS.move(v);
+  if (isRecord(v) && "clip" in v) return CLIPS.clip(v);
+  throw new Bad("a clip: on, at, seconds, and a clip or a move");
+}, { anyOf: Object.values(CLIPS).map((c) => c.schema) });
+export type SceneClip = { [K in keyof typeof CLIPS]: Of<(typeof CLIPS)[K]> }[keyof typeof CLIPS];
+
 const file = exact({
   $schema: may(text(300)),
   id: s(str(64, { re: /^[a-z0-9-]+$/ }), { type: "string", pattern: "^[a-z0-9-]+$", maxLength: 64 }),
@@ -183,6 +213,7 @@ const file = exact({
   takes: list(shotTake, 60, 1),
   events: may(list(shotEvent, 200)),
   look: may(look),
+  clips: may(list(sceneClip, 200)),
 });
 export type ShotList = Of<typeof file>;
 
@@ -217,6 +248,10 @@ export const shotList: Guard<ShotList> = (v) => {
     if (who !== null && !Object.hasOwn(l.cast, who)) throw new Bad(`no cast name "${who}" (${Object.keys(l.cast).join(", ")})`, ["look", "lights", i, "at"]);
   });
   l.events?.forEach((e, i) => { if (e.at >= l.seconds) throw new Bad(`before the scene ends at ${l.seconds} s`, ["events", i, "at"]); });
+  l.clips?.forEach((c, i) => {
+    if (!Object.hasOwn(l.cast, c.on)) throw new Bad(`no cast name "${c.on}" (${Object.keys(l.cast).join(", ")})`, ["clips", i, "on"]);
+    if (c.at >= l.seconds) throw new Bad(`before the scene ends at ${l.seconds} s`, ["clips", i, "at"]);
+  });
   return l;
 };
 
@@ -225,13 +260,24 @@ export const shotList: Guard<ShotList> = (v) => {
 /** Where something is: a point, or a point at the world's second `t` (`since(cue)`: seconds since it fired, 0 before). */
 export type Place = Vec3 | ((t: number, since: (cue: string) => number) => Vec3);
 export type Resolve = (anchor: string) => Place | undefined;
+/** An animation the game can play on an asset: how long it runs at its own pace, and how a new one is best placed. */
+export interface ClipSpec { seconds: number; hold?: boolean; mask?: "upper" | "lower"; /** Seconds to ease in and out. */ fade?: number }
 /** A game's side of its scenes: its anchors, the asset ids it can put on stage and the cues it handles. */
 export interface SceneStage {
   resolve: Resolve;
   assets: readonly string[];
   cues: readonly string[];
+  /** The clips `asset` can play, by name; undefined when it can't be moved or animated. Without this, no scene has clips. */
+  clips?: (asset: string) => { readonly [clip: string]: ClipSpec } | undefined;
   /** What's wrong with the game's own side of its scenes (who wears what, say): added to every check. */
   faults?: () => string[];
+}
+
+/** The clips cast member `who` can play in `l`: those of the assets standing at its anchor. Null when nothing there can
+ *  be moved or animated. */
+export function clipsFor(l: ShotList, who: string, stage: SceneStage): { [clip: string]: ClipSpec } | null {
+  const can = Object.entries(l.assets ?? {}).flatMap(([id, a]) => { const c = a === l.cast[who] ? stage.clips?.(id) : undefined; return c ? [c] : []; });
+  return can.length ? Object.assign({}, ...can) : null;
 }
 
 /** What's wrong with a file for this game, one line each with its path; none is a scene that plays. */
@@ -246,6 +292,11 @@ export function problems(json: unknown, stage: SceneStage): string[] {
     anchor(`assets.${k}`, a);
   }
   l.events?.forEach((e, i) => { if ("cue" in e && !stage.cues.includes(e.cue)) out.push(`events.${i}.cue: the game has no cue "${e.cue}"`); });
+  l.clips?.forEach((c, i) => {
+    const can = clipsFor(l, c.on, stage);
+    if (!can) out.push(`clips.${i}.on: nothing that takes clips stands at "${c.on}" (${l.cast[c.on]})`);
+    else if ("clip" in c && !Object.hasOwn(can, c.clip)) out.push(`clips.${i}.clip: "${c.on}" has no clip "${c.clip}" (${Object.keys(can).join(", ") || "it only moves"})`);
+  });
   out.push(...(stage.faults?.() ?? []));
   return out;
 }
@@ -265,7 +316,13 @@ export interface Compiled {
   world(t: number): number;
   /** Seconds of the world since `cue` last fired, at scene second `t` (0 before it does). */
   since(cue: string, t: number): number;
-  /** Where `anchor` is at scene second `t`. */
+  /** The scene second at which `seconds` of the world have passed since scene second `t` (the scene's end if they don't). */
+  after(t: number, seconds: number): number;
+  /** The clips playing on whatever stands at `anchor` at scene second `t`, weighted; `clipTime` counts plays through (1.5: half way through the second). */
+  playing(anchor: string, t: number): Hit[];
+  /** How far moves have turned what stands at `anchor` by scene second `t`, radians. */
+  turned(anchor: string, t: number): number;
+  /** Where `anchor` is at scene second `t`, moves and all. */
   where(anchor: string, t: number): Vec3;
   /** Where a point of the file (a cast name, an offset from one, or [x, y, z]) is at scene second `t`: a light's `at`. */
   point(p: Point, t: number): Vec3;
@@ -338,11 +395,37 @@ export function compile(json: unknown, resolve: Resolve): Compiled {
     const fired = cues.filter(([a, c]) => c === cue && a <= t).at(-1);
     return fired ? worldAt(t) - worldAt(fired[0]) : 0;
   };
+  const after = (t: number, seconds: number) => {
+    const want = worldAt(t) + seconds, sp = spans.find((p) => want <= p.world + (p.to - p.from) * p.slow);
+    return sp ? sp.from + (want - sp.world) / sp.slow : from;
+  };
+
+  // The clips, by the anchor they play at and in the order they start: a timeline each, the later clip on top.
+  const lanes = new Map<string, Lane[]>();
+  const moves = new Map<string, { start: number; move: Extract<SceneClip, { move: unknown }> }[]>();
+  const put = <T>(to: Map<string, T[]>, k: string, v: T) => { const had = to.get(k); if (had) had.unshift(v); else to.set(k, [v]); };
+  const held = new Set<string>();
+  for (const { c, i } of (l.clips ?? []).map((c, i) => ({ c, i })).sort((a, b) => a.c.at - b.c.at)) {
+    const anchor = l.cast[c.on]!, start = worldAt(c.at);
+    if ("move" in c) { put(moves, anchor, { start, move: c }); continue; }
+    const times = c.times ?? 1, id = `clip.${i}`;
+    put(lanes, anchor, { id, name: c.clip, mask: c.mask ?? "full", mute: false, solo: false, regions: [{
+      id, clip: c.clip, start, in: 0, out: times, speed: times / c.seconds, curve: c.curve ?? "linear", impact: c.impact ?? DEFAULT_IMPACT,
+      gain: c.gain ?? 1, fadeIn: c.fadeIn ?? 0, fadeOut: c.fadeOut ?? 0, hold: !c.hold ? undefined : held.has(anchor) ? "after" : "both",
+    }] });
+    if (c.hold) held.add(anchor);
+  }
+  const playing = (anchor: string, t: number): Hit[] => { const on = lanes.get(anchor); return on ? evaluate({ lanes: on }, worldAt(t)) : []; };
+  /** Each move on `anchor` with how much of it is done at `t`. */
+  const moved = (anchor: string, t: number) => (moves.get(anchor) ?? []).map(({ start, move }) => ({ move, k: warp(move.curve ?? "linear", (worldAt(t) - start) / move.seconds, move.impact) }));
+  const turned = (anchor: string, t: number) => moved(anchor, t).reduce((a, { move, k }) => a + (move.turn ?? 0) * k, 0);
+
   const placeAt = (p: Place, t: number): Vec3 => (typeof p === "function" ? p(worldAt(t), (c) => since(c, t)) : p);
   const where = (anchor: string, t: number) => {
     const p = places.get(anchor) ?? resolve(anchor);
     if (p === undefined) throw new Bad(`the game has no anchor "${anchor}"`);
-    return placeAt(p, t);
+    const at = placeAt(p, t);
+    return moved(anchor, t).reduce((a, { move: { move: by }, k }) => v3(a.x + by[0] * k, a.y + by[1] * k, a.z + by[2] * k), at);
   };
 
   const takes: Take[] = l.takes.map((t, i) => {
@@ -385,7 +468,7 @@ export function compile(json: unknown, resolve: Resolve): Compiled {
     const a = where(l.cast[on]!, t);
     return off ? v3(a.x + off[0], a.y + off[1], a.z + off[2]) : a;
   };
-  return { list: l, reel: made, scene, world: worldAt, since, where, point };
+  return { list: l, reel: made, scene, world: worldAt, since, after, playing, turned, where, point };
 }
 
 /** `count` seconds spread evenly through `seconds`, each in the middle of its slice: a contact sheet's frames. */

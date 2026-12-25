@@ -4,13 +4,15 @@
 //     slowed. The side that laid it knows its paths; the other learns one by sweeping it with a scout or a sensor ship,
 //     or by seeing an enemy hull use it. Craft fly over: only hulls set mines off.
 //   - Blind spots: a planet or moon blocks sensors. A hull no enemy eye has a clear line to is hidden until it fires.
+//   - Anomalies: nebulas, storms, wrecks, thermal layers, black holes and flaring suns (anomalies.ts).
 //
 // Plain data on `World.ground`, laid by the battle's setup (`layGround`); null where a battle has none.
 import * as dm from "@rustybuns/util/dmath";
 import { clamp } from "@rustybuns/util";
 import type { Side } from "../names.ts";
+import { blinded, flareHides, layAnomaly, stepAnomalies, veiled, veilsOf, wellsOf, type Anomaly, type AnomalyPlan, type Lookout } from "./anomalies.ts";
 import { CRAFT_SENSOR, POINT_BLANK, SENSOR } from "./sensors.ts";
-import { DT, HULL, alive, fx, hitShip, say, type Ship, type World } from "./world.ts";
+import { DT, HULL, alive, fx, hitShip, say, type Ship, type Veil, type Well, type World } from "./world.ts";
 
 interface Point { x: number; z: number }
 /** A gap in a belt: its middle, `at` of the way from the belt's `a` to its `b`, and half its width. */
@@ -22,15 +24,20 @@ export interface Body { name: string; x: number; z: number; r: number }
 
 /** What a battle's setup says about its ground. The planet it is fought over blocks sensors too, unlisted. */
 export interface GroundPlan {
-  exits: Record<Side, Point>;
+  /** Null where a ship jumps from wherever it is (the Chase). */
+  exits: Record<Side, Point> | null;
   belts: { side: Side; a: Point; b: Point; half?: number; paths: { at: number; half?: number }[] }[];
   bodies: Body[];
+  anomalies?: AnomalyPlan[];
 }
 export interface Ground {
-  exits: Record<Side, Point>;
+  exits: Record<Side, Point> | null;
   belts: Belt[];
   bodies: Body[];
-  /** The enemy hulls each side can't see now (twice a second). */
+  anomalies: Anomaly[];
+  /** What the anomalies hide things in, and what things fall along: the Theater's own two (world.ts). */
+  veils: Veil[]; wells: Well[];
+  /** The enemy hulls each side can't see now (twice a second), and in a flare its wings too. */
   hidden: Record<Side, Set<number>>;
 }
 
@@ -47,8 +54,9 @@ const dist = (a: Point, b: Point) => dm.hypot(b.x - a.x, b.z - a.z);
 const SIDES = ["navy", "rim"] as const;
 
 export function layGround(plan: GroundPlan): Ground {
+  const anomalies = (plan.anomalies ?? []).map(layAnomaly);
   return {
-    exits: plan.exits, bodies: plan.bodies, hidden: { navy: new Set(), rim: new Set() },
+    exits: plan.exits, bodies: plan.bodies, anomalies, veils: veilsOf(anomalies), wells: wellsOf(anomalies), hidden: { navy: new Set(), rim: new Set() },
     belts: plan.belts.map((b) => ({ side: b.side, a: b.a, b: b.b, half: b.half ?? BELT.half, paths: b.paths.map((p) => ({ at: p.at, half: p.half ?? BELT.path, known: { navy: b.side === "navy", rim: b.side === "rim" } })) })),
   };
 }
@@ -121,9 +129,10 @@ export function wayRound(g: Ground, side: Side, from: Point, to: Point): Point |
 export const blockers = (w: World): Body[] => (w.ground ? [...w.ground.bodies, w.planet] : []);
 
 /** Every eye `side` has: a hull sees to the horizon of whatever is in its way, a wing only as far as craft do here. */
-export function lookouts(w: World, side: Side) {
-  const out = w.ships.filter((s) => !s.dead && s.side === side).map((s) => ({ x: s.x, z: s.z, r: Infinity }));
-  for (const g of w.wings) if (g.side === side && g.state === "out" && alive(g).length) out.push({ x: g.x, z: g.z, r: CRAFT_SENSOR[g.role].range * w.scale.craft });
+export function lookouts(w: World, side: Side): Lookout[] {
+  const k = w.scale.craft;
+  const out = w.ships.filter((s) => !s.dead && s.side === side).map((s) => ({ x: s.x, z: s.z, r: Infinity, tier: SENSOR[s.kind].tier, deep: SENSOR[s.kind].range * k }));
+  for (const g of w.wings) if (g.side === side && g.state === "out" && alive(g).length) out.push({ x: g.x, z: g.z, r: CRAFT_SENSOR[g.role].range * k, tier: CRAFT_SENSOR[g.role].tier, deep: CRAFT_SENSOR[g.role].range * k });
   return out;
 }
 
@@ -141,10 +150,11 @@ export const shadowed = (b: Body, eyes: ReturnType<typeof lookouts>, o: Point) =
 export function lookAround(w: World) {
   const g = w.ground;
   if (!g) return;
-  const bodies = blockers(w);
+  const bodies = blockers(w), blind = blinded(w);
   for (const side of SIDES) {
     const eyes = lookouts(w, side);
-    g.hidden[side] = new Set(w.ships.filter((s) => !s.dead && s.side !== side && w.t >= s.loudUntil && bodies.some((b) => shadowed(b, eyes, s))).map((s) => s.id));
+    if (blind) { g.hidden[side] = new Set(flareHides(w, side, eyes)); continue; }
+    g.hidden[side] = new Set(w.ships.filter((s) => !s.dead && s.side !== side && w.t >= s.loudUntil && (bodies.some((b) => shadowed(b, eyes, s)) || veiled(w, eyes, s))).map((s) => s.id));
   }
 }
 
@@ -183,6 +193,7 @@ function learnPaths(w: World, g: Ground) {
 export function groundBrain(w: World) {
   const g = w.ground;
   if (!g) return;
+  stepAnomalies(w, g);
   if (Math.round(w.t * 10) % 5 === 0) { lookAround(w); learnPaths(w, g); }
   for (const s of w.ships) {
     if (s.dead || s.kind === "station" || s.v < 1) continue;

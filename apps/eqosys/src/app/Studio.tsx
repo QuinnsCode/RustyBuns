@@ -68,10 +68,10 @@ const Close = () => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" s
 const QOLLAB = "https://github.com/QuinnsCode/RustyBuns/tree/main/apps/qollab#readme";
 
 /** The Ship door's two choices, under a studio's own game: your own cloud, or ask us to host it (host-asks.ts). */
-function ShipIt({ game, name, mine, said, cs }: { game: string; name: string; mine?: Asked; said: boolean; cs: string }) {
+function ShipIt({ game, name, repo, mine, said, cs }: { game: string; name: string; repo: string | null; mine?: Asked; said: boolean; cs: string }) {
   return (
     <div className="shipit" aria-label={`Ship ${name}`}>
-      <a className="pill" href={ownCloudUrl(cs)}>Deploy to my own Cloudflare</a>
+      <a className="pill" href={ownCloudUrl(repo, cs)}>Deploy to my own Cloudflare</a>
       <details>
         <summary><span className="pill">Host it for me</span><span>Want us to host your game? Talk with us.</span></summary>
         <form method="post" action="/do/studio-host" aria-label={`Ask us to host ${name}`}>
@@ -140,8 +140,12 @@ const STATE_TIP: Record<State, string> = {
 
 const runs = (s: Shelf) => s.role === "owner" || s.role === "admin";
 
-/** "Deploy to my own Cloudflare": the repo's infra page in codeSplitter (its deployed stages, Workers and storage on the map), signed in with eqosys. */
-export const ownCloudUrl = (cs = CODESPLITTER) => `${cs}/map.html?${new URLSearchParams({ repo: "QuinnsCode/RustyBuns", signin: "eqosys" })}`;
+/** How to deploy to your own Cloudflare, for a game whose repo eqosys doesn't know. */
+const DEPLOY_GUIDE = "https://github.com/QuinnsCode/RustyBuns/blob/main/GETTING_STARTED.md#3-cloudflare";
+/** "Deploy to my own Cloudflare": the game's own repo's infra page in codeSplitter (its deployed stages, Workers and storage on the map), signed in with eqosys; the guide while its repo isn't known. */
+const ownCloudUrl = (repo: string | null, cs: string) => repo ? `${cs}/map.html?${new URLSearchParams({ repo, signin: "eqosys" })}` : DEPLOY_GUIDE;
+/** A repo's page in codeSplitter, signed in with eqosys. */
+const repoUrl = (repo: string, cs: string) => `${cs}/?signin=eqosys#/r/${repo}`;
 
 /** One app's four doors. */
 function Doors({ a, unlocks, cs }: { a: Shelf["apps"][number]; unlocks: Unlocks; cs: string }) {
@@ -150,7 +154,7 @@ function Doors({ a, unlocks, cs }: { a: Shelf["apps"][number]; unlocks: Unlocks;
     <span className="doors">
       {a.play ? <a className="pill" href={a.play} title={`Play ${a.name}`}>Play</a> : <span className="pill" title="No site yet">Play</span>}
       <a className="pill" href={`/app/${a.id}`} title="Your unlocks and saves in it">Keep{kept ? ` ${kept}` : ""}</a>
-      {a.make ? <span className="pill" title={`Its code: ${a.make}`}>Make</span> : a.state ? <a className="pill" href={starterUrl(a.id, a.name, cs)} title="Nothing made yet: start it in codeSplitter from the starter game">Make</a> : <span className="pill" title="No codeSplitter repo linked yet">Make</span>}
+      {a.make ? <a className="pill" href={repoUrl(a.make, cs)} title={`Its code: ${a.make}`}>Make</a> : a.state ? <a className="pill" href={starterUrl(a.id, a.name, cs)} title="Nothing made yet: start it in codeSplitter from the starter game">Make</a> : <span className="pill" title="No codeSplitter repo linked yet">Make</span>}
       <span className={a.ship === "live" ? "pill on" : "pill"} title={a.shipped ? `${a.shipped.stage} ${a.shipped.version}, ${shippedAt(a.shipped.at)}` : a.ship === "live" ? "Live (no deploy reported yet)" : "Not deployed yet"}>{a.ship === "live" ? "Live" : a.shipped ? "Deployed" : "Not shipped"}</span>
       {a.shipped && <span className="shipped">{a.shipped.stage} {a.shipped.version} · {shippedAt(a.shipped.at)}</span>}
     </span>
@@ -306,7 +310,7 @@ export function Studios({ studios, invites = [], unlocks, origin = "", hosting, 
                 {a.draft && runs(s) && a.state !== "pulled" && <details><summary>Change it</summary><GameForm studio={s.id} draft={a.draft} state={a.state} /></details>}
                 {a.reports && a.reports.length > 0 && <Inbox reports={a.reports} />}
                 {a.state && a.state !== "pulled" && <>
-                  <ShipIt game={a.id} name={a.name} mine={hosting?.mine.find((m) => m.game === a.id)} said={hosting?.said === a.id} cs={cs} />
+                  <ShipIt game={a.id} name={a.name} repo={a.make} mine={hosting?.mine.find((m) => m.game === a.id)} said={hosting?.said === a.id} cs={cs} />
                   <p className="nextstep" data-closable={`qollab:${a.id}`}><a href={QOLLAB}>Add friends and parties in one call: Qollab</a>
                     <button type="button" title="Close" aria-label="Close"><Close /></button></p>
                 </>}</div>

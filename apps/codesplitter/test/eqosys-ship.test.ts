@@ -76,7 +76,7 @@ test("a starter game's first deploy to prod tells eqosys and sets SIGN_IN_FROM; 
   // eqosys took it: the panel has nothing to say about it.
   expect((await deploy("prod")).note).toBeUndefined();
   expect(asked.refresh).toEqual(["r1-refresh"]);
-  expect(asked.ship).toEqual([{ auth: "Bearer at2-fresh-token", body: { id: "rocket-golf", origin: SITE, stage: "prod", version: SHA } }]);
+  expect(asked.ship).toEqual([{ auth: "Bearer at2-fresh-token", body: { id: "rocket-golf", origin: SITE, stage: "prod", version: SHA, repo: "ryan-quinn/lab" } }]);
   const row = check(obj({ refresh: str(2000) }), await env.DB.prepare("SELECT refreshToken AS refresh FROM account WHERE id = 'eq1'").first());
   expect(await openToken(env, row!.refresh)).toBe("r2-refresh");
   expect(await main()).toContain(`SIGN_IN_FROM: string[] = ["${SITE}"];`);

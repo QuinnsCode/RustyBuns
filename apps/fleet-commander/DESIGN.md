@@ -127,7 +127,7 @@ These are the bones. Every taste option below changes how they look or are named
 | The radio | Orders to wings are data on the radio (`Pending`: a play or a route, ids and points) and land `COMMS_LAG` (2 s) later; ships on your own bridge obey at once. The same data is what a lockstep game will send. | `send`, `courier` |
 | Drawn route | A play you draw: points to fly through, then an order where the stroke ends. Routes with one group wait for each other at their ends, so two strokes make your own pincer. | `runRoute`, `Wing.route` |
 | Chase to the Core | A chain of systems; each is one battle in phases with a patch and a reinforce clock; caught, crippled or escaped carries over; between systems your refit races their rally. | `src/chase/` |
-| Gravity well | Round a star, a planet or a rift: a hull or craft inside falls along it, its path bent inward. Going round it is fastest low down near the rim (up to 2.4x), falling in is a little faster, climbing out slower, and a hull flown into a body grinds along its rim and bleeds speed (`WELL`). So a route drawn round the rim (the slingshot) beats both the straight line through the planet and the wide berth round it. Only in the Theater. | `Well`, `wellAt` |
+| Gravity well | Round a star, a planet or a rift: a hull or craft inside falls along it, its path bent inward. Going round it is fastest low down near the rim (up to 2.4x), falling in is a little faster, climbing out slower, and a hull flown into a body grinds along its rim and bleeds speed (`WELL`). So a route drawn round the rim (the slingshot) beats both the straight line through the planet and the wide berth round it. In the Theater, and round a black hole in any battle. | `Well`, `wellAt` |
 | Sensors and the fog | Every hull and wing sees so far (`SENSOR`), and a held strongpoint listens. Rifts hide what is in them from all but scouts and the sensor ship; the star's heat shear from all but the sensor ship. Point blank, anything shows; firing gives a ship away for 4 s, except in a rift, which swallows the flash. An ambusher sees into the veil it hides in, a mine in a veil shows only to an eye that sees into it, and guns the target can't see hit harder and mostly past its shields (`DARK`): go into a rift blind and you are shot from the dark. What you lost sight of stays as a last-known ring. | `sensors`, `Veil`, `Field.sees`, `Field.known` |
 | Ping | The sensor ship lights up everything within 4.2k for 8 s, veils and mines too; the Liberation hears it from anywhere for 15 s. Every 35 s. | `ping` |
 | Mines | The Liberation sows them round what it holds; a hull that touches one takes 520 (much of it past the shields). Point defence clears the ones its side can see. | `Mine`, `mines` |
@@ -154,6 +154,30 @@ Armada (`World.ground`, `src/sim/ground.ts`). No new controls: every helm uses w
 
 A battle's setup says where they are (`GroundPlan`: `BattleSpec.ground`, `armada(seed, ground)`; null for open space).
 A later step makes them come from the sector map. Economy, brigades and new plays are later steps too.
+
+### Anomalies
+
+Weather and wreckage to fight through, on the same ground (`src/sim/anomalies.ts`, numbers at its top). They use the
+Theater's veils and wells. Every rule is the same for both sides.
+
+| Kind | What it does for you | What it costs you |
+|---|---|---|
+| Nebula | Hides a hull until it fires; only a scout or a sensor ship sees in | Shields in it hold half (`NEBULA`) |
+| Ion storm | Strips an enemy's shields | Strips yours, doubles the radio from a flagship in it, and drifts (`STORM`) |
+| Wreck field | Guns through it do half, and it hides like a nebula | Your guns through it do half too, and a hull in it is slow (`WRECK`) |
+| Thermal layer | Cross its edge and long sensors lose you | You can't see out past it either (`THERMAL`) |
+| Black hole | Round it is the fast way | Inside the red ring nothing gets out (`HOLE`) |
+| Unstable sun | Nobody can aim at you for 6 s | You are blind too; you get 10 s of warning if you have read it, 3 if not (`FLARE`) |
+
+- **Unknown until read.** Each starts as a question mark. A Scob or a sensor ship reads it from far off; any hull reads it
+  by flying in. Reading tells you what it is, and what is in it: some are burnt out, some hold salvage (10 supply to the
+  side that stays 12 s with no enemy there), and some hide a Liberation corvette with its bombers.
+- **Their captains play fair.** Each side reads for itself. A hurt captain hides in a nebula or a wreck field, and a helm
+  swings round a storm, only once its side has read it. A captain who loses sight of you goes to where you were, no
+  further. Every helm feels a black hole and keeps clear, unless you order a ship into it.
+- **Where.** Two or three by seed in the quick battle and the Armada, off the straight road (`QUICK_CHART`,
+  `ARMADA_CHART`). The picks have their own dice, so nothing else in a seed moves. The Chase has one new kind a system:
+  thermal layer, wrecks, storm, black hole, flaring sun (`STRANGE`), with a nebula in the bonus missions. The lessons have none.
 
 ## The Theater (the owner's turn, 2026-11-23)
 
