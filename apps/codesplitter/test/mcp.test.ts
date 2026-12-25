@@ -4,6 +4,7 @@ import { bridgeCall, tools } from "../src/mcp.ts";
 import { csProps, edge } from "../src/codemode.ts";
 import { bridgeDispatch } from "../src/worker.ts";
 import { openapi } from "../src/openapi.ts";
+import { stillClock } from "./still-clock.ts";
 
 /** The app with ryan signed in, a private repo with a file, a read and a write token, and an MCP client for each. */
 async function app(extra: Record<string, unknown> = {}) {
@@ -40,7 +41,7 @@ describe("POST /api/mcp", () => {
     expect(ts.find((t) => t.name === "edit_lines")!.inputSchema.properties.body.properties.claim).toBeDefined();
   });
 
-  test("a tool call from the internet counts against the rate limits, as the HTTP call would", async () => {
+  test("a tool call from the internet counts against the rate limits, as the HTTP call would", stillClock(async () => {
     const { write, raw } = await app();
     const create = async (i: number) => (await (await raw(write, { jsonrpc: "2.0", id: i, method: "tools/call", params: { name: "create_repo", arguments: { body: { name: `r${i}` } } } }, { "cf-connecting-ip": "203.0.113.7" })).json() as any).result;
     // Ten repos a day each.
@@ -48,9 +49,9 @@ describe("POST /api/mcp", () => {
     const over = await create(10);
     expect(over.isError).toBe(true);
     expect(over.content[0].text).toMatch(/^429/);
-  });
+  }));
 
-  test("a program's tool calls count against the same address, through the edge's bridge", async () => {
+  test("a program's tool calls count against the same address, through the edge's bridge", stillClock(async () => {
     const { write, raw, env } = await app({ LOADER: true });
     // The edge's CSBridge, as worker.ts makes it; under Bun there is no stub unless a test sets one.
     edge.stub = (props) => { const p = csProps(props); return { call: (name: string, json: string) => bridgeCall(p, name, json, bridgeDispatch(p, env)) }; };
@@ -59,7 +60,7 @@ describe("POST /api/mcp", () => {
       const r = await (await raw(write, { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "execute", arguments: { code } } }, { "cf-connecting-ip": "203.0.113.9" })).json() as any;
       expect(JSON.parse(r.result.content[0].text).result).toEqual([60, 429]);
     } finally { delete edge.stub; }
-  });
+  }));
 
   test("needs a good token", async () => {
     const { raw } = await app();
