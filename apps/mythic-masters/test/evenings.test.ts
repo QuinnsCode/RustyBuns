@@ -73,7 +73,7 @@ test.skipIf(!chromePath())("carry the canoe up the portage: walk past a spruce, 
     await tab.eval(`mythicMasters.director.skip(); mythicMasters.world.peace(true); mythicMasters.world.beat(1); mythicMasters.world.beat(2); mythicMasters.journey.clearTo(3, 5); mythicMasters.world.setHour(11)`);
     const story = `mythicMasters.evenings.state().find((e) => e.id === "portage")`, sheet = `(mythicMasters.director.skip(), document.querySelector("#factionTalk").innerText)`;
     const walk = async (id: string, says: string) => { const p = at(id); await tab.eval(`mythicMasters.world.teleport(${p.x}, ${p.z})`); await waitFor(tab, id, `${sheet}.includes(${JSON.stringify(says)})`, 30_000, `[${sheet}, JSON.stringify(${story}), JSON.stringify(mythicMasters.world.state())]`); };
-    const press = (what: string) => tab.eval(`document.querySelector("#factionTalk ${what}").click()`);
+    const press = (what: string) => tab.eval(`document.querySelector(${JSON.stringify(`#factionTalk ${what}`)}).click()`);
     await walk("job", "a thousand lakes"); await press('[data-r="yes"]'); await press("[data-go]");
     await walk("two", "You have gone past one"); await press("[data-go]");
     await walk("one", "as high as a house"); await press("[data-go]");
@@ -83,7 +83,7 @@ test.skipIf(!chromePath())("carry the canoe up the portage: walk past a spruce, 
     await walk("three", "still warm"); await press("[data-go]");
     await walk("beast", "It looks at the canoe"); await press("[data-fight]");
     await waitFor(tab, "the fight", `mythicMasters.journey.trip()?.kind === "rival"`, 30_000, "mythicMasters.journey.trip()");
-    await tab.eval(`let on = false; window.__hits = setInterval(() => { on = !on; mythicMasters.hold(on ? ["KeyW", "light"] : ["KeyW"]); }, 120)`);
+    await tab.eval(`window.__hits = setInterval(() => { window.__on = !window.__on; mythicMasters.hold(window.__on ? ["KeyW", "light"] : ["KeyW"]); }, 120)`);
     await waitFor(tab, "it beaten", `(mythicMasters.director.skip(), mythicMasters.journey.wear(0.01), ${story}.step === "land")`, 90_000, `JSON.stringify([mythicMasters.state(), ${story}])`);
     await tab.eval("clearInterval(window.__hits); mythicMasters.hold(null)");
   } finally { chrome.stop(); vite.stop(); }

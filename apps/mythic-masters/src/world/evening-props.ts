@@ -73,8 +73,8 @@ export function eveningProp(k: Kit, p: Prop) {
     case "coil": for (let i = 0; i < 5; i++) k.ring(0.36 - (i % 2) * 0.03, 0.025, 0xb87a48, [0, 0.62 + i * 0.05, 0], [Math.PI / 2, 0, 0]); k.tube(0.42, 0.42, 0.55, WOOD, [0, 0.3, 0]); k.box(0.24, 0.3, 0.01, 0xf0e4c0, [0.1, 0.35, 0.43]); break;
     case "tent": for (let i = 0; i < 10; i++) k.add(new THREE.CylinderGeometry(3, 3, 2.2, 3, 1, true, i / 10 * Math.PI * 2 + 0.32, Math.PI / 5), i % 2 ? 0xf0e4c8 : 0xb83a30, [0, 1.1, 0]); for (let i = 0; i < 10; i++) k.add(new THREE.ConeGeometry(3.4, 1.9, 3, 1, true, i / 10 * Math.PI * 2 + 0.32, Math.PI / 5), i % 2 ? 0xb83a30 : 0xf0e4c8, [0, 3.1, 0]); k.tube(0.04, 0.04, 1, WOOD, [0, 4.4, 0]); k.box(0.7, 0.35, 0.02, 0x2f5a9a, [0.36, 4.7, 0]); k.box(1.1, 1.7, 0.1, 0x2a1c18, [0, 0.85, 2.96]); break;
     // high over the pines; the thing's spin carries them round
-    case "sky-plane": k.ball(0.5, 0xff3020, [70, 62, 0]); k.ball(0.5, 0x20ff50, [70, 62, 5]); k.ball(0.35, 0xffffff, [71, 62, 2.5]); break;
-    case "sky-gold": k.ball(0.8, 0xffc040, [34, 30, 0]); k.ball(1.5, 0x6a4410, [34, 30, 0], [1, 0.2, 1]); break;
-    case "sky-eyes": for (const s of [-1, 1]) k.ball(0.42, 0xff2010, [26, 21, s * 0.75], [0.7, 0.6, 1]); break;
+    case "sky-plane": k.ball(0.9, 0xff3020, [70, 62, 0]); k.ball(0.9, 0x20ff50, [70, 62, 5]); k.ball(0.6, 0xffffff, [71, 62, 2.5]); break;
+    case "sky-gold": k.ball(1, 0xffc040, [34, 30, 0]); break;
+    case "sky-eyes": for (const s of [-1, 1]) k.ball(0.6, 0xff2010, [26, 21, s * 1.1], [0.7, 0.6, 1]); break;
   }
 }

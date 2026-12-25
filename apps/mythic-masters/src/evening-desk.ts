@@ -64,7 +64,7 @@ export function eveningDesk(scene: THREE.Scene, groundY: (x: number, z: number) 
       if (now - at > 400) { at = now; things = standing(j, p.region); open = calls(j, p.region); }
       const load = EVENINGS.find((e) => e.n === p.region && begun(j, e) && e.steps[stepOf(j, e)]?.carry && open.some((c) => c.e === e && Math.hypot(c.x - p.x, c.z - p.z) < 600));
       const carry = load?.steps[stepOf(j, load)]?.carry;
-      view.update(carry ? [...things, { id: `carry:${carry}`, prop: carry, name: "", sub: "", x: p.x, z: p.z, yaw: p.yaw, up: HEAD }] : things, now / 1000, p);
+      view.update(carry ? [...things, { id: `carry:${carry}`, prop: carry, name: "", sub: "", x: p.x, z: p.z, yaw: Math.PI / 2 - p.yaw, up: HEAD }] : things, now / 1000, p);
       if (d.busy()) return;
       const up = walkedUp(p, open, reached)[0];
       if (up) face(up);
