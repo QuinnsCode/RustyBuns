@@ -11,30 +11,40 @@ import type { Role, ShipKind, Side } from "../names.ts";
 import { craftGeometry } from "../view/craft.ts";
 import { CRAFT_SIZE } from "../view/launch-gear.ts";
 import { bake, meets, placeOn, TINT } from "./bake.ts";
+import { Board } from "./board.ts";
+import { Dangers } from "./hazards.ts";
 import { Fire, NOISE, type Vec } from "./fx.ts";
-import { craftIn, launched, patrolling, type Flown } from "./launch.ts";
+import { Bats } from "./bat.ts";
+import { flightOf, type Flown } from "./flock.ts";
+import { craftIn, launched, patrolling } from "./launch.ts";
+import { Missiles, type Missile } from "./missiles.ts";
 import { HullModel, beamOf, heightOf, lengthOf, sideOf } from "./hull.ts";
 import { Breaking, Field } from "./rocks.ts";
 import { Shield } from "./shield.ts";
 import { Ranks } from "./ranks.ts";
 import { Watcher } from "./watcher.ts";
-import { craftOf, diesAt, poseOf, present, powerOf, type Pose, type Sky, type Staging, type Strike, type World3 } from "./staging.ts";
+import { burnOf, diesAt, poseOf, present, powerOf, swung, type Pose, type Sky, type Staging, type Strike, type World3 } from "./staging.ts";
 
 /** A ship as it is this frame. `broke`: the second it came apart, along `cuts`. */
-export type ShipNow = Pose & { id: string; kind: ShipKind; power: number; drive: number; broke: number; cuts: readonly number[]; apart: number };
-export type CraftNow = { side: Side; role: Role; x: number; y: number; z: number; /** The way it is going, and its bank. */ dx: number; dy: number; dz: number; bank: number; /** Which way it points, when that isn't just the way it is going, and its drive, 0 to 1. */ set?: { nose: Vec; up: Vec; speed: number; burn: number } };
+export type ShipNow = Pose & { id: string; kind: ShipKind; power: number; drive: number; broke: number; cuts: readonly number[]; apart: number; /** How hard its thrusters are swinging its nose: yaw, pitch. */ swing?: readonly [number, number] };
+export type CraftNow = { side: Side; role: Role; x: number; y: number; z: number; /** The way it is going, and its bank. */ dx: number; dy: number; dz: number; bank: number; /** Which way it points, when that isn't just the way it is going, and its drive, 0 to 1. */ set?: Omit<Flown, "at"> };
 export type Air = { sky: Sky; world?: World3 | undefined; grade?: Staging["grade"]; hand: number };
 
 const CRAFT_MOST = 260;
 
 const FULL = /* glsl */ `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }`;
 const GRADE = /* glsl */ `
-varying vec2 vUv; uniform sampler2D uMain; uniform float uT, uExpose, uGrain, uBleach; uniform vec3 uDark, uLight; uniform vec2 uSize;
+varying vec2 vUv; uniform sampler2D uMain; uniform float uT, uExpose, uGrain, uBleach, uFlare; uniform vec3 uDark, uLight, uSunAt; uniform vec2 uSize;
 vec3 film(vec3 x){ return clamp((x * (2.51 * x + .03)) / (x * (2.43 * x + .59) + .14), 0., 1.); }
 float h(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 void main(){
   vec2 c = vUv - .5; float r2 = dot(c, c);
   vec3 col = vec3(texture2D(uMain, vUv + c * r2 * .010).r, texture2D(uMain, vUv).g, texture2D(uMain, vUv - c * r2 * .010).b);
+  /* A flare: the lens fills with it, and what it throws goes straight through the camera and leaves specks and dead lines. */
+  if (uFlare > 0.) { vec2 s = (vUv - uSunAt.xy) * vec2(uSize.x / uSize.y, 1.); float r = length(s), a = atan(s.y, s.x), rays = pow(.5 + .5 * sin(a * 7. + sin(a * 3.) * 2.), 6.) * .5 + .5;
+    col += vec3(1., .82, .58) * uFlare * (uSunAt.z * (exp(-r * 3.2) * 7. * rays + exp(-r * 1.1) * 1.3) + .22 + uFlare * uFlare * .5);
+    vec2 cell = floor(gl_FragCoord.xy / 3.); float hit = step(1. - .014 * uFlare, h(cell + fract(uT * 3.7) * 811.)); col += vec3(.9, .95, 1.) * hit * 2.6;
+    float line = step(1. - .05 * uFlare * uFlare, h(vec2(floor(vUv.y * 190.), floor(uT * 15.)))); col = mix(col, col.gbr * 1.5 + .05, line * .6); }
   col = film(col * uExpose); float l = dot(col, vec3(.2126, .7152, .0722));
   col = mix(col, vec3(l), uBleach); col += uDark * (1. - l) * (1. - l) * .055; col *= mix(vec3(1.), uLight, smoothstep(.2, .9, l));
   col = pow(col, vec3(1. / 2.2)); col = mix(col, col * col * (3. - 2. * col), .35);
@@ -99,7 +109,9 @@ export class WarStage {
   private mixer: THREE.ShaderMaterial;
   private grade: THREE.ShaderMaterial;
   private hulls = new Map<string, HullModel>();
-  private crafts = new Map<string, THREE.InstancedMesh>();
+  private crafts = new Map<string, THREE.InstancedMesh | Bats>();
+  private missiles: readonly Missile[] = [];
+  private rounds: Missiles | null = null;
   private pods: THREE.Group[] = [];
   private field: Field | null = null;
   private breaking: Breaking[] = [];
@@ -110,6 +122,10 @@ export class WarStage {
   private shields = new Map<string, Shield>();
   /** This frame's beams, laid with its other lines of light. */
   private beams: { at: Vec; back: Vec; k: number }[] = [];
+  private dangers: Dangers | null = null;
+  private board: Board | null = null;
+  /** This second's reactor board, if one is on the picture. */
+  private showing: { a: Staging["actors"][number]; k: number } | null = null;
   private struck: ReadonlyMap<string, readonly Strike[]> = new Map();
   private staged: { id: string; s: Staging } | null = null;
   private dummy = new THREE.Object3D();
@@ -146,7 +162,7 @@ export class WarStage {
     this.planet = new THREE.Mesh(new THREE.SphereGeometry(1, 96, 64), new THREE.ShaderMaterial({ uniforms: { uSun: { value: new THREE.Vector3() }, uLand: { value: new THREE.Color() }, uSea: { value: new THREE.Color() }, uAir: { value: new THREE.Color() }, uEye: { value: new THREE.Vector3() }, uSeed: { value: 0 }, uT: { value: 0 }, uBurning: { value: 0 } }, vertexShader: "varying vec3 vN, vP; void main(){ vN = normalize(mat3(modelMatrix) * normal); vec4 w = modelMatrix * vec4(position, 1.); vP = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }", fragmentShader: WORLD }));
     this.planet.visible = false; this.scene.add(this.planet);
     this.mixer = new THREE.ShaderMaterial({ uniforms: { uSolid: { value: this.solid.texture }, uFire: { value: this.over.texture } }, vertexShader: FULL, fragmentShader: MIX, depthTest: false, depthWrite: false });
-    this.grade = new THREE.ShaderMaterial({ uniforms: { uMain: { value: this.mixed.texture }, uT: { value: 0 }, uExpose: { value: 1 }, uGrain: { value: 0.05 }, uBleach: { value: 0 }, uDark: { value: new THREE.Color() }, uLight: { value: new THREE.Color(1, 1, 1) }, uSize: { value: this.size } }, vertexShader: FULL, fragmentShader: GRADE, depthTest: false, depthWrite: false });
+    this.grade = new THREE.ShaderMaterial({ uniforms: { uMain: { value: this.mixed.texture }, uT: { value: 0 }, uExpose: { value: 1 }, uGrain: { value: 0.05 }, uBleach: { value: 0 }, uDark: { value: new THREE.Color() }, uLight: { value: new THREE.Color(1, 1, 1) }, uSize: { value: this.size }, uFlare: { value: 0 }, uSunAt: { value: new THREE.Vector3() } }, vertexShader: FULL, fragmentShader: GRADE, depthTest: false, depthWrite: false });
     this.quad.frustumCulled = false;
   }
 
@@ -171,6 +187,8 @@ export class WarStage {
     this.ranks = [];
     for (const w of this.shields.values()) { this.fire.scene.remove(w.mesh); w.mesh.material.dispose(); }
     this.shields.clear();
+    if (this.dangers) { this.scene.remove(this.dangers.solid); this.dangers.dispose(); this.dangers = null; }
+    this.missiles = [];
     if (this.watcher) this.watcher.root.visible = false; this.fire.clear(); this.staged = null;
   }
 
@@ -196,8 +214,9 @@ export class WarStage {
     await Promise.all([...s.actors.map((a) => this.hull(a.id, a.kind).load()), ...this.ranks.map((r) => r.load())]);
     for (const a of s.actors) this.hulls.get(a.id)?.cut(a.breaks?.cuts ?? []);
     const kinds = new Map(s.actors.map((a) => [a.id, a.kind]));
-    this.struck = bake(this.fire, s, this.hulls, (who) => this.half(kinds.get(who) ?? "destroyer"));
+    ({ struck: this.struck, missiles: this.missiles } = bake(this.fire, s, this.hulls, (who) => this.half(kinds.get(who) ?? "destroyer")));
     this.strew(s.rocks ?? [], s.ice);
+    if (s.hazards) { this.dangers = new Dangers(s.hazards, this.fire, this.cube.texture); this.scene.add(this.dangers.solid); this.dangers.lay(); }
     this.staged = { id, s };
   }
 
@@ -205,11 +224,11 @@ export class WarStage {
   play(t: number, shot: SceneShot | null, w: number, h: number) {
     const s = this.staged?.s;
     if (!s) return;
-    const ships = s.actors.flatMap((a): ShipNow[] => (present(a, t) ? [{ id: a.id, kind: a.kind, ...poseOf(a, t), power: powerOf(a, t).lights, drive: powerOf(a, t).drives, broke: a.breaks?.at ?? Infinity, cuts: a.breaks?.cuts ?? [], apart: a.breaks?.apart ?? 1 }] : []));
+    const ships = s.actors.flatMap((a): ShipNow[] => (present(a, t) ? [{ id: a.id, kind: a.kind, ...poseOf(a, t), power: powerOf(a, t).lights, drive: burnOf(a, t), swing: swung(a, t), broke: a.breaks?.at ?? Infinity, cuts: a.breaks?.cuts ?? [], apart: a.breaks?.apart ?? 1 }] : []));
     const crafts = (s.flights ?? []).flatMap((f) => Array.from({ length: f.count }, (_, i): CraftNow | null => {
       if (t >= diesAt(f, i) || t < (f.path[0]?.[0] ?? 0)) return null;
-      const [x, y, z] = craftOf(f, i, t), [ax, ay, az] = craftOf(f, i, t - 0.05), [bx, , bz] = craftOf(f, i, t + 0.2);
-      return { side: f.side, role: f.role, x, y, z, dx: (x - ax) / 0.05, dy: (y - ay) / 0.05, dz: (z - az) / 0.05, bank: Math.max(-1.3, Math.min(1.3, ((x - ax) * (bz - z) - (z - az) * (bx - x)) * 0.35)) };
+      const c = flightOf(f, i, t);
+      return { side: f.side, role: f.role, x: c.at[0], y: c.at[1], z: c.at[2], dx: 0, dy: 0, dz: 0, bank: 0, set: c };
     }).filter((c) => c !== null));
     const put = (side: Side, role: Role, f: Flown) => crafts.push({ side, role, x: f.at[0], y: f.at[1], z: f.at[2], dx: 0, dy: 0, dz: 0, bank: 0, set: f });
     const ship = (id: string) => s.actors.find((a) => a.id === id && present(a, t) && t < (a.breaks?.at ?? Infinity));
@@ -225,6 +244,8 @@ export class WarStage {
       // Three of them, a little apart, that meet on the mark.
       for (const [y, z] of [[0, -0.16], [0.1, 0], [0, 0.16]] as const) { const from = placeOn(g, size(hg), [o[0], o[1] + y, o[2] + z], t); this.beams.push({ at, back: [from[0] - at[0], from[1] - at[1], from[2] - at[2]], k }); }
     }
+    const b = s.boards?.find((b) => t >= b.from && t < b.to), a = b && s.actors.find((a) => a.id === b.on);
+    this.showing = a && b ? { a, k: Math.min(1, (t - b.from) / 0.4, (b.to - t) / 0.4) } : null;
     this.draw(t, shot, { sky: s.sky, world: s.world, grade: s.grade, hand: s.hand ?? 0.4 }, ships, crafts, w, h);
   }
 
@@ -253,25 +274,43 @@ export class WarStage {
       w.at(h.root, this.struck.get(a.id) ?? [], t, Math.min(1, Math.max(0, 1 - (a.shield.until - t) / (a.shield.failing ?? 5))), t - a.shield.until, a.shield.tuned?.findLast((k) => k.at <= t));
     }
     this.fly(crafts, t);
+    if (this.missiles.length && !this.rounds) { this.rounds = new Missiles(); this.scene.add(this.rounds.mesh); }
+    this.rounds?.at(this.staged ? this.missiles : [], t, this.fire);
     this.aim(shot, air.hand, t, w / Math.max(1, h));
     const on = this.staged?.s.bridge?.find((b) => t >= b.from && t < b.to);
     if (on && !this.watcher) { this.watcher = new Watcher(); this.scene.add(this.watcher.root); }
     this.watcher?.at(this.camera, on, t);
     this.field?.look(this.camera);
+    this.dangers?.at(t, this.camera.position, this.camera.quaternion);
+    const flare = this.dangers?.flare(t) ?? 0, at = this.canopy.copy(this.fire.shared.uSun.value).multiplyScalar(1000).add(this.camera.position).project(this.camera);
+    this.grade.uniforms["uFlare"]!.value = flare; this.grade.uniforms["uSunAt"]!.value.set(at.x / 2 + 0.5, at.y / 2 + 0.5, at.z < 1 ? 1 : 0);
+    this.sun.intensity = 5 * (1 + flare * 2.4);
+    if (!this.staged) this.showing = null;
     this.shadeRound(shot, ships);
     this.render(t);
   }
 
-  /** The burning gas behind each drive: a long faint tail and a short hard one. */
+  /** The gas behind each drive: a hard bright root in the nozzle and a bell that thins to nothing, as long as it is pushing.
+   *  Coasting, only the nozzle glows. And the thrusters that swing the nose: the bow's on one side, the stern's on the other. */
   private plumes(m: HullModel, s: ShipNow, t: number) {
     const c = TINT[m.side].plume, nose = new THREE.Vector3(1, 0, 0).applyQuaternion(m.root.quaternion), p = new THREE.Vector3();
     m.nozzles.forEach((n, i) => {
       p.set(n.x, n.y, n.z).applyMatrix4(m.root.matrixWorld);
       const r = n.r * m.unit, k = s.drive * (0.9 + 0.1 * Math.sin(t * 31 + i * 2.1)), at: Vec = [p.x + nose.x * r * 0.6, p.y + nose.y * r * 0.6, p.z + nose.z * r * 0.6];
-      const back = (l: number): Vec => [-nose.x * l, -nose.y * l, -nose.z * l];
-      this.fire.trail(at, back(r * 9 * k + 1), r * 1.05, c, 1.5 * k);
-      this.fire.trail(at, back(r * 3.4 * k + 0.5), r * 0.75, 0xffffff, 1.8 * k);
+      this.fire.jet(at, [-nose.x, -nose.y, -nose.z], r * (3 + 26 * k), r, c, 3.4 * k, 3 + 2.4 * k);
+      this.fire.trail(at, [-nose.x * r * 0.4, -nose.y * r * 0.4, -nose.z * r * 0.4], r * 0.95, c, 0.5 + 2.2 * k);
     });
+    const [yaw, pitch] = s.swing ?? [0, 0], e = m.root.matrixWorld, way = new THREE.Vector3(), h = this.half(s.kind);
+    for (const [hard, across] of [[yaw, 2], [pitch, 1]] as const) {
+      const k = Math.min(1, Math.abs(hard) / 0.012);
+      if (k < 0.12) continue;
+      for (const end of [1, -1]) {
+        // Bow to port means the bow's starboard side fires; its stern's port side answers.
+        const side = Math.sign(hard) * end * (across === 2 ? 1 : -1), pulse = 0.55 + 0.45 * Math.sin(t * 17 + end);
+        way.set(0, across === 1 ? side : 0, across === 2 ? side : 0).applyQuaternion(m.root.quaternion);
+        for (const slip of [0, 0.07]) { p.set(((end * (end > 0 ? 0.62 : 0.8) - slip) * h[0]) / m.unit, across === 1 ? (side * h[1] * 0.5) / m.unit : 0, across === 2 ? (side * h[2] * (end > 0 ? 0.34 : 0.8)) / m.unit : 0).applyMatrix4(e); this.fire.jet([p.x, p.y, p.z], [way.x, way.y, way.z], h[0] * 0.3 * k * pulse, h[0] * 0.009, 0xdfeaff, 2.6 * k * pulse, 7); }
+      }
+    }
   }
 
   /** The asteroids, a few shapes many times over. */
@@ -297,6 +336,7 @@ export class WarStage {
     for (const c of crafts) {
       const key = `${c.side}-${c.role}`;
       let m = this.crafts.get(key);
+      if (!m && c.side === "navy") { m = new Bats(c.role, CRAFT_MOST); this.crafts.set(key, m); this.scene.add(m.mesh); }
       if (!m) {
         m = new THREE.InstancedMesh(craftGeometry(c.role, c.side), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.45, flatShading: true }), CRAFT_MOST);
         m.frustumCulled = false; m.castShadow = true; this.crafts.set(key, m); this.scene.add(m);
@@ -304,15 +344,19 @@ export class WarStage {
       const n = count.get(key) ?? 0, v = c.set?.speed ?? (Math.hypot(c.dx, c.dy, c.dz) || 1), burn = c.set?.burn ?? 1;
       if (n >= CRAFT_MOST) continue;
       const [nx, ny, nz] = c.set?.nose ?? [c.dx / v, c.dy / v, c.dz / v];
-      d.position.set(c.x, c.y, c.z); d.scale.setScalar(CRAFT_SIZE);
+      d.position.set(c.x, c.y, c.z); d.scale.setScalar(m instanceof Bats ? 1 : CRAFT_SIZE);
       if (c.set) d.quaternion.setFromRotationMatrix(this.frame.makeBasis(this.fore.set(nx, ny, nz), this.canopy.set(...c.set.up), this.right.crossVectors(this.fore, this.canopy)));
       else d.rotation.set(c.bank, -Math.atan2(c.dz, c.dx), Math.asin(ny), "YZX");
-      d.updateMatrix(); m.setMatrixAt(n, d.matrix); count.set(key, n + 1);
+      d.updateMatrix(); if (m instanceof Bats) m.put(n, d.matrix, c.set?.open ?? 1); else m.setMatrixAt(n, d.matrix); count.set(key, n + 1);
+      // Thrusters, away from the push: at the nose and the tail together it slides, and the puffs say so.
+      const push = c.set?.push, hard = push ? Math.hypot(...push) : 0;
+      if (push && hard > 0.22 && Math.sin(t * 27 + n * 2.1) > -0.3) for (const at of [2.4, -2.6]) this.fire.jet([c.x + nx * at, c.y + ny * at, c.z + nz * at], [-push[0] / hard, -push[1] / hard, -push[2] / hard], 3.2 * hard + 1, 0.12, 0xdfeaff, 1.6 * hard, 5);
       if (burn < 0.02) continue;
-      const l = ((c.set ? 2 : 5) + v * 0.07 * (0.9 + 0.2 * Math.sin(t * 40 + n))) * burn;
-      this.fire.trail([c.x - nx * 1.8, c.y - ny * 1.8, c.z - nz * 1.8], [-nx * l, -ny * l, -nz * l], 0.42, TINT[c.side].plume, 6 * burn);
+      const back = m instanceof Bats ? 3.9 : 2.6, tail: Vec = [c.x - nx * back, c.y - ny * back, c.z - nz * back];
+      this.fire.jet(tail, [-nx, -ny, -nz], (7 + v * 0.05) * burn, 0.5, TINT[c.side].plume, 4.5 * burn, 4);
+      this.fire.trail(tail, [-nx * 0.5, -ny * 0.5, -nz * 0.5], 0.5, TINT[c.side].plume, 7 * Math.min(1, burn));
     }
-    for (const [key, m] of this.crafts) { m.count = count.get(key) ?? 0; m.instanceMatrix.needsUpdate = true; }
+    for (const [key, m] of this.crafts) { const n = count.get(key) ?? 0; if (m instanceof Bats) m.send(n); else { m.count = n; m.instanceMatrix.needsUpdate = true; } }
   }
 
   private aim(shot: SceneShot | null, hand: number, t: number, aspect: number) {
@@ -400,8 +444,8 @@ export class WarStage {
     this.quad.material = this.mixer; r.setRenderTarget(this.mixed); r.render(this.quad, this.flat);
     this.bloom.render(r, this.over, this.mixed, 0, false);
     this.quad.material = this.grade; r.setRenderTarget(null); r.render(this.quad, this.flat);
+    if (this.showing) { const b = (this.board ??= new Board()); b.draw(this.showing.a, t, this.showing.k, this.size.x / Math.max(1, this.size.y)); r.autoClear = false; r.render(b.scene, this.flat); }
     r.toneMapping = was.tone; r.autoClear = was.clear; r.shadowMap.enabled = was.shadow; r.setClearColor(was.colour, was.alpha);
-    void t;
   }
 
   /** What is on stage, for the harness. */

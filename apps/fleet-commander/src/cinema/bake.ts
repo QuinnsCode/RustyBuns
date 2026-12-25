@@ -4,6 +4,8 @@ import * as THREE from "three";
 import type { Side } from "../names.ts";
 import type { Fire, Vec } from "./fx.ts";
 import type { HullModel } from "./hull.ts";
+import { flockOf } from "./flock.ts";
+import { fly, lands, trail, type Missile } from "./missiles.ts";
 import { jumpsAt, rankAt } from "./ranks.ts";
 import { standsOff } from "./shield.ts";
 import { chance, craftOf, diesAt, poseOf, velOf as goes, type Actor, type Blast, type Mark, type Staging, type Strike, type Volley } from "./staging.ts";
@@ -116,7 +118,7 @@ export function jump(f: Fire, d: Dice, at: Vec, nose: Vec, t: number, long: numb
   f.lamp({ at, born: t, life: 0.8, peak: 4, reach: long, tint: 0xbcd8ff });
 }
 
-const RATE = { bolt: 620, pdc: 520, flak: 620, torp: 150, lance: 2400, heat: 620, phase: 1e6 } as const;
+const RATE = { bolt: 620, pdc: 520, flak: 620, torp: 150, lance: 2400, heat: 620, phase: 1e6, ballista: 1250, missile: 235 } as const;
 /** One round on its way: where from, at what, when. Answers the second it gets there. */
 export function round(f: Fire, d: Dice, gun: Volley["gun"], side: Side, from: Vec, to: Vec, t: number, vel: Vec = [0, 0, 0], big = 1): number {
   const dir: Vec = [to[0] - from[0], to[1] - from[1], to[2] - from[2]], far = len(dir) || 1, n: Vec = [dir[0] / far, dir[1] / far, dir[2] / far], v = RATE[gun], life = far / v, c = TINT[side];
@@ -135,6 +137,15 @@ export function round(f: Fire, d: Dice, gun: Volley["gun"], side: Side, from: Ve
     f.puff({ at: add(from, n, 8), vel, born: t, life: 0.3, from: 10 * big, to: 26 * big, kind: "flash", heat: 0.9, tint: 0xffb070, seed: d.next() });
     for (let i = 0; i < 7; i++) f.puff({ at: add(from, n, 6 + i * 7), vel: add(vel, n, 34 - i * 4), born: t + 0.03, life: d.span(1.6, 3.4), from: 5, to: d.span(16, 30), kind: "vent", heat: 0.6, tint: 0xd8c8b8, seed: d.next() });
     f.lamp({ at: add(from, n, 16), vel, born: t, life: 0.7, peak: 2.6, reach: 70, tint: 0xffa050 });
+  } else if (gun === "ballista") {
+    // An iron rod down a pair of rails: a white crack along the barrel, the gun's gas thrown out to both sides, and the rod itself glowing from the rubbing.
+    f.streak({ at: from, vel: add([0, 0, 0], n, v), born: t, life, len: 30 * big, width: 0.55 * big, tint: side === "navy" ? 0xdfeaff : 0xffd8b0, glow: 15 });
+    f.streak({ at: from, vel: add([0, 0, 0], n, v), born: t, life, len: 120 * big, width: 0.18 * big, tint: c.bolt, glow: 5 });
+    f.streak({ at: add(from, n, 30 * big), vel: add([0, 0, 0], n, 500), born: t - 0.03, life: 0.12, len: 60 * big, width: 1.1 * big, tint: 0xffffff, glow: 14 });
+    f.puff({ at: add(from, n, 5), vel, born: t, life: 0.2, from: 5 * big, to: 16 * big, kind: "flash", heat: 0.9, tint: c.bolt, seed: d.next() });
+    const across: Vec = Math.abs(n[1]) < 0.9 ? [n[2], 0, -n[0]] : [1, 0, 0];
+    for (let i = 0; i < 12; i++) f.puff({ at: add(from, n, d.span(-4, 8)), vel: add(add(vel, across, (i % 2 ? 1 : -1) * d.span(9, 26)), d.way(), 3), born: t + 0.01, life: d.span(0.8, 2.2), from: 1.5, to: d.span(6, 13) * big, kind: "vent", heat: 0.6, tint: 0xcfd8e4, seed: d.next() });
+    f.lamp({ at: add(from, n, 10), vel, born: t, life: 0.35, peak: 3, reach: 46, tint: c.bolt });
   } else if (gun === "torp") {
     f.streak({ at: from, vel: add([0, 0, 0], n, v), born: t, life, len: 34, width: 0.75, tint: c.plume, glow: 9 });
     f.puff({ at: from, vel: add([0, 0, 0], n, v), born: t, life, from: 5, to: 5, kind: "flash", heat: 0.9, tint: c.plume, seed: d.next() });
@@ -160,8 +171,9 @@ export function meets(a: Actor, half: Vec, from: Vec, where: Vec, t: number): { 
   return { at: [p.x + w.x, p.y + w.y, p.z + w.z], way };
 }
 
-/** Every round, hit and death of a staging, laid down once. */
-export function bake(f: Fire, s: Staging, hulls: ReadonlyMap<string, HullModel>, half: (id: string) => Vec): ReadonlyMap<string, readonly Strike[]> {
+/** Every round, hit and death of a staging, laid down once: what struck each shield, and the missiles that will be flying. */
+export function bake(f: Fire, s: Staging, hulls: ReadonlyMap<string, HullModel>, half: (id: string) => Vec): { struck: ReadonlyMap<string, readonly Strike[]>; missiles: readonly Missile[] } {
+  const missiles: Missile[] = [];
   f.clear();
   const struck = new Map(s.actors.filter((a) => a.shield).map((a): [string, Strike[]] => [a.id, []]));
   const shielded = (m: Mark, t: number) => "on" in m && t < (by.get(m.on)?.shield?.until ?? -Infinity);
@@ -211,7 +223,15 @@ export function bake(f: Fire, s: Staging, hulls: ReadonlyMap<string, HullModel>,
       // Aim where it will be; point defence walks its stream.
       const lead = t + len(add(at(v.to, t), from, -1)) / RATE[v.gun], sway = v.gun === "pdc" ? Math.sin(t * 1.7 + i) : 0;
       const aim = at(v.to, lead), to: Vec = [aim[0] + (d.span(-1, 1) * 0.35 + sway) * sp[0], aim[1] + d.span(-1, 1) * sp[1], aim[2] + (d.span(-1, 1) * 0.35 - sway) * sp[2]];
-      const end = v.miss || v.gun === "pdc" ? add(from, add(to, from, -1), 2.4) : to, big = v.size ?? 1, then = round(f, d, v.gun, v.side, from, end, t, velOf(v.from, t), big);
+      let m: Missile | null = null;
+      if (v.gun === "missile") {
+        // Out of the side it is mounted on, and after its mark wherever that goes.
+        const seat = "on" in v.from ? v.from.where ?? [0, 0, 0] : [0, 0, 0], inside = "on" in v.from ? at({ on: v.from.on, where: [seat[0], seat[1] * 0.5, seat[2] * 0.5] }, t) : add(from, [0, -1, 0]), off = add(from, inside, -1), n = len(off) || 1, miss = add(to, aim, -1), up = by.get("on" in v.to ? v.to.on : ""), shieldAt = (w: number) => up && w < (up.shield?.until ?? -Infinity) ? meets(up, half(up.id), from, "on" in v.to ? v.to.where ?? [0, 0, 0] : [0, 0, 0], w)?.at : undefined;
+        m = fly(from, velOf(v.from, t), add([0, 0, 0], off, 1 / n), (w) => shieldAt(w) ?? add(at(v.to, w), miss), t, v.side, v.tip ?? "breach", d, d.next() < (v.downed ?? 0));
+        missiles.push(m); trail(f, d, m);
+        if (m.lost || v.miss) continue;
+      }
+      const end = v.miss || v.gun === "pdc" ? add(from, add(to, from, -1), 2.4) : to, big = v.size ?? (m ? 2 : 1), then = m ? m.ends : round(f, d, v.gun, v.side, from, end, t, velOf(v.from, t), big);
       if (v.miss || v.gun === "pdc") continue;
       if (shielded(v.to, then) && "on" in v.to) {
         // The shield has it: it sinks in, and nothing gets through.
@@ -237,8 +257,21 @@ export function bake(f: Fire, s: Staging, hulls: ReadonlyMap<string, HullModel>,
         if (m && d.next() < 0.6) m.wound([w[0] + d.span(-0.22, 0.22), w[1] + d.span(-0.2, 0.2), w[2]], (big2 * 0.8) / m.unit, then);
         continue;
       }
-      if (v.gun === "bolt") hit(f, d, to, velOf(v.to, then), then, d.span(3, 5.5) * big, plate, add([0, 0, 0], back, 1 / n));
-      else burst(f, d, to, velOf(v.to, then), then, v.gun === "lance" ? 20 : 10, plate, v.gun === "lance");
+      if (m) { const spot = m.way.at(-1)!, w = "on" in v.to ? v.to.where ?? [0, 0, 0] : [0, 0, 0] as const; lands(f, d, m, spot, (s) => ("on" in v.to ? at({ on: v.to.on, where: w }, s) : spot), velOf(v.to, then), plate, add([0, 0, 0], back, 1 / n)); }
+      else if (v.gun === "bolt") hit(f, d, to, velOf(v.to, then), then, d.span(3, 5.5) * big, plate, add([0, 0, 0], back, 1 / n));
+      else if (v.gun === "ballista") {
+        // In one side, through whatever was there, and out of the other a moment later with a piece of the ship behind it.
+        const on = add([0, 0, 0], back, -1 / n), vel = velOf(v.to, then), beam = "on" in v.to ? half(v.to.on)[2] * 1.5 : 10, far = add(to, on, beam), w = "on" in v.to ? v.to.where ?? [0, 0, 0] : [0, 0, 0] as const;
+        hit(f, d, to, vel, then, d.span(3.4, 5) * big, plate, add([0, 0, 0], on, -1));
+        for (let i = 0; i < 46; i++) f.streak({ at: far, vel: add(vel, add(on, d.way(), 0.34), d.span(40, 330)), born: then + 0.05 + d.span(0, 0.12), life: d.span(0.5, 2), len: d.span(3, 14), width: d.span(0.1, 0.3) * big, tint: 0xffc890, glow: d.span(4, 13), drag: 0.9 });
+        plates(f, d, far, add(vel, on, 34), then + 0.06, 16, 26, 3.2 * big, plate, on);
+        f.puff({ at: far, vel, born: then + 0.05, life: 0.25, from: 4 * big, to: 13 * big, kind: "flash", heat: 1, tint: 0xffe2b8, seed: d.next() });
+        f.lamp({ at: add(far, on, 6), vel, born: then + 0.05, life: 0.7, peak: 2.6, reach: 26, tint: 0xffb878 });
+        // Its air goes out of both holes until there is none.
+        for (let i = 0; i < 26; i++) { const s = then + 0.1 + i * 0.16, out = i % 2 ? on : add([0, 0, 0], on, -1), p = "on" in v.to ? add(at({ on: v.to.on, where: w }, s), out, i % 2 ? beam : 2) : to; f.puff({ at: p, vel: add(add(vel, out, d.span(14, 34) * (1 - i / 34)), d.way(), 2), born: s, life: d.span(1, 2.4), from: 0.8, to: d.span(4, 10), kind: i % 7 ? "vent" : "fire", heat: 0.85, seed: d.next() }); }
+        if ("on" in v.to) { const h = hulls.get(v.to.on); h?.wound([...w], (3.6 * big) / h.unit, then); h?.wound([w[0], w[1], -Math.sign(w[2] || 1) * 0.8], (6 * big) / h.unit, then + 0.05); }
+        continue;
+      } else burst(f, d, to, velOf(v.to, then), then, v.gun === "lance" ? 20 : 10, plate, v.gun === "lance");
       if ("on" in v.to && d.next() < (v.gun === "bolt" ? 0.35 : 1)) hulls.get(v.to.on)?.wound(big > 1.5 && v.to.where ? [v.to.where[0] + d.span(-0.12, 0.12), v.to.where[1], v.to.where[2]] : [d.span(-0.7, 0.7), 0.2, d.span(-0.5, 0.5)], (v.gun === "bolt" ? 5 * big : 11) / (hulls.get(v.to.on)?.unit ?? 1), then);
     }
   });
@@ -263,11 +296,11 @@ export function bake(f: Fire, s: Staging, hulls: ReadonlyMap<string, HullModel>,
     }
   });
   s.flights?.forEach((g, k) => {
-    for (let i = 0; i < g.count; i++) { const t = diesAt(g, i); if (t === Infinity) continue; const p = craftOf(g, i, t), q = craftOf(g, i, t - 0.1); pop(f, dice(5000 + k * 200 + i), p, [(p[0] - q[0]) * 6, (p[1] - q[1]) * 6, (p[2] - q[2]) * 6], t, 3 + chance(i, 8) * 1.5); }
+    for (let i = 0; i < g.count; i++) { const t = diesAt(g, i); if (t === Infinity) continue; const way = g.flock ? flockOf : craftOf, p = way(g, i, t), q = way(g, i, t - 0.1); pop(f, dice(5000 + k * 200 + i), p, [(p[0] - q[0]) * 6, (p[1] - q[1]) * 6, (p[2] - q[2]) * 6], t, 3 + chance(i, 8) * 1.5); }
   });
   for (const a of s.actors) for (const k of a.shield ? s.touches?.filter((k) => k.on === a.id) ?? [] : []) struck.get(a.id)?.push(k);
   for (const l of struck.values()) l.sort((a, b) => a.at - b.at);
-  return struck;
+  return { struck, missiles };
 }
 function strikeAt(f: Fire, d: Dice, b: Blast, at: Vec, vel: Vec) {
   if (b.kind === "pop") pop(f, d, at, vel, b.at, b.size);

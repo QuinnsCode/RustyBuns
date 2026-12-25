@@ -1,12 +1,13 @@
-// How each side's craft leave their ships in a film. The Duskwing's is a drill: every craft starts inside its tube,
-// goes down the middle of it, and the salvo opens as rings round the drum's axis, turns onto the ship's heading as one
-// and only then parts into wings. The Liberation's is a scramble: some are always out, loose round their ships, and the
+// How each side's craft leave their ships in a film. The Duskwing's fall like bats: every craft hangs in its tube
+// wrapped in its own wings, is let go nose down, falls clear in the dark, snaps its wings open when it is ready, lights
+// its drive and swoops up out of the dive into an arrowhead (flock.ts). The Liberation's is a scramble: some are always out, loose round their ships, and the
 // rest let go of open racks one by one and scatter. Plain data and sums, no three.js: a launch can be asked for at any
 // second, and test/launch.test.ts flies every craft against the real hulls.
 import type { Role, ShipKind } from "../names.ts";
 import { SHEETS } from "../view/sheets.ts";
 import { CRAFT_SHEETS } from "../view/craft-sheets.ts";
 import { CRAFT_SIZE, cradlesOf, tubesOf, type Racks, type Tubes } from "../view/launch-gear.ts";
+import { add, canopy, cross, ease, flown, place, unit, type Flown } from "./flock.ts";
 import type { Vec } from "./fx.ts";
 import { chance, poseOf, type Actor } from "./staging.ts";
 
@@ -20,19 +21,7 @@ export type Launch = TubeLaunch | RackLaunch;
 /** Craft already out, loose round a ship in twos and threes, from before the film starts. */
 export type Patrol = { id: string; from: string; role: Role; count: number; /** Rounds over and under the ship instead of about it, where a neighbour is close alongside. */ over?: boolean };
 
-/** A craft at a second: where it is and which way its nose and its canopy are. `burn`: its drive, 0 cold to 1. */
-export type Flown = { at: Vec; nose: Vec; up: Vec; speed: number; burn: number };
-
-const add = (a: Vec, b: Vec, k = 1): Vec => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
-const dot = (a: Vec, b: Vec) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-const unit = (a: Vec): Vec => { const n = Math.hypot(...a) || 1; return [a[0] / n, a[1] / n, a[2] / n]; };
-const cross = (a: Vec, b: Vec): Vec => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-const ease = (k: number) => { const c = Math.min(1, Math.max(0, k)); return c * c * (3 - 2 * c); };
-/** `up` made square to `nose`, then leaned over by `bank`. */
-const canopy = (nose: Vec, up: Vec, bank = 0): Vec => {
-  const u = unit(add(up, nose, -dot(up, nose))), right = cross(nose, u);
-  return [u[0] * Math.cos(bank) + right[0] * Math.sin(bank), u[1] * Math.cos(bank) + right[1] * Math.sin(bank), u[2] * Math.cos(bank) + right[2] * Math.sin(bank)];
-};
+export type { Flown };
 
 const unitOf = (kind: ShipKind) => SHEETS[kind].gameLength / SHEETS[kind].length;
 export const tubesOn = (kind: ShipKind): Tubes | undefined => { const s = SHEETS[kind]; return "tubes" in s ? s.tubes : undefined; };
@@ -45,60 +34,82 @@ export const craftIn = (l: Launch, kind: ShipKind) => {
   const tubes = tubesOn(kind);
   return l.kind === "tubes" ? (tubes ? tubesOf(tubes).length : 0) * l.salvos : Math.min(l.count, (racksOn(kind)?.count ?? 0) * (l.side ? 2 : 4));
 };
-/** When each craft goes, by the film's clock: a tube's salvo shares one second, a rack's craft go as they are ready. */
+/** When each craft goes, by the film's clock: a tube's salvo ripples out over a moment, a rack's craft go as they are ready. */
 export function departures(l: Launch, kind: ShipKind): { craft: number; salvo: number; at: number }[] {
   const n = craftIn(l, kind), each = l.kind === "tubes" ? n / l.salvos : 1;
   return Array.from({ length: n }, (_, craft) => {
     const salvo = Math.floor(craft / each);
-    return { craft, salvo, at: l.kind === "tubes" ? l.at + salvo * l.every : l.at + rackWait(l, craft) };
+    return { craft, salvo, at: l.kind === "tubes" ? l.at + salvo * l.every + lag(craft % each) : l.at + rackWait(l, craft) };
   });
 }
 
 // --- the tubes -------------------------------------------------------------------------------------------------------
-/** Speed out of the mouth and on the way, in battle units a second. */
-const OUT = 46, AWAY = 72;
-/** Seconds after the tail is clear of the mouth: when the rings start to open, turn onto the ship's heading, and part. */
-const OPEN = 0.05, TURN = [1.2, 2.5], PART = [3, 4.4];
-/** How much wider than in the drum a ring gets before it holds. */
-const WIDE = 2.6;
+/** How fast one is falling as it leaves the mouth, and how fast it goes once its drive has it, in battle units a second. */
+const FALL = 30, AWAY = 96;
+/** How long a craft is from its middle to its nose, wings and all. */
+export const BAT = 4.7;
+/** Seconds after the mouth: when the arrowhead comes up out of its dive, and when the wings of a big salvo part. */
+const SWOOP = [0.9, 2.5], PART = [3, 4.6];
+/** How much wider than in the drum they are by the time their wings are out. */
+const WIDE = 1.5;
 const STEP = 1 / 120;
-type Spine = { at: Vec[]; nose: Vec[]; bank: number[] };
-/** The line a wing flies from the mouth: 0 straight on, 1 to starboard, -1 to port. Laid down once, as far as asked. */
+/** They are not let go together: a ripple round the drum. */
+const lag = (tube: number) => chance(tube, 81) * 0.42;
+/** Seconds after the mouth that a craft lets its wings out. */
+export const opensAt = (l: TubeLaunch, i: number) => 0.4 + chance(i + l.at * 7, 82) * 0.5;
+type Spine = { at: Vec[]; nose: Vec[] };
+/** The line an arrowhead flies from the mouth: 0 straight on, 1 to starboard, -1 to port. Laid down once, as far as asked. */
 const spines = new Map<number, Spine>();
 function spineAt(wing: number, t: number) {
   let s = spines.get(wing);
-  if (!s) spines.set(wing, (s = { at: [[0, 0, 0]], nose: [[0, -1, 0]], bank: [0] }));
+  if (!s) spines.set(wing, (s = { at: [[0, 0, 0]], nose: [[0, -1, 0]] }));
   const want = Math.max(0, t / STEP), i = Math.floor(want), k = want - i;
   while (s.at.length <= i + 1) {
-    const now = s.at.length * STEP, pitch = -(Math.PI / 2) * (1 - ease((now - TURN[0]!) / (TURN[1]! - TURN[0]!))), part = (now - PART[0]!) / (PART[1]! - PART[0]!);
-    const yaw = wing * 0.75 * ease(part), climb = pitch + (wing ? 0.12 : 0.2) * ease(part), nose: Vec = [Math.cos(climb) * Math.cos(yaw), Math.sin(climb), Math.cos(climb) * Math.sin(yaw)];
-    s.at.push(add(s.at.at(-1)!, nose, (OUT + (AWAY - OUT) * ease((now - TURN[0]!) / 2)) * STEP));
-    s.nose.push(nose); s.bank.push(wing * 1.05 * (part > 0 && part < 1 ? Math.sin(part * Math.PI) ** 2 : 0));
+    const now = s.at.length * STEP, pitch = -(Math.PI / 2) * (1 - ease((now - SWOOP[0]!) / (SWOOP[1]! - SWOOP[0]!))), part = ease((now - PART[0]!) / (PART[1]! - PART[0]!));
+    const yaw = wing * 0.75 * part, climb = pitch + (wing ? 0.14 : 0.24) * part, nose: Vec = [Math.cos(climb) * Math.cos(yaw), Math.sin(climb), Math.cos(climb) * Math.sin(yaw)];
+    s.at.push(add(s.at.at(-1)!, nose, (FALL + (AWAY - FALL) * ease((now - SWOOP[0]!) / 1.8)) * STEP)); s.nose.push(nose);
   }
   const a = s.at[i]!, b = s.at[i + 1]!;
-  return { at: add(a, add(b, a, -1), k), nose: s.nose[i]!, bank: s.bank[i]! };
+  return { at: add(a, add(b, a, -1), k), nose: s.nose[i]! };
+}
+/** Which arrowhead each tube's craft joins and its place there: the foremost leads, the rest pair off to their own sides. */
+const teams = new Map<Tubes, { wing: number; n: number }[]>();
+function teamOf(gear: Tubes, tube: number) {
+  let all = teams.get(gear);
+  if (!all) {
+    const tubes = tubesOf(gear), mine: { wing: number; n: number }[] = tubes.map((t) => ({ wing: gear.rings.length > 2 && t.ring === gear.rings.length - 1 ? Math.sign(Math.round(t.z * 1e6)) : 0, n: 0 }));
+    for (const wing of [-1, 0, 1]) {
+      const own = tubes.map((_, i) => i).filter((i) => mine[i]!.wing === wing).sort((a, b) => tubes[b]!.x - tubes[a]!.x || a - b);
+      own.slice(1).forEach((_, k) => { if (k % 2 === 0) { const pair = own.slice(1 + k, 3 + k).sort((a, b) => tubes[b]!.z - tubes[a]!.z); pair.forEach((i, j) => { mine[i]!.n = k + 1 + j; }); } });
+    }
+    teams.set(gear, (all = mine));
+  }
+  return all[tube]!;
 }
 
 /** Craft `i` of a tube launch in its ship's frame, battle units; null before it is in the tube (its salvo is next up). */
 function fromTube(l: TubeLaunch, kind: ShipKind, i: number, t: number): Flown | null {
   const gear = tubesOn(kind);
   if (!gear) return null;
-  const all = tubesOf(gear), tube = all[i % all.length]!, salvo = Math.floor(i / all.length), k = unitOf(kind), long = craftLength("navy", l.role);
-  const rest = gear.breech * k - long / 2 - 0.6, run = rest - gear.mouth * k + long / 2, out = (2 * run) / OUT, since = t - l.at - salvo * l.every;
+  const all = tubesOf(gear), which = i % all.length, tube = all[which]!, salvo = Math.floor(i / all.length), k = unitOf(kind);
+  const rest = gear.breech * k - BAT - 0.4, run = rest - gear.mouth * k + BAT, out = (2 * run) / FALL, since = t - l.at - salvo * l.every - lag(which);
   // The one before it has to be gone before it is run in.
   if (since < (salvo ? out - l.every : -(l.runIn ?? Infinity))) return null;
   const x = tube.x * k, z = tube.z * k, down: Vec = [0, -1, 0], fore: Vec = [1, 0, 0];
-  if (since < out) {
-    const s = Math.max(0, since), gone = (OUT / (2 * out)) * s * s;
-    return { at: [x, rest - gone, z], nose: down, up: fore, speed: (OUT / out) * s, burn: since < -0.35 ? 0 : 0.25 + 0.75 * ease(s / out) };
-  }
-  // Clear of the mouth: its ring rides the spine square to it, opening, then holding as a formation.
-  const past = since - out, outer = tube.ring === gear.rings.length - 1 && gear.rings.length > 1, sideways = Math.sin(tube.angle);
-  const wing = outer ? Math.sign(Math.round(sideways * 1e6)) : 0, s = spineAt(wing, past), opened = Math.max(0, past - OPEN), wide = 1 + WIDE * (1 - Math.exp((-0.5 * opened * opened) / (opened + 0.4)));
-  const up = canopy(s.nose, s.nose[1] < -0.7 ? fore : [0, 1, 0]), right = cross(s.nose, up);
-  const ahead = Math.cos(tube.angle) * tube.radius * k * wide, across = sideways * tube.radius * k * wide;
-  const start: Vec = [gear.x * k, rest - run, 0];
-  return { at: add(add(add(start, s.at), up, ahead), right, across), nose: s.nose, up: canopy(s.nose, up, s.bank), speed: OUT + (AWAY - OUT) * ease((past - TURN[0]!) / 2), burn: 1 };
+  if (since < out) { const s = Math.max(0, since), gone = (FALL / (2 * out)) * s * s; return { at: [x, rest - gone, z], nose: down, up: fore, speed: (FALL / out) * s, burn: 0, open: 0 }; }
+  const past = since - out, opens = opensAt(l, i), { wing, n } = teamOf(gear, which), seed = salvo * 3 + wing + 1 + Math.round(l.at * 10), start: Vec = [gear.x * k, rest - run, 0];
+  // The fall is its own; its place in the arrowhead is by its salvo's clock, so they come together however they were let go.
+  const where = (s: number): Vec => {
+    const p = s - since + past, wide = 1 + WIDE * (1 - Math.exp((-0.5 * Math.max(0, p) ** 2) / (Math.max(0, p) + 0.3))), fall: Vec = [start[0] + (x - start[0]) * wide, start[1] - FALL * p, z * wide];
+    const joins = ease((p - opens) / (1.5 + chance(i, 83) * 0.5));
+    if (!joins) return fall;
+    const line = spineAt(wing, p + lag(which)), up = canopy(line.nose, line.nose[1] < -0.7 ? fore : [0, 1, 0]), right = cross(line.nose, up), { off } = place(n, s, seed), spot = add(add(add(add(start, line.at), line.nose, off[0]), up, off[1]), right, off[2]);
+    return add(fall, add(spot, fall, -1), joins);
+  };
+  const line = spineAt(wing, past), up = canopy(line.nose, line.nose[1] < -0.7 ? fore : [0, 1, 0]), wake = past - opens, tumble = (chance(i, 84) - 0.5) * 2.6 * ease(past / 0.5) * past * Math.exp(-Math.max(0, wake) * 2.4);
+  const f = flown(where, since, up, tumble + place(n, since, seed).roll * ease((past - 3) / 1), 0.03);
+  // They snap: past straight, and back.
+  return { ...f, nose: past < 0.06 ? down : f.nose, burn: f.burn * ease((wake - 0.12) / 0.2) * (1 + 0.8 * Math.exp(-Math.max(0, wake - 0.2) * 2)), open: wake < 0 ? 0 : 1 - Math.exp(-wake * 7.5) * Math.cos(wake * 10) };
 }
 
 // --- the racks -------------------------------------------------------------------------------------------------------
