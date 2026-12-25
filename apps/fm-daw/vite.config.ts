@@ -6,6 +6,7 @@
 import { defineConfig, type Plugin } from "vite";
 import { rustybuns } from "./.rustybuns/vite";
 import { pageInputs } from "./pages";
+import { versioned } from "./version";
 
 const isolation = { "Cross-Origin-Opener-Policy": "same-origin", "Cross-Origin-Embedder-Policy": "require-corp" };
 // Every page is isolated in dev but the jam room and the decks, as public/_headers has it live: a deck plays a YouTube
@@ -25,7 +26,7 @@ const door = (s: { middlewares: { use(f: (req: { url?: string }, res: Res, next:
   });
 const frontDoor: Plugin = { name: "land-on-the-door", configureServer: door, configurePreviewServer: door };
 export default defineConfig({
-  plugins: [rustybuns(), isolate, frontDoor],
+  plugins: [rustybuns(), isolate, frontDoor, versioned("web")],
   esbuild: { jsx: "automatic" },
   // The WAM SDK sends its audio-thread classes over as text (src/ui/wam.ts). Pre-bundled, their static fields become
   // helper calls that text doesn't carry, and a web plugin never starts: it's served as it is.

@@ -1324,6 +1324,9 @@ The desktop app has all of Qollab Studio's pages, not only QDAW: the front door,
 
 - The page list is `apps/fm-daw/pages.ts`, read by both `vite.config.ts` (the web) and `vite.desktop.config.ts`, so a new page reaches both. The desktop build writes a `_redirects` file (`DESKTOP_REDIRECTS`): `/desk` and `/sesh/<name>` are the DAW and `/paths` goes to the front door, as the Worker does online. The window opens on the DAW at `/`.
 - Build it with `bun run desktop:build` in `apps/fm-daw`. The test is `test/desktop-pages.test.ts`, which serves those pages through the desktop host's own asset server.
+- The web and the desktop app carry one version: `package.json`'s number and the commit (`apps/fm-daw/version.ts`). It is the last line of the logo menu, and `/version.json` on either. The desktop app asks the live site for its own when the menu first opens, and says **The web is newer** with a link to the downloads.
+- To release both from one commit: change the number in `package.json` (and `bun.lock`), deploy the web, then tag that commit `fm-daw-v<number>`. A tag that names another number fails its build.
+- The hourly run builds the desktop app on both Macs and both Linuxes, plays Test Tone through the CLAP and VST3 hosts there, and starts the finished file (`scripts/desktop-smoke.ts`).
 
 </details>
 
@@ -1349,6 +1352,17 @@ For someone who wants only the DAW. QDAW's Start card asks what you play: **Guit
 
 - The picks and the track choice are `apps/fm-daw/src/quick-start.ts`: the first synth track with no notes, no audio and no plugin (a guitar takes the last one, and is named Guitar), so a take never lands over the groove. With no free track, the selected one.
 - `/desk?play=guitar` (or `synth`, `midi`) carries the pick through the Worker's new-sesh redirect and puts that button first. `fmdaw.quick("synth")` presses one; `fmdaw.state().quick` reads which. The test is `test/quick-start.test.ts`.
+
+</details>
+
+### QDAW: add a track, pick an instrument
+
+**Add a track**, under the track list, asks what you are adding. **MIDI** gives you a piano you can play at once, on the keys on screen, your letter keys or a MIDI keyboard, with every instrument listed under it. **Audio** opens a mic or a guitar, and **Audio file** brings in a sound you have. The **Instrument** button by a track's name opens the same list, and changing the instrument keeps the notes. The list is by family, with a search: **All** (the sound bank, the recorded grand piano and your plugins), **Mine** (ones you kept with **Keep this one**, in this browser) and **In this sesh** (what is on the other tracks).
+
+<details><summary>More</summary>
+
+- A sesh has a fixed set of tracks, so a new one is the next synth track with no notes, no audio and no plugin. With none left it says so.
+- The rules are `apps/fm-daw/src/instrument-pick.ts`, the panel `src/ui/AddTrack.tsx`, and Mine `src/ui/my-instruments.ts`. Families come from each sound's `group` in `src/sounds.ts`: a new family shows up by itself. The test is `test/add-track-journey.test.ts`.
 
 </details>
 

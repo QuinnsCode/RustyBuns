@@ -23,6 +23,8 @@ import { PluginPump, bounceInserts, bouncePlugins, effectChoices, pluginChoices,
 const playing = (s: PluginShown | undefined) => !!s && !s.starting && s.error === null;
 import { PluginPanel, TrackSound } from "./PluginPanel.tsx";
 import { AddMenu, MidiLand, Icon, ICONS } from "./AddMenu.tsx";
+import { AddTrack, AddTrackButton, type Adding } from "./AddTrack.tsx";
+import { nextTrack, PIANO, withPick, type Pick } from "../instrument-pick.ts";
 import { deskTools, type Desk, type DeskView } from "./desk-tools.ts";
 import { addCommands } from "@rustybuns/util/commands";
 import { mountPalette } from "@rustybuns/util/palette";
@@ -584,6 +586,48 @@ export function App({ scheme }: { scheme?: SchemeKeeper } = {}) {
       if (await openInput(track)) { setMonitor(true); a.send({ t: "monitor", on: true }); }
     } else if (input.current || armed !== null) closeInput();
     setQuick(kind);
+  }
+  // ---- a new track: a piano to play at once or a mic, and any instrument after ----
+  const [adding, setAdding] = useState<Adding | null>(null);
+  const added = useRef(new Set<number>());
+  const freeTrack = () => nextTrack(proj.current, added.current);
+  /** An instrument on a track, heard once. The notes on it stay. */
+  function putInstrument(track: number, pick: Pick) {
+    commit({ t: "replace", project: withPick(proj.current, track, pick) });
+    if (audioRef.current) audition(track);
+  }
+  /** The next free track, picked and named, with the sound on. Null when there is none, or no sound. */
+  async function takeTrack(): Promise<number | null> {
+    if (!audioRef.current) await startAudio();
+    const track = freeTrack();
+    if (track === null || !audioRef.current) return null;
+    added.current.add(track);
+    setSelected(track);
+    return track;
+  }
+  async function addMidi() {
+    const track = await takeTrack();
+    if (track === null) return;
+    if (input.current || armed !== null) closeInput();
+    keysDo.current?.put("notes");
+    putInstrument(track, PIANO);
+    setAdding({ ask: "instrument", track, fresh: true });
+  }
+  async function addAudio() {
+    const track = await takeTrack();
+    if (track === null) return;
+    commit({ t: "track", track, name: "Audio" });
+    setEditAs("audio");
+    if (await openInput(track)) setInputNote("Listening on the new track. Press R, or Record audio, to record one pass of the loop.");
+    setAdding(null);
+  }
+  function addFile(f: File) {
+    const track = freeTrack();
+    if (track === null) return;
+    added.current.add(track);
+    setSelected(track);
+    void imports.importFile("audio", f, track, 0);
+    setAdding(null);
   }
   const quickNow = useRef(quickStart);
   quickNow.current = quickStart;
@@ -1441,6 +1485,7 @@ export function App({ scheme }: { scheme?: SchemeKeeper } = {}) {
               <MuteSolo mute={tr.mute} solo={tr.solo} onChange={(to) => commit({ t: "track", track: i, ...to })} />
             </div>
           ))}
+          {allowed.edit && <AddTrackButton open={adding?.ask === "kind"} onAdd={() => { markTried(); setAdding((a) => (a?.ask === "kind" ? null : { ask: "kind" })); }} />}
           {roomName() && !solo && (
             <SeshStrip on={onNow} chat={chat.view} you={you} trackNames={project.tracks.map((x) => x.name)} online={netStatus.state === "online" && !!chat.view.you} quiet={!allowed.speak} locked={!!netStatus.locked}
               onSay={(text) => net.current?.chat({ t: "say", text })} onOpenChat={() => { if (!chat.me.chat.open) chat.update({ ...chat.me, chat: { ...chat.me.chat, open: true } }); }} />
@@ -1450,6 +1495,8 @@ export function App({ scheme }: { scheme?: SchemeKeeper } = {}) {
         <main className="center">
           <div className="toolbar">
             <span className="track-now" style={{ "--track": color } as React.CSSProperties}>{t.name}</span>
+            {allowed.edit && t.kind === "synth" && <button className="ghost" aria-expanded={adding?.ask === "instrument"} title={`Change what plays ${t.name}. Its notes stay`}
+              onClick={() => setAdding((a) => (a?.ask === "instrument" ? null : { ask: "instrument", track: selected, fresh: false }))}>Instrument</button>}
             <div className="view-switch" role="tablist" aria-label="Editor view">
               {EDIT_VIEWS.map((v) => (
                 <button key={v.id} role="tab" aria-selected={editAs === v.id} aria-pressed={editAs === v.id} data-view={v.id} onClick={() => setEditAs(v.id)} title={v.tip}>
@@ -1484,6 +1531,10 @@ export function App({ scheme }: { scheme?: SchemeKeeper } = {}) {
             </div>
           </div>
 
+          {adding && allowed.edit && (adding.ask === "kind" || t.kind === "synth") && <AddTrack adding={adding.ask === "instrument" ? { ...adding, track: selected, fresh: adding.fresh && adding.track === selected } : adding} project={project} full={adding.ask === "kind" && freeTrack() === null}
+            onMidi={() => { void addMidi(); }} onAudio={() => { void addAudio(); }} onFile={addFile} onPick={putInstrument} plugins={pluginChoices} onClose={() => setAdding(null)}
+            keys={<Keys base={keyBase(selected, octave)} octave={octave} held={held} midiDevices={midiDevices} color={color} outPorts={outPorts} onOutPort={(name) => { releaseAll(); midiOut.current?.pick(name); }}
+              onKey={(m, on) => (on ? noteOn(`ui:${m}`, selected, m, 0.8) : noteOff(`ui:${m}`))} onOctave={(d) => setOctave((o) => Math.min(Math.max(o + d, -3), 3))} />} />}
           {imports.ask && <MidiLand song={imports.ask.song} file={imports.ask.file} project={project} track={imports.ask.track} at={imports.ask.at}
             onLand={(plan) => { if (imports.ask) imports.land(plan, imports.ask.song.bpm, imports.ask.file); }} onCancel={imports.cancel} />}
           <div className="editor">
