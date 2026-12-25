@@ -35,6 +35,10 @@ export interface Actor {
   comes?: number; leaves?: number;
   /** Its drives, 0 (cold) to 1, and the second its power fails. */
   drive?: number; dark?: number;
+  /** It goes in on edge: rolled up like a blade between these seconds, so what is ahead of it sees next to nothing. */
+  edge?: { from: number; to: number };
+  /** The second its weapons are brought round, quietly, to where they will be wanted, and its bays opened. */
+  ready?: number;
   /** It breaks: the second, and where along it (-1 stern, 1 nose). `apart`: how hard the pieces are thrown. */
   breaks?: { at: number; cuts: readonly number[]; apart?: number; /** Seconds of small blasts before it goes (0: no warning at all). */ lead?: number; /** Its magazines (the default), its back, or fire from end to end. */ how?: "magazine" | "spine" | "burn" };
   /** Hits it carries into the scene or takes in it, at fractions of its length, height and beam. */
@@ -61,6 +65,10 @@ export interface Volley {
   spread?: number | Vec;
   /** How heavy its rounds are (1). */
   size?: number;
+  /** How fast its rounds go, battle units a second, when the range is too long for their usual. */
+  fast?: number;
+  /** A beam that starts this far off its mark and is walked onto it: at these ranges a hair at the gun is a mile at the other end. */
+  stray?: number;
   /** They go past instead of striking. */
   miss?: boolean;
   /** A missile's nose (a breaching charge if left out), and the share of them shot down on the way. */
@@ -70,6 +78,13 @@ export interface Volley {
 export interface Flight { id: string; side: Side; role: Role; count: number; /** They keep station in arrowheads and break out of them in pairs (flock.ts). */ flock?: boolean;
   /** Its drives are out between these seconds: it coasts, dark. */
   quiet?: readonly { from: number; to: number }[]; path: readonly (readonly [t: number, x: number, y: number, z: number])[]; spread: Vec; lost?: { count: number; from: number; to: number } }
+/** Seconds a stray beam takes to be walked onto its mark. */
+export const WALK = 2.2;
+/** How far off its mark a beam still is, and which way. */
+export function strays(v: Volley, t: number): Vec | null {
+  const left = v.stray ? 1 - smooth((t - v.start - 0.25) / WALK) : 0;
+  return left > 0.004 ? [v.stray! * left * 0.35, v.stray! * left * (0.8 + 0.2 * Math.sin(t * 2.6)), -v.stray! * left * 0.6] : null;
+}
 export interface Blast { at: number; where: Mark; size: number; kind?: "hit" | "kill" | "nuke" | "pop" }
 
 export interface Sky { deep: string; dust: string; glow: string; /** Which way the sun is. */ sun: Vec; sunTint: string; sunSize?: number; fill?: number; /** How bright the stars are (1). */ stars?: number }
@@ -88,6 +103,8 @@ export interface Staging {
   blasts?: readonly Blast[];
   /** Wreckage already there: how many pieces, round where, how far out, up to what size. */
   wreck?: readonly { at: Vec; spread: Vec; count: number; size: number; drift?: Vec; side?: Side }[];
+  /** Searchlights: a ship's lamp, and the timed points its light goes through. */
+  lights?: readonly { on: string; path: Flight["path"]; wide: number; tint: string }[];
   /** Lifepods: a dark can drifting with a lamp that blinks every so many seconds, until it stops. */
   pods?: readonly { id: string; at: Vec; vel: Vec; from: number; every: number; until?: number; /** It is not there after this. */ gone?: number; tint?: string }[];
   /** Asteroids: `r` is about half of how wide one is. */
@@ -98,6 +115,8 @@ export interface Staging {
   bridge?: readonly Bridge[];
   /** Fleets too far and too many to be actors. */
   ranks?: readonly Rank[];
+  /** We are inside a planet's ring: a sheet of dust lying at this height, about so thick. */
+  dust?: { y: number; thick: number; tint: string };
   /** The rocks are ice. */
   ice?: boolean;
   /** What is out there to be feared (hazards.ts). */
@@ -109,7 +128,7 @@ export interface Staging {
 /** A black hole (its shadow's radius and its disc), clouds with lightning in them, the sun flaring, and mines left by somebody else's war. */
 export interface Hazards {
   hole?: { at: Vec; r: number; tilt?: Vec };
-  storms?: readonly { at: Vec; spread: Vec; count: number; size: number; tint: string; bolt: string; seed: number; /** Strokes laid by hand, as well as its own. */ strikes?: readonly { at: number; from: Vec; to: Vec }[] }[];
+  storms?: readonly { at: Vec; spread: Vec; count: number; size: number; tint: string; bolt: string; seed: number; /** Times as long between strokes: a quiet sky. */ calm?: number; /** Strokes laid by hand, as well as its own. */ strikes?: readonly { at: number; from: Vec; to: Vec }[] }[];
   flares?: readonly { at: number; rise: number; hold: number; k: number }[];
   mines?: readonly Mine[];
 }
@@ -126,7 +145,8 @@ export interface Rock { at: Vec; r: number; seed: number; /** Shells that land o
 /** A push on a shield: when, where (a direction from its middle, each axis over its own reach), how hard (about 1), and for how long. */
 export interface Strike { at: number; where: Vec; size: number; hold?: number }
 
-const smooth = (u: number) => { const k = Math.min(1, Math.max(0, u)); return k * k * k * (k * (k * 6 - 15) + 10); };
+/** From 0 to 1 with no jolt at either end. */
+export const smooth = (u: number) => { const k = Math.min(1, Math.max(0, u)); return k * k * k * (k * (k * 6 - 15) + 10); };
 /** Which way a ship that isn't flown along points, its thrusters' turns in. */
 const facing = (a: Actor, t: number): Vec => { const r: [number, number, number] = [...(a.turn ?? [0, 0, 0])]; for (const w of a.turns ?? []) { const k = smooth((t - w.at) / w.over); for (const n of [0, 1, 2] as const) r[n] += w.by[n] * k; } return r; };
 /** How far its burns have taken it off its first line: half the push by the seconds squared, and what it kept after. */
@@ -160,7 +180,7 @@ export function poseOf(a: Actor, t: number): Pose {
       const at = (w: number) => { const k = a.heavy!, own = a.steers ?? path, p = along(own, w - 1), q = along(own, w), r = along(own, w + 1), n = [0, 1, 2].map((i) => (r[i]! - p[i]!) / 2 + (r[i]! - 2 * q[i]! + p[i]!) * k); return { yaw: Math.atan2(-n[2]!, n[0]!), pitch: Math.atan2(n[1]!, Math.hypot(n[0]!, n[2]!)) }; };
       // Thrust turns it; with none, it keeps the turn it had.
       const now = at(on), was = at(on - 0.5), k = loose * 2, u = a.swing ? Math.min(1, Math.max(0, (t - a.swing.from) / (a.swing.to - a.swing.from))) : 0;
-      return { x, y, z, yaw: now.yaw + (now.yaw - was.yaw) * k + s[0] * loose + (a.swing?.yaw ?? 0) * u * u * (3 - 2 * u), pitch: now.pitch + (now.pitch - was.pitch) * k + s[1] * loose, roll: s[2] * loose };
+      return { x, y, z, yaw: now.yaw + (now.yaw - was.yaw) * k + s[0] * loose + (a.swing?.yaw ?? 0) * u * u * (3 - 2 * u), pitch: now.pitch + (now.pitch - was.pitch) * k + s[1] * loose, roll: s[2] * loose + (a.edge ? 1.5 * smooth((t - a.edge.from) / 9) * (1 - smooth((t - a.edge.to) / 9)) : 0) };
     }
     const way = (w: number) => { const p = along(path, w - 0.4), q = along(path, w + 0.4), dx = q[0] - p[0], dy = q[1] - p[1], dz = q[2] - p[2]; return { yaw: Math.atan2(-dz, dx), pitch: Math.atan2(dy, Math.hypot(dx, dz)) }; };
     const { yaw, pitch } = way(on), swing = way(on + 0.5).yaw - way(on - 0.5).yaw, turn = Math.atan2(Math.sin(swing), Math.cos(swing));
@@ -189,11 +209,11 @@ export function powerOf(a: Actor, t: number): { lights: number; drives: number }
   if (off > 0) return { lights: off < 1.6 ? (Math.sin(off * 23) * Math.sin(off * 9.1) > 0.1 ? 0.55 : 0.05) * (1 - off / 2.4) : 0.2 * ease((off - 1.6) / 2.5), drives: (a.drive ?? 0.7) * Math.exp(-off * 1.3) * 0.7 };
   if (a.power) {
     // Lamps and air get what nothing else wanted, and flicker when that is nothing.
-    const s = shareOf(a.power, t), left = a.power.cores - s.shield - s.drive - s.guns, sag = left < 0.1 ? 0.86 + 0.14 * Math.sin(t * 19) * Math.sin(t * 7.3) : 1;
+    const s = shareOf(a.power, t), left = a.power.cores - s.shield - s.drive - s.guns, sag = left < 0.1 ? 0.93 + 0.07 * Math.sin(t * 2.3) * Math.sin(t * 0.9) : 1;
     return { lights: Math.min(1, 0.2 + Math.max(0, left) * 1.2) * sag, drives: Math.max(0.04, s.drive) };
   }
   let give = 1;
-  for (const s of a.strain ?? []) give -= s.by * ease((t - s.from) / 0.7) * (1 - ease((t - s.to) / 3)) * (0.88 + 0.12 * Math.sin(t * 19) * Math.sin(t * 7.3));
+  for (const s of a.strain ?? []) give -= s.by * ease((t - s.from) / 0.7) * (1 - ease((t - s.to) / 3)) * (0.94 + 0.06 * Math.sin(t * 2.3) * Math.sin(t * 0.9));
   return { lights: Math.max(0.08, give), drives: (a.drive ?? 0.7) * Math.max(0.12, give) };
 }
 
@@ -209,14 +229,28 @@ export function burnOf(a: Actor, t: number): number {
 /** A fraction from two numbers, the same every run. */
 export const chance = (i: number, k: number) => { const v = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return v - Math.floor(v); };
 
-/** A smooth way through timed points (Catmull-Rom), held at its ends. */
+/** A smooth way through timed points. Its speed at each point is measured in seconds, not in points, so legs of different
+ *  lengths join without a jolt; it never swings back past where it came from to get a run at the next leg, and before the
+ *  first point and after the last it keeps going. */
 export function along(path: Flight["path"], t: number): [number, number, number] {
   const last = path.length - 1;
   let i = 0;
   while (i < last - 1 && t >= path[i + 1]![0]) i++;
-  const b = path[i]!, c = path[Math.min(last, i + 1)]!, a = path[Math.max(0, i - 1)]!, d = path[Math.min(last, i + 2)]!;
-  const k = c[0] === b[0] ? 0 : Math.min(1.4, Math.max(-0.4, (t - b[0]) / (c[0] - b[0])));
-  const at = (n: 1 | 2 | 3) => 0.5 * (2 * b[n] + (c[n] - a[n]) * k + (2 * a[n] - 5 * b[n] + 4 * c[n] - d[n]) * k * k + (3 * b[n] - a[n] - 3 * c[n] + d[n]) * k * k * k);
+  const b = path[i]!, c = path[Math.min(last, i + 1)]!, h = c[0] - b[0];
+  if (!h) return [b[1], b[2], b[3]];
+  const leg = (k: number, n: 1 | 2 | 3) => { const p = path[k]!, q = path[k + 1]!; return (q[n] - p[n]) / (q[0] - p[0] || 1); };
+  const speed = (k: number, n: 1 | 2 | 3) => {
+    if (k === 0 || k === last) return leg(k ? last - 1 : 0, n);
+    const u = path[k]![0] - path[k - 1]![0], v = path[k + 1]![0] - path[k]![0], p = leg(k - 1, n), q = leg(k, n), m = (p * v + q * u) / (u + v || 1), most = 3 * Math.min(Math.abs(p), Math.abs(q));
+    return p * q > 0 ? Math.sign(m) * Math.min(Math.abs(m), most) : m;
+  };
+  const at = (n: 1 | 2 | 3) => {
+    const p = speed(i, n), q = speed(i + 1, n);
+    if (t < b[0]) return b[n] + p * (t - b[0]);
+    if (t > c[0]) return c[n] + q * (t - c[0]);
+    const k = (t - b[0]) / h, k2 = k * k, k3 = k2 * k;
+    return b[n] * (2 * k3 - 3 * k2 + 1) + p * h * (k3 - 2 * k2 + k) + c[n] * (3 * k2 - 2 * k3) + q * h * (k3 - k2);
+  };
   return [at(1), at(2), at(3)];
 }
 /** Where craft `i` of a flight is at second `t`: its place in the spread, weaving. */

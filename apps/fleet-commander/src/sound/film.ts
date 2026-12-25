@@ -78,10 +78,10 @@ export function filmSound(c: Compiled, staging: Staging | undefined, /** A set p
     for (const v of staging.volleys ?? []) {
       if (v.gun === "phase") { seen("phase", v.start, spot(v.to, v.start)); if (v.start < ("on" in v.to ? actors.get(v.to.on)?.shield?.until ?? -1 : -1)) seen("give", v.start, spot(v.to, v.start), 1.3); continue; }
       // A rod is there almost as it is thrown; a missile is heard leaving, and again when it arrives, by what it carries.
-      if (v.gun === "ballista") { for (let t = v.start; t < Math.min(v.end, end); t += v.every) { seen("rail", t, spot(v.from, t), 1.3); if (!v.miss) out("hull", t + gap(v, t) / RATE.ballista, spot(v.to, t), 1.6); } continue; }
+      if (v.gun === "ballista") { for (let t = v.start; t < Math.min(v.end, end); t += v.every) { seen("rail", t, spot(v.from, t), 1.3); if (!v.miss) out("hull", t + gap(v, t) / (v.fast ?? RATE.ballista), spot(v.to, t), 1.6); } continue; }
       if (v.gun === "missile") {
         const tip = v.tip ?? "breach", every = Math.max(v.every, 0.4);
-        for (let t = v.start; t < Math.min(v.end, end); t += every) { out("launch", t, spot(v.from, t)); const then = t + gap(v, t) / RATE.missile; if (!v.miss) out("on" in v.to && then < (actors.get(v.to.on)?.shield?.until ?? -1) ? "give" : LANDS[tip], then, spot(v.to, then), tip === "nova" ? 1.8 : 1.2); }
+        for (let t = v.start; t < Math.min(v.end, end); t += every) { out("launch", t, spot(v.from, t)); const then = t + gap(v, t) / Math.max(RATE.missile, gap(v, t) / 11); if (!v.miss) out("on" in v.to && then < (actors.get(v.to.on)?.shield?.until ?? -1) ? "give" : LANDS[tip], then, spot(v.to, then), tip === "nova" ? 1.8 : 1.2); }
         continue;
       }
       if (v.gun === "heat") { out("heat", v.start, spot(v.from, v.start), 1.1); continue; }
