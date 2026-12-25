@@ -1349,12 +1349,12 @@ For someone who wants only the DAW. QDAW's Start card asks what you play: **Guit
 
 ### QDAW: add a track, pick an instrument
 
-**Add a track**, under the track list, asks what you are adding. **MIDI** gives you a piano you can play at once, on the keys on screen, your letter keys or a MIDI keyboard, with every instrument listed under it. **Audio** opens a mic or a guitar, and **Audio file** brings in a sound you have. The **Instrument** button by a track's name opens the same list, and changing the instrument keeps the notes. The list is by family, with a search: **All** (the sound bank, the recorded grand piano and your plugins), **Mine** (ones you kept with **Keep this one**, in this browser) and **In this sesh** (what is on the other tracks).
+**Add a track**, under the track list, asks what you are adding. **MIDI** gives you a piano you can play at once, on the keys on screen, your letter keys or a MIDI keyboard, with every instrument listed under it. **Audio** opens a mic or a guitar, and **Audio file** brings in a sound you have. The **Instrument** button by a track's name opens the same list, and changing the instrument keeps the notes. The list is by family, with a search: **All** (the sound bank, the recorded grand piano and your plugins), **Mine** (ones you kept with **Keep this one**: in this browser, and signed in, on your account, so they are on your other computers) and **In this sesh** (what people shared here, and what is on the other tracks). In Mine, the people button shares an instrument with the sesh you are in. It stays in that sesh for the next song too. Press it again to take it out: a track that already plays it keeps its sound. Nothing you keep is shared until you press it, and a share is for that one sesh.
 
 <details><summary>More</summary>
 
 - A sesh has a fixed set of tracks, so a new one is the next synth track with no notes, no audio and no plugin. With none left it says so.
-- The rules are `apps/fm-daw/src/instrument-pick.ts`, the panel `src/ui/AddTrack.tsx`, and Mine `src/ui/my-instruments.ts`. Families come from each sound's `group` in `src/sounds.ts`: a new family shows up by itself. The test is `test/add-track-journey.test.ts`.
+- The rules are `apps/fm-daw/src/instrument-pick.ts`, the panel `src/ui/AddTrack.tsx`, and Mine `src/ui/my-instruments.ts` (a `src/ui/kept-list.ts`, as saved pedalboards and amps are). The account keeps 24. What a sesh shares is `src/shared-instruments.ts`, kept by its World beside the groove: up to 64, added by anyone who may edit, taken out by whoever shared it or a leader. Families come from each sound's `group` in `src/sounds.ts`: a new family shows up by itself. The tests are `test/add-track-journey.test.ts`, `test/shared-instruments-journey.test.ts` and `test/shared-instruments.test.ts`.
 
 </details>
 
