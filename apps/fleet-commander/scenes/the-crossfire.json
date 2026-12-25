@@ -12,16 +12,16 @@
     { "shot": "dolly", "seconds": 12.76, "from": { "on": "flagship", "offset": [ 400, 130, -150 ] }, "to": { "on": "flagship", "offset": [ 370, 120, -160 ] }, "look": { "on": "flagship", "offset": [ 0, -10, -230 ] }, "lens": [ 62, 58 ], "slow": 0.9404 },
     { "shot": "dolly", "seconds": 12, "from": { "on": "harrow", "offset": [ 250, 80, 130 ] }, "to": { "on": "harrow", "offset": [ 230, 74, 120 ] }, "look": { "on": "harrow", "offset": [ -60, 10, -70 ] }, "lens": [ 54, 50 ] },
     { "shot": "dolly", "seconds": 10.5, "from": { "on": "chance", "offset": [ 90, 170, 330 ] }, "to": { "on": "chance", "offset": [ 80, 160, 310 ] }, "look": { "on": "chance", "offset": [ -110, -20, -60 ] }, "lens": [ 54, 50 ] },
-    { "shot": "dolly", "seconds": 10.52, "from": { "on": "flagship", "offset": [ 230, 120, 600 ] }, "to": { "on": "flagship", "offset": [ 230, 110, 580 ] }, "look": { "on": "flagship", "offset": [ 220, 0, 0 ] }, "lens": [ 50, 47 ], "slow": 0.9506 },
+    { "shot": "dolly", "seconds": 10.52, "from": { "on": "flagship", "offset": [ 130, 95, 330 ] }, "to": { "on": "flagship", "offset": [ 140, 88, 310 ] }, "look": { "on": "flagship", "offset": [ 270, 0, -40 ] }, "lens": [ 62, 58 ], "slow": 0.9506 },
     { "shot": "dolly", "seconds": 10, "from": { "on": "chance", "offset": [ -150, 34, 120 ] }, "to": { "on": "chance", "offset": [ -160, 36, 128 ] }, "look": { "on": "chance", "offset": [ 20, 0, 0 ] }, "lens": [ 50, 47 ] },
-    { "shot": "dolly", "seconds": 12.44, "from": { "on": "calder", "offset": [ 240, 90, 260 ] }, "to": { "on": "calder", "offset": [ 220, 84, 250 ] }, "look": { "on": "calder", "offset": [ -20, 0, -30 ] }, "lens": [ 54, 58 ], "slow": 0.9164 }
+    { "shot": "dolly", "seconds": 12.44, "from": { "on": "anchor", "offset": [ 150, 70, 150 ] }, "to": { "on": "anchor", "offset": [ 190, 90, 190 ] }, "look": { "on": "anchor", "offset": [ -190, -10, 40 ] }, "lens": [ 58, 62 ], "slow": 0.9164 }
   ],
   "events": [
     { "at": 0, "card": { "text": "The crossfire", "sub": "Nobody small is out of range.", "kind": "chapter" }, "seconds": 3.4 },
     { "at": 13, "line": { "who": "Captain Marrow", "text": "They're holding course, Commander." }, "seconds": 3.47 },
     { "at": 18.17, "line": { "who": "Commander", "text": "So are we." }, "seconds": 1.8 },
     { "at": 41, "line": { "who": "Captain Marrow", "text": "The Anchor is taking that beam for us!" }, "seconds": 3.76 },
-    { "at": 61.76, "line": { "who": "Captain Marrow", "text": "That cruiser is drifting across her own line of fire." }, "seconds": 4.88 },
+    { "at": 62.37, "line": { "who": "Captain Marrow", "text": "She's drifting into her own line of fire." }, "seconds": 3.99 },
     { "at": 72.26, "line": { "who": "Captain Marrow", "text": "Hold fire!" }, "seconds": 1.8 },
     { "at": 74.61, "line": { "who": "Captain Marrow", "text": "The Vigil is right behind her." }, "seconds": 3.17 },
     { "at": 92.18, "line": { "who": "Captain Marrow", "text": "The Anchor isn't responding." }, "seconds": 3.02 },
