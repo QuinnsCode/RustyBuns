@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Five Buoys</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/src/style.css">
+</head>
+<body>
+  <canvas id="sea" aria-label="The sea at night, from above"></canvas>
+  <header id="hud" hidden>
+    <p id="clock"><b id="left">90</b> <span>s to dawn</span></p>
+    <p id="lit" aria-label="Buoys lit"></p>
+    <p id="oil" aria-label="Lantern oil"></p>
+  </header>
+  <main id="card">
+    <h1 id="title">Five Buoys</h1>
+    <p id="goal">Light all five buoys before dawn. Your lantern shows only what is close, so steer for the bells.</p>
+    <p id="first">Wait beside a buoy to light it. Three hard knocks on the rocks and your lantern goes out.</p>
+    <dl>
+      <dt>Computer</dt><dd id="desktop">Arrow keys or WASD, or hold the mouse where you want to go.</dd>
+      <dt>Phone</dt><dd id="phone">Hold a finger where you want to go.</dd>
+    </dl>
+    <div class="row"><button id="play">Cast off</button><button id="again" class="quiet" hidden>Same night again</button></div>
+    <p id="best"></p>
+  </main>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

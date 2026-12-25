@@ -26,7 +26,7 @@ const BYTES = WORDS * 4 + (FLOATS + (ROCKS + BUOYS) * 3) * 8;
 const HOW = { none: 0, way: 1, to: 2 } as const;
 
 export async function loadSim(wasm: BufferSource): Promise<Sim> {
-  const { instance } = await WebAssembly.instantiate(wasm);
+  const instance = await WebAssembly.instantiate(await WebAssembly.compile(wasm));
   const memory = instance.exports.memory;
   if (!(memory instanceof WebAssembly.Memory)) throw new Error("sim.wasm: no memory");
   const call = (name: string, ...args: number[]): unknown => {
