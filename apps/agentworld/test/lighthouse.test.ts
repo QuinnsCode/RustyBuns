@@ -33,9 +33,10 @@ beforeAll(async () => {
 afterAll(() => { chrome?.stop(); server?.kill(); eqosys.stop(); });
 
 const now = async () => Said(await tab.eval("window.__game"));
-/** Walk to each spot in turn. A goose or a bat may send the walker back to the start: it sets off again. */
+/** Walk to each spot in turn, till the walker stops there (the kit stops it within 0.5): counted as there any sooner, it can
+ *  still be outside a ring or a talk it is on its way into. A goose or a bat may send the walker back to the start: it sets off again. */
 async function walk(...spots: [number, number][]) {
-  for (const [x, z] of spots) await waitFor(tab, `the walk to ${x}, ${z}`, `(${POST(`walk: [${x}, ${z}]`)}, Math.hypot((window.__game?.at[0] ?? 999) - ${x}, (window.__game?.at[1] ?? 999) - ${z}) < 1.5)`, 25_000, "window.__game", 100);
+  for (const [x, z] of spots) await waitFor(tab, `the walk to ${x}, ${z}`, `(${POST(`walk: [${x}, ${z}]`)}, Math.hypot((window.__game?.at[0] ?? 999) - ${x}, (window.__game?.at[1] ?? 999) - ${z}) < 0.6)`, 25_000, "window.__game", 100);
 }
 /** Press a button of the talk, and wait for the talk to move on. */
 async function pick(k: number) {
