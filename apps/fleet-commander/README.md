@@ -400,7 +400,10 @@ bun run scene contact apps/fleet-commander/scenes/hail.json    # nine frames on 
 ```
 
 The takes' seconds must add up to the scene's. The anchors and cues a scene may name are in `src/story/anchors.ts`
-(a moving anchor starts from a cue, so the file owns the timing); asset ids are in `src/story/assets.json`. Every
+(a moving anchor starts from a cue, so the file owns the timing); asset ids are in `src/story/assets.json`. A scene's
+`clips` move and animate its cast ([the block](../stage/README.md#clips)): the crew `salute`, `point` and `nod`, the
+hangar has `doors.open` and `doors.close` (`src/story/clips.ts`), and anything but the war stage can be moved, such as
+the fighter `prop.fighter` parked at `hangar.pad`. Every
 character, set and ship is a placeholder until a GLB named after its id lands in
 [`public/assets/`](public/assets/README.md).
 
