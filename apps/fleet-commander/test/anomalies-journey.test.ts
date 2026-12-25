@@ -2,7 +2,7 @@
 // yard flies out and reads it, its salvage comes aboard, and a flare is counted down on the HUD and then blinds you.
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
 import { join } from "node:path";
-import { launchChrome, load, openTab, startVite, waitFor } from "../../../scripts/chrome.ts";
+import { launchChrome, load, openTab, startVite, until, waitFor } from "../../../scripts/chrome.ts";
 import { FLARE, SALVAGE } from "../src/sim/anomalies.ts";
 import { YARD } from "../src/sim/world.ts";
 
@@ -30,17 +30,18 @@ test("a Scob reads a contact and brings its salvage in, and a flare is counted d
   await run(YARD.scout.time + 1);
   const scob = (await battle()).wings.find((g) => g.side === "navy" && g.role === "scout")!, at = start.ground.anomalies[0]!;
   await tab.eval(`(fleetCommander.select(${scob.id}), fleetCommander.orderAt(${at.x}, ${at.z}), 0)`);
-  for (let i = 0; i < 20 && !(await battle()).ground.anomalies[0]!.kind; i++) await run(2);
+  const contact = "fleetCommander.state().battle.ground.anomalies[0]";
+  await until(tab, `(fleetCommander.run(2), !!${contact}.kind)`, "the Scob to read it");
   const read = await battle();
   expect(read.ground.anomalies[0]).toMatchObject({ kind: "nebula", nature: "salvage", taken: null });
-  for (let i = 0; i < 20 && !(await battle()).ground.anomalies[0]!.taken; i++) await run(2);
+  await until(tab, `(fleetCommander.run(2), !!${contact}.taken)`, "the salvage aboard");
   const after = await battle();
   expect([after.ground.anomalies[0]!.taken, after.supply - read.supply]).toEqual(["navy", SALVAGE.supply]);
 
   // Seed 1's sun: once you have read it, ten seconds' warning, then nothing of theirs is on the table.
   await tab.eval("(fleetCommander.quick(1), fleetCommander.pause(true), fleetCommander.read(), 0)");
   const chip = (cls: string) => tab.eval<string>(`document.querySelector("#jump .odd.${cls}")?.textContent ?? ""`);
-  for (let i = 0; i < 90 && !(await chip("warn")); i++) { await run(1); await Bun.sleep(150); }
+  await until(tab, `!!document.querySelector("#jump .odd.warn") || (fleetCommander.run(1), false)`, "the flare's warning", 60_000, 200);
   expect(await chip("warn")).toContain("Flare in");
   await run(FLARE.warn + 1);
   await waitFor(tab, "the blind chip", "document.querySelector('#jump .odd.bad')?.textContent.includes('Sensors blind')", 10_000);
