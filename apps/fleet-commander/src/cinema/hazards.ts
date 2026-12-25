@@ -35,6 +35,8 @@ void main(){
   vec3 sky = textureCube(uSky, vec3(out_.x, out_.y, out_.z)).rgb + stars(out_);
   if (!fell) { col += clear * sky; col += vec3(1., .86, .66) * smoothstep(.16, .0, abs(least - 1.56)) * clear * .7; } else clear = 0.;
   gl_FragColor = vec4(col, max(edge, 1. - clear) * step(.001, edge + (1. - clear)));
+  /* Whatever is behind the disc or the dark is behind it. */
+  gl_FragDepth = 1. - clear > .3 ? gl_FragCoord.z : 1.;
 }`;
 
 const LIT = 6;
@@ -45,9 +47,9 @@ ${NOISE}
 float behind(){ float d = texture2D(uDepth, gl_FragCoord.xy / uSize).x * 2. - 1.; return 2. * uNear * uFar / (uFar + uNear - d * (uFar - uNear)); }
 void main(){ float r = length(vP); if (r > 1.) discard;
   vec3 q = vW / uReach * 1.5 + vSeed * .3 + uT * .004; float n = fbm(q), m = fbm(q * 3.1 + n * 1.6 + 5.), bulge = sqrt(1. - r * r);
-  float body = smoothstep(.34, .95, bulge * .75 + (n - .5) * 1.5 + (m - .5) * .7) * smoothstep(1., .55, r), a = body * .42 * clamp((behind() - vZ) / (vR * .4), 0., 1.) * smoothstep(vR * .02, vR * .5, vZ);
-  vec3 col = uTint * (.05 + .22 * m * m + .16 * max(0., dot(normalize(vec3(vP, bulge)), normalize((viewMatrix * vec4(uSun, 0.)).xyz))));
-  for (int i = 0; i < ${LIT}; i++) { vec3 d = vW - uLit[i].xyz; float k = uLit[i].w; if (k > 0.) col += mix(uTint, uBolt, .75) * k * exp(-dot(d, d) / (uReach * uReach * .11)) * (.35 + m * 1.6); }
+  float body = smoothstep(.34, .95, bulge * .75 + (n - .5) * 1.5 + (m - .5) * .7) * smoothstep(1., .55, r), a = body * .5 * clamp((behind() - vZ) / (vR * .4), 0., 1.) * smoothstep(vR * .3, vR * 1.2, vZ);
+  vec3 col = uTint * (.03 + .34 * m * m * m + .16 * max(0., dot(normalize(vec3(vP, bulge)), normalize((viewMatrix * vec4(uSun, 0.)).xyz))));
+  for (int i = 0; i < ${LIT}; i++) { vec3 d = vW - uLit[i].xyz; float k = uLit[i].w; if (k > 0.) col += mix(uTint, uBolt, .75) * k * exp(-dot(d, d) / (uReach * uReach * .11)) * (.1 + m * m * 2.6); }
   gl_FragColor = vec4(col * a, a); }`;
 
 type Strike3 = { at: number; from: Vec; to: Vec; k: number; seed: number };
@@ -57,7 +59,7 @@ export function strikesOf(s: Storm, seconds = 400): Strike3[] {
   const out: Strike3[] = [], bolt = (at: number, i: number, k: number) => { const p = (n: number): Vec => [s.at[0] + (chance(s.seed * 7 + i, n) - 0.5) * 1.5 * s.spread[0], s.at[1] + (chance(s.seed * 7 + i, n + 1) - 0.5) * 1.5 * s.spread[1], s.at[2] + (chance(s.seed * 7 + i, n + 2) - 0.5) * 1.5 * s.spread[2]]; out.push({ at, from: p(1), to: p(4), k, seed: s.seed * 100 + i }); };
   let t = chance(s.seed, 90) * 2, i = 0;
   while (t < seconds) { for (let n = 1 + Math.floor(chance(s.seed + i, 91) * 3); n > 0; n--, i++) bolt(t + n * 0.16, i, 0.5 + chance(i, 92) * 0.7); t += 1.1 + chance(s.seed + i, 93) * 3.4; }
-  for (const [n, at] of (s.strikes ?? []).entries()) { bolt(at, 5000 + n * 2, 1.7); bolt(at + 0.13, 5001 + n * 2, 1.2); }
+  for (const [n, b] of (s.strikes ?? []).entries()) for (const again of [0, 0.15, 0.42]) out.push({ ...b, at: b.at + again, k: 1.5 - again, seed: s.seed * 100 + 5000 + n * 3 + Math.round(again * 9) });
   return out.sort((a, b) => a.at - b.at);
 }
 const flash = (age: number) => (age < 0 || age > 0.55 ? 0 : Math.exp(-age * 7) * (0.55 + 0.45 * Math.abs(Math.sin(age * 61))));
@@ -78,15 +80,15 @@ class Cloud {
     this.mesh = new THREE.Mesh(geo, new THREE.ShaderMaterial({ transparent: true, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: { ...shared, uTint: { value: new THREE.Color(storm.tint) }, uBolt: { value: new THREE.Color(storm.bolt).multiplyScalar(3) }, uLit: { value: this.lit }, uReach: { value: Math.max(...spread) } }, vertexShader: CLOUD_VERT, fragmentShader: CLOUD_FRAG }));
     this.mesh.frustumCulled = false; this.mesh.renderOrder = -1;
   }
-  at(t: number, eye: THREE.Vector3, fire: Fire) {
+  at(t: number, eye: THREE.Vector3) {
     // Far ones first, or they show through near ones.
     const far = (p: Vec) => (p[0] - eye.x) ** 2 + (p[1] - eye.y) ** 2 + (p[2] - eye.z) ** 2;
     this.puffs.sort((a, b) => far(b.at) - far(a.at)).forEach((p, i) => { this.place.setXYZW(i, ...p.at, p.r); this.seeds.setX(i, p.seed); });
     this.place.needsUpdate = true; this.seeds.needsUpdate = true;
     const on = this.strikes.filter((s) => t >= s.at && t < s.at + 0.55).slice(-LIT);
     this.lit.forEach((l, i) => { const s = on[i]; l.set(...(s ? [(s.from[0] + s.to[0]) / 2, (s.from[1] + s.to[1]) / 2, (s.from[2] + s.to[2]) / 2] as const : [0, 0, 0] as const), s ? s.k * flash(t - s.at) * 1.7 : 0); });
-    for (const s of on) this.bolt(s, t, fire);
   }
+  bolts(t: number, fire: Fire) { for (const s of this.strikes) if (t >= s.at && t < s.at + 0.55) this.bolt(s, t, fire); }
   /** A bolt: a line broken in half and shoved aside, over and over, with a few limbs. It is only there while it is struck. */
   private bolt(s: Strike3, t: number, fire: Fire) {
     const k = flash(t - s.at) * s.k;
@@ -116,7 +118,7 @@ export class Dangers {
     for (const c of this.clouds) fire.scene.add(c.mesh);
     if (set.hole) {
       const { at, r, tilt = [0.32, 0, 0.12] } = set.hole;
-      this.hole = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uEye: { value: new THREE.Vector3() }, uMid: { value: new THREE.Vector3(...at) }, uNorm: { value: new THREE.Vector3(0, 1, 0).applyEuler(new THREE.Euler(...tilt)) }, uR: { value: r }, uT: fire.shared.uT, uSky: { value: sky } }, vertexShader: "varying vec3 vAt; void main(){ vec4 w = modelMatrix * vec4(position, 1.); vAt = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }", fragmentShader: HOLE_FRAG }));
+      this.hole = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({ transparent: true, uniforms: { uEye: { value: new THREE.Vector3() }, uMid: { value: new THREE.Vector3(...at) }, uNorm: { value: new THREE.Vector3(0, 1, 0).applyEuler(new THREE.Euler(...tilt)) }, uR: { value: r }, uT: fire.shared.uT, uSky: { value: sky } }, vertexShader: "varying vec3 vAt; void main(){ vec4 w = modelMatrix * vec4(position, 1.); vAt = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }", fragmentShader: HOLE_FRAG }));
       this.hole.position.set(...at); this.hole.scale.setScalar(r * 14.5); this.hole.frustumCulled = false; this.hole.renderOrder = -1; this.solid.add(this.hole);
     }
     if (set.mines?.length) {
@@ -128,14 +130,18 @@ export class Dangers {
   }
   at(t: number, eye: THREE.Vector3, face: THREE.Quaternion) {
     if (this.hole) { this.hole.quaternion.copy(face); this.hole.material.uniforms["uEye"]!.value.copy(eye); }
-    for (const c of this.clouds) c.at(t, eye, this.fire);
+    for (const c of this.clouds) c.at(t, eye);
+  }
+  /** Its lamps and its bolts, which are lines of fire: drawn before the frame's fire is sent. */
+  lines(t: number) {
+    for (const c of this.clouds) c.bolts(t, this.fire);
     this.set.mines?.forEach((m, i) => {
       const [x, y, z] = mineAt(m, t), there = t < (m.gone ?? Infinity), awake = t - (m.wakes ?? Infinity);
       this.d.position.set(x, y, z); this.d.rotation.set(t * 0.05 + i, t * 0.11 + i * 2, 0); this.d.scale.setScalar(there ? 1 : 0); this.d.updateMatrix(); this.mines!.setMatrixAt(i, this.d.matrix);
       if (!there) return;
       // Asleep, a lamp every three seconds. Awake it is quick, and quicker.
       const every = awake > 0 ? Math.max(0.24, 1.1 - awake * 0.05) : 3 + chance(i, 7), k = ((t + chance(i, 8) * 3) % every) / every, on = k < (awake > 0 ? 0.35 : 0.08) ? 1 : 0;
-      if (on) { const up = V(0, 2.5, 0).applyEuler(this.d.rotation); this.fire.trail([x + up.x, y + up.y, z + up.z], [0.01, 0, 0], 0.55, 0xff2414, 16); this.fire.trail([x + up.x, y + up.y, z + up.z], [0.01, 0, 0], 3.4, 0xff2414, 0.55); }
+      if (on) { const up = V(0, 2.5, 0).applyEuler(this.d.rotation); this.fire.trail([x + up.x, y + up.y, z + up.z], [0.01, 0, 0], 0.75, 0xff2414, 26); this.fire.trail([x + up.x, y + up.y, z + up.z], [0.01, 0, 0], 5.5, 0xff2414, 1.1); }
     });
     if (this.mines) this.mines.instanceMatrix.needsUpdate = true;
   }

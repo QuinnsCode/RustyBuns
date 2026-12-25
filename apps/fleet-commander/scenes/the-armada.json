@@ -1,28 +1,30 @@
 {
   "id": "the-armada",
-  "about": "How we win: he is an admiral and the whole line is his. Down the middle of four hundred ships, still over his right shoulder, and then on to a bigger war.",
-  "seconds": 90,
+  "about": "How we win: the whole line is his. Down the middle of four hundred ships, still over his right shoulder, and then on to a bigger war.",
+  "seconds": 120,
   "order": 35,
-  "cast": { "flagship": "war.the-armada.flagship" },
+  "cast": { "flagship": "war.the-armada.flagship", "darts": "war.the-armada.darts" },
   "assets": { "set.war": "war.origin" },
   "takes": [
     { "shot": "dolly", "seconds": 14, "from": { "on": "flagship", "offset": [ -900, 150, -330 ] }, "to": { "on": "flagship", "offset": [ -840, 130, -300 ] }, "look": { "on": "flagship", "offset": [ 900, 10, 60 ] }, "lens": [ 44, 40 ] },
-    { "shot": "dolly", "seconds": 17, "from": { "on": "flagship", "offset": [ 70, 118, 8 ] }, "to": { "on": "flagship", "offset": [ 70, 118, 8 ] }, "look": { "on": "flagship", "offset": [ 900, 70, 0 ] }, "lens": [ 42, 36 ] },
-    { "shot": "dolly", "seconds": 12, "from": { "on": "flagship", "offset": [ 330, 120, 60 ] }, "to": { "on": "flagship", "offset": [ 350, 118, 60 ] }, "look": { "on": "flagship", "offset": [ 1500, 190, -10 ] }, "lens": [ 46, 43 ] },
-    { "shot": "dolly", "seconds": 19, "from": { "on": "flagship", "offset": [ 70, 118, 8 ] }, "to": { "on": "flagship", "offset": [ 70, 118, 8 ] }, "look": { "on": "flagship", "offset": [ 900, 90, 0 ] }, "lens": [ 36, 30 ] },
+    { "shot": "dolly", "seconds": 24, "from": { "on": "flagship", "offset": [ 70, 118, 8 ] }, "to": { "on": "flagship", "offset": [ 70, 118, 8 ] }, "look": { "on": "flagship", "offset": [ 900, 70, 0 ] }, "lens": [ 42, 35 ] },
+    { "shot": "dolly", "seconds": 11, "from": { "on": "flagship", "offset": [ 330, 120, 60 ] }, "to": { "on": "flagship", "offset": [ 350, 118, 60 ] }, "look": { "on": "flagship", "offset": [ 1500, 190, -10 ] }, "lens": [ 46, 43 ] },
+    { "shot": "dolly", "seconds": 11, "from": { "on": "darts", "offset": [ -62, 17, -24 ] }, "to": { "on": "darts", "offset": [ -50, 14, -18 ] }, "look": { "on": "darts", "offset": [ 90, 0, 8 ] }, "lens": [ 60, 56 ] },
+    { "shot": "dolly", "seconds": 18, "from": { "on": "flagship", "offset": [ 70, 118, 8 ] }, "to": { "on": "flagship", "offset": [ 70, 118, 8 ] }, "look": { "on": "flagship", "offset": [ 900, 90, 0 ] }, "lens": [ 36, 29 ] },
     { "shot": "dolly", "seconds": 12, "from": [ 2500, 420, -250 ], "to": [ 2520, 410, -230 ], "look": [ 4200, 20, 250 ], "lens": [ 46, 42 ] },
-    { "shot": "dolly", "seconds": 16, "from": { "on": "flagship", "offset": [ 70, 118, 8 ] }, "to": { "on": "flagship", "offset": [ 70, 118, 8 ] }, "look": { "on": "flagship", "offset": [ 900, 110, 0 ] }, "lens": [ 30, 40 ] }
+    { "shot": "dolly", "seconds": 9, "from": { "on": "flagship", "offset": [ -420, 230, -260 ] }, "to": { "on": "flagship", "offset": [ -380, 220, -230 ] }, "look": { "on": "flagship", "offset": [ 900, 40, 60 ] }, "lens": [ 50, 46 ] },
+    { "shot": "dolly", "seconds": 21, "from": { "on": "flagship", "offset": [ 70, 118, 8 ] }, "to": { "on": "flagship", "offset": [ 70, 118, 8 ] }, "look": { "on": "flagship", "offset": [ 900, 110, 0 ] }, "lens": [ 30, 41 ] }
   ],
   "events": [
     { "at": 0, "card": { "text": "Fleet Admiral", "sub": "The armada", "kind": "chapter" }, "seconds": 3.4 },
-    { "at": 15.4, "line": { "who": "Comms", "text": "All ships. Admiral aboard." }, "seconds": 2.6 },
-    { "at": 20, "line": { "who": "Captain Marrow", "text": "Four hundred and six. They're all yours." }, "seconds": 3.2 },
-    { "at": 25.4, "line": { "who": "Commander", "text": "How many did we start with?" }, "seconds": 2.4 },
-    { "at": 28.4, "line": { "who": "Captain Marrow", "text": "Nine." }, "seconds": 1.4 },
-    { "at": 45, "line": { "who": "Captain Marrow", "text": "They'd follow you anywhere now." }, "seconds": 2.8 },
-    { "at": 50, "line": { "who": "Commander", "text": "They'll have to." }, "seconds": 2.2 },
-    { "at": 56.4, "line": { "who": "Helm", "text": "Where to, Admiral?" }, "seconds": 2 },
-    { "at": 60, "line": { "who": "Commander", "text": "Where it's worse." }, "seconds": 2.2 },
-    { "at": 86.4, "card": { "text": "Fleet Commander", "sub": "The next war is bigger.", "kind": "chapter" }, "seconds": 3.6 }
+    { "at": 15.4, "line": { "who": "Comms", "text": "The fleet is ready for mission." }, "seconds": 2.84 },
+    { "at": 19.4, "line": { "who": "Captain Marrow", "text": "Four hundred and six. They're all yours. Where to?" }, "seconds": 4.03 },
+    { "at": 25, "line": { "who": "Commander", "text": "Remind me, Marrow, how many when you joined up?" }, "seconds": 3.84 },
+    { "at": 31, "line": { "who": "Captain Marrow", "text": "Nine, sir. From nine to four hundred and six. From fleet to armada." }, "seconds": 5.4 },
+    { "at": 61.6, "line": { "who": "Captain Marrow", "text": "So... where to?" }, "seconds": 1.84 },
+    { "at": 66, "line": { "who": "Commander", "text": "Send out the plans for Operation Sunset." }, "seconds": 3.4 },
+    { "at": 71.6, "line": { "who": "Helm", "text": "Fleet coordinates, set. Start fleet launch in 3... 2... 1..." }, "seconds": 5.6 },
+    { "at": 104, "line": { "who": "Commander", "text": "Fleet Commander. I could get used to that title." }, "seconds": 5 },
+    { "at": 116.2, "card": { "text": "Fleet Commander", "sub": "The next war is bigger.", "kind": "chapter" }, "seconds": 3.8 }
   ]
 }

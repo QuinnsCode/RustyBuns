@@ -1,23 +1,26 @@
 {
   "id": "our-end",
-  "about": "How we lose: one shot from behind his right shoulder. The fleet goes up ahead of us ship by ship, then our own, from the bow back to the glass. He never turns round.",
-  "seconds": 93,
+  "about": "How we lose, from behind his right shoulder. The fleet goes up ahead of us ship by ship, then our own, from the bow back to the glass. He never turns round.",
+  "seconds": 109,
   "order": 27,
-  "cast": { "flagship": "war.our-end.flagship" },
+  "cast": { "flagship": "war.our-end.flagship", "resolute": "war.our-end.resolute", "tallis": "war.our-end.tallis" },
   "assets": { "set.war": "war.origin" },
   "takes": [
-    { "shot": "dolly", "seconds": 48, "from": { "on": "flagship", "offset": [ 70, 118, 8 ] }, "to": { "on": "flagship", "offset": [ 70, 118, 8 ] }, "look": { "on": "flagship", "offset": [ 900, 30, 40 ] }, "lens": [ 42, 38 ] },
-    { "shot": "dolly", "seconds": 45, "from": { "on": "flagship", "offset": [ 70, 118, 8 ] }, "to": { "on": "flagship", "offset": [ 70, 118, 8 ] }, "look": { "on": "flagship", "offset": [ 900, 30, 40 ] }, "lens": [ 38, 40 ] }
+    { "shot": "dolly", "seconds": 24, "from": { "on": "flagship", "offset": [ 70, 118, 8 ] }, "to": { "on": "flagship", "offset": [ 70, 118, 8 ] }, "look": { "on": "flagship", "offset": [ 900, 30, 40 ] }, "lens": [ 42, 38 ] },
+    { "shot": "dolly", "seconds": 12, "from": { "on": "resolute", "offset": [ -210, 50, -190 ] }, "to": { "on": "resolute", "offset": [ -250, 62, -215 ] }, "look": { "on": "resolute", "offset": [ 70, 10, 20 ] }, "lens": [ 44, 48 ] },
+    { "shot": "dolly", "seconds": 30, "from": { "on": "flagship", "offset": [ 70, 118, 8 ] }, "to": { "on": "flagship", "offset": [ 70, 118, 8 ] }, "look": { "on": "flagship", "offset": [ 900, 30, 40 ] }, "lens": [ 40, 36 ] },
+    { "shot": "dolly", "seconds": 12, "from": { "on": "flagship", "offset": [ -300, 140, -300 ] }, "to": { "on": "flagship", "offset": [ -270, 128, -270 ] }, "look": { "on": "flagship", "offset": [ 260, 30, 60 ] }, "lens": [ 46, 42 ] },
+    { "shot": "dolly", "seconds": 31, "from": { "on": "flagship", "offset": [ 70, 118, 8 ] }, "to": { "on": "flagship", "offset": [ 70, 118, 8 ] }, "look": { "on": "flagship", "offset": [ 900, 30, 40 ] }, "lens": [ 38, 41 ] }
   ],
   "events": [
-    { "at": 9, "line": { "who": "Sensors", "text": "The Vigil isn't answering." }, "seconds": 2.4 },
-    { "at": 17.5, "line": { "who": "Captain Marrow", "text": "Vigil. Three hundred and ninety." }, "seconds": 2.8 },
-    { "at": 30.6, "line": { "who": "Captain Marrow", "text": "Resolute." }, "seconds": 1.6 },
-    { "at": 42, "line": { "who": "Captain Marrow", "text": "Calder." }, "seconds": 1.4 },
-    { "at": 52.1, "line": { "who": "Comms", "text": "They're offering terms, Commander." }, "seconds": 2.8 },
-    { "at": 59.5, "line": { "who": "Commander", "text": "What did we offer them?" }, "seconds": 2.6 },
-    { "at": 71.4, "line": { "who": "Captain Marrow", "text": "The log, Commander?" }, "seconds": 2 },
-    { "at": 77.4, "line": { "who": "Commander", "text": "Leave it open." }, "seconds": 2.2 },
-    { "at": 89.4, "card": { "text": "The line ends here", "sub": "Nobody was left to write it down.", "kind": "chapter" }, "seconds": 3.6 }
+    { "at": 9, "line": { "who": "Sensors", "text": "The Vigil is not returning our hails, sir." }, "seconds": 3.53 },
+    { "at": 16.6, "line": { "who": "Captain Marrow", "text": "Vigil... Three hundred and ninety souls." }, "seconds": 4 },
+    { "at": 37.6, "line": { "who": "Captain Marrow", "text": "Resolute." }, "seconds": 1.6 },
+    { "at": 48.4, "line": { "who": "Captain Marrow", "text": "Calder." }, "seconds": 1.6 },
+    { "at": 53.6, "line": { "who": "Comms", "text": "Sir, what do we do?" }, "seconds": 2.09 },
+    { "at": 60, "line": { "who": "Commander", "text": "You knew the mission." }, "seconds": 3.2 },
+    { "at": 84.4, "line": { "who": "Captain Marrow", "text": "... and the log, Commander?" }, "seconds": 2.59 },
+    { "at": 91.6, "line": { "who": "Commander", "text": "... Leave it open. Let them know." }, "seconds": 4 },
+    { "at": 105.2, "card": { "text": "The line ends here", "sub": "Nobody was left to write it down.", "kind": "chapter" }, "seconds": 3.8 }
   ]
 }

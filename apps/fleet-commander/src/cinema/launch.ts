@@ -13,7 +13,7 @@ import { chance, poseOf, type Actor } from "./staging.ts";
 
 type Common = { id: string; /** The ship it leaves, an actor. */ from: string; role: Role; /** The first craft goes at this second. */ at: number; /** Not drawn from this second on: set it at a cut, before they reach the other fleet. */ until?: number };
 /** Salvos out of a ship's launch tubes, a craft a tube, a salvo every so many seconds. */
-export type TubeLaunch = Common & { kind: "tubes"; salvos: number; every: number; /** Seconds before the first salvo that it is run into the tubes (left out: it is there from the start). */ runIn?: number };
+export type TubeLaunch = Common & { kind: "tubes"; salvos: number; every: number; /** Only so many, if not a craft a tube. */ most?: number; /** Seconds before the first salvo that it is run into the tubes (left out: it is there from the start). */ runIn?: number };
 /** Craft dropping off a ship's open racks, each when it is ready, over so many seconds; `toward` is where they run,
  *  in the ship's own frame (its nose is +x). */
 export type RackLaunch = Common & { kind: "racks"; count: number; over: number; toward?: Vec; /** Only the racks to starboard (1) or port (-1), where a neighbour is close on the other. */ side?: 1 | -1 };
@@ -32,11 +32,11 @@ export const craftLength = (side: "navy" | "rim", role: Role) => CRAFT_SHEETS[si
 /** How many craft a launch sends in all. */
 export const craftIn = (l: Launch, kind: ShipKind) => {
   const tubes = tubesOn(kind);
-  return l.kind === "tubes" ? (tubes ? tubesOf(tubes).length : 0) * l.salvos : Math.min(l.count, (racksOn(kind)?.count ?? 0) * (l.side ? 2 : 4));
+  return l.kind === "tubes" ? Math.min(l.most ?? Infinity, (tubes ? tubesOf(tubes).length : 0) * l.salvos) : Math.min(l.count, (racksOn(kind)?.count ?? 0) * (l.side ? 2 : 4));
 };
 /** When each craft goes, by the film's clock: a tube's salvo ripples out over a moment, a rack's craft go as they are ready. */
 export function departures(l: Launch, kind: ShipKind): { craft: number; salvo: number; at: number }[] {
-  const n = craftIn(l, kind), each = l.kind === "tubes" ? n / l.salvos : 1;
+  const n = craftIn(l, kind), each = l.kind === "tubes" ? Math.ceil(n / l.salvos) : 1;
   return Array.from({ length: n }, (_, craft) => {
     const salvo = Math.floor(craft / each);
     return { craft, salvo, at: l.kind === "tubes" ? l.at + salvo * l.every + lag(craft % each) : l.at + rackWait(l, craft) };

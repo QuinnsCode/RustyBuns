@@ -52,13 +52,17 @@ export function flown(where: (t: number) => Vec, t: number, up: Vec = [0, 1, 0],
 export const TEAM = 5;
 /** Where craft `i` of a flock is at second `t`: its arrowhead's own way through the flight's points, and its place in it. */
 export function flockOf(f: Flight, i: number, t: number): Vec {
-  const team = Math.floor(i / TEAM), seed = [...f.id].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 997, 7) + team, late = chance(seed, 9) * 0.5;
+  const team = Math.floor(i / TEAM), seed = [...f.id].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 997, 7) + team, late = chance(seed, 9) * 0.12;
   const mid = (s: number): Vec => { const p = along(f.path, s - late), w = chance(seed, 4) * 6.28, r = 0.8 + chance(seed, 5) * 0.8; return [p[0] + ((chance(seed, 1) - 0.5) * 2 + Math.sin(s * r + w) * 0.12) * f.spread[0], p[1] + ((chance(seed, 2) - 0.5) * 2 + Math.sin(s * r * 1.3 + w * 2) * 0.2) * f.spread[1], p[2] + ((chance(seed, 3) - 0.5) * 2 + Math.cos(s * r + w) * 0.12) * f.spread[2]]; };
   const a = mid(t - 0.15), b = mid(t + 0.15), fore = unit(add(b, a, -1)), up = canopy(fore, [0, 1, 0]), right = cross(fore, up), { off } = place(i % TEAM, t, seed);
   return add(add(add(mid(t), fore, off[0]), up, off[1]), right, off[2]);
 }
 /** Craft `i` of a flight, pointing. */
 export function flightOf(f: Flight, i: number, t: number): Flown {
+  const c = pointed(f, i, t);
+  return f.quiet?.some((q) => t >= q.from && t < q.to) ? { ...c, burn: 0 } : c;
+}
+function pointed(f: Flight, i: number, t: number): Flown {
   if (!f.flock) return flown((s) => craftOf(f, i, s), t);
   const seed = [...f.id].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 997, 7) + Math.floor(i / TEAM);
   return flown((s) => flockOf(f, i, s), t, [0, 1, 0], place(i % TEAM, t, seed).roll);

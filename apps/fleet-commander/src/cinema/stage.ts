@@ -42,7 +42,7 @@ void main(){
   vec3 col = vec3(texture2D(uMain, vUv + c * r2 * .010).r, texture2D(uMain, vUv).g, texture2D(uMain, vUv - c * r2 * .010).b);
   /* A flare: the lens fills with it, and what it throws goes straight through the camera and leaves specks and dead lines. */
   if (uFlare > 0.) { vec2 s = (vUv - uSunAt.xy) * vec2(uSize.x / uSize.y, 1.); float r = length(s), a = atan(s.y, s.x), rays = pow(.5 + .5 * sin(a * 7. + sin(a * 3.) * 2.), 6.) * .5 + .5;
-    col += vec3(1., .82, .58) * uFlare * (uSunAt.z * (exp(-r * 3.2) * 7. * rays + exp(-r * 1.1) * 1.3) + .22 + uFlare * uFlare * .5);
+    col += vec3(1., .82, .58) * uFlare * (uSunAt.z * (exp(-r * 3.2) * 7. * rays + exp(-r * 1.1) * .8) + .13 + uFlare * uFlare * .5);
     vec2 cell = floor(gl_FragCoord.xy / 3.); float hit = step(1. - .014 * uFlare, h(cell + fract(uT * 3.7) * 811.)); col += vec3(.9, .95, 1.) * hit * 2.6;
     float line = step(1. - .05 * uFlare * uFlare, h(vec2(floor(vUv.y * 190.), floor(uT * 15.)))); col = mix(col, col.gbr * 1.5 + .05, line * .6); }
   col = film(col * uExpose); float l = dot(col, vec3(.2126, .7152, .0722));
@@ -273,11 +273,12 @@ export class WarStage {
       if (!w) { w = new Shield(this.fire.shared, this.half(a.kind)); this.shields.set(a.id, w); this.fire.scene.add(w.mesh); }
       w.at(h.root, this.struck.get(a.id) ?? [], t, Math.min(1, Math.max(0, 1 - (a.shield.until - t) / (a.shield.failing ?? 5))), t - a.shield.until, a.shield.tuned?.findLast((k) => k.at <= t));
     }
-    this.fly(crafts, t);
+    this.fly(crafts, t); this.dangers?.lines(t);
     if (this.missiles.length && !this.rounds) { this.rounds = new Missiles(); this.scene.add(this.rounds.mesh); }
     this.rounds?.at(this.staged ? this.missiles : [], t, this.fire);
     this.aim(shot, air.hand, t, w / Math.max(1, h));
     const on = this.staged?.s.bridge?.find((b) => t >= b.from && t < b.to);
+    this.fire.shared.uRoom.value = on ? 9 : 0;
     if (on && !this.watcher) { this.watcher = new Watcher(); this.scene.add(this.watcher.root); }
     this.watcher?.at(this.camera, on, t);
     this.field?.look(this.camera);

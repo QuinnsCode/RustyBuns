@@ -67,7 +67,9 @@ export interface Volley {
   tip?: Tip; downed?: number;
 }
 /** Craft flying a path together. `lost`: how many of them die, and between which seconds. */
-export interface Flight { id: string; side: Side; role: Role; count: number; /** They keep station in arrowheads and break out of them in pairs (flock.ts). */ flock?: boolean; path: readonly (readonly [t: number, x: number, y: number, z: number])[]; spread: Vec; lost?: { count: number; from: number; to: number } }
+export interface Flight { id: string; side: Side; role: Role; count: number; /** They keep station in arrowheads and break out of them in pairs (flock.ts). */ flock?: boolean;
+  /** Its drives are out between these seconds: it coasts, dark. */
+  quiet?: readonly { from: number; to: number }[]; path: readonly (readonly [t: number, x: number, y: number, z: number])[]; spread: Vec; lost?: { count: number; from: number; to: number } }
 export interface Blast { at: number; where: Mark; size: number; kind?: "hit" | "kill" | "nuke" | "pop" }
 
 export interface Sky { deep: string; dust: string; glow: string; /** Which way the sun is. */ sun: Vec; sunTint: string; sunSize?: number; fill?: number; /** How bright the stars are (1). */ stars?: number }
@@ -109,7 +111,7 @@ export interface Staging {
 /** A black hole (its shadow's radius and its disc), clouds with lightning in them, the sun flaring, and mines left by somebody else's war. */
 export interface Hazards {
   hole?: { at: Vec; r: number; tilt?: Vec };
-  storms?: readonly { at: Vec; spread: Vec; count: number; size: number; tint: string; bolt: string; seed: number; /** Seconds it strikes on, as well as its own. */ strikes?: readonly number[] }[];
+  storms?: readonly { at: Vec; spread: Vec; count: number; size: number; tint: string; bolt: string; seed: number; /** Strokes laid by hand, as well as its own. */ strikes?: readonly { at: number; from: Vec; to: Vec }[] }[];
   flares?: readonly { at: number; rise: number; hold: number; k: number }[];
   mines?: readonly Mine[];
 }

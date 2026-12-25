@@ -69,11 +69,11 @@ vec3 burn(float t){ t = clamp(t, 0., 1.); return vec3(1.,.13,.02)*smoothstep(.02
 
 /** What every effect's shader reads: the second, the lens, and the hulls' depth so gas fades into a hull instead of
  *  being cut by it. */
-export type Shared = { uT: { value: number }; uDepth: { value: THREE.Texture | null }; /** The solid things as drawn, for what bends the light of them. */ uSolid: { value: THREE.Texture | null }; uNear: { value: number }; uFar: { value: number }; uSize: { value: THREE.Vector2 }; uSun: { value: THREE.Vector3 } };
-export const shared = (): Shared => ({ uT: { value: 0 }, uDepth: { value: null }, uSolid: { value: null }, uNear: { value: 1 }, uFar: { value: 1e5 }, uSize: { value: new THREE.Vector2(1, 1) }, uSun: { value: new THREE.Vector3(0, 1, 0) } });
+export type Shared = { uT: { value: number }; /** No smoke nearer than this: there is a room round the camera. */ uRoom: { value: number }; uDepth: { value: THREE.Texture | null }; /** The solid things as drawn, for what bends the light of them. */ uSolid: { value: THREE.Texture | null }; uNear: { value: number }; uFar: { value: number }; uSize: { value: THREE.Vector2 }; uSun: { value: THREE.Vector3 } };
+export const shared = (): Shared => ({ uT: { value: 0 }, uDepth: { value: null }, uSolid: { value: null }, uNear: { value: 1 }, uFar: { value: 1e5 }, uSize: { value: new THREE.Vector2(1, 1) }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uRoom: { value: 0 } });
 
 const DEPTH = /* glsl */ `
-uniform sampler2D uDepth; uniform float uNear, uFar; uniform vec2 uSize;
+uniform sampler2D uDepth; uniform float uNear, uFar, uRoom; uniform vec2 uSize;
 float behind(){ float d = texture2D(uDepth, gl_FragCoord.xy / uSize).x * 2. - 1.; return 2. * uNear * uFar / (uFar + uNear - d * (uFar - uNear)); }
 `;
 // Light in front of what is there, `a` hiding what is behind it: colour adds, alpha covers.
@@ -188,7 +188,7 @@ ${NOISE}${DEPTH}
 void main(){
   float r = length(vP); if (r > 1.) discard;
   float soft = clamp((behind() - vZ) / (vR * .45) + .35, 0., 1.);
-  float close = smoothstep(vR * .05, vR * .7, vZ);
+  float close = smoothstep(vR * .05, vR * .7, vZ) * smoothstep(uRoom, uRoom * 2. + .001, vZ);
   vec3 col = vec3(0.); float a = 0.;
   if (vKind < .5) {
     float bulge = sqrt(max(0., 1. - r * r));
