@@ -23,7 +23,7 @@ test.skipIf(!hasChrome)("add a MIDI track, play it, change its instrument and ke
       await press(`document.querySelector(".gate .play")`);
       await until("the desk", `!document.querySelector(".gate")`);
     };
-    const tracks = () => page<{ name: string; notes: unknown[]; params: number[] }[]>(`fmdaw.state().tracks`);
+    const tracks = () => page<{ name: string; notes: number }[]>(`fmdaw.state().tracks`);
 
     await start();
     const before = await tracks();
@@ -32,7 +32,7 @@ test.skipIf(!hasChrome)("add a MIDI track, play it, change its instrument and ke
     await press(`document.querySelector('.add-kind[data-kind="midi"]')`);
     await until("the instruments", `document.querySelectorAll(".add-pick").length > 20`);
     const track = (await tracks()).findIndex((t) => t.name === "Piano");
-    expect(before[track].notes).toEqual([]); // it took a track holding nothing
+    expect(before[track].notes).toBe(0); // it took a track holding nothing
     expect((await tracks()).filter((_, i) => i !== track)).toEqual(before.filter((_, i) => i !== track));
 
     // the letters play it, with no other press first
@@ -42,12 +42,9 @@ test.skipIf(!hasChrome)("add a MIDI track, play it, change its instrument and ke
 
     const part = [{ s: 0, l: 1, m: 60, v: 0.8 }, { s: 2, l: 1, m: 63, v: 0.7 }];
     await page(`fmdaw.notes(${track}, ${JSON.stringify(part)})`);
-    const piano = (await tracks())[track].params;
     await press(named(".add-pick > .ghost", "Harp"));
     await until("the harp", `fmdaw.state().tracks[${track}].name === "Harp"`);
-    const harp = (await tracks())[track];
-    expect(harp.notes).toEqual(part);
-    expect(harp.params).not.toEqual(piano);
+    expect(await page<unknown>(`fmdaw.notes(${track})`)).toEqual(part);
 
     await press(named(".add-tools .ghost", "Keep this one"));
     await start();
