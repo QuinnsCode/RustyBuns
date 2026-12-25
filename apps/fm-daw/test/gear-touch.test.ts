@@ -3,7 +3,7 @@
 // In headless Chrome over CDP with touch emulated.
 import { expect, setDefaultTimeout, test } from "bun:test";
 import { load, openTab, until } from "../../../scripts/chrome.ts";
-import { chrome, hasChrome, useBrowser, vite } from "./browser-kit.ts";
+import { chrome, hasChrome, noDraws, useBrowser, vite } from "./browser-kit.ts";
 
 setDefaultTimeout(240_000); // slow: the gear room is a 3D scene, drawn in software on CI's runners
 useBrowser();
@@ -13,6 +13,7 @@ type You = { x: number; z: number; yaw: number };
 
 test.skipIf(!hasChrome)("on a phone the gear room walks with the stick, looks with a drag and picks up with a tap", async () => {
   const tab = await openTab(chrome.cdp, { w: 390, h: 844 }, true);
+  await noDraws(tab); // nothing here reads pixels
   try {
     await load(chrome.cdp, tab, `${vite.url}studio.html?quality=low`, 0);
     const page = <T>(expr: string) => tab.eval<T>(`(async () => (${expr}))()`);

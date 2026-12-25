@@ -130,6 +130,10 @@ const D: Record<string, (o?: string) => string> = {
   },
   sound: () => P("M20 50H36L56 30V110L36 90H20Z", "k bc") + map([0, 1, 2, 3, 4], (i) => P(`M${76 + i * 30} ${40 - i * 4} Q${90 + i * 30} 70 ${76 + i * 30} ${100 + i * 4}`, i % 2 ? "k th" : "t")),
   mic: () => Re(24, 40, 26, 44, 13, "k bc") + P("M37 84V110M24 110H50") + wave(sin(3), 60, 150, 62, 12, "t") + P("M160 50H176L196 30V94L176 74H160Z", "k bc") + P("M206 46 Q216 62 206 78", "t"),
+  faders: (o) => map([0, 1, 2, 3], (i) => { const x = 48 + i * 48, y = [44, 62, 88, 74][i]!; return P(`M${x} 22V112`, "k th") + Re(x - 13, y - 8, 26, 16, 4, i === 0 ? "k fc" : "k bt") + (o === "top" ? P("M20 30H220", "c ds") : ""); }),
+  pan: () => spkBox(20, 74, 34, 48) + spkBox(186, 74, 34, 48) + P("M44 66 C80 16 160 16 196 66", "k th ds") + Ci(120, 30, 8, "fc") + Ci(76, 44, 6, "ft") + Ci(164, 44, 6, "ft") + P("M120 126V100M112 108L120 98L128 108"),
+  bell: (o) => P("M20 70H220", "k th ds") + (o === "cut" ? P("M20 70 C100 70 104 70 112 100 C116 116 124 116 128 100 C136 70 140 70 220 70", "t") + Ci(120, 112, 6, "fc") : P("M20 44 C64 44 70 70 96 70 C112 70 124 52 140 52 C156 52 164 70 176 58 C190 40 200 36 220 36", "t") + Ci(48, 46, 6, "fc") + Ci(140, 52, 6, "fc") + Ci(196, 38, 6, "fc")),
+  ear: () => P("M20 112H220", "k th") + map([24, 40, 62, 80, 74, 58, 40, 26, 14], (y, i) => Re(26 + i * 22, 112 - y, 14, y, 2, i % 3 ? "bt" : "bc")) + P("M22 104 C70 60 120 34 160 28 C184 26 200 34 218 50", "t ds"),
 };
 
 /** Each lesson's plate: a drawing in D, with an option after a colon. A lesson not listed has no plate. */
@@ -142,6 +146,7 @@ export const PLATE: Readonly<Record<string, string>> = {
   "power-amp-classes": "classes", "rails-heat": "heat", "tube-output-stage": "xfmr", "speaker-load": "spk", "wire-a-stack": "stack",
   "schematic-netlist": "schem", "layout-routing": "layout", "ground-planes": "plane", "fab-files": "fab", soldering: "solder", "board-test": "meter",
   microcontroller: "mcu", "adc-dac": "adc", firmware: "fw", midi: "midi",
+  "mix-what": "faders", "mix-headroom": "faders:top", "mix-pan": "pan", "mix-ear": "ear", "mix-cut": "bell:cut", "mix-shape": "bell",
   guitar: "guitar", signal: "chain", gain: "meterbar", safe: "knob", pa: "pa", plugs: "xlr", rack: "rack", voice: "patch",
   wall: "patch", split: "pedals", loop: "loop", subs: "stack", sheet: "fab",
   amp: "amp", build: "swap", beat: "beat", mix: "decks", plan: "field",
