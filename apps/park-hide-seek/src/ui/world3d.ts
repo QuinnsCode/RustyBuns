@@ -13,7 +13,8 @@ import { hashString, rng } from "../geo.ts";
 import { HUNT, circleAt, type ActorView, type Circle, type Cue, type Disguise, type DisguiseKind, type Look, type View } from "../hunt/game.ts";
 import { clearSky, type Sky, type TimeOfDay } from "../hunt/sim.ts";
 import { zoneById, zoneLoaded, type Prop, type PropKind, type Zone } from "../zones/zone.ts";
-import { makeBigfoot, makeCharacter, nameTag, pose, type Character } from "./characters.ts";
+import type { Mood } from "./faces.ts";
+import { START_SECS, makeBigfoot, makeCharacter, nameTag, pose, type Character } from "./characters.ts";
 import { plants, variant } from "./flora.ts";
 
 export const toThree = (x: number, y: number, h: number) => new THREE.Vector3(x, h, -y);
@@ -99,8 +100,8 @@ export class World3D {
     this.camera.updateProjectionMatrix();
   }
   zone: Zone | null = null;
-  /** A film's camera (trailer/stage.ts), in place of the player's: from, at, the vertical lens and a roll; `tags` keeps the name tags. */
-  shot: { from: [number, number, number]; at: [number, number, number]; fov: number; roll: number; tags: boolean } | null = null;
+  /** A film's camera (trailer/stage.ts), in place of the player's: from, at, the vertical lens and a roll; `tags` keeps the name tags, `moods` is what each player shows, by id. A shot without a camera (`eyes`) is seen by the player. */
+  shot: { from: [number, number, number]; at: [number, number, number]; fov: number; roll: number; tags: boolean; moods?: Record<string, Mood | null>; eyes?: boolean } | null = null;
   private zoneGroup = new THREE.Group();
   private hemi = new THREE.HemisphereLight();
   private sun = new THREE.DirectionalLight();
@@ -547,6 +548,7 @@ export class World3D {
       if (!rem) {
         const p = v.players.find((q) => q.id === a.id);
         const ch = makeCharacter(a.role, p?.look ?? look, p?.name ?? "?");
+        if (a.caughtAt !== null) ch.caughtFor = START_SECS;   // caught before you saw them: already sat down
         this.scene.add(ch.root);
         rem = { ch, x: a.x, y: a.y, yaw: a.yaw, pitch: a.pitch, tx: a.x, ty: a.y, tyaw: a.yaw, crouch: a.crouch, prone: a.prone, climb: a.climb, seenAt: now, speed: 0, light: a.light, caught: false, disguise: null, prop: null, propKey: "" };
         this.remotes.set(a.id, rem);
@@ -554,13 +556,13 @@ export class World3D {
       rem.tx = a.x; rem.ty = a.y; rem.tyaw = a.yaw; rem.pitch = a.pitch; rem.crouch = a.crouch; rem.prone = a.prone; rem.climb = a.climb; rem.light = a.light; rem.caught = a.caughtAt !== null; rem.disguise = a.disguise;
     }
     for (const [id, rem] of this.remotes) if (!live.has(id)) { this.scene.remove(rem.ch.root); this.dress(rem, null, z, 0, 0); this.remotes.delete(id); }
-    for (const rem of this.remotes.values()) {
+    for (const [id, rem] of this.remotes) {
       const k = Math.min(1, dt * 10);
       const ox = rem.x, oy = rem.y;
       rem.x += (rem.tx - rem.x) * k; rem.y += (rem.ty - rem.y) * k;
       rem.yaw += Math.atan2(Math.sin(rem.tyaw - rem.yaw), Math.cos(rem.tyaw - rem.yaw)) * k;
       rem.speed = Math.hypot(rem.x - ox, rem.y - oy) / Math.max(dt, 1e-3);
-      this.placeChar(rem.ch, z, rem.x, rem.y, rem.yaw, rem.pitch, rem.crouch, rem.speed, rem.light, dt, rem.caught, rem.climb);
+      this.placeChar(rem.ch, z, rem.x, rem.y, rem.yaw, rem.pitch, rem.crouch, rem.speed, rem.light, dt, rem.caught, rem.climb, this.shot?.moods?.[id]);
       rem.ch.root.visible = !this.dress(rem, rem.disguise, z, rem.x, rem.y);
       rem.ch.tag.visible = this.shot?.tags ?? true;
     }
@@ -608,7 +610,7 @@ export class World3D {
 
     this.cues(v, z, now);
     this.circle(r?.circle ?? null, z, now, v.phase === "hunt");
-    if (this.shot) this.film(z, this.shot);
+    if (this.shot && !this.shot.eyes) this.film(z, this.shot);
     else if (me) this.place(z, me, cam);
     else if (follow) this.follow(z, follow.x, follow.y, follow.yaw);
     this.fall(dt);
@@ -641,7 +643,7 @@ export class World3D {
     return r ? { x: r.x, y: r.y, yaw: r.yaw } : null;
   }
 
-  private placeChar(ch: Character, z: Zone, x: number, y: number, yaw: number, pitch: number, crouch: boolean, speed: number, light: boolean, dt: number, caught: boolean, climb = false) {
+  private placeChar(ch: Character, z: Zone, x: number, y: number, yaw: number, pitch: number, crouch: boolean, speed: number, light: boolean, dt: number, caught: boolean, climb = false, mood: Mood | null = null) {
     ch.root.position.copy(toThree(x, y, z.height(x, y) + (climb ? CLIMB_HEIGHT : 0)));
     ch.root.rotation.y = Math.PI - yaw;
     // Which way it's travelling, from the way it faces: a sidestep steps sideways, a retreat steps back.
@@ -650,7 +652,7 @@ export class World3D {
       if (dx * dx + dz * dz > 1e-8) ch.heading = Math.atan2(-dx * Math.cos(yaw) - dz * Math.sin(yaw), dx * Math.sin(yaw) - dz * Math.cos(yaw));
     }
     (ch.last ??= new THREE.Vector3()).copy(ch.root.position);
-    pose(ch, speed, crouch, pitch, dt, caught);
+    pose(ch, speed, crouch, pitch, dt, caught, mood);
     // Crouched in a bush, your head and hat still poke out of the top. You're only drawn for someone
     // close enough to see you, so this shows them what they can see instead of hiding it in leaves.
     const b = crouch && !caught ? z.bushAt(x, y) : null;

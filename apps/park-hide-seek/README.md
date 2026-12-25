@@ -171,7 +171,7 @@ bun scripts/trailers.ts park-hide-seek/trailer
 ```
 
 - `trailer/film.json` is the shot list (`@rustybuns/util/lab/shotlist`): every camera, cut and caption. `trailer/stage.ts` says who stands where in each shot.
-- The page hands over its world (`parkHideSeek.film()`) and the stage draws the film with it, so the ground, plants, sky, torches and walks are the game's own. The players are placed for the camera; no round is being played.
+- The page hands over its world (`parkHideSeek.film()`) and the stage draws the film with it, so the ground, plants, sky, torches and walks are the game's own. The players are placed for the camera; no round is being played. A set with `you` is seen through that player's eyes, with the real HUD; `mood` gives someone a face and a gesture (`src/ui/faces.ts`: startled or happy). In a round, a camper you see caught is startled for a moment before they sit down.
 - `trailer/score.ts` makes the music from code. `trailer/timeline.ts` holds the seconds the music turns on: move a cut there and in `film.json` together.
 - `bun apps/park-hide-seek/trailer/shoot.ts --stills` draws the middle of every shot on one sheet, and `--at 1,2.5` just those seconds. The 1080p film lands in `trailer/out/`, which git ignores.
 
