@@ -49,7 +49,7 @@ export const SETS: Record<string, Set> = {
   // Through the ranger's torch, over the bushes.
   sweep: { zone: "yosemite-falls", tod: "night", at: [82.7, -68.1], yaw: 3.53, you: "Ranger", tags: true, marks: { cam: [1, 1.9, -13], cam2: [0.4, 1.7, -7], left: [-5, 0.6, 0] }, players: {
     Moss: { look: MOSS, path: [[0, 0, 0]], eyes: [[0, 0, -9]], crouch: [-9, 99] },
-    Ranger: { look: RANGER, role: "ranger", light: true, path: [[-1, 0.4, -12], [3, 0, -6]], eyes: [[0, -5, 0], [1.6, -3, 0], [2.2, 0, 0]], pitch: -0.08 },
+    Ranger: { look: RANGER, role: "ranger", light: true, path: [[-1, 0.4, -10], [3, 0, -5]], eyes: [[0, -4, 0], [1.6, -3, 0], [2.2, 0, 0]], pitch: -0.08 },
   } },
   valley: { zone: "yosemite-falls", tod: "day", at: [52, -64], yaw: 0, wind: 0.4, marks: { cam: [0, 14, 0], look: [-82, -8, 124] }, players: {} },
   geyser: { zone: "old-faithful", tod: "day", at: [-8.7, -37], yaw: 0, wind: 0.3, geyser: 1.5, marks: { cam: [18.7, 1.6, 7], cam2: [15.5, 1.5, 8], look: [0, 9, 0] }, players: {
@@ -87,8 +87,9 @@ export const SETS: Record<string, Set> = {
   } },
   title: { zone: "el-capitan", tod: "dusk", at: [106, -98], yaw: -0.67, wind: 0.4, marks: { cam: [0, 1.5, 0], cam2: [0.5, 1.6, -0.7], look: [0, 2.9, 12] }, players: {
     Moss: { look: MOSS, path: [[0, -1.5, 4]], eyes: [[0, -0.6, 0]], mood: ["happy", 0.6, 99] }, Wren: { look: WREN, path: [[0, 1.3, 4.1]], eyes: [[0, 0.6, 0]], mood: ["happy", 0.9, 99] },
-    Ranger: { look: RANGER, role: "ranger", path: [[-1, 9, 9], [2.6, 2.7, 4.9]], eyes: [[0, 2, 5], [2.4, 2, 4], [2.9, 0.6, 0]], mood: ["happy", 3, 99] },
-    Torch: { look: RANGER, role: "ranger", light: true, path: [[0, 7, -3]], eyes: [[0, 0, 4.4]], pitch: 0.02 },
+    Ranger: { look: RANGER, role: "ranger", path: [[-1, 9, 9], [2.6, 3, 4.9]], eyes: [[0, 2, 5], [2.4, 2, 4], [2.9, 0.6, 0]], mood: ["happy", 3, 99] },
+    // Crouched behind the camera: somebody standing glances about, and the light goes with their head.
+    Torch: { look: RANGER, role: "ranger", light: true, path: [[0, 7, -3]], eyes: [[0, 0, 4.4]], crouch: [-9, 99], pitch: 0.5 },
   } },
 };
 
