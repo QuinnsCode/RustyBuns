@@ -1,7 +1,7 @@
 {
   "id": "alkatra",
   "about": "The first hunt: dark ships, a burning world, three contacts against the light.",
-  "seconds": 222.16,
+  "seconds": 224.22,
   "order": 40,
   "cast": { "flagship": "war.alkatra.flagship", "magpie": "war.alkatra.magpie", "wren": "war.alkatra.wren", "gull": "war.alkatra.gull", "vigil": "war.alkatra.vigil" },
   "assets": { "set.war": "war.origin" },
@@ -21,7 +21,7 @@
     { "shot": "dolly", "seconds": 28.09, "from": { "on": "flagship", "offset": [ 70, 118, 8 ] }, "to": { "on": "flagship", "offset": [ 70, 118, 8 ] }, "look": { "on": "magpie", "offset": [ 0, -150, 0 ] }, "lens": [ 15, 13 ], "slow": 0.5696 },
     { "shot": "dolly", "seconds": 5.6, "from": { "on": "flagship", "offset": [ 100, 36, 46 ] }, "to": { "on": "flagship", "offset": [ 103, 35, 44 ] }, "look": { "on": "flagship", "offset": [ 215, 32, 12 ] }, "lens": [ 48, 45 ] },
     { "shot": "dolly", "seconds": 13.4, "from": { "on": "magpie", "offset": [ -250, 50, -170 ] }, "to": { "on": "magpie", "offset": [ -300, 60, -205 ] }, "look": { "on": "magpie", "offset": [ 20, 0, 0 ] }, "lens": [ 44, 48 ] },
-    { "shot": "dolly", "seconds": 19.44, "from": { "on": "flagship", "offset": [ 70, 118, 8 ] }, "to": { "on": "flagship", "offset": [ 70, 118, 8 ] }, "look": { "on": "gull", "offset": [ 0, -110, 60 ] }, "lens": [ 8, 6.5 ], "slow": 0.823 }
+    { "shot": "dolly", "seconds": 21.5, "from": { "on": "flagship", "offset": [ 70, 118, 8 ] }, "to": { "on": "flagship", "offset": [ 70, 118, 8 ] }, "look": { "on": "gull", "offset": [ 0, -110, 60 ] }, "lens": [ 8, 6.5 ], "slow": 0.7442 }
   ],
   "events": [
     { "at": 0, "card": { "text": "Alkatra", "sub": "The first hunt", "kind": "chapter" }, "seconds": 3.4 },
@@ -45,10 +45,10 @@
     { "at": 170.77, "line": { "who": "Recruit Arvale", "text": "Her reactor sits right behind those drives." }, "seconds": 4.14 },
     { "at": 176.6, "line": { "who": "Fleet Admiral Brann", "text": "Then put one through her stern." }, "seconds": 3.25 },
     { "at": 180.4, "line": { "who": "Fleet Admiral Brann", "text": "Fire." }, "seconds": 1.32 },
-    { "at": 204.52, "line": { "who": "Sensors", "text": "The corvette is getting away, sir." }, "seconds": 3.47 },
-    { "at": 209.69, "line": { "who": "Recruit Arvale", "text": "Let her go." }, "seconds": 1.8 },
-    { "at": 212.04, "line": { "who": "Recruit Arvale", "text": "She'll tell the rest who's coming." }, "seconds": 3.47 },
-    { "at": 217.21, "line": { "who": "Fleet Admiral Brann", "text": "What is your name, Recruit?" }, "seconds": 2.95 },
-    { "at": 218.56, "card": { "text": "Alkatra", "sub": "One got home.", "kind": "chapter" }, "seconds": 3.6 }
+    { "at": 205.35, "line": { "who": "Sensors", "text": "The corvette is getting away, sir." }, "seconds": 3.47 },
+    { "at": 210.51, "line": { "who": "Recruit Arvale", "text": "Let her go." }, "seconds": 1.8 },
+    { "at": 212.86, "line": { "who": "Recruit Arvale", "text": "She'll tell the rest who's coming." }, "seconds": 3.47 },
+    { "at": 218.03, "line": { "who": "Fleet Admiral Brann", "text": "What is your name, Recruit?" }, "seconds": 2.95 },
+    { "at": 220.62, "card": { "text": "Alkatra", "sub": "One got home.", "kind": "chapter" }, "seconds": 3.6 }
   ]
 }
