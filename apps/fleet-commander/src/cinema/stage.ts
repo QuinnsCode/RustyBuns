@@ -283,7 +283,7 @@ export class WarStage {
     this.grade.uniforms["uFlare"]!.value = flare; this.grade.uniforms["uSunAt"]!.value.set(at.x / 2 + 0.5, at.y / 2 + 0.5, at.z < 1 ? 1 : 0);
     this.sun.intensity = 5 * (1 + flare * 2.4);
     this.shadeRound(shot, ships);
-    this.render(t);
+    this.render();
   }
 
   /** The gas behind each drive: a hard bright root in the nozzle and a bell that thins to nothing, as long as it is pushing.
@@ -431,7 +431,7 @@ export class WarStage {
     this.fire.shared.uSize.value.set(x, y);
   }
 
-  private render(t: number) {
+  private render() {
     const r = this.renderer, was = { tone: r.toneMapping, clear: r.autoClear, shadow: r.shadowMap.enabled, colour: r.getClearColor(new THREE.Color()), alpha: r.getClearAlpha() };
     r.toneMapping = THREE.NoToneMapping; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap; r.autoClear = true;
     r.setRenderTarget(this.solid); r.setClearColor(0x000000, 1); r.render(this.scene, this.camera);
