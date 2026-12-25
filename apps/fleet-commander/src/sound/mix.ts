@@ -4,7 +4,7 @@
 import { KIT, type Kind } from "./kit.ts";
 
 /** Something to hear: how loud it reaches you (0 to 1, distance done), and which side it is on (-1 left, 1 right). */
-export interface Heard { kind: Kind; near: number; pan: number }
+export interface Heard { kind: Kind; near: number; pan: number; /** We are in the wheelhouse and it is outside: it comes through the deck, low and dull. */ within?: boolean }
 /** What to play: `gain` into the mix, and `cut`, the pitch in Hz it is muffled above. `take` picks among a kind's takes. */
 export interface Voice extends Heard { gain: number; cut: number; take: number; id: number; /** The voice that gives way to it. */ drops: number | null }
 
@@ -48,12 +48,12 @@ export class Mix {
     // The more there has been in the last second or so, the less of the room each new one gets.
     this.crowd = this.crowd * Math.exp(-(now - this.crowdAt) / 0.8) + (inside ? 0 : 1);
     this.crowdAt = now;
-    const gain = KIT[h.kind].loud * h.near * (inside ? 1 : 1 / Math.sqrt(1 + this.crowd / 6)), id = ++this.n;
+    const gain = KIT[h.kind].loud * h.near * (inside ? 1 : (h.within ? 0.7 : 1) / Math.sqrt(1 + this.crowd / 6)), id = ++this.n;
     this.last.set(h.kind, now);
     this.live.push({ id, until: now + KIT[h.kind].seconds, rank, gain });
     this.most = Math.max(this.most, this.live.length);
     this.played[h.kind] = (this.played[h.kind] ?? 0) + 1;
-    return { ...h, gain, cut: inside ? 9000 : 260 + 5200 * h.near ** 1.4, take: id, id, drops };
+    return { ...h, gain, cut: inside ? 9000 : h.within ? 190 + 260 * h.near : 260 + 5200 * h.near ** 1.4, take: id, id, drops };
   }
 
   /** Everything stops: a scene cut, a new battle. The counts stay. */

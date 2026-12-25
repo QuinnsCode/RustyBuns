@@ -81,7 +81,8 @@ function skin(src: THREE.MeshStandardMaterial, u: Uniforms): THREE.MeshStandardM
         if (an.y < .75) { vec2 wq = vec2(an.x > .7 ? vHull.z : vHull.x, vHull.y) / vec2(9., 11.), wc = floor(wq), wf = fract(wq);
           float row = step(.62, h13(vec3(wc.y, 3., 1.))), on = step(.6, h13(vec3(wc, 7.))) * step(.35, vnoise(vec3(wc * .13, 2.)));
           float cell = step(.3, wf.x) * step(wf.x, .7) * step(.35, wf.y) * step(wf.y, .62), sharp = clamp(1.6 - fwidth(wq.x) * 2., 0., 1.);
-          float dying = uPower >= .99 ? 1. : step(h13(vec3(wc, 11.)), uPower) * step(.3, fract(sin(floor(uT * 17.) * 12.9 + wc.x) * 43.));
+          /* A ship short of power puts some of them out and leaves them out. Only one that is dying flickers. */
+          float dying = uPower >= .99 ? 1. : uPower > .17 ? step(h13(vec3(wc, 11.)), .35 + uPower) : step(h13(vec3(wc, 11.)), uPower) * step(.3, fract(sin(floor(uT * 17.) * 12.9 + wc.x) * 43.));
           totalEmissiveRadiance += uWindow * row * on * mix(.09, cell, sharp) * 2.4 * dying * (1. - soot); }`}
         if (uBroke < 1e8) { float age = max(0., uT - uBroke), cool = .05 + .95 * exp(-age * .34);
           float edge = smoothstep(uLen * .03, 0., keep); totalEmissiveRadiance += burn(edge * cool * (crack * 1.9 - .25)) * .3; diffuseColor.rgb *= 1. - smoothstep(uLen * .14, 0., keep) * .8;

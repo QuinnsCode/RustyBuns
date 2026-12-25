@@ -67,8 +67,6 @@ export interface Volley {
   size?: number;
   /** How fast its rounds go, battle units a second, when the range is too long for their usual. */
   fast?: number;
-  /** A beam that starts this far off its mark and is walked onto it: at these ranges a hair at the gun is a mile at the other end. */
-  stray?: number;
   /** They go past instead of striking. */
   miss?: boolean;
   /** A missile's nose (a breaching charge if left out), and the share of them shot down on the way. */
@@ -78,12 +76,11 @@ export interface Volley {
 export interface Flight { id: string; side: Side; role: Role; count: number; /** They keep station in arrowheads and break out of them in pairs (flock.ts). */ flock?: boolean;
   /** Its drives are out between these seconds: it coasts, dark. */
   quiet?: readonly { from: number; to: number }[]; path: readonly (readonly [t: number, x: number, y: number, z: number])[]; spread: Vec; lost?: { count: number; from: number; to: number } }
-/** Seconds a stray beam takes to be walked onto its mark. */
-export const WALK = 2.2;
-/** How far off its mark a beam still is, and which way. */
-export function strays(v: Volley, t: number): Vec | null {
-  const left = v.stray ? 1 - smooth((t - v.start - 0.25) / WALK) : 0;
-  return left > 0.004 ? [v.stray! * left * 0.35, v.stray! * left * (0.8 + 0.2 * Math.sin(t * 2.6)), -v.stray! * left * 0.6] : null;
+/** The second each round of a volley is let go: never quite even. The picture and the sound both ask here, so they can't disagree. */
+export function shotsOf(v: Volley): number[] {
+  const out: number[] = [];
+  for (let t = v.start, n = 0; t < v.end; n++) { out.push(t); t += v.every * (0.6 + 0.8 * chance(v.start * 7.31 + n, 71)); }
+  return out;
 }
 export interface Blast { at: number; where: Mark; size: number; kind?: "hit" | "kill" | "nuke" | "pop" }
 
@@ -143,7 +140,7 @@ export interface Bridge { from: number; to: number; tall: number | readonly [num
 export interface Rank { id: string; kind: ShipKind; at: readonly Vec[]; yaw: number; vel?: Vec; lamps?: { from: number; over: number; /** Bigger lamps than its own. */ k?: number }; out?: { from: number; over: number; share: number }; leaves?: { from: number; over: number }; drive?: { from: number; k: number; wave: number } }
 export interface Rock { at: Vec; r: number; seed: number; /** Shells that land on it: when, and which way from its middle. */ shelled?: readonly { at: number; way: Vec }[]; /** The second it comes apart. */ gone?: number }
 /** A push on a shield: when, where (a direction from its middle, each axis over its own reach), how hard (about 1), and for how long. */
-export interface Strike { at: number; where: Vec; size: number; hold?: number }
+export interface Strike { at: number; where: Vec; size: number; hold?: number; /** Where it is now, for a beam that is held on her while she moves. */ now?: (t: number) => Vec }
 
 /** From 0 to 1 with no jolt at either end. */
 export const smooth = (u: number) => { const k = Math.min(1, Math.max(0, u)); return k * k * k * (k * (k * 6 - 15) + 10); };

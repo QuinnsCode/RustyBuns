@@ -23,7 +23,7 @@ import { Breaking, Field } from "./rocks.ts";
 import { Shield } from "./shield.ts";
 import { Ranks } from "./ranks.ts";
 import { Watcher } from "./watcher.ts";
-import { along, burnOf, chance, diesAt, poseOf, present, powerOf, strays, swung, type Pose, type Sky, type Staging, type Strike, type World3 } from "./staging.ts";
+import { along, burnOf, chance, diesAt, poseOf, present, powerOf, swung, type Pose, type Sky, type Staging, type Strike, type World3 } from "./staging.ts";
 
 /** A ship as it is this frame. `broke`: the second it came apart, along `cuts`. */
 export type ShipNow = Pose & { id: string; kind: ShipKind; power: number; drive: number; broke: number; cuts: readonly number[]; apart: number; /** How hard its thrusters are swinging its nose: yaw, pitch. */ swing?: readonly [number, number] };
@@ -124,7 +124,7 @@ export class WarStage {
   private watcher: Watcher | null = null;
   private shields = new Map<string, Shield>();
   /** This frame's beams, laid with its other lines of light. */
-  private beams: { at: Vec; back: Vec; k: number }[] = [];
+  private beams: { at: Vec; back: Vec; k: number; wide: number }[] = [];
   /** How fast the camera is crossing the battle, and which way. */
   private rush: Vec = [0, 0, 0];
   private shafts: { at: Vec; back: Vec; wide: number; tint: string; glow: number }[] = [];
@@ -248,11 +248,11 @@ export class WarStage {
       if (v.gun !== "phase" || t < v.start || t > v.end + 0.35 || !a || !g || !("on" in v.to) || !("on" in v.from)) continue;
       const w = v.to.where ?? [0, 0, 0], o = v.from.where ?? [0, 0, 0], k = Math.min(1, (t - v.start) / 0.3) * Math.min(1, (v.end + 0.35 - t) / 0.35) * (0.96 + 0.04 * Math.sin(t * 11)), h = this.half(a.kind), hg = this.half(g.kind), size = (x: Vec) => ({ len: 0, unit: 1, half: x });
       const gun = this.hulls.get(g.id), seat = gun?.mounts?.seat(v, o, () => new THREE.Vector3(1, 0, 0)), own = seat && [0, 1, 2].map((n): Vec => { const p = gun!.mounts!.mouth(seat, t, n); return [(p.x * gun!.unit) / hg[0], (p.y * gun!.unit) / hg[1], (p.z * gun!.unit) / hg[2]]; });
-      const mid = placeOn(g, size(hg), own?.[1] ?? o, t), on = (t < (a.shield?.until ?? -Infinity) ? meets(a, h, mid, w, t)?.at : undefined) ?? placeOn(a, size(h), w, t), off = strays(v, t);
-      // Off its mark it goes on past, into the dark.
-      const past = (i: 0 | 1 | 2) => mid[i] + (on[i] + off![i] - mid[i]) * 1.6, at: Vec = off ? [past(0), past(1), past(2)] : on;
-      // Three of them, a little apart, that meet on the mark.
-      for (const spot of own ?? ([[0, -0.16], [0.1, 0], [0, 0.16]] as const).map(([y, z]): Vec => [o[0], o[1] + y, o[2] + z])) { const from = placeOn(g, size(hg), spot, t); this.beams.push({ at, back: [from[0] - at[0], from[1] - at[1], from[2] - at[2]], k }); }
+      const mid = placeOn(g, size(hg), own?.[1] ?? o, t), on = (t < (a.shield?.until ?? -Infinity) ? meets(a, h, mid, w, t)?.at : undefined) ?? placeOn(a, size(h), w, t);
+      // Each lens throws a short line to one point just ahead of the gun, and from there it is one beam, the same from wherever it is seen.
+      const run: Vec = [on[0] - mid[0], on[1] - mid[1], on[2] - mid[2]], far = Math.hypot(...run) || 1, ahead = Math.min(far * 0.3, 60 * (gun?.unit ?? 0.12) * (seat?.size ?? 1)), meet: Vec = [mid[0] + (run[0] / far) * ahead, mid[1] + (run[1] / far) * ahead, mid[2] + (run[2] / far) * ahead];
+      for (const spot of own ?? [o]) { const from = placeOn(g, size(hg), spot, t); this.beams.push({ at: meet, back: [from[0] - meet[0], from[1] - meet[1], from[2] - meet[2]], k, wide: 0.45 }); }
+      this.beams.push({ at: on, back: [meet[0] - on[0], meet[1] - on[1], meet[2] - on[2]], k, wide: v.size ?? 1 });
     }
     for (const l of s.lights ?? []) {
       const a = s.actors.find((x) => x.id === l.on), first = l.path[0]![0], last = l.path.at(-1)![0], k = Math.min(1, (t - first) / 1.2, (last - t) / 1.2);
@@ -269,7 +269,7 @@ export class WarStage {
     this.fit(w, h);
     this.dress(air, t);
     this.fire.frame();
-    for (const b of this.beams) { this.fire.trail(b.at, b.back, 9, 0x3f7cff, 0.5 * b.k); this.fire.trail(b.at, b.back, 1.5, 0xa8d0ff, 7 * b.k); }
+    for (const b of this.beams) { this.fire.trail(b.at, b.back, 3.6 * b.wide, 0x3f7cff, 1.1 * b.k); this.fire.trail(b.at, b.back, 1.1 * b.wide, 0xa8d0ff, 8 * b.k); }
     this.beams = [];
     for (const l of this.shafts) this.fire.trail(l.at, l.back, l.wide, l.tint, l.glow);
     this.shafts = [];

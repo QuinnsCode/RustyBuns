@@ -143,7 +143,7 @@ export class Mounts {
   seat(v: Volley, where: Vec, way: (t: number) => THREE.Vector3): Mount | null {
     const had = this.seated.get(v), s = SHEETS[this.kind], works = WORKS[v.gun];
     if (had) return had;
-    const to = way(v.start).normalize(), cost = (m: Mount) => Math.abs(m.at.x / (s.length / 2) - where[0]) + Math.abs(m.at.z / (s.beam / 2) - where[2]) * 0.8 + (to.y * m.up < -0.03 ? 6 : 0) + (m.works === "bay" ? 0 : Math.max(0, -to.z * Math.sign(m.at.z)) * 0.5) + m.jobs.filter((j) => v.start < j.end + 0.6 && v.end > j.start - 0.6).length * 0.7;
+    const to = way(v.start).normalize(), cost = (m: Mount) => Math.abs(m.at.x / (s.length / 2) - where[0]) + Math.abs(m.at.z / (s.beam / 2) - where[2]) * 0.8 + (to.y * m.up < -0.03 ? 6 : 0) + (where[1] * m.up < 0 ? 2 : 0) + (m.works === "bay" ? 0 : Math.max(0, -to.z * Math.sign(m.at.z)) * 0.5) + m.jobs.filter((j) => v.start < j.end + 0.6 && v.end > j.start - 0.6).length * 0.7;
     const m = this.all.filter((m) => m.works === works).sort((a, b) => cost(a) - cost(b))[0];
     if (!m) return null;
     m.jobs.push({ start: v.start, end: v.end, way }); m.jobs.sort((a, b) => a.start - b.start); if (v.tip) m.tip = v.tip;
