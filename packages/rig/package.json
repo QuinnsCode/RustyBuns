@@ -22,6 +22,7 @@
     ".": "./src/index.ts",
     "./ik": "./src/ik.ts",
     "./model": "./src/model.ts",
+    "./player": "./src/player.ts",
     "./hand": "./src/hand/index.ts"
   },
   "dependencies": {
