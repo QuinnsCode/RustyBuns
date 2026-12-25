@@ -342,7 +342,7 @@ function drawHandles(): void {
       out.push(s("polyline", { class: "path", points: cameraPath(takeOn()).flatMap((p) => { const q = dot(p); return q ? [`${f2(q.x)},${f2(q.y)}`] : []; }).join(" ") }));
       line(vec(scene.from), vec(scene.at), "sight");
       const cam = dot(vec(scene.from));
-      if (cam) out.push(s("rect", { x: f2(cam.x - 7), y: f2(cam.y - 5), width: 14, height: 10, rx: 2, fill: "#fff", stroke: "#000" }), s("text", { x: f2(cam.x + 11), y: f2(cam.y - 8) }, "camera"));
+      if (cam) out.push(s("rect", { x: f2(cam.x - 7), y: f2(cam.y - 5), width: 14, height: 10, rx: 2, fill: "#fff", stroke: "#000" }), s("text", { x: f2(cam.x + 11), y: f2(cam.y + 18) }, "camera"));
     }
     for (const k of handlesNow()) {
       const p = dot(k.at), on = k.id === handleOn;
@@ -432,6 +432,7 @@ function toggleFree(): void {
   free = free ? null : new FreeCamera();
   if (free) stepBack(free);
   ui.free.setAttribute("aria-pressed", String(free !== null));
+  ui.cards.hidden = free !== null;   // the scene's titles are for its own camera
   say(free ? "Free view: drag to turn, Shift-drag to slide, scroll to zoom. Drag a dot to move it." : "Through the scene's camera");
 }
 ui.free.addEventListener("click", toggleFree);
@@ -491,6 +492,7 @@ const host: StudioHost = {
     if (bad.length) return bad;
     const d = new Edit(open.game.app, "draft", json, open.game.story);
     drafting = true;
+    picked = null;
     open = { ...open, edit: d };
     void open.view.load(d.compiled).then(() => { cinema.play(d, t); render(); });
     return [];

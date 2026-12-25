@@ -1156,11 +1156,15 @@ A scene that the game selects becomes a memory when it plays to its end. The gam
 
 ### Edit a game's scene in one window, and the edit is a file
 
-Stage opens a game's scene in the game's own renderer. You scrub it, move a camera key or a light, and save it back to its JSON file.
+Stage opens a game's scene in the game's own renderer. You scrub it, drag a camera key or a light, give the cast animation clips, and save it back to its JSON file.
 
 <details><summary>More</summary>
 
 [Stage](apps/stage/README.md) is the studio window. The outliner lists the takes, the look and the cast. The inspector edits the open item, and the timeline has a track for the camera, each cast member, the lights, the lines and the cues. Drag the timeline to scrub on 30 Hz ticks. An edit that would break the scene is refused with its path, and the file stays as it was. Save writes `apps/<app>/scenes/<id>.json` through the dev server, in the file's own layout, so a PR shows only the lines that you changed. Fleet Commander is the first game in it. Its larger scenes are whole battles as data: the [war stage](apps/fleet-commander/README.md#the-war-stage) draws who is there, who fires and what breaks, and the game uses the same stage to film moments of the battle that you are in.
+
+The view has handles. Pause, then drag the dot on a camera key or a light, or drag one of its x, y and z arms. "Free view" moves you back from the scene's camera and draws the camera's path. One drag is one undo.
+
+A scene can also have a `clips` block. A clip plays an animation on a cast member, or moves the cast member. In Fleet Commander the hangar doors open and close, a fighter leaves its pad, and the crew salute, point and nod. The camera and the lights follow a cast member that moves. `ClipPlayer` in `@rustybuns/rig/player` plays the clips on any rig, at any second.
 
 A scene's lights are data now. The optional `look` block in `@rustybuns/util/lab/shotlist` has the sky, fog, a sun, the sky's bounce, the exposure and point lights. A point light stands at a cast name and follows it. A file with no `look` keeps the game's own lights. The guard and the JSON Schema come from one definition, as for the takes.
 

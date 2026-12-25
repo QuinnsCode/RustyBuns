@@ -18,7 +18,7 @@ export interface StoryClip extends ClipSpec {
 const CREW: { readonly [clip: string]: StoryClip } = {
   /** The right hand to the brow, elbow out, held. */
   salute: { seconds: 2, mask: "upper", fade: 0.35, turns: {
-    armR: [[0, -77, 55, -69], [2, -77, 55, -69]], foreR: [[0, -119, 0, 0], [2, -119, 0, 0]], handR: [[0, 0, 0, 0], [2, 0, 0, 0]],
+    armR: [[0, -64, 36, -80], [2, -64, 36, -80]], foreR: [[0, -132, 0, 0], [2, -132, 0, 0]], handR: [[0, 0, 0, 0], [2, 0, 0, 0]],
   } },
   /** The right arm out straight ahead, dropping a little on the beat, as an order is given. */
   point: { seconds: 1.6, mask: "upper", fade: 0.3, turns: {

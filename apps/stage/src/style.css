@@ -86,5 +86,6 @@ input[type="color"] { min-height: 34px; width: 100%; background: var(--qs-bg); b
 .playhead { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--qs-accent); pointer-events: none; z-index: 2; }
 .status { margin: 0; padding: 6px 14px; min-height: 30px; font-size: 13px; color: var(--qs-soft); border-top: 1px solid var(--qs-line); background: var(--qs-panel); }
 .status.bad { color: #ff8fa8; }
-@media (max-width: 900px) { .studio { grid-template-columns: 1fr; grid-template-rows: 46vh auto auto 200px; } .outline, .inspector { border: 0; border-top: 1px solid var(--qs-line); max-height: 30vh; } body { overflow: auto; } }
+.cards[hidden] { display: none; }
+@media (max-width: 900px) { .view { order: -1; } .studio { grid-template-columns: 1fr; grid-template-rows: 46vh auto auto 200px; } .outline, .inspector { border: 0; border-top: 1px solid var(--qs-line); max-height: 30vh; } body { overflow: auto; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
