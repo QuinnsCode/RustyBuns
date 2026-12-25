@@ -346,7 +346,9 @@ export function toySound(f: Frame, words: string, build: (ctx: AudioContext, out
     playing?.end();
     playing = me;
     ctx ??= new AudioContext();
-    void ctx.resume();
+    const c = ctx;
+    // a figure scrolled away closes its sound, and a start still waiting for the speakers is then refused: that one is fine
+    c.resume().catch((e: unknown) => { if (c.state !== "closed") throw e; });
     out = ctx.createGain();
     out.gain.value = 0;
     out.connect(ctx.destination);
