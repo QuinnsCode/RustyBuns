@@ -1101,6 +1101,16 @@ A game's cutscenes are director scenes. `?scene=<name>&t=<seconds>` holds any fr
 
 </details>
 
+### The first five beasts have real skin, fur and eyes
+
+In Mythic Masters, the five starter beasts wear the skin of the animal they are most like: ox, toad, ape, hare and gecko. Their eyes are wet, with eyelids that show a mood. The hodag is cocky and the squonk is near tears. They blink, look at the other fighter, and shut their eyes tight when a blow hurts.
+
+<details><summary>More</summary>
+
+The game draws all of this over the models, and thus no model is built again. One row of `LOOKS` in `apps/mythic-masters/src/eyes.ts` is one beast's eyes. The skins are in `src/hide.ts` and the fur is in `src/fur.ts`. A beast far from the camera has less fur and simpler eyes.
+
+</details>
+
 ### A game can cut to a film set of its own
 
 A scene can show a different set from the game. Mythic Masters has 24 of these films: each of its eight mythics has an entrance, a finish when you bind it, and a finish when you lose. If the computer stutters during a film, the creature carries on from where it was, and does not jump across the picture.
