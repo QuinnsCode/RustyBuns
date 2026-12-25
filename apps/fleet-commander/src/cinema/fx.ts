@@ -69,11 +69,11 @@ vec3 burn(float t){ t = clamp(t, 0., 1.); return vec3(1.,.13,.02)*smoothstep(.02
 
 /** What every effect's shader reads: the second, the lens, and the hulls' depth so gas fades into a hull instead of
  *  being cut by it. */
-export type Shared = { uT: { value: number }; uDepth: { value: THREE.Texture | null }; /** The solid things as drawn, for what bends the light of them. */ uSolid: { value: THREE.Texture | null }; uNear: { value: number }; uFar: { value: number }; uSize: { value: THREE.Vector2 }; uSun: { value: THREE.Vector3 } };
-export const shared = (): Shared => ({ uT: { value: 0 }, uDepth: { value: null }, uSolid: { value: null }, uNear: { value: 1 }, uFar: { value: 1e5 }, uSize: { value: new THREE.Vector2(1, 1) }, uSun: { value: new THREE.Vector3(0, 1, 0) } });
+export type Shared = { uT: { value: number }; /** No smoke nearer than this: there is a room round the camera. */ uRoom: { value: number }; uDepth: { value: THREE.Texture | null }; /** The solid things as drawn, for what bends the light of them. */ uSolid: { value: THREE.Texture | null }; uNear: { value: number }; uFar: { value: number }; uSize: { value: THREE.Vector2 }; uSun: { value: THREE.Vector3 } };
+export const shared = (): Shared => ({ uT: { value: 0 }, uDepth: { value: null }, uSolid: { value: null }, uNear: { value: 1 }, uFar: { value: 1e5 }, uSize: { value: new THREE.Vector2(1, 1) }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uRoom: { value: 0 } });
 
 const DEPTH = /* glsl */ `
-uniform sampler2D uDepth; uniform float uNear, uFar; uniform vec2 uSize;
+uniform sampler2D uDepth; uniform float uNear, uFar, uRoom; uniform vec2 uSize;
 float behind(){ float d = texture2D(uDepth, gl_FragCoord.xy / uSize).x * 2. - 1.; return 2. * uNear * uFar / (uFar + uNear - d * (uFar - uNear)); }
 `;
 // Light in front of what is there, `a` hiding what is behind it: colour adds, alpha covers.
@@ -93,6 +93,8 @@ export class Fire {
   private shards: Pool<"aAt" | "aVel" | "aTime" | "aSize" | "aTint">;
   /** Trails and plumes of what is flying now, laid afresh each frame. */
   private live: Pool<"aAt" | "aVel" | "aTime" | "aTint">;
+  /** Drives and thrusters burning now, laid afresh each frame. */
+  private jets: Pool<"aAt" | "aVel" | "aTime" | "aTint">;
   private lamps: Lamp[] = [];
   private lampAt = 0;
 
@@ -104,6 +106,8 @@ export class Fire {
     this.streaks = new Pool(quad, CAP.streaks, { aAt: 4, aVel: 4, aTime: 4, aTint: 3 }, ["aAt", "aVel", "aTime", "aTint"]);
     this.live = new Pool(quad, 2400, { aAt: 4, aVel: 4, aTime: 4, aTint: 3 }, ["aAt", "aVel", "aTime", "aTint"]);
     this.scene.add(this.mesh(this.streaks.geo, streak, 2), this.mesh(this.live.geo, streak, 2));
+    this.jets = new Pool(quad, 1600, { aAt: 4, aVel: 4, aTime: 4, aTint: 3 }, ["aAt", "aVel", "aTime", "aTint"]);
+    this.scene.add(this.mesh(this.jets.geo, new THREE.ShaderMaterial({ ...OVER, uniforms: this.shared, vertexShader: JET_VERT, fragmentShader: JET_FRAG }), 1));
     this.shards = new Pool(new THREE.BoxGeometry(1, 1, 1), CAP.shards, { aAt: 4, aVel: 4, aTime: 4, aSize: 3, aTint: 3 }, ["aAt", "aVel", "aTime", "aSize", "aTint"]);
     this.solid.add(this.mesh(this.shards.geo, plate(this.shared), 0));
     for (let i = 0; i < CAP.lights; i++) { const l = new THREE.PointLight(0xffffff, 0, 0, 2); this.lights.push(l); this.solid.add(l); }
@@ -125,6 +129,9 @@ export class Fire {
     const len = Math.hypot(...back) || 1;
     this.live.put({ aAt: [...at, len], aVel: [-back[0] / len, -back[1] / len, -back[2] / len, width], aTime: [0, -1, 0, 0], aTint: rgb(tint, glow) });
   }
+  /** A drive burning this frame, from a nozzle `r` across at `at`, thrown along `way` for `len`. In a vacuum it opens like
+   *  a bell (`open` nozzles wide by its end) and thins to nothing; the hard bright part is all at the mouth. */
+  jet(at: Vec, way: Vec, len: number, r: number, tint: THREE.ColorRepresentation, glow: number, open = 5) { this.jets.put({ aAt: [...at, len], aVel: [...way, r], aTime: [open, (at[0] * 0.37 + at[2] * 0.11 + r * 9) % 7, 0, 0], aTint: rgb(tint, glow) }); }
   shard(s: Shard) { this.shards.put({ aAt: [...s.at, s.seed], aVel: [...s.vel, s.spin], aTime: [s.born, s.life, s.heat, 0], aSize: [...s.size], aTint: rgb(s.tint) }); }
   lamp(l: Lamp) {
     if (this.lamps.length < CAP.lamps) this.lamps.push(l);
@@ -132,15 +139,15 @@ export class Fire {
   }
 
   /** Every pool emptied: another scene, or another battle. */
-  clear() { for (const p of [this.puffs, this.streaks, this.shards, this.live]) p.clear(); this.lamps = []; this.lampAt = 0; }
+  clear() { for (const p of [this.puffs, this.streaks, this.shards, this.live, this.jets]) p.clear(); this.lamps = []; this.lampAt = 0; }
   /** The frame's own lines gone, before this frame's are laid. */
-  frame() { this.live.clear(); }
+  frame() { this.live.clear(); this.jets.clear(); }
 
   /** Everything as it is at second `t`: the pools sent up, the brightest lamps lit. Answers how hard it shakes a camera
    *  at `eye` (0 to 1). */
   at(t: number, eye: THREE.Vector3): number {
     this.shared.uT.value = t;
-    for (const p of [this.puffs, this.streaks, this.shards, this.live]) p.send();
+    for (const p of [this.puffs, this.streaks, this.shards, this.live, this.jets]) p.send();
     let shake = 0;
     const on = this.lamps.flatMap((l) => {
       const k = (t - l.born) / l.life;
@@ -181,7 +188,7 @@ ${NOISE}${DEPTH}
 void main(){
   float r = length(vP); if (r > 1.) discard;
   float soft = clamp((behind() - vZ) / (vR * .45) + .35, 0., 1.);
-  float close = smoothstep(vR * .05, vR * .7, vZ);
+  float close = smoothstep(vR * .05, vR * .7, vZ) * smoothstep(uRoom, uRoom * 2. + .001, vZ);
   vec3 col = vec3(0.); float a = 0.;
   if (vKind < .5) {
     float bulge = sqrt(max(0., 1. - r * r));
@@ -248,6 +255,31 @@ void main(){
   if (behind() < vZ) discard;
   float x = abs(vP.x), core = exp(-x * x * 26.) * 2.2 + exp(-x * x * 5.) * .42, along = smoothstep(-1., .8, vP.y) * smoothstep(1., .93, vP.y);
   gl_FragColor = vec4(vTint * core * along * vFade * smoothstep(1., .7, x), 0.);
+}`;
+
+const JET_VERT = /* glsl */ `
+attribute vec4 aAt, aVel, aTime; attribute vec3 aTint;
+varying vec2 vP; varying vec3 vTint; varying float vZ, vOpen, vSeed, vEnd;
+void main(){
+  vP = vec2(position.x, position.y * .5 + .5); vTint = aTint; vOpen = aTime.x; vSeed = aTime.y;
+  vec3 A = (viewMatrix * vec4(aAt.xyz, 1.)).xyz, d = (viewMatrix * vec4(aVel.xyz, 0.)).xyz, eye = normalize(-(A + d * aAt.w * .3));
+  vec3 side = cross(d, eye); float s = length(side); vEnd = s; side = s > 1e-4 ? side / s : vec3(1., 0., 0.);
+  /* Looked at end on it is a disc: the sheet leans over to face the lens. */
+  vec3 run = d * aAt.w, flat_ = cross(eye, side); float wide = aVel.w * aTime.x;
+  vec3 p = A + run * vP.y + side * vP.x * wide + flat_ * (vP.y - .12) * wide * (1. - s) * -1.2;
+  vZ = -p.z; gl_Position = projectionMatrix * vec4(p, 1.);
+}`;
+const JET_FRAG = /* glsl */ `
+varying vec2 vP; varying vec3 vTint; varying float vZ, vOpen, vSeed, vEnd; uniform float uT;
+${NOISE}${DEPTH}
+void main(){
+  if (behind() < vZ - .4) discard;
+  float x = vP.y, w = (1. + (vOpen - 1.) * pow(x, .62)) / vOpen, y = abs(vP.x) / w, thin = 1. / (1. + 26. * x * x + 5. * x);
+  float stir = .8 + .4 * vnoise(vec3(x * 9. - uT * 26., vP.x * 3., vSeed));
+  float bell = exp(-y * y * 2.6) * smoothstep(1., .75, abs(vP.x)) * thin * stir;
+  float core = exp(-pow(vP.x * vOpen * 1.5, 2.)) * exp(-x * 9.), cells = exp(-pow(vP.x * vOpen * 2.6, 2.)) * pow(abs(cos(x * 34.)), 10.) * exp(-x * 7.);
+  vec3 col = vTint * bell * .55 + mix(vTint, vec3(dot(vTint, vec3(.4))), .6) * (core * 1.5 + cells * .9);
+  gl_FragColor = vec4(col * smoothstep(1., .7, x) * smoothstep(0., .015, x), 0.);
 }`;
 
 /** Torn plate: three.js's own lit material, moved and turned in the vertex shader. */

@@ -6,7 +6,9 @@
 // very little left.
 import type { Compiled } from "@rustybuns/util/lab/shotlist";
 import type { Vec } from "../cinema/fx.ts";
-import { along, craftOf, diesAt, poseOf, powerOf, present, type Mark, type Staging } from "../cinema/staging.ts";
+import { along, craftOf, diesAt, poseOf, powerOf, present, type Mark, type Staging, type Tip, type Volley } from "../cinema/staging.ts";
+import { RATE } from "../cinema/bake.ts";
+import { strikesOf } from "../cinema/hazards.ts";
 import { departures } from "../cinema/launch.ts";
 import { jumpsAt, rankAt } from "../cinema/ranks.ts";
 import type { Heard } from "./mix.ts";
@@ -18,6 +20,8 @@ export interface Cue extends Heard { at: number }
 export interface Bed { at: number; level: number; tension: number; after: number }
 export interface FilmSound { cues: Cue[]; beds: Bed[]; /** The engines you are near, `STEP` seconds apart, 0 to 1. */ engines: number[]; /** The worst moment, if there is one. */ blow: number | null; /** When the held breath before it starts. */ hush: number | null }
 
+/** What a missile sounds like getting there. */
+const LANDS: { readonly [K in Tip]: Kind } = { breach: "torp", ion: "give", cluster: "break", thermite: "heat", nova: "nuke" };
 export const STEP = 0.25;
 /** The held breath: the score is gone this long before the blow, or this long before the first of the small blasts that lead
  *  to it, whichever is sooner. */
@@ -70,8 +74,16 @@ export function filmSound(c: Compiled, staging: Staging | undefined, /** A set p
       out(b.kind === "nuke" ? "nuke" : b.kind === "kill" ? "break" : b.kind === "pop" ? "pop" : "hull", b.at, spot(b.where, b.at), b.kind === "nuke" ? 2.4 : 1.2);
       if (b.kind === "nuke" && b.at > 0 && b.at < end) blows.push(sceneAt(b.at));
     }
+    const gap = (v: Volley, t: number) => { const p = spot(v.from, t), q = spot(v.to, t); return Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]); };
     for (const v of staging.volleys ?? []) {
       if (v.gun === "phase") { seen("phase", v.start, spot(v.to, v.start)); if (v.start < ("on" in v.to ? actors.get(v.to.on)?.shield?.until ?? -1 : -1)) seen("give", v.start, spot(v.to, v.start), 1.3); continue; }
+      // A rod is there almost as it is thrown; a missile is heard leaving, and again when it arrives, by what it carries.
+      if (v.gun === "ballista") { for (let t = v.start; t < Math.min(v.end, end); t += v.every) { seen("rail", t, spot(v.from, t), 1.3); if (!v.miss) out("hull", t + gap(v, t) / RATE.ballista, spot(v.to, t), 1.6); } continue; }
+      if (v.gun === "missile") {
+        const tip = v.tip ?? "breach", every = Math.max(v.every, 0.4);
+        for (let t = v.start; t < Math.min(v.end, end); t += every) { out("launch", t, spot(v.from, t)); const then = t + gap(v, t) / RATE.missile; if (!v.miss) out("on" in v.to && then < (actors.get(v.to.on)?.shield?.until ?? -1) ? "give" : LANDS[tip], then, spot(v.to, then), tip === "nova" ? 1.8 : 1.2); }
+        continue;
+      }
       if (v.gun === "heat") { out("heat", v.start, spot(v.from, v.start), 1.1); continue; }
       const kind: Kind = v.gun === "pdc" || v.gun === "flak" ? "pdc" : v.gun === "torp" ? "launch" : v.gun === "lance" ? "rake" : v.side === "navy" ? "bolt.navy" : "bolt.rim";
       const every = Math.max(v.every, kind === "pdc" ? 0.45 : APART);
@@ -84,19 +96,28 @@ export function filmSound(c: Compiled, staging: Staging | undefined, /** A set p
     for (const f of staging.flights ?? []) {
       for (let i = 0; i < f.count; i++) { const t = diesAt(f, i); if (t < end) out("pop", t, craftOf(f, i, t)); }
       // Past the lens: the second it is nearest, if that is near.
-      let was = 0, rising = false;
+      let was = 0, rising = false, heard = -9;
       for (let t = 0; t < seconds; t += 0.1) {
         const w = c.world(t), first = f.path[0], last = f.path[f.path.length - 1], p = along(f.path, w), h = hear(t, p);
-        if (first && last && w > first[0] && w < last[0]) { if (rising && h.near < was && was > 0.72) out("flyby", w - 0.7, p, 1.2); rising = h.near > was; }
+        if (first && last && w > first[0] && w < last[0]) { if (rising && h.near < was && was > 0.72 && t - heard > 2.6) { heard = t; out("flyby", w - 0.7, p, 1.2); } rising = h.near > was; }
         was = h.near;
       }
     }
     // Craft leaving their ships: a tube salvo shares one second and is one sound, a rack's craft go one by one.
     for (const l of staging.launches ?? []) {
       const ship = actors.get(l.from);
-      if (ship) for (const at of new Set(departures(l, ship.kind).map((d) => d.at))) if (at < (l.until ?? Infinity)) out("launch", at, spot({ on: l.from }, at));
+      if (ship) for (const at of new Set(departures(l, ship.kind).map((d) => (l.kind === "tubes" ? l.at + d.salvo * l.every : d.at)))) if (at < (l.until ?? Infinity)) out("launch", at, spot({ on: l.from }, at));
     }
     for (const r of staging.rocks ?? []) { for (const h of r.shelled ?? []) seen("heat", h.at, r.at, 1.1); if (r.gone !== undefined) seen("crack", r.gone, r.at, 1.5); }
+    const { storms = [], flares = [], mines = [] } = staging.hazards ?? {};
+    // Only what is near enough to matter: a stroke laid by hand always is, a cloud's own only close by.
+    for (const s of storms) {
+      for (const k of s.strikes ?? []) seen("thunder", k.at, k.from, 1.4);
+      let last = -9;
+      for (const k of strikesOf(s, end)) if (k.at - last > 1.4 && !(s.strikes ?? []).some((h) => Math.abs(h.at - k.at) < 1.5)) { const near = hear(sceneAt(k.at), k.from).near; if (near > 0.16) { out("thunder", k.at, k.from); last = k.at; } }
+    }
+    for (const f of flares) score("flare", sceneAt(f.at), Math.min(1, f.k * 2.5));
+    for (const m of mines) if (m.wakes !== undefined) for (let t = m.wakes; t < (m.gone ?? end); t += 1.1) out("wakes", t, along(m.path ?? [[0, ...m.at]], t), 1.2);
     for (const k of staging.touches ?? []) seen("give", k.at, spot({ on: k.on }, k.at), 1.2);
     for (const r of staging.ranks ?? []) if (r.leaves) for (let i = 0; i < r.at.length; i += 2) out("jump", jumpsAt(r, i), rankAt(r, i, jumpsAt(r, i)), 1.4);
     // A lifepod's lamp calls each time it blinks, until it stops. One alone comes over the radio; among many, you hear
