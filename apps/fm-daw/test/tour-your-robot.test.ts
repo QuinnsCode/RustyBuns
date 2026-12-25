@@ -43,3 +43,54 @@ test.skipIf(!hasChrome)("Your robot: jam with the drum machine, hear it after a 
     expect(await page<number>("document.documentElement.scrollWidth - innerWidth")).toBe(0);
   } finally { await tab.close(); }
 });
+
+// With Reduce Motion on the picture draws no frames of its own until its sound is on, and a tap still lands when it was
+// tapped (#8435). Where a tap landed is read off the picture: its ring, the only circle 6 px round.
+test.skipIf(!hasChrome).each(["no-preference", "reduce"])("Your robot: taps land where they were tapped, with the band on or off (motion: %s)", async (motion) => {
+  const tab = await openTab(chrome.cdp, { w: 390, h: 844 }, true);
+  await tab.call("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: motion }] });
+  await tab.call("Page.addScriptToEvaluateOnNewDocument", { source: `(() => {
+    const p = CanvasRenderingContext2D.prototype, { arc, clearRect } = p;
+    p.clearRect = function (...a) { this.canvas.rings = []; this.canvas.drawn = (this.canvas.drawn ?? 0) + 1; return clearRect.apply(this, a); };
+    p.arc = function (...a) { if (a[2] === 6) this.canvas.rings?.push(a[0]); return arc.apply(this, a); };
+  })()` });
+  const page = <T>(expr: string) => tab.eval<T>(`(async () => (${expr}))()`);
+  const until = (what: string, expr: string) => waitFor(tab, what, expr, 30_000, undefined, 100);
+  const hero = `document.querySelector('[data-part="hero"] [data-figure-id="bot-jam"]')`;
+  const drawnIn = (ms: number) => page<number>(`(async () => { const c = ${hero}.querySelector("canvas"), was = c.drawn; await new Promise((r) => setTimeout(r, ${ms})); return c.drawn - was; })()`);
+  /** Four taps, uneven, and how far (beats) each landed from where the time since the first says it should. */
+  const tapFour = () => page<{ gaps: number[]; off: number[] }>(`(async () => {
+    const fig = ${hero}, c = fig.querySelector("canvas"), at = [];
+    fig.querySelector("[data-clear]").click();
+    for (const wait of [0, 300, 700, 450]) {
+      await new Promise((r) => setTimeout(r, wait));
+      at.push(performance.now());
+      fig.querySelector('[data-pad="60"]').dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+    }
+    const bpm = Number(/(\\d+) BPM/.exec(fig.querySelector(".lf-read").textContent)[1]), span = c.getBoundingClientRect().width - 74;
+    const gaps = c.rings.map((x) => ((((x - c.rings[0]) / span) * 8) + 8) % 8);
+    const off = gaps.map((g, i) => { const d = Math.abs(g - (((at[i] - at[0]) * bpm) / 60000) % 8); return Math.min(d, 8 - d); });
+    return { gaps, off };
+  })()`);
+  const landed = async () => {
+    const { gaps, off } = await tapFour();
+    expect(gaps).toHaveLength(4);
+    expect(Math.max(...off), `taps landed at ${gaps.map((g) => g.toFixed(2)).join(", ")} beats after the first`).toBeLessThan(0.3);
+  };
+  try {
+    await load(chrome.cdp, tab, `${vite.url}tour.html?page=your-robot`, 0);
+    await until("the band", `${hero}?.dataset.figure === "on" && !!${hero}.querySelector("[data-play]") && ${hero}.querySelector("canvas").drawn > 0`);
+    await page(`(${hero}.scrollIntoView({ block: "center" }), 0)`);
+    await landed();
+    if (motion === "reduce") expect(await drawnIn(500)).toBe(0);
+
+    await page(`${hero}.querySelector("[data-play]").click()`);
+    await until("the band playing", `${hero}.dataset.sound === "on" && ${hero}.dataset.band === "on"`);
+    expect(await drawnIn(500)).toBeGreaterThan(3);
+    await landed();
+
+    await page(`${hero}.querySelector("[data-play]").click()`);
+    await until("the band stopped", `${hero}.dataset.sound === "off"`);
+    if (motion === "reduce") expect(await drawnIn(500)).toBe(0);
+  } finally { await tab.close(); }
+});
