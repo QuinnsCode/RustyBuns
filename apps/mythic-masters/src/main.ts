@@ -99,9 +99,11 @@ import { sitCaption } from "./saucer/captions.ts";
 import { mountScenes, playNamed, sceneLink } from "@rustybuns/util/director";
 import { Memories } from "@rustybuns/util/memories";
 import { identified, intro, type Subject } from "./casefile.ts";
+import { entrance, ENTRANCES, entranceSeconds, entranceSounds } from "./entrances.ts";
+import { EntranceView } from "./entrance-view.ts";
 import { drowner } from "./drown.ts";
 import { calledOf, film, filmed, isLair, isLegend, lairOf, type Part, seenFilms, type Star, STARS } from "./films/script.ts";
-import { filmSound } from "./films/sound.ts";
+import { filmSound, heardIn } from "./films/sound.ts";
 import { filmStage } from "./films/stage.ts";
 import { ambience } from "./world/ambience.ts";
 import { findTape, ISLE_N, isleTapesFound, lightFire, sight, tapeOf, tapesFound, type Poi } from "./world/poi.ts";
@@ -566,6 +568,17 @@ function rollFilm(id: string, part: Part): boolean {
   filmsSeen.add(id, part);
   return true;
 }
+/** Every other creature's way in (src/entrances.ts), drawn on the fight's own scene from the first one on. */
+let entering: EntranceView | null = null;
+/** The foe of the fight on now, coming in: whole the first time it is met on this device, its end after that. */
+function rollEntrance(short?: boolean): boolean {
+  if (!m) return false;
+  const you = m.f[mine]!, f = m.f[foeOf(m, mine)]!, id = f.c.id.replace(/^wild-/, ""), seen = `met:${id}`, body = (x: Fighter) => ({ pos: { ...x.pos }, tall: x.b.height, round: x.b.radius });
+  const s = entrance(id, { foe: body(f), you: body(you), aspect: camera.aspect }, { short: short ?? filmsSeen.has(seen, "entrance"), still: matchMedia("(prefers-reduced-motion: reduce)").matches });
+  if (!s || !director.play(s)) return false;
+  filmsSeen.add(seen, "entrance");
+  return true;
+}
 let poke = false; // a key or a tap this frame, to cut a scene short
 let skipped: CutScene | null = null; // the scene a key cut short, while it fades out on real time (frame)
 let pending: { m: Match; bound: boolean } | null = null; // a fight over, its result waiting on a freeze frame
@@ -610,7 +623,7 @@ function fight(a: Creature, b: Creature, skin: string, watch = false, vs = false
   if (!teams || !vs) wildBot = null;
   const night = trip || coopAt ? world.ambient().night : 0; // read before the world is put away
   staged = null; world.hide(); shelf?.dispose(); shelf = null;
-  for (const o of [arena, ...models, ...puppets.map((p) => p?.group)]) if (o) scene.remove(o);
+  for (const o of [arena, ...models, ...puppets.map((p) => p?.group)]) o?.removeFromParent();
   puppets = [null, null]; moveFx.clear();
   const look = ALL_SKINS[skin] ?? SKINS.stadium!;
   arenaLook = ALL_SKINS[skin] ? skin : "stadium";
@@ -735,6 +748,7 @@ function fightTrip() {
   if (f && trip.foeHp === null && !(kind === "mythic" && rollFilm(foe.id, "entrance")) && (kind === "keeper" || kind === "mythic" || (kind === "wild" && (trip.known === "new" || !!foe.title)))) {
     const place = kind === "keeper" ? sections(region)[trip.k]!.name : region.name;
     const sub = kind === "mythic" ? `The mythic of ${region.name} · Lv ${foe.level}` : kind === "keeper" ? `Keeper of ${place} · Lv ${foe.level}` : foe.title ? `${foe.title} · Sighting · Lv ${foe.level}` : `Wild · Lv ${foe.level}`;
+    rollEntrance(); // then its case file
     director.play(intro(subject(foe.id, region, { kind, known: trip.known, bound: boundCount(journey), place, sub }), f.pos, f.b.height, trip.k));
   }
   // The Book weighs the fight before it starts (src/gap.ts): its level against the one you sent in, on a scrap of its paper.
@@ -944,7 +958,7 @@ function menuPage(): HTMLElement | null {
 function hideScreens(page: HTMLElement | null = null) { director.cut(); pending = null; $("#hud").hidden = true; document.getElementById("gapNote")?.toggleAttribute("hidden", true); pages.show(page); }
 /** The fight's stage (the arena, its beasts) and the screens put away, for the world. */
 function clearStage() {
-  for (const o of [arena, ...models, ...puppets.map((p) => p?.group)]) if (o) scene.remove(o);
+  for (const o of [arena, ...models, ...puppets.map((p) => p?.group)]) o?.removeFromParent();
   arena = null; models = []; puppets = [null, null]; m = null; trip = null;
   moveFx.clear();
   hideScreens();
@@ -2330,6 +2344,8 @@ function shownY(f: Match["f"][number]): number {
   return f.state !== "ledge" && Math.hypot(f.pos.x, f.pos.z) > ARENA.radius ? Math.max(f.pos.y, lawn?.y ?? -Infinity) : f.pos.y;
 }
 function draw(m: Match, alpha: number) {
+  const enter = director.stage.enter, newcomer = enter ? foeOf(m, mine) : -1;
+  if (!enter && entering?.on) entering.off(m.f[foeOf(m, mine)]);
   m.f.forEach((f, i) => {
     const g = models[i]!;
     g.position.set(f.pos.x, shownY(f), f.pos.z);
@@ -2343,6 +2359,7 @@ function draw(m: Match, alpha: number) {
     const tempo = f.act?.move.tempo, full = tempo?.kind === "charge" ? Math.min(1, holding(f) / (tempo.full * HZ)) ** 2 : 0; // a held swing pales as it fills, so you see it is about to go: a full strong breaks a guard
     const flash = Math.max(struck, armoured ? 0.15 + 0.2 * full : holding(f) > 0 ? 0.3 : f.invuln ? (m.tick % 8 < 4 ? (f.state === "ledge" ? 0.2 : 0.12) : 0) : 0); // brighter in the lip's shadow
     const p = puppets[i];
+    if (p && enter && i === newcomer) { p.flash(0xffffff, 0); (entering ??= new EntranceView(scene)).pose(enter, f, p, alpha, m.f[mine]!.pos, lawn?.y ?? 0); return; }
     // a blow lands as a hot pulse in the hide, not a white wash: white on a grey hide reads as the texture failing
     if (p) { const foe = m.f[foeOf(m, i)]!; p.square = m.over ? 0 : clamp((Math.hypot(foe.pos.x - f.pos.x, foe.pos.z - f.pos.z) - f.b.radius - foe.b.radius - 0.8) / 1.2, 0, 1); p.update(f, alpha, m.tick, foe.pos, foe.b.radius); if (shownY(f) > f.pos.y) p.group.position.y = shownY(f); p.flash(armoured ? (full > 0.6 ? 0xffee88 : 0xe8a020) : holding(f) > 0 ? 0xffee88 : struck > 0.01 ? 0xff6a30 : 0xffe8d0, flash); return; }
     const torso = g.children[0] as THREE.Mesh, mat = torso.material as THREE.MeshStandardMaterial;
@@ -3199,7 +3216,8 @@ function frame(now: number) {
   frameShot(director.stage.shot);
   cinema(director.stage);
   drown.update(director.stage);
-  filmNoise.update(director.paused ? null : director.stage.film);
+  const { film: rolling, enter: comer } = director.stage;
+  filmNoise.update(director.paused ? null : rolling ? heardIn(rolling) : comer && { key: `in ${comer.id}`, t: comer.t, sounds: entranceSounds(comer.id) });
   // (never while a film is on: a new set takes the place of the one that is playing)
   if (world.shown && journey && !world.hunted && director.beat?.id !== "film") { const g = REGIONS[world.pose().region - 1]; if (g?.tier === "playable" && cleared(journey, g.n) >= SECTIONS - 1) {
     // the way in to its lair comes first, while that is still to see; once you are down there, or through, it is the mythic's own
@@ -3230,7 +3248,7 @@ let shelf: ReturnType<typeof gallery> | null = null, shelfPage = 0, shelfDetail:
 function showGallery(page: number, detail: Detail = shelfDetail) {
   shelfPage = page; shelfDetail = detail; crowdView = false;
   shelf?.dispose();
-  for (const o of [...models, ...puppets.map((p) => p?.group)]) if (o) scene.remove(o);
+  for (const o of [...models, ...puppets.map((p) => p?.group)]) o?.removeFromParent();
   m = null; world.hide(); moveFx.clear();
   shelf = gallery(scene, camera, ROSTER, page, detail);
   pages.show(null); $("#hud").hidden = false;
@@ -3244,7 +3262,7 @@ let crowdView = false;
 const crowdCam = (now: number) => { const t = now / 9000; camera.position.set(Math.cos(t) * 13, 2.6, Math.sin(t) * 13); camera.lookAt(Math.cos(t) * 24, 3.4, Math.sin(t) * 24); };
 function showCrowd(clip: string | null) {
   shelf?.dispose(); shelf = null;
-  for (const o of [...models, ...puppets.map((p) => p?.group)]) if (o) scene.remove(o);
+  for (const o of [...models, ...puppets.map((p) => p?.group)]) o?.removeFromParent();
   m = null; world.hide(); moveFx.clear();
   if (!crowdOf(arena)) { if (arena) scene.remove(arena); arena = buildArena(scene, SKINS.stadium!); setGrade(SKINS.stadium!); }
   const crowd = crowdOf(arena)!;
@@ -3264,7 +3282,7 @@ let titans: ReturnType<typeof import("./world/titan-models/bench.ts").titanBench
 async function showTitan(id: string | null) {
   const { titanBench } = await import("./world/titan-models/bench.ts");
   shelf?.dispose(); shelf = null; crowdView = false;
-  for (const o of [...models, ...puppets.map((p) => p?.group), arena]) if (o) scene.remove(o);
+  for (const o of [...models, ...puppets.map((p) => p?.group), arena]) o?.removeFromParent();
   arena = null; m = null; world.hide(); moveFx.clear(); titans?.dispose();
   pages.show(null); $("#hud").hidden = false;
   titans = titanBench(scene, camera, $("#hud"), id);
@@ -3625,6 +3643,8 @@ Object.assign(window, {
         const id = f.c.id.replace(/^wild-/, ""), g = REGIONS[creature(id).region - 1] ?? REGIONS[0]!;
         return director.play(intro(subject(id, g, { kind, known, bound, place: g.name, sub: `Keeper of ${g.name} · Lv 5` }), f.pos, f.b.height, 0));
       },
+      /** Plays the current fight's foe's way in (src/entrances.ts), whole or its short end; the answer is its seconds, or 0. `entrances()` lists who has one. */
+      entrance: (short = false) => { director.cut(); const f = m?.f[foeOf(m, mine)]; return f && rollEntrance(short) ? entranceSeconds(f.c.id) : 0; }, entrances: () => Object.keys(ENTRANCES), /** Both fighters' models are on. */ dressed: () => puppets.every(Boolean),
       /** The scenes you've seen to their end, to watch again; `recall(id)` plays one (`t`: held at that second). */
       memories: () => memories.list(), recall: (id: string, t?: number) => recall(id, t ?? null),
       /** Plays the reveal of binding the foe as the `bound`-th creature (src/casefile.ts). */
