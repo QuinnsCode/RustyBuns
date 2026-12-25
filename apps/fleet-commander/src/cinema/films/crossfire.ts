@@ -9,7 +9,7 @@ import { adrift, behind, beside, between, helm, over, round, track, type Way } f
 import { CORE_GRADE } from "./core.ts";
 
 /** Seconds: broadside; the frigate is in the way; the cruiser's drives go; she breaks. */
-export const LEVEL = 32, SCREEN = 41.5, LOST = 54, BROKE = 80;
+export const LEVEL = 32, SCREEN = 41.5, LOST = 54, BROKE = 83;
 const END = 112, PACE = 9;
 /** Both lines run the same way, and from far apart come together: `x` along the line, from this `z` in to that one. */
 const line = (x: number, y: number, far: number, near: number, late = 0): Way => (t) => [x + PACE * t, y, near + (far - near) * (1 - smooth((t + 6 - late) / (LEVEL + 6)))];
@@ -24,8 +24,8 @@ const anchor = over(beside(flagship, [330, 40, -150]), between(beside(flagship, 
 /** She stops the beam, and it is the last thing she does under power. */
 const stopped = adrift(anchor, 47, [-1.4, -2.4, 1.6]);
 const shoal = over(beside(calder, [104, 44, -120]), between(calder, tide, 0.24), 62, 70);
-const gull = ((): Way => { const own = (off: readonly (readonly [number, number, number, number])[]): Way => (t) => { const i = Math.max(0, off.findLastIndex((p) => p[0] <= t)), a = off[i]!, b = off[i + 1] ?? a, k = b === a ? 0 : (t - a[0]) / (b[0] - a[0]); return [PACE * t + a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k, a[3] + (b[3] - a[3]) * k]; }; const legs = own([[0, 560, 30, -1300], [30, 560, 30, -330], [56, 520, 24, -190], [63, 292, 16, 60], [71, 292, 20, 440], [80, 420, 60, 900], [112, 900, 200, 2200]]); return (t) => { let s: Vec = [0, 0, 0]; for (let i = -4; i <= 4; i++) { const p = legs(t + i * 0.7); s = [s[0] + p[0] / 9, s[1] + p[1] / 9, s[2] + p[2] / 9]; } return s; }; })();
-const docks = over(over(line(-760, -60, 1900, 860), beside(calder, [-20, -20, 210]), 38, 64), beside(calder, [-6, -6, 100]), 62, 75);
+const gull = ((): Way => { const own = (off: readonly (readonly [number, number, number, number])[]): Way => (t) => { const i = Math.max(0, off.findLastIndex((p) => p[0] <= t)), a = off[i]!, b = off[i + 1] ?? a, k = b === a ? 0 : (t - a[0]) / (b[0] - a[0]); return [PACE * t + a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k, a[3] + (b[3] - a[3]) * k]; }; const legs = own([[0, 560, 30, -1300], [30, 560, 30, -330], [62, 520, 24, -190], [70.5, 240, 16, 60], [79, 240, 20, 440], [88, 420, 60, 900], [112, 900, 200, 2200]]); return (t) => { let s: Vec = [0, 0, 0]; for (let i = -4; i <= 4; i++) { const p = legs(t + i * 0.7); s = [s[0] + p[0] / 9, s[1] + p[1] / 9, s[2] + p[2] / 9]; } return s; }; })();
+const docks = over(over(line(-760, -60, 1900, 860), beside(calder, [-20, -20, 210]), 50, 84), beside(calder, [-6, -6, 100]), 86, 99);
 
 /** Bows on to the other line, then broadside to it. */
 const about = (yaw: number, late = 0, ...then: readonly (readonly [number, number, number?])[]) => helm([[8 + late, yaw], [36 + late, 0], ...then], -6, END);
@@ -39,7 +39,7 @@ const HOLE: Way = (t) => chance(t);
 const guns = (from: string, to: string, side: "navy" | "rim", start: number, end: number, every: number, x = 0.2, more: Partial<Volley> = {}): Volley => ({ from: { on: from, where: [x, 0.4, side === "navy" ? -0.4 : 0.4] }, to: { on: to }, gun: "bolt", side, start, end, every, size: 1.5, spread: [24, 9, 14], ...more });
 const beam = (from: string, to: string, start: number, end: number, where: Vec = [0, 0.3, 0.6], more: Partial<Volley> = {}): Volley => ({ from: { on: from, where: [0.3, 0.3, -0.4] }, to: { on: to, where }, gun: "phase", side: "navy", start, end, every: 1, ...more });
 /** Two of ours with somebody of theirs between them: both stop, and start again when she is out. */
-const HELD = [64.8, 69.4] as const;
+const HELD = [71.8, 77] as const;
 const guard = (from: string, to: string, side: "navy" | "rim", start: number, end: number, x: number, z: number, every = 0.07): Volley => ({ from: { on: from, where: [x, 0.4, z] }, to: { on: to }, gun: "pdc", side, start, end, every, spread: [16, 8, 16] });
 
 export const crossfire: Staging = {
@@ -70,7 +70,7 @@ export const crossfire: Staging = {
     { ...beam("open-hand", "flagship", 36.4, SCREEN - 0.6, [0, -0.5, -0.5]), side: "rim", from: { on: "open-hand", where: [0.4, 0.4, 0.4] } }, { ...beam("open-hand", "anchor", SCREEN - 0.6, 46.6, [0, 0.2, -0.5]), side: "rim", from: { on: "open-hand", where: [0.4, 0.4, 0.4] }, size: 1.4 },
     // The carrier's own guards have a friend's hull between them and the bombers.
     guard("open-hand", "harrow", "rim", 49, 52, 0.3, 0.5, 0.12),
-    ...([["vigil", -0.5, -0.4], ["vigil", -0.6, 0.4], ["flagship", 0.8, -0.3], ["flagship", 0.6, 0.4]] as const).flatMap(([on, x, z]) => [guard(on, "gull", "navy", 57, HELD[0], x, z), guard(on, "gull", "navy", HELD[1] + 1, 78, x, z)]),
+    ...([["vigil", -0.5, -0.4], ["vigil", -0.6, 0.4], ["flagship", 0.8, -0.3], ["flagship", 0.6, 0.4]] as const).flatMap(([on, x, z]) => [guard(on, "gull", "navy", 64, HELD[0], x, z), guard(on, "gull", "navy", HELD[1] + 1, 85, x, z)]),
     ...[0.5, -0.3].map((x) => guard("shoal", "tidewall", "navy", 66, 90, x, -0.4, 0.09)),
   ],
   launches: [{ kind: "tubes", id: "bats", from: "flagship", role: "interceptor", at: 21.4, salvos: 2, every: 1.8, until: 29.6 }],
