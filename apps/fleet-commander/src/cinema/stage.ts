@@ -11,7 +11,6 @@ import type { Role, ShipKind, Side } from "../names.ts";
 import { craftGeometry } from "../view/craft.ts";
 import { CRAFT_SIZE } from "../view/launch-gear.ts";
 import { bake, meets, placeOn, TINT } from "./bake.ts";
-import { Board } from "./board.ts";
 import { Dangers } from "./hazards.ts";
 import { Fire, NOISE, type Vec } from "./fx.ts";
 import { Bats } from "./bat.ts";
@@ -123,9 +122,6 @@ export class WarStage {
   /** This frame's beams, laid with its other lines of light. */
   private beams: { at: Vec; back: Vec; k: number }[] = [];
   private dangers: Dangers | null = null;
-  private board: Board | null = null;
-  /** This second's reactor board, if one is on the picture. */
-  private showing: { a: Staging["actors"][number]; k: number } | null = null;
   private struck: ReadonlyMap<string, readonly Strike[]> = new Map();
   private staged: { id: string; s: Staging } | null = null;
   private dummy = new THREE.Object3D();
@@ -244,8 +240,6 @@ export class WarStage {
       // Three of them, a little apart, that meet on the mark.
       for (const [y, z] of [[0, -0.16], [0.1, 0], [0, 0.16]] as const) { const from = placeOn(g, size(hg), [o[0], o[1] + y, o[2] + z], t); this.beams.push({ at, back: [from[0] - at[0], from[1] - at[1], from[2] - at[2]], k }); }
     }
-    const b = s.boards?.find((b) => t >= b.from && t < b.to), a = b && s.actors.find((a) => a.id === b.on);
-    this.showing = a && b ? { a, k: Math.min(1, (t - b.from) / 0.4, (b.to - t) / 0.4) } : null;
     this.draw(t, shot, { sky: s.sky, world: s.world, grade: s.grade, hand: s.hand ?? 0.4 }, ships, crafts, w, h);
   }
 
@@ -288,9 +282,8 @@ export class WarStage {
     const flare = this.dangers?.flare(t) ?? 0, at = this.canopy.copy(this.fire.shared.uSun.value).multiplyScalar(1000).add(this.camera.position).project(this.camera);
     this.grade.uniforms["uFlare"]!.value = flare; this.grade.uniforms["uSunAt"]!.value.set(at.x / 2 + 0.5, at.y / 2 + 0.5, at.z < 1 ? 1 : 0);
     this.sun.intensity = 5 * (1 + flare * 2.4);
-    if (!this.staged) this.showing = null;
     this.shadeRound(shot, ships);
-    this.render(t);
+    this.render();
   }
 
   /** The gas behind each drive: a hard bright root in the nozzle and a bell that thins to nothing, as long as it is pushing.
@@ -438,7 +431,7 @@ export class WarStage {
     this.fire.shared.uSize.value.set(x, y);
   }
 
-  private render(t: number) {
+  private render() {
     const r = this.renderer, was = { tone: r.toneMapping, clear: r.autoClear, shadow: r.shadowMap.enabled, colour: r.getClearColor(new THREE.Color()), alpha: r.getClearAlpha() };
     r.toneMapping = THREE.NoToneMapping; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap; r.autoClear = true;
     r.setRenderTarget(this.solid); r.setClearColor(0x000000, 1); r.render(this.scene, this.camera);
@@ -447,7 +440,6 @@ export class WarStage {
     this.quad.material = this.mixer; r.setRenderTarget(this.mixed); r.render(this.quad, this.flat);
     this.bloom.render(r, this.over, this.mixed, 0, false);
     this.quad.material = this.grade; r.setRenderTarget(null); r.render(this.quad, this.flat);
-    if (this.showing) { const b = (this.board ??= new Board()); b.draw(this.showing.a, t, this.showing.k, this.size.x / Math.max(1, this.size.y)); r.autoClear = false; r.render(b.scene, this.flat); }
     r.toneMapping = was.tone; r.autoClear = was.clear; r.shadowMap.enabled = was.shadow; r.setClearColor(was.colour, was.alpha);
   }
 

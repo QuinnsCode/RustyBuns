@@ -102,8 +102,6 @@ export interface Staging {
   ice?: boolean;
   /** What is out there to be feared (hazards.ts). */
   hazards?: Hazards;
-  /** When a ship's reactor board is on the picture: who gets the power, as her engineer sees it. */
-  boards?: readonly { from: number; to: number; on: string }[];
   /** How much the camera is held by hand, 0 to 1. */
   hand?: number;
 }

@@ -64,7 +64,6 @@ export const byrne: Staging = {
     ...[134.6, 136.4, 138.6, 140.4, 142.6, 144.2, 145.6, 147.4].map((t, i) => rod(t, [0.4, -0.2, 0.15, -0.4, 0.55, -0.05, -0.75, -0.7][i]!, i % 3 === 2 ? "vigil" : "flagship")),
     { from: { on: "vigil", where: [0.3, 0.7, 0.3] }, to: { on: "eel", where: [-0.2, 0.1, 0] }, gun: "missile", tip: "breach", side: "navy", start: 135, end: 138, every: 0.8, spread: [40, 12, 14], downed: 0.2 },
   ],
-  boards: [{ from: 46, to: 62, on: "anselm" }, { from: 114, to: 131, on: "eel" }],
   bridge: [
     { from: 13, to: 30, tall: 1.5, side: -0.92, who: "cast.recruit", ahead: 0.2, others: [{ who: "cast.admiral", side: 0.8, ahead: 0.8 }, { who: "cast.flagcaptain", side: 1.7, ahead: 0.4 }] },
     { from: 80, to: 97, tall: [1.45, 1.15], side: [-0.9, -0.75], who: "cast.recruit", ahead: 0.4, others: [{ who: "cast.admiral", side: 0.95, ahead: 0.5 }] },
