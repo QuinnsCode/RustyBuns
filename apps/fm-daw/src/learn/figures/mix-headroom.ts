@@ -6,7 +6,7 @@ import { ELECTRON, font, legendItem, note, slider } from "./figure-ui.ts";
 import { mixBench, signed } from "./mix-bench.ts";
 import { clipped, gainOf, measure, mixdown, PARTS, turned, type Mix } from "./mix-maths.ts";
 
-const HOT = "#e2674a", TOP = 1.5;
+const HOT = "#e2674a", TOP = 1.35;
 
 export const mount: MountFigure = (el, opts) => {
   let parts = 4, tracks = 0, master = 0, sum: Mix | null = null;

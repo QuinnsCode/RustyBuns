@@ -3,21 +3,22 @@
 // the desk's own EQ curve, and the readout says how much of the ring is left. A low cut clears what the keys don't need.
 import type { MountFigure } from "./index.ts";
 import { axisNames, choice, dot, gridY, HOLE, legendItem, note, plotArea, slider, type Canvas, type Palette, type Plot } from "./figure-ui.ts";
-import { COLOR, freqGrid, freqX, hills, mixBench, powerDb, signed } from "./mix-bench.ts";
+import { COLOR, evened, freqGrid, freqX, hills, mixBench, powerDb, signed } from "./mix-bench.ts";
 import { band, BANDS, curve, mixdown, RING, ringLeft } from "./mix-maths.ts";
 import { si } from "./figure-maths.ts";
 
 /** An EQ's curve over a part's spectrum: 0 dB of EQ is the line across the middle, ±18 dB its reach. Shared with `mix-shape`. */
 export function eqPicture(c: Canvas, pal: Palette, o: { before: ArrayLike<number>; eq: ArrayLike<number>; on: boolean; color: string; dots: readonly (readonly [number, number])[] }): Plot {
   const p = plotArea(c, { l: 50, r: 12, t: 14, b: 40 }), y = (d: number) => (p.y0 + p.y1) / 2 - (Math.max(-18, Math.min(18, d)) / 18) * ((p.y1 - p.y0) / 2), x = freqX(p);
+  const shape = evened(o.before, 1);
   // the spectrum has its own scale: its top a little under the top of the plot, 60 dB down at the bottom
   let top = -120;
-  for (let i = 0; i < BANDS.length; i++) top = Math.max(top, powerDb(o.before[i]!));
+  for (let i = 0; i < BANDS.length; i++) top = Math.max(top, powerDb(shape[i]!));
   const ys = (d: number) => p.y0 + ((top + 14 - d) / 60) * (p.y1 - p.y0);
   freqGrid(c, p, pal);
   for (const d of [-12, -6, 0, 6, 12]) gridY(c, p, pal, y(d), d > 0 ? `+${d}` : String(d), d === 0);
-  hills(c, p, (i) => powerDb(o.before[i]!), ys, { line: pal.soft, dash: [4, 4] });
-  hills(c, p, (i) => powerDb(o.before[i]!) + (o.on ? o.eq[i]! : 0), ys, { fill: o.color, line: o.color });
+  hills(c, p, (i) => powerDb(shape[i]!), ys, { line: pal.soft, dash: [4, 4] });
+  hills(c, p, (i) => powerDb(shape[i]!) + (o.on ? o.eq[i]! : 0), ys, { fill: o.color, line: o.color });
   const { ctx } = c;
   ctx.strokeStyle = HOLE; ctx.lineWidth = 3; ctx.globalAlpha = o.on ? 1 : 0.35; ctx.beginPath();
   BANDS.forEach((hz, i) => { if (i) ctx.lineTo(x(hz), y(o.eq[i]!)); else ctx.moveTo(x(hz), y(o.eq[i]!)); });

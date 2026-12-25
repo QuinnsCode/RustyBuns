@@ -47,7 +47,7 @@ export const lesson: ConceptLesson = {
     { ask: "A window one octave wide sits on 1 kHz. Where are its edges?", answer: "1000 / 1.414 ≈ 707 Hz and 1000 × 1.414 ≈ 1414 Hz. Their ratio is 2: one octave." },
   ],
   check: {
-    say: "Open QDAW, press Start, then Play, and open the Mixer tab under the notes. The small curve beside a strip's name opens its Shape, with the sound's own spectrum behind the line. Open the Bass, then the Hat, and see where each one lives. On the Bass, double-click the line near 100 Hz to add a dot, and hold the dot still for a moment: you hear only that range until you let go.",
+    say: "Open QDAW, press Start, then Play, and open the Shape tab under the notes. The shape behind the line is the sound itself, by frequency. Double-click the line near 100 Hz to add a dot, then hold the dot still for a moment: you hear only that range, and you can drag it along to hear the next one, until you let go. Then choose Bass and Hat in \"Shape on\" and see where each one lives.",
     href: "/desk",
   },
   why: { say: "Why does the ear work in ratios, for pitch and for loudness? It lets one sense cover a huge range. The scale built for that is the decibel, one stop down.", lesson: "decibels" },

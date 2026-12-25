@@ -121,6 +121,12 @@ export function hills(c: Canvas, p: Plot, db: (i: number) => number, y: (db: num
   path(); ctx.strokeStyle = look.line; ctx.lineWidth = 2; ctx.setLineDash(look.dash ?? []); ctx.stroke();
   ctx.restore();
 }
+/** A spectrum evened out over `reach` bands (sixths of an octave) each way, so its shape shows and not every note. */
+export const evened = (power: ArrayLike<number>, reach: number): number[] => BANDS.map((_, i) => {
+  let sum = 0, n = 0;
+  for (let k = Math.max(0, i - reach); k <= Math.min(BANDS.length - 1, i + reach); k++) { sum += power[k]!; n++; }
+  return sum / n;
+});
 export const powerDb = (p: number) => 10 * Math.log10(Math.max(p, 1e-12));
 export const signed = (db: number, digits = 1) => { const t = db.toFixed(digits); return `${Number(t) > 0 ? "+" : ""}${Number(t) === 0 ? (0).toFixed(digits) : t} dB`; };
 export const partWords = (id: PartId) => PARTS.find((p) => p.id === id)!.words;

@@ -2,7 +2,7 @@
 // curve (A-weighting). Slide a one-octave window along and hear only what is in it, through the desk's own band pass.
 import type { MountFigure } from "./index.ts";
 import { axisNames, choice, gridY, legendItem, note, plotArea, slider } from "./figure-ui.ts";
-import { COLOR, freqGrid, freqX, hills, mixBench, powerDb, signed } from "./mix-bench.ts";
+import { COLOR, evened, freqGrid, freqX, hills, mixBench, powerDb, signed } from "./mix-bench.ts";
 import { aWeight, band, measure, mixdown, noteName, PARTS, turned } from "./mix-maths.ts";
 import { si } from "./figure-maths.ts";
 
@@ -20,7 +20,9 @@ const LIFT = 12;
 export const liftFor = (peak: number, rms: number) => Math.max(0, Math.min(LIFT, -20 - rms, -peak));
 
 export const mount: MountFigure = (el, opts) => {
-  let hz = 250, only: "all" | "window" = "all", lift = 0;
+  // 40 Hz to 12 kHz in even steps to the ear: each one is the same ratio
+  const at = (v: number) => 40 * 300 ** (v / 100), START = 32;
+  let hz = at(START), only: "all" | "window" = "all", lift = 0;
   const b = mixBench(el, opts, {
     name: "The song's parts by frequency, and a window to hear one octave at a time", play: "Play the song",
     height: (w) => Math.max(270, Math.min(370, w * 0.5)),
@@ -40,7 +42,7 @@ export const mount: MountFigure = (el, opts) => {
       ctx.fillStyle = "rgba(255,255,255,.1)"; ctx.fillRect(lo, p.y0, hi - lo, p.y1 - p.y0);
       freqGrid(c, p, b.pal);
       for (const d of [-20, -40, -60, -80]) gridY(c, p, b.pal, y(d), String(d));
-      for (const { id } of [...PARTS].reverse()) hills(c, p, (i) => powerDb(power[id][i]!), y, { fill: COLOR[id], line: COLOR[id], alpha: 0.2 });
+      for (const { id } of [...PARTS].reverse()) { const shape = evened(power[id], 2); hills(c, p, (i) => powerDb(shape[i]!), y, { fill: COLOR[id], line: COLOR[id], alpha: 0.2 }); }
       // the ear's curve hangs from the top line: 0 dB at 1 kHz
       ctx.strokeStyle = b.pal.text; ctx.lineWidth = 2; ctx.setLineDash([6, 4]); ctx.beginPath();
       for (let k = 0; k <= 120; k++) { const f = 20 * 1000 ** (k / 120), Y = Math.min(p.y1, y(-22 + aWeight(f))); if (k) ctx.lineTo(x(f), Y); else ctx.moveTo(x(f), Y); }
@@ -50,9 +52,7 @@ export const mount: MountFigure = (el, opts) => {
   });
   for (const { id, words } of PARTS) legendItem(b.f, COLOR[id], "line", words);
   legendItem(b.f, b.pal.text, "dash", "how a quiet ear hears each frequency");
-  // 40 Hz to 12 kHz in even steps to the ear: each one is the same ratio
-  const at = (v: number) => 40 * 300 ** (v / 100);
-  slider(b.f, { label: "Window", min: 0, max: 100, step: 1, value: Math.round((100 * Math.log(hz / 40)) / Math.log(300)), show: (v) => si(at(v), "Hz", 3), onInput: (v) => { hz = at(v); b.again(); } });
+  slider(b.f, { label: "Window", min: 0, max: 100, step: 1, value: START, show: (v) => si(at(v), "Hz", 3), onInput: (v) => { hz = at(v); b.again(); } });
   choice(b.f, "Hear", [{ id: "all", words: "The whole song" }, { id: "window", words: "Only the window" }] as const, only, (id) => { only = id; b.again(); });
   note(b.f, `The window is one octave wide. A quiet window is turned up by as much as ${LIFT} dB so you can hear it: "Turned up" says how much. The ear's curve is A-weighting, a rough average for quiet sound.`);
   return b.dispose;
