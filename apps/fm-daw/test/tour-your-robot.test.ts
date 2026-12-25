@@ -91,7 +91,7 @@ test.skipIf(!hasChrome).each(["no-preference", "reduce"])("Your robot: taps land
     await landed();
 
     await page(`${hero}.querySelector("[data-play]").click()`);
-    await until("the band stopped", `${hero}.dataset.sound === "off"`);
+    await until("the band stopped", `${hero}.dataset.sound === "off" && ${hero}.dataset.band === "off"`); // faded out and ended
     if (motion === "reduce") expect(await drawnIn(500)).toBe(0);
   } finally { await tab.close(); }
 });
