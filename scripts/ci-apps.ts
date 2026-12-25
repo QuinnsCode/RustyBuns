@@ -440,12 +440,13 @@ const changedFiles = async (base: string) => (await Bun.$`git diff --name-only -
 
 // Editing one app's row in APPS should only rerun that app. Returns the apps whose rows changed,
 // or "all" when any other line of this file did.
-async function rowChanges(base: string): Promise<Set<string> | "all"> {
-  const diff = await Bun.$`git diff -U0 ${base}...HEAD -- scripts/ci-apps.ts`.text();
+const rowChanges = async (base: string) => rowsIn(await Bun.$`git diff -U0 ${base}...HEAD -- scripts/ci-apps.ts`.text());
+/** The apps whose rows a `git diff -U0` of this file changes, or "all". A row may end in a // comment. */
+export function rowsIn(diff: string): Set<string> | "all" {
   const apps = new Set<string>();
   for (const line of diff.split("\n")) {
     if (!/^[+-](?![+-])/.test(line) || /^[+-]\s*$/.test(line)) continue;
-    const row = line.match(/^[+-]\s*"([\w-]+)":\s*\{.*\},?\s*$/);
+    const row = line.match(/^[+-]\s*"([\w-]+)":\s*\{.*\},?\s*(?:\/\/.*)?$/);
     if (!row) return "all";
     if (APPS[row[1]!]) apps.add(row[1]!);
   }

@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { APPS, appsFor, crateUsers, docRead, dropSample, generatedOnly, importWalk, laneCommands, packageTests, packageUsers, sharedCode, slowRun, sparseDirs, testsReaching, weigh, wideLanes } from "./ci-apps.ts";
+import { APPS, appsFor, crateUsers, docRead, dropSample, generatedOnly, importWalk, laneCommands, packageTests, packageUsers, rowsIn, sharedCode, slowRun, sparseDirs, testsReaching, weigh, wideLanes } from "./ci-apps.ts";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -256,4 +256,17 @@ test("a PR of only generated board files runs no app tests; one more file of any
   for (const extra of ["apps/fm-daw/circuits/q-fuzz.tsx", "apps/fm-daw/circuits/q-fuzz/board.ts", "apps/fm-daw/scripts/pcb.ts", "apps/fm-daw/package.json", "bun.lock"])
     expect([extra, generatedOnly([...fab, extra])]).toEqual([extra, false]);
   expect(generatedOnly([])).toBe(false);
+});
+
+// #8408: fm-daw's row ends in a // comment, so editing it counted as a pipeline change: every app's tests ran and
+// desktop-drop dry-ran its samples, not fm-daw.
+test("a PR that edits an app's row runs that app, whether or not the row ends in a comment; any other line runs all", async () => {
+  const src = await Bun.file(join(import.meta.dir, "ci-apps.ts")).text();
+  const table = src.slice(src.indexOf("export const APPS"));
+  const rows = table.slice(0, table.indexOf("\n};")).split("\n").filter((l) => /^\s*"[\w-]+":/.test(l));
+  expect(rows.length).toBe(Object.keys(APPS).length);
+  const diff = (...lines: string[]) => ["--- a/scripts/ci-apps.ts", "+++ b/scripts/ci-apps.ts", "@@ -74 +74 @@", ...lines].join("\n");
+  for (const r of rows) expect(rowsIn(diff(`-${r}`, `+${r}`))).toEqual(new Set([r.match(/"([\w-]+)"/)![1]!]));
+  const fm = rows.find((r) => r.includes('"fm-daw"'))!;
+  for (const other of ["const RUNNERS = [", '  // "fm-daw": { test: "bun test test" },', "}; // the end"]) expect(rowsIn(diff(`+${fm}`, `+${other}`))).toBe("all");
 });
