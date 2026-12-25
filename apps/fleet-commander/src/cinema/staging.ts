@@ -36,7 +36,7 @@ export interface Actor {
   /** Its drives, 0 (cold) to 1, and the second its power fails. */
   drive?: number; dark?: number;
   /** It goes in on edge: rolled up like a blade between these seconds, so what is ahead of it sees next to nothing. */
-  edge?: { from: number; to: number; /** Seconds one roll takes (9). A big hull wants twenty and more: she starts and stops so softly that nobody sees when. */ over?: number };
+  edge?: { from: number; to: number; /** How far over she lies, in radians (1.5: right up on edge). */ tilt?: number; /** Seconds one roll takes (9). A big hull wants twenty and more: she starts and stops so softly that nobody sees when. */ over?: number };
   /** The second its weapons are brought round, quietly, to where they will be wanted, and its bays opened. */
   ready?: number;
   /** It breaks: the second, and where along it (-1 stern, 1 nose). `apart`: how hard the pieces are thrown. */
@@ -183,7 +183,7 @@ export function poseOf(a: Actor, t: number): Pose {
       const at = (w: number) => { const k = a.heavy!, own = a.steers ?? path, p = along(own, w - 1), q = along(own, w), r = along(own, w + 1), n = [0, 1, 2].map((i) => (r[i]! - p[i]!) / 2 + (r[i]! - 2 * q[i]! + p[i]!) * k); return { yaw: Math.atan2(-n[2]!, n[0]!), pitch: Math.atan2(n[1]!, Math.hypot(n[0]!, n[2]!)) }; };
       // Thrust turns it; with none, it keeps the turn it had.
       const now = at(on), was = at(on - 0.5), k = loose * 2, u = a.swing ? Math.min(1, Math.max(0, (t - a.swing.from) / (a.swing.to - a.swing.from))) : 0;
-      return { x, y, z, yaw: now.yaw + (now.yaw - was.yaw) * k + s[0] * loose + (a.swing?.yaw ?? 0) * u * u * (3 - 2 * u), pitch: now.pitch + (now.pitch - was.pitch) * k + s[1] * loose, roll: s[2] * loose + (a.edge ? 1.5 * rolled((t - a.edge.from) / (a.edge.over ?? 9), a.edge.over) * (1 - rolled((t - a.edge.to) / (a.edge.over ?? 9), a.edge.over)) : 0) };
+      return { x, y, z, yaw: now.yaw + (now.yaw - was.yaw) * k + s[0] * loose + (a.swing?.yaw ?? 0) * u * u * (3 - 2 * u), pitch: now.pitch + (now.pitch - was.pitch) * k + s[1] * loose, roll: s[2] * loose + (a.edge ? (a.edge.tilt ?? 1.5) * rolled((t - a.edge.from) / (a.edge.over ?? 9), a.edge.over) * (1 - rolled((t - a.edge.to) / (a.edge.over ?? 9), a.edge.over)) : 0) };
     }
     const way = (w: number) => { const p = along(path, w - 0.4), q = along(path, w + 0.4), dx = q[0] - p[0], dy = q[1] - p[1], dz = q[2] - p[2]; return { yaw: Math.atan2(-dz, dx), pitch: Math.atan2(dy, Math.hypot(dx, dz)) }; };
     const { yaw, pitch } = way(on), swing = way(on + 0.5).yaw - way(on - 0.5).yaw, turn = Math.atan2(Math.sin(swing), Math.cos(swing));
@@ -267,3 +267,27 @@ export function craftOf(f: Flight, i: number, t: number): [number, number, numbe
 }
 /** The second craft `i` of a flight dies (never: Infinity). */
 export const diesAt = (f: Flight, i: number) => (f.lost && i < f.lost.count ? f.lost.from + chance(i, 6) * (f.lost.to - f.lost.from) : Infinity);
+
+/** Somewhere no rock may be: along these points, so far out from the line to the rock's nearest side. */
+export interface Lane { along: readonly Vec[]; r: number }
+/** An asteroid belt between two corners. Not evenly sown: rocks lie in shoals, with a lot of small ones round each big one, and past
+ *  the corners the rest of the belt goes on as far as anyone can see. The lanes stay open: hulls, guns and lenses go down them. */
+export function belt(o: { from: Vec; to: Vec; seed: number; /** How thick it is sown (1). */ many?: number; lanes: readonly Lane[] }): Rock[] {
+  const out: Rock[] = [], many = o.many ?? 1, size = [0, 1, 2].map((n) => o.to[n]! - o.from[n]!), roll = (i: number, k: number) => chance(o.seed * 131 + i, k);
+  const legs = o.lanes.flatMap((l) => l.along.slice(0, Math.max(1, l.along.length - 1)).map((a, i) => ({ a, b: l.along[i + 1] ?? a, r: l.r })));
+  const clear = (p: Vec, r: number) => legs.every(({ a, b, r: wide }) => {
+    const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]] as const, long = d[0] ** 2 + d[1] ** 2 + d[2] ** 2, k = long ? Math.min(1, Math.max(0, ((p[0] - a[0]) * d[0] + (p[1] - a[1]) * d[1] + (p[2] - a[2]) * d[2]) / long)) : 0;
+    return Math.hypot(p[0] - a[0] - d[0] * k, p[1] - a[1] - d[1] * k, p[2] - a[2] - d[2] * k) > wide + r * 1.25;
+  });
+  const shoals = Array.from({ length: 46 }, (_, i): Vec => [o.from[0] + roll(i, 1) * size[0]!, o.from[1] + roll(i, 2) * size[1]!, o.from[2] + roll(i, 3) * size[2]!]);
+  // How many, from what size to what size, and how much the small end is favoured.
+  for (const [n, [count, small, big, lean]] of ([[70, 26, 74, 1.6], [900, 5, 24, 1.7], [2600, 0.9, 5, 1.5]] as const).entries()) for (let i = 0; i < count * many; i++) {
+    const id = n * 5000 + i, r = small + roll(id, 4) ** lean * (big - small), s = shoals[Math.floor(roll(id, 5) * shoals.length)]!, near = roll(id, 6) < 0.6, wide = 0.05 + roll(id, 7) * 0.16;
+    const at = [0, 1, 2].map((k) => (near ? s[k]! + (roll(id, 8 + k) + roll(id, 11 + k) - 1) * size[k]! * wide * 1.6 : o.from[k]! + roll(id, 8 + k) * size[k]!)), p: Vec = [at[0]!, at[1]!, at[2]!];
+    if (clear(p, r)) out.push({ at: p, r, seed: id });
+  }
+  // The rest of it, far off: a band round us, thin from where we are.
+  const mid = [0, 1, 2].map((k) => (o.from[k]! + o.to[k]!) / 2), reach = Math.max(...size) * 0.6;
+  for (let i = 0; i < 700 * many; i++) { const a = roll(i, 21) * Math.PI * 2, d = reach * (1.15 + roll(i, 22) * 3.2); out.push({ at: [mid[0]! + Math.cos(a) * d, mid[1]! + (roll(i, 23) + roll(i, 24) - 1) * size[1]! * (0.7 + d / reach * 0.5), mid[2]! + Math.sin(a) * d], r: 9 + roll(i, 25) ** 3 * 80, seed: i }); }
+  return out;
+}

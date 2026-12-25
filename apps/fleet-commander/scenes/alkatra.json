@@ -6,7 +6,7 @@
   "cast": { "flagship": "war.alkatra.flagship", "magpie": "war.alkatra.magpie", "wren": "war.alkatra.wren", "gull": "war.alkatra.gull", "vigil": "war.alkatra.vigil" },
   "assets": { "set.war": "war.origin" },
   "takes": [
-    { "shot": "dolly", "seconds": 24, "from": { "on": "flagship", "offset": [ -640, 190, -430 ] }, "to": { "on": "flagship", "offset": [ -520, 160, -360 ] }, "look": { "on": "flagship", "offset": [ 210, 0, 60 ] }, "lens": [ 46, 42 ] },
+    { "shot": "dolly", "seconds": 24, "from": { "on": "flagship", "offset": [ -330, 74, -250 ] }, "to": { "on": "flagship", "offset": [ -540, 130, -310 ] }, "look": { "on": "flagship", "offset": [ 60, 0, 20 ] }, "lens": [ 50, 46 ] },
     { "shot": "dolly", "seconds": 14.59, "from": { "on": "flagship", "offset": [ 70, 118, 8 ] }, "to": { "on": "flagship", "offset": [ 70, 118, 8 ] }, "look": { "on": "flagship", "offset": [ 2600, 30, 260 ] }, "lens": [ 30, 27 ], "slow": 0.6854 },
     { "shot": "dolly", "seconds": 9, "from": { "on": "magpie", "offset": [ 330, 60, -420 ] }, "to": { "on": "magpie", "offset": [ 310, 56, -400 ] }, "look": { "on": "magpie", "offset": [ -40, 0, 10 ] }, "lens": [ 48, 45 ] },
     { "shot": "dolly", "seconds": 9, "from": { "on": "flagship", "offset": [ -120, 116, -150 ] }, "to": { "on": "flagship", "offset": [ -100, 112, -140 ] }, "look": { "on": "flagship", "offset": [ 230, 40, 40 ] }, "lens": [ 54, 50 ] },

@@ -224,6 +224,7 @@ export class Field {
     for (const m of all) m.count = 0;
     for (const s of this.stones) {
       const tall = s.r / (Math.max(1, s.at.distanceTo(camera.position) - s.r) * half), there = this.seen.intersectsSphere(this.ball.set(s.at, s.r * 1.7));
+      if (!there && s.r < 12) continue;
       const m = this.cuts[tall < 0.012 || (!there && s.r < 20) ? 3 : !there || tall < 0.04 ? 2 : tall < 0.16 ? 1 : 0]![s.shape]!;
       m.setMatrixAt(m.count++, s.m);
     }

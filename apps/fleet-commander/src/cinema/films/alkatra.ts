@@ -4,7 +4,7 @@
 // rods go through her plate and out of the other side, and she runs on. Her reactor can only be reached from right astern.
 // He is a recruit, behind the Admiral.
 import type { Vec } from "../fx.ts";
-import { chance, smooth, type Actor, type Rock, type Staging, type Volley } from "../staging.ts";
+import { belt, smooth, type Actor, type Lane, type Rock, type Staging, type Volley } from "../staging.ts";
 
 /** How long the stalk is. Every second after it is counted from its end. */
 const H = 34;
@@ -18,29 +18,41 @@ type Way = NonNullable<Actor["path"]>;
 /** Ours: coasting in fast and dark, then a long soft breath of the bow thrusters, and a walk. `off`: her place
  *  in the fight, and `from`: where she is on the way in, in line astern, so that three ships make one thin shape. */
 const stalks = (off: Vec, from: Vec = off): Way => Array.from({ length: 80 }, (_, i) => { const t = i * 2.5 - 5, slow = Math.max(0, H + 12 - t), k = Math.min(slow, 14) ** 2 / 28 + Math.max(0, slow - 14), out = smooth((t - 24) / 34), at = (n: 0 | 1 | 2) => from[n] + (off[n] - from[n]) * out; return [t, at(0) + 7 * (t - H) - 9 * k, at(1), at(2)] as const; });
-/** They come in up on edge, bow on, like a blade: next to nothing of them to see. Behind the big rock the flagship lets herself down level, all her weight in one long roll, and the other two after her. */
-const EDGE = { from: -60, to: -4, over: 29 };
-/** Dark: everything she makes is being held back for later. */
-const COLD = { at: -10, shield: 0.2, drive: 0.02, guns: 1.72 };
+/** They come in leaning over, narrow side on to the picket, and let themselves down level so slowly that it is the way they carry you see and not the roll: about a degree a second, over by the time we are on the bridge. */
+const EDGE = { from: -60, to: -12, over: 38, tilt: 0.5 };
+/** Quiet: her drives banked right down, a low burn deep in the bells, and everything else she makes held back for later. */
+const COLD = { at: -10, shield: 0.2, drive: 0.16, guns: 1.58 };
 /** Cover: a big one between us and them, and what has come off it. */
 const ROCKS: Rock[] = [{ at: [700, -20, 372], r: 172, seed: 14 }, { at: [-330, -190, 330], r: 120, seed: 21 }, { at: [250, -260, -120], r: 96, seed: 33 }, { at: [1080, 190, -300], r: 74, seed: 8 }];
-for (let i = 0; i < 420; i++) { const at: Vec = [chance(i, 1) * 2600 - 1100, (chance(i, 2) - 0.5) * 520 - 40, (chance(i, 3) - 0.5) * 1500], r = 0.8 + chance(i, 4) ** 5 * 17; if (Math.abs(at[2]) < 130 + r && at[1] > -90 - r) continue; if (Math.abs(at[2] - 560) < 80 + r && Math.abs(at[1] + 60) < 60 + r) continue; if (Math.abs(at[2] + 430) < 80 + r && Math.abs(at[1] + 80) < 60 + r) continue; ROCKS.push({ at, r, seed: 90 + i }); }
 
+/** Where the first shot is taken from: nearly still, while she goes by. */
+const LENS: Vec[] = [0, 6, 12, 18, 24].map((t) => { const k = t / 24, x = 7 * (t - H) - 9 * (H + 12 - t - 7); return [x - 330 - 210 * k, 74 + 56 * k, -250 - 60 * k]; });
 /** Across the light at a walk; then away from us as fast as they can. */
 const runs = (at: Vec, hard = 1): Way => Array.from({ length: 80 }, (_, i) => { const t = i * 2.5 - 5, on = Math.max(0, t - SEEN), k = (Math.min(on, 16) ** 2 / 32 + Math.max(0, on - 16)) * hard; return [t, at[0] + k * 22, at[1] + k * 2, at[2] - (t - H) * 7 - k * 14] as const; });
+
+/** The belt they are hunting through. It is kept off every ship's way, off the lines the guns fire down, and off our lens in the first shot. */
+const way = (p: Way): Vec[] => p.filter((_, i) => i % 4 === 0).map(([, x, y, z]) => [x, y, z]);
+const OURS = stalks([0, 0, 0]), THEIRS = runs([2700, 90, 420]), after = (p: Way, t: number): Vec => { const [, x, y, z] = p.findLast((s) => s[0] <= t) ?? p[0]!; return [x, y, z]; };
+ROCKS.push(...belt({ from: [-1500, -560, -1250], to: [3900, 460, 1350], seed: 5, lanes: [
+  { along: way(OURS), r: 128 }, { along: way(stalks([-180, -60, 560], [-560, -18, 24])), r: 62 }, { along: way(stalks([240, -80, -430], [-860, -30, -20])), r: 62 },
+  { along: way(THEIRS), r: 70 }, { along: way(runs([2860, 150, 640], 1.25)), r: 70 }, { along: way(runs([2600, 60, 170], 1.5)), r: 45 },
+  ...Array.from({ length: 12 }, (_, i): Lane => ({ along: [after(OURS, 72 + i * 7), after(THEIRS, 72 + i * 7)], r: 34 })),
+  { along: LENS, r: 9 },
+] }));
 
 export const alkatra: Staging = {
   sky: { deep: "#030407", dust: "#2a1712", glow: "#1c0c08", sun: [0.986, 0.022, 0.164], sunTint: "#e08a50", sunSize: 1.7, fill: 0.12 },
   world: { at: [48000, -14900 + 13.6 * H, 8000], r: 17600, land: "#3a2018", sea: "#140b0a", air: "#ff8a48", seed: 3.4, burning: 1.6, drift: [0, -13.6, 0] },
   grade: { exposure: 1.1, dark: "#3a2a34", light: "#ffe6cc", bleach: 0.22 }, hand: 0.12, rocks: ROCKS,
   // The haze we are hidden in: what the burning world has thrown up, still charged.
+  dust: { y: -20, thick: 420, tint: "#8a6a50" },
   hazards: { storms: [{ at: [-260, -130, -40], spread: [900, 150, 760], count: 120, size: 250, tint: "#4a2114", bolt: "#ff9a60", seed: 9, calm: 6 }] },
   // The Gull's lamp: over the rock, across our bow, and away.
   lights: [{ on: "gull", wide: 84, tint: "#ffd2a0", path: [[32, 1700, 200, 620], [38, 1100, 130, 420], [44, 420, 118, 200], [47.5, 140, 116, 20], [51, 20, 130, -260], [58, 500, 300, -900]] }],
   actors: [
     { id: "flagship", kind: "dreadnought", at: [0, 0, 0], path: stalks([0, 0, 0]), heavy: 1, edge: EDGE, ready: 52, power: { cores: 2, plan: [COLD, { at: 70, shield: 0.55, drive: 0.3, guns: 0.7 }, { at: 146, shield: 0.8, drive: 0.4, guns: 0.2 }] } },
-    { id: "vigil", kind: "destroyer", at: [0, 0, 0], path: stalks([-180, -60, 560], [-560, -18, 24]), steers: stalks([0, 0, 0]), heavy: 1, edge: { ...EDGE, to: -1 }, ready: H + 26.4, power: { cores: 2, plan: [COLD, { at: 70, shield: 0.5, drive: 0.35, guns: 0.6 }] } },
-    { id: "calder", kind: "destroyer", at: [0, 0, 0], path: stalks([240, -80, -430], [-860, -30, -20]), steers: stalks([0, 0, 0]), heavy: 1, edge: { ...EDGE, to: 1 }, ready: H + 4, power: { cores: 2, plan: [COLD, { at: 70, shield: 0.5, drive: 0.35, guns: 0.6 }] } },
+    { id: "vigil", kind: "destroyer", at: [0, 0, 0], path: stalks([-180, -60, 560], [-560, -18, 24]), steers: stalks([0, 0, 0]), heavy: 1, edge: { ...EDGE, to: -9 }, ready: H + 26.4, power: { cores: 2, plan: [COLD, { at: 70, shield: 0.5, drive: 0.35, guns: 0.6 }] } },
+    { id: "calder", kind: "destroyer", at: [0, 0, 0], path: stalks([240, -80, -430], [-860, -30, -20]), steers: stalks([0, 0, 0]), heavy: 1, edge: { ...EDGE, to: -7 }, ready: H + 4, power: { cores: 2, plan: [COLD, { at: 70, shield: 0.5, drive: 0.35, guns: 0.6 }] } },
     { id: "magpie", kind: "cruiser", at: [0, 0, 0], path: runs([2700, 90, 420]), heavy: 3, shield: { until: BARE, failing: 22 }, armor: OPEN, spin: [0.01, 0.004, 0.03], dark: ENDS + 0.4, breaks: { at: ENDS, cuts: [-0.45, 0.2], apart: 0.3, lead: 2.6, how: "spine" },
       // One reactor: running, there is little left to hold the shield up with.
       power: { cores: 1, plan: [{ at: -10, shield: 0.2, drive: 0.4, guns: 0.1 }, { at: 77, shield: 0.9, drive: 0.1, guns: 0 }, { at: SEEN - 1, shield: 0.32, drive: 0.68, guns: 0 }, { at: BARE, shield: 0, drive: 1, guns: 0 }] } },

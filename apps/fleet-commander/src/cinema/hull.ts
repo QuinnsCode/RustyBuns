@@ -6,6 +6,7 @@ import type { ShipKind, Side } from "../names.ts";
 import { SHEETS } from "../view/sheets.ts";
 import { sheetModel } from "../view/ships.ts";
 import { hullOf } from "../view/hull-glb.ts";
+import { bare, bells, type Nozzle } from "./nozzles.ts";
 import { NOISE, type Vec } from "./fx.ts";
 import { Mounts } from "./mounts.ts";
 
@@ -106,40 +107,32 @@ function shade(u: Uniforms) {
   return m;
 }
 
+/** Down a drive's mouth: a hot plate at the back behind its vanes, and walls that take its light, less towards the lip. Banked low it still burns. */
+const THROAT = /* glsl */ `
+varying vec3 vMouth;
+float throat() {
+  float r = length(vMouth.yx), burnt = sqrt(uDrive), wall = step(.001, vMouth.z);
+  vec2 vane = abs(fract(vMouth.xy * 3.5 + .5) - .5); float bars = smoothstep(.03, .1, min(vane.x, vane.y));
+  float back = (.2 + 1.5 * exp(-r * r * 4.5)) * mix(.3, 1., bars) * (.93 + .07 * sin(uT * 5. + vHull.z));
+  float side = pow(max(0., 1. - vMouth.z), 2.4) * .42 * mix(.45, 1., smoothstep(.02, .07, abs(fract(vMouth.z * 3. + .5) - .5))) + .01;
+  return burnt * mix(back, side, wall);
+}`;
+
 /** Lit things (drives, lamps) in light the bloom can take hold of, dimming with the ship's power. */
 function lamp(src: THREE.Material & { color?: THREE.Color }, u: Uniforms, drive: boolean) {
+  const throat = src.name === "glow-throat";
   const base = (src.color ?? new THREE.Color(1, 1, 1)).clone().multiplyScalar(drive ? 7 : 2.6);
-  const m = new THREE.MeshBasicMaterial({ color: base });
+  const m = new THREE.MeshBasicMaterial({ color: base, side: src.side });
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, u);
-    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vHull; uniform mat4 uToHull;")
-      .replace("#include <project_vertex>", "#include <project_vertex>\nvHull = (uToHull * modelMatrix * vec4(transformed, 1.)).xyz;");
-    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", `#include <common>\n${HEAD}`)
+    sh.vertexShader = sh.vertexShader.replace("#include <common>", `#include <common>\nvarying vec3 vHull; uniform mat4 uToHull;${throat ? " attribute vec3 aMouth; varying vec3 vMouth;" : ""}`)
+      .replace("#include <project_vertex>", `#include <project_vertex>\nvHull = (uToHull * modelMatrix * vec4(transformed, 1.)).xyz;${throat ? " vMouth = aMouth;" : ""}`);
+    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", `#include <common>\n${HEAD}${throat ? THROAT : ""}`)
       .replace("#include <clipping_planes_fragment>", "#include <clipping_planes_fragment>\nif (uBroke < 1e8 && inside(vHull) < 0.) discard;")
-      .replace("#include <color_fragment>", `#include <color_fragment>\ndiffuseColor.rgb *= ${drive ? "max(.004, uDrive) * " : ""}max(.015, uPower * (uPower > .17 ? 1. : mix(.35, 1., step(.45, fract(sin(floor(uT * 7.)) * 43758.5)))));`);
+      .replace("#include <color_fragment>", `#include <color_fragment>\ndiffuseColor.rgb *= ${throat ? "throat() * " : drive ? "max(.004, uDrive) * " : ""}max(.015, uPower * (uPower > .17 ? 1. : mix(.35, 1., step(.45, fract(sin(floor(uT * 7.)) * 43758.5)))));`);
   };
-  m.customProgramCacheKey = () => (drive ? "war-hull-drive" : "war-hull-lamp");
+  m.customProgramCacheKey = () => (throat ? "war-hull-throat" : drive ? "war-hull-drive" : "war-hull-lamp");
   return m;
-}
-
-/** A drive's mouth in hull metres: where the plume starts and how wide. */
-export type Nozzle = { x: number; y: number; z: number; r: number };
-/** The drive mouths, from the lit meshes at the stern: vertices near each other are one bell. */
-function nozzlesOf(level: THREE.Object3D, len: number): Nozzle[] {
-  const pts: THREE.Vector3[] = [], v = new THREE.Vector3();
-  level.updateMatrixWorld(true);
-  level.traverse((o) => {
-    if (!(o instanceof THREE.Mesh) || !(o.material instanceof THREE.Material) || !/engine|fire/.test(o.material.name)) return;
-    const p = o.geometry.getAttribute("position");
-    for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld); if (v.x < -len * 0.2) pts.push(v.clone()); }
-  });
-  const out: { n: number; x: number; y0: number; y1: number; z0: number; z1: number }[] = [], gap = len * 0.018;
-  for (const p of pts) {
-    const at = out.find((c) => p.y > c.y0 - gap && p.y < c.y1 + gap && p.z > c.z0 - gap && p.z < c.z1 + gap);
-    if (!at) out.push({ n: 1, x: p.x, y0: p.y, y1: p.y, z0: p.z, z1: p.z });
-    else { at.n++; at.x = Math.min(at.x, p.x); at.y0 = Math.min(at.y0, p.y); at.y1 = Math.max(at.y1, p.y); at.z0 = Math.min(at.z0, p.z); at.z1 = Math.max(at.z1, p.z); }
-  }
-  return out.flatMap((c) => { const r = Math.max(c.y1 - c.y0, c.z1 - c.z0) / 2; return r > len * 0.003 ? [{ x: c.x, y: (c.y0 + c.y1) / 2, z: (c.z0 + c.z1) / 2, r }] : []; }).sort((a, b) => b.r - a.r).slice(0, 8);
 }
 
 /** One ship on the war stage. */
@@ -171,9 +164,10 @@ export class HullModel {
     let near: THREE.Object3D | undefined = hull?.near;
     if (!near) { const lod = sheetModel(this.kind).children[0]; near = lod instanceof THREE.LOD ? lod.levels[0]?.object : undefined; }
     if (!near) return;
-    this.level = near;
-    this.nozzles = nozzlesOf(near, this.len);
-    this.mounts = new Mounts(this.kind, near);
+    const { level, nozzles } = bare(near, this.len);
+    if (nozzles.length) level.add(bells(nozzles, new THREE.Color(this.side === "navy" ? 0x9fd4ff : 0xff8a30)));
+    this.level = level; this.nozzles = nozzles;
+    this.mounts = new Mounts(this.kind, level);
     this.cut([]);
   }
 
@@ -195,7 +189,7 @@ export class HullModel {
         if (!(o instanceof THREE.Mesh) || !(o.material instanceof THREE.Material)) return;
         const src = o.material;
         let m = made.get(src);
-        if (!m) { m = src instanceof THREE.MeshStandardMaterial ? skin(src, u) : lamp(src, u, /engine|fire/.test(src.name)); made.set(src, m); }
+        if (!m) { m = src instanceof THREE.MeshStandardMaterial ? skin(src, u) : lamp(src, u, /engine|fire|throat/.test(src.name)); made.set(src, m); }
         o.material = m; o.customDepthMaterial = depth;
         o.castShadow = o.receiveShadow = src instanceof THREE.MeshStandardMaterial;
       });
