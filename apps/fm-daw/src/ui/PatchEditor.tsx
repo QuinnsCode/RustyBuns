@@ -1,5 +1,5 @@
 // One track's sound: FM (algorithm, four operators), analog (saws and sub,
-// filter, LFO), a plucked string or a struck bar, then the drum-ish extras
+// filter, LFO), a plucked string, a struck bar or blown brass, then the drum-ish extras
 // (pitch envelope, noise) and the mix.
 import { ALGOS, OPS, P, LFO_DIV_LABELS } from "../engine/params.ts";
 import type { TrackDoc } from "../project.ts";
@@ -55,7 +55,7 @@ export function PatchEditor(props: {
 
       {machine && <MachineKnobs voice={machine} p={p} onParam={onParam} />}
 
-      {mode === 1 ? <AnalogVoice p={p} onParam={onParam} /> : mode >= 2 ? <ModelVoice p={p} bar={mode === 3} onParam={onParam} /> : <>
+      {mode === 1 ? <AnalogVoice p={p} onParam={onParam} /> : mode === 4 ? <BrassVoice p={p} onParam={onParam} /> : mode >= 2 ? <ModelVoice p={p} bar={mode === 3} onParam={onParam} /> : <>
       <div className="algos" role="radiogroup" aria-label="Algorithm">
         {ALGOS.map((a, i) => (
           <button key={a.name} role="radio" aria-checked={(p[P.ALGO] | 0) === i}
@@ -89,6 +89,7 @@ export function PatchEditor(props: {
           {fm && <Slider label="Feedback" index={P.FEEDBACK} value={p[P.FEEDBACK]} onChange={(v) => onParam(P.FEEDBACK, v)} />}
           <Slider label="Pitch drop" index={P.PITCH_AMT} value={p[P.PITCH_AMT]} unit="st" onChange={(v) => onParam(P.PITCH_AMT, v)} />
           <Slider label="Pitch time" index={P.PITCH_DECAY} value={p[P.PITCH_DECAY]} log unit="s" onChange={(v) => onParam(P.PITCH_DECAY, v)} />
+          {fm && <Slider label="Glide" index={P.GLIDE} value={p[P.GLIDE]} format={glide} onChange={(v) => onParam(P.GLIDE, v)} />}
         </fieldset>
         {fm && <fieldset className="op">
           <legend><span className="silk">LFO</span> <span className="role">on mod depth</span></legend>
@@ -164,7 +165,7 @@ function AnalogVoice({ p, onParam }: { p: number[]; onParam(i: number, v: number
         {!supersaw && s("PWM", P.PWM)}
         {s("Sub", P.SUB)}
         {s("Fold", P.FOLD, { format: (v) => (v === 0 ? "off" : `${Math.round(v * 100)}%`) })}
-        {s("Glide", P.GLIDE, { format: (v) => (v === 0 ? "off" : `${Math.round(v * 1000)} ms`) })}
+        {s("Glide", P.GLIDE, { format: glide })}
         {s("Drive", P.DRIVE)}
       </fieldset>
       <fieldset className="op carrier">
@@ -198,7 +199,44 @@ const VOICES = [
   { name: "Analog", role: "analog" },
   { name: "String", role: "plucked string" },
   { name: "Bar", role: "struck bar" },
+  { name: "Brass", role: "blown brass" },
 ];
+const glide = (v: number) => (v === 0 ? "off" : `${Math.round(v * 1000)} ms`);
+
+/** Blown brass (params.ts MODE 4): the player, the horn in their hands and the section round them. */
+function BrassVoice({ p, onParam }: { p: number[]; onParam(i: number, v: number): void }) {
+  const s = (label: string, i: number, extra: { log?: boolean; unit?: string; format?: (v: number) => string } = {}) =>
+    <Slider label={label} index={i} value={p[i]} {...extra} onChange={(v) => onParam(i, v)} />;
+  const pct = (v: number) => `${Math.round(v * 100)}%`;
+  return (
+    <div className="ops">
+      <fieldset className="op carrier">
+        <legend><span className="silk">Horn</span> <span className="role">lips, tube and bell</span></legend>
+        {s("Level", P.level(0))}
+        {s("Blown", P.CUTOFF, { format: (v) => (v < 0.35 ? `soft ${pct(v)}` : v > 0.7 ? `hard ${pct(v)}` : pct(v)) })}
+        {s("Bell", P.WAVE, { format: (v) => (v < 0.25 ? "trumpet" : v < 0.75 ? "horn" : "low brass") })}
+        {s("Section", P.DETUNE, { format: (v) => (v === 0 ? "soloist" : pct(v)) })}
+        {s("Octave down", P.SUB)}
+        {s("Drive", P.DRIVE)}
+      </fieldset>
+      <fieldset className="op carrier">
+        <legend><span className="silk">Tongue</span> <span className="role">how a note starts and ends</span></legend>
+        {s("Attack", P.attack(0), { log: true, unit: "s" })}
+        {s("Crack", P.RES)}
+        {s("Scoop", P.FENV_AMT, { format: signed })}
+        {s("Buzz lag", P.FENV_ATTACK, { log: true, unit: "s" })}
+        {s("Glide", P.GLIDE, { format: glide })}
+        {s("Release", P.release(0), { log: true, unit: "s" })}
+      </fieldset>
+      <fieldset className="op">
+        <legend><span className="silk">Vibrato</span> <span className="role">comes in on held notes</span></legend>
+        <Lfo p={p} onParam={onParam} />
+        {s("To pitch", P.LFO_PITCH)}
+        {s("To blown", P.LFO_CUT)}
+      </fieldset>
+    </div>
+  );
+}
 
 /** The plucked string and the struck bar (params.ts MODE 2, 3): op 1's decay and release are how long it rings. */
 function ModelVoice({ p, bar, onParam }: { p: number[]; bar: boolean; onParam(i: number, v: number): void }) {
@@ -221,6 +259,7 @@ function ModelVoice({ p, bar, onParam }: { p: number[]; bar: boolean; onParam(i:
         <legend><span className="silk">Ring</span> <span className="role">to silence (60 dB down)</span></legend>
         {s("Held", P.decay(0), { log: true, unit: "s" })}
         {s("Let go", P.release(0), { log: true, unit: "s" })}
+        {s("Glide", P.GLIDE, { format: glide })}
       </fieldset>
     </div>
   );

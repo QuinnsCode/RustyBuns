@@ -44,6 +44,24 @@ export interface PatchSpec {
   lfo?: { rate?: number; depth?: number; shape?: number; sync?: number; retrig?: boolean };
 }
 
+/** Blown brass (params.ts MODE 4). Everything but the bell, the section and how hard it's blown has a player's default. */
+export interface BrassSpec {
+  /** How hard it's blown at a middling velocity, and the bell: a trumpet's (0), a horn's (0.5), low brass (1). */
+  hard: number; bell: number;
+  /** A soloist (0) to a section (0.5 as players really sit), and the player an octave down. */
+  section?: number; low?: number;
+  breath?: number; crack?: number; scoop?: number; attack?: number; release?: number; vibrato?: [rate: number, depth: number];
+  glide?: number; gain?: number; pan?: number; send?: number; vel?: number; velTone?: number;
+}
+export function brass(b: BrassSpec): number[] {
+  const p = patch({ ops: { 0: [1, 1, b.attack ?? 0.055, 1, 1, b.release ?? 0.24] }, noise: [b.breath ?? 0.5, 0.05, 0.5],
+    analog: { detune: b.section ?? 0, sub: b.low ?? 0, cutoff: b.hard, res: b.crack ?? 0.5, wave: b.bell, glide: b.glide ?? 0,
+      fenv: [b.scoop ?? 0.5, 0.038, 0.4], lfo: [b.vibrato?.[0] ?? 5.2, 0, b.vibrato?.[1] ?? 0.34] },
+    vel: b.vel ?? 0.38, velTone: b.velTone ?? 0.6, gain: b.gain ?? 0.6, pan: b.pan, send: b.send ?? 0.45, drift: 0.2 });
+  p[P.MODE] = 4;
+  return p;
+}
+
 const OFF: OpSpec = [1, 0, 0.001, 0.3, 0, 0.1];
 
 export function patch(s: PatchSpec): number[] {
@@ -192,6 +210,11 @@ export function keepDuck(was: number[], next: number[]): number[] {
 
 function freshPatch(kind: "drum" | "synth", keep: number[], rnd: () => number): number[] {
   const pick = <T,>(xs: readonly T[]) => xs[Math.floor(rnd() * xs.length)];
+  if (keep[P.MODE] >= 3.5) {
+    // brass stays brass: another player, bell and section
+    return brass({ hard: 0.3 + rnd() * 0.5, bell: rnd(), section: rnd() * 0.7, low: rnd() < 0.5 ? rnd() * 0.6 : 0, breath: 0.2 + rnd() * 0.6,
+      glide: rnd() < 0.3 ? rnd() * 0.08 : 0, gain: keep[P.GAIN], pan: keep[P.PAN], vel: keep[P.VEL] });
+  }
   if (keep[P.MODE] >= 1.5) {
     // a plucked string or struck bar stays one: a new pick or mallet, top, ring and knock
     const p = patch({

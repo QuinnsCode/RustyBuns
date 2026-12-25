@@ -1178,6 +1178,8 @@ In the chase, each system opens on a short film. You follow the Commander from o
 
 Ships take a pounding first. The shield goes, then the plating, and only then does a shot reach something that matters. Asteroids crack, crumble and spill dust.
 
+Each weapon has one job. Beams strip a shield, iron rods and missiles finish a ship that has none, and slow shells split the rock she hides behind. A ship has one or two reactors, so she can feed her shield, her drives or her guns, but not all three. In Dead Water, five fighters go into an old war's wreckage beside a black hole, with mines, lightning and solar flares.
+
 Watch them in a row at `/?film=the-war`. Any key skips. The lines are in `apps/fleet-commander/scenes/`, and [the README](apps/fleet-commander/README.md) says when each film plays.
 
 </details>
@@ -1435,6 +1437,19 @@ A drum track with an 808 or 909 drum has the old machine's knobs above its patch
 - The FM voice cannot glide, so **808 bass** has no Glide. The analog voice plays the note's own pitch, so **808 glide** has no Tune.
 - Each value a knob moves is its own undo step.
 - The test is in `test/drums.test.ts`.
+
+</details>
+
+### QDAW: blown brass, and a glide on every voice
+
+**Load a sound** has a **Brass** group: **Trumpets**, **Solo trumpet**, **French horns** and **Low brass**. Play harder and they get brighter, not just louder. Hold a note and the vibrato comes in. **Glide** now slides every kind of sound from one note to the next: a slur on brass, a slide on a string, a bend on an electric piano.
+
+<details><summary>More</summary>
+
+- **Brass** sits beside FM, Analog, String and Bar in the sound panel: how hard it's **Blown**, the **Bell** (trumpet to horn to low brass), the **Section** (a soloist to a group), a player an **Octave down**, and how a note starts (**Attack**, **Crack**, **Scoop**).
+- It's a model, with no recordings: a lip buzz through a bell whose resonances stay put whatever note is played, with breath in time with the wave. Players in a section are apart by beats a second, so high notes don't wobble.
+- Written twice, in `apps/fm-daw/src/engine/brass.ts` and `native/crates/fm_daw/src/brass.rs`, and the same to the sample (`test/engine.test.ts`).
+- `bun apps/fm-daw/scripts/audition.ts <dir> [--shard i/n] [sound...]` renders every bank sound on one line to compare them: short notes, long notes, slides and a run.
 
 </details>
 

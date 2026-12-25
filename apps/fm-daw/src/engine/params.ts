@@ -33,6 +33,12 @@ export const P = {
   // how long the top rings (a dull nylon string or a wooden bar at 0, a bright steel string or metal at 1).
   // The string's pick point is DETUNE (0 at the bridge, 1 the middle); the bar is tuned (a marimba's) under
   // WAVE 0.5 and free (a glockenspiel's) above. NOISE adds a short burst on each note: the pick or the knock.
+  // MODE 4 is blown brass (brass.ts). CUTOFF is how hard it's blown, moved by VEL_TONE with velocity: harder is
+  // brighter, quicker to speak, with more crack (RES) and a deeper scoop up into the note (FENV_AMT), and less
+  // breath (NOISE, NOISE_TONE its colour). FENV_ATTACK is how long the buzz trails the note. WAVE goes from a
+  // trumpet's bell through a horn's (0.5) to low brass, DETUNE from a soloist to a section, SUB adds a player an octave down. Its
+  // vibrato (LFO_PITCH) comes in late; operator 1's envelope and level shape it as they do the analog voice.
+  // GLIDE slides every mode from the note before: a portamento on keys, a slide on a string, a lip slur on brass.
   MODE: 34,
   DETUNE: 35,
   SUB: 36,
@@ -131,7 +137,7 @@ export const RANGES: [number, number][] = [
   [0, 1],        // gain
   [-1, 1],       // pan
   [0, 1],        // velocity sensitivity
-  [0, 3],        // mode: 0 FM, 1 analog, 2 plucked string, 3 struck bar
+  [0, 4],        // mode: 0 FM, 1 analog, 2 plucked string, 3 struck bar, 4 blown brass
   [0, 1],        // saw detune, 0..50 cents either way
   [0, 1],        // sub (sine, octave down) level
   [0, 1],        // cutoff: 20 Hz * 2^(10 * x)

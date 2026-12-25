@@ -3,7 +3,7 @@
 // from them (src/cinema/launch.ts), so a mouth and the craft in it can't part. Plain data: metres, in the hull's frame.
 
 /** Launch tubes: a round drum let into the belly at `x`, on the centreline, its tubes straight up into the hull. The
- *  mouths stand on `rings` round the drum's axis (radius 0 is the one in the middle), so a salvo leaves as rings. */
+ *  mouths stand on `rings` round the drum's axis (radius 0 is the one in the middle), so a salvo starts as rings. */
 export type Tubes = {
   x: number;
   /** The drum's radius, and the hull is open inside it. */
