@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Opening music</title>
+<meta name="claude:search" content="A music player for the opening of the game Mythic Masters: a slow spooky arpeggio in a minor key with long pads, a wordless choir, low voices and a slow trap beat that comes and goes, and a trumpet tune. Press play, choose a key, a part and a speed, and move a slider for each layer. Dark purple page with a slow swirling twister. Also known as a soundtrack draft or mixer.">
+<link href="https://fonts.googleapis.com/css2?family=Pirata+One&family=Alegreya+Sans:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#170d22;--deep:#0d0714;--ink:#efe6fb;--dim:#bba9d1;--hot:#cbb2ff}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 "Alegreya Sans",system-ui,sans-serif;overflow-x:clip}
+header{position:relative;background:var(--deep);height:min(54vh,520px);min-height:330px;display:grid;place-items:center;text-align:center}
+canvas{position:absolute;inset:0;width:100%;height:100%}
+header div{position:relative;padding:20px}h1{font:400 clamp(40px,7vw,64px)/1 "Pirata One",serif;margin:0 0 18px;text-shadow:0 2px 18px #000}
+h2{font:400 30px/1.1 "Pirata One",serif;margin:0 0 10px}
+main{max-width:1080px;margin:auto;padding:28px 20px 40px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:32px 48px}
+button,select{font:700 17px/1 "Alegreya Sans",sans-serif;min-height:46px;padding:0 16px;border:2px solid var(--hot);border-radius:6px;background:var(--bg);color:var(--ink);cursor:pointer}
+button:hover{background:#35224a}#play{background:var(--hot);color:var(--deep);font-size:21px;min-height:58px;padding:0 34px}#play:hover{background:#fff}
+button[aria-pressed=true]{background:var(--hot);color:var(--deep)}
+:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.lay{display:grid;grid-template-columns:8.5em minmax(0,1fr);gap:14px;align-items:center;min-height:46px}
+input[type=range]{width:100%;height:30px;accent-color:var(--hot)}
+p{margin:10px 0 0;color:var(--dim);max-width:60ch}label{font-weight:700}section>.row{margin-bottom:14px}
+textarea{display:block;width:100%;min-height:92px;margin-top:6px;background:var(--deep);color:var(--ink);border:2px solid #7d679c;border-radius:6px;padding:10px 12px;font:17px/1.45 "Alegreya Sans",sans-serif}
+@media(max-width:760px){main{grid-template-columns:minmax(0,1fr)}}
+.ov{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:12px 18px;align-items:center}.ov h2,.ov p{flex:1 0 100%;margin:0}.ov audio{flex:1 1 300px;height:46px}.get[hidden]{display:none}.get{font-weight:700;color:var(--deep);background:var(--hot);border-radius:6px;padding:11px 18px;min-height:46px;text-decoration:none}.get:hover{background:#fff}.tip{margin:0 0 10px}</style></head><body>
+<header><canvas id="sky" aria-hidden="true"></canvas><div><h1>Something is under the pines</h1><button id="play">Play the music</button></div></header>
+<main>
+<section class="ov"><h2>The overture</h2><p>Three minutes, from one lonely arpeggio to everybody at once. Made with your mix and your speed.</p><audio id="ov" controls preload="metadata" src="overture.mp3"></audio><button class="get" id="get" hidden>Download the MP3</button><span id="got" role="status"></span></section>
+<section><h2>Turn each layer up or down</h2><p class="tip">These change the balance. The overall loudness stays about the same.</p><div id="mix"></div><div class="lay"><label for="bpm">Speed</label><input type="range" id="bpm" min="40" max="76" value="54"></div></section>
+<section><h2>Change how it plays</h2>
+<div class="row" id="parts" role="group" aria-label="Which part"><button data-p="">Let it build</button><button data-p="quiet">Quiet</button><button data-p="choir">Choir</button><button data-p="full">Main theme</button><button data-p="beat">Keep the beat on</button></div>
+<div class="row"><label for="key">Key</label><select id="key"></select><button id="take">Play it differently</button></div>
+<div class="row"><label for="solo">Listen to</label><select id="solo"></select><button id="hit">Hit it now</button></div>
+<p>The chords are one long loop. The key decides the small changes: the arpeggio's shape, a swapped chord here and there, and the music-box notes. After the first time round it keeps changing. The beat drops in for four bars now and then, white noise climbs into the big changes, and the trumpet takes over in the main theme. Chants and low brass land only on the big moments.</p>
+<p><label for="note">Notes for me<textarea id="note"></textarea></label></p><p id="saved" role="status">Loading your mix</p></section>
+</main>
+<script src="score.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i),Q=OpeningScore,NAMES={arp:'Arpeggio',pad:'Long pads',choir:'Choir',low:'Dark low voices',box:'Music box',sub:'808',hat:'Hi-hats',snare:'Snare echo',noise:'White noise',horn:'Trumpet',chant:'Growling chants',stab:'Low brass hits'},KEYS=['A','B flat','B','C','C sharp','D','E flat','E','F'];
+let M={arp:100,pad:100,choir:100,low:100,box:100,sub:100,hat:100,snare:100,noise:100,horn:100,chant:100,stab:100,bpm:54,key:0,take:0,part:'',note:''},ctx=null,S=null,an=null,on=false,bar=0,at=0,db=null,ready=false,dirty=false,timer=0,tick=0,solo='',laid=[];
+$('mix').innerHTML=Q.LAYERS.map(k=>`<div class="lay"><label for="${k}">${NAMES[k]}</label><input type="range" id="${k}" min="0" max="200" value="100"></div>`).join('');
+$('key').innerHTML=KEYS.map((k,i)=>`<option value="${i-5}">${k} minor</option>`).join('');
+$('solo').innerHTML='<option value="">Everything together</option>'+Q.LAYERS.map(k=>'<option value="'+k+'">Only: '+NAMES[k]+'</option>').join('');
+const ids=[...Q.LAYERS,'bpm','key','note'],say=m=>$('saved').textContent=m;
+function apply(){if(S)S.listen(solo,M.part||null,Object.fromEntries(Q.LAYERS.map(k=>[k,M[k]/100])))}
+function show(){for(const k of ids)if($(k)!==document.activeElement||k!=='note')$(k).value=M[k];document.querySelectorAll('[data-p]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.p===M.part));apply()}
+function changed(){dirty=true;try{localStorage.setItem('opening-mix',JSON.stringify(M))}catch{}say('Saving');clearTimeout(timer);if(ready)timer=setTimeout(save,700)}
+async function save(){if(!db){say('Saved on this device only');return}const sent=JSON.stringify(M);try{await db.doc('mix/now').set(JSON.parse(sent));if(sent===JSON.stringify(M))dirty=false;say('Your mix is saved')}catch{say('Could not save online. Your mix is kept on this device.')}}
+function make(){ctx=new AudioContext();const main=new GainNode(ctx,{gain:1});an=new AnalyserNode(ctx,{fftSize:512,smoothingTimeConstant:.9});main.connect(an);main.connect(ctx.destination);S=Q.makeScore(ctx,main);apply()}
+function ahead(){if(!on)return;if(at<ctx.currentTime)at=ctx.currentTime+.1;while(at<ctx.currentTime+1.6){const spb=60/M.bpm;const b=Q.phrase(bar,M.key,M.take,M.part||null);S.bar(b,at,spb);laid.push([at,b]);if(laid.length>6)laid.shift();at+=4*spb;bar++}}
+async function go(want,from=0){if(want)$('ov').pause();if(want){if(ctx)await ctx.close();ctx=null;try{make();await ctx.resume()}catch{say('This browser would not start the sound');return}on=true;bar=from;laid=[];at=ctx.currentTime+.4;ahead();clearInterval(tick);tick=setInterval(ahead,300)}else{on=false;clearInterval(tick);const c=ctx;S.master.gain.setTargetAtTime(0,c.currentTime,.35);setTimeout(()=>{if(c.state!=='closed')c.close();if(ctx===c){ctx=S=an=null}},1800)}$('play').textContent=on?'Stop':'Play the music'}
+(async()=>{let d=null;try{d=await window.claude?.use?.('downloads')??null}catch{}if(!d)return;const say=m=>$('got').textContent=m;let song=null;$('get').hidden=false;
+$('get').onclick=async()=>{try{if(!song){say('Getting it ready');const r=await fetch('overture.mp3');if(!r.ok)throw 0;song=new Blob([await r.arrayBuffer()],{type:'audio/mpeg'})}say('');await d.save({filename:'something-under-the-pines-overture.mp3',data:song});say('Saved')}catch(e){say(song?'Not saved. Press it again to try once more.':'Could not fetch the song. Try again.')}}})();
+$('ov').onplay=()=>{if(on)go(false)};
+$('play').onclick=()=>go(!on);
+for(const k of ids)$(k).addEventListener('input',e=>{M[k]=k==='note'?e.target.value:Number(e.target.value);if(k==='key'&&on)go(true);apply();changed()});
+$('parts').onclick=e=>{const p=e.target.dataset.p;if(p!==undefined){M.part=p;show();changed();if(on)go(true)}};
+$('take').onclick=()=>{M.take=(M.take+1)%1000;changed();go(true,M.part?16:8)};
+$('solo').onchange=()=>{solo=$('solo').value;apply();if(solo&&!on)go(true)};
+// a hit on whatever chord is sounding
+$('hit').onclick=async()=>{if(!on)await go(true);if(!on)return;const now=laid.filter(x=>x[0]<=ctx.currentTime+.12).pop()||laid[0];S.hit(now[1])};
+// the twister: grains going round a hole, wider and brighter as the music swells
+const cv=$('sky'),g=cv.getContext('2d'),still=matchMedia('(prefers-reduced-motion: reduce)'),P=Array.from({length:900},(_,i)=>({r:Math.sqrt((i+.5)/900),a:i*2.39996,s:.5+(i*7%10)/9})),buf=new Uint8Array(256);let W=0,H=0,loud=0,turn=0,last=0;
+const size=new ResizeObserver(()=>{const d=Math.min(2,devicePixelRatio||1);W=cv.clientWidth;H=cv.clientHeight;cv.width=W*d;cv.height=H*d;g.setTransform(d,0,0,d,0,0);if(still.matches)draw()});size.observe(cv);
+function draw(){g.clearRect(0,0,W,H);for(const p of P){const q=(p.r-turn*.02*p.s%1+1)%1,a=p.a+turn*(.25+.5/(q+.15)),R=q**.8*(Math.max(W,H)*.62)*(1+loud*.12),x=W/2+Math.cos(a)*R,y=H*.52+Math.sin(a)*R*.46;g.globalAlpha=Math.min(1,q*2.2)*(1-q*.55)*(.35+loud*.9);g.fillStyle=p.s>1.2?'#fff':'#a884ea';g.beginPath();g.arc(x,y,.7+p.s*1.1+loud*1.2,0,7);g.fill()}}
+function frame(t){const dt=Math.min(.05,(t-last)/1000);last=t;let v=0;if(an){an.getByteFrequencyData(buf);for(let i=1;i<40;i++)v+=buf[i];v/=39*255}loud+=(v-loud)*.06;if(!still.matches){turn+=dt*(.25+loud);draw()}requestAnimationFrame(frame)}requestAnimationFrame(frame);
+async function connect(){const late=setTimeout(()=>{if(!ready)say('Saved on this device only for now')},10000);try{db=await window.claude?.use?.('db')??null}catch{}if(!db){clearTimeout(late);ready=true;say('Saved on this device only');return}
+db.collection('mix').onSnapshot(q=>{const d=q.docs.find(x=>x.id==='now');if(d&&!dirty){const v=d.data();for(const k in M)if(typeof v[k]===typeof M[k])M[k]=v[k];show()}if(!ready&&!q.metadata?.fromCache){clearTimeout(late);ready=true;say('Your mix saves by itself, so I can read it');if(dirty)save()}},()=>say('Could not load online. Your mix is kept on this device.'))}
+function start(d){let o=d?.M;if(!o)try{o=JSON.parse(localStorage.getItem('opening-mix'))}catch{}if(o)for(const k in M)if(typeof o[k]===typeof M[k])M[k]=o[k];dirty=!!d?.dirty;show();connect()}
+const hot=window.claude?.hot;hot?.snapshot?.(()=>({M,dirty}));hot?.ready?hot.ready(start):start(hot?.data);
+}
+</script></body></html>
