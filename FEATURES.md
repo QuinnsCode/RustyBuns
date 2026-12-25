@@ -526,6 +526,7 @@ A studio puts its own game in the eqosys Library as a draft and sends it to revi
 `APPS` stays ours, in code. A studio's game is a listing in D1 with the same fields (`src/listings.ts`). A draft signs in only the members of its own studio. Thus the maker tests the real sign-in from the real site first.
 
 - The Studio tab has a form for each game, for the studio's owners and admins: save, send to review, and pull. `eq_listing_save` does the same.
+- On a studio's own game, Make and **Deploy to my own Cloudflare** open that game's own repo in codeSplitter. codeSplitter tells eqosys the repo when the game first plays from it or first deploys. Until then, the deploy link opens the deploy guide.
 - Each game's row on the Studio tab says its next step in words: deploy it, send it to review (with the button on the row once it has a site), waiting for review, or where players find it once listed.
 - `eq_listing_send` puts the game in the queue.
 - `eq_listing_review` lists it, or refuses it with a note.

@@ -130,7 +130,7 @@ always-busy room on Cloudflare is $4. The same run on Linux is [#4084](https://g
 5. **The whole loop, walked as a new maker and kept walking** (done 2026-12-16, below). Every break on the way fixed, and
    one journey test that goes from New game to a friends' party through the real eqosys and the real codeSplitter.
 6. **Deploy into your own Cloudflare, and Qollab sold alone** ([#3978](https://github.com/QuinnsCode/RustyBuns/issues/3978)),
-   with the Ship door's "Deploy to my own Cloudflare" opening the maker's own repo ([#8164](https://github.com/QuinnsCode/RustyBuns/issues/8164)).
+   behind the Ship door's "Deploy to my own Cloudflare", which opens the maker's own repo.
 7. **The office inside codeSplitter** ([#3423](https://github.com/QuinnsCode/RustyBuns/issues/3423)), so a maker can hire
    agents from a browser instead of our Mac.
 8. **Many games on one box, run on Linux** ([#4084](https://github.com/QuinnsCode/RustyBuns/issues/4084), a manual run). The
@@ -158,7 +158,7 @@ lines). Every call, with the other options and the undo cost, is in
 | The hosting ask and the two Ship choices show only on a studio's own games, not on QNTBR's apps or a pulled game; any studio member may ask, one ask per person per game [[log]](https://github.com/QuinnsCode/RustyBuns/issues/6707#issuecomment-7274088971) | #6710 | Who sees the ask |
 | The ask is personal data (consent): on the privacy page and in the download, gone with the account or studio, but with no withdraw button and no expiry [[log]](https://github.com/QuinnsCode/RustyBuns/issues/6707#issuecomment-7274088971) | #6710 | Privacy wording |
 | The ask is a plain form post (`/do/studio-host`), with no `eq_` tool or JSON API; only the super admin reads the **Hosting asks** list (newest 200) [[log]](https://github.com/QuinnsCode/RustyBuns/issues/6707#issuecomment-7274088971) | #6710 | Agents can't ask or read it |
-| "Deploy to my own Cloudflare" links to the deploy guide until #3978 builds the button [[log]](https://github.com/QuinnsCode/RustyBuns/issues/6707#issuecomment-7273884549) | #6710 | Swap the link when #3978 lands |
+| "Deploy to my own Cloudflare" links to the game's own repo in codeSplitter, or the deploy guide while eqosys doesn't know the repo, until #3978 builds the button [[log]](https://github.com/QuinnsCode/RustyBuns/issues/6707#issuecomment-7273884549) | #6710 | Swap the link when #3978 lands |
 
 The **List it on eqosys** card and the Qollab line are closed per repo or per game in this browser only
 (localStorage), not on the account.
@@ -222,8 +222,8 @@ beside it, signed in through that eqosys. Each step, what broke, and what it doe
 
 `apps/qollab/test/full-circle.test.ts` walks all of it in one go: the real eqosys routes, codeSplitter in-process
 (sign-in, handle, starter, an agent token's commit, her approval, a preview with the deploy stood in for, the first real
-deploy's report with a refreshed token), then two players in headless Chrome. Left over: "Deploy to my own Cloudflare"
-still opens our monorepo's infra page, and a person can't click the loop through on one machine without a small server
+deploy's report with a refreshed token), then two players in headless Chrome. "Deploy to my own Cloudflare"
+opens the game's own repo since 2026-12-24. Left over: a person can't click the loop through on one machine without a small server
 script ([#8164](https://github.com/QuinnsCode/RustyBuns/issues/8164)).
 
 ### Play before you ship (2026-12-23)
