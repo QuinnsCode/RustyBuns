@@ -36,7 +36,7 @@ export const alkatra: Staging = {
     ...[84, 87.6, 93.4, 95.6, 98, 100.4].map((t, i) => rods(t, [0.45, -0.1, 0.25, -0.3, 0.5, 0.05][i]!, i % 2 ? 0.3 : -0.3)),
     // And then up her stern, where there is none.
     ...[104, 106.4, 108.6].map((t) => rods(t, -0.95))],
-  boards: [{ from: 30.5, to: 45, on: "flagship" }, { from: 59, to: 80, on: "magpie" }],
+  boards: [{ from: 30.5, to: 45, on: "flagship" }],
   bridge: [
     { from: 12, to: 20, tall: 1.5, side: -0.92, who: "cast.recruit", others: [{ who: "cast.admiral", side: 0.95, ahead: 1.1 }, { who: "cast.flagcaptain", side: 1.7, ahead: 0.7 }] },
     { from: 28.5, to: 37, tall: [1.3, 1.15], side: [-0.88, -0.8], who: "cast.recruit", others: [{ who: "cast.admiral", side: 0.95, ahead: 1.1 }] },

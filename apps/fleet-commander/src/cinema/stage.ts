@@ -447,7 +447,7 @@ export class WarStage {
     this.quad.material = this.mixer; r.setRenderTarget(this.mixed); r.render(this.quad, this.flat);
     this.bloom.render(r, this.over, this.mixed, 0, false);
     this.quad.material = this.grade; r.setRenderTarget(null); r.render(this.quad, this.flat);
-    if (this.showing) { const b = (this.board ??= new Board()); b.draw(this.showing.a, t, this.showing.k, this.size.x / Math.max(1, this.size.y), this.fire.shared.uRoom.value > 0); r.autoClear = false; r.render(b.scene, this.flat); }
+    if (this.showing) { const b = (this.board ??= new Board()); b.draw(this.showing.a, t, this.showing.k, this.size.x / Math.max(1, this.size.y)); r.autoClear = false; r.render(b.scene, this.flat); }
     r.toneMapping = was.tone; r.autoClear = was.clear; r.shadowMap.enabled = was.shadow; r.setClearColor(was.colour, was.alpha);
   }
 
