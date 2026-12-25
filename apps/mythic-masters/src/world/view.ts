@@ -934,8 +934,9 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
   // den as it does, and at 1 it has you. Back on a path, at a house or by a lit fire, it fades. On a boss night (#4384)
   // the dark rolls down each path and the caps flicker before it: each cap's colour is its light's `glow`.
   // A titan up near you (titan-view.ts): everything else in the wild has run, so nothing stalks or meets you while it is.
-  const caveDoors = [...CAVES.values()].map((c) => c.door), townDoors = [...TOWNS.values()].map((t) => t.door);
-  const titans = titanView(group, w, document.querySelector<HTMLElement>("#worldHud")!, hooks.titans, () => [...caveDoors, ...townDoors]);
+  // Every door it can't follow you through. Where you stand while inside is all a friend's page knows, so it must be by one of these.
+  const wayIn: readonly { x: number; z: number }[] = [...[...CAVES.values(), ...TOWNS.values(), ...CITIES.values()].map((c) => c.door), ...[...LOCKS.keys()].map((n) => arenaOf(REGIONS[n - 1]!))];
+  const titans = titanView(group, w, document.querySelector<HTMLElement>("#worldHud")!, hooks.titans, () => wayIn);
   let company: readonly Friend[] = [], shared = false;
   /** A walk alone starts its clock at nought each time, so the real date says whose night it is; a party's clock already agrees. */
   const DAY0 = Math.floor(Date.now() / 86_400_000);
@@ -1388,6 +1389,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
     sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0008; sun.shadow.normalBias = 0.06; sun.castShadow = true;
     city = { c, at: { ...GATE }, facing: -Math.PI / 2, y, room, you: new Bearer(bearer?.id ?? NO_ID, room.group, (x, z) => (city && cityY(c.plan, x, z, city.at.y)) ?? city?.at.y ?? 0, colour), near: null, passed: null, met: talkedIn(n) };
     group.visible = false;
+    me.x = c.door.x; me.z = c.door.z; // from the ring's far side or the map: a friend sees you at the gate
     yaw = -c.yaw; snap = true;
     toast(`${icon("landmark")} ${esc(c.name)}. ${esc(c.about)}`, 5000);
     return true;
@@ -2244,7 +2246,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
       POOL_LIGHT.value = lerp(1, 0.4, L.night);
       if (!group.visible) tagEl.hidden = true; // indoors: a roamer's name outside doesn't follow you in
       if (isle) { walkIsle(isle, dt, keys, stick, turn); return; }
-      if (inside || down || lodge) walkTitans(dt, true); // what is out there goes on without you
+      if (inside || city || down || delve || lodge) walkTitans(dt, true); // what is out there goes on without you
       if (inside) { walkInside(inside, dt, keys, stick, turn); return; }
       if (city) { walkCity(city, dt, keys, stick, turn); return; }
       if (down) { walkCave(down, dt, keys, stick, turn); return; }
