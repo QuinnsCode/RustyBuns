@@ -1336,6 +1336,18 @@ In a studio, sitting down puts you on a track of the room's QDAW sesh, and the d
 
 </details>
 
+### Qollab Studio: Build, pick a room and walk in
+
+The Studio lane is now called **Build**, and it opens like a game's level select. Press a room's picture, switch its drums, keys, bass, guitar, mic or decks on or off, and press **Go**: you are standing in it. The ready-made rooms and the setups you saved are side by side. **Save** keeps what you picked, on your account when you are signed in. Anyone you invite walks into the same room.
+
+<details><summary>More</summary>
+
+- It is on the front door (**Pick your room** in the Build lane), on the level select's Build page, and first on the Green Room's **Build** tab. That tab took in the old Studio tab, so your tools and the things you made are under it.
+- What you add stands on clear floor, never in a wall, on another instrument or in the doorway. In a small room with no space left, it says so.
+- The picker is `apps/fm-daw/src/build-start.ts`; what goes in a room is `outfit` in `src/studio/setup.ts`, on the studio builder's own edits. A setup is saved as a design, so Stage Builder opens it too. The lane's id is still `studio`, so old links work. The test is `test/build-start-journey.test.ts`.
+
+</details>
+
 ### QDAW: just record
 
 For someone who wants only the DAW. QDAW's Start card asks what you play: **Guitar or mic**, **Synth** or **MIDI keyboard**. One press turns the sound on and puts you on a free track, ready to record. A guitar's input opens and you hear it through the track's amp. A synth plays on the letter keys, and a MIDI keyboard plays as soon as it is plugged in. R records. Every desk is a shared sesh, so **Copy the link** brings friends in to play along live. The front door's **Just record** row (and the Studio level's) opens a new sesh with that pick ready.
@@ -1518,7 +1530,7 @@ Chat used to sit at the foot of the people panel. Now it has its own button besi
 
 ### Qollab Studio: Home is small blocks on plates
 
-Signed in, Home shows every app as a small block on its lane's plate, with your own places beside them and what to carry on with underneath. Learn, Studio and Event each open on their journeys, step by step, such as World, Sound, Set and Show for your own festival.
+Signed in, Home shows every app as a small block on its lane's plate, with your own places beside them and what to carry on with underneath. Learn, Build and Event each open on their journeys, step by step, such as World, Sound, Set and Show for your own festival.
 
 <details><summary>More</summary>
 
@@ -1661,7 +1673,7 @@ The Tour page "Wait, is that your robot?" is a jam with a robot drummer, a frien
 
 ### The Qollab Studio Tour: One account, every room.
 
-The Tour page "One account, every room." is a map of every place in Qollab Studio you can walk into: each app and each How it works path, as doors under Learn, Studio and Event. Tap a door to read what's behind it and open it. Play the map walks every door with a note each. Most doors open signed out. The two rooms you share with other people, the Playground and The Event, show a lock, and Show signed in opens both at once, as one eqosys sign-in does. Next, the Green Room's column is shown on a phone and a laptop: open or star an app on one, and the other follows, because the layout is kept on your account. Then the page walks into a jam (the 3D room), a lesson (the amp, heard as you turn its gain) and an event (a stack on a stage). It ends at the front door.
+The Tour page "One account, every room." is a map of every place in Qollab Studio you can walk into: each app and each How it works path, as doors under Learn, Build and Event. Tap a door to read what's behind it and open it. Play the map walks every door with a note each. Most doors open signed out. The two rooms you share with other people, the Playground and The Event, show a lock, and Show signed in opens both at once, as one eqosys sign-in does. Next, the Green Room's column is shown on a phone and a laptop: open or star an app on one, and the other follows, because the layout is kept on your account. Then the page walks into a jam (the 3D room), a lesson (the amp, heard as you turn its gain) and an event (a stack on a stage). It ends at the front door.
 
 <details><summary>More</summary>
 

@@ -36,13 +36,13 @@ export interface BuildStart { el: HTMLElement; state: () => { picked: string; ge
 export function mountBuildStart(o: { token: () => string | null; ready: Promise<unknown> }): BuildStart {
   const kept = myDesigns(location.origin, o.token, localStorage);
   const ready: Card[] = studios().filter((s) => s.id !== "yours").map((s) => ({ key: s.id, name: s.name, def: s.def, mine: false }));
-  let mine: Card[] = [], loaded = false, picked = ready[0]!, gear = gearIn(picked.def), now = outfit(picked.def, gear), said = "";
+  let mine: Card[] = [], loaded = false, answered = true, picked = ready[0]!, gear = gearIn(picked.def), now = outfit(picked.def, gear), said = "";
 
   const el = document.createElement("section");
   el.className = "qbuild";
   el.setAttribute("aria-label", "Pick a room and walk in");
   el.innerHTML = `<div class="sets"><section class="ready"><h3>Ready to go</h3><div class="cards" role="radiogroup" aria-label="Ready-made rooms"></div></section><section class="yours"><h3>Yours</h3><div class="cards" role="radiogroup" aria-label="Your saved setups"></div></section></div>
-<div class="load"><div class="with"><b class="name"></b><div class="gear" role="group" aria-label="What is in it"></div><p class="say" role="status"></p></div>
+<div class="load"><div class="with"><b class="called"></b><div class="gear" role="group" aria-label="What is in it"></div><p class="say" role="status"></p></div>
 <div class="acts"><button class="save" type="button">${iconSvg(ICONS.save, 18)}Save</button><a class="go">${iconSvg(ICONS.go, 20)}Go</a></div>
 <form class="naming" hidden><label>Name it <input type="text" maxlength="60" autocomplete="off" spellcheck="false" enterkeyhint="done"></label><button type="submit">Save</button><button class="no" type="button" aria-label="Don't save">${iconSvg(ICONS.close, 18)}</button></form></div>`;
   const $ = <T extends HTMLElement>(sel: string) => el.querySelector<T>(sel)!;
@@ -66,11 +66,11 @@ export function mountBuildStart(o: { token: () => string | null; ready: Promise<
     $(".ready .cards").replaceChildren(...ready.map(card));
     if (mine.length) return $(".yours .cards").replaceChildren(...mine.map(card));
     const none = document.createElement("p");
-    none.className = "none"; none.textContent = loaded ? "Save a setup and it waits for you here." : "Looking for yours…";
+    none.className = "none"; none.textContent = !loaded ? "Looking for yours…" : answered ? "Save a setup and it waits for you here." : "Your account didn't answer. Yours will be here next time.";
     $(".yours .cards").replaceChildren(none);
   }
   function drawLoad() {
-    $(".load .name").textContent = picked.name;
+    $(".load .called").textContent = picked.name;
     $(".gear").replaceChildren(...GEAR.map((g) => {
       const b = document.createElement("button"), on = gear.includes(g) && !now.no.includes(g);
       b.type = "button"; b.dataset.gear = g; b.setAttribute("aria-pressed", String(on));
@@ -147,7 +147,7 @@ export function mountBuildStart(o: { token: () => string | null; ready: Promise<
     const got = await kept.list();
     const old = new Set(mine.map((m) => m.key)); // saved while the account was answering
     mine = [...mine, ...(got ?? []).filter((m) => !old.has(m.design.id)).map((m) => ({ key: m.design.id, name: m.design.name, def: m.design.def, mine: true }))];
-    loaded = true;
+    loaded = true; answered = got !== null;
     drawCards();
   }
   drawCards(); drawLoad(); void load();

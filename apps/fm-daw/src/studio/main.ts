@@ -2639,7 +2639,7 @@ function tryCode(): boolean {
   return true;
 }
 $("code-gate").addEventListener("submit", (e) => { e.preventDefault(); tryCode(); });
-function play() {
+function play(walkedIn = false) {
   if (!here) return; if (gated()) { tryCode(); return; } sweepOver(); states.pause(false); states.away(false); phase = "play"; menu();
   // walked up to it first: sit() only takes a spot within reach
   const spot = sitAsked ? spotOf(jam, sitAsked) : null;
@@ -2647,13 +2647,13 @@ function play() {
   if (spot && !jam.me.seat) { jam.me.x = spot.at[0]; jam.me.z = spot.at[1]; sit(jam, spot.id); live(body(jam)); }
   // walked in from the front door and sat down: the keys under your hands, not the card of every key (? brings it)
   const lesson = lessonAsked; lessonAsked = null;
-  if (help.firstTime() && !spot && !lesson) help.open(); else lock();
+  if (help.firstTime() && !spot && !lesson && !walkedIn) help.open(); else lock();
   if (lesson) learnWhenReady(lesson);
   addPicked(); addCardOnce();
   void startAudio();
   if (recAsked) { recAsked = false; recordMode(); const u = new URL(location.href); u.searchParams.delete("rec"); history.replaceState(null, "", u); }
 }
-$("play").addEventListener("click", play);
+$("play").addEventListener("click", () => play());
 // ---- Look around, on the room card: the card steps aside and the camera goes once round the room (jam.ts sweepPose).
 // Any key, a press anywhere, a pad's button or the end of the lap brings the card back.
 function lookAround() {
@@ -3095,7 +3095,7 @@ window.qjam = harness;
 if (here && new URLSearchParams(location.search).get("in") === "1") {
   const u = new URL(location.href);
   u.searchParams.delete("in"); history.replaceState(null, "", u);
-  play();
+  play(true);
   const wake = () => { if (out?.ctx.state === "suspended") void out.ctx.resume(); };
   addEventListener("pointerdown", wake, { once: true }); addEventListener("keydown", wake, { once: true });
 }

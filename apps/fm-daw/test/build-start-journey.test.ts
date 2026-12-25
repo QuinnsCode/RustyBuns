@@ -5,6 +5,7 @@ import { expect, setDefaultTimeout, test } from "bun:test";
 import { load, until as pageUntil } from "../../../scripts/chrome.ts";
 import { chrome, hasChrome, noDraws, openTab, useBrowser, vite } from "./browser-kit.ts";
 import { DOOR } from "../src/paths.ts";
+import { decodeOp } from "../src/project.ts";
 import { problems } from "../src/studio/builder.ts";
 import { ROOM_LIST } from "../src/studio/rooms/index.ts";
 import { GEAR, gearIn, outfit } from "../src/studio/setup.ts";
@@ -18,6 +19,10 @@ test("every ready-made room takes each piece of gear, stands sound with all that
     const all = outfit(room, GEAR);
     expect([room.id, problems(all.def)]).toEqual([room.id, []]);
     expect([...gearIn(all.def), ...all.no].sort()).toEqual([...GEAR].sort());
+    // what the sesh hands to whoever joins is the same room to the letter, or their page would reload for ever
+    const heard = decodeOp({ t: "studio", id: "yours", built: all.def }), again = decodeOp(JSON.parse(JSON.stringify(heard)));
+    expect(heard).toMatchObject({ t: "studio", id: "yours", built: { spots: all.def.spots } });
+    expect(JSON.stringify(again)).toBe(JSON.stringify(heard));
     // as it comes is the room itself, and nothing you didn't touch moves
     expect(outfit(room, gearIn(room)).def).toBe(room);
     for (const s of room.spots) expect(all.def.spots).toContainEqual(s);
@@ -47,7 +52,7 @@ for (const size of [{ name: "phone", w: 390, h: 844, mobile: true }, { name: "la
       await tab.eval(`localStorage.setItem("qollab-studio.eqosys", "http://127.0.0.1:9"); localStorage.setItem("qollab-studio:quality", "low"); 1`);
       // 1 Pick your room, 2 the barn, 3 Go
       await door();
-      expect(await tab.eval("document.documentElement.scrollWidth <= innerWidth")).toBe(true);
+      expect(await tab.eval<boolean>("document.documentElement.scrollWidth <= innerWidth")).toBe(true);
       expect((await pick()).ready.length).toBe(ROOM_LIST.length);
       await press('.qbuild .room[data-key="barn"]');
       await press(".qbuild .go");
