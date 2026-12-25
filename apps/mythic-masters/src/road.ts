@@ -16,7 +16,9 @@ export const CREW = ["delve", "level", "nil"] as const;
 export type CrewId = (typeof CREW)[number];
 export const VEHICLES = ["bus", "van", "hearse", "sidecar", "tandem", "trolley", "barrow", "feet", "punt"] as const;
 export type Vehicle = (typeof VEHICLES)[number];
-export const PROPS = ["person", "cart", "light", "pie", "phone", "prints", "bird", "piano", "chair", "radio", "sign", "dog", "goat", "door", "scarecrow", "table", "box", "well", "scope"] as const;
+export const PROPS = ["person", "cart", "light", "pie", "phone", "prints", "bird", "piano", "chair", "radio", "sign", "dog", "goat", "door", "scarecrow", "table", "box", "well", "scope",
+  // the evenings' (src/world/evenings.ts)
+  "gate", "bog-dry", "bog-red", "canoe", "spruce", "hodag-bare", "hodag-done", "horns", "hide", "coil", "tent", "sky-plane", "sky-gold", "sky-eyes"] as const;
 export type Prop = (typeof PROPS)[number];
 
 const Person = obj({ name: str(40), sub: str(60) });
@@ -56,12 +58,12 @@ const roadOf = (j: Road) => (j.road ??= { crew: {}, met: {} });
 /** The section the Second Opinion waits in, before its stone (0-based). */
 export const CREW_K = 3;
 
-/** A spot `off` metres from the path of section k, part way along it, on its own region's dry ground. It faces the path. */
-function verge(n: number, k: number, along: number, off: number): Spot | undefined {
+/** A spot `off` metres from the path of section k, part way along it, on its own region's dry ground. It faces the path. `sides` (1, -1) is which side to try first; a hash picks when it is left out. */
+export function verge(n: number, k: number, along: number, off: number, sides?: readonly number[]): Spot | undefined {
   const t = TRAILS.get(n);
   if (!t || !t.stoneAt[k]) return undefined;
   const s0 = k ? t.stoneAt[k - 1]! : 0, span = t.stoneAt[k]! - s0, first = hash(n, k, 71) < 0.5 ? -1 : 1;
-  for (const nudge of [0, 0.08, -0.08, 0.16, -0.16]) for (const side of [first, -first]) {
+  for (const nudge of [0, 0.08, -0.08, 0.16, -0.16]) for (const side of sides ?? [first, -first]) {
     const s = s0 + span * (along + nudge), p = pointAt(t, s), q = pointAt(t, s + 1), d = Math.hypot(q.x - p.x, q.z - p.z) || 1;
     const x = p.x - ((q.z - p.z) / d) * off * side, z = p.z + ((q.x - p.x) / d) * off * side;
     if (ownerAt(x, z) !== n || !dry(WORLD, x, z) || t.stones.some((st) => Math.hypot(st.x - x, st.z - z) < 25)) continue;

@@ -1,0 +1,267 @@
+{ "evenings": [
+  { "id": "fire-tower-watch", "n": 1, "k": 4, "title": "The night watcher", "needs": "lamplighters.1",
+    "things": [
+      { "id": "warden", "at": { "along": 0.12, "off": 6 }, "prop": "person", "name": "Fire warden" },
+      { "id": "plane", "at": { "along": 0.5, "off": -30 }, "prop": "sky-plane", "from": "climb", "to": "home", "spin": 0.16 },
+      { "id": "gold", "at": { "along": 0.4, "off": 40 }, "prop": "sky-gold", "from": "climb", "to": "home", "spin": -0.05 },
+      { "id": "eyes", "at": { "along": 0.65, "off": 20 }, "prop": "sky-eyes", "from": "third", "to": "follow", "spin": 0.3 },
+      { "id": "lamp-1", "at": { "along": 0.3, "off": -14 }, "prop": "light", "from": "home" },
+      { "id": "lamp-2", "at": { "along": 0.55, "off": -34 }, "prop": "light", "from": "home" },
+      { "id": "lamp-3", "at": { "along": 0.8, "off": -52 }, "prop": "light", "from": "home" }
+    ],
+    "steps": [
+      { "id": "meet", "goal": "A warden is waiting by the path.", "spots": [
+        { "id": "job", "on": "warden", "who": "Fire warden", "says": [
+          "You there! Do you like sitting in a small box, very high up, in the dark? No? Nobody does. That is why I am asking you.",
+          "I need a night watcher for the fire tower. The last one left. He did not use the stairs."
+        ], "replies": [
+          { "id": "yes", "say": "I will do it", "said": "Good. You are hired. The pay is nothing, but it comes every week." },
+          { "id": "why", "say": "Why did he leave?", "said": "He said a light looked at him. Lights do not look at people. You are hired, by the way." }
+        ] }
+      ] },
+      { "id": "climb", "goal": "Go to the fire tower after dark.", "night": "It is still light. From up here you can see trees. Then more trees. Come back when it is dark.", "spots": [
+        { "id": "cab", "at": { "along": 0.5, "off": 30, "by": "fire-tower" }, "prop": "sign", "who": "The fire tower", "says": [
+          "You climb one hundred and one steps. You count them. It is better than looking down.",
+          "That glow over there is Philadelphia. That one is Atlantic City. Between them it is very dark, and something is moving in it.",
+          "A note says: MARK THREE LIGHTS THAT ARE NOT PLANES. Under it, in shaky writing: do not wave."
+        ] }
+      ] },
+      { "id": "marks", "goal": "Mark the odd lights from the two lookouts.", "spots": [
+        { "id": "first", "at": { "along": 0.3, "off": 28 }, "prop": "scope", "who": "First lookout", "says": [
+          "Three lights are up. One is red and green and goes in a neat line. One is white and blinks. One is gold, and it has stopped to think.",
+          "Which one do you mark?"
+        ], "replies": [
+          { "id": "red", "say": "The red and green one", "said": "That is a plane. It has eighty people in it, and they all got a small bag of nuts.", "wrong": true },
+          { "id": "white", "say": "The white one that blinks", "said": "That is also a plane. Planes blink so that you do not walk into them.", "wrong": true },
+          { "id": "gold", "say": "The gold one that stopped", "said": "Marked. Planes do not stop to think. If they do, it is on the news." }
+        ] },
+        { "id": "second", "at": { "along": 0.75, "off": 26 }, "prop": "scope", "who": "Second lookout", "says": [
+          "One light goes behind a cloud and comes out again. One goes behind a tree and comes out again. The trees are close. The clouds are not.",
+          "Which one do you mark?"
+        ], "replies": [
+          { "id": "cloud", "say": "The one behind the cloud", "said": "That one lives a long way up and is full of tired people. Try again.", "wrong": true },
+          { "id": "tree", "say": "The one behind the tree", "said": "Marked. It is very low, and very near, and you did not enjoy finding that out." }
+        ] }
+      ] },
+      { "id": "third", "goal": "Go back to the tower. One light is left.", "night": "The third light is shy. It only comes out after dark, like you.", "spots": [
+        { "id": "third-l", "at": { "along": 0.5, "off": 30, "by": "fire-tower" }, "prop": "sign", "who": "The fire tower", "says": [
+          "The third light is red. Then you see that it is two lights, side by side. Then they blink, one after the other.",
+          "It has wings, hooves and a long face, like a horse that got bad news. It is the Jersey Devil, and it is going somewhere."
+        ], "replies": [
+          { "id": "still", "say": "Stay very still", "said": "It looks at you. You look at your shoes. It goes on. You have good shoes." },
+          { "id": "wave", "say": "Wave", "said": "The note said do not wave. It waves back. That is much worse." }
+        ] }
+      ] },
+      { "id": "follow", "goal": "Follow the way it went. Look for hoofprints.", "order": "The prints do not start here. They stop here. Go back to where they start, nearest the warden, and walk it the way it did.", "spots": [
+        { "id": "p1", "at": { "along": 0.3, "off": -14 }, "prop": "prints", "who": "Hoofprints", "says": ["Two hooves, not four. They go up to a fence. They go on after the fence. The fence is not broken, and it is taller than you."] },
+        { "id": "p2", "at": { "along": 0.55, "off": -34 }, "prop": "prints", "who": "Hoofprints, again", "says": ["In January 1909, people all over these towns woke up and found prints like this in the snow. Some were on the roofs. Schools shut. Nobody was sad about that part."] },
+        { "id": "p3", "at": { "along": 0.8, "off": -52 }, "prop": "prints", "who": "The last hoofprints", "says": [
+          "Here they stop, in the middle of the sand, with no wall and no tree. It walked this far, and then it did not need to walk.",
+          "It is the same way it went in 1909. It is not lost. It is on its round, like a postman, but you do not want the post."
+        ] }
+      ] },
+      { "id": "home", "goal": "Tell the warden what you saw.", "spots": [
+        { "id": "tell", "on": "warden", "who": "Fire warden", "says": [
+          "Three lights? And one was him? Well. I will put a lamp at each place he stood. If he has a round, he should be able to see where he is going.",
+          "You did well. Nobody has stayed the whole night since 1909. Here, have some ink. I found it in the tower. It was warm."
+        ], "ink": 2 }
+      ] }
+    ],
+    "book": "You marked three lights for a man with a whistle. You mark things for me too. I hope you do not think of us as the same.",
+    "after": { "on": "warden", "who": "Fire warden", "says": ["The lamps are still lit. I do not fill them. I have decided not to have a question about that."] } },
+
+  { "id": "flood-the-bog", "n": 1, "k": 6, "title": "The red rises",
+    "things": [
+      { "id": "grower", "at": { "along": 0.14, "off": 6 }, "prop": "person", "name": "Cranberry grower" },
+      { "id": "bog-dry", "at": { "along": 0.5, "off": 24 }, "prop": "bog-dry", "to": "berries" },
+      { "id": "bog-red", "at": { "along": 0.5, "off": 24 }, "prop": "bog-red", "from": "berries" }
+    ],
+    "steps": [
+      { "id": "meet", "goal": "A grower is shouting at a field.", "spots": [
+        { "id": "job", "on": "grower", "who": "Cranberry grower", "says": [
+          "Harvest time! You flood the bog, the ripe berries float, and you scoop them up. It is the only farming you can do in a boat.",
+          "There are three gates. Open the top one first, then the middle one, then the bottom one. Water goes down. It is not clever, but it is steady.",
+          "One more thing. My brother painted the signs. He was hanging upside down off the wall when he did it. So whatever a sign says, it means the other end."
+        ], "replies": [
+          { "id": "ok", "say": "So top means bottom?", "said": "And bottom means top. And middle means middle. He got one right, and he will not stop talking about it." },
+          { "id": "new", "say": "Why not paint new signs?", "said": "Because he would paint them." }
+        ] }
+      ] },
+      { "id": "gates", "goal": "Open the three gates: top, then middle, then bottom.", "order": "The water runs the wrong way, says a rude word, and shuts every gate. Start again. Remember who painted the signs.", "spots": [
+        { "id": "g-top", "at": { "along": 0.7, "off": 52 }, "prop": "gate", "who": "Sign: BOTTOM GATE", "says": ["You turn the wheel. Water comes down the ditch in a great hurry, as if it was late. This was the top gate."] },
+        { "id": "g-mid", "at": { "along": 0.3, "off": 44 }, "prop": "gate", "who": "Sign: MIDDLE GATE", "says": ["This wheel is easy. The water looks both ways, and then it goes. The vines start to go under."] },
+        { "id": "g-low", "at": { "along": 0.5, "off": 8 }, "prop": "gate", "who": "Sign: TOP GATE", "says": ["The last wheel turns by itself for the last bit. You were not turning it. You decide that you were."] }
+      ] },
+      { "id": "berries", "goal": "Look at the bog. The red is rising.", "spots": [
+        { "id": "rise", "at": { "along": 0.42, "off": 13 }, "prop": "box", "who": "The edge of the bog", "says": [
+          "Up they come, thousands of red berries, until the whole bog is one red floor. It is the nicest thing you have seen all week.",
+          "Then a line opens in the red. It goes slowly from one side to the other. Berries float. This does not. This is walking on the bottom."
+        ], "replies": [
+          { "id": "call", "say": "Shout: hello?", "said": "The line stops. Then it turns to face you. Lines should not be able to do that." },
+          { "id": "berry", "say": "Throw a berry at it", "said": "The berry goes plop. After a moment, something throws it back." },
+          { "id": "big", "say": "That is a big berry", "said": "It is a big berry with ears. You are being very brave, or very silly. From outside they look the same." }
+        ] }
+      ] },
+      { "id": "under", "goal": "Something heavy is getting out of the bog.", "spots": [
+        { "id": "beast", "at": { "along": 0.6, "off": 13 }, "prop": "prints", "who": "What was under the red", "says": [
+          "A rougarou climbs out, a man at the bottom and a wolf at the top, with cranberries all over it. It has come a long way from Louisiana for a quiet bath.",
+          "You have just filled the bath with cold water and fruit. It would like to talk to you about that."
+        ], "fight": { "id": "rougarou", "up": 1, "title": "The Bather", "won": "It shakes itself, and it rains berries for a minute. Then it goes south, with dignity, and one berry still behind its ear.", "lost": "It gets back in the bog and pulls the berries up to its chin. It is still there if you want to try again." } }
+      ] },
+      { "id": "home", "goal": "Tell the grower that the bog is safe.", "spots": [
+        { "id": "tell", "on": "grower", "who": "Cranberry grower", "says": [
+          "A wolf man? In my bog? How long for? He never said a word. All summer I thought that was my brother.",
+          "I will leave it flooded, I think. It looks nice. Take this ink. It is cranberry on the outside, but I do not know what it is on the inside."
+        ], "ink": 1 }
+      ] }
+    ],
+    "book": "Red to the edges, and something patient at the bottom. I do like a well-kept page.",
+    "after": { "on": "grower", "who": "Cranberry grower", "says": ["My brother says he saw the wolf man first. He drew a picture. It is upside down."] } },
+
+  { "id": "feud-lines", "n": 2, "k": 8, "title": "Who saw it first", "needs": "2:6",
+    "things": [
+      { "id": "gran", "at": { "along": 0.14, "off": 12 }, "prop": "person", "name": "Granny Grubb", "to": "end" },
+      { "id": "pa", "at": { "along": 0.3, "off": -26 }, "prop": "person", "name": "Old Man Lovelace", "to": "end" },
+      { "id": "table", "at": { "along": 0.22, "off": -7 }, "prop": "table", "from": "end" },
+      { "id": "gran-2", "at": { "along": 0.228, "off": -7 }, "prop": "person", "name": "Granny Grubb", "from": "end" },
+      { "id": "pa-2", "at": { "along": 0.212, "off": -7 }, "prop": "person", "name": "Old Man Lovelace", "from": "end" }
+    ],
+    "steps": [
+      { "id": "gran-s", "goal": "Granny Grubb wants a word.", "spots": [
+        { "id": "gran-1", "on": "gran", "who": "Granny Grubb", "says": [
+          "I saw the wampus cat first. Tuesday. It was on my fence, as big as a calf, with too many legs. I counted them, and then I counted them again, and then I went in.",
+          "Now that Lovelace man over the Tug Fork says he saw it first. He did not. He has not been first at anything since he was born, and he was a twin.",
+          "Go over and tell him he is wrong. Then somebody can shoot it, and it will be a Grubb."
+        ], "replies": [
+          { "id": "go", "say": "I will ask him", "said": "Do not ask him. Tell him. If you ask him, he will answer." },
+          { "id": "shoot", "say": "Why shoot it?", "said": "Because it is ours. If you do not shoot a thing, how will people know that it was yours?" }
+        ] }
+      ] },
+      { "id": "pa-s", "goal": "Cross over and hear the Lovelace side.", "spots": [
+        { "id": "pa-1", "on": "pa", "who": "Old Man Lovelace", "says": [
+          "First? HER? I saw it first. Tuesday. It was on my roof, and it had my hat on. I would know that hat anywhere. It is this one. It gave it back.",
+          "My family and her family have been cross for one hundred and forty years. We have forgotten why, but we wrote down that we are.",
+          "Go and read the tracks on both sides. They will say Lovelace. Then I can shoot it, fair and square."
+        ], "replies": [
+          { "id": "go", "say": "I will read the tracks", "said": "Good. Read them out loud, and look at her house when you do." },
+          { "id": "same", "say": "You both said Tuesday", "said": "Then her Tuesday was late. It would be. She is a Grubb." }
+        ] }
+      ] },
+      { "id": "tracks", "goal": "Read the tracks on both banks.", "spots": [
+        { "id": "t-grubb", "at": { "along": 0.36, "off": 30 }, "prop": "prints", "who": "Tracks on the Grubb side", "says": ["Big cat, six feet. It came to the window. It sat down. The grass is flat here, in the shape of something that got comfortable."] },
+        { "id": "t-love", "at": { "along": 0.6, "off": -34 }, "prop": "prints", "who": "Tracks on the Lovelace side", "says": ["The same six feet. The same window. The same flat grass. There are many flat places, one next to the other, some old, some new. It has been here a lot more than Tuesday."] },
+        { "id": "t-mid", "at": { "along": 0.75, "off": 9 }, "prop": "prints", "who": "Tracks by the water", "says": ["The tracks go from one house to the other and back, every night, for weeks. This is not a cat that got seen. This is a cat with a hobby."] }
+      ] },
+      { "id": "answer", "goal": "Go back to Granny Grubb with the answer.", "spots": [
+        { "id": "ask", "on": "gran", "who": "Granny Grubb, and Lovelace shouting over the water", "says": ["Well? We are both listening. He is listening louder. Who saw who first?"], "replies": [
+          { "id": "grubb", "say": "The Grubbs saw it first", "said": "Ha! No, wait. There is flat grass under his window too, he says. Do not just say what I like. Look at the tracks and say it right.", "wrong": true },
+          { "id": "love", "say": "The Lovelaces saw it first", "said": "There is a silence. Then there is a boot. It misses you. Look at the tracks and try again.", "wrong": true },
+          { "id": "cat", "say": "It saw both of you first", "said": "For weeks? At the window? In my night things? Nobody says a word. It is the first thing the two families have ever agreed on." }
+        ] }
+      ] },
+      { "id": "cat", "goal": "It is watching you, too. Go down to the water.", "spots": [
+        { "id": "beast", "at": { "along": 0.88, "off": 9 }, "prop": "prints", "who": "The wampus cat", "says": [
+          "It is sitting on the bank, and it does not get up. It has watched this feud every night. It knows all the names. This is its favourite show.",
+          "And you have just told them to make up. It puts down its paws, all six, and it stands."
+        ], "fight": { "id": "wampus-cat", "up": 1, "title": "The Audience", "won": "It gives you a long look, like someone who has paid for a ticket. Then it goes up the hill to find another family. There is always another family.", "lost": "It sits down again and licks a paw. It can wait. It is very good at watching." } }
+      ] }
+    ],
+    "book": "They wanted to know who saw it first. Nobody asked who had been reading them. People never do.",
+    "after": { "on": "table", "who": "Granny Grubb and Old Man Lovelace", "says": ["We are having tea. We do not like it. But if that cat comes back, it will see us being nice, and that will bore it to death.", "Nobody shot anything. It has been a very odd week."] } },
+
+  { "id": "fair-hodag", "n": 3, "k": 0, "title": "The wooden hodag", "needs": "office.3",
+    "things": [
+      { "id": "judge", "at": { "along": 0.16, "off": 7 }, "prop": "person", "name": "Fair lady" },
+      { "id": "tent", "at": { "along": 0.24, "off": 20 }, "prop": "tent" },
+      { "id": "lamp-a", "at": { "along": 0.232, "off": 12 }, "prop": "light", "from": "night" },
+      { "id": "lamp-b", "at": { "along": 0.25, "off": 8 }, "prop": "light", "from": "night" },
+      { "id": "bare", "at": { "along": 0.24, "off": 10 }, "prop": "hodag-bare", "to": "night" },
+      { "id": "done", "at": { "along": 0.24, "off": 10 }, "prop": "hodag-done", "from": "night" }
+    ],
+    "steps": [
+      { "id": "meet", "goal": "The fair needs some help.", "spots": [
+        { "id": "job", "on": "judge", "who": "Fair lady", "says": [
+          "In 1896 Mr. Shepard showed a hodag at our fair. It was wood and ox hide, and he pulled wires to make it move. He took money at the door. People loved it. They ran.",
+          "We want to build it again, for the fair tonight. We have the body. It looks like a sad table. Horns, hide and wires: they are all somewhere about."
+        ], "replies": [
+          { "id": "yes", "say": "I will find the parts", "said": "Lovely. If anyone asks, it is not a lie. It is a tradition." },
+          { "id": "fake", "say": "So it was a fake?", "said": "It was a very good fake. The real ones do not even do matinees." }
+        ] }
+      ] },
+      { "id": "parts", "goal": "Find the horns, the hide and the wires.", "spots": [
+        { "id": "horns", "at": { "along": 0.4, "off": 26 }, "prop": "horns", "who": "A pile of horns", "says": ["You take the two best ones. A label says OX. Someone has crossed it out and written HODAG. Someone else has written NO, OX."] },
+        { "id": "hide", "at": { "along": 0.62, "off": -28 }, "prop": "hide", "who": "An old hide on a rail", "says": ["It is green, it smells like a wet dog in a cupboard, and it has twelve white spines sewn on the back. Six are spoons."] },
+        { "id": "wire", "at": { "along": 0.5, "off": 12 }, "prop": "coil", "who": "A coil of wire", "says": ["There is a note on it. PULL ONCE: IT GROWLS. PULL TWICE: IT RUNS. DO NOT PULL THREE TIMES. It does not say why. It is underlined."] }
+      ] },
+      { "id": "build", "goal": "Take the parts back and build it.", "spots": [
+        { "id": "make", "on": "bare", "who": "The sad table", "says": ["Horns on. Hide on. It is starting to look like something. The wires are in your hand. How many times do you pull?"], "replies": [
+          { "id": "one", "say": "Once", "said": "It growls. It is a good growl, low and wet. The fair lady claps. Then you see that she is waiting for you to stop. You stopped a while ago." },
+          { "id": "two", "say": "Twice", "said": "It runs in a circle, hits the tent and falls over. The fair lady says that is just what it did in 1896." },
+          { "id": "three", "say": "Three times", "said": "Nothing happens here. But a long way off, in the trees, something growls back." }
+        ] }
+      ] },
+      { "id": "night", "goal": "Come to the fair after dark.", "night": "The fair starts when it is dark. That way people cannot see the wires.", "spots": [
+        { "id": "show", "on": "done", "who": "Fair night", "says": [
+          "The lamps are lit. Everyone screams at the wooden hodag, and then they get in line to scream again. It is a big success.",
+          "At the back there is a short, wide, green guest who did not pay. It has not screamed. It walks up to the wooden one. It sniffs it. It looks at the spoons.",
+          "It is a real hodag. It is not angry. It is much worse. It has notes."
+        ], "fight": { "id": "hodag", "up": 1, "title": "The Critic", "won": "It thinks about it. Then it pulls out one of its own spines, puts it on the wooden one, and goes home. Now there are eleven, and one of them is right.", "lost": "It turns the wooden one round so that it faces the wall. The show is off until you stand up to the critic." } }
+      ] },
+      { "id": "home", "goal": "See how the fair lady is doing.", "spots": [
+        { "id": "tell", "on": "judge", "who": "Fair lady", "says": [
+          "We gave out the prizes. Best Hodag: the real one came second. The judges said that it was a bit much.",
+          "Here is some ink, from the prize table. It was for Best Jam. Nobody deserved it."
+        ], "ink": 1 }
+      ] }
+    ],
+    "book": "They built a false one, and it called up a true one. I would remember that, if I were you. I would not write it down.",
+    "after": { "on": "judge", "who": "Fair lady", "says": ["It stands by the tent now, all year. Some nights it faces the other way. Nobody has pulled the wires."] } },
+
+  { "id": "portage", "n": 3, "k": 6, "title": "Snapped from the inside",
+    "things": [
+      { "id": "guide", "at": { "along": 0.1, "off": 6 }, "prop": "person", "name": "Canoe guide" },
+      { "id": "stock", "at": { "along": 0.11, "off": 10 }, "prop": "canoe", "to": "carry" },
+      { "id": "s1", "at": { "along": 0.26, "off": 12 }, "prop": "spruce" },
+      { "id": "s2", "at": { "along": 0.48, "off": -14 }, "prop": "spruce" },
+      { "id": "s3", "at": { "along": 0.68, "off": 12 }, "prop": "spruce" },
+      { "id": "landed", "at": { "along": 0.88, "off": 9 }, "prop": "canoe", "from": "end" },
+      { "id": "post", "at": { "along": 0.86, "off": 6 }, "prop": "sign", "name": "The landing", "from": "end" }
+    ],
+    "steps": [
+      { "id": "meet", "goal": "A guide has a canoe and a sore back.", "spots": [
+        { "id": "job", "on": "guide", "who": "Canoe guide", "says": [
+          "Up here there are a thousand lakes, and no motors. So you paddle over a lake, and then you carry the boat to the next lake. It is called a portage. That is French for \"oh no\".",
+          "This canoe has to get to the far landing. I would take it myself, but I have done it before."
+        ], "replies": [
+          { "id": "yes", "say": "Put it on my head", "said": "That is the spirit. You will not see much. On this trail, that is a kindness." },
+          { "id": "no", "say": "Is it heavy?", "said": "It is only heavy at the start, the middle and the end. Up you go." }
+        ] }
+      ] },
+      { "id": "carry", "goal": "Carry the canoe up the trail. Look at each snapped spruce.", "carry": "canoe", "order": "You have gone past one. With a canoe on your head, that is easy. Go back and start with the spruce nearest the guide.", "spots": [
+        { "id": "one", "on": "s1", "who": "The first spruce", "says": ["It is snapped in two, as high as a house. Wind, you think. Wind does that. You say it out loud, to help."] },
+        { "id": "two", "on": "s2", "who": "The second spruce", "says": [
+          "Snapped again. But look at the split. The wood points out, not in. Nothing hit this tree from outside.",
+          "So where was the thing that broke it?"
+        ], "replies": [
+          { "id": "wind", "say": "It was the wind", "said": "The wind does not get inside a tree and push. You would like it to be the wind. Look again.", "wrong": true },
+          { "id": "bear", "say": "Behind it, a big bear", "said": "Then the wood would point at you. It points everywhere. Look again.", "wrong": true },
+          { "id": "in", "say": "It was inside the tree", "said": "Yes. It jumped into the tree, head first, at the top, and came out in the middle. On purpose. Maybe for lunch." }
+        ] },
+        { "id": "three", "on": "s3", "who": "The third spruce", "says": ["This one is still warm. Bits of it are still coming down. You stand very still under your canoe, and you try to look like a canoe."] }
+      ] },
+      { "id": "cat", "goal": "Get the canoe to the landing. Do not run.", "carry": "canoe", "spots": [
+        { "id": "beast", "at": { "along": 0.82, "off": 8 }, "prop": "prints", "who": "The splintercat", "says": [
+          "A splintercat. It breaks trees with its face to look for bees and raccoons. It has never found out about ladders. Its head always hurts, and it is always cross.",
+          "It looks at the canoe on your head. The canoe is made of wood. It takes a few steps back, to get a good run at you."
+        ], "fight": { "id": "splintercat", "up": 1, "title": "The Headache", "won": "It sits down hard. Then it leans its head on the cool side of the canoe, and for one minute nothing hurts. You let it. Then it goes, quite softly, for a cat like that.", "lost": "It goes to sit in a tree. In it, not on it. It will come out when you come back." } }
+      ] },
+      { "id": "land", "goal": "Put the canoe down at the lake landing.", "carry": "canoe", "spots": [
+        { "id": "down", "at": { "along": 0.88, "off": 9 }, "prop": "sign", "who": "The landing", "says": [
+          "You put the canoe down. You can see the sky again. There is a lot more of it than you remember.",
+          "A tin on the post says FOR THE NEXT ONE. There is ink in it. There is also a small rock, with a note that says: also carried this."
+        ], "ink": 1 }
+      ] }
+    ],
+    "book": "You carried a boat over dry land because someone asked you to. I am making a note of that. It is a very useful thing to know about a person.",
+    "after": { "on": "post", "who": "The landing", "says": ["The canoe is where you left it. There are cat hairs on one side of it, at about head height."] } }
+] }

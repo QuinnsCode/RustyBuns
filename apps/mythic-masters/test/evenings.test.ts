@@ -1,0 +1,90 @@
+// The evenings (#8425): stories you play beside the trail. The journey carries a canoe up the portage in the running game;
+// the rest checks that all of them can be found, played and finished, and that a half-played one survives a reload.
+import { expect, setDefaultTimeout, test } from "bun:test";
+import { chromePath, launchChrome, load, openTab, startVite, waitFor } from "./chrome-kit.ts";
+import { clearSection, loadJourney, newJourney } from "../src/journey.ts";
+import { HUNTS } from "../src/world/hunts.ts";
+import { TALK_R } from "../src/world/posts.ts";
+import { come, EVENINGS, eveningGoal, eveningOf, foughtAt, over, readEvenings, ready, reply, spotAt, standing, stepOf } from "../src/world/evenings.ts";
+
+setDefaultTimeout(180_000); // slow: vite serves the game cold, then the world builds in headless Chrome
+/** A journey that has reached story e, with what it needs behind it. */
+function reached(id: string) {
+  const e = eveningOf(id)!, j = newJourney(["hodag", "squonk", "agropelter"])!;
+  for (let k = 0; k < e.k; k++) clearSection(j, e.n, k);
+  return { e, j };
+}
+
+test("every evening can be found, played to its end, and leaves something standing", () => {
+  for (const { id } of EVENINGS) {
+    const { e, j } = reached(id);
+    if (e.needs) { expect([id, ready(j, e)]).toEqual([id, false]); j.factions = { met: [], flags: [], done: [e.needs], by: {}, marks: [] }; for (const h of HUNTS.values()) j.hunts = { ...j.hunts, [h.id]: 4 }; }
+    for (const step of e.steps) for (const s of step.spots) {
+      const at = spotAt(e, s);
+      expect([id, s.id, !!at]).toEqual([id, s.id, true]);
+      for (const o of step.spots) if (o !== s) expect(Math.hypot(at!.x - spotAt(e, o)!.x, at!.z - spotAt(e, o)!.z)).toBeGreaterThan(TALK_R * 2);
+      const got = come(j, e, s, true);
+      if (got.how === "ask") expect(reply(j, e, s, s.replies!.find((r) => !r.wrong)!.id)?.right).toBe(true);
+      else if (got.how === "fight") { foughtAt(j, `${id}/${s.id}`, false); expect(over(j, e)).toBe(false); foughtAt(j, `${id}/${s.id}`, true); }
+    }
+    expect([id, over(j, e), loadJourney(JSON.stringify(j))?.evenings]).toEqual([id, true, j.evenings!]);
+    expect(e.things.filter((t) => !t.to && t.from).length).toBeGreaterThan(0);
+  }
+});
+
+test("the sluice gates: by day they open, the wrong one shuts them all, and the objective follows you", () => {
+  const { e, j } = reached("flood-the-bog"), [job] = e.steps[0]!.spots, [top, mid, low] = e.steps[1]!.spots;
+  reply(j, e, job!, "ok");
+  expect(come(j, e, top!, false).how).toBe("done");
+  expect(come(j, e, low!, false).how).toBe("wrong");
+  expect(j.evenings![e.id]).toEqual(["job"]);
+  for (const s of [top!, mid!]) come(j, e, s, false);
+  expect(standing(j, 1).some((t) => t.id === "flood-the-bog/bog-red")).toBe(false);
+  const at = spotAt(e, low!)!;
+  expect(eveningGoal(j, { ...at, region: 1 })?.line).toContain("(2 of 3)");
+  expect(eveningGoal(j, { x: at.x + 2000, z: at.z, region: 1 })).toBeNull();
+  come(j, e, low!, false);
+  expect(standing(j, 1).some((t) => t.id === "flood-the-bog/bog-red")).toBe(true);
+});
+
+test("the night watch waits for dark, and a wrong light is asked again", () => {
+  const { e, j } = reached("fire-tower-watch"), [cab] = e.steps[1]!.spots, [first] = e.steps[2]!.spots;
+  reply(j, e, e.steps[0]!.spots[0]!, "yes");
+  expect(come(j, e, cab!, false).how).toBe("early");
+  expect(come(j, e, cab!, true).how).toBe("done");
+  expect(reply(j, e, first!, "red")?.right).toBe(false);
+  expect(stepOf(j, e)).toBe(2);
+  expect(reply(j, e, first!, "gold")?.right).toBe(true);
+});
+
+test("a story that names something that is not there is refused", () => {
+  const e = EVENINGS[1]!;
+  expect(() => readEvenings({ evenings: [{ ...e, after: { ...e.after, on: "nobody" } }] })).toThrow("nobody");
+});
+
+test.skipIf(!chromePath())("carry the canoe up the portage: walk past a spruce, name the splintercat's trick, beat it, and the canoe stays", async () => {
+  const { e } = reached("portage"), at = (id: string) => spotAt(e, e.steps.flatMap((s) => s.spots).find((s) => s.id === id)!)!;
+  const [chrome, vite] = await Promise.all([launchChrome(), startVite(new URL("..", import.meta.url).pathname)]);
+  try {
+    const tab = await openTab(chrome.cdp, { w: 1280, h: 720 }, false, true);
+    await load(chrome.cdp, tab, new URL("/?world=1&a=hodag&draw=0&quality=low", vite.url).href, 3000);
+    await waitFor(tab, "the world", "!!mythicMasters.world.state()", 60_000);
+    await tab.eval(`mythicMasters.journey.begin(["hodag", "squonk", "agropelter"])`);
+    await tab.eval(`mythicMasters.director.skip(); mythicMasters.world.peace(true); mythicMasters.world.beat(1); mythicMasters.world.beat(2); mythicMasters.journey.clearTo(3, 5); mythicMasters.world.setHour(11)`);
+    const story = `mythicMasters.evenings.state().find((e) => e.id === "portage")`, sheet = `(mythicMasters.director.skip(), document.querySelector("#factionTalk").innerText)`;
+    const walk = async (id: string, says: string) => { const p = at(id); await tab.eval(`mythicMasters.world.teleport(${p.x}, ${p.z})`); await waitFor(tab, id, `${sheet}.includes(${JSON.stringify(says)})`, 30_000, `[${sheet}, JSON.stringify(${story}), JSON.stringify(mythicMasters.world.state())]`); };
+    const press = (what: string) => tab.eval(`document.querySelector(${JSON.stringify(`#factionTalk ${what}`)}).click()`);
+    await walk("job", "a thousand lakes"); await press('[data-r="yes"]'); await press("[data-go]");
+    await walk("two", "You have gone past one"); await press("[data-go]");
+    await walk("one", "as high as a house"); await press("[data-go]");
+    await walk("two", "The wood points out"); await press('[data-r="wind"]');
+    await waitFor(tab, "asked again", `${sheet}.includes("Look again") && !document.querySelector('#factionTalk [data-r="wind"]')`, 10_000, sheet);
+    await press('[data-r="in"]'); await press("[data-go]");
+    await walk("three", "still warm"); await press("[data-go]");
+    await walk("beast", "It looks at the canoe"); await press("[data-fight]");
+    await waitFor(tab, "the fight", `mythicMasters.journey.trip()?.kind === "rival"`, 30_000, "mythicMasters.journey.trip()");
+    await tab.eval(`window.__hits = setInterval(() => { window.__on = !window.__on; mythicMasters.hold(window.__on ? ["KeyW", "light"] : ["KeyW"]); }, 120)`);
+    await waitFor(tab, "it beaten", `(mythicMasters.director.skip(), mythicMasters.journey.wear(0.01), ${story}.step === "land")`, 90_000, `JSON.stringify([mythicMasters.state(), ${story}])`);
+    await tab.eval("clearInterval(window.__hits); mythicMasters.hold(null)");
+  } finally { chrome.stop(); vite.stop(); }
+});
