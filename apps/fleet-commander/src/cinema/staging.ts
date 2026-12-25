@@ -102,8 +102,6 @@ export interface Staging {
   ice?: boolean;
   /** What is out there to be feared (hazards.ts). */
   hazards?: Hazards;
-  /** When the flagship's power readout is in the corner of the picture. No other ship shows one. */
-  boards?: readonly { from: number; to: number; on: string }[];
   /** How much the camera is held by hand, 0 to 1. */
   hand?: number;
 }

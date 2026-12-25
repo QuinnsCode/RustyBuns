@@ -32,6 +32,5 @@ export const lost: Staging = {
     ...[44, 50, 56, 63, 69, 75].map((start, i): Volley => ({ from: { on: "flagship", where: [0.6, 0.4, i % 2 ? 0.2 : -0.2] }, to: [4800, 260, 700 - i * 260], gun: i % 3 ? "ballista" : "phase", side: "navy", start, end: start + 2.4, every: 0.7, size: 1.2, spread: [40, 40, 90] })),
   ],
   blasts: [...DECK.map((d, i) => ({ at: d.at, where: { on: "flagship", where: [d.x, d.y, d.z] as const }, size: 9 + i * 0.7, kind: "kill" as const })), { at: WHITE, where: { on: "flagship", where: [0.56, 1.95, 0] }, size: 34, kind: "nuke" }],
-  boards: [{ from: 67, to: 77.6, on: "flagship" }],
   bridge: ([[0, 24, 2.1, 1.7, -1.15, -1], [36, 66, 1.7, 1.4, -1, -0.86], [78, 110, 1.45, 1.15, -0.88, -0.76]] as const).map(([from, to, a, b, c, d]) => ({ from, to, tall: [a, b] as const, side: [c, d] as const, alarm: 34, others: [{ who: "cast.flagcaptain", side: 1.35, ahead: 0.3 }] })),
 };

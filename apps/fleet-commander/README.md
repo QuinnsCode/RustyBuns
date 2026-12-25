@@ -426,7 +426,7 @@ lands on a shield.
 
 **A ship can't do everything at once.** `power` gives an actor one or two `cores`, and a `plan` of who gets them: shield,
 drive or guns. One core runs one of them in full. Lamps and air live on what is left, so a ship that asks for too much
-goes dim. `boards` puts a small, faint power readout in the corner (`board.ts`), for the Commander's own ship only. The test holds every plan to its cores.
+goes dim. Nothing on the picture spells it out: it shows in her drives, her shield and her lamps. The test holds every plan to its cores.
 
 **Drives obey thrust.** `burns` push a ship the way her nose points then, and between burns she coasts; `turns` swing her on
 her thrusters. A flight's `quiet` puts its drives out.
