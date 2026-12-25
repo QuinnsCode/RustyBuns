@@ -36,7 +36,7 @@ export interface Actor {
   /** Its drives, 0 (cold) to 1, and the second its power fails. */
   drive?: number; dark?: number;
   /** It goes in on edge: rolled up like a blade between these seconds, so what is ahead of it sees next to nothing. */
-  edge?: { from: number; to: number };
+  edge?: { from: number; to: number; /** Seconds one roll takes (9). A big hull wants twenty and more: she starts and stops so softly that nobody sees when. */ over?: number };
   /** The second its weapons are brought round, quietly, to where they will be wanted, and its bays opened. */
   ready?: number;
   /** It breaks: the second, and where along it (-1 stern, 1 nose). `apart`: how hard the pieces are thrown. */
@@ -147,6 +147,9 @@ export interface Strike { at: number; where: Vec; size: number; hold?: number }
 
 /** From 0 to 1 with no jolt at either end. */
 export const smooth = (u: number) => { const k = Math.min(1, Math.max(0, u)); return k * k * k * (k * (k * 6 - 15) + 10); };
+/** How far round a roll is. A slow one gathers way, glides at one even speed, and loses it as softly. */
+const rolled = (k: number, slow?: number) => { const u = Math.min(1, Math.max(0, k)); if (!slow) return smooth(u);
+  const soft = 0.35, eased = (v: number) => soft * (v ** 3 - v ** 4 / 2); return (u < soft ? eased(u / soft) : u > 1 - soft ? 1 - soft - eased((1 - u) / soft) : u - soft / 2) / (1 - soft); };
 /** Which way a ship that isn't flown along points, its thrusters' turns in. */
 const facing = (a: Actor, t: number): Vec => { const r: [number, number, number] = [...(a.turn ?? [0, 0, 0])]; for (const w of a.turns ?? []) { const k = smooth((t - w.at) / w.over); for (const n of [0, 1, 2] as const) r[n] += w.by[n] * k; } return r; };
 /** How far its burns have taken it off its first line: half the push by the seconds squared, and what it kept after. */
@@ -180,7 +183,7 @@ export function poseOf(a: Actor, t: number): Pose {
       const at = (w: number) => { const k = a.heavy!, own = a.steers ?? path, p = along(own, w - 1), q = along(own, w), r = along(own, w + 1), n = [0, 1, 2].map((i) => (r[i]! - p[i]!) / 2 + (r[i]! - 2 * q[i]! + p[i]!) * k); return { yaw: Math.atan2(-n[2]!, n[0]!), pitch: Math.atan2(n[1]!, Math.hypot(n[0]!, n[2]!)) }; };
       // Thrust turns it; with none, it keeps the turn it had.
       const now = at(on), was = at(on - 0.5), k = loose * 2, u = a.swing ? Math.min(1, Math.max(0, (t - a.swing.from) / (a.swing.to - a.swing.from))) : 0;
-      return { x, y, z, yaw: now.yaw + (now.yaw - was.yaw) * k + s[0] * loose + (a.swing?.yaw ?? 0) * u * u * (3 - 2 * u), pitch: now.pitch + (now.pitch - was.pitch) * k + s[1] * loose, roll: s[2] * loose + (a.edge ? 1.5 * smooth((t - a.edge.from) / 9) * (1 - smooth((t - a.edge.to) / 9)) : 0) };
+      return { x, y, z, yaw: now.yaw + (now.yaw - was.yaw) * k + s[0] * loose + (a.swing?.yaw ?? 0) * u * u * (3 - 2 * u), pitch: now.pitch + (now.pitch - was.pitch) * k + s[1] * loose, roll: s[2] * loose + (a.edge ? 1.5 * rolled((t - a.edge.from) / (a.edge.over ?? 9), a.edge.over) * (1 - rolled((t - a.edge.to) / (a.edge.over ?? 9), a.edge.over)) : 0) };
     }
     const way = (w: number) => { const p = along(path, w - 0.4), q = along(path, w + 0.4), dx = q[0] - p[0], dy = q[1] - p[1], dz = q[2] - p[2]; return { yaw: Math.atan2(-dz, dx), pitch: Math.atan2(dy, Math.hypot(dx, dz)) }; };
     const { yaw, pitch } = way(on), swing = way(on + 0.5).yaw - way(on - 0.5).yaw, turn = Math.atan2(Math.sin(swing), Math.cos(swing));
