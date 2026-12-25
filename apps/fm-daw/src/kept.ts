@@ -1,13 +1,14 @@
-// What a person keeps on their Profile besides designs (#6741): pedal boards, speaker stacks, sets, and QDAW's saved
-// pedalboards and amps (#8296). One shape, four kinds, so the Worker (src/kept-store.ts) and every page that saves or opens one (src/kept-client.ts) read the same
+// What a person keeps on their Profile besides designs (#6741): pedal boards, speaker stacks, sets, QDAW's saved
+// pedalboards and amps (#8296), and the instruments you kept (#8417). One shape, five kinds, so the Worker (src/kept-store.ts) and every page that saves or opens one (src/kept-client.ts) read the same
 // guard. Pure: no DOM.
-import { arr, int, num, obj, raw, str, type Guard } from "@rustybuns/util/guard";
+import { arr, int, num, obj, raw, str, type Guard, type Of } from "@rustybuns/util/guard";
 import { RackPreset } from "./rack/presets.ts";
+import { Params } from "./shared-instruments.ts";
 import { StackDevice } from "./stack.ts";
 import { DESIGN_MAX, MAX_MY_DESIGNS } from "./studio/designs.ts";
 
-/** The kinds, and the path each is kept at (`/pedals`, `/stacks`, `/sets`, `/setups`). */
-export const KINDS = ["pedals", "stacks", "sets", "setups"] as const;
+/** The kinds, and the path each is kept at (`/pedals`, `/stacks`, `/sets`, `/setups`, `/instruments`). */
+export const KINDS = ["pedals", "stacks", "sets", "setups", "instruments"] as const;
 export type Kind = (typeof KINDS)[number];
 export const isKind = (s: string): s is Kind => KINDS.some((k) => k === s);
 
@@ -20,6 +21,9 @@ export const SHELF_MAX = 200;
 export const Shelved = obj({ id: str(11), title: str(300) });
 /** A speaker stack: the plan it is, what its walls are made of, and how many braces. */
 export const Stack = obj({ plan: str(40, { min: 1 }), material: str(40, { min: 1 }), braces: int(0, 64, 0) });
+/** An instrument kept from QDAW: its knobs. */
+export const KeptInstrument = obj({ params: Params });
+export type KeptInstrument = Of<typeof KeptInstrument>;
 /** A set is a list of links: a bare string or any other body is refused, not read as an empty set. */
 const Links = arr(Shelved, SHELF_MAX);
 
@@ -37,9 +41,10 @@ export const StacksReply = listOf(Stack);
 export const SetsReply = listOf(Links);
 /** A QPedals pedalboard or a QAmps amp, as a track's stack has it (src/stack.ts). */
 export const SetupsReply = listOf(StackDevice);
+export const InstrumentsReply = listOf(KeptInstrument);
 /** The same by kind, as the Worker reads them. */
-export const REPLY: Record<Kind, Guard<Item<unknown>[]>> = { pedals: PedalsReply, stacks: StacksReply, sets: SetsReply, setups: SetupsReply };
-export const ONE: Record<Kind, Guard<Item<unknown>>> = { pedals: itemOf(RackPreset), stacks: itemOf(Stack), sets: itemOf(Links), setups: itemOf(StackDevice) };
+export const REPLY: Record<Kind, Guard<Item<unknown>[]>> = { pedals: PedalsReply, stacks: StacksReply, sets: SetsReply, setups: SetupsReply, instruments: InstrumentsReply };
+export const ONE: Record<Kind, Guard<Item<unknown>>> = { pedals: itemOf(RackPreset), stacks: itemOf(Stack), sets: itemOf(Links), setups: itemOf(StackDevice), instruments: itemOf(KeptInstrument) };
 
 /** The one saved last, or null for none. */
 export const newestOf = (list: readonly { id: string; at: number }[]): string | null =>

@@ -23,6 +23,7 @@ import { PluginPump, bounceInserts, bouncePlugins, effectChoices, pluginChoices,
 const playing = (s: PluginShown | undefined) => !!s && !s.starting && s.error === null;
 import { PluginPanel, TrackSound } from "./PluginPanel.tsx";
 import { AddMenu, MidiLand, Icon, ICONS } from "./AddMenu.tsx";
+import type { Shared } from "../shared-instruments.ts";
 import { AddTrack, AddTrackButton, type Adding } from "./AddTrack.tsx";
 import { nextTrack, PIANO, withPick, type Pick } from "../instrument-pick.ts";
 import { deskTools, type Desk, type DeskView } from "./desk-tools.ts";
@@ -589,6 +590,8 @@ export function App({ scheme }: { scheme?: SchemeKeeper } = {}) {
   }
   // ---- a new track: a piano to play at once or a mic, and any instrument after ----
   const [adding, setAdding] = useState<Adding | null>(null);
+  /** The instruments shared with this sesh (src/shared-instruments.ts). */
+  const [instruments, setInstruments] = useState<Shared[]>([]);
   const added = useRef(new Set<number>());
   const freeTrack = () => nextTrack(proj.current, added.current);
   /** An instrument on a track, heard once. The notes on it stay. */
@@ -793,6 +796,7 @@ export function App({ scheme }: { scheme?: SchemeKeeper } = {}) {
       onGrants: setGrants,
       onGuests: setGuests,
       onTracksOn: setTracksOn,
+      onInstruments: setInstruments,
       onStudio(m) {
         // a bench pedal's board: read here, so the aux 2 return plays its circuit (a new patch object: aux 2 is worked out again)
         if (m.t === "studio-board") { if (boardIn(m.board)) setPatch({ ...studio.current.patch }); return; }
@@ -1533,6 +1537,7 @@ export function App({ scheme }: { scheme?: SchemeKeeper } = {}) {
 
           {adding && allowed.edit && (adding.ask === "kind" || t.kind === "synth") && <AddTrack adding={adding.ask === "instrument" ? { ...adding, track: selected, fresh: adding.fresh && adding.track === selected } : adding} project={project} full={adding.ask === "kind" && freeTrack() === null}
             onMidi={() => { void addMidi(); }} onAudio={() => { void addAudio(); }} onFile={addFile} onPick={putInstrument} plugins={pluginChoices} onClose={() => setAdding(null)}
+            sesh={{ list: instruments, you: netStatus.state === "online" ? chat.view.you : null, names: chat.view.names, leads: allowed.lead, send: (m) => net.current?.instrument(m) }}
             keys={<Keys base={keyBase(selected, octave)} octave={octave} held={held} midiDevices={midiDevices} color={color} outPorts={outPorts} onOutPort={(name) => { releaseAll(); midiOut.current?.pick(name); }}
               onKey={(m, on) => (on ? noteOn(`ui:${m}`, selected, m, 0.8) : noteOff(`ui:${m}`))} onOctave={(d) => setOctave((o) => Math.min(Math.max(o + d, -3), 3))} />} />}
           {imports.ask && <MidiLand song={imports.ask.song} file={imports.ask.file} project={project} track={imports.ask.track} at={imports.ask.at}
