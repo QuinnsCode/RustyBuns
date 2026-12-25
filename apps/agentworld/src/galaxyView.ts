@@ -674,7 +674,7 @@ export function galaxyState() {
   // Got ready before the click: how far, whose lands are read (by plot id), and whether your own is (before a plot).
   const ready = { now: preload, lands: lands.entries().filter(([, l]) => l !== null).map(([id]) => id).toArray(), early: warm?.early !== undefined && warm.early !== null };
   if (!g) return { preload: ready, riding: false, in: false, ready: false, look: null, building: false, error: null, me: null, plot: null, pos: null, plots: [], players: [], live: null, shows: {}, signing: false, signs: {}, air: null, game: null, passport: passportState(null) };
-  const s = g;
+  const s = g, hand = s.go?.s.hand ?? null, held = hand === null ? undefined : s.go?.land.game?.items?.[hand];
   return {
     preload: ready, riding: s.riding !== null,
     in: true, ready: s.me !== null, look: s.look, building: s.shop !== null, error: s.error, me: s.me, plot: { ...s.plot }, pos: { ...s.pos },
@@ -685,7 +685,7 @@ export function galaxyState() {
     signing: s.signs.signing(), signs: s.signs.state(),
     passport: passportState(s.passport),
     air: s.scene?.air() ?? null,
-    game: s.go?.land.game ? { counts: { ...s.go.s.n }, won: s.go.s.won !== null, says: s.go.s.say, talk: talking(s.go.land.game, s.go.s), hearts: s.go.s.hp ?? s.go.land.game.hearts ?? null, holding: s.go.s.hand === null ? null : s.go.land.game.items?.[s.go.s.hand]?.name ?? null, deep: deep !== null } : null,
+    game: s.go?.land.game ? { counts: { ...s.go.s.n }, won: s.go.s.won !== null, says: s.go.s.say, talk: talking(s.go.land.game, s.go.s), hearts: s.go.s.hp ?? s.go.land.game.hearts ?? null, holding: held?.name ?? null, carried: held ? s.scene?.moverAt(key(s.plot.x, s.plot.y), held.a) ?? null : null, deep: deep !== null } : null,
   };
 }
 

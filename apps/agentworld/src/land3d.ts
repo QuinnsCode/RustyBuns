@@ -148,7 +148,7 @@ function shapes(land: Land, border: THREE.Plane[]) {
   const side = faces(land, floor, GRASS);
   group.add(side.group);
   move(0);
-  return { group, grounds, move: riders.size || side.tick ? (t: number, tall?: Tall, held?: Held) => { move(t, tall); side.tick?.(t); } : null };
+  return { group, grounds, move: riders.size || side.tick ? (t: number, tall?: Tall, held?: Held) => { move(t, tall, held); side.tick?.(t); } : null, riders };
 }
 
 /** The common town in the middle of the map: ours, nobody's. */
@@ -204,7 +204,7 @@ export function scene3d(canvas: HTMLCanvasElement) {
   const camera = new THREE.PerspectiveCamera(55, 1, 1, 2400);
   const air = airs(canvas, scene, camera);
 
-  const plots = new Map<string, { at: THREE.Group; shows: string; grounds: THREE.Mesh[]; mood: Mood; live: ((t: number, tall?: Tall, held?: Held) => void) | null; hop: number }>();
+  const plots = new Map<string, { at: THREE.Group; shows: string; grounds: THREE.Mesh[]; mood: Mood; live: ((t: number, tall?: Tall, held?: Held) => void) | null; hop: number; riders: ReadonlyMap<number, THREE.Group> | null }>();
   // Each player's robot, the look it was built from, and where it last stood (it faces the way it walks).
   const people = new Map<string, { g: THREE.Group; as: string; x: number; z: number }>();
   // Your robot is also drawn on this layer, alone and over everything, while you build it.
@@ -285,8 +285,8 @@ export function scene3d(canvas: HTMLCanvasElement) {
       const at = new THREE.Group();
       at.position.set((x + 0.5) * PLOT, 0, (y + 0.5) * PLOT);
       const border = borderAt(at.position.x, at.position.z);
-      let grounds: THREE.Mesh[] = [], moving: ((t: number, tall?: Tall, held?: Held) => void) | null = null;
-      if (content.kind === "land") { const made = shapes(content.land, border); at.add(made.group); grounds = made.grounds; moving = made.move; }
+      let grounds: THREE.Mesh[] = [], moving: ((t: number, tall?: Tall, held?: Held) => void) | null = null, riders: ReadonlyMap<number, THREE.Group> | null = null;
+      if (content.kind === "land") { const made = shapes(content.land, border); at.add(made.group); grounds = made.grounds; moving = made.move; riders = made.riders; }
       else if (content.kind === "town") at.add(town());
       else if (content.kind === "open") at.add(open(content.sign));
       else {
@@ -300,9 +300,11 @@ export function scene3d(canvas: HTMLCanvasElement) {
       if (live) { cut(live.group, border); at.add(live.group); }
       scene.add(at);
       const tick = weather && moving ? (t: number, tall?: Tall, held?: Held) => { weather(t); moving(t, tall, held); } : weather ?? moving;
-      plots.set(k, { at, shows, grounds, mood, live: tick, hop: content.kind === "land" ? content.land.hop ?? 0 : 0 });
+      plots.set(k, { at, shows, grounds, mood, live: tick, hop: content.kind === "land" ? content.land.hop ?? 0 : 0, riders });
     },
     shows: () => Object.fromEntries([...plots].map(([k, v]) => [k, v.shows.split(":")[0]!])),
+    /** Where that plot's mover is drawn now, [x, y, z] on the plot; null for none. */
+    moverAt: (plot: string, a: number) => plots.get(plot)?.riders?.get(a)?.position.toArray() ?? null,
     /** The weather you are in (the mood of the land you stand on) and how fast the last frames came. */
     air: () => air.now(),
     /** Draw: everyone where they are (in plots), under the cloud over `home` at lift 0, behind you at lift 1.

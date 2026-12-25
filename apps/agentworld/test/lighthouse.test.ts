@@ -9,7 +9,7 @@ import { chromeStartMs, launchChrome, load, openTab, type Tab, waitFor } from ".
 import { LIGHTHOUSE_FILES } from "../src/lighthouse.ts";
 import { enterSigned, fakeEqosys, ROAM_OPEN, signIn } from "./eqosys-kit.ts";
 
-setDefaultTimeout(60_000);
+setDefaultTimeout(30_000);
 const Said = obj({
   score: str(200), says: str(100, { min: 0 }), won: bool(), at: arr(num(-100, 100), 2, { min: 2 }), level: str(24, { min: 0 }),
   holding: nul(str(24)), talk: nul(obj({ name: str(24), text: str(160), buttons: arr(str(40), 3) })),
@@ -110,7 +110,9 @@ if (!here) level("attic", { z: 0 });`;
   await waitFor(tab, "the game", "!!window.__game && !!document.querySelector('.sound-switch')", 20_000);
   await tab.eval(`(document.querySelector(".sound-switch").click(), true)`);
   expect(await tab.eval<string>(`localStorage.getItem("agentworld:sound")`)).toBe("off");
-  await waitFor(tab, "the attic", `(${POST("walk: [0, 0]")}, window.__game.level === "attic")`, 20_000, "window.__game", 100);
+  // Asked once: asked again as it waits, the attic's own walker could hear it and leave its start.
+  await tab.eval(`(${POST("walk: [0, 0]")}, true)`);
+  await waitFor(tab, "the attic", `window.__game.level === "attic"`, 20_000, "window.__game", 100);
   await waitFor(tab, "the attic's start", "window.__game.at[1] === -60", 10_000, "window.__game");
   await tab.eval(`(document.querySelector(".sound-switch").click(), true)`);
   expect(await tab.eval<string>(`localStorage.getItem("agentworld:sound")`)).toBe("on");
@@ -142,6 +144,8 @@ test("in Agent Galaxy: Nell talks, the lens is carried, and the door leads to th
   let n = 0;
   for (const [x, z] of [[-72, 10], [64, 6], [-46, -56], [80, -60]] as const) await to(x, z, `oil ${++n}`, `s.game.counts.oil === ${n}`);
   await to(-72, -22, "the lens", "s.game.holding === 'lens'");
+  // Drawn in your hands, not only counted: the scene's own spot for it, in the plot's units.
+  await to(-60, -20, "the lens drawn beside you", "s.game.carried && Math.hypot(s.game.carried[0] + 60, s.game.carried[2] + 20) < 4 && s.game.carried[1] > 1");
   await to(18, -48, "the lens in its ring", "s.game.counts.lens === 1 && s.game.holding === null");
   await to(0, -57, "the cave", "s.game.deep && s.game.counts.oil === 4 && Math.abs(s.pos.z - 0.89) < 0.01");
   await to(-12, 64, "Pike", "s.game.talk?.name === 'Pike'");
@@ -151,4 +155,4 @@ test("in Agent Galaxy: Nell talks, the lens is carried, and the door leads to th
   await tab.eval(`agentGalaxy.walk(0, -0.5).then(() => 1)`);
   await waitFor(tab, "the village again", `((s) => s.game && !s.game.deep && !s.game.counts.oil)(${STATE})`, 20_000, STATE);
   expect(tab.noise.filter((l) => !l.startsWith("HTTP "))).toEqual([]);
-}, 90_000);
+});
