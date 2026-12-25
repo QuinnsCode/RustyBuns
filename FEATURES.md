@@ -2622,7 +2622,7 @@ In Mythic Masters, each playable region has a cave mouth on its open ground. Wal
 
 ### Titans: legends too big to fight, that you run from
 
-In Mythic Masters, some legends are too big to fight. A 60 m megalodon hunts off the Pine Barrens coast, a 300 m leviathan off the Pacific Northwest, and a blue ox 90 m tall walks the Great North Woods. The birds go up, the ground shakes, and it comes. Run, or hide in the trees, at a fire, in a town or at a cave mouth. If it gets you, the Book pulls your soul back to your last fire and complains about it. You lose nothing you bound. A titan of the sea comes up only in deep water. The first time the ox finds you, it rises in a film of its own: one of the hills across the lake stands up.
+In Mythic Masters, some legends are too big to fight. A 60 m megalodon hunts off the Pine Barrens coast, a 300 m leviathan off the Pacific Northwest, and a blue ox 90 m tall walks the Great North Woods. The birds go up, the ground shakes, and it comes. Run, or hide in the trees, at a fire, in a town or a city, or at the mouth of a cave or a lair. The hunt goes on outside while you are in. If it gets you, the Book pulls your soul back to your last fire and complains about it. You lose nothing you bound. A titan of the sea comes up only in deep water. The first time the ox finds you, it rises in a film of its own: one of the hills across the lake stands up.
 
 <details><summary>More</summary>
 
