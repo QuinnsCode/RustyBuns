@@ -38,7 +38,10 @@ test.skipIf(!hasChrome).each(["no-preference", "reduce"])("Practice room: invite
     await page(`(document.querySelector('[data-part="hear"]').scrollIntoView({ block: "center" }), 0)`);
     const hear = fig("hear");
     await until("the band as it comes", `${hear}.dataset.figure === "on" && ${hear}.dataset.state === "play now on 4"`);
-    await until("Kit heard late", `/Kit (\\d+) ms/.test([...${hear}.querySelectorAll(".lf-read > span")].at(-1).textContent)`);
+    // a picture above mounts late on a slow machine, grows 700 px and pushes this one off the screen, where it rests: go
+    // after it, as a reader would (#8450). On screen it has to run by itself.
+    const follow = `((r) => { if (r.top > innerHeight || r.bottom < 0) ${hear}.scrollIntoView({ block: "center" }); })(${hear}.getBoundingClientRect())`;
+    await until("Kit heard late", `${follow}, /Kit (\\d+) ms/.test([...${hear}.querySelectorAll(".lf-read > span")].at(-1).textContent)`);
     const kit = Number(/Kit (\d+) ms/.exec(await read("hear", "Off the beat "))![1]);
     expect(kit).toBeGreaterThan(60);
     await press("hear", "A loop late");
@@ -47,5 +50,7 @@ test.skipIf(!hasChrome).each(["no-preference", "reduce"])("Practice room: invite
 
     expect(await page<string>(`document.querySelector("a[data-try]").getAttribute("href")`)).toBe("/jam.html?start=keys");
     expect(await page<number>("document.documentElement.scrollWidth - innerWidth")).toBe(0);
+    // the first room's sound was closed when it scrolled away, and nothing asked anything of it after
+    expect(tab.noise.filter((n) => n.includes("AudioContext"))).toEqual([]);
   } finally { await tab.close(); }
 });
