@@ -10,6 +10,7 @@ import { ENGINE, dotTexture, planetTexture } from "./models.ts";
 import { wearHull } from "./hull-glb.ts";
 import { sheetModel } from "./ships.ts";
 import { Fog } from "./fog.ts";
+import { AnomalyView } from "./anomalies.ts";
 import { GroundView } from "./ground.ts";
 import { Blasts, CAPITAL } from "./blasts.ts";
 import { Hits } from "./hits.ts";
@@ -103,6 +104,7 @@ export class Bridge {
   fog: Fog | null = null;
   /** Lane exits, mine belts, moons and blind spots. */
   readonly ground: GroundView;
+  private odd: AnomalyView;
   private sky = new THREE.Group();
   /** Far off: a chevron per hull and a dot per craft, a side each. */
   private icons = {} as Record<Side, THREE.InstancedMesh>;
@@ -195,6 +197,7 @@ export class Bridge {
     this.blasts = new Blasts(s, dot);
     this.hits = new Hits(this.blasts);
     this.ground = new GroundView(s, seed);
+    this.odd = new AnomalyView(s);
     this.setLook(this.look);
   }
 
@@ -295,6 +298,7 @@ export class Bridge {
 
     this.drawField(w, overlay, now);
     this.ground.draw(w, now, this.look === "holo");
+    this.odd.draw(w, now, this.look === "holo", this.camera, !!this.calm?.matches);
     // As hard as she is near the middle of the view, and still felt when you look away.
     const fl = this.calm?.matches || overlay.still ? undefined : flagship(w);
     this.hits.look(w, now, fl ? Math.max(0.4, this.nearness(fl.x, fl.z)) : 0, overlay.sees);

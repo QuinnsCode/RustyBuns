@@ -1186,6 +1186,16 @@ Watch them in a row at `/?film=the-war`. Any key skips. The lines are in `apps/f
 
 </details>
 
+### Fleet Commander battles have strange places in them
+
+Each battle now has two or three unknown contacts on the table. Send a Scob to read one. It can be a nebula to hide in, a storm that strips shields, a field of old wrecks, a layer of heat your sensors can't see across, a black hole, or a sun about to flare. Some are empty, some hold salvage, and some hide an ambush.
+
+<details><summary>More</summary>
+
+Every place helps and hurts both sides, and the enemy captains only use what they have scouted too. Go round a black hole and it throws you forward. Cross its red ring and you don't come back. In the Chase, each system has its own kind. The rules are in [the design notes](apps/fleet-commander/DESIGN.md), under "Anomalies".
+
+</details>
+
 ### In Fleet Commander you can see where a hit lands
 
 A hit on a shield flares blue on the side it came from. A hit on the hull throws orange sparks. A ship breaks in stages: first the shields, then the drive, then the engines, and then its lights go out. The wreck drifts there for about a minute and a half. When your flagship is hit, your view shakes.

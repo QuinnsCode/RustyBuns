@@ -20,7 +20,8 @@ export function mapBounds(w: World): Box {
   const take = (x: number, z: number) => { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); };
   for (const s of w.ships) if (!s.dead) take(s.x, s.z);
   for (const g of w.wings) if (g.state === "out") take(g.x, g.z);
-  if (w.ground) for (const e of Object.values(w.ground.exits)) take(e.x, e.z);
+  if (w.ground?.exits) for (const e of Object.values(w.ground.exits)) take(e.x, e.z);
+  for (const a of w.ground?.anomalies ?? []) take(a.x, a.z);
   const old = seen.get(w);
   if (old) { take(old.x - old.hw, old.z - old.hd); take(old.x + old.hw, old.z + old.hd); }
   const pad = 0.08 * Math.max(x1 - x0, z1 - z0) + 300;
