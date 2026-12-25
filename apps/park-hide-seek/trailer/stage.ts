@@ -51,11 +51,6 @@ export const SETS: Record<string, Set> = {
     Moss: { look: MOSS, path: [[0, 0, 0]], eyes: [[0, 0, -9]], crouch: [-9, 99] },
     Ranger: { look: RANGER, role: "ranger", light: true, path: [[-1, 0.4, -12], [3, 0, -6]], eyes: [[0, -5, 0], [1.6, -3, 0], [2.2, 0, 0]], pitch: -0.08 },
   } },
-  // The other side of the same moment: the bush, from behind it, as the torch comes round.
-  bushEyes: { zone: "yosemite-falls", tod: "night", at: [82.7, -68.1], yaw: 3.53, you: "Moss", tags: true, marks: { cam: [1, 1.9, -13], cam2: [0.4, 1.7, -7], left: [-5, 0.6, 0] }, players: {
-    Moss: { look: MOSS, path: [[0, 1.7, 0.6]], eyes: [[0, 0.6, -9]], crouch: [-9, 99], pitch: 0.02 },
-    Ranger: { look: RANGER, role: "ranger", light: true, path: [[-1, 5, -9], [3, 0.6, -4]], eyes: [[-1, -4, -8], [1, -3, -2], [2.4, 0, 0]], pitch: -0.06 },
-  } },
   valley: { zone: "yosemite-falls", tod: "day", at: [52, -64], yaw: 0, wind: 0.4, marks: { cam: [0, 14, 0], look: [-82, -8, 124] }, players: {} },
   geyser: { zone: "old-faithful", tod: "day", at: [-8.7, -37], yaw: 0, wind: 0.3, geyser: 1.5, marks: { cam: [18.7, 1.6, 7], cam2: [15.5, 1.5, 8], look: [0, 9, 0] }, players: {
     Wren: { look: WREN, path: [[-1, 5, 13], [3, 8, -5]] }, Sage: { look: SAGE, path: [[-1, 6.5, 16.5], [3, 9.5, -1.5]] },
