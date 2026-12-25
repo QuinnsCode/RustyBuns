@@ -407,6 +407,8 @@ world-frame { display: contents; }
   .dock.terminal .stage-body { padding-bottom: 20px; }
 }
 .full-toggle { z-index: 3; }
+/* On a phone the MCP pill reaches past the middle: Show stands by the sound switch, clear of it and the camera's pad. */
+@media (max-width: 600px) { .full-toggle { left: 70px; bottom: 77px; transform: none; } }
 .l-uses { margin: -10px 0 0; font-size: 11.5px; color: var(--l-dim); text-shadow: 0 1px 8px #000; }
 .l-uses a { color: var(--l-ink); text-underline-offset: 3px; }
 

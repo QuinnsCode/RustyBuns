@@ -76,9 +76,10 @@ test("the Dark lighthouse plays from the start, through the door, to the win", a
   expect(tab.noise.filter((n) => !n.startsWith("HTTP "))).toEqual([]);
 }, 240_000); // slow: it walks both levels at a walker's pace
 
-for (const [size, w, h, mobile] of [["phone", 390, 800, true], ["desk", 1200, 760, false]] as const) test(`on a ${size} the connect card makes way as Nell speaks, and a press answers her`, async () => {
+// Phone-sized, not Chrome's phone emulation: that draws a sealed frame at half its size, so presses miss.
+for (const [size, w, h] of [["phone", 390, 800], ["desk", 1200, 760]] as const) test(`at ${size} size the connect card makes way as Nell speaks, and a press answers her`, async () => {
   const mine = tab;
-  tab = await openTab(chrome.cdp, { w, h }, mobile);
+  tab = await openTab(chrome.cdp, { w, h });
   try {
     await open(`lighthouse${size}1`);
     await tab.eval(`(void __commands.run("page_try_dark_lighthouse", {}), true)`);
@@ -94,8 +95,8 @@ for (const [size, w, h, mobile] of [["phone", 390, 800, true], ["desk", 1200, 76
       await Bun.sleep(150);
     }
     expect((await now()).talk?.text).toStartWith("I need four cans");
-    // Show brings the card back.
-    await tab.eval(`(document.querySelector(".full-toggle").click(), true)`);
+    // Show brings the card back, and nothing stands over it.
+    expect(await tab.eval<boolean>(`(() => { const b = document.querySelector(".full-toggle"), r = b.getBoundingClientRect(); const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) === b; b.click(); return top; })()`)).toBe(true);
     await waitFor(tab, "the card again", "!!document.querySelector('.dock')", 5_000);
   } finally { await tab.close(); tab = mine; }
 });
