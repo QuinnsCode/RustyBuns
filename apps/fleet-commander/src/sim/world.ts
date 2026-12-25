@@ -9,6 +9,7 @@ import * as dm from "@rustybuns/util/dmath";
 import { clamp, len, nextRandom } from "@rustybuns/util";
 import type { Pending } from "./plays.ts";
 import { stepSappers, type Sapper } from "./sappers.ts";
+import { WRECK, coverAt, inside, skirt } from "./anomalies.ts";
 import { BELT, EXIT, mined, offMines, wayRound, type Ground } from "./ground.ts";
 import { TENDER_NAMES, WING_CALLS, type Role, type ShipKind, type Side } from "../names.ts";
 
@@ -177,12 +178,13 @@ export type FxKind = "gun" | "pdc" | "bolt" | "boom" | "bigboom" | "rake" | "jum
 /** `y`: the height (in layers) it happens at, for craft. */
 export interface Fx { n: number; k: FxKind; side: Side; x1: number; z1: number; x2: number; z2: number; y: number }
 
-/** A gravity well: a star, a planet or a rift. Inside `r` hulls and craft fall along it (faster, bent toward it);
- *  nothing enters `core`. */
-export interface Well { kind: "star" | "planet" | "rift"; name: string; x: number; z: number; core: number; r: number; pull: number }
+/** A gravity well: a star, a planet, a rift or a black hole. Inside `r` hulls and craft fall along it (faster, bent toward
+ *  it); nothing enters `core`, and nothing that enters a black hole's comes out (anomalies.ts). */
+export interface Well { kind: "star" | "planet" | "rift" | "hole"; name: string; x: number; z: number; core: number; r: number; pull: number }
 /** Where sensors fail: a rift (depth 1: scouts and the sensor ship see in) or the thermal shear round a star (depth
- *  2: only the sensor ship, or thermal sensors). Point blank, anything is seen. */
-export interface Veil { kind: "rift" | "shear"; x: number; z: number; r: number; depth: number }
+ *  2: only the sensor ship, or thermal sensors), or in a battle a nebula or a field of wrecks (depth 1). Point blank,
+ *  anything is seen. */
+export interface Veil { kind: "rift" | "shear" | "nebula" | "wreck"; x: number; z: number; r: number; depth: number }
 export interface Mine { id: number; side: Side; x: number; z: number; dead: boolean }
 /** A strongpoint: hold it (hulls inside, none of theirs) and it pays supply. `hold` runs -1 (the Liberation) to 1 (yours). */
 export interface Strongpoint { id: number; name: string; x: number; z: number; r: number; owner: Side | null; hold: number }
@@ -343,13 +345,16 @@ const dist = (ax: number, az: number, bx: number, bz: number) => len(bx - ax, bz
  *  beats the straight line through, which falls in fast and pays it all back climbing out. */
 export const WELL = { round: 2, deep: 2, fall: 0.3, climb: 0.25, scrape: 0.8, orbit: 0.8 };
 
+/** The gravity wells of a battle: the Theater's, or its ground's. */
+export const wellsIn = (w: World): Well[] => w.field?.wells ?? w.ground?.wells ?? [];
+
 /** What the gravity wells do at a point for something heading `hx, hz`: `boost` multiplies speed and `ax, az` is the
  *  pull toward the well's core, which bends a moving hull's path. With no heading, the plain fall (up to 1.8x). */
 export function wellAt(w: World, x: number, z: number, hx = 0, hz = 0) {
   let boost = 1, ax = 0, az = 0;
   const hl = dm.hypot(hx, hz);
   let pull = 1;
-  for (const g of w.field?.wells ?? []) {
+  for (const g of wellsIn(w)) {
     const dx = g.x - x, dz = g.z - z, d = dm.hypot(dx, dz);
     if (d >= g.r || d < 1) continue;
     const k = 1 - d / g.r;
@@ -547,7 +552,7 @@ export const WING_SIZE: Record<Role, number> = { interceptor: 5, bomber: 4, esco
 /** Which hulls have a yard: carriers, a station and your flagship. */
 export const builds = (w: World, s: Ship) => !s.dead && (s.kind === "carrier" || s.kind === "station" || s.id === w.flagship);
 /** What a yard builds here: Darts, Mauls and Wardens everywhere, and Scobs (scouts) where there is a fog or a mine belt to scout. */
-export const yardRoles = (w: World): Role[] => (w.field || w.ground?.belts.length ? ["interceptor", "bomber", "escort", "scout"] : ["interceptor", "bomber", "escort"]);
+export const yardRoles = (w: World): Role[] => (w.field || w.ground?.belts.length || w.ground?.anomalies.length ? ["interceptor", "bomber", "escort", "scout"] : ["interceptor", "bomber", "escort"]);
 
 /** Supply in (a held strongpoint, a tender) or out: never below zero. The one door for both. */
 export function addSupply(w: World, side: Side, n: number) {
@@ -841,7 +846,7 @@ function systems(w: World, s: Ship, dmg: number, stern: number) {
 }
 
 /** Whether a ship is at its own side's lane exit (anywhere will do where the ground has none). */
-export const atExit = (w: World, s: Ship) => !w.ground || dist(s.x, s.z, w.ground.exits[s.side].x, w.ground.exits[s.side].z) < EXIT.r;
+export const atExit = (w: World, s: Ship) => !w.ground?.exits || dist(s.x, s.z, w.ground.exits[s.side].x, w.ground.exits[s.side].z) < EXIT.r;
 
 /** The jump spool, and the moment a carrier's engines die. */
 function stepCore(w: World, s: Ship, dt: number) {
@@ -870,7 +875,7 @@ function cornered(w: World, s: Ship) {
   });
 }
 
-function sink(w: World, s: Ship) {
+export function sink(w: World, s: Ship) {
   s.dead = true; s.hull = 0;
   w.stats.shipsLost[s.side]++;
   fx(w, "bigboom", s.side, s.x, s.z, HULL[s.kind].r, 0);
@@ -897,8 +902,8 @@ export function hitCraft(w: World, g: Wing, c: Craft, dmg: number) {
 function steerShip(w: World, s: Ship, gx: number, gz: number, faceA: number | null, dt: number) {
   const h = HULL[s.kind], speed = hullSpeed(w, s), k = w.scale.spread;
   if (!speed) return;
-  // A helm that knows a way round the mines takes it, at full way past each mouth.
-  const way = w.ground && wayRound(w.ground, s.side, s, { x: gx, z: gz });
+  // A helm that knows a way round the mines (or what it should keep out of) takes it, at full way past each mouth.
+  const way = w.ground && (skirt(w.ground, s.side, s, { x: gx, z: gz }, s.auto || s.order.k !== "move") ?? wayRound(w.ground, s.side, s, { x: gx, z: gz }));
   if (way) { gx = way.x; gz = way.z; faceA = null; }
   const d = dist(s.x, s.z, gx, gz);
   const want = d > 30 * k ? dm.atan2(gz - s.z, gx - s.x) : (faceA ?? s.a);
@@ -908,8 +913,9 @@ function steerShip(w: World, s: Ship, gx: number, gz: number, faceA: number | nu
   const speedWant = d > 30 * k ? speed * (way ? 1 : clamp(d / (200 * k), 0.25, 1)) * (Math.abs(wrap(want - s.a)) > 1.2 ? 0.35 : 1) : 0;
   s.v += clamp(speedWant - s.v, -speed * 0.3 * dt, speed * 0.3 * dt);
   if (!w.field) {
-    const slow = w.ground && mined(w.ground, s) ? BELT.slow : 1;
-    s.x += dm.cos(s.a) * s.v * dt * slow; s.z += dm.sin(s.a) * s.v * dt * slow;
+    const slow = (w.ground && mined(w.ground, s) ? BELT.slow : 1) * (inside(w.ground, "wreck", s) ? WRECK.slow : 1);
+    const f = wellAt(w, s.x, s.z, dm.cos(s.a), dm.sin(s.a)), drift = s.v > 2 ? 1 : 0;
+    s.x += (dm.cos(s.a) * s.v * slow * f.boost + f.ax * drift) * dt; s.z += (dm.sin(s.a) * s.v * slow * f.boost + f.az * drift) * dt;
     // Nothing flies into a moon: it slides round the rim, on the side its goal lies.
     for (const b of w.ground?.bodies ?? []) {
       const r = b.r + h.r, off = dist(b.x, b.z, s.x, s.z);
@@ -1026,7 +1032,7 @@ function shipGuns(w: World, s: Ship, dt: number) {
     s.loudUntil = w.t + 4;
     // Fire out of the dark: a hull that can't see the gun can't turn its shields to it or dodge.
     const dark = !sees(w, target.side, s.id);
-    hitShip(w, target, vol * f * (dark ? DARK.dmg : 1), s.x, s.z, dark ? DARK.bypass : 0, s.side);
+    hitShip(w, target, vol * f * (dark ? DARK.dmg : 1) * coverAt(w.ground, s, target), s.x, s.z, dark ? DARK.bypass : 0, s.side);
     const n = Math.round(3 + f * 4);
     for (let i = 0; i < n; i++) {
       const sp = HULL[target.kind].r * 0.8;
@@ -1302,9 +1308,11 @@ function stepWing(w: World, g: Wing, dt: number) {
     goal = { x: front.x + (g.x - front.x) * k, z: front.z + (g.z - front.z) * k };
   }
   if (goal) {
-    const d = dist(g.x, g.z, goal.x, goal.z);
-    const sp = st.speed * P * (g.formation === "tight" ? 1.05 : 1) * (goal ? wellAt(w, g.x, g.z, goal.x - g.x, goal.z - g.z) : wellAt(w, g.x, g.z)).boost;
-    if (d > 1) { const k = Math.min(1, (sp * dt) / d); g.x += (goal.x - g.x) * k; g.z += (goal.z - g.z) * k; }
+    // A wing keeps out of a black hole too, whatever it was sent at.
+    const past = w.ground?.wells.length ? skirt({ ...w.ground, anomalies: w.ground.anomalies.filter((a) => a.kind === "hole") }, g.side, g, goal, true) : null, to = past ?? goal;
+    const d = dist(g.x, g.z, to.x, to.z);
+    const sp = st.speed * P * (g.formation === "tight" ? 1.05 : 1) * (goal ? wellAt(w, g.x, g.z, to.x - g.x, to.z - g.z) : wellAt(w, g.x, g.z)).boost;
+    if (d > 1) { const k = Math.min(1, (sp * dt) / d); g.x += (to.x - g.x) * k; g.z += (to.z - g.z) * k; }
     outOfCores(w, g, 40);
     // On a drawn route: past this point, on to the next. The group's clock starts once the route is flown.
     if (g.route.length && goal === g.route[0] && dist(g.x, g.z, goal.x, goal.z) < 40 * P) { g.route.shift(); if (!g.route.length) g.groupAt = w.t; }
@@ -1342,7 +1350,7 @@ function stepWing(w: World, g: Wing, dt: number) {
     else if (foe && !lines) { dx = foe.c.x; dz = foe.c.z; }
     else { const s = slot(g, i, live.length, heading, w.scale); dx = g.x + s.x; dz = g.z + s.z; }
     const want = dm.atan2(dz - c.z, dx - c.x), dd = dist(c.x, c.z, dx, dz);
-    const well = w.field ? wellAt(w, c.x, c.z, dm.cos(want), dm.sin(want)) : null;
+    const well = wellsIn(w).length || w.field ? wellAt(w, c.x, c.z, dm.cos(want), dm.sin(want)) : null;
     const speed = st.speed * P * (foe && !lines ? 1.15 : clamp(dd / (30 * P), strafe ? 1 : 0.6, 1.4)) * (well?.boost ?? 1);
     const jink = g.formation === "loose" ? dm.sin(w.t * 3 + i) * 0.5 : 0;
     const tvx = dm.cos(want + jink) * speed, tvz = dm.sin(want + jink) * speed;

@@ -6,7 +6,7 @@
 // Plain data and a brain, no DOM.
 import * as dm from "@rustybuns/util/dmath";
 import type { Role, ShipKind } from "../names.ts";
-import { veilDepth } from "../sim/theater.ts";
+import { veilDepth } from "../sim/sensors.ts";
 import { CHASE_MAP, DT, addShip, addWing, alive, flagship, fx, hitShip, nextCall, say, ship, type Ship, type Veil, type World } from "../sim/world.ts";
 import type { Pass } from "./campaign.ts";
 

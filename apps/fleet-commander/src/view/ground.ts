@@ -64,10 +64,11 @@ export class GroundView {
     this.clear();
     if (!g) return;
     const lines = (pts: number[], color: number, opacity: number) => this.group.add(new THREE.LineSegments(new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(pts, 3)), new THREE.LineBasicMaterial({ color, transparent: true, opacity, depthWrite: false })));
-    for (const side of ["navy", "rim"] as const) {
+    const exits = g.exits;
+    if (exits) for (const side of ["navy", "rim"] as const) {
       const flat = (inner: number, outer: number, from: number, arc: number, opacity: number) => {
         const m = new THREE.Mesh(new THREE.RingGeometry(inner, outer, 64, 1, from, arc).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: TINT[side], transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide }));
-        m.position.set(g.exits[side].x, 4, g.exits[side].z); this.group.add(m);
+        m.position.set(exits[side].x, 4, exits[side].z); this.group.add(m);
         return m;
       };
       flat(EXIT.r * 0.95, EXIT.r, 0, Math.PI * 2, 0.8);
@@ -139,8 +140,9 @@ export function mapGround(c: CanvasRenderingContext2D, w: World, blind: Blind[],
     bar(0, f.len, css(TINT[b.side]), 0.45);
     for (const p of known(b)) bar(p.at * f.len - p.half, p.at * f.len + p.half, css(SAFE), 1);
   }
-  for (const side of ["navy", "rim"] as const) {
+  const exits = g.exits;
+  if (exits) for (const side of ["navy", "rim"] as const) {
     c.strokeStyle = css(TINT[side]); c.lineWidth = 1.5 * dpr;
-    for (const r of [5, 2.5]) { c.beginPath(); c.arc(u(g.exits[side].x), v(g.exits[side].z), r * dpr, 0, Math.PI * 2); c.stroke(); }
+    for (const r of [5, 2.5]) { c.beginPath(); c.arc(u(exits[side].x), v(exits[side].z), r * dpr, 0, Math.PI * 2); c.stroke(); }
   }
 }
