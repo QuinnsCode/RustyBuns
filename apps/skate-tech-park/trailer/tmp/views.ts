@@ -1,4 +1,4 @@
-// Per park: the spots where a camera 4 m up, facing the landmark, sees the most kit. Writes tmp/shots.json for scout.ts.
+// Per park: the spots where a camera 4 m up, facing the landmark, sees the most kit. Writes tmp/views.json for scout.ts.
 import { level as lvl } from "../../test/parks.ts";
 import type { ParkLevel, Peak } from "../../src/levels/park.ts";
 import { mulberry32 } from "@rustybuns/util";
@@ -9,6 +9,7 @@ for (const id of process.argv.slice(2)) {
   const until = performance.now() + 6000;
   while (performance.now() < until) {
     const x = b.minX + 60 + rnd() * (b.maxX - b.minX - 120), z = b.minZ + 60 + rnd() * (b.maxZ - b.minZ - 120), face = Math.atan2(m.x - x, m.z - z), fx = Math.sin(face), fz = Math.cos(face), y = l.height(x, z);
+    if (process.env.FACE) { const [a, b2] = process.env.FACE.split(",").map(Number); if (face < a! || face > b2!) continue; }
     const cx = x - fx * 9, cz = z - fz * 9, cy = Math.max(y, l.height(cx, cz)) + 3; let s = 0, n = 0;
     if (Math.abs(l.height(x + 3, z) - y) > 1.2 || Math.abs(l.height(x, z + 3) - y) > 1.2) continue;
     for (const p of l.pieces) {
@@ -23,7 +24,7 @@ for (const id of process.argv.slice(2)) {
     if (clear) r.push({ s, n, x, z, face });
   }
   r.sort((p, q) => q.s - p.s);
-  const top: typeof r = []; for (const q of r) if (top.length < 3 && top.every((t) => Math.hypot(t.x - q.x, t.z - q.z) > 60)) top.push(q);
+  const top: typeof r = []; for (const q of r) if (top.length < 6 && top.every((t) => Math.hypot(t.x - q.x, t.z - q.z) > 60)) top.push(q);
   for (const q of top) shots.push({ name: `${id} ${top.indexOf(q)}`, park: `${id}&weather=${WEATHER[id] ?? "golden"}`, at: { x: q.x, z: q.z, yaw: q.face + 1.3, speed: 14 }, face: q.face, cam: [1, 3, 9] });
   console.log(id, l.pieces.length, r.length, "views;", top.map((q) => `${q.s.toFixed(2)}/${q.n} @${q.x.toFixed(0)},${q.z.toFixed(0)} f${q.face.toFixed(2)}`).join(" | "));
 }

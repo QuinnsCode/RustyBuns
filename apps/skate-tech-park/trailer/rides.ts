@@ -26,9 +26,9 @@ const MARKS: Ride["marks"] = {
   high: [2, 3.6, 10.5],
   high2: [0.6, 2.8, 8],
 };
-/** Off the top of Yosemite Falls: 162 m down and 150 m out in 4.4 s, with two flips and a grab on the way. */
-const LEAP: Pick<Ride, "park" | "weather" | "at" | "moves"> = { park: "yosemite-falls", weather: "noon", at: { x: -628.1426, z: -651.5059, yaw: 1.5598, speed: 27.0795 }, moves: [
-  { seconds: 1.3655, push: 1, jets: true }, { seconds: 1.1441, ollie: true, trick: "360 hardflip" }, { seconds: 1.076, trick: "laser flip" }, { seconds: 0.826, manual: "tail" }, { seconds: 2.5 },
+/** Off the top of Yosemite Falls: 161 m down and 148 m out in 4.4 s, with two flips and a grab on the way. */
+const LEAP: Pick<Ride, "park" | "weather" | "at" | "moves"> = { park: "yosemite-falls", weather: "noon", at: { x: -627.8686, z: -663.9551, yaw: 1.6523, speed: 30.4604 }, moves: [
+  { seconds: 0.9554, push: 1, jets: true }, { seconds: 1.3238, ollie: true, trick: "360 hardflip" }, { seconds: 0.8709, trick: "tre flip" }, { seconds: 0.6543, manual: "tail" }, { seconds: 2.5 },
 ] };
 /** Up a 100 m rail on stilts, 14 m off the ground at its end. */
 const RAIL: typeof LEAP = { park: "hawaii-volcanoes", weather: "golden", at: { x: 105.8717, z: 266.1391, yaw: 2.3563, speed: 25.9403 }, moves: [
@@ -42,8 +42,12 @@ export const RIDES: Record<string, Ride> = {
   tent: { park: "yosemite-falls", weather: "noon", at: { x: 294.11, z: 214.45, yaw: -3.6699, speed: 15 }, face: -4.97, stay: 1.75, marks: { ...MARKS, side: [1.3, 0.5, 8.4], side2: [1.1, 0.45, 7.6], look: [1.2, 1.9, -10] }, moves: [
     { seconds: 1.1, push: 0.3 }, { seconds: 1.1, ollie: true, trick: "tre flip" }, { seconds: 1.5, push: 0.3 },
   ] },
-  arch: { park: "arches", weather: "golden", at: { x: 739.01, z: -308.67, yaw: 3.3593, speed: 21.6 }, face: 2.189, marks: MARKS, moves: [
-    { seconds: 0.7363, push: 1 }, { seconds: 1.1404, ollie: true, trick: "double kickflip" }, { seconds: 0.607, manual: "tail" }, { seconds: 0.6977, push: 1 }, { seconds: 1.0541, ollie: true, trick: "double kickflip" }, { seconds: 1.4, push: 0.6 },
+  // both on the arch's open side, where the ramps and blocks stand thickest
+  arch: { park: "arches", weather: "golden", at: { x: 701.34, z: -738.95, yaw: 0.4408, speed: 16.03 }, face: 1.588, marks: MARKS, moves: [
+    { seconds: 0.9832, push: 1 }, { seconds: 0.9676, ollie: true, trick: "360 hardflip" }, { seconds: 0.6702, manual: "tail" }, { seconds: 0.5471, push: 1 }, { seconds: 0.9789, ollie: true, trick: "double kickflip" }, { seconds: 1.4, push: 0.6 },
+  ] },
+  arch2: { park: "arches", weather: "golden", at: { x: 709.6, z: -720.79, yaw: 2.4816, speed: 17.66 }, face: 1.616, marks: MARKS, moves: [
+    { seconds: 0.6841, push: 1 }, { seconds: 1.1704, ollie: true, trick: "tre flip" }, { seconds: 0.526, manual: "tail" }, { seconds: 0.6629, push: 1 }, { seconds: 1.0898, ollie: true, trick: "laser flip" }, { seconds: 1.4, push: 0.6 },
   ] },
   falls: { park: "yosemite-falls", weather: "noon", at: { x: -319.35, z: -822.19, yaw: -0.7854, speed: 17.87 }, face: -0.825, marks: { ...MARKS, low: [1.6, 1.7, 5.2],low2: [0.8, 1.8, 5],look: [1.4, 2.4, -10] }, moves: [
     { seconds: 1.2333, push: 1 }, { seconds: 0.35, ollie: true }, { seconds: 0.8333 }, { seconds: 1.15, ollie: true, trick: "kickflip" }, { seconds: 0.7333, manual: "tail" }, { seconds: 0.45, push: 1 }, { seconds: 1.1167, ollie: true, trick: "laser flip" }, { seconds: 1.2, push: 0.6 },
@@ -67,10 +71,12 @@ export const RIDES: Record<string, Ride> = {
   ledge: { park: "arches", weather: "noon", at: { x: 428.81, z: 435.02, yaw: -1.5708, speed: 23.96 }, face: 2.476, marks: MARKS, moves: [
     { seconds: 0.5667, push: 1, jets: true }, { seconds: 0.4833, ollie: true }, { seconds: 0.6667 }, { seconds: 1.1667, ollie: true, trick: "laser flip" }, { seconds: 0.8, manual: "tail" }, { seconds: 0.5, push: 1 }, { seconds: 0.9, ollie: true, trick: "360 hardflip" }, { seconds: 1.2, push: 0.6 },
   ] },
-  rail: { ...RAIL, face: 2.6, marks: { ...MARKS, side: [1.5, 0.2, 13], side2: [0, 0.4, 10] } },
-  railEnd: { ...RAIL, face: 4.756, marks: { ...MARKS, low: [0, -1, 12], low2: [0, -0.6, 9.5] } },
+  rail: { ...RAIL, face: 2.6, marks: { ...MARKS, side: [1, -0.2, 9], side2: [0, 0.2, 7] } },
+  railEnd: { ...RAIL, face: 4.756, marks: { ...MARKS, low: [0, -1, 9], low2: [0, -0.6, 7] } },
   lip: { ...LEAP, face: 1.6, marks: { ...MARKS, wide: [2, 3, 9], wide2: [1, 2.6, 7.5], look: [0, -1, -10] } },
-  leap: { ...LEAP, face: -1.2, marks: { ...MARKS, low: [0, -2, 9], low2: [0.6, -1.4, 7.5], wide: [0, 1.2, 11], wide2: [0, 1, 8], look: [0, 1.6, -10] } },
+  leap: { ...LEAP, face: -1.2, marks: { ...MARKS, low: [0, -2, 8], low2: [0.6, -1.4, 6], look: [0, 1.6, -10] } },
+  // from the valley floor, where it comes down
+  land: { ...LEAP, face: -1.2, stay: 5.85, marks: { ...MARKS, wide: [2.4, 1.2, 8], wide2: [1.8, 1, 6.5] } },
   rocket: { park: "zion", weather: "golden", at: { x: 92.83, z: -864.16, yaw: -2.3562, speed: 24.55 }, face: 2.706, marks: { ...MARKS, side: [-1.4, 0.6, 6], low: [0.6, 0.3, 5], look: [-0.6, 2, -10] }, moves: [
     { seconds: 1.4, push: 1, jets: true }, { seconds: 0.4333, ollie: true }, { seconds: 1.4 },
   ] },
