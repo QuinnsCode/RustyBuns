@@ -1340,6 +1340,17 @@ For someone who wants only the DAW. QDAW's Start card asks what you play: **Guit
 
 </details>
 
+### QDAW: add a track, pick an instrument
+
+**Add a track**, under the track list, asks what you are adding. **MIDI** gives you a piano you can play at once, on the keys on screen, your letter keys or a MIDI keyboard, with every instrument listed under it. **Audio** opens a mic or a guitar, and **Audio file** brings in a sound you have. The **Instrument** button by a track's name opens the same list, and changing the instrument keeps the notes. The list is by family, with a search: **All** (the sound bank, the recorded grand piano and your plugins), **Mine** (ones you kept with **Keep this one**, in this browser) and **In this sesh** (what is on the other tracks).
+
+<details><summary>More</summary>
+
+- A sesh has a fixed set of tracks, so a new one is the next synth track with no notes, no audio and no plugin. With none left it says so.
+- The rules are `apps/fm-daw/src/instrument-pick.ts`, the panel `src/ui/AddTrack.tsx`, and Mine `src/ui/my-instruments.ts`. Families come from each sound's `group` in `src/sounds.ts`: a new family shows up by itself. The test is `test/add-track-journey.test.ts`.
+
+</details>
+
 ### QDAW: stack as many amps and effects as you like
 
 Every QDAW track has a **Stack**: amps and effects in a row, in any order, with no limit. Press **+** in any gap to add QAmps or a web plugin, before the amp, after it, or between two amps. Switch one off, move it, open it for its knobs, or take it off. A meter shows how hard your computer is working. It warns you past 100%, and still lets you add more.

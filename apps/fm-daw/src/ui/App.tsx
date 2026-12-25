@@ -1495,7 +1495,7 @@ export function App({ scheme }: { scheme?: SchemeKeeper } = {}) {
         <main className="center">
           <div className="toolbar">
             <span className="track-now" style={{ "--track": color } as React.CSSProperties}>{t.name}</span>
-            {allowed.edit && t.kind === "synth" && !t.plugin && <button className="ghost" aria-expanded={adding?.ask === "instrument"} title={`Change what plays ${t.name}. Its notes stay`}
+            {allowed.edit && t.kind === "synth" && <button className="ghost" aria-expanded={adding?.ask === "instrument"} title={`Change what plays ${t.name}. Its notes stay`}
               onClick={() => setAdding((a) => (a?.ask === "instrument" ? null : { ask: "instrument", track: selected, fresh: false }))}>Instrument</button>}
             <div className="view-switch" role="tablist" aria-label="Editor view">
               {EDIT_VIEWS.map((v) => (
@@ -1531,8 +1531,8 @@ export function App({ scheme }: { scheme?: SchemeKeeper } = {}) {
             </div>
           </div>
 
-          {adding && allowed.edit && (adding.ask === "kind" || t.kind === "synth" && !t.plugin) && <AddTrack adding={adding.ask === "instrument" ? { ...adding, track: selected, fresh: adding.fresh && adding.track === selected } : adding} project={project} full={adding.ask === "kind" && freeTrack() === null}
-            onMidi={() => { void addMidi(); }} onAudio={() => { void addAudio(); }} onFile={addFile} onPick={putInstrument} onClose={() => setAdding(null)}
+          {adding && allowed.edit && (adding.ask === "kind" || t.kind === "synth") && <AddTrack adding={adding.ask === "instrument" ? { ...adding, track: selected, fresh: adding.fresh && adding.track === selected } : adding} project={project} full={adding.ask === "kind" && freeTrack() === null}
+            onMidi={() => { void addMidi(); }} onAudio={() => { void addAudio(); }} onFile={addFile} onPick={putInstrument} plugins={pluginChoices} onClose={() => setAdding(null)}
             keys={<Keys base={keyBase(selected, octave)} octave={octave} held={held} midiDevices={midiDevices} color={color} outPorts={outPorts} onOutPort={(name) => { releaseAll(); midiOut.current?.pick(name); }}
               onKey={(m, on) => (on ? noteOn(`ui:${m}`, selected, m, 0.8) : noteOff(`ui:${m}`))} onOctave={(d) => setOctave((o) => Math.min(Math.max(o + d, -3), 3))} />} />}
           {imports.ask && <MidiLand song={imports.ask.song} file={imports.ask.file} project={project} track={imports.ask.track} at={imports.ask.at}

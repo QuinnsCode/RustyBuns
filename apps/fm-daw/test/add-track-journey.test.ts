@@ -46,6 +46,15 @@ test.skipIf(!hasChrome)("add a MIDI track, play it, change its instrument and ke
     await until("the harp", `fmdaw.state().tracks[${track}].name === "Harp"`);
     expect(await page<unknown>(`fmdaw.notes(${track})`)).toEqual(part);
 
+    // the recorded grand is in the same list, and picking a bank sound after it takes it off again
+    const plays = () => page<string>(`document.querySelector(".track.sel .kind").textContent`);
+    await press(named(".add-pick > .ghost", "Grand piano (sampled)"));
+    await until("the grand", `document.querySelector(".track.sel .kind").textContent === "plugin"`);
+    expect(await page<unknown>(`fmdaw.notes(${track})`)).toEqual(part);
+    await press(named(".add-pick > .ghost", "Harp"));
+    await until("the harp again", `document.querySelector(".track.sel .kind").textContent === "synth"`);
+    expect(await plays()).toBe("synth");
+
     await press(named(".add-tools .ghost", "Keep this one"));
     await start();
     await page(`document.querySelector('.track-name[data-track="${track}"]').click()`);

@@ -1,7 +1,8 @@
 // Add a track: MIDI or audio. MIDI is a piano you can play at once, with every instrument beside it to change to; audio is a
 // mic or guitar, or a file. The same list opens on any track to change its instrument, and the notes stay.
 import { useEffect, useRef, useState } from "react";
-import { bank, seshPicks, shelves, type Pick } from "../instrument-pick.ts";
+import { bank, pluginPicks, seshPicks, shelves, type Pick } from "../instrument-pick.ts";
+import type { PluginChoice } from "../plugin-track.ts";
 import type { Project } from "../project.ts";
 import { Icon, ICONS } from "./AddMenu.tsx";
 import { AUDIO_ACCEPT } from "./import.ts";
@@ -25,6 +26,8 @@ export function AddTrack(props: {
   adding: Adding; project: Project; full: boolean;
   /** The piano keys, to play the track from here. */
   keys: React.ReactNode;
+  /** The plugin instruments found here. */
+  plugins(): Promise<PluginChoice[]>;
   onMidi(): void; onAudio(): void; onFile(f: File): void; onPick(track: number, p: Pick): void; onClose(): void;
 }) {
   const { adding } = props, box = useRef<HTMLElement>(null), file = useRef<HTMLInputElement>(null);
@@ -32,6 +35,8 @@ export function AddTrack(props: {
   const [find, setFind] = useState("");
   const [said, setSaid] = useState("");
   const mine = useMyInstruments();
+  const [found, setFound] = useState<Pick[]>([]);
+  useEffect(() => { let on = true; void props.plugins().then((l) => { if (on) setFound(pluginPicks(l)); }, () => {}); return () => { on = false; }; }, [props.plugins]);
   const ask = adding.ask;
   // the first answer takes the focus, so it works from the keyboard. Not once the piano is up: the letters are for playing
   useEffect(() => { if (ask === "kind") box.current?.querySelector<HTMLButtonElement>(".add-kind")?.focus(); }, [ask]);
@@ -51,7 +56,7 @@ export function AddTrack(props: {
   );
 
   const { track } = adding, t = props.project.tracks[track];
-  const from = shelf === "all" ? bank() : shelf === "mine" ? mine : seshPicks(props.project, track);
+  const from = shelf === "all" ? [...found.filter((x) => x.group === "Recorded"), ...bank(), ...found.filter((x) => x.group !== "Recorded")] : shelf === "mine" ? mine : seshPicks(props.project, track);
   const rows = shelves(from, find);
   const keep = () => setSaid(keepInstrument(t.name || "My instrument", t.params) ? `${t.name} is in Mine` : "This browser wouldn't keep it");
   return (
@@ -67,14 +72,14 @@ export function AddTrack(props: {
           {SHELVES.map(([id, word]) => <button key={id} aria-pressed={shelf === id} className={shelf === id ? "on" : ""} onClick={() => setShelf(id)}>{word}</button>)}
         </div>
         <input type="search" value={find} placeholder="Find an instrument" aria-label="Find an instrument" onChange={(e) => setFind(e.currentTarget.value)} />
-        <button className="ghost" onClick={keep} title={`Keep ${t.name} as it sounds now, to use in any song`}><Icon>{KEEP}</Icon>Keep this one</button>
+        {!t.plugin && <button className="ghost" onClick={keep} title={`Keep ${t.name} as it sounds now, to use in any song`}><Icon>{KEEP}</Icon>Keep this one</button>}
         <span role="status">{said}</span>
       </div>
       <div className="add-shelves">
         {rows.map((r) => (
           <div key={r.group} className="add-shelf" role="group" aria-label={r.group}>
             <h3>{r.group}</h3>
-            <div>{r.picks.map((x) => <span key={x.name} className="add-pick">
+            <div>{r.picks.map((x) => <span key={`${x.plugin?.path ?? ""}${x.name}`} className="add-pick">
               <button className="ghost" aria-pressed={x.name === t.name} onClick={() => props.onPick(track, x)}>{x.name}</button>
               {shelf === "mine" && <button className="icon-btn tiny" onClick={() => { forgetInstrument(x.name); setSaid(`${x.name} is out of Mine`); }} aria-label={`Take ${x.name} out of Mine`} title={`Take ${x.name} out of Mine`}><Icon>{ICONS.x}</Icon></button>}
             </span>)}</div>
