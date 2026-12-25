@@ -8,6 +8,7 @@ import * as THREE from "three";
 import { BUILDS, human, type Build, type Human, type HairStyle, type Outfit, type Palette } from "@rustybuns/models/human";
 import { BODIES, PANTS, SHIRTS, SKINS, type Look } from "../hunt/game.ts";
 import type { Role } from "../hunt/sim.ts";
+import { emote, giveFace, type Mood } from "./faces.ts";
 
 export interface Character {
   root: THREE.Group;
@@ -21,7 +22,14 @@ export interface Character {
   /** Which way it last travelled, from the way it faces (radians), and where it stood last frame. */
   heading: number;
   last: THREE.Vector3 | null;
+  /** What they are showing: how much of it (0 to 1) and for how long. */
+  mood: { is: Mood; k: number; t: number };
+  /** Seconds since they were caught: a start first, then they sit. Null while they are free. */
+  caughtFor: number | null;
 }
+
+/** How long a found camper stands there startled before they sit down, seconds. */
+export const START_SECS = 0.9;
 
 const HAIR = ["#2a1b12", "#4f3220", "#7b4f28", "#b98a4a", "#171717", "#8f3a1c"];
 const HAIR_STYLES: HairStyle[] = ["short", "curly", "long"];
@@ -83,7 +91,8 @@ export function makeCharacter(role: Role, look: Look, name: string): Character {
 
   const tag = nameTag(name, ranger ? "#e8c547" : "#ffffff");
   body.root.add(tag);
-  const ch: Character = { root: body.root, head, body, light, beam, tag, role, heading: 0, last: null };
+  const ch: Character = { root: body.root, head, body, light, beam, tag, role, heading: 0, last: null, mood: { is: "startled", k: 0, t: 0 }, caughtFor: null };
+  giveFace(body);
   pose(ch, 0, false, 0, 0);
   return ch;
 }
@@ -108,10 +117,18 @@ export function nameTag(text: string, color: string): THREE.Sprite {
 
 /**
  * Pose for one frame: the walk from its speed and the way it travels (`ch.heading`), a crouch, the head's pitch, and
- * sat on the ground once caught. A ranger holds the flashlight out where they look.
+ * startled then sat on the ground once caught. A ranger holds the flashlight out where they look. `mood` is a feeling to
+ * show over it all.
  */
-export function pose(ch: Character, speed: number, crouch: boolean, pitch: number, dt: number, caught = false) {
-  ch.body.pose({ speed, heading: ch.heading, crouch, pitch, aim: ch.role === "ranger", down: caught }, dt);
+export function pose(ch: Character, speed: number, crouch: boolean, pitch: number, dt: number, caught = false, mood: Mood | null = null) {
+  ch.caughtFor = caught ? (ch.caughtFor ?? -dt) + dt : null;
+  const start = ch.caughtFor !== null && ch.caughtFor < START_SECS, show = start ? "startled" : mood, m = ch.mood;
+  if (show && show !== m.is) { m.is = show; m.k = 0; }
+  if (show && m.k === 0) m.t = 0;
+  m.t += dt; m.k += ((show ? 1 : 0) - m.k) * (1 - Math.exp(-dt * (show ? 16 : 6)));
+  if (m.k < 0.002) m.k = 0;
+  ch.body.pose({ speed, heading: ch.heading, crouch, pitch, aim: ch.role === "ranger", down: caught && !start }, dt);
+  emote(ch.body, m.is, m.k, m.t);
   ch.tag.position.y = ch.body.headAt.y + 0.42;
 }
 
@@ -121,7 +138,7 @@ export function makeBigfoot(): Character {
   const tag = nameTag("Bigfoot", "#ffb27a");
   tag.visible = false;
   body.root.add(tag);
-  const ch: Character = { root: body.root, head: body.bones.head, body, light: null, beam: null, tag, role: "camper", heading: 0, last: null };
+  const ch: Character = { root: body.root, head: body.bones.head, body, light: null, beam: null, tag, role: "camper", heading: 0, last: null, mood: { is: "startled", k: 0, t: 0 }, caughtFor: null };
   pose(ch, 0, true, 0, 0);
   return ch;
 }

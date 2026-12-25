@@ -31,7 +31,7 @@ try {
     const tab = await openTab(cdp, { w: 1920, h: 1080 });
     await load(cdp, tab, new URL("?quality=high", site.url).href, 1500);
     await waitFor(tab, "the game", "!!window.parkHideSeek");
-    await tab.eval(`import("/trailer/stage.ts").then(async (m) => { window.filmFrame = await m.mount(parkHideSeek.film()); })`);
+    await tab.eval(`import("/trailer/stage.ts").then(async (m) => { window.filmFrame = await m.mount(parkHideSeek.film(), parkHideSeek.filmHud); })`);
     tabs.push(tab);
   }
   await Promise.all(tabs.map(async (tab, k) => {
