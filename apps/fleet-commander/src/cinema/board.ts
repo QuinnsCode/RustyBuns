@@ -18,13 +18,13 @@ export class Board {
     this.quad = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: this.face, transparent: true, depthTest: false, depthWrite: false, toneMapped: false }));
     this.scene.add(this.quad);
   }
-  /** Drawn for `a` at second `t`, `k` of the way up, on a picture this wide for its height. */
-  draw(a: Actor, t: number, k: number, aspect: number) {
+  /** Drawn for `a` at second `t`, `k` of the way up, on a picture this wide for its height. `middle`: over the glass between two people, not on the one at the left. */
+  draw(a: Actor, t: number, k: number, aspect: number, middle = false) {
     const p = this.pen;
     if (!p || !a.power) return;
     const ink = INKS[sideOf(a.kind)], now = shareOf(a.power, t), soon = shareOf(a.power, t + 2), out = t > (a.trips ?? a.dark ?? Infinity), lamps = powerOf(a, t).lights;
     const wide = 0.46 * Math.min(1, aspect), high = (wide * aspect * H) / W;
-    this.quad.scale.set(wide, high, 1); this.quad.position.set(-1 + wide / 2 + 0.05, 1 - high / 2 - 0.23, 0); this.quad.material.opacity = k;
+    this.quad.scale.set(wide, high, 1); this.quad.position.set(middle ? 0 : -1 + wide / 2 + 0.05, 1 - high / 2 - 0.23, 0); this.quad.material.opacity = k;
     p.clearRect(0, 0, W, H); p.fillStyle = "rgba(4,6,10,.62)"; p.fillRect(0, 0, W, H); p.strokeStyle = ink; p.globalAlpha = 0.5; p.lineWidth = 2; p.strokeRect(1, 1, W - 2, H - 2); p.globalAlpha = 1;
     p.font = "600 22px Figtree, system-ui, sans-serif"; p.textBaseline = "middle"; p.fillStyle = ink; p.fillText(out ? "REACTOR DOWN" : a.power.cores > 1 ? "REACTORS" : "REACTOR", 28, 40);
     const used = out ? 0 : now.shield + now.drive + now.guns, most = a.power.cores;
