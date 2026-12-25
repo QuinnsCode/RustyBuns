@@ -10,6 +10,7 @@ import { exportGif, shareView, startPictures, unshareView } from "./pictures.ts"
 import { addCommands, buttonCommand } from "@rustybuns/util/commands";
 import { mountPalette } from "@rustybuns/util/palette";
 import { startCity } from "./city.ts";
+import { soundCommand } from "./sound.ts";
 import { claudeStart, linksFor, prompt } from "./doors.ts";
 import { READY } from "./worlds.ts";
 import { consoleAsks, ProfilePage } from "./ProfilePage.ts";
@@ -88,6 +89,7 @@ addCommands([
     description: "Takes back the last change to your world, as the console's Undo does.", execute: () => { Queue.offerUnsafe(consoleAsks, "undo"); } },
   { name: "page_start_over", title: "Start over", group: "World", agent: false,
     description: "Puts the starter world back, as the console's Start over does. Undo takes it back.", execute: () => { Queue.offerUnsafe(consoleAsks, "reset"); } },
+  soundCommand,
   { name: "page_export_gif", title: "Export GIF", group: "Share", agent: false, answers: true,
     description: "Records three seconds of the world and downloads an animated GIF.", execute: () => exportGif(room) },
   { name: "page_copy_view_link", title: "Copy the view link", group: "Share", agent: false, answers: true,

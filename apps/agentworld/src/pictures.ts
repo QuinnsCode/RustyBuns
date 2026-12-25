@@ -43,7 +43,8 @@ export function startPictures(to: string) {
   });
   // A frame's load doesn't bubble, so it is caught on the way down.
   document.addEventListener("load", (e) => {
-    if (e.target !== worldFrame()) return;
+    // Not a level behind a door: the picture is of the world's start.
+    if (e.target !== worldFrame() || worldFrame()?.dataset.level !== undefined) return;
     clearTimeout(due);
     due = setTimeout(() => { if (!failed) ask({ ask: "picture" }); }, DRAWN_MS);
   }, true);

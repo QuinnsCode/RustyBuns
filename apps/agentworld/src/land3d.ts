@@ -12,7 +12,7 @@ import { robot } from "./robot.ts";
 import type { Point } from "./sign.ts";
 import { signBoard } from "./signBoard.ts";
 import type { Page } from "./page.ts";
-import { ROOM_FILES, SAID_KEY, worldDoc } from "./world.ts";
+import { atLevel, ROOM_FILES, SAID_KEY, worldDoc } from "./world.ts";
 import { hand } from "./world-frame.ts";
 
 // ---------- asking a world for its land ----------
@@ -23,8 +23,9 @@ export const NEIGHBOUR_BYTES = 12_000_000;
 
 /** Run a world in a hidden sealed frame, ask it for its land and take the frame away. Null for a world that isn't
  *  built with the kit, or that doesn't answer. `files` is where the models it asks for are fetched from; `most` is what
- *  they may weigh together (a neighbour's: NEIGHBOUR_BYTES), past which the rest stay empty. */
-export function landOf(page: Page, files: string, most = Infinity, ms = 20_000): Promise<Land | null> {
+ *  they may weigh together (a neighbour's: NEIGHBOUR_BYTES), past which the rest stay empty. `level`: the land behind
+ *  that door of it (the kit's `level`), not its start. */
+export function landOf(page: Page, files: string, most = Infinity, level: string | null = null, ms = 20_000): Promise<Land | null> {
   if (!Object.values(page.files).some((t) => t.includes("@world/kit"))) return Promise.resolve(null);
   const frame = document.createElement("iframe");
   // The same seal as the page's own world frame: scripts only, an opaque origin.
@@ -54,7 +55,7 @@ export function landOf(page: Page, files: string, most = Infinity, ms = 20_000):
     frame.addEventListener("load", () => {
       again = setInterval(() => frame.contentWindow?.postMessage({ agentworld: true, ask: "land" }, "*"), 500);
     });
-    frame.srcdoc = worldDoc(page);
+    frame.srcdoc = level === null ? worldDoc(page) : atLevel(worldDoc(page), { to: level, n: [] });
     document.body.append(frame);
   });
 }
@@ -98,6 +99,8 @@ const AXES = { x: new THREE.Vector3(1, 0, 0), y: new THREE.Vector3(0, 1, 0), z: 
 
 /** How tall each mover of a land's game stands now (play.ts's heights); 1 for one it doesn't name. */
 type Tall = Readonly<Record<number, number>>;
+/** Where a mover someone carries, or has put down, is instead of on its own way: x, y, z on the plot. */
+type Held = Readonly<Record<number, readonly [number, number, number]>>;
 
 function shapes(land: Land, border: THREE.Plane[]) {
   const group = new THREE.Group(), grounds: THREE.Mesh[] = [], floor: Part[] = [];
@@ -109,10 +112,11 @@ function shapes(land: Land, border: THREE.Plane[]) {
     return g;
   };
   const moves = land.moves ?? [];
-  const move = (t: number, tall: Tall = {}) => {
+  const move = (t: number, tall: Tall = {}, held: Held = {}) => {
     for (const [a, g] of riders) {
       const m = moves[a]!, p = pose(m, t);
-      g.position.set(p.x, p.y, p.z);
+      const at = held[a];
+      if (at) g.position.set(at[0], at[1], at[2]); else g.position.set(p.x, p.y, p.z);
       g.quaternion.setFromAxisAngle(AXES.y, p.yaw).multiply(turn.setFromAxisAngle(AXES[m.axis ?? "y"], p.turn));
       g.scale.setScalar(p.scale);
       g.visible = (tall[a] ?? 1) > 0;
@@ -144,7 +148,7 @@ function shapes(land: Land, border: THREE.Plane[]) {
   const side = faces(land, floor, GRASS);
   group.add(side.group);
   move(0);
-  return { group, grounds, move: riders.size || side.tick ? (t: number, tall?: Tall) => { move(t, tall); side.tick?.(t); } : null };
+  return { group, grounds, move: riders.size || side.tick ? (t: number, tall?: Tall, held?: Held) => { move(t, tall); side.tick?.(t); } : null };
 }
 
 /** The common town in the middle of the map: ours, nobody's. */
@@ -200,7 +204,7 @@ export function scene3d(canvas: HTMLCanvasElement) {
   const camera = new THREE.PerspectiveCamera(55, 1, 1, 2400);
   const air = airs(canvas, scene, camera);
 
-  const plots = new Map<string, { at: THREE.Group; shows: string; grounds: THREE.Mesh[]; mood: Mood; live: ((t: number, tall?: Tall) => void) | null; hop: number }>();
+  const plots = new Map<string, { at: THREE.Group; shows: string; grounds: THREE.Mesh[]; mood: Mood; live: ((t: number, tall?: Tall, held?: Held) => void) | null; hop: number }>();
   // Each player's robot, the look it was built from, and where it last stood (it faces the way it walks).
   const people = new Map<string, { g: THREE.Group; as: string; x: number; z: number }>();
   // Your robot is also drawn on this layer, alone and over everything, while you build it.
@@ -281,7 +285,7 @@ export function scene3d(canvas: HTMLCanvasElement) {
       const at = new THREE.Group();
       at.position.set((x + 0.5) * PLOT, 0, (y + 0.5) * PLOT);
       const border = borderAt(at.position.x, at.position.z);
-      let grounds: THREE.Mesh[] = [], moving: ((t: number, tall?: Tall) => void) | null = null;
+      let grounds: THREE.Mesh[] = [], moving: ((t: number, tall?: Tall, held?: Held) => void) | null = null;
       if (content.kind === "land") { const made = shapes(content.land, border); at.add(made.group); grounds = made.grounds; moving = made.move; }
       else if (content.kind === "town") at.add(town());
       else if (content.kind === "open") at.add(open(content.sign));
@@ -295,7 +299,7 @@ export function scene3d(canvas: HTMLCanvasElement) {
       const live = effects(mood), weather = live?.tick;
       if (live) { cut(live.group, border); at.add(live.group); }
       scene.add(at);
-      const tick = weather && moving ? (t: number, tall?: Tall) => { weather(t); moving(t, tall); } : weather ?? moving;
+      const tick = weather && moving ? (t: number, tall?: Tall, held?: Held) => { weather(t); moving(t, tall, held); } : weather ?? moving;
       plots.set(k, { at, shows, grounds, mood, live: tick, hop: content.kind === "land" ? content.land.hop ?? 0 : 0 });
     },
     shows: () => Object.fromEntries([...plots].map(([k, v]) => [k, v.shows.split(":")[0]!])),
@@ -303,8 +307,9 @@ export function scene3d(canvas: HTMLCanvasElement) {
     air: () => air.now(),
     /** Draw: everyone where they are (in plots), under the cloud over `home` at lift 0, behind you at lift 1.
      *  `building` is the height of the robot builder over the bottom of the screen: your robot turns to face you in the
-     *  space above it. `playing` is the plot whose game you play, and what is left of its pickups and gates. */
-    draw(w: number, h: number, folk: readonly Person[], cam: { x: number; z: number }, home: { x: number; y: number }, lift: number, building: number | null = null, playing: { plot: string; tall: Tall } | null = null) {
+     *  space above it. `playing` is the plot whose game you play, what is left of its pickups and gates, and what you carry or have put
+     *  down (play.ts's carried). */
+    draw(w: number, h: number, folk: readonly Person[], cam: { x: number; z: number }, home: { x: number; y: number }, lift: number, building: number | null = null, playing: { plot: string; tall: Tall; carried: Readonly<Record<number, readonly [number, number, number]>> } | null = null) {
       if (size !== `${w}x${h}`) { size = `${w}x${h}`; air.size(w, h); camera.aspect = w / h || 1; camera.fov = camera.aspect < 1 ? 66 : 55; camera.updateProjectionMatrix(); }
       const e = lift * lift * (3 - 2 * lift), mix = (a: number, b: number) => a + (b - a) * e;
       const hx = (home.x + 0.5) * PLOT, hz = (home.y + 0.5) * PLOT;
@@ -357,7 +362,13 @@ export function scene3d(canvas: HTMLCanvasElement) {
         camera.clearViewOffset();
         // Above the cloud it is your own land's air; down on the ground, that of the land under your feet.
         const under = e < 0.5 ? `${home.x},${home.y}` : `${Math.floor(x / PLOT)},${Math.floor(z / PLOT)}`;
-        for (const [k, plot] of plots) if (plot.at.visible) plot.live?.(t, playing?.plot === k ? playing.tall : undefined);
+        const held: Record<number, [number, number, number]> = {}, on = playing && plots.get(playing.plot)?.at.position;
+        if (playing && on) for (const [a, [px, pz, up]] of Object.entries(playing.carried)) {
+          // A robot faces its own north.
+          const face = me?.rotation.y ?? 0;
+          held[Number(a)] = up && me ? [px - Math.sin(face) * 2.2, me.position.y + 2, pz - Math.cos(face) * 2.2] : [px, heightAt(on.x + px, on.z + pz), pz];
+        }
+        for (const [k, plot] of plots) if (plot.at.visible) { if (playing?.plot === k) plot.live?.(t, playing.tall, held); else plot.live?.(t); }
         air.draw(plots.get(under)?.mood ?? DAY, new THREE.Vector3(x, y, z), e);
         return;
       }

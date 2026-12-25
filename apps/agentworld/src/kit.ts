@@ -9,7 +9,7 @@
 // the page with the land (`solid`, row by row from the north-west, "1" for a wall); buildings and tall boxes mark their own.
 
 import { DAY, PLOT } from "./land.ts";
-import { heights, newGo, score, shut, step } from "./play.ts";
+import { answer, card, carried, heights, newGo, score, shut, sing, step, talking, talkKey } from "./play.ts";
 
 export const KIT = `
 import * as THREE from "https://esm.sh/three@0.170.0";
@@ -62,6 +62,7 @@ export function world({ orbit = 0, distance = 280, angle = 38 } = {}) {
     for (const f of later.splice(0)) f();
     for (const f of frames) f(t, dt);
     playing(t, dt);
+    humming();
     renderer.render(scene, camera);
     requestAnimationFrame(loop);
   };
@@ -312,10 +313,42 @@ export function chime(x = 0, z = 0, { r = 10, note = 660 } = {}) {
   if (chimes.length >= 16) return;
   const c = { x: within(x, -SIZE / 2, SIZE / 2, 0), z: within(z, -SIZE / 2, SIZE / 2, 0), r: within(r, 1, 40, 10), f: within(note, 100, 2000, 660) };
   chimes.push(c);
+  noisy();
   near(c.x, c.z, c.r, () => ring(c.f));
 }
-let ears = null;
+// The page's sound switch: it says { agentworld: true, sound } to a frame that has said it makes some. Nothing is kept here.
+let ears = null, quiet = false, heard = false;
+addEventListener("message", (e) => { if (e.source === parent && e.data?.agentworld === true && typeof e.data.sound === "boolean") quiet = !e.data.sound; });
+function noisy() {
+  if (heard) return;
+  heard = true;
+  parent.postMessage({ agentworld_world: true, kind: "noisy" }, "*");
+}
+const sing = ${sing.toString()};
+let song = null;
+const sung = { next: 0, i: 0 }, TONES = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+/** A short, quiet loop from notes as text: tune("C4 E4 G4 - A4 G4 E4 -"). A name, # or b, and an octave 2 to 6 (4 when
+ *  there is none); - is a rest. 64 notes at most, speed of them a second. One a land, here and in Agent Galaxy. */
+export function tune(notes, { speed = 4 } = {}) {
+  const heights = String(notes).split(/[^A-Ga-g#0-9.-]+/).filter(Boolean).slice(0, 64).map((w) => {
+    const m = /^([A-Ga-g])([#b]?)([2-6]?)$/.exec(w);
+    return m ? 12 * (Number(m[3] || 4) + 1) + TONES[m[1].toUpperCase()] + (m[2] === "#" ? 1 : m[2] === "b" ? -1 : 0) : 0;
+  });
+  if (!heights.some(Boolean)) return;
+  song = { notes: heights, beat: 1 / within(speed, 0.5, 12, 4) };
+  noisy();
+}
+// Only once a person has pressed something here, as a browser asks; so a world only being read for its shapes is silent.
+function humming() {
+  if (!song || quiet || !navigator.userActivation?.hasBeenActive) return;
+  try {
+    ears ??= new AudioContext();
+    if (ears.state === "suspended") void ears.resume();
+    else sing(song, sung, ears);
+  } catch {} // no sound here
+}
 function ring(f) {
+  if (quiet) return;
   try {
     ears ??= new AudioContext();
     const o = ears.createOscillator(), v = ears.createGain(), now = ears.currentTime;
@@ -1449,20 +1482,38 @@ const shut = ${shut.toString()};
 const heights = ${heights.toString()};
 const score = ${score.toString()};
 const newGo = ${newGo.toString()};
+const talking = ${talking.toString()};
+const answer = ${answer.toString()};
+const carried = ${carried.toString()};
+const card = ${card.toString()};
+const talkKey = ${talkKey.toString()};
+// Come through a level's door: which one, and the counters brought along (world.ts's atLevel).
+const went = globalThis.agentworld_went ?? null;
+/** The level this is: the name its door gave, or "" for the world's own start. */
+export const here = went?.to ?? "";
 let game = null;
 const carriers = {};
-const theGame = () => (game ??= { spots: [], gates: [] });
+const theGame = () => (noisy(), game ??= { spots: [], gates: [] });
 const inPlot = (v) => within(v, -SIZE / 2, SIZE / 2, 0);
 const counter = (v) => (v === undefined || v === null ? undefined : String(v).toLowerCase().replace(/[^a-z0-9]+/g, " ").trim().slice(0, 16) || undefined);
-const words = (v) => (typeof v === "string" ? v.slice(0, 80).replace(/\\p{C}/gu, " ").trim() || undefined : undefined);
+const words = (v) => spoken(v, 80);
 const needs = (o) => Object.entries(o ?? {}).map(([n, k]) => ({ n: counter(n), k: within(Math.round(k), 1, 99, 1) })).filter((c) => c.n).slice(0, 6);
 const ringOn = (x, z, r, color) => { const g = new THREE.Group(); bit(g, GEO.ring(), color, [0, 0.25, 0], [r, r, 1], [Math.PI / 2, 0, 0], paintOf(color, 1)); return stand(g, x, z, 0, 0, 0); };
 /** o as a mover the game can put away or follow; null when the land's 64 are used up. */
-function carry(o, moving) {
+function puppet(o, moving) {
   if (movers.length >= 64) return null;
   const g = move(o, moving), a = g.userData.mover;
   carriers[a] = g;
   return a;
+}
+const spoken = (v, most) => (typeof v === "string" ? v.slice(0, most).replace(/\\p{C}/gu, " ").trim() || undefined : undefined);
+/** A person of blocks, facing south. */
+function figure(color) {
+  const o = new THREE.Group();
+  cubes(o, color, [[0, 1, 0, 1.8, 2.4, 1.2]], paintOf(color));
+  cubes(o, "#e8c39a", [[0, 3.5, 0, 1.3, 1.3, 1.3]], paintOf("#e8c39a"));
+  cubes(o, "#2a2430", [[-0.5, 0, 0, 0.6, 1, 0.8], [0.5, 0, 0, 0.6, 1, 0.8], [-0.3, 4, 0.66, 0.2, 0.3, 0.1], [0.3, 4, 0.66, 0.2, 0.3, 0.1]], paintOf("#2a2430"));
+  return o;
 }
 /** Where a visitor starts, and goes back to. In the kit's own frame they walk with WASD, or a tap on the ground. */
 export function spawn({ x = 0, z = 0, color = "#ffffff" } = {}) {
@@ -1475,32 +1526,27 @@ export function pickup({ x = 0, z = 0, y, r = 4, add: n = "gem", color = "#ffd24
   if (theGame().spots.length >= 60) return;
   if (!o) { o = new THREE.Group(); bit(o, once("gem", () => new THREE.OctahedronGeometry(1)), color, [0, 0, 0], [1.2, 1.8, 1.2], [0, 0, 0], paintOf(color, 1)); }
   o.position.set(x, height(x, z) + (y ?? 3), z);
-  const a = carry(o, { spin: 1.5, bob: 0.4, rate: 2 });
+  const a = puppet(o, { spin: 1.5, bob: 0.4, rate: 2 });
   if (a !== null) game.spots.push({ x: inPlot(x), z: inPlot(z), r: within(r, 1, 60, 4), a, take: true, n: counter(n), enter: words(say) });
 }
 /** A round place r wide: coming in adds one to a counter (once) or says enter, going out says leave, and back: true
- *  sends a visitor to the spawn. color: false draws no ring. */
-export function zone({ x = 0, z = 0, r = 6, add: n, enter, leave, back = false, color = back ? "#ff4a3a" : "#7bdcff" } = {}) {
+ *  sends a visitor to the spawn; hurt: true takes one of their hearts(). color: false draws no ring. */
+export function zone({ x = 0, z = 0, r = 6, add: n, enter, leave, back = false, hurt = false, color = back || hurt ? "#ff4a3a" : "#7bdcff" } = {}) {
   if (theGame().spots.length >= 60) return;
   if (color) ringOn(x, z, r, color);
-  game.spots.push({ x: inPlot(x), z: inPlot(z), r: within(r, 1, 60, 6), n: counter(n), enter: words(enter), leave: words(leave), back: back === true || undefined });
+  game.spots.push({ x: inPlot(x), z: inPlot(z), r: within(r, 1, 60, 6), n: counter(n), enter: words(enter), leave: words(leave), back: back === true || undefined, hurt: hurt === true || undefined });
 }
 /** Someone who walks a loop of [[x, z], ...] (two points: there and back). Coming within r says enter, and back: true
- *  sends a visitor to the spawn. o: your own shape, built at 0, 0, 0 facing south. */
-export function walker({ path, speed = 6, r = 4, enter, back = false, color = "#c8503a", o } = {}) {
+ *  sends a visitor to the spawn; hurt: true takes one of their hearts(). o: your own shape, built at 0, 0, 0 facing south. */
+export function walker({ path, speed = 6, r = 4, enter, back = false, hurt = false, color = "#c8503a", o } = {}) {
   const way = along(path, within(speed, 0, 40, 6));
   if (!way) return;
-  if (!o) {
-    o = new THREE.Group();
-    cubes(o, color, [[0, 1, 0, 1.8, 2.4, 1.2]], paintOf(color));
-    cubes(o, "#e8c39a", [[0, 3.5, 0, 1.3, 1.3, 1.3]], paintOf("#e8c39a"));
-    cubes(o, "#2a2430", [[-0.5, 0, 0, 0.6, 1, 0.8], [0.5, 0, 0, 0.6, 1, 0.8], [-0.3, 4, 0.66, 0.2, 0.3, 0.1], [0.3, 4, 0.66, 0.2, 0.3, 0.1]], paintOf("#2a2430"));
-  }
+  o ??= figure(color);
   o.position.set(0, 0, 0);
-  if (!enter && !back) return move(o, way);
-  const a = carry(o, way);
+  if (!enter && !back && !hurt) return move(o, way);
+  const a = puppet(o, way);
   if (a === null || theGame().spots.length >= 60) return;
-  game.spots.push({ x: 0, z: 0, r: within(r, 1, 60, 4), a, enter: words(enter), back: back === true || undefined });
+  game.spots.push({ x: 0, z: 0, r: within(r, 1, 60, 4), a, enter: words(enter), back: back === true || undefined, hurt: hurt === true || undefined });
   return carriers[a];
 }
 /** A gate w wide (d deep, h high) that nobody passes till the counters reach needs, like { gem: 5 }; with none, till
@@ -1514,7 +1560,7 @@ export function gate({ x = 0, z = 0, w = 12, d = 2, h = 7, color = "#8a5a33", ne
     cubes(o, "#d9b44a", [0.25, 0.75].map((up) => (wide ? [0, h * up, 0, w, 0.7, 1.2] : [0, h * up, 0, 1.2, 0.7, d])), paintOf("#d9b44a"));
   }
   o.position.set(x, height(x, z), z);
-  const a = carry(o, {});
+  const a = puppet(o, {});
   // Thick enough that a step never crosses it.
   if (a !== null) game.gates.push({ a, x: inPlot(x), z: inPlot(z), w: within(Math.max(4, w), 4, 200, 12), d: within(Math.max(4, d), 4, 200, 4), needs: needs(wants) });
 }
@@ -1526,6 +1572,53 @@ export function goal(wants, { time, win } = {}) {
   theGame().time = Number.isFinite(time) ? within(time, 5, 600, 60) : undefined;
   game.win = words(win);
 }
+/** Someone at x, z who speaks to a visitor within r, a line at a time (12 lines of 160 characters): talk({ x, z,
+ *  name: "Nell", lines: ["Hello!", "Will you help?"], choices: [{ say: "Yes", add: "promise", reply: "Good." }, ...] }).
+ *  After the last line up to 3 choices; one that adds to a counter counts once, and so opens a gate that needs it.
+ *  o: your own shape, built round 0, 0, 0 facing south. 12 a land. */
+export function talk({ x = 0, z = 0, r = 7, turn = 0, name: n, lines, choices, color = "#4a7fd0", o } = {}) {
+  const says = (Array.isArray(lines) ? lines : [lines]).map((l) => spoken(l, 160)).filter(Boolean).slice(0, 12), talks = (theGame().talks ??= []);
+  if (!says.length || talks.length >= 12) return;
+  const picks = (Array.isArray(choices) ? choices : []).map((c) => ({ say: spoken(c?.say, 40), n: counter(c?.add), reply: spoken(c?.reply, 160) })).filter((c) => c.say).slice(0, 3);
+  talks.push({ x: inPlot(x), z: inPlot(z), r: within(r, 1, 60, 7), name: spoken(n, 24) ?? "Someone", lines: says, choices: picks.length ? picks : undefined });
+  const g = o ?? figure(color);
+  if (!o) bit(g, once("gem", () => new THREE.OctahedronGeometry(1)), "#fff3b0", [0, 6.2, 0], [0.4, 0.7, 0.4], [0, 0, 0], paintOf("#fff3b0", 1));
+  return stand(g, x, z, turn, 0, 0);
+}
+/** A thing at x, z a visitor takes in their hands within r, one at a time, and puts down at to ([x, z] or { x, z, r }):
+ *  it stays there, one more on the counter it adds to. o: your own shape, built up from 0, 0, 0. 12 a land. */
+export function carry({ x = 0, z = 0, r = 4, to, name: n = "parcel", add: count, say, color = "#e0a040", o } = {}) {
+  const end = Array.isArray(to) ? { x: to[0], z: to[1] } : to, items = (theGame().items ??= []);
+  if (!Number.isFinite(end?.x) || !Number.isFinite(end?.z) || items.length >= 12) return;
+  if (!o) {
+    o = new THREE.Group();
+    cubes(o, color, [[0, 0, 0, 1.8, 1.5, 1.8]], paintOf(color, 0.3));
+    cubes(o, "#fff1c9", [[0, 0, 0, 0.4, 1.56, 1.86], [0, 0, 0, 1.86, 1.56, 0.4]], paintOf("#fff1c9"));
+  }
+  o.position.set(x, height(x, z), z);
+  const a = puppet(o, {}), tr = within(end.r, 1, 60, 5);
+  if (a === null) return;
+  ringOn(end.x, end.z, tr, color);
+  items.push({ a, x: inPlot(x), z: inPlot(z), r: within(r, 1, 60, 4), tx: inPlot(end.x), tz: inPlot(end.z), tr, name: spoken(n, 24) ?? "parcel", n: counter(count), say: words(say) });
+}
+/** n hearts (1 to 9): a zone or walker with hurt: true takes one, then leaves a visitor safe for a second and a half. At
+ *  none they are back at the spawn with all of them, and keep what they counted. */
+export const hearts = (n = 3) => void (theGame().hearts = within(Math.round(n), 1, 9, 3));
+/** A door at x, z to another level, on the counters it needs, which come along: level("cave", { x, z, needs: { oil: 3 } }).
+ *  The world's own cave.js runs there; without one, world.js runs again with here === "cave". "world" goes back to the
+ *  start. 4 a land. */
+export function level(to, { x = 0, z = 0, r = 4, turn = 0, needs: wants, color = "#9b7bff", o } = {}) {
+  const name = String(to).toLowerCase().replace(/[.]js$/, ""), doors = (theGame().doors ??= []);
+  if (!/^[a-z0-9][a-z0-9_-]{0,23}$/.test(name)) throw new Error('level("cave", { x, z }): a plain lowercase name, 24 letters at most');
+  if (doors.length >= 4) return;
+  doors.push({ to: name, x: inPlot(x), z: inPlot(z), r: within(r, 1, 60, 4), needs: needs(wants) });
+  if (!o) {
+    o = new THREE.Group();
+    cubes(o, "#5b5468", [[-3.2, 0, 0, 1.4, 8, 1.6], [3.2, 0, 0, 1.4, 8, 1.6], [0, 8, 0, 8.6, 1.4, 2]], paintOf("#5b5468"));
+    cubes(o, color, [[0, 0, 0, 5, 8, 0.3]], paintOf(color, 1));
+  }
+  return stand(o, x, z, turn, 0, 0);
+}
 
 // The visitor in this frame, when nobody outside says where one is: a small walker (WASD, or a press on the ground),
 // the score over the world, and a word to the page as they change.
@@ -1533,7 +1626,7 @@ export function goal(wants, { time, win } = {}) {
 let me = null, run = null, board = null, told = "", played = 0;
 const held = new Set(), WALK = { KeyW: [0, 1], KeyS: [0, -1], KeyA: [-1, 0], KeyD: [1, 0] };
 function enterGame() {
-  run = newGo();
+  run = newGo(Object.fromEntries((went?.n ?? []).map(({ n, k }) => [n, k])));
   const g = new THREE.Group(), at = game.spawn ?? { x: 0, z: SIZE * 0.35 };
   cubes(g, "#3aa8e8", [[0, 1, 0, 2, 2.4, 1.4]], paintOf("#3aa8e8"));
   cubes(g, "#ffe0b8", [[0, 3.5, 0, 1.6, 1.5, 1.5]], paintOf("#ffe0b8"));
@@ -1541,7 +1634,12 @@ function enterGame() {
   bit(g, GEO.funnel(), "#ffe14a", [0, 6.4, 0], [0.9, 1.6, 0.9], [0, 0, 0], paintOf("#ffe14a", 1));
   me = { g: live(g), x: at.x, z: at.z, to: null };
   const typing = (e) => e.metaKey || e.ctrlKey || e.altKey || e.target?.tagName === "INPUT" || e.target?.tagName === "TEXTAREA" || e.target?.isContentEditable;
-  addEventListener("keydown", (e) => { if (WALK[e.code] && !typing(e)) { held.add(e.code); me.to = null; } });
+  const pick = (k) => { if (k >= 0 && answer(game, run, k, played) === "got") ring(880); };
+  addEventListener("keydown", (e) => {
+    if (typing(e)) return;
+    if (WALK[e.code]) { held.add(e.code); me.to = null; }
+    else if (!e.repeat) pick(talkKey(e.code));
+  });
   addEventListener("keyup", (e) => held.delete(e.code));
   addEventListener("blur", () => held.clear());
   const canvas = made.renderer.domElement, ray = new THREE.Raycaster(), spot = new THREE.Vector3();
@@ -1552,6 +1650,7 @@ function enterGame() {
   addEventListener("message", (e) => {
     const w = e.data?.walk;
     if (e.source === parent && e.data?.agentworld === true && Array.isArray(w) && w.slice(0, 2).every(Number.isFinite)) { me.to = [w[0], w[1]]; told = ""; }
+    if (e.source === parent && e.data?.agentworld === true && Number.isInteger(e.data.pick)) pick(e.data.pick);
   });
   let down = false;
   canvas.style.touchAction = "none";
@@ -1559,12 +1658,16 @@ function enterGame() {
   canvas.addEventListener("pointermove", (e) => { if (down) toward(e); });
   for (const k of ["pointerup", "pointercancel"]) addEventListener(k, () => { down = false; });
   const host = document.createElement("div"), root = host.attachShadow({ mode: "open" }), css = document.createElement("style");
-  css.textContent = ":host{all:initial;position:fixed;left:0;right:0;top:14px;z-index:2147483000;display:grid;justify-items:center;gap:8px;pointer-events:none;font:600 16px system-ui,sans-serif;color:#fff}div{padding:8px 14px;border-radius:14px;background:rgba(14,16,28,.72);max-width:80vw;text-align:center}div:empty{display:none}";
-  const line = document.createElement("div"), said = document.createElement("div");
+  css.textContent = ":host{all:initial;position:fixed;left:0;right:0;top:14px;z-index:2147483000;display:grid;justify-items:center;gap:8px;pointer-events:none;font:600 16px system-ui,sans-serif;color:#fff}div{padding:8px 14px;border-radius:14px;background:rgba(14,16,28,.72);max-width:80vw;text-align:center}div:empty{display:none}.talk{pointer-events:auto;display:grid;gap:8px;width:min(420px,80vw);box-sizing:border-box;padding:12px 16px;background:rgba(14,16,28,.9);text-align:left}.talk[hidden]{display:none}.talk b{color:#ffd98a}.talk p{margin:0;font-weight:500;line-height:1.4}.talk button{display:flex;justify-content:space-between;align-items:center;min-height:40px;padding:6px 12px;font:inherit;color:#fff;text-align:left;border:1px solid rgba(255,255,255,.3);border-radius:10px;background:rgba(255,255,255,.1);cursor:pointer}.talk button:focus-visible{outline:2px solid #ffd98a;outline-offset:2px}kbd{font:600 12px ui-monospace,monospace;opacity:.65}@media (pointer:coarse){kbd{display:none}}";
+  const line = document.createElement("div"), said = document.createElement("div"), talk = document.createElement("div");
   said.setAttribute("role", "status");
-  root.append(css, line, said);
+  talk.className = "talk";
+  talk.setAttribute("role", "group");
+  talk.setAttribute("aria-live", "polite");
+  talk.addEventListener("click", (e) => { const b = e.target.closest?.("button"); if (b) pick(Number(b.dataset.k)); });
+  root.append(css, line, said, talk);
   document.body.append(host);
-  board = { line, said };
+  board = { line, said, talk };
 }
 function walk(dt) {
   let dx = 0, dz = 0;
@@ -1590,7 +1693,8 @@ function playing(_, dt) {
   if (!game) return;
   if (!run) enterGame();
   const t = (played += dt);
-  me.g.visible = !guest;
+  // After a hit they blink for as long as they are safe.
+  me.g.visible = !guest && !(t < run.safe && Math.floor(t * 8) % 2);
   if (!guest) {
     walk(dt);
     me.g.position.set(me.x, height(me.x, me.z), me.z);
@@ -1603,12 +1707,23 @@ function playing(_, dt) {
   if (what === "got") ring(880);
   if (what === "won") for (const f of [523, 659, 784]) ring(f);
   if (what === "back") ring(196);
+  if (what === "hurt") ring(147);
+  if (what === "level") parent.postMessage({ agentworld_world: true, kind: "level", went: { to: run.to, n: Object.entries(run.n).map(([n, k]) => ({ n, k })) } }, "*");
+  for (const [a, [x, z, up]] of Object.entries(carried(game, run, viewer.x, viewer.z))) {
+    // In their hands, on the side they face; over a guest's head, whose way we aren't told.
+    const face = me.g.rotation.y;
+    if (up && guest) carriers[a].position.set(x, height(x, z) + 6, z);
+    else if (up) carriers[a].position.set(x + Math.sin(face) * 1.9, height(x, z) + 1.8, z + Math.cos(face) * 1.9);
+    else carriers[a].position.set(x, height(x, z), z);
+  }
   for (const [a, k] of Object.entries(heights(game, run, t))) { const c = carriers[a]; c.visible = k > 0; c.scale.y *= Math.max(k, 0.001); }
-  const line = score(game, run, t), says = run.at && t - run.at < 5 ? run.say : run.from === null && !guest ? "WASD, or press the ground, to walk" : run.won !== null ? "Stand on the start to play again" : "";
-  if (line + says === told) return;
-  told = line + says;
+  const line = score(game, run, t), says = run.at && t - run.at < 5 ? run.say : run.from === null && !guest ? "WASD, or press the ground, to walk" : run.won !== null ? "Stand on the start to play again" : "", talk = talking(game, run);
+  card(board.talk, talk);
+  const now = line + says + run.hand + JSON.stringify(talk);
+  if (now === told) return;
+  told = now;
   board.line.textContent = line; board.said.textContent = says;
-  parent.postMessage({ agentworld_world: true, kind: "game", game: { score: line, says: run.say, won: run.won !== null, at: [viewer.x, viewer.z] } }, "*");
+  parent.postMessage({ agentworld_world: true, kind: "game", game: { score: line, says: run.say, won: run.won !== null, at: [viewer.x, viewer.z], level: here, talk, holding: run.hand === null ? null : game.items[run.hand].name } }, "*");
 }
 
 // Agent Galaxy asks for the land as shapes (land.ts): corners, faces, colours, glow and where copies stand, with the
@@ -1697,7 +1812,7 @@ function land() {
   return {
     parts: parts.slice(0, 300), mood: air ? { ...air, smoke: chimneys, cars: flying } : undefined, solid: solid.includes(1) ? solidGrid() : undefined,
     moves: movers.length ? movers : undefined, hop: hop || undefined, chimes: chimes.length ? chimes : undefined, ride: stop ?? undefined, sea,
-    game: game ?? undefined,
+    game: game ?? undefined, tune: song ?? undefined,
   };
 }
 addEventListener("message", (e) => {
