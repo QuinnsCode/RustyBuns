@@ -25,8 +25,8 @@ export function toyFrame(el: HTMLElement, o: { name: string; still: boolean; hei
   const { c, redraw } = figureCanvas(f, o.name, o.height, (cv) => o.draw(cv, sec));
   // nothing on the picture is dragged, so a finger on it still scrolls the page
   c.canvas.style.touchAction = "auto";
-  frameLoop(f, o.still, (dt) => { sec += dt; o.tick?.(dt); redraw(); });
-  return { f, c, redraw };
+  const run = frameLoop(f, o.still, (dt) => { sec += dt; o.tick?.(dt); redraw(); });
+  return { f, c, redraw, run };
 }
 
 /** The usual toy height: tall on a phone, wide and short on a desk. */

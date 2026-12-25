@@ -62,9 +62,10 @@ export function chromePath(): string | undefined {
   return [process.env.CHROME, "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", "/usr/bin/google-chrome", "/usr/bin/chromium", "/usr/bin/chromium-browser"].find((p) => p && existsSync(p));
 }
 
-/** Software GL draws a three.js world at ~1 fps (Mythic Masters' intro never ended), so a Mac uses its GPU through Metal; anywhere else, or with CHROME_GL=software, SwiftShader. */
+/** Software GL draws a three.js world at ~1 fps (Mythic Masters' intro never ended), so a Mac uses its GPU through Metal; anywhere else, or with CHROME_GL=software, SwiftShader.
+ *  GitHub's Intel Macs have no GPU Chrome can use (it makes no WebGL context at all, #8418), so SwiftShader there too. */
 export function glFlags(): string[] {
-  const software = process.platform !== "darwin" || process.env.CHROME_GL === "software";
+  const software = process.platform !== "darwin" || process.env.CHROME_GL === "software" || (!!process.env.GITHUB_ACTIONS && process.arch === "x64");
   return software ? ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] : ["--use-angle=metal", "--enable-gpu"];
 }
 

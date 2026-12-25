@@ -42,7 +42,7 @@ export const mount: MountFigure = (el, { still }) => {
   let snd: { ctx: AudioContext; t0: number; spb: number } | null = null;
   const pal: Palette = palette();
 
-  const { f, redraw } = toyFrame(el, {
+  const { f, redraw, run } = toyFrame(el, {
     name: "A robot on drums, a friend on bass and you on five pads: your taps, and where the robot pulls them onto its beat",
     still,
     height: (w) => Math.round(Math.min(380, Math.max(250, w < 560 ? w * 0.86 : w * 0.42))),
@@ -222,11 +222,13 @@ export const mount: MountFigure = (el, { still }) => {
     anchor(ctx);
     loops();
     ahead();
+    run(true);
     return () => {
       if (!live) return;
       clearInterval(live.timer);
       for (const s of live.srcs) { try { s.stop(); } catch { /* not started */ } }
       live = null; snd = null;
+      run(false);
       f.host.dataset.band = "off";
     };
   });

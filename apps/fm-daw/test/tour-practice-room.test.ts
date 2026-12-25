@@ -9,8 +9,10 @@ import { chrome, hasChrome, useBrowser, vite, waitFor } from "./browser-kit.ts";
 setDefaultTimeout(60_000); // slow: the clocks settle in real time, and a three.js room further down
 useBrowser();
 
-test.skipIf(!hasChrome)("Practice room: invite, join and count in on one clock, then hear the band a loop late", async () => {
+// with Reduce Motion on (as GitHub's Macs have it) the figures are still pictures, and Hear the room still has to run the room (#8418)
+test.skipIf(!hasChrome).each(["no-preference", "reduce"])("Practice room: invite, join and count in on one clock, then hear the band a loop late (motion: %s)", async (motion) => {
   const tab = await openTab(chrome.cdp, { w: 390, h: 844 }, true);
+  await tab.call("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: motion }] });
   const page = <T>(expr: string) => tab.eval<T>(`(async () => (${expr}))()`);
   const fig = (part: string) => `document.querySelector('[data-part="${part}"] [data-figure-id="jam-clock"]')`;
   // a miss says each clock's figure as it stands and the frames drawn since the page loaded: GitHub's Macs never settle (#8418)

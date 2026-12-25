@@ -12,7 +12,9 @@ import worker from "../src/worker.ts";
 import World from "../packages/desktop/world.ts";
 
 setDefaultTimeout(240_000); // three jam rooms in software GL with their audio up
-useBrowser("--disable-audio-output", "--autoplay-policy=no-user-gesture-required");
+// the three browsers share one machine, and Chrome hides its address behind a .local name the others must look up: GitHub's
+// Macs never find it, nor let a call out and back in by the public address, so there each call has its plain address (#8418)
+useBrowser("--disable-audio-output", "--autoplay-policy=no-user-gesture-required", "--disable-features=WebRtcHideLocalIpsWithMdns");
 
 type May = { play: boolean; edit: boolean; mix: boolean; lights: boolean; speak: boolean };
 type State = { net: string; others: unknown[]; grants: { may: May }; lights: { level: string } };
