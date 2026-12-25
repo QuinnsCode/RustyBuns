@@ -1,13 +1,17 @@
 // What a scene's clips do at any second: which play, how far through, how they stack, and where a move has carried
 // someone, with the camera on them, in slow motion too.
 import { expect, test } from "bun:test";
-import { compile, problems, shotListSchema, type Place, type SceneStage } from "../src/lab/shotlist.ts";
+import { compile, problems, shotListSchema, type ClipSpec, type Place, type SceneStage } from "../src/lab/shotlist.ts";
 
 const anchors: { [name: string]: Place } = { gate: { x: 0, y: 0, z: 0 }, post: { x: 2, y: 0, z: 0 }, sky: { x: 0, y: 90, z: 0 } };
+const clips: { [asset: string]: { [clip: string]: ClipSpec } } = {
+  "set.gate": { open: { seconds: 2, hold: true }, close: { seconds: 2, hold: true } },
+  "cast.guard": { wave: { seconds: 1 } },
+};
 const stage: SceneStage = {
   resolve: (a) => anchors[a],
   assets: ["set.gate", "cast.guard", "set.sky"], cues: [],
-  clips: (id) => (id === "set.gate" ? { open: { seconds: 2, hold: true }, close: { seconds: 2, hold: true } } : id === "cast.guard" ? { wave: { seconds: 1 } } : undefined),
+  clips: (id) => clips[id],
 };
 const scene = (clips: unknown) => ({
   id: "gate", seconds: 10, cast: { gate: "gate", guard: "post", sky: "sky" },
