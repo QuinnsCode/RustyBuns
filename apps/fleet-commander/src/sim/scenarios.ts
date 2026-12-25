@@ -63,7 +63,7 @@ export const QUICK_CHART: Chart = { spots: [at(-200, 440), at(230, -680), at(330
 export const ARMADA_CHART: Chart = { spots: [at(240, 330), at(330, -1150), at(80, 1500), at(-950, -1050)], sun: at(0, -2150) };
 /** The quick battle's ground and the Armada's with the anomalies this seed puts on it. */
 export const quickGround = (seed: number): GroundPlan => ({ ...QUICK_GROUND, anomalies: pickAnomalies(seed, QUICK_CHART) });
-export const armadaGround = (seed: number): GroundPlan => ({ ...ARMADA_GROUND, anomalies: pickAnomalies(seed, ARMADA_CHART) });
+export const armadaGround = (seed: number): GroundPlan => ({ ...ARMADA_GROUND, anomalies: pickAnomalies(seed ^ 0x41726d61, ARMADA_CHART) });
 
 export const TEMPERS: World["rimTemper"][] = ["zealot", "pragmatist", "cagey"];
 

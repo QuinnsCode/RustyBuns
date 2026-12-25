@@ -4,6 +4,7 @@
 import { Cog, Orbit, TriangleAlert, Users, Zap, ZapOff, type IconNode } from "lucide";
 import { CRAFT_NAME, type Role } from "../names.ts";
 import { boardable, capturing, mix, spooling, type Ship, type World } from "../sim/world.ts";
+import { anomalyChips } from "./anomalies.ts";
 import { icon as svg, tip } from "./hud.ts";
 
 /** Seconds the reveal stays up from the start of a battle. */
@@ -33,7 +34,7 @@ export function drawTakedown(w: World, roleIcon: Record<Role, IconNode>) {
   // The marines aboard: their capture clock, the way the jump bar is shown.
   const cap = capturing(w);
   if (cap) html += `<span class="capture" ${tip("Boarding", `${cap.ship.name} is ours when this fills. Their fighters near her break it.`)}>${svg(Users)}<em>Boarding</em>${meter(cap.done, "cap")}<b class="num">${Math.ceil(cap.left)}s</b></span>`;
-  put("jump", html);
+  put("jump", html + anomalyChips(w));
 }
 
 /** A capital ship's drive and engine bars, under its shield and hull bars. */

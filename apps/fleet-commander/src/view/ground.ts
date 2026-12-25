@@ -6,6 +6,7 @@ import type { Side } from "../names.ts";
 import { EXIT, frame, inBelt, type Belt } from "../sim/ground.ts";
 import type { World } from "../sim/world.ts";
 import { planetTexture } from "./models.ts";
+import { mapAnomalies } from "./anomalies.ts";
 import { blindSpots, type Blind } from "./fog.ts";
 
 const TINT: Record<Side, number> = { navy: 0x63e6ff, rim: 0xff9a4d };
@@ -131,6 +132,7 @@ export function mapGround(c: CanvasRenderingContext2D, w: World, blind: Blind[],
     b.rim.forEach((p, i) => { const x = u(b.x + Math.cos(p.a) * p.out), y = v(b.z + Math.sin(p.a) * p.out); if (i) c.lineTo(x, y); else c.moveTo(x, y); });
     c.closePath(); c.fill();
   }
+  mapAnomalies(c, w, u, v, k, dpr);
   for (const b of g.bodies) { c.fillStyle = "#4d6474"; c.beginPath(); c.arc(u(b.x), v(b.z), k(b.r), 0, Math.PI * 2); c.fill(); }
   for (const b of g.belts) {
     const f = frame(b), bar = (p0: number, p1: number, color: string, alpha: number) => {
