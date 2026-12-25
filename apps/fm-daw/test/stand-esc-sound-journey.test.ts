@@ -23,17 +23,23 @@ async function black(tab: Tab): Promise<number> {
 }
 
 test.skipIf(!hasChrome)("stand up and see the room, Esc closes You alone, and the lobby's Sound is about no room", async () => {
+  const t0 = performance.now(); let was = t0;
+  const step = (name: string) => { const t = performance.now(); console.log(`[step] ${name}: ${((t - was) / 1000).toFixed(1)} s`); was = t; };
   const tab = await openTab(chrome.cdp, { w: 1000, h: 700 });
   const page = <T>(expr: string) => tab.eval<T>(`(async () => (${expr}))()`);
   // medium: the lightest graphics with the bloom on
   await load(chrome.cdp, tab, `${vite.url}jam.html?room=stand-up&studio=live-room&quality=medium&sit=keys`, 0);
+  step("load");
   await until(tab, `!!window.qjam && !!document.getElementById("play")?.getClientRects().length`, "the room's Enter", 60_000);
+  step("Enter shown");
   await page(`document.getElementById("play").click()`);
   await until(tab, `qjam.state().you.seat === "keys"`, "a seat at the keys");
+  step("seated");
   await page(`qjam.stand()`);
   await until(tab, `qjam.state().you.seat === null && qjam.cameraStill()`, "the camera behind you, at rest", 60_000);
+  step("camera still");
   const seen: number[] = [];
-  for (let i = 0; i < 6; i++) seen.push(await black(tab));
+  for (let i = 0; i < 6; i++) { seen.push(await black(tab)); step(`shot ${i}`); }
   expect(Math.max(...seen)).toBeLessThan(0.5);
 
   const esc = () => page(`void document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", code: "Escape", bubbles: true, cancelable: true }))`);
@@ -41,14 +47,19 @@ test.skipIf(!hasChrome)("stand up and see the room, Esc closes You alone, and th
   expect(await page<boolean>("qjam.you().open")).toBe(true);
   await esc();
   expect(await page<{ you: boolean; phase: string }>(`({ you: qjam.you().open, phase: qjam.states().phase })`)).toEqual({ you: false, phase: "play" });
+  step("Esc closes You");
   // with nothing over the room, Esc still pauses it
   await esc();
   expect(await page<string>("qjam.states().phase")).toBe("menu");
+  step("Esc pauses");
 
   await load(chrome.cdp, tab, `${vite.url}jam.html`, 0);
+  step("lobby load");
   await until(tab, `!!window.qjam && !!document.getElementById("qs-you")`, "the lobby", 60_000);
+  step("lobby up");
   await page(`qjam.you("sound")`);
   const sound = await page<string>(`document.querySelector('#qs-you-panel div[data-section="sound"]').innerText`);
   expect(sound).toContain("are set inside a room");
   expect(sound).not.toMatch(/Just you|Lights|Loudest/);
+  step("sound read");
 });
