@@ -1,6 +1,7 @@
 // Film strips of the mythics' films (#8258), one frame every half second, for a judge to read a film on one page:
 //   bun scripts/film-strips.ts <outdir> [id ...] [--part entrance|bind|loss] [--every 0.5] [--mobile]
-//   bun scripts/film-strips.ts <outdir> --met [id ...] [--every 0.5] [--mobile]
+//   bun scripts/film-strips.ts <outdir> --met [id ...] [--every 0.5] [--mobile] [--stills]
+// `--stills` keeps every frame as well, <name>-<seconds>.jpg, for a storyboard.
 // `--met` shoots how every other creature comes in (src/entrances.ts), each in a fight of its own.
 // Writes <outdir>/<id>-<part>.jpg. Every frame is held (`mythicMasters.films.play(id, part, t)`), so a strip is the same
 // each time. Films are shot two at a time, a tab each.
@@ -13,7 +14,7 @@ import { REGIONS } from "../src/regions.ts";
 import { launchChrome, load, openTab, startVite, waitFor } from "../../../scripts/chrome.ts";
 
 const args = process.argv.slice(2), flag = (name: string) => { const i = args.indexOf(name); return i < 0 ? undefined : args.splice(i, 2)[1]; };
-const every = Number(flag("--every") ?? 0.5), only = flag("--part"), phone = args.includes("--mobile"), met = args.includes("--met"), [dir, ...named] = args.filter((a) => !a.startsWith("--"));
+const every = Number(flag("--every") ?? 0.5), only = flag("--part"), phone = args.includes("--mobile"), met = args.includes("--met"), stills = args.includes("--stills"), [dir, ...named] = args.filter((a) => !a.startsWith("--"));
 if (!dir) { console.error("usage: bun scripts/film-strips.ts <outdir> [id ...] [--part entrance|bind|loss] [--every 0.5] [--mobile]"); process.exit(2); }
 const out = resolve(dir), size = phone ? { w: 390, h: 844 } : { w: 960, h: 540 }, across = phone ? 8 : 3, wide = phone ? 128 : 341;
 mkdirSync(out, { recursive: true });
@@ -41,6 +42,7 @@ try {
         await waitFor(tab, `${name} at ${t}`, `Math.abs((${at} ?? -9) - ${t}) < 0.01`);
         await tab.eval("new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)))");
         const { data } = await tab.call("Page.captureScreenshot", { format: "jpeg", quality: 80 });
+        if (stills) writeFileSync(join(out, `${name}-${t.toFixed(1)}.jpg`), Buffer.from(data, "base64"));
         frames.push(`<figure><img src="data:image/jpeg;base64,${data}"><figcaption>${t.toFixed(1)}</figcaption></figure>`);
       }
       const high = Math.ceil(frames.length / across) * Math.round(wide * size.h / size.w);

@@ -13,8 +13,8 @@ const K = (colors: readonly number[], from: Kind["from"], n: number, life: numbe
 const KINDS: Record<Air, Kind> = {
   steam: K([0xf4f7f8, 0xdfe8ea], "mouth", 26, 1, 0.22, 1.1, 1.5, 0.5, 0, 0.5), smoke: K([0x2b2930, 0x45414a], "body", 26, 1.2, 0.5, 1, 0.8, 0.7, 0, 0.5),
   fire: K([0xff7a1e, 0xffc04a, 0xff4a12], "mouth", 34, 0.6, 0.3, 0.7, 1.6, 0.9, 0, 0.9, true), sparks: K([0xffd77a, 0xffa53a], "mouth", 34, 0.6, 0.07, 0, 2.4, 2, 7, 1, true),
-  bolts: K([0xbfe2ff, 0x7fb4ff], "round", 30, 0.28, 0.16, 0.6, 2.4, 2.2, 0, 1, true), spray: K([0xd8eef6, 0xa9cfdf], "body", 40, 0.8, 0.12, 0.25, 3, 1.7, 9, 0.75),
-  tears: K([0xbfe6ff], "mouth", 26, 0.8, 0.08, 0.05, 0.9, 0.7, 6, 0.95), dust: K([0x9c8a70, 0xb7a588], "feet", 28, 0.9, 0.35, 1.2, 0.7, 1.3, 0.4, 0.42),
+  bolts: K([0xbfe2ff, 0x7fb4ff], "round", 30, 0.28, 0.16, 0.6, 2.4, 2.2, 0, 1, true), spray: K([0xa9c9d6, 0x7fa9ba], "body", 40, 0.7, 0.05, 0, 2.6, 1.5, 9, 0.7),
+  tears: K([0x9fcbe6], "mouth", 26, 0.8, 0.05, 0, 0.9, 0.7, 6, 0.95), dust: K([0x9c8a70, 0xb7a588], "feet", 28, 0.9, 0.35, 1.2, 0.7, 1.3, 0.4, 0.42),
   sand: K([0xd9b579, 0xc79c5c], "feet", 36, 0.9, 0.22, 0.7, 2.3, 1.2, 5, 0.6), snow: K([0xffffff, 0xe3eefb], "round", 36, 1.3, 0.13, 0.2, 1.1, 1.2, 1.6, 0.85),
   leaves: K([0x5d7a34, 0x86682c, 0x8f4a22], "feet", 28, 1.1, 0.13, 0, 2.1, 1.6, 3.2, 0.95), splinters: K([0xc9a06a, 0x8c6238], "round", 34, 0.7, 0.1, 0, 2.7, 2.8, 8, 1),
   mist: K([0xc9d2da, 0xaeb9c4], "feet", 18, 1.6, 0.9, 1, 0.2, 0.9, 0, 0.26), stink: K([0x9aa83c, 0x71842e], "body", 24, 1.4, 0.4, 0.9, 0.7, 0.7, 0, 0.42),
@@ -46,7 +46,7 @@ export class EntranceView {
 
   constructor(private readonly scene: THREE.Scene) {
     const map = spot(), flat = <M extends THREE.Material>(m: M, r = 1) => { const o = new THREE.Mesh(new THREE.CircleGeometry(r, 48).rotateX(-Math.PI / 2), m); o.renderOrder = 2; this.root.add(o); return o; };
-    this.pool = flat(new THREE.MeshStandardMaterial({ color: 0x0b1f26, roughness: 0.08, metalness: 0.35, transparent: true, opacity: 0.94, depthWrite: false }));
+    this.pool = flat(new THREE.MeshStandardMaterial({ color: 0x0d2a33, roughness: 0.5, metalness: 0, transparent: true, opacity: 0.94, depthWrite: false }));
     this.shade = flat(new THREE.MeshBasicMaterial({ map, color: 0x000000, transparent: true, depthWrite: false }), 1.3);
     this.rings = [0, 1, 2].map(() => { const o = new THREE.Mesh(new THREE.RingGeometry(0.93, 1, 56).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xbfdfe6, transparent: true, depthWrite: false })); o.renderOrder = 3; this.root.add(o); return o; });
     this.motes = Array.from({ length: MAX }, () => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, depthWrite: false })); this.root.add(s); return s; });
@@ -96,7 +96,8 @@ export class EntranceView {
       // it comes off the body where the body is now: near enough to where it was, and it never trails off on its own after a cut
       s.position.set(e.at.x + Math.cos(e.yaw) * ahead + Math.cos(a) * (ring * b + k.out * size * sec * (0.4 + b)), Math.max(0.05, Math.max(0, e.at.y) + high + (k.up * (0.5 + 0.7 * c) * sec - 0.5 * k.fall * sec * sec) * size), e.at.z + Math.sin(e.yaw) * ahead + Math.sin(a) * (ring * b + k.out * size * sec * (0.4 + b)));
       const z = (k.size * (0.7 + 0.6 * b) + k.grow * sec * 0.6) * size;
-      s.scale.set(z, z * (k.fall && !k.glow && k.grow === 0 ? 0.45 : 1), 1); s.material.rotation = a + sec * 4 * (c - 0.5);
+      const drop = e.row.air === "spray" || e.row.air === "tears"; // water falls in drops, stood on end; a leaf turns over
+      s.scale.set(z, z * (drop ? 2.2 : k.fall && !k.glow && k.grow === 0 ? 0.45 : 1), 1); s.material.rotation = drop ? 0 : a + sec * 4 * (c - 0.5);
       s.material.color.setHex(k.colors[i % k.colors.length]!); s.material.blending = k.glow ? THREE.AdditiveBlending : THREE.NormalBlending; s.material.toneMapped = !k.glow;
       s.material.opacity = k.alpha * Math.min(1, age * 6) * (1 - age) ** 0.7;
     });

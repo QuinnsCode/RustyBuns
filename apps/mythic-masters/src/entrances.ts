@@ -198,11 +198,11 @@ export function staged(id: string, ring: Ring, still = false) {
   const path = (t: number): Vec3 => {
     const k = clamp(t / a, 0, 1), on = clamp((t - a) / b, 0, 1);
     switch (r.way) {
-      case "brush": return t < a ? bend(p(21, 13), p(12, 7.5), p(near + 3, -3), k) : bend(p(near + 3, -3), p(near + 1.4, -2.6), mark, smooth(on * 1.25));
-      case "above": { const fall = clamp((t - a * 0.42) / (a * 0.58), 0, 1), from = p(near + 7, 5, 9 + H); return { ...mix(from, mark, fall), y: (9 + H) * (1 - fall ** 1.7) }; }
+      case "brush": return t < a ? bend(p(16, 9), p(9, 5), p(near + 1.8, -2.4), k) : bend(p(near + 1.8, -2.4), p(near + 1, -2.2), mark, smooth(on * 1.25));
+      case "above": { const fall = clamp((t - a * 0.2) / (a * 0.8), 0, 1), from = p(near + 7, 5, 9 + H); return { ...mix(from, mark, fall), y: (9 + H) * (1 - fall ** 1.7) }; }
       case "water": { const up = t < a ? 0.36 * smooth((k - 0.45) / 0.55) : lerp(0.36, 1, smooth(on * 2.2)); return { ...mark, y: -(1 - up) * H * 1.15 }; }
-      case "still": return t < a ? p(near + 7.5, -3.4 * wide) : mark;
-      case "far": return t < a ? mix(p(27, -5 * wide), p(19, -3 * wide), k) : mix(p(near + 1.6, 0), mark, smooth(on * 1.4));
+      case "still": return t < a ? p(near + 5.5, -2.6 * wide) : mark;
+      case "far": return t < a ? mix(p(19, -4.2 * wide), p(near + 6.5, -1.8 * wide), k) : mix(p(near + 1.6, 0), mark, smooth(on * 1.4));
       case "behind": return t < a ? mix(p(-9.5, -2.6 * wide), p(-3.4 - H * 0.5, -1.5 * wide - H * 0.2), smooth(k)) : bend(p(-2.6, -2.4 - H * 0.4), p(near * 0.5, -2.6 - H * 0.4), mark, smooth(on));
     }
   };
@@ -239,7 +239,7 @@ export function staged(id: string, ring: Ring, still = false) {
     if (strike) q = { x: q.x + fx * strike * 0.55, y: q.y, z: q.z + fz * strike * 0.55 };
     const falls = r!.way === "above" && inA;
     return {
-      id, row: r!, t, seconds, at: q, yaw, pitch, roll, spin, fly: falls && t < a - 0.1, shown: !gone.some(([from, to]) => t >= from && t < to) && !(falls && t < a * 0.3), walks, blow, mark,
+      id, row: r!, t, seconds, at: q, yaw, pitch, roll, spin, fly: falls && t < a - 0.1, shown: !gone.some(([from, to]) => t >= from && t < to) && !(falls && t < a * 0.12), walks, blow, mark,
       pool: r!.way === "water" ? (0.8 + foe.round * 2 + H * 0.3) * smooth(t / 0.9) : 0,
       shadow: r!.way === "above" ? smooth(t / a) * (1 - smooth((t - a) / 0.3)) : 0,
       puffs: [[r!.way === "above" ? a * 0.55 : 0.25, a], [a + 0.15, end - 0.1], [end + 0.35, end + 1.1]],
@@ -251,19 +251,20 @@ export function staged(id: string, ring: Ring, still = false) {
   const back = 1.5 + Y * 1.15;
   const wayIn: Record<Way, Shot> = {
     brush: (u) => ({ from: p(-back - 0.4, 1.15 * wide, 0.42 + Y * 0.12), at: mix(p(near + 6, 2), head(u * a), 0.72), fov: lens(36) }),
-    above: (u) => ({ from: p(-back - 1.2, 1.3 * wide, 0.5), at: mix(p(near + 1, 0, 2.6), head(u * a, 0.5), 0.62), fov: lens(lerp(50, 44, u)), roll: 0.05 * side }),
-    water: (u) => ({ from: p(-back + 0.5 * u, 1.05 * wide, 0.45 + Y * 0.55), at: p(near, 0, 0.12 + H * 0.2 * u), fov: lens(lerp(40, 33, u)) }),
-    still: (u) => ({ from: p(-back - 0.6, lerp(1.9, 0.7, u) * wide, 0.5 + Y * 0.6), at: p(near + 5, lerp(0.6, -1.5, u) * wide, 0.5 + H * 0.4), fov: lens(lerp(38, 31, u)) }),
-    far: (u) => ({ from: p(-back - 1.8, 1.15 * wide, 0.5 + Y * 0.55), at: p(19, lerp(-3, -1.6, u) * wide, 0.6 + H * 0.45), fov: lens(lerp(27, 23, u)) }),
+    above: (u) => ({ from: p(-back - 1.2, 1.3 * wide, 0.5), at: mix(p(near + 1, 0, 1.4), head(u * a, 0.5), 0.8), fov: lens(lerp(40, 44, u)), roll: 0.05 * side }),
+    water: (u) => ({ from: p(-back * 0.8 + 0.5 * u, 2 * wide, 0.45 + Y * 0.6), at: p(near, 0.2 * wide, 0.12 + H * 0.2 * u), fov: lens(lerp(40, 33, u)) }),
+    still: (u) => ({ from: p(-back - 0.6, lerp(2.5, 1.7, u) * wide, 0.5 + Y * 0.6), at: p(near + 5, lerp(0.6, -1.5, u) * wide, 0.5 + H * 0.4), fov: lens(lerp(38, 31, u)) }),
+    far: (u) => ({ from: p(-back - 1.2, 2.1 * wide, 0.4 + Y * 0.5), at: mix(p(near + 6, -1.2 * wide, 0.6 + H * 0.45), head(u * a, 0.5), 0.7), fov: lens(clamp(17 + H * 5, 20, 30)) }),
     behind: (u) => ({ from: p(1.9 + Y * 1.1, 0.75 * wide, 0.35 + Y * 0.62), at: p(-1.5, -0.55 * wide, 0.2 + Math.max(Y * 0.62, H * 0.42)), fov: lens(lerp(44, 38, u)) }),
   };
   const face: Shot = (u) => {
-    const t = a + u * b, to = head(t, 0.72), e = pose(t), q = r.way === "behind" || r.way === "brush" ? turn(e.yaw, facing, 0.5) : facing, off = (0.62 - 0.22 * u) * side * (tallScreen ? 0.6 : 1), far = (0.9 + S * 1.55) * (1.12 - 0.14 * u) + foe.round * 0.6;
+    const t = a + u * b, to = head(t, 0.72), e = pose(t), q = r.way === "behind" || r.way === "brush" ? turn(e.yaw, facing, 0.5) : facing, off = (0.62 - 0.22 * u) * side * (tallScreen ? 0.6 : 1), far = (0.7 + S * 1.05) * (1.12 - 0.14 * u) + foe.round * 0.6;
     return { from: { x: to.x + Math.cos(q + off) * far, y: Math.max(0.22, H * (r.way === "far" ? lerp(0.16, 0.5, smooth(u * 1.6)) : 0.55)), z: to.z + Math.sin(q + off) * far }, at: to, fov: lens(38) };
   };
   const blow: Shot = (u) => {
     const kick = Math.sin(Math.PI * clamp((u - 0.28) / 0.25, 0, 1)) * 0.12;
-    return { from: p(-back * lerp(1.05, 0.92, smooth(u)) - H * 0.35, (0.85 + H * 0.12) * wide, 0.4 + Y * 0.82 + kick), at: p(near * 0.8, -0.15 * wide, 0.15 + H * 0.52), fov: lens(clamp(20 + H * 11, 26, 48)), roll: kick * 0.25 * side };
+    // off your shoulder far enough that you never stand in front of it: you low on one side, all of it on the other
+    return { from: p(-back * lerp(0.8, 0.66, smooth(u)) - H * 0.25, (1.9 + Y * 0.35 + H * 0.2) * (tallScreen ? 0.8 : 1), 0.35 + Y * 0.75 + kick), at: p(near * 0.86, (tallScreen ? 0.05 : 0.3) + H * 0.05, 0.1 + H * 0.5), fov: lens(clamp(20 + H * 9, 26, 46)), roll: kick * 0.25 * side };
   };
   const held: Shot = () => ({ from: p(-back - 1.6, 1.7 * wide, 0.8 + Y), at: p(near + 1, 0, 0.3 + H * 0.45), fov: lens(46) });
   const film = still ? reel([{ seconds, shot: held }], { handBack: 0 }) : reel([{ seconds: a, shot: wayIn[r.way] }, { seconds: b, shot: face }, { seconds: c, shot: blow }], { handBack: 0 });
