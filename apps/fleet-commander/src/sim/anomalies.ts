@@ -14,7 +14,7 @@ import { nextRandom } from "@rustybuns/util";
 import type { Side } from "../names.ts";
 import type { Ground } from "./ground.ts";
 import { CRAFT_SENSOR, POINT_BLANK, SENSOR, veilDepth } from "./sensors.ts";
-import { DT, HULL, ON_DECK, addShip, addSupply, addWing, alive, hitCraft, hullSpeed, nextCall, say, sink, type Ship, type Veil, type Well, type World } from "./world.ts";
+import { DT, ON_DECK, addShip, addSupply, addWing, alive, hitCraft, hullSpeed, nextCall, say, sink, type Ship, type Veil, type Well, type World } from "./world.ts";
 
 interface Point { x: number; z: number }
 export const ANOMALIES = ["nebula", "storm", "wreck", "thermal", "hole", "flare"] as const;

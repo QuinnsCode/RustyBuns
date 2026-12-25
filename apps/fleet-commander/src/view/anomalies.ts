@@ -67,11 +67,11 @@ void main(){ float r = length(vP); if (r > 1.) discard;
   float n = fbm(vec3(vP * 3.2, uT * .05)), wave = .5 + .5 * sin((r + (n - .5) * .16) * 58. - uT * .5);
   float edge = smoothstep(.82, .985, r) * smoothstep(1., .99, r), a = .05 + .1 * wave * n + edge * .5;
   gl_FragColor = vec4(uTint * (.7 + n * .6 + edge * .5), a); }`;
-/** Every sensor blind: warm static over the whole table. */
+/** Every sensor blind: warm static over the whole table, faint and slow, so it never strobes. */
 const BLIND_FRAG = /* glsl */ `varying vec2 vP; uniform float uT, uK;
 ${NOISE}
-void main(){ float s = h13(vec3(floor(gl_FragCoord.xy / 3.), floor(uT * 9.))), bar = .5 + .5 * sin(vP.y * 7. + uT * .6);
-  gl_FragColor = vec4(vec3(1., .82, .52) * (.55 + s * .5), uK * (.26 + s * .2 + bar * .06)); }`;
+void main(){ float s = h13(vec3(floor(gl_FragCoord.xy / 3.), floor(uT * 3.))), bar = .5 + .5 * sin(vP.y * 7. + uT * .6);
+  gl_FragColor = vec4(vec3(1., .82, .52) * (.6 + s * .22), uK * (.2 + s * .07 + bar * .08)); }`;
 /** The sun: boiling grains, darker at the limb, whiter as it is about to go. */
 const SUN_FRAG = /* glsl */ `varying vec3 vN, vAt; uniform float uT, uSwell, uDim; uniform vec3 uTint;
 ${NOISE}
@@ -156,7 +156,7 @@ export class AnomalyView {
       const m = d.hole = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({ defines: { TABLE: 1 }, transparent: true, depthTest: false, depthWrite: false, uniforms: { uEye: { value: new THREE.Vector3() }, uMid: { value: new THREE.Vector3() }, uNorm: { value: new THREE.Vector3(0.22, 0.95, 0.2).normalize() }, uR: { value: HOLE.core }, uT: this.uT, uSky: { value: this.sky } }, vertexShader: HOLE_VERT, fragmentShader: HOLE_FRAG }));
       m.scale.setScalar(HOLE.core * 12); m.frustumCulled = false; m.renderOrder = 1; body.add(m);
       // Where nothing gets out, and the two rings a slingshot rides between.
-      body.add(band(HOLE.lip - 22, HOLE.lip + 38, 0x120404, 0.85), band(HOLE.lip, HOLE.lip + 16, DANGER, 1), new THREE.LineLoop(circle(HOLE.berth), line(l.color, 0.4)), new THREE.LineLoop(circle(a.r * 0.66), line(l.color, 0.18)));
+      body.add(band(HOLE.lip - 24, HOLE.lip + 58, 0x120404, 0.8), band(HOLE.lip, HOLE.lip + 34, DANGER, 1), new THREE.LineLoop(circle(HOLE.berth), line(l.color, 0.4)), new THREE.LineLoop(circle(a.r * 0.66), line(l.color, 0.18)));
     }
     if (a.kind === "flare") {
       const ball = new THREE.Mesh(new THREE.SphereGeometry(a.r * 0.5, 40, 24), new THREE.ShaderMaterial({ uniforms: { uT: this.uT, uSwell: { value: 0 }, uDim: { value: 1 }, uTint: { value: new THREE.Color(0xffc070) } }, vertexShader: "varying vec3 vN, vAt; void main(){ vN = normalize(mat3(modelMatrix) * normal); vec4 w = modelMatrix * vec4(position, 1.); vAt = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }", fragmentShader: SUN_FRAG }));
