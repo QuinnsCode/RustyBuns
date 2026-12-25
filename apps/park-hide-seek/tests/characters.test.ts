@@ -2,7 +2,7 @@
 // walk plants its feet; a crouch brings the head down; a ranger carries the light on their head.
 import { expect, test } from "bun:test";
 import * as THREE from "three";
-import { makeBigfoot, makeCharacter, pose, type Character } from "../src/ui/characters.ts";
+import { START_SECS, makeBigfoot, makeCharacter, pose, type Character } from "../src/ui/characters.ts";
 import { BODIES, HATS, parseLook, type Look } from "../src/hunt/game.ts";
 
 const look = (over: Partial<Look> = {}): Look => ({ shirt: 2, pants: 1, skin: 3, hat: "cap", pack: true, body: 0, ...over });
@@ -67,6 +67,28 @@ test("skin is painted with tone: a camper's skin is many shades, their jacket is
   };
   expect(shades(1)).toBeGreaterThan(40);       // skin: flushed cheeks, shaded sockets
   expect(shades(0)).toBeLessThan(15);          // cloth: one colour a slot
+});
+
+test("a found camper starts, mouth open and hands up, then sits down; one already caught is just sat", () => {
+  const ch = makeCharacter("camper", look(), "found"), hands = () => { ch.root.updateMatrixWorld(true); return ch.body.bones.handR.getWorldPosition(new THREE.Vector3()).y; };
+  const caught = (secs: number) => { for (let t = 0; t < secs; t += 1 / 60) pose(ch, 0, false, 0, 1 / 60, true); };
+  walk(ch, 0.5, 0);
+  const standing = at(ch, "head").y, low = hands(), jaw = ch.body.mesh.geometry.morphAttributes.position![0]!;
+  let drop = 0;
+  for (let i = 0; i < jaw.count; i++) drop = Math.min(drop, jaw.getY(i));
+  expect(drop).toBeLessThan(-0.015);                             // the chin goes down with the start
+  caught(START_SECS * 0.6);
+  expect(ch.body.mesh.morphTargetInfluences![0]).toBeGreaterThan(0.9);
+  expect(at(ch, "head").y).toBeGreaterThan(standing - 0.1);      // still up
+  expect(hands()).toBeGreaterThan(low + 0.4);
+  caught(2.5);
+  expect(at(ch, "head").y).toBeLessThan(standing - 0.6);
+  expect(ch.body.mesh.morphTargetInfluences![0]).toBeLessThan(0.05);
+
+  const late = makeCharacter("camper", look(), "late");
+  late.caughtFor = START_SECS;
+  pose(late, 0, false, 0, 1 / 60, true);
+  expect(late.mood.k).toBe(0);
 });
 
 test("a look saved before bodies had a pick still loads, with a body of its own", () => {

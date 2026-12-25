@@ -22,8 +22,8 @@ export interface Character {
   /** Which way it last travelled, from the way it faces (radians), and where it stood last frame. */
   heading: number;
   last: THREE.Vector3 | null;
-  /** What they are showing: how much of it (0 to 1) and for how long. */
-  mood: { is: Mood; k: number; t: number };
+  /** What they are showing: how much of it (0 to 1) and for how long; when happy, half of people wave one arm and half cheer with both. */
+  mood: { is: Mood; k: number; t: number; both: boolean };
   /** Seconds since they were caught: a start first, then they sit. Null while they are free. */
   caughtFor: number | null;
 }
@@ -91,7 +91,7 @@ export function makeCharacter(role: Role, look: Look, name: string): Character {
 
   const tag = nameTag(name, ranger ? "#e8c547" : "#ffffff");
   body.root.add(tag);
-  const ch: Character = { root: body.root, head, body, light, beam, tag, role, heading: 0, last: null, mood: { is: "startled", k: 0, t: 0 }, caughtFor: null };
+  const ch: Character = { root: body.root, head, body, light, beam, tag, role, heading: 0, last: null, mood: { is: "startled", k: 0, t: 0, both: seedOf(name) % 2 === 0 }, caughtFor: null };
   giveFace(body);
   pose(ch, 0, false, 0, 0);
   return ch;
@@ -128,7 +128,7 @@ export function pose(ch: Character, speed: number, crouch: boolean, pitch: numbe
   m.t += dt; m.k += ((show ? 1 : 0) - m.k) * (1 - Math.exp(-dt * (show ? 16 : 6)));
   if (m.k < 0.002) m.k = 0;
   ch.body.pose({ speed, heading: ch.heading, crouch, pitch, aim: ch.role === "ranger", down: caught && !start }, dt);
-  emote(ch.body, m.is, m.k, m.t);
+  emote(ch.body, m.is, m.k, m.t, m.both);
   ch.tag.position.y = ch.body.headAt.y + 0.42;
 }
 
@@ -138,7 +138,7 @@ export function makeBigfoot(): Character {
   const tag = nameTag("Bigfoot", "#ffb27a");
   tag.visible = false;
   body.root.add(tag);
-  const ch: Character = { root: body.root, head: body.bones.head, body, light: null, beam: null, tag, role: "camper", heading: 0, last: null, mood: { is: "startled", k: 0, t: 0 }, caughtFor: null };
+  const ch: Character = { root: body.root, head: body.bones.head, body, light: null, beam: null, tag, role: "camper", heading: 0, last: null, mood: { is: "startled", k: 0, t: 0, both: true }, caughtFor: null };
   pose(ch, 0, true, 0, 0);
   return ch;
 }

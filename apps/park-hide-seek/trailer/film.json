@@ -15,7 +15,7 @@
     "foundCam": "found.cam", "foundCam2": "found.cam2", "foundLook": "found.look",
     "bigfootCam": "bigfoot.cam", "bigfootCam2": "bigfoot.cam2", "bigfootLook": "bigfoot.look",
     "friendsCam": "friends.cam", "friendsCam2": "friends.cam2", "friendsLook": "friends.look",
-    "titleCam": "title.cam", "titleLook": "title.look"
+    "titleCam": "title.cam", "titleCam2": "title.cam2", "titleLook": "title.look"
   },
   "takes": [
     { "note": "hold", "shot": "dolly", "from": "holdCam", "to": "holdCam2", "look": "holdLook", "lens": 40, "seconds": 3 },
@@ -31,7 +31,7 @@
     { "note": "found", "shot": "dolly", "from": "foundCam", "to": "foundCam2", "look": "foundLook", "lens": [44, 34], "seconds": 3.5 },
     { "note": "bigfoot", "shot": "dolly", "from": "bigfootCam", "to": "bigfootCam2", "look": "bigfootLook", "lookTo": { "on": "bigfootLook", "offset": [0, 0.6, 0] }, "lens": 44, "seconds": 2.5 },
     { "note": "friends", "shot": "dolly", "from": "friendsCam", "to": "friendsCam2", "look": "friendsLook", "lens": 42, "seconds": 4 },
-    { "note": "title", "shot": "dolly", "from": "titleCam", "to": { "on": "titleCam", "offset": [12, 5, 10] }, "look": "titleLook", "lens": 50, "seconds": 5 }
+    { "note": "title", "shot": "dolly", "from": "titleCam", "to": "titleCam2", "look": "titleLook", "lens": 50, "seconds": 5 }
   ],
   "events": [
     { "at": 0, "look": "dip", "seconds": 0.3 },

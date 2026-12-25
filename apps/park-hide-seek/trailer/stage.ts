@@ -51,6 +51,11 @@ export const SETS: Record<string, Set> = {
     Moss: { look: MOSS, path: [[0, 0, 0]], eyes: [[0, 0, -9]], crouch: [-9, 99] },
     Ranger: { look: RANGER, role: "ranger", light: true, path: [[-1, 0.4, -12], [3, 0, -6]], eyes: [[0, -5, 0], [1.6, -3, 0], [2.2, 0, 0]], pitch: -0.08 },
   } },
+  // The other side of the same moment: the bush, from behind it, as the torch comes round.
+  bushEyes: { zone: "yosemite-falls", tod: "night", at: [82.7, -68.1], yaw: 3.53, you: "Moss", tags: true, marks: { cam: [1, 1.9, -13], cam2: [0.4, 1.7, -7], left: [-5, 0.6, 0] }, players: {
+    Moss: { look: MOSS, path: [[0, 1.7, 0.6]], eyes: [[0, 0.6, -9]], crouch: [-9, 99], pitch: 0.02 },
+    Ranger: { look: RANGER, role: "ranger", light: true, path: [[-1, 5, -9], [3, 0.6, -4]], eyes: [[-1, -4, -8], [1, -3, -2], [2.4, 0, 0]], pitch: -0.06 },
+  } },
   valley: { zone: "yosemite-falls", tod: "day", at: [52, -64], yaw: 0, wind: 0.4, marks: { cam: [0, 14, 0], look: [-82, -8, 124] }, players: {} },
   geyser: { zone: "old-faithful", tod: "day", at: [-8.7, -37], yaw: 0, wind: 0.3, geyser: 1.5, marks: { cam: [18.7, 1.6, 7], cam2: [15.5, 1.5, 8], look: [0, 9, 0] }, players: {
     Wren: { look: WREN, path: [[-1, 5, 13], [3, 8, -5]] }, Sage: { look: SAGE, path: [[-1, 6.5, 16.5], [3, 9.5, -1.5]] },
@@ -73,19 +78,23 @@ export const SETS: Record<string, Set> = {
   run: { zone: "yosemite-falls", tod: "dusk", at: [21.4, -72.6], yaw: 3.93, wind: 0.4, marks: {}, players: {
     Moss: { look: MOSS, path: [[-1, 0, -7], [3, 0.6, 13]] }, Ranger: { look: RANGER, role: "ranger", light: true, path: [[-1, 1.6, -11], [3, 1.3, 9.6]] },
   } },
-  found: { zone: "yosemite-falls", tod: "night", at: [53.3, -133.5], yaw: 5.11, marks: { cam: [-1.1, 1.75, -9.5], cam2: [-0.9, 1.75, -4.2], look: [0, 1.2, 0] }, players: {
-    Moss: { look: MOSS, path: [[0, 0, 0]], eyes: [[0, 5, -1], [1.7, 4, -1], [1.95, -0.7, -4]], crouch: [-9, 2.05], mood: ["startled", 1.9, 9] },
-    Ranger: { look: RANGER, role: "ranger", light: true, path: [[-1, 0.9, -10], [2, 0.7, -2.2], [4, 0.7, -2.2]], eyes: [[-1, -4, 1], [1, -3, 0], [1.7, 0, 0]], pitch: -0.05 },
+  found: { zone: "yosemite-falls", tod: "night", at: [53.3, -133.5], yaw: 5.11, marks: { cam: [-1.1, 1.75, -9.5], cam2: [-0.8, 1.7, -2.9], look: [0.05, 1.3, 0] }, players: {
+    Moss: { look: MOSS, path: [[0, 0, 0]], eyes: [[0, 5, -1], [1.7, 4, -1], [1.95, -0.7, -4]], crouch: [-9, 1.95], mood: ["startled", 1.9, 9] },
+    Ranger: { look: RANGER, role: "ranger", light: true, path: [[-1, 0.9, -10], [2, 1.15, -4], [4, 1.15, -4]], eyes: [[-1, -4, 1], [1, -3, 0], [1.7, 0, 0]], pitch: -0.12 },
   } },
   bigfoot: { zone: "mariposa-grove", tod: "dusk", at: [52.6, 60.7], yaw: 4.32, marks: { cam: [1.8, 1.4, -7], cam2: [2.1, 1.2, -5], look: [1.6, 1.6, 0] }, players: {
     Ranger: { look: RANGER, role: "ranger", light: true, path: [[0, -3.4, -8]], eyes: [[0, -3, 0], [0.6, 2, 0]], pitch: 0.06 },
   }, bigfoot: { at: [2.3, 0.2], stands: 0.8, eyes: [0.8, -5] } },
-  friends: { zone: "yosemite-falls", tod: "day", at: [56.5, -39], yaw: 0.6, wind: 0.3, tags: true, marks: { cam: [-1.4, 1.3, -5.6], cam2: [0.3, 1.35, -5.2], look: [0, 1.15, 0] }, players: {
-    Moss: { look: MOSS, path: [[0, -0.9, -0.2], [1.3, -0.9, -0.2], [4, -5, -8]] }, Juniper: { look: JUNIPER, path: [[-1, -7, 3], [1, -1.75, 0.5], [1.4, -1.75, 0.5], [4, -11, 1]] },
-    Wren: { look: WREN, path: [[0, 0.2, -0.4], [1.2, 0.2, -0.4], [4, 2.8, -9]] }, Finch: { look: FINCH, path: [[0, 1.1, 0.1], [1.35, 1.1, 0.1], [4, 9, -5]] },
-    Sage: { look: SAGE, path: [[-1, 8, 3], [1.1, 1.9, 0.5], [1.3, 1.9, 0.5], [4, 8, 7]] }, Dale: { look: RANGER, role: "ranger", path: [[-1, 0, 8], [1.6, -0.1, 3.4], [4, -0.8, -2.5]] },
+  friends: { zone: "yosemite-falls", tod: "day", at: [56.5, -39], yaw: 0.6, wind: 0.3, tags: true, marks: { cam: [-0.9, 1.45, -4.2], cam2: [0.2, 1.5, -3.7], look: [0, 1.5, 0] }, players: {
+    Moss: { look: MOSS, path: [[0, -0.9, -0.2], [2.6, -0.9, -0.2], [5, -5, -8]], mood: ["happy", 0.1, 2.5] }, Juniper: { look: JUNIPER, path: [[-1, -7, 3], [0.8, -2.1, 0.3], [2.7, -2.1, 0.3], [5, -11, 1]], eyes: [[-1, 0, 0], [0.6, 0, 0], [0.9, -0.6, -5], [2.6, -1, -5], [2.8, -11, 1]], mood: ["happy", 0.8, 2.6] },
+    Wren: { look: WREN, path: [[0, 0.1, -0.5], [2.4, 0.1, -0.5], [5, 2.8, -9]], mood: ["happy", 0.4, 2.3] }, Finch: { look: FINCH, path: [[0, 1.05, 0], [2.65, 1.05, 0], [5, 9, -5]], mood: ["happy", 0.25, 2.55] },
+    Sage: { look: SAGE, path: [[-1, 8, 3], [0.9, 2.35, 0.3], [2.5, 2.35, 0.3], [5, 8, 7]], eyes: [[-1, 0, 0], [0.7, 0, 0], [1, 0.8, -5], [2.4, 1, -5], [2.6, 8, 7]], mood: ["happy", 0.9, 2.4] }, Dale: { look: RANGER, role: "ranger", path: [[-1, 0.5, 9], [2.6, 0.5, 3.4], [4, -0.4, 0]] },
   } },
-  title: { zone: "el-capitan", tod: "dusk", at: [60, -60], yaw: 0, wind: 0.4, marks: { cam: [0, 16, 0], look: [-80, 30, 120] }, players: {} },
+  title: { zone: "el-capitan", tod: "dusk", at: [106, -98], yaw: -0.67, wind: 0.4, marks: { cam: [0, 1.5, 0], cam2: [0.5, 1.6, -0.7], look: [0, 2.9, 12] }, players: {
+    Moss: { look: MOSS, path: [[0, -1.5, 4]], eyes: [[0, -0.6, 0]], mood: ["happy", 0.6, 99] }, Wren: { look: WREN, path: [[0, 1.3, 4.1]], eyes: [[0, 0.6, 0]], mood: ["happy", 0.9, 99] },
+    Ranger: { look: RANGER, role: "ranger", path: [[-1, 9, 9], [2.6, 2.7, 4.9]], eyes: [[0, 2, 5], [2.4, 2, 4], [2.9, 0.6, 0]], mood: ["happy", 3, 99] },
+    Torch: { look: RANGER, role: "ranger", light: true, path: [[0, 7, -3]], eyes: [[0, 0, 4.4]], pitch: 0.02 },
+  } },
 };
 
 // --- the page's clock --------------------------------------------------------------------------------------------

@@ -34,7 +34,7 @@ function morphs(geo: THREE.BufferGeometry): THREE.BufferAttribute[] {
     p.fromBufferAttribute(pos, i);
     const kind = surface.getX(i), ax = Math.abs(p.x), side = Math.sign(p.x);
     if (p.y < my - 0.09 || p.z < front - 0.09) continue;
-    if (kind === WET) { if (p.y < top - 0.045) for (const m of out) m.setZ(i, 0.0075); continue; } // the dark of the mouth comes up to the lips
+    if (kind === WET) { if (p.y < top - 0.045) for (const m of out) m.setZ(i, 0.011); continue; } // the dark of the mouth comes up to the lips
     if (kind !== SKIN && kind !== HAIR) continue;
     const u = ax / half, v = (p.y - my) / half, low = p.y < my;
     // How far a point goes with the jaw: all of it at the chin, none at the corners, and the neck stays.
@@ -43,8 +43,8 @@ function morphs(geo: THREE.BufferGeometry): THREE.BufferAttribute[] {
     const corner = bell(u - 1, 0.55) * bell(v, 0.7), cheek = bell(u - 1.35, 0.6) * bell(v - 1, 0.7);
     // Round the eye, in balls: the lids open or squeeze; over it the brow rides up, skin and hair together.
     const ex = (ax - e.x) / r, ey = (p.y - e.y) / r, lid = bell(ex, 1.1) * bell(Math.abs(ey) - 0.45, 0.6), brow = bell(ex, 2.2) * bell(ey - 1.9, 1.1);
-    out[0]!.setXYZ(i, -0.28 * p.x * near, -0.024 * jaw + 0.004 * lip + (ey > 0 ? 0.42 : -0.2) * r * lid + 0.009 * brow, 0.003 * near);
-    out[1]!.setXYZ(i, side * 0.006 * corner, -0.011 * jaw + 0.001 * lip + 0.0085 * corner + 0.004 * cheek + (ey > 0 ? -0.12 : 0.3) * r * lid + 0.003 * brow, 0.004 * cheek - 0.002 * corner);
+    out[0]!.setXYZ(i, -0.5 * p.x * near, -0.026 * jaw + 0.004 * lip + (ey > 0 ? 0.6 : -0.3) * r * lid + 0.012 * brow, 0.003 * near);
+    out[1]!.setXYZ(i, side * 0.009 * corner, -0.026 * jaw + 0.004 * lip + 0.012 * corner + 0.004 * cheek + (ey > 0 ? -0.12 : 0.3) * r * lid + 0.003 * brow, 0.004 * cheek - 0.002 * corner);
   }
   return out;
 }
@@ -60,8 +60,8 @@ export function giveFace(body: Human) {
 const e1 = new THREE.Euler(), q1 = new THREE.Quaternion();
 const toward = (bone: THREE.Bone, x: number, y: number, z: number, order: THREE.EulerOrder, k: number) => bone.quaternion.slerp(q1.setFromEuler(e1.set(x, y, z, order)), k);
 
-/** Lays a mood over the pose the body is in: `k` 0 (nothing) to 1, `t` the seconds it has gone on. */
-export function emote(body: Human, mood: Mood, k: number, t: number) {
+/** Lays a mood over the pose the body is in: `k` 0 (nothing) to 1, `t` the seconds it has gone on; `both`, a happy one waves both arms. */
+export function emote(body: Human, mood: Mood, k: number, t: number, both = false) {
   const face = body.mesh.morphTargetInfluences, b = body.bones;
   if (face) for (const [i, m] of MOODS.entries()) face[i] = m === mood ? k : 0;
   if (k <= 0) return;
@@ -69,12 +69,13 @@ export function emote(body: Human, mood: Mood, k: number, t: number) {
     if (mood === "startled") {
       // Both hands fly up, open, either side of the face, and tremble.
       const shake = 0.03 * Math.sin(t * 38 + s);
-      toward(b[`arm${n}`], -0.55 + shake, 0, s * 0.75, "ZXY", k); toward(b[`fore${n}`], -2.05 + shake, s * 0.1, 0, "YXZ", k); toward(b[`hand${n}`], -0.5, 0, s * 0.15, "XYZ", k);
-    } else if (n === "R") {
-      // The right arm goes up and waves from the elbow; the left is a fist pumped at the chest.
-      toward(b.armR, -2.55, 0, -0.5, "ZXY", k); toward(b.foreR, -0.45, 0, 0.45 * Math.sin(t * 9), "YXZ", k); toward(b.handR, 0, 0, 0.25 * Math.sin(t * 9 - 0.6), "XYZ", k);
+      toward(b[`arm${n}`], -0.55 + shake, 0, s * 0.75, "ZXY", k); toward(b[`fore${n}`], -2.05 + shake, 0, 0, "YXZ", k); b[`fore${n}`].quaternion.multiply(q1.setFromEuler(e1.set(0, s * 1.3 * k, 0))); toward(b[`hand${n}`], -0.5, 0, s * 0.15, "XYZ", k);
+    } else if (n === "R" || both) {
+      // Out from the shoulder and up from the elbow, palm to you, the forearm rocking: a wave, or with both arms a cheer.
+      const rock = 0.32 * Math.sin(t * 9 + (both ? s : 0));
+      toward(b[`arm${n}`], -0.35, 0, s * 1.25, "ZXY", k); toward(b[`fore${n}`], 0, s * 1.4, s * (1.65 + rock), "ZYX", k); toward(b[`hand${n}`], 0, 0, 0, "XYZ", k);
     } else {
-      toward(b.armL, -0.35 - 0.15 * Math.sin(t * 9), 0, 0.3, "ZXY", k); toward(b.foreL, -1.9, 0.2, 0, "YXZ", k);
+      toward(b.armL, 0.25, 0, 0.5, "ZXY", k); toward(b.foreL, -1.5, -0.9, 0, "YXZ", k);   // the other hand on the hip
     }
   }
   // Startled leans away from it; happy sways with the wave.
