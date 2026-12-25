@@ -491,6 +491,7 @@ Object.assign(window, { skateTechPark: {
   /** Hand the ride to a film (trailer/stage.ts): the page stops drawing for good, and the film draws each frame at its own second. */
   film: () => {
     filming = true;
+    if (barrier) barrier.group.visible = false; // the park's edge is for the rider, not the picture
     return {
       level, driver, state: () => sim, swap,
       /** Put the board down at a speed, for the start of a shot. */
