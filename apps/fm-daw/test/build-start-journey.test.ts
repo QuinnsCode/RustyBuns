@@ -1,14 +1,18 @@
 // Build's quick start (#8183) through the running app, in headless Chrome at phone and laptop size: from the front door,
 // three presses stand you in the room you picked; then the same room with its bass out and decks in, saved, found again
-// after a reload among Yours, and walked into with exactly that gear.
+// after a reload among Yours, and walked into with exactly that gear. Last, on the real worker and room (in-process, as in
+// event-world.test.ts), a friend with nothing but the link stands in the same changed room.
 import { expect, setDefaultTimeout, test } from "bun:test";
+import { durableObject, serve } from "@rustybuns/shell-bun";
 import { load, until as pageUntil } from "../../../scripts/chrome.ts";
 import { chrome, hasChrome, noDraws, openTab, useBrowser, vite } from "./browser-kit.ts";
+import World from "../packages/desktop/world.ts";
 import { DOOR } from "../src/paths.ts";
 import { decodeOp } from "../src/project.ts";
 import { problems } from "../src/studio/builder.ts";
 import { ROOM_LIST } from "../src/studio/rooms/index.ts";
 import { GEAR, gearIn, outfit } from "../src/studio/setup.ts";
+import worker from "../src/worker.ts";
 
 setDefaultTimeout(120_000); // slow: two walks into the jam room (three.js, in software GL on CI's runners)
 useBrowser();
@@ -87,3 +91,35 @@ for (const size of [{ name: "phone", w: 390, h: 844, mobile: true }, { name: "la
     }
   });
 }
+
+test.skipIf(!hasChrome)("a friend who opens the link stands in the room as you set it, and so do you after a reload", async () => {
+  const nothing = { idFromName: (n: string) => n, get: () => ({ fetch: async () => new Response("", { status: 404 }) }) };
+  const shell = serve<Parameters<typeof worker.fetch>[1]>({ headers: {} });
+  const ASSETS = { fetch: (r: Request) => { const u = new URL(r.url); return fetch(`${vite.url.replace(/\/$/, "")}${u.pathname}${u.search}`, { headers: { accept: r.headers.get("accept") ?? "*/*" } }); } };
+  shell.mount(worker, { ASSETS, WORLD: durableObject(World, { ROOM_SEATS: "16" }), LOBBY: nothing, PROFILE: nothing, LISTEN: nothing });
+  const you = await openTab(chrome.cdp, { w: 1280, h: 720 }, false, true), friend = await openTab(chrome.cdp, { w: 1280, h: 720 }, false, true);
+  const spots = (tab: typeof you) => tab.eval<string[]>("qjam.state().spots.map((s) => s.id).sort()");
+  try {
+    for (const tab of [you, friend]) await noDraws(tab);
+    await load(chrome.cdp, you, `${shell.url}${DOOR}?map=1`, 0);
+    await you.eval(`localStorage.setItem("qollab-studio:quality", "low"); 1`);
+    await pageUntil(you, "!!window.qdoor", "the front door", 60_000);
+    await you.eval(`(document.querySelector('.lane a[data-rooms]').click(), 1)`);
+    await pageUntil(you, "!!window.qbuild", "the picker", 60_000);
+    await you.eval(`(() => { for (const s of ['.room[data-key="barn"]', '[data-gear="bass"]', '[data-gear="guitar"]', '.go']) document.querySelector(".qbuild " + s).click(); return 1; })()`);
+    await pageUntil(you, `window.qjam?.state().net === "online" && qjam.state().studio.sesh === "yours"`, "the sesh has your room", 90_000);
+    const want = ["desk", "drums", "guitar", "keys", "vocal"];
+    expect(await spots(you)).toEqual(want);
+    const link = await you.eval<string>("location.href");
+    expect(link).not.toContain("in=1");
+    await load(chrome.cdp, friend, link, 0);
+    await pageUntil(friend, `window.qjam?.state().net === "online" && qjam.state().spots.some((s) => s.id === "guitar")`, "the friend in the same room", 90_000);
+    expect(await spots(friend)).toEqual(want);
+    await load(chrome.cdp, you, link, 0);
+    await pageUntil(you, `window.qjam?.state().net === "online"`, "you, back in the room", 90_000);
+    expect(await spots(you)).toEqual(want);
+  } finally {
+    for (const tab of [you, friend]) { if (tab.noise.length) console.log(`noise:\n  ${tab.noise.slice(0, 10).join("\n  ")}`); await tab.close(); }
+    await shell.stop();
+  }
+});
