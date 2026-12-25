@@ -116,3 +116,27 @@ test("GitHub not answering skips the open-PR check and still stamps; a 404 from 
     expect(readFileSync(stamp, "utf8")).toBe(`${git("rev-parse", "HEAD")} 0 \n`);
   } finally { rmSync(dir, { recursive: true, force: true }); rmSync(bin, { recursive: true, force: true }); }
 });
+
+// #8451: four PRs in one night went red on CI's flakes check alone. The snippet carries a `zz` so this file passes the lint itself.
+test("a plain sleep the branch adds to a test fails preflight and is named; one with its reason passes", () => {
+  const dir = mkdtempSync(join(tmpdir(), "preflight-flaky-")), bin = mkdtempSync(join(tmpdir(), "gh-stub-"));
+  try {
+    const git = (...a: string[]) => Bun.spawnSync(["git", "-c", "user.name=t", "-c", "user.email=t@t", ...a], { cwd: dir });
+    writeFileSync(join(bin, "gh"), "#!/bin/sh\necho '[]'\n", { mode: 0o755 });
+    const preflight = (line: string) => {
+      writeFileSync(join(dir, "a.test.ts"), `old();\n${line.replace("zz", "")}\n`);
+      git("add", "-A"); git("commit", "-qm", "a test");
+      const r = Bun.spawnSync(["bun", join(import.meta.dir, "preflight.ts"), "--base", "main"], { cwd: dir, env: { ...process.env, PATH: `${bin}:${process.env.PATH}` } });
+      return { code: r.exitCode, out: r.stdout.toString() };
+    };
+    git("init", "-q", "-b", "main");
+    writeFileSync(join(dir, "a.test.ts"), "old();\n"); git("add", "-A"); git("commit", "-qm", "base");
+    git("checkout", "-qb", "mine");
+    const bad = preflight("await Bun.zzsleep(500);");
+    expect(bad.out).toContain("a.test.ts:2 sleep: wait for the thing itself, or say why: // sleep: <reason>");
+    expect(bad.code).toBe(1);
+    const good = preflight("await Bun.zzsleep(500); // sleep: the debounce under test is 400 ms");
+    expect(good.out).not.toContain("Flaky waits");
+    expect(good.code).toBe(0);
+  } finally { rmSync(dir, { recursive: true, force: true }); rmSync(bin, { recursive: true, force: true }); }
+});
