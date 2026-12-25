@@ -1,0 +1,272 @@
+/// Five Buoys: steer a lantern boat through fog, between rocks, and light five buoys before dawn.
+/// One `World` in the caller's memory, a fixed 60 Hz tick, one seed. Only + - * / and sqrt, so every
+/// engine gets the same bits. `../src/sim.ts` reads the `World` by offset: change both together.
+namespace buoys;
+
+pub const SIZE: f64 = 120.0
+pub const DT: f64 = 0.016666666666666666
+pub const DAWN: u32 = 5400
+pub const BOAT: f64 = 1.6
+pub const REACH: f64 = 5.5
+pub const START_X: f64 = 60.0
+pub const START_Y: f64 = 110.0
+
+pub const PLAYING: u32 = 0
+pub const WON: u32 = 1
+pub const DAWNED: u32 = 2
+pub const DARK: u32 = 3
+
+pub const KNOCK: u32 = 1
+pub const LIT: u32 = 2
+pub const BELL: u32 = 4
+pub const OVER: u32 = 8
+
+@repr(C)
+@derive(Copy)
+pub struct Rock { x: f64, y: f64, r: f64 }
+
+/// `glow` fills while the boat waits beside it; at 1 it is lit for good.
+@repr(C)
+@derive(Copy)
+pub struct Buoy { x: f64, y: f64, glow: f64 }
+
+@repr(C)
+pub struct World {
+    rng: u32
+    tick: u32
+    phase: u32
+    lit: u32
+    knocks: u32
+    /// What happened this tick, as bits: KNOCK, LIT, BELL, OVER.
+    events: u32
+    /// The buoy that rang last.
+    bell: u32
+    rocks_n: u32
+    x: f64
+    y: f64
+    vx: f64
+    vy: f64
+    /// The bow, a unit vector.
+    hx: f64
+    hy: f64
+    /// Seconds before another knock can count.
+    safe: f64
+    /// How far the lantern reaches.
+    sight: f64
+    tide_x: f64
+    tide_y: f64
+    rocks: [Rock; 16]
+    buoys: [Buoy; 5]
+}
+
+/// mulberry32, 0 to 1.
+@overflow(wrap)
+priv fn World.roll(mut w: World) -> f64 {
+    w.rng += 0x6d2b79f5
+    let t: u32 = (w.rng ^ (w.rng >> 15)) * (1 | w.rng)
+    t = (t + (t ^ (t >> 7)) * (61 | t)) ^ t
+    (t ^ (t >> 14)).to_f64() / 4294967296.0
+}
+
+priv fn dist(ax: f64, ay: f64, bx: f64, by: f64) -> f64 {
+    let dx = ax - bx
+    let dy = ay - by
+    (dx * dx + dy * dy).sqrt()
+}
+
+/// Far from the start and from each other. The distance asked for shrinks with every miss, so it always ends.
+priv fn World.place_buoys(mut w: World) {
+    for i in 0..5 {
+        let need: f64 = 42.0
+        loop {
+            let x = 12.0 + w.roll() * (SIZE - 24.0)
+            let y = 12.0 + w.roll() * (SIZE - 36.0)
+            let ok: bool = dist(x, y, START_X, START_Y) >= need
+            for j in 0..i {
+                if dist(x, y, w.buoys[j].x, w.buoys[j].y) < need { ok = false }
+            }
+            if ok {
+                w.buoys[i] = Buoy { x: x, y: y, glow: 0.0 }
+                break
+            }
+            need -= 0.1
+        }
+    }
+}
+
+/// Every gap is wider than the boat (rock to rock, rock to shore), so every buoy can be reached.
+priv fn World.place_rocks(mut w: World) {
+    let gap = BOAT * 2.0 + 2.6
+    for _try in 0..600 {
+        if w.rocks_n == 16 { return }
+        let r = 3.0 + w.roll() * 3.5
+        let edge = r + gap
+        let x = edge + w.roll() * (SIZE - 2.0 * edge)
+        let y = edge + w.roll() * (SIZE - 2.0 * edge)
+        let ok: bool = dist(x, y, START_X, START_Y) >= r + 12.0
+        for b in w.buoys {
+            if dist(x, y, b.x, b.y) < r + 5.0 { ok = false }
+        }
+        for i in 0..w.rocks_n.to_u64() {
+            if dist(x, y, w.rocks[i].x, w.rocks[i].y) < r + w.rocks[i].r + gap { ok = false }
+        }
+        if ok {
+            w.rocks[w.rocks_n.to_u64()] = Rock { x: x, y: y, r: r }
+            w.rocks_n += 1
+        }
+    }
+}
+
+pub fn World.new(seed: u32) -> World {
+    let w = World {
+        rng: seed, tick: 0, phase: PLAYING, lit: 0, knocks: 0, events: 0, bell: 4, rocks_n: 0,
+        x: START_X, y: START_Y, vx: 0.0, vy: 0.0, hx: 0.0, hy: -1.0, safe: 0.0, sight: 24.0,
+        tide_x: 0.0, tide_y: 0.0,
+        rocks: [Rock { x: 0.0, y: 0.0, r: 0.0 }; 16],
+        buoys: [Buoy { x: 0.0, y: 0.0, glow: 0.0 }; 5],
+    }
+    let tx = w.roll() - 0.5
+    let ty = w.roll() - 0.5
+    let len = (tx * tx + ty * ty).sqrt() + 0.001
+    w.tide_x = tx / len
+    w.tide_y = ty / len
+    w.place_buoys()
+    w.place_rocks()
+    w
+}
+
+/// The bow turns towards the way asked for, and the oars bite once it faces there.
+priv fn World.row(mut w: World, ax: f64, ay: f64) {
+    let len = (ax * ax + ay * ay).sqrt()
+    if len < 0.05 { return }
+    let ux = ax / len
+    let uy = ay / len
+    let ahead = w.hx * ux + w.hy * uy
+    let side = w.hx * uy - w.hy * ux
+    let most = 3.2 * DT
+    if ahead > 0.0 && side.abs() <= most {
+        w.hx = ux
+        w.hy = uy
+    } else {
+        let a = if side >= 0.0 { most } else { -most }
+        let nx = w.hx - w.hy * a
+        let ny = w.hy + w.hx * a
+        let n = (nx * nx + ny * ny).sqrt()
+        w.hx = nx / n
+        w.hy = ny / n
+    }
+    if ahead > 0.0 {
+        let push = 8.5 * ahead * (if len < 1.0 { len } else { 1.0 }) * DT
+        w.vx += w.hx * push
+        w.vy += w.hy * push
+    }
+}
+
+/// The tide turns slowly all night. The keel holds sideways better than forwards.
+priv fn World.drift(mut w: World) {
+    let turn = 0.05 * DT
+    let tx = w.tide_x - w.tide_y * turn
+    let ty = w.tide_y + w.tide_x * turn
+    let n = (tx * tx + ty * ty).sqrt()
+    w.tide_x = tx / n
+    w.tide_y = ty / n
+    let rx = w.vx - w.tide_x * 1.3
+    let ry = w.vy - w.tide_y * 1.3
+    let along = rx * w.hx + ry * w.hy
+    let across = ry * w.hx - rx * w.hy
+    along -= along * 1.2 * DT
+    across -= across * 3.0 * DT
+    w.vx = w.tide_x * 1.3 + along * w.hx - across * w.hy
+    w.vy = w.tide_y * 1.3 + along * w.hy + across * w.hx
+    w.x += w.vx * DT
+    w.y += w.vy * DT
+    if w.x < BOAT { w.x = BOAT; w.vx = 0.0 }
+    if w.y < BOAT { w.y = BOAT; w.vy = 0.0 }
+    if w.x > SIZE - BOAT { w.x = SIZE - BOAT; w.vx = 0.0 }
+    if w.y > SIZE - BOAT { w.y = SIZE - BOAT; w.vy = 0.0 }
+}
+
+/// A slow scrape is free; a real knock spills oil, and the third puts the lantern out.
+priv fn World.hit_rocks(mut w: World) {
+    if w.safe > 0.0 { w.safe -= DT }
+    for i in 0..w.rocks_n.to_u64() {
+        let k = w.rocks[i]
+        let d = dist(w.x, w.y, k.x, k.y)
+        let near = k.r + BOAT
+        if d < near && d > 0.0 {
+            let nx = (w.x - k.x) / d
+            let ny = (w.y - k.y) / d
+            w.x = k.x + nx * near
+            w.y = k.y + ny * near
+            let into = -(w.vx * nx + w.vy * ny)
+            if into > 0.0 {
+                w.vx += nx * into * 1.5
+                w.vy += ny * into * 1.5
+            }
+            if into > 2.5 && w.safe <= 0.0 {
+                w.safe = 1.5
+                w.knocks += 1
+                w.events = w.events | KNOCK
+                if w.knocks == 3 { w.phase = DARK }
+            }
+        }
+    }
+}
+
+priv fn World.light(mut w: World) {
+    for i in 0..5 {
+        if w.buoys[i].glow < 1.0 {
+            if dist(w.x, w.y, w.buoys[i].x, w.buoys[i].y) < REACH {
+                w.buoys[i].glow += DT / 0.8
+                if w.buoys[i].glow >= 1.0 {
+                    w.buoys[i].glow = 1.0
+                    w.lit += 1
+                    w.events = w.events | LIT
+                }
+            } else {
+                w.buoys[i].glow *= 0.98
+            }
+        }
+    }
+    if w.lit == 5 { w.phase = WON }
+}
+
+/// The dark buoys ring in turn, one every 1.2 seconds: the only thing the fog lets through.
+priv fn World.ring(mut w: World) {
+    if w.tick % 72 != 1 { return }
+    for step in 1..6u32 {
+        let i = (w.bell + step) % 5
+        if w.buoys[i.to_u64()].glow < 1.0 {
+            w.bell = i
+            w.events = w.events | BELL
+            return
+        }
+    }
+}
+
+/// One tick. `how` is 0 for hands off, 1 for (x, y) as a direction, 2 for (x, y) as a place to head for.
+pub fn World.step(mut w: World, how: u32, x: f64, y: f64) {
+    w.events = 0
+    if w.phase != PLAYING { return }
+    w.tick += 1
+    if how == 1 { w.row(x, y) }
+    if how == 2 && dist(x, y, w.x, w.y) > 2.0 { w.row((x - w.x) / 8.0, (y - w.y) / 8.0) }
+    w.drift()
+    w.hit_rocks()
+    if w.phase == PLAYING { w.light() }
+    if w.phase == PLAYING { w.ring() }
+    let want = 24.0 - 4.0 * w.knocks.to_f64() + 1.5 * w.lit.to_f64()
+    w.sight += (want - w.sight) * 2.0 * DT
+    if w.phase == PLAYING && w.tick >= DAWN { w.phase = DAWNED }
+    if w.phase != PLAYING { w.events = w.events | OVER }
+}
+
+/// `ws` is one World the page allocated with `blood_alloc`.
+@export("buoys_new")
+pub fn buoys_new(mut ws: [World], seed: u32) { ws[0] = World.new(seed) }
+
+@export("buoys_tick")
+pub fn buoys_tick(mut ws: [World], how: u32, x: f64, y: f64) { ws[0].step(how, x, y) }
+
+/// `blood build` wants an entry; the exports above are the real ones.
+pub fn root() -> u32 { DAWN }

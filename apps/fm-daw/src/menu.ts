@@ -167,7 +167,7 @@ function group(say: string, tiles: HTMLElement[]) {
 const lessonTile = (l: Lesson, icon: string) => tile(lessonHref(l, roles()), lessonOpen(l.id, roles()) ? icon : LOCK, l.name, l.does, { lesson: l.id });
 const appTile = (p: Path) => tile(p.href, p.icon, p.name, p.features, { app: p.id });
 /** A "How it works" path's picture: its subject's (the atom, a bolt, the board; the set-up course's cap). */
-const SUBJECT_ICON: Record<Subject, string> = { physics: ATOM, ee: ZAP, boards: pathOf("builder").icon, setup: pathOf("learn").icon };
+const SUBJECT_ICON: Record<Subject, string> = { physics: ATOM, ee: ZAP, boards: pathOf("builder").icon, mix: pathOf("daw").icon, setup: pathOf("learn").icon };
 /** What a path is called on the landing and in Cmd+K: an Explore track says so. */
 const pathName = (p: LearnPath) => (p.level === "explore" ? `Explore: ${p.name}` : p.name);
 /** A path's tile: it opens on its first lesson, and says how many there are and why. */
