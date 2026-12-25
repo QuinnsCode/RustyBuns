@@ -88,6 +88,11 @@ export class Cinema {
       cues: e.compiled.scene.cues.filter(([at]) => at <= f.t).map(([, cue]) => cue),
       look: Object.fromEntries(Object.entries(f.look).filter(([k, x]) => (k === "slow" ? x !== 1 : x > 0)).map(([k, x]) => [k, round(x)])),
       lights: (l.look?.lights ?? []).map((g) => ({ name: g.name, at: v3(e.compiled.point(g.at, f.t)), color: g.color, intensity: g.intensity })),
+      clips: Object.entries(l.cast).flatMap(([who, anchor]) => {
+        // Once each, though a clip on the whole body plays on both halves.
+        const on = new Map(e.compiled.playing(anchor, f.t).map((p) => [p.region.id, p]));
+        return [...on.values()].map((p) => ({ on: who, clip: p.region.clip, through: round(p.clipTime), weight: round(p.weight) }));
+      }),
       cast: l.cast,
     };
   }

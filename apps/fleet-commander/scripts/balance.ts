@@ -21,7 +21,7 @@
 import { CHAIN, CORE, MISSIONS, finishPhase, jump, mark, newChase, offered, skipMission, takeMission, type Chase, type MissionId } from "../src/chase/campaign.ts";
 import { PHASE, advance, commander, fight, sharp, waveAt } from "../src/chase/phases.ts";
 import { autoCommander, brains, type Launch } from "../src/sim/ai.ts";
-import { TEMPERS, armada, battle } from "../src/sim/scenarios.ts";
+import { TEMPERS, armada, battle, quickGround } from "../src/sim/scenarios.ts";
 import { step, type World } from "../src/sim/world.ts";
 
 /** One battle fought out by the plain commander launching `launch`, ten minutes at most: did it win? */
@@ -31,7 +31,7 @@ export function fightOut(w: World, launch: Launch) {
 }
 
 function battleTable(seeds: number, from: number) {
-  const fields = [...TEMPERS.map((t) => ({ name: `quick battle, ${t}`, make: (s: number) => battle({ seed: s, kind: "assault", strength: 2, temper: t }) })), { name: "Armada", make: armada }];
+  const fields = [...TEMPERS.map((t) => ({ name: `quick battle, ${t}`, make: (s: number) => battle({ seed: s, kind: "assault", strength: 2, temper: t, ground: quickGround(s) }) })), { name: "Armada", make: armada }];
   const wins = (f: (typeof fields)[number], l: Launch) => Array.from({ length: seeds }, (_, i) => fightOut(f.make(from + i), l)).filter(Boolean).length;
   const rows = fields.map((f) => ({ field: f.name, timed: wins(f, "timed"), now: wins(f, "now"), never: wins(f, "never") }));
   if (process.argv.includes("--json")) { console.log(JSON.stringify({ seeds, from, rows })); return; }

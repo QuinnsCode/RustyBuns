@@ -50,6 +50,8 @@ export interface Region {
   /** Crossfade ramps at each end, timeline seconds. */
   fadeIn: number;
   fadeOut: number;
+  /** Keeps its last pose once it ends ("after"), and its first before it starts too ("both"). A faded end keeps nothing. */
+  hold?: "after" | "both" | undefined;
 }
 
 export interface Lane {
@@ -123,8 +125,9 @@ export function projectLength(p: Project): number {
 /** Clip time and envelope weight of one region at timeline time `t`, or null if it isn't playing. */
 export function sampleRegion(r: Region, t: number): { clipTime: number; weight: number } | null {
   const len = regionLength(r);
-  const local = t - r.start;
-  if (local < 0 || local > len) return null;
+  const past = t - r.start;
+  if ((past < 0 && r.hold !== "both") || (past > len && !r.hold)) return null;
+  const local = clamp(past, 0, len);
   const clipTime = r.in + (r.out - r.in) * warp(r.curve, local / len, r.impact);
   let env = 1;
   if (r.fadeIn > 0 && local < r.fadeIn) env = Math.min(env, local / r.fadeIn);
