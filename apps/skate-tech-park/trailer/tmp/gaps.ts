@@ -28,3 +28,4 @@ for (const e of LEVELS) {
   console.log(e.id, l.weather, l.biome, out.join(" | "));
   for (const g of l.gaps) if (g.min >= 40) console.log("   gap", g.name, "min", g.min, "len", Math.hypot(g.b.x - g.a.x, g.b.z - g.a.z).toFixed(0), "drop", (l.height(g.a.x, g.a.z) - l.height(g.b.x, g.b.z)).toFixed(0), "kit120", near(l, (g.a.x + g.b.x) / 2, (g.a.z + g.b.z) / 2, 120), "at", g.a.x.toFixed(0), g.a.z.toFixed(0), "→", g.b.x.toFixed(0), g.b.z.toFixed(0));
 }
+process.exit(0);
