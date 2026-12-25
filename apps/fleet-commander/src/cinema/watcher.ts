@@ -5,7 +5,7 @@
 import * as THREE from "three";
 import { dressOf, personOf, wardrobe } from "../story/wardrobe.ts";
 import { Clay, GLASS, lights, material, sculpt, seeded, type Figure, type Pose, type Stuff, type V3 } from "./people.ts";
-import type { Bridge, Stood } from "./staging.ts";
+import type { Bridge } from "./staging.ts";
 
 const HIM = "cast.strategist", EYE = 1.5;
 /** Who sits at the sunken stations, left to right, where, and their screens' colour. */

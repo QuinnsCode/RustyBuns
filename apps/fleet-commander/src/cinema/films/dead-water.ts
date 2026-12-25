@@ -5,8 +5,8 @@
 import type { Vec } from "../fx.ts";
 import { along, chance, type Actor, type Flight, type Mine, type Staging, type Volley } from "../staging.ts";
 
-/** Seconds of the world: they drop; the mine wakes; the hulk lights up; the mine finds somebody; the sun goes; three strokes; round the hole; home. */
-const DROP = 31, WAKES = 51.5, LIT = 76, BREAK = 83, MINED = 107, FLARE = 111.5, STROKES = [132, 137.4, 142.8] as const, ROUND = 163, HOME = 187;
+/** Seconds of the world: they drop; the mine wakes; they break; the mine finds somebody; the sun goes; three strokes; round the hole; home. */
+const DROP = 31, WAKES = 51.5, BREAK = 83, MINED = 107, FLARE = 111.5, STROKES = [132, 137.4, 142.8] as const, ROUND = 163, HOME = 187;
 const HOLE: Vec = [5200, 180, 0], HULK: Vec = [2330, -70, 270];
 type Path = Flight["path"];
 const EYES: Path = [[36, 160, -70, 0], [46, 640, -40, 20], [56, 1020, -20, 40], [65, 1420, 10, -20], [73, 1760, 20, 40], [80, 2080, 0, 60], [85, 2380, 20, 60], [90, 2860, 90, 260], [95, 2900, 190, 680], [100, 2440, 170, 820], [105, 2010, 60, 560], [110, 2190, -30, 150], [116, 2760, -40, 300], [123, 2700, 0, 900], [131, 2500, 10, 1420], [139, 2760, 50, 1950], [147, 3500, 60, 1880], [155, 4500, -60, 1350], [ROUND, 5650, -130, 980], [170, 6260, 40, 120], [177, 5760, 190, -860], [HOME, 3600, 150, -820], [198, 900, 90, -190], [212, -500, 60, 160]];

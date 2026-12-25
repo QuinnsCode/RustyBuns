@@ -418,13 +418,33 @@ with it. A story scene asks for it by listing the asset `set.war`; its staging i
 reach what is behind the plate, and she `breaks`. `test/pounding.test.ts` holds every war film to it: at least four hits
 on the shield, four on the plating, and twelve seconds from the first hit to the last.
 
+**Three heavy weapons, three jobs** (`GUNS` in `staging.ts`). `phase` is a beam: it drains a shield and only warms plate.
+`ballista` throws an iron rod in one side of a ship and out of the other, but a shield stops it dead, so it waits until the
+shield is down (`heat`, its slow cousin, splits rock). `missile` steers, and its `tip` says what it is for: `breach`, `ion`,
+`cluster`, `thermite` or `nova` (`missiles.ts`). `test/pounding.test.ts` fails if one of our rods or breaching missiles
+lands on a shield.
+
+**A ship can't do everything at once.** `power` gives an actor one or two `cores`, and a `plan` of who gets them: shield,
+drive or guns. One core runs one of them in full. Lamps and air live on what is left, so a ship that asks for too much
+goes dim. `boards` puts her engineer's board on the picture (`board.ts`). The test holds every plan to its cores.
+
+**Drives obey thrust.** `burns` push a ship the way her nose points then, and between burns she coasts; `turns` swing her on
+her thrusters. A flight's `quiet` puts its drives out.
+
+**Hazards** (`hazards.ts`, `?film=dead-water`): a black hole that bends what is behind it, clouds with lightning, solar
+flares that blind the lens, and old mines that wake and follow.
+
+**A caption is a sentence.** Break a long speech at its full stops, one `line` event each, and cut to what it is about. The
+bridge is drawn only while the lens is over the flagship's own keel line, so a cut outside needs no other change.
+
 **How a rock breaks** (`Breaking` in `rocks.ts`): each shell digs a crater and throws small pieces out of it, cracks run
 from the craters, then the rock parts into four lumps that crumble as they drift, with dust and stones between them.
 
 **How each side launches** (`src/cinema/launch.ts`, `?film=launch`): a staging's `launches` send craft out of a ship's
 tubes (`kind: "tubes"`, Duskwing) or off its open racks (`"racks"`, the Liberation's carrier), and `patrols` are craft
 already out. The tubes and cradles are numbers on the hull's sheet (`src/view/launch-gear.ts`), which the hull is built
-from and the craft fly from: change one, run `bun scripts/hulls.ts <kind>`, and `test/launch.test.ts` flies every craft
+from and the craft fly from. The Duskwing's craft fall out shut, wrapped in their wings, and open them once they are clear
+(`bat.ts`); then they fly as a loose, restless arrowhead (`flock.ts`). Change a number, run `bun scripts/hulls.ts <kind>`, and `test/launch.test.ts` flies every craft
 in every film against the built hull.
 
 **The battle's own set pieces.** When something big happens in a battle the same stage films it, for 6 to 8 seconds,
