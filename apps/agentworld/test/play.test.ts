@@ -1,6 +1,7 @@
 // The rules of a land's small game (src/play.ts), run from their own source as the sealed frame runs them (kit.ts
 // carries `step.toString()`): a rule that leaned on anything outside itself would fail here, not in a person's world.
 import { expect, test } from "bun:test";
+import { KIT } from "../src/kit.ts";
 import { landFrom } from "../src/land.ts";
 import { answer, carried, type Game, heights, newGo, score, shut, step, talking } from "../src/play.ts";
 
@@ -113,4 +114,8 @@ test("a land saved before these calls reads and plays as it did, and a new one t
   expect(landFrom({ parts, moves, game: adventure, tune: { notes: [60, 0], beat: 0.25 } })).toMatchObject({ game: adventure, tune: { notes: [60, 0], beat: 0.25 } });
   const bad = landFrom({ parts, moves, game: { ...adventure, doors: [{ ...adventure.doors![0]!, to: "../secret" }] }, tune: { notes: [900], beat: 0.25 } });
   expect([bad?.parts.length, bad?.game, bad?.tune]).toEqual([4, undefined, undefined]);
+});
+
+test("the kit's source, put together from strings and these rules, is a module that parses", () => {
+  expect(new Bun.Transpiler({ loader: "js" }).scan(KIT).exports).toEqual(expect.arrayContaining(["talk", "carry", "hearts", "level", "tune", "here"]));
 });

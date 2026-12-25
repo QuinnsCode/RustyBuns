@@ -58,7 +58,7 @@ test("the Dark lighthouse plays from the start, through the door, to the win", a
   await pick(0); await pick(0); await pick(0);
   expect((await now()).talk?.text).toStartWith("Good. The gate is open");
   await walk([0, 60], [0, 24], [64, 24], [64, 6], [92, 0], [92, -60], [80, -60], [18, -40]);
-  await walk([-20, -56 + 6], [-46, -62], [-90, -40 + 2], [-72, -22]);
+  await walk([-20, -54], [-46, -57], [-90, -38], [-72, -22]);
   expect((await now()).holding).toBe("lens");
   await walk([-80, 10], [-72, 10], [0, 10], [18, -46]);
   expect(await now()).toMatchObject({ holding: null, level: "" });
@@ -69,7 +69,7 @@ test("the Dark lighthouse plays from the start, through the door, to the win", a
   await walk([-12, 66]);
   await pick(0); await pick(0); await pick(1);
   await walk([0, 56], [0, 26], [50, 26], [50, 18], [86, 10], [84, -30], [84, -70], [34, -66], [0, -50]);
-  await walk([-10, -20], [-44, -20 - 4], [-46, 22], [-66, 16], [-90, 0], [-90, -34], [-64, -34], [-82, -72]);
+  await walk([-10, -20], [-44, -24], [-46, 22], [-66, 16], [-90, 0], [-90, -34], [-64, -34], [-82, -72]);
   expect((await now()).holding).toBe("flame");
   await walk([-40, -72], [-4, -64]);
   expect(await now()).toMatchObject({ won: true, says: "The light is back, and the boats come home. You win!" });

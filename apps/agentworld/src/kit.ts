@@ -18,7 +18,7 @@ export { THREE };
 /** The plot is SIZE units square, centred on 0: x west to east, z north to south, y up. */
 export const SIZE = ${PLOT};
 // Hills come down to level at the property line, so one plot's ground meets the next with no step.
-const level = (x, z) => Math.max(0, Math.min(1, (SIZE / 2 - Math.max(Math.abs(x), Math.abs(z))) / 24));
+const flatten = (x, z) => Math.max(0, Math.min(1, (SIZE / 2 - Math.max(Math.abs(x), Math.abs(z))) / 24));
 const frames = [];
 // Run once, before the first frame: what has to see the world as its code left it.
 const later = [];
@@ -326,13 +326,13 @@ function noisy() {
 }
 const sing = ${sing.toString()};
 let song = null;
-const sung = { next: 0, i: 0 }, TONES = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+const sung = { next: 0, i: 0 }, SCALE = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
 /** A short, quiet loop from notes as text: tune("C4 E4 G4 - A4 G4 E4 -"). A name, # or b, and an octave 2 to 6 (4 when
  *  there is none); - is a rest. 64 notes at most, speed of them a second. One a land, here and in Agent Galaxy. */
 export function tune(notes, { speed = 4 } = {}) {
   const heights = String(notes).split(/[^A-Ga-g#0-9.-]+/).filter(Boolean).slice(0, 64).map((w) => {
     const m = /^([A-Ga-g])([#b]?)([2-6]?)$/.exec(w);
-    return m ? 12 * (Number(m[3] || 4) + 1) + TONES[m[1].toUpperCase()] + (m[2] === "#" ? 1 : m[2] === "b" ? -1 : 0) : 0;
+    return m ? 12 * (Number(m[3] || 4) + 1) + SCALE[m[1].toUpperCase()] + (m[2] === "#" ? 1 : m[2] === "b" ? -1 : 0) : 0;
   });
   if (!heights.some(Boolean)) return;
   song = { notes: heights, beat: 1 / within(speed, 0.5, 12, 4) };
@@ -420,7 +420,7 @@ let shape = () => 0, sheet = null, floor = null, shaped = null;
 const peaks = [], cuts = [], pools = [];
 const base = (x, z) => { let h = shape(x, z); for (const p of peaks) h += p(x, z); return h; };
 const raw = (x, z) => { let h = base(x, z); for (const c of cuts) h = Math.min(h, c.cut(x, z)); return h; };
-height = (x, z) => raw(x, z) * level(x, z);
+height = (x, z) => raw(x, z) * flatten(x, z);
 
 // Rock where it's steep or high, snow on top, sand at the sea (or a canyon's floor) and on the banks a lake or river cut.
 function paint(g, tone, kind) {
@@ -442,7 +442,7 @@ const FLOOR = 128;
 function fillFloor() {
   for (let j = 0; j < FLOOR; j++) for (let i = 0; i < FLOOR; i++) {
     const x = -SIZE / 2 + ((i + 0.5) * SIZE) / FLOOR, z = -SIZE / 2 + ((j + 0.5) * SIZE) / FLOOR, h = raw(x, z);
-    floor.image.data.set([THREE.DataUtils.toHalfFloat(h), THREE.DataUtils.toHalfFloat(h * level(x, z))], (j * FLOOR + i) * 2);
+    floor.image.data.set([THREE.DataUtils.toHalfFloat(h), THREE.DataUtils.toHalfFloat(h * flatten(x, z))], (j * FLOOR + i) * 2);
   }
   floor.needsUpdate = true;
 }
@@ -497,10 +497,10 @@ export function lake({ x = 0, z = 0, r = 22, depth: deep = 4, color = "#1f7aa8",
   for (let k = 0; k < 32; k++) top = Math.min(top, raw(x + Math.cos((Math.PI * k) / 16) * r, z + Math.sin((Math.PI * k) / 16) * r));
   top -= 0.4;
   cuts.push({ top: () => top, cut: (px, pz) => { const d = Math.hypot(px - x, pz - z); return d < r ? top - deep * (1 - (d / r) ** 2) : top + (d - r) * 0.6; } });
-  pools.push({ at: (px, pz) => (Math.hypot(px - x, pz - z) < r ? top * level(px, pz) : null), amp: waves, cur: [0, 0] });
+  pools.push({ at: (px, pz) => (Math.hypot(px - x, pz - z) < r ? top * flatten(px, pz) : null), amp: waves, cur: [0, 0] });
   lift();
   const g = new THREE.RingGeometry(0.01, r + 0.6, 48, 8).rotateX(-Math.PI / 2), p = g.attributes.position;
-  for (let i = 0; i < p.count; i++) p.setXYZ(i, x + p.getX(i), top * level(x + p.getX(i), z + p.getZ(i)), z + p.getZ(i));
+  for (let i = 0; i < p.count; i++) p.setXYZ(i, x + p.getX(i), top * flatten(x + p.getX(i), z + p.getZ(i)), z + p.getZ(i));
   return pour(g, color, waves, [0, 0], 0);
 }
 
@@ -521,7 +521,7 @@ export function river(points, { width = 7, depth: deep = 2.5, color = "#2a86b8",
     return [best, top];
   };
   cuts.push({ top: (px, pz) => near(px, pz)[1], cut: (px, pz) => { const [d, top] = near(px, pz); return d < half ? top - deep * (1 - (d / half) ** 2) : top + (d - half) * 0.8; } });
-  pools.push({ at: (px, pz) => { const [d, top] = near(px, pz); return d < half ? top * level(px, pz) : null; }, amp: 0.15, cur: [flow, 0] });
+  pools.push({ at: (px, pz) => { const [d, top] = near(px, pz); return d < half ? top * flatten(px, pz) : null; }, amp: 0.15, cur: [flow, 0] });
   lift();
   // The water: a ribbon along the middle, a point every 2 units, a little wider than the bed so its banks hide the edge.
   const mid = [];
@@ -535,7 +535,7 @@ export function river(points, { width = 7, depth: deep = 2.5, color = "#2a86b8",
     const a = mid[Math.max(0, k - 1)], b = mid[Math.min(mid.length - 1, k + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
     for (const side of [-1, 1]) {
       const px = cx - ((b[1] - a[1]) / l) * side * (half + 0.4), pz = cz + ((b[0] - a[0]) / l) * side * (half + 0.4);
-      at.push(px, top * level(px, pz), pz);
+      at.push(px, top * flatten(px, pz), pz);
       along.push(run);
     }
     if (k) index.push(2 * k - 2, 2 * k - 1, 2 * k, 2 * k - 1, 2 * k + 1, 2 * k);
@@ -1484,7 +1484,7 @@ const score = ${score.toString()};
 const newGo = ${newGo.toString()};
 const talking = ${talking.toString()};
 const answer = ${answer.toString()};
-const carried = ${carried.toString()};
+const inHands = ${carried.toString()};
 const card = ${card.toString()};
 const talkKey = ${talkKey.toString()};
 // Come through a level's door: which one, and the counters brought along (world.ts's atLevel).
@@ -1709,7 +1709,7 @@ function playing(_, dt) {
   if (what === "back") ring(196);
   if (what === "hurt") ring(147);
   if (what === "level") parent.postMessage({ agentworld_world: true, kind: "level", went: { to: run.to, n: Object.entries(run.n).map(([n, k]) => ({ n, k })) } }, "*");
-  for (const [a, [x, z, up]] of Object.entries(carried(game, run, viewer.x, viewer.z))) {
+  for (const [a, [x, z, up]] of Object.entries(inHands(game, run, viewer.x, viewer.z))) {
     // In their hands, on the side they face; over a guest's head, whose way we aren't told.
     const face = me.g.rotation.y;
     if (up && guest) carriers[a].position.set(x, height(x, z) + 6, z);
