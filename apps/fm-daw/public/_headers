@@ -12,3 +12,7 @@
 /studio.html
   Cross-Origin-Opener-Policy: same-origin
   Cross-Origin-Embedder-Policy: require-corp
+# What this build is (version.ts). The desktop app asks the live site for it from its own origin.
+/version.json
+  Access-Control-Allow-Origin: *
+  Cache-Control: no-store

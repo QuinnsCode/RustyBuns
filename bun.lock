@@ -318,7 +318,7 @@
     },
     "apps/fm-daw": {
       "name": "fm-daw",
-      "version": "0.0.1",
+      "version": "0.1.0",
       "dependencies": {
         "@fontsource/ibm-plex-mono": "^5.3.0",
         "@rustybuns/cli": "^0.1.12",
