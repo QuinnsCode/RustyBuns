@@ -39,7 +39,7 @@ afterAll(() => {
   for (const d of temps) rmSync(d, { recursive: true, force: true });
 });
 
-const until = async (what: () => unknown) => { for (let i = 0; i < 500 && !what(); i++) await Bun.sleep(10); };
+const until = async (what: () => unknown) => { for (let i = 0; i < 500 && !what(); i++) await Bun.sleep(10); }; // sleep: polls the queue's state every 10 ms and gives up after 5 s
 
 interface Case { prompt?: string; pr?: number; bg?: number; landed?: boolean; change?: (dir: string) => Promise<unknown> }
 /** Gizmo at the only desk, its turn on a queued task just ended with everything pushed (then `change`), and a task waiting. */
