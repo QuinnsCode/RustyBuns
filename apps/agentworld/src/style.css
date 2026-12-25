@@ -239,7 +239,7 @@ world-frame { display: contents; }
 .galaxy-talk kbd { font: 600 12px var(--l-body, ui-monospace, monospace); opacity: .65; }
 @media (pointer: coarse) { .galaxy-talk kbd { display: none; } }
 /* The sound switch (sound.ts): over a world that makes some, and in the galaxy under its other buttons. */
-.sound-switch { position: fixed; left: 14px; bottom: 14px; z-index: 3; width: 44px; height: 44px; padding: 0; display: grid; place-items: center; border-radius: 50%; color: #fff; background: rgba(8, 8, 24, .8); border: 1px solid rgba(255, 255, 255, .3); cursor: pointer; }
+.sound-switch { position: fixed; left: 14px; bottom: 70px; z-index: 3; width: 44px; height: 44px; padding: 0; display: grid; place-items: center; border-radius: 50%; color: #fff; background: rgba(8, 8, 24, .8); border: 1px solid rgba(255, 255, 255, .3); cursor: pointer; }
 .galaxy-layer .sound-switch { position: absolute; left: auto; bottom: auto; top: 212px; right: 14px; }
 @media (min-width: 700px) { .galaxy-layer .sound-switch { top: 168px; } }
 .galaxy-layer.building .sound-switch { display: none; }

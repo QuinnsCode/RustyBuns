@@ -1717,7 +1717,7 @@ function playing(_, dt) {
     else carriers[a].position.set(x, height(x, z), z);
   }
   for (const [a, k] of Object.entries(heights(game, run, t))) { const c = carriers[a]; c.visible = k > 0; c.scale.y *= Math.max(k, 0.001); }
-  const line = score(game, run, t), says = run.at && t - run.at < 5 ? run.say : run.from === null && !guest ? "WASD, or press the ground, to walk" : run.won !== null ? "Stand on the start to play again" : "", talk = talking(game, run);
+  const line = score(game, run, t), says = run.at && t - run.at < 5 ? run.say : run.talk !== null ? "" : run.from === null && !guest ? "WASD, or press the ground, to walk" : run.won !== null ? "Stand on the start to play again" : "", talk = talking(game, run);
   card(board.talk, talk);
   const now = line + says + run.hand + JSON.stringify(talk);
   if (now === told) return;

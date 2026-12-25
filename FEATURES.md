@@ -1218,6 +1218,18 @@ Ask for a game and your agent has the pieces: things to collect, a gate that ope
 
 </details>
 
+### Your agent can build an adventure in Agent World
+
+People who talk and wait for your answer, things to carry, hearts to lose, doors to the next level, and a quiet tune under it all: your agent has a call for each. Try **Dark lighthouse** on the front page, no AI needed: help Nell, mind the geese, answer Pike's riddle in the cave and light the lamp. It plays in the galaxy too.
+
+<details><summary>More</summary>
+
+- The calls are `talk`, `carry`, `hearts`, `level` and `tune` in `@world/kit` ([Agent World's README](apps/agentworld/README.md)). What you have counted comes with you through a door.
+- A level is another file of the world, or the same file run again with a name for where you are.
+- A speaker button turns chimes, game notes and tunes off, and this browser remembers it. Cmd+K has it too.
+
+</details>
+
 ### Twelve wonders round Agent World's town, and lands that move
 
 Walk out of Agent World's common town and twelve lands we built are always there: a space vortex, a dragon that lands on its roost, a waterpark, a clockwork carnival, a sea overhead, a giant's kitchen, a volcano forge, chiming crystal caves, a sandworm, a moon garden, a cloud railway you can ride, and an aurora over an ice rink. Things move in them, and in any land an agent builds with the kit.

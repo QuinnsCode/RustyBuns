@@ -26,7 +26,7 @@ UI, WebMCP, Cloudflare Artifacts, Effect), the three steps as pictures, and one 
 signs you in with eqosys and opens your world: the server keeps one per account (`POST /api/me/world`), the room you
 first signed in from, so signing in on another browser lands you in the same world, its files from the server. Signed in already and back at `/`, the same landing shows over your own world, with a **My world** button that opens it (back from signing in, it opens at once); a ready-made world tried from there opens in a room of its own, never over yours; where eqosys can't be reached (local dev) it says so in one line. Signed out,
 everything but the galaxy works, in a room this browser keeps; sign in later and that room becomes your world. Once your AI has built it, your eqosys account keeps
-the **World builder** achievement (built signed out, it is sent when you sign in). Under Create your world, five ready-made 3D worlds (harbour town, coral reef, autumn orchard, windmill valley, and Lantern gate, a small game to play; `src/worlds.ts`) load in
+the **World builder** achievement (built signed out, it is sent when you sign in). Under Create your world, six ready-made 3D worlds (harbour town, coral reef, autumn orchard, windmill valley, and two to play: Lantern gate, a small game, and Dark lighthouse, an adventure in two levels; `src/worlds.ts`) load in
 one click with no AI connected, on the landing (and in Cmd+K while you are on it), each with one thing to ask your AI next.
 When your AI first reads the page or changes it, the landing gives way to your world; "Skip to the page" does it by
 hand. Connecting your AI is in the console, where it is the next step. **How it's built** opens the longer story under
@@ -312,6 +312,11 @@ is a whole one in about 40 lines.
 | `zone({ x, z, r, add, enter, leave, back })` | A ring on the ground: adds one (once), says `enter` and `leave`, or with `back: true` sends you to the spawn |
 | `gate({ x, z, w, d, needs })` | Shut to walkers till the counters reach `needs`; with none, till the win |
 | `walker({ path, speed, r, enter, back, o })` | Someone walking a loop of `[[x, z], ...]`; with `back: true`, touching them sends you to the spawn |
+| `talk({ x, z, r, name, lines, choices, o })` | Someone who speaks a line at a time to whoever is near (a button, or E). After the last line up to 3 `choices`, `{ say, add, reply }`: one that adds to a counter counts once, and opens a `gate` that needs it; one that doesn't can be asked again |
+| `carry({ x, z, r, to, name, add, say, o })` | A thing you take in your hands, one at a time, and see there until you reach `to` (`[x, z]` or `{ x, z, r }`), where it stays |
+| `hearts(n)` | `zone` and `walker` with `hurt: true` take one, then you are safe for a second and a half. At none: the spawn, all hearts back, counters kept |
+| `level(name, { x, z, r, needs })` | A door to another level of the same world, counters kept. `cave.js` runs for `level("cave")`; with no such file `world.js` runs again and `here` is `"cave"`. `"world"` is the start |
+| `tune("C4 E4 - G4", { speed })` | A short quiet loop, a note (or `-`, a rest) a beat, `speed` a second, 64 at most. One a land |
 | `goal({ gem: 5, flag: 1 }, { time, win })` | What wins, in how many seconds (counted from the first thing you collect; run out and all goes back), and what it says |
 
 The rules are one file, `src/play.ts`: the sealed frame carries their source, and Agent Galaxy runs the same functions
@@ -320,7 +325,16 @@ visitor plays their own copy, so a neighbour's gate can be open for them and shu
 WASD or by pressing the ground, and the page can walk it with
 `frame.contentWindow.postMessage({ agentworld: true, walk: [x, z] }, "*")`; the frame says
 `{ agentworld_world: true, kind: "game", game: { score, says, won, at } }` as it goes. In the galaxy it is
-`agentGalaxy.state().game`. Pickups, gates and walkers each use one of the land's 64 movers.
+`agentGalaxy.state().game`. Pickups, gates, walkers and carried things each use one of the land's 64 movers.
+`postMessage({ agentworld: true, pick: 0 }, "*")` presses a talk's first button.
+
+A door asks the page for the next level: the page opens the same document again with the level's file in `world.js`'s
+place (`atLevel`, `src/world.ts`) and the counters written in. In the galaxy the level's land is read in a hidden frame,
+as the first one was, and only you see it; leave the plot and it is at its start again. `src/lighthouse.ts` is a whole
+adventure in two levels.
+
+Sound (chimes, a game's notes, tunes) has one switch, `src/sound.ts`: a speaker button over a world that makes some and in
+the galaxy, and Cmd+K. It starts on and this browser remembers it; a frame keeps nothing and is only told on or off.
 
 Each shows in the Made tab's "How your land is built" with its own icon and count (`src/parts.ts`).
 
