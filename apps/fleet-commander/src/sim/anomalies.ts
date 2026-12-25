@@ -23,10 +23,10 @@ export type AnomalyKind = (typeof ANOMALIES)[number];
 export type Nature = "live" | "harmless" | "salvage" | "trap";
 
 /** What a battle's setup says about one: where, how big (its kind's `r` when left out), and what is in it. */
-export interface AnomalyPlan { kind: AnomalyKind; x: number; z: number; r?: number; nature?: Nature; /** Units a second. */ drift?: Point; /** A sun's first flare, seconds in. */ first?: number }
+export interface AnomalyPlan { kind: AnomalyKind; x: number; z: number; r?: number; nature?: Nature; /** Units a second. */ drift?: Point; /** A sun's first flare, seconds in, and the seconds from one to the next. */ first?: number; every?: number }
 export interface Anomaly {
   kind: AnomalyKind; nature: Nature; x: number; z: number; r: number;
-  from: Point; drift: Point; first: number;
+  from: Point; drift: Point; first: number; every: number;
   /** Whether each side has read it. */
   read: Record<Side, boolean>;
   /** Seconds each side has worked its salvage, and who took it. */
@@ -81,7 +81,7 @@ export const inside = (g: Ground | null | undefined, kind: AnomalyKind, o: Point
 export function layAnomaly(p: AnomalyPlan): Anomaly {
   const nature = p.nature ?? "live";
   return {
-    kind: p.kind, nature, x: p.x, z: p.z, r: p.r ?? ANOMALY[p.kind].r, from: { x: p.x, z: p.z }, drift: p.drift ?? { x: 0, z: 0 }, first: p.first ?? 55,
+    kind: p.kind, nature, x: p.x, z: p.z, r: p.r ?? ANOMALY[p.kind].r, from: { x: p.x, z: p.z }, drift: p.drift ?? { x: 0, z: 0 }, first: p.first ?? 55, every: p.every ?? FLARE.every,
     // Whoever laid the trap knows it is there.
     read: { navy: false, rim: nature === "trap" }, worked: { navy: 0, rim: 0 }, taken: null, ambusher: 0,
   };
@@ -125,8 +125,8 @@ export function pickAnomalies(seed: number, chart: Chart): AnomalyPlan[] {
 
 /** Where a sun is in its round: whether it is blinding now, and the seconds until it next does. */
 export function flareClock(a: Anomaly, t: number) {
-  const into = t - a.first, at = into < 0 ? -1 : into % FLARE.every;
-  return { blind: at >= 0 && at < FLARE.blind, left: into < 0 ? -into : FLARE.every - at };
+  const into = t - a.first, at = into < 0 ? -1 : into % a.every;
+  return { blind: at >= 0 && at < FLARE.blind, left: into < 0 ? -into : a.every - at };
 }
 const suns = (g: Ground | null | undefined) => (g?.anomalies ?? []).filter((a) => a.kind === "flare" && live(a));
 /** Whether a flare has every sensor blind now. */
