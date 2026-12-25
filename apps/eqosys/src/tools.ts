@@ -191,13 +191,13 @@ export const TOOLS: Tool[] = [
   }),
   tool(ListingShip, {
     name: "eq_listing_ship", title: "Report a studio's game's deploy (codeSplitter)", annotations: { readOnlyHint: false, idempotentHint: true, openWorldHint: false },
-    description: "codeSplitter only, with the maker's token for it: a starter game went out for real. `id` (the listing), `origin` (the https address it went to: the listing's site while it has none), `stage` and `version` (the Ship door's row). " +
+    description: "codeSplitter only, with the maker's token for it: a starter game went out for real. `id` (the listing), `origin` (the https address it went to: the listing's site while it has none), `stage` and `version` (the Ship door's row), and optionally `repo` (owner/name: the codeSplitter repo it came from, which its Make and deploy links open). " +
       "Only for a studio its maker owns or runs as admin; nothing else of the studio changes. Answers { listing }.",
-    input: { id: { type: "string" }, origin: { type: "string" }, stage: { type: "string" }, version: { type: "string" } }, required: ["id", "origin", "stage", "version"],
+    input: { id: { type: "string" }, origin: { type: "string" }, stage: { type: "string" }, version: { type: "string" }, repo: { type: "string" } }, required: ["id", "origin", "stage", "version"],
     run: async (c, a) => {
       // The one thing an app's token may do to a studio's games (owner, 2026-12-01): codeSplitter's, for the maker's own studio.
       if (c.who.app !== CODESPLITTER_APP) throw new Refused("only codeSplitter reports a studio's game's deploy, with its maker's token", 403);
-      const listing = done(await ship(c.conf, c.who.id, a.id, a.origin));
+      const listing = done(await ship(c.conf, c.who.id, a.id, a.origin, a.repo));
       await keepDeploy(c.conf, { app: a.id, stage: a.stage, version: a.version, at: Date.now() });
       return { listing };
     },

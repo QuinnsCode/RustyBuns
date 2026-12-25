@@ -8,6 +8,7 @@ import { mountClosers } from "../src/app/folds.client.ts";
 import { meOf } from "../src/auth.ts";
 import { deleteAccount } from "../src/members.ts";
 import { hostAsks, myHostAsks } from "../src/host-asks.ts";
+import { setPlay, ship } from "../src/listings.ts";
 import { studiosOf } from "../src/studios.ts";
 import { ADMIN, boot, ORIGIN, PASSWORD } from "./kit.ts";
 
@@ -55,7 +56,15 @@ test("a maker asks us to host their game, changes it, and only the super admin s
   expect(await page(ada, { making: true })).toMatch(/<details class="add" open="">/);
   const shelf = await page(ada);
   for (const words of ["Deploy to my own Cloudflare", "Host it for me", "Want us to host your game? Talk with us.", "Add friends and parties in one call: Qollab"]) expect(shelf).toContain(words);
-  expect(shelf).toMatch(/href="[^"]*\/map\.html\?repo=QuinnsCode%2FRustyBuns&amp;signin=eqosys">Deploy to my own Cloudflare/);
+  // Her deploy link: the guide while eqosys doesn't know the game's repo, then that repo, from its play link or its first deploy; never ours.
+  const deployLink = async () => (await page(ada)).match(/href="([^"]*)">Deploy to my own Cloudflare/)?.[1];
+  expect(await deployLink()).toEndWith("/GETTING_STARTED.md#3-cloudflare");
+  expect((await setPlay(conf, ada.me.id, "rocket-golf", "ada-makes/rocket-golf")).ok).toBe(true);
+  expect(await deployLink()).toEndWith("/map.html?repo=ada-makes%2Frocket-golf&amp;signin=eqosys");
+  expect((await ship(conf, bo.me.id, "rocket-golf", "https://rocket-golf.example", "bo/theirs")).ok).toBe(false);
+  expect((await ship(conf, ada.me.id, "rocket-golf", "https://rocket-golf.example", "ada-makes/golf-two")).ok).toBe(true);
+  expect(await deployLink()).toEndWith("/map.html?repo=ada-makes%2Fgolf-two&amp;signin=eqosys");
+  expect(await page(ada)).toMatch(/href="[^"]*\/\?signin=eqosys#\/r\/ada-makes\/golf-two"[^>]*>Make</);
   expect(shelf).toMatch(/starter=rocket-golf&amp;title=Rocket\+Golf&amp;signin=eqosys/);
 
   const ask = (who: { cookie: string }, form: Record<string, string>) => call("/do/studio-host", { form: { game: "rocket-golf", players: "under-100", places: "web", ...form }, cookie: who.cookie });
