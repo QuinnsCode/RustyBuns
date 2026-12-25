@@ -1176,6 +1176,8 @@ In the chase, each system opens on a short film. You follow the Commander from o
 
 <details><summary>More</summary>
 
+Your fleet hunts. In the first film it coasts in dark and edge on, from rock to rock, while an enemy searchlight passes over the deck. Then it fires from so far off that the first beam goes wide and has to be walked onto the target. Every shot leaves a turret, a rail or a missile bay on the ship.
+
 Ships take a pounding first. The shield goes, then the plating, and only then does a shot reach something that matters. Asteroids crack, crumble and spill dust.
 
 Each weapon has one job. Beams strip a shield, iron rods and missiles finish a ship that has none, and slow shells split the rock she hides behind. A ship has one or two reactors, so she can feed her shield, her drives or her guns, but not all three. In Dead Water, five fighters go into an old war's wreckage beside a black hole, with mines, lightning and solar flares.

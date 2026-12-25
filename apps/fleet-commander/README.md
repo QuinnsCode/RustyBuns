@@ -434,8 +434,21 @@ her thrusters. A flight's `quiet` puts its drives out.
 **Hazards** (`hazards.ts`, `?film=dead-water`): a black hole that bends what is behind it, clouds with lightning, solar
 flares that blind the lens, and old mines that wake and follow.
 
+**Every shot leaves a real gun** (`mounts.ts`). Each volley's `from: { on }` goes to the nearest turret, rail, missile bay or
+guard gun seated on that hull, with its power trunk and capacitors behind it. `ready` is the second a ship's other guns come
+round and its bay doors open. `test/steady.test.ts` fails if a round starts where no ship or craft is.
+
+**They fight far off.** Ships are thousands of units apart, so a hair at the gun is a mile at the target: `stray` starts a beam
+off its mark and walks it on. `fast` is a round's speed when the range is long. A camera that crosses the gap at speed draws
+streaks. **A ship that sneaks goes in on `edge`**: bow on and rolled like a blade, dark, in line astern.
+
+**Ships are steady.** `along()` never overshoots a point, and the same test fails on a jump or a spin between two frames.
+Keep the camera on one side of a ship from shot to shot, so she keeps her side of the screen.
+
 **A caption is a sentence.** Break a long speech at its full stops, one `line` event each, and cut to what it is about. The
-bridge is drawn only while the lens is over the flagship's own keel line, so a cut outside needs no other change.
+bridge is drawn only while the lens is over the flagship's own keel line, so a cut outside needs no other change. Leave air:
+about a second and a half before the first line and before an answer, and half a second between lines. When the talk is longer than the
+battle under it, give the take a `slow`.
 
 **How a rock breaks** (`Breaking` in `rocks.ts`): each shell digs a crater and throws small pieces out of it, cracks run
 from the craters, then the rock parts into four lumps that crumble as they drift, with dust and stones between them.
