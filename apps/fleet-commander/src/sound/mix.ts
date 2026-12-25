@@ -16,11 +16,12 @@ const QUIET = 0.015;
 /** How much each matters (a full room drops the least) and the shortest time between two of it, in seconds. */
 const RANK: Record<Kind, readonly [rank: number, gap: number]> = {
   alarm: [9, 2.5], nuke: [9, 1], breakup: [8, 0.5], winglost: [8, 0.6], ack: [8, 0.25], click: [8, 0.1], toll: [8, 1], ping: [8, 0.5], pulse: [7, 0.5],
+  thunder: [7, 0.5], flare: [7, 3], rail: [7, 0.25], wakes: [6, 0.6],
   jump: [6, 0.15], break: [6, 0.2], torp: [6, 0.09], heat: [6, 0.2], crack: [7, 0.5], phase: [6, 0.6], give: [6, 0.35], launch: [5, 0.25], dark: [5, 0.5], rake: [4, 0.3], hull: [4, 0.12], shield: [4, 0.16], pop: [3, 0.07], flyby: [3, 0.35],
   "bolt.navy": [2, 0.09], "bolt.rim": [2, 0.09], pdc: [1, 0.22], "gun.navy": [0, 0.08], "gun.rim": [0, 0.08],
 };
 /** The bridge and the score are in the room with you: nothing muffles them and no crowd turns them down. */
-export const INSIDE: ReadonlySet<Kind> = new Set(["alarm", "winglost", "ack", "click", "toll", "ping", "pulse"]);
+export const INSIDE: ReadonlySet<Kind> = new Set(["alarm", "winglost", "ack", "click", "toll", "ping", "pulse", "flare"]);
 
 export class Mix {
   private live: { id: number; until: number; rank: number; gain: number }[] = [];

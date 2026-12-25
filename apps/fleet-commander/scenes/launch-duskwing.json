@@ -1,6 +1,6 @@
 {
   "id": "launch-duskwing",
-  "about": "How the Duskwing launches: out of the tubes in rings, turned as one, then parted into wings.",
+  "about": "How the Duskwing launches: shut craft fall out of the tubes, open their wings and part into loose arrowheads.",
   "seconds": 15,
   "order": 70,
   "cast": { "flagship": "war.launch-duskwing.flagship", "vigil": "war.launch-duskwing.vigil", "resolute": "war.launch-duskwing.resolute", "darts": "war.launch-duskwing.darts" },
