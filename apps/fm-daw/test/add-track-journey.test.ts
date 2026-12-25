@@ -4,7 +4,7 @@ import { expect, setDefaultTimeout, test } from "bun:test";
 import { load, openTab } from "../../../scripts/chrome.ts";
 import { chrome, hasChrome, useBrowser, vite, waitFor } from "./browser-kit.ts";
 
-setDefaultTimeout(45_000);
+setDefaultTimeout(30_000);
 useBrowser();
 
 test.skipIf(!hasChrome)("add a MIDI track, play it, change its instrument and keep it: the notes stay and the sound is yours", async () => {
