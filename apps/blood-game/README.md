@@ -36,7 +36,13 @@ Blood 0.0.22, tried on 2026-12-24.
 
 **Watch it.** The language is good to write and the errors are the best part. But it changes too fast to build on, and a Mac needs extra tools before it can make wasm at all. Rust stays our language for sims. Look again when Blood promises that old code keeps building.
 
-@@TABLE@@
+| Measured | Blood, this sim |
+| --- | --- |
+| First small wasm running, from starting the download | 4 minutes |
+| The whole sim | 272 lines, one file |
+| The wasm, checked in | 8,916 bytes, no host imports |
+| Build time, cold and after a one-line change | not measured: the builder was too busy for a fair number |
+| Beside one of our Rust cores | not measured, for the same reason |
 
 **What was good**
 
