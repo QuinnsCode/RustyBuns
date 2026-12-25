@@ -7,7 +7,8 @@ import { APP } from "../src/account.ts";
 import { FLOWS, savedHref, stepHref, type Newest } from "../src/paths.ts";
 import { keptClient } from "../src/kept-client.ts";
 import { FACTORY } from "../src/rack/presets.ts";
-import { idOf, KEPT_MAX, newestOf, PedalsReply, SetsReply, SetupsReply, StacksReply } from "../src/kept.ts";
+import { NPARAMS, clampParam } from "../src/engine/params.ts";
+import { idOf, InstrumentsReply, KEPT_MAX, newestOf, PedalsReply, SetsReply, SetupsReply, StacksReply } from "../src/kept.ts";
 import { jwksOf, newKey, sign } from "@rustybuns/util/token";
 
 const EQ = "https://eqosys.kept.test", HERE = "https://fm-daw.test";
@@ -40,6 +41,7 @@ function browser(token: string | null) {
     stacks: keptClient("stacks", StacksReply, HERE, t),
     sets: keptClient("sets", SetsReply, HERE, t),
     setups: keptClient("setups", SetupsReply, HERE, t),
+    instruments: keptClient("instruments", InstrumentsReply, HERE, t),
   };
 }
 const step = (flow: string, say: string) => FLOWS.find((f) => f.id === flow)!.steps.find((s) => s.say === say)!;
@@ -83,13 +85,21 @@ test("a pedalboard saved in QDAW on one computer opens on the desk from another"
   expect(await browser(bo).setups.list()).toEqual([]);
 });
 
-test.each(["pedals", "stacks", "sets", "setups"] as const)("%s: only a body of its own shape is kept, and no more than designs keep", async (kind) => {
+const harp = { params: Array.from({ length: NPARAMS }, (_, i) => clampParam(i, 0.5)) };
+test("an instrument kept before a knob was added still comes back, that knob at its lowest", async () => {
+  const { instruments } = browser(ana), old = harp.params.slice(0, -1);
+  await instruments.keep({ id: "i-1", name: "Harp", at: 1, body: { params: old } });
+  expect((await browser(ana).instruments.list())!.map((i) => i.body.params)).toEqual([[...old, clampParam(NPARAMS - 1, NaN)]]);
+  expect(await browser(bo).instruments.list()).toEqual([]);
+});
+
+test.each(["pedals", "stacks", "sets", "setups", "instruments"] as const)("%s: only a body of its own shape is kept, and no more than designs keep", async (kind) => {
   const t = await tokenFor(`cy-${kind}`);
   const put = (body: unknown) => fetch(`${HERE}/${kind}?token=${t}`, { method: "PUT", body: JSON.stringify(body) }).then((r) => r.status);
   expect(await put({ id: "a", name: "A", at: 1, body: "a barn" })).toBe(400);
   expect(await put({ id: "A B", name: "A", at: 1, body: [] })).toBe(400);
   expect((await fetch(`${HERE}/${kind}`)).status).toBe(401);
-  const good = { pedals: board, stacks: stack, sets: set, setups: setup }[kind];
+  const good = { pedals: board, stacks: stack, sets: set, setups: setup, instruments: harp }[kind];
   for (let i = 0; i < KEPT_MAX; i++) expect(await put({ id: `k-${i}`, name: `K ${i}`, at: i, body: good })).toBe(200);
   expect(await put({ id: "one-more", name: "More", at: 99, body: good })).toBe(409);
   expect(await put({ id: "k-0", name: "Changed", at: 100, body: good })).toBe(200);
