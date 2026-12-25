@@ -7,6 +7,7 @@ import { createRequire } from "node:module";
 import { resolve } from "node:path";
 import { rustybuns } from "./.rustybuns/vite";
 import { DESKTOP_REDIRECTS, pageInputs } from "./pages";
+import { versioned } from "./version";
 
 const req = createRequire(resolve(__dirname, "packages/desktop/package.json"));
 const reactAlias = {
@@ -21,7 +22,7 @@ const desktopRoutes: Plugin = {
   generateBundle() { this.emitFile({ type: "asset", fileName: "_redirects", source: DESKTOP_REDIRECTS }); },
 };
 export default defineConfig({
-  plugins: [rustybuns(), desktopRoutes],
+  plugins: [rustybuns(), desktopRoutes, versioned("desktop")],
   root: __dirname,
   publicDir: resolve(__dirname, "public"),
   resolve: {

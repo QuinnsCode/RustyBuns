@@ -1314,6 +1314,9 @@ The desktop app has all of Qollab Studio's pages, not only QDAW: the front door,
 
 - The page list is `apps/fm-daw/pages.ts`, read by both `vite.config.ts` (the web) and `vite.desktop.config.ts`, so a new page reaches both. The desktop build writes a `_redirects` file (`DESKTOP_REDIRECTS`): `/desk` and `/sesh/<name>` are the DAW and `/paths` goes to the front door, as the Worker does online. The window opens on the DAW at `/`.
 - Build it with `bun run desktop:build` in `apps/fm-daw`. The test is `test/desktop-pages.test.ts`, which serves those pages through the desktop host's own asset server.
+- The web and the desktop app carry one version: `package.json`'s number and the commit (`apps/fm-daw/version.ts`). It is the last line of the logo menu, and `/version.json` on either. The desktop app asks the live site for its own when the menu first opens, and says **The web is newer** with a link to the downloads.
+- To release both from one commit: change the number in `package.json` (and `bun.lock`), deploy the web, then tag that commit `fm-daw-v<number>`. A tag that names another number fails its build.
+- The hourly run builds the desktop app on both Macs and both Linuxes, plays Test Tone through the CLAP and VST3 hosts there, and starts the finished file (`scripts/desktop-smoke.ts`).
 
 </details>
 

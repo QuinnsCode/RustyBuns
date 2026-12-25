@@ -11,6 +11,7 @@ import "./shell.css";
 import { eqosys } from "@rustybuns/util/eqosys";
 import { mountPalette, type Palette } from "@rustybuns/util/palette";
 import { APP, EQOSYS, SIGN_IN_FROM } from "./account.ts";
+import { buildLine } from "./build.ts";
 import { SKIN } from "./guest-list.ts";
 import { appsList } from "./menu-apps.ts";
 import { DOOR } from "./paths.ts";
@@ -152,6 +153,7 @@ function logoMenu(bar: HTMLElement, slot: (s: Slot) => HTMLElement, palette: Pal
   });
   const hasOwn = () => [...body.children].some((c) => c instanceof HTMLElement && !c.hidden) || !!extra.querySelector(".qs-slot:not(:empty)");
 
+  const toggles = new Set<(open: boolean) => void>();
   // the foot: home, Cmd+K, the keys
   const foot = document.createElement("div"); foot.className = "qs-pm-foot";
   const act = (e: HTMLElement, cls: string, ic: string, label: string) => { e.className = cls; e.innerHTML = `${icon(ic, 16)}<span>${label}</span>`; foot.append(e); return e; };
@@ -163,12 +165,11 @@ function logoMenu(bar: HTMLElement, slot: (s: Slot) => HTMLElement, palette: Pal
     extra.append(slot("name"), slot("tools"), slot("sound"), slot("settings"));
     for (const q of [".qs-drop", ".qs-search", ".qs-sound-btn"]) bar.querySelector(q)?.remove();
   }
-  panel.append(tabs, own, apps, foot);
+  panel.append(tabs, own, apps, foot, buildLine((f) => toggles.add(f)));
   left.append(panel);
   const mid = document.createElement("div"); mid.className = "qs-slot qs-mid";
   left.after(mid);
 
-  const toggles = new Set<(open: boolean) => void>();
   const show = (on: boolean) => {
     if (on === !panel.hidden) return;
     if (on) { const has = hasOwn(); tabs.hidden = !has; pick(has ? own : apps); }
