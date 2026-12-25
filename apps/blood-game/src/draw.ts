@@ -6,7 +6,7 @@ export interface Ring { x: number; y: number; at: number; lit: boolean }
 export interface View { left: number; top: number; scale: number; w: number; h: number }
 export interface Scene { night: Night; rings: Ring[]; wake: { x: number; y: number; at: number }[]; now: number; calm: boolean }
 
-const TAU = Math.PI * 2, FOG = 192;
+const TAU = Math.PI * 2, FOG = 256;
 /** A steady 0..1 for a pair of whole numbers: the same rock keeps its shape every frame. */
 const hash = (a: number, b: number) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };
 const mix = (a: readonly number[], b: readonly number[], t: number, alpha = 1) => `rgba(${a.map((v, i) => Math.round(v + (b[i]! - v) * t)).join(",")},${alpha})`;
@@ -22,14 +22,15 @@ export function drawer(canvas: HTMLCanvasElement) {
   const fog = new OffscreenCanvas(FOG, FOG), f = fog.getContext("2d")!;
   // One tile of soft puffs that wraps, drifted twice at two speeds.
   const puffs = new OffscreenCanvas(FOG, FOG), p = puffs.getContext("2d")!;
-  for (let i = 0; i < 46; i++) {
-    const x = hash(i, 1) * FOG, y = hash(i, 2) * FOG, r = 18 + hash(i, 3) * 34;
+  for (let i = 0; i < 40; i++) {
+    const x = hash(i, 1) * FOG, y = hash(i, 2) * FOG, r = 24 + hash(i, 3) * 46;
     for (const ox of [-FOG, 0, FOG]) for (const oy of [-FOG, 0, FOG]) {
       const s = p.createRadialGradient(x + ox, y + oy, 0, x + ox, y + oy, r);
-      s.addColorStop(0, "rgba(190,214,218,.17)"); s.addColorStop(1, "rgba(190,214,218,0)");
+      s.addColorStop(0, "rgba(168,196,204,.085)"); s.addColorStop(1, "rgba(168,196,204,0)");
       p.fillStyle = s; p.fillRect(x + ox - r, y + oy - r, r * 2, r * 2);
     }
   }
+  const drifting = f.createPattern(puffs, "repeat")!;
 
   return (s: Scene) => {
     const dpr = Math.min(devicePixelRatio || 1, 2), w = canvas.clientWidth, h = canvas.clientHeight;
@@ -42,6 +43,9 @@ export function drawer(canvas: HTMLCanvasElement) {
     g.fillStyle = sea; g.fillRect(0, 0, w, h);
     toView();
     const near = (x: number, y: number) => Math.max(0, 1 - Math.hypot(x - n.x, y - n.y) / n.sight);
+
+    // The shoals that close the sea in: the boat goes no further.
+    g.strokeStyle = "rgba(226,214,178,.5)"; g.lineWidth = .5; g.setLineDash([2.4, 1.8]); g.strokeRect(0, 0, SIZE, SIZE); g.setLineDash([]);
 
     g.lineCap = "round"; g.lineWidth = .22;
     for (let i = 0; i < 150; i++) {
@@ -104,11 +108,11 @@ export function drawer(canvas: HTMLCanvasElement) {
 
     // The fog covers the window. Light cuts holes in it; it thins a little as the sky does.
     const across = Math.max(w, h) / v.scale, x0 = SIZE / 2 - across / 2, y0 = (h / 2 - v.top) / v.scale - across / 2, q = FOG / across;
-    f.globalCompositeOperation = "copy"; f.fillStyle = mix([30, 52, 61], [150, 148, 146], day, .965 - day * .12); f.fillRect(0, 0, FOG, FOG);
+    f.globalCompositeOperation = "copy"; f.fillStyle = mix([17, 34, 43], [142, 138, 136], day, .97 - day * .12); f.fillRect(0, 0, FOG, FOG);
     f.globalCompositeOperation = "source-over";
     for (const [sx, sy] of [[2.2, .9], [-1.3, 1.6]] as const) {
-      const ox = ((now * sx) % FOG + FOG) % FOG, oy = ((now * sy) % FOG + FOG) % FOG;
-      for (const a of [ox - FOG, ox]) for (const b of [oy - FOG, oy]) f.drawImage(puffs, a, b);
+      drifting.setTransform(new DOMMatrix().translate(now * sx, now * sy));
+      f.fillStyle = drifting; f.fillRect(0, 0, FOG, FOG);
     }
     f.globalCompositeOperation = "destination-out";
     const hole = (x: number, y: number, r: number, k: number) => {

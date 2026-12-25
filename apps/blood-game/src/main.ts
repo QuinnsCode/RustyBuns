@@ -60,7 +60,7 @@ function hud() {
   pips("oil", 3, (i) => (i < 3 - night.knocks ? "" : "off"));
 }
 function over() {
-  playing = false;
+  playing = false; hud();
   const was = best(), s = left();
   if (night.phase === "won") {
     $("title").textContent = "All five lit";
@@ -71,7 +71,7 @@ function over() {
     $("goal").textContent = `You lit ${night.lit} of 5. ${night.phase === "dark" ? "Three knocks spilled the last of the oil." : "The rest stayed dark all night."}`;
   }
   $("best").textContent = best() ? `Your best: ${best()} seconds to spare.` : "";
-  $("play").textContent = "New night"; $("again").hidden = false; $("card").hidden = false; $("play").focus();
+  $("how").hidden = true; $("play").textContent = "New night"; $("again").hidden = false; $("card").hidden = false; $("play").focus();
 }
 
 function tick() {
