@@ -3,6 +3,7 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { local as boot } from "./app-kit.ts";
 import { give, type Exec } from "../src/agent-run.ts";
+import { stillClock } from "./still-clock.ts";
 
 // These run the app end to end (real git, password hashes, in-process D1): fine alone,
 // but a full run on a busy machine can stretch one past bun's 5s default.
@@ -673,7 +674,7 @@ test("a hosted agent runs with a write token of its own, and loses it when its r
   expect(await call.env.DB.prepare("SELECT token FROM agent_runs WHERE id = ?").bind(row.id).first()).toEqual({ token: null });
 });
 
-test("the day's hosted-run limit counts starts, not stops or notes", async () => {
+test("the day's hosted-run limit counts starts, not stops or notes", stillClock(async () => {
   const { call } = await app();
   call.env.AGENT_REVIEW_MS = "60000";
   call.env.ADMINS = "boss";   // on a desktop everyone is an admin, and admins aren't counted
@@ -684,7 +685,7 @@ test("the day's hosted-run limit counts starts, not stops or notes", async () =>
   const over = await post("/api/repos/ryan/lab/agents", { path: "a.js", harness: "claude", task: "again" });
   expect(over.status).toBe(429);
   expect(await over.json()).toMatchObject({ error: expect.stringContaining("limited to 1 per day") });
-});
+}));
 
 test("a batch the merge refuses waits, held, in the merge's own words", async () => {
   const { call, post } = await app();

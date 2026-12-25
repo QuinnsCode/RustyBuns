@@ -113,8 +113,8 @@ export const COURSE_PAGE = "/course.html";
 /** The Tour (src/tour/): marketing pages, one per offering, live demos inside; this address is its index. */
 export const TOUR_PAGE = "/tour.html";
 
-/** What a Learn path is about: the gear set-up course, the circuitry, the physics of the parts, or making the boards. */
-export type Subject = "setup" | "ee" | "physics" | "boards";
+/** What a Learn path is about: the gear set-up course, the circuitry, the physics of the parts, making the boards, or mixing. */
+export type Subject = "setup" | "ee" | "physics" | "boards" | "mix";
 /** A path is formal and goes deep; Explore is the same subject for kids to high school: pictures and toys, short words. */
 export type PathLevel = "path" | "explore";
 export type LessonGroup = { say: string; lessons: readonly Lesson[] };
@@ -144,6 +144,7 @@ export const LEARN_PATHS: readonly LearnPath[] = [
   { id: "ee", name: "Electrical Engineering", why: "Circuits: from one component to 100W power-stage.", level: "path", subject: "ee", groups: conceptGroups("ee"), sits: { hard: .78, maths: .7 } },
   { id: "physics", name: "Solid-state physics", why: "Why a diode does what it does: atoms, bands, junctions, and more.", level: "path", subject: "physics", groups: conceptGroups("physics"), sits: { hard: .92, maths: .9 } },
   { id: "boards", name: "Computer Engineering", why: "Make circuit boards: schematic, layout, fab files, solder points/pads and more.", level: "path", subject: "boards", groups: conceptGroups("boards"), sits: { hard: .62, maths: .45 } },
+  { id: "mix", name: "Sound and mixing", why: "Make a song clear: levels, headroom, pan, the ear and EQ, on QDAW's own beat.", level: "path", subject: "mix", groups: conceptGroups("mix"), sits: { hard: .34, maths: .36 } },
   { id: "explore-setup", name: "Make it loud", why: "Plug things in and hear what each box does.", level: "explore", subject: "setup", groups: exploreGroups("explore-setup"), sits: { hard: .06, maths: .1 } },
   { id: "explore-ee", name: "Circuits", why: "Light an LED, make a speaker buzz.", level: "explore", subject: "ee", groups: exploreGroups("explore-ee"), sits: { hard: .18, maths: .52 } },
   { id: "explore-physics", name: "What's inside a part", why: "See what is inside a diode, and how it affects the sound wave.", level: "explore", subject: "physics", groups: exploreGroups("explore-physics"), sits: { hard: .32, maths: .74 } },

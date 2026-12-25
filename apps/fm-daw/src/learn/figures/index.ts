@@ -111,6 +111,13 @@ export const FIGURES = {
   "sample-hear": () => import("./sample-hear.ts"),
   "key-to-note": () => import("./key-to-note.ts"),
   "midi-wire": () => import("./midi-wire.ts"),
+  // Sound and mixing (#8185): the desk's demo song in four parts, on mix-bench.ts
+  "mix-faders": () => import("./mix-faders.ts"),
+  "mix-headroom": () => import("./mix-headroom.ts"),
+  "mix-pan": () => import("./mix-pan.ts"),
+  "mix-ear": () => import("./mix-ear.ts"),
+  "mix-cut": () => import("./mix-cut.ts"),
+  "mix-shape": () => import("./mix-shape.ts"),
 } satisfies Record<string, () => Promise<{ mount: MountFigure }>>;
 
 export type FigureId = keyof typeof FIGURES;

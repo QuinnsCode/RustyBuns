@@ -3,6 +3,7 @@ import { apply, empty, fromText, merge, mergeWords, replay, text, type Applied, 
 import { diffToOps } from "../src/sync.ts";
 import { run } from "../agents.ts";
 import { accounts, local, post } from "./app-kit.ts";
+import { stillClock } from "./still-clock.ts";
 
 describe("lines", () => {
   test("ops address lines by id, so edits elsewhere don't shift them", () => {
@@ -489,7 +490,7 @@ describe("handles", () => {
 describe("rate limits", () => {
   const ip = { "cf-connecting-ip": "203.0.113.7" };
 
-  test("count requests from the internet, per IP before sign-in and per handle after", async () => {
+  test("count requests from the internet, per IP before sign-in and per handle after", stillClock(async () => {
     const { call, signup, claim, person } = await accounts({ ADMINS: "boss-person" });
     const boss = await person("boss@example.com", "boss-person");
     // Five accounts an hour from one IP; the desktop and the tests (no cf-connecting-ip) are never counted.
@@ -525,9 +526,9 @@ describe("rate limits", () => {
     await put(boss, [{ name: "repo", max: 1, window_s: 86400, enabled: false }]);
     expect((await repo(ana, "three")).status).toBe(201);
     expect((await claim(ana, "nope-nope", ip)).status).toBe(409);
-  });
+  }));
 
-  test("over a limit that queues: a place in line, then the dig runs once there's room", async () => {
+  test("over a limit that queues: a place in line, then the dig runs once there's room", stillClock(async () => {
     const call = await local({ GH_CLI: "off", ADMINS: "boss" });
     const real = globalThis.fetch;
     globalThis.fetch = (async (u: string) => {
@@ -600,7 +601,7 @@ describe("rate limits", () => {
       expect(jobs[0]).toMatchObject({ what: "fork of no-such-level", state: "done", result: { error: expect.any(String) } });
       expect(jobs[0].status).toBeGreaterThanOrEqual(400);
     } finally { globalThis.fetch = real; }
-  });
+  }));
 
   test("every edit over the socket gets an answer, even when something breaks on the way (#659)", async () => {
     const call = await local();

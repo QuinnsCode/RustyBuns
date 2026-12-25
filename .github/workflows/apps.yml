@@ -56,7 +56,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with: { bun-version: "1.4.3" }
-      - run: bun install --frozen-lockfile
+      - run: bash scripts/ci-install.sh
       - env:
           PKGS: "${{ github.event_name == 'workflow_dispatch' && 'packages' || needs.plan.outputs.packageTests }}"
           SKIN: "${{ needs.plan.outputs.skins == 'true' && './packages/util/test/skin.test.ts' || '' }}"
@@ -95,7 +95,7 @@ jobs:
         with: { fetch-depth: 0 }
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with: { bun-version: "1.4.3" }
-      - run: bun install --frozen-lockfile
+      - run: bash scripts/ci-install.sh
       - env:
           CHANGED_TESTS: "${{ needs.plan.outputs.tests }}"
           LANE: "scripts ${{ matrix.shard }}"
@@ -145,7 +145,7 @@ jobs:
           files=$(git diff --name-only --diff-filter=AM "$BASE" HEAD -- '*.test.ts')
           if [ -z "$files" ]; then echo "No test file changed." | tee -a "$GITHUB_STEP_SUMMARY"; exit 0; fi
           filters=$(echo "$files" | grep -oE '^(apps|packages)/[^/]+' | sort -u | sed 's|^|--filter ./|' | tr '\n' ' ')
-          bun install --frozen-lockfile --filter rustybuns $filters
+          bash scripts/ci-install.sh --filter rustybuns $filters
           { echo '### Do the new tests bite?'; echo '```'; bun scripts/test-bites.ts --base "$BASE" --lines --mutate 10 --facts "$RUNNER_TEMP/bites.json" 2>&1; echo '```'; } | tee -a "$GITHUB_STEP_SUMMARY" || true
       - name: lane
         if: always()
@@ -201,7 +201,7 @@ jobs:
         with: { workspaces: "${{ matrix.cargo }}" }
       # Only the root (TypeScript, bun's types) and this job's app workspaces (one, or a group's six) with what they depend on, not the whole repo's
       # 3 GB: ~3 s instead of ~15. An app whose tests import another app's code lists it as a "workspace:*" devDependency.
-      - run: bun install --frozen-lockfile --filter rustybuns ${{ matrix.filters }}
+      - run: bash scripts/ci-install.sh --filter rustybuns ${{ matrix.filters }}
         working-directory: .
       - if: matrix.prep
         run: ${{ matrix.prep }}
@@ -249,7 +249,7 @@ jobs:
         with: { fetch-depth: 0 }
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with: { bun-version: "1.4.3" }
-      - run: bun install --frozen-lockfile
+      - run: bash scripts/ci-install.sh
       # BASE: main as merged into this PR checkout, not the base the PR last recorded; no PR, the root (scripts/ci-base.ts).
       - env: { PR_BASE: "${{ github.event.pull_request.base.sha }}", PR_HEAD: "${{ github.event.pull_request.head.sha }}" }
         run: bun scripts/ci-base.ts >> "$GITHUB_ENV"
@@ -274,7 +274,7 @@ jobs:
         with: { fetch-depth: 0 }
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with: { bun-version: "1.4.3" }
-      - run: bun install --frozen-lockfile
+      - run: bash scripts/ci-install.sh
       # BASE: main as merged into this PR checkout, not the base the PR last recorded; no PR, the root (scripts/ci-base.ts).
       - env: { PR_BASE: "${{ github.event.pull_request.base.sha }}", PR_HEAD: "${{ github.event.pull_request.head.sha }}" }
         run: bun scripts/ci-base.ts >> "$GITHUB_ENV"
