@@ -44,27 +44,29 @@ test.skipIf(!hasChrome)("stand up and see the room, Esc closes You alone, and th
   await page(`qjam.stand()`);
   await until(tab, `qjam.state().you.seat === null && qjam.cameraStill()`, "the camera behind you, at rest", 60_000);
   step("camera still");
-  // the bug needed one edge pixel whose colour was read below zero, which most frames don't have: here your whole figure's is
+  // the bug needed one edge pixel whose colour was read a hair below zero, which most frames don't have: here your whole
+  // figure's is, so the first picture tells. (Much below zero, the look's root has a minus on both sides and comes out fine.)
   expect(await page<number>(`(() => {
     let n = 0;
     for (const scene of scenes) scene.traverse(({ geometry }) => {
       const { surface, color } = geometry?.attributes ?? {};
-      if (surface && color) { color.array.fill(-0.02); color.needsUpdate = true; n++; }
+      if (surface && color) { color.array.fill(-0.0005); color.needsUpdate = true; n++; }
     });
     return n;
   })()`)).toBeGreaterThan(0);
   const size = (width: number, height: number) => tab.call("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false });
   await size(400, 280);
-  console.log("[black] undrawn", await black(tab)); step("undrawn");
+  expect(await black(tab)).toBeGreaterThan(0.4); // no room drawn: all black but the page's own words and buttons
+  step("undrawn");
   await draws(tab, true);
-  // the first picture shows the room, unless it caught a frame the room skipped
+  // one picture is enough, unless it caught a frame the room skipped
   let dark = 1;
-  for (let i = 0; i < 3 && dark >= 0.5; i++) { dark = await black(tab); step(`shot ${i}`); }
+  for (let i = 0; i < 3 && dark > 0.25; i++) { dark = await black(tab); step(`shot ${i}`); }
   console.log("[black]", dark);
   await draws(tab, false);
   await size(1000, 700);
   step("draws off");
-  expect(dark).toBeLessThan(0.5);
+  expect(dark).toBeLessThan(0.25);
 
   const esc = () => page(`void document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", code: "Escape", bubbles: true, cancelable: true }))`);
   await page(`document.getElementById("qs-you").click()`);
