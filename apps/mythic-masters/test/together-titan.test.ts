@@ -75,7 +75,7 @@ test.skipIf(!chromePath())("the hunt goes on while a friend is in the city or a 
   const inside = async (where: "city" | "lock") => {
     await waitFor(a, `a in the ${where}`, `!!mythicMasters.world.state().${where}`, 20_000);
     const t0 = (await a.eval<Here>(HERE)).t ?? NaN;
-    await Bun.sleep(6000);
+    await Bun.sleep(6000); // sleep: the hunt's own clock has to run on while we stand inside
     const [ha, hb] = await Promise.all([a.eval<Here>(HERE), b.eval<Here>(HERE)]);
     expect((ha.t ?? NaN) - t0).toBeGreaterThan(3);
     expect(Math.abs((ha.t ?? NaN) - (hb.t ?? NaN))).toBeLessThan(3); // a page behind catches up once it is 1.5 s out (titans.ts LEVEL)
