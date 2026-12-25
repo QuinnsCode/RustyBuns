@@ -57,6 +57,21 @@ const run = (cmd: string[]) => {
   try { return Bun.spawnSync(cmd, { stdout: "pipe", stderr: "ignore" }).stdout.toString(); } catch { return ""; }
 };
 
+/** The ps command `parsePs` reads. */
+export const PS = ["ps", "-A", "-o", "pid=,ppid=,pgid=,rss=,etime=,stat=,args="];
+
+/** What `PS` prints, with each process's working directory from `cwds` ("" when it isn't there). */
+export function parsePs(text: string, cwds = new Map<number, string>()): Proc[] {
+  const out: Proc[] = [];
+  for (const l of text.split("\n")) {
+    const m = /^\s*(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s+(\S+)\s+(\S+)\s(.*)$/.exec(l);
+    if (!m) continue;
+    const pid = Number(m[1]);
+    out.push({ pid, ppid: Number(m[2]), pgid: Number(m[3]), rss: Number(m[4]), age: parseEtime(m[5]!), stat: m[6]!, cwd: cwds.get(pid) ?? "", args: m[7]!.trim() });
+  }
+  return out;
+}
+
 /** Every process we can see, with its parent and working directory (lsof on a Mac, /proc on Linux). A deleted cwd keeps its old path. */
 export function processes(): Proc[] {
   const cwds = new Map<number, string>();
@@ -70,14 +85,7 @@ export function processes(): Proc[] {
       else if (l[0] === "n" && pid) cwds.set(pid, l.slice(1));
     }
   }
-  const out: Proc[] = [];
-  for (const l of run(["ps", "-A", "-o", "pid=,ppid=,pgid=,rss=,etime=,stat=,args="]).split("\n")) {
-    const m = /^\s*(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s+(\S+)\s+(\S+)\s(.*)$/.exec(l);
-    if (!m) continue;
-    const pid = Number(m[1]);
-    out.push({ pid, ppid: Number(m[2]), pgid: Number(m[3]), rss: Number(m[4]), age: parseEtime(m[5]!), stat: m[6]!, cwd: cwds.get(pid) ?? "", args: m[7]!.trim() });
-  }
-  return out;
+  return parsePs(run(PS), cwds);
 }
 
 /** `dir` and its resolved path (/tmp is /private/tmp on a Mac), so a cwd matches whichever one the kernel reports. */
@@ -194,7 +202,7 @@ export function stoppedLeftovers(procs: Proc[], self = process.pid): Proc[] {
 const SCRATCH = /\/claude-\d+\/([^/]+)(\/|$)/;
 const keyOf = (dir: string) => dir.replace(/[^A-Za-z0-9]/g, "-");
 /** A shell Claude Code runs a command or a monitor in: under pid 1, its session is gone. */
-const SESSION_SHELL = /^\/bin\/(zsh|bash|sh) -c source \S*\/\.claude\/shell-snapshots\//;
+export const SESSION_SHELL = /^\/bin\/(zsh|bash|sh) -c source \S*\/\.claude\/shell-snapshots\//;
 
 /** Claude Code shells whose session is gone (parent pid 1), and what still runs under them. */
 export function leftShells(procs: Proc[], self = process.pid): Proc[] {
