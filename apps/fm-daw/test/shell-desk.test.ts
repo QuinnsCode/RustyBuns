@@ -47,17 +47,17 @@ test.skipIf(!hasChrome)("the desk's bar is one slim row with the transport in it
 
     // the menu's last line names the build; the desktop's asks the live site as it opens, and again if it was offline
     expect(await tab.eval<string>(`document.querySelector(".qs-pm-build").textContent`)).toMatch(/^Web \d+\.\d+\.\d+ \([0-9a-f]{7}/);
-    expect(await tab.eval<(string | null)[]>(`(async () => {
+    await tab.eval(`(async () => {
       const { buildLine } = await import("/src/build.ts");
-      const mine = { version: "0.1.0", commit: "aaaaaaaaaaaa", at: 100, on: "desktop" };
-      const answers = [null, { version: "0.2.0", commit: "bbbbbbbbbbbb", at: 200, on: "web" }];
-      let toggle, asks = 0;
-      const line = buildLine((f) => { toggle = f; }, mine, async () => answers[asks++]);
-      const said = [];
-      for (let i = 0; i < 3; i++) { toggle(true); await new Promise((r) => setTimeout(r)); toggle(false); said.push(line.textContent); }
-      return [...said, line.querySelector("a")?.getAttribute("href") ?? null, String(asks)];
-    })()`)).toEqual(["Desktop 0.1.0 (aaaaaaa)", "Desktop 0.1.0 (aaaaaaa) · The web is newer", "Desktop 0.1.0 (aaaaaaa) · The web is newer",
-      "https://github.com/QuinnsCode/RustyBuns/releases?q=fm-daw-v&expanded=true", "2"]);
+      const live = { version: "0.2.0", commit: "bbbbbbbbbbbb", at: 200, on: "web" }, b = window.desktopLine = { said: [] };
+      // the first ask finds the site offline; \`said\` is the line as each ask went out
+      b.line = buildLine((f) => { b.toggle = f; }, { version: "0.1.0", commit: "aaaaaaaaaaaa", at: 100, on: "desktop" }, async () => b.said.push(b.line.textContent) === 1 ? null : live);
+    })()`);
+    await waitFor(tab, "the menu opened again after an offline ask asks again", `(desktopLine.toggle(true), desktopLine.said.length === 2)`, 10_000);
+    await waitFor(tab, "the desktop's line links to the downloads", `!!desktopLine.line.querySelector("a")`, 10_000);
+    // answered, so opening the menu once more asks nothing (an ask goes out as it opens)
+    expect(await tab.eval<unknown[]>(`(desktopLine.toggle(true), [desktopLine.said, desktopLine.line.textContent, desktopLine.line.querySelector("a").getAttribute("href")])`)).toEqual([
+      ["Desktop 0.1.0 (aaaaaaa)", "Desktop 0.1.0 (aaaaaaa)"], "Desktop 0.1.0 (aaaaaaa) · The web is newer", "https://github.com/QuinnsCode/RustyBuns/releases?q=fm-daw-v&expanded=true"]);
 
     // You opens the desk's set-up pop-ups
     await tab.eval(`document.querySelector(".qs-shell #qs-you").click(); [...document.querySelectorAll("#qs-you-panel .act")].find((e) => e.firstChild.textContent === "Keys and MIDI").click()`);
