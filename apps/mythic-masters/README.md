@@ -140,7 +140,10 @@ limb, foot and palette come from one kit, `proposals/house/kit.ts`, and a beast 
 body plan beside it (`quadruped.ts`, `biped.ts`, `longneck.ts`) that writes its sheet. The Kelpie, the Minotaur and
 the Loch Ness Monster are built this way; `bun proposals/house/lineup.ts <id ...>` draws beasts side by side at
 true scale ([the three beside the starters](docs/shots-2026-11-22-house/lineup-pilots.jpg)). The rest of the roster
-is still in its older looks. The plan to move every beast onto the kit (#5759) closed on 2026-12-06: the worst beasts
+is still in its older looks. The five starters' skin, coat and eyes are drawn in the game over their models, with no
+rebuild: `src/hide.ts` (ox, toad, ape and gecko skin), `src/fur.ts` (strands) and `src/eyes.ts`, where one row of
+`LOOKS` is a beast's iris, pupil, lids and mood. `mythicMasters.shelf().focus("squonk", "face")` on `?gallery=0` fills
+the frame with a head. The plan to move every beast onto the kit (#5759) closed on 2026-12-06: the worst beasts
 are rebuilt one at a time from a reference picture instead (#7198, the agropelter first).
 
 Each creature is one sheet, `beasts/<id>.json`, and one form: a legend has no young or elder version. A bound

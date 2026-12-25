@@ -101,7 +101,7 @@ const REALS: Record<RealSkin, { tall: number; dry: number; damp: number; dark: n
   // loose wet skin: folds, warts of every size, pores between
   toad: { tall: 0.01, dry: 0.6, damp: 0.2, dark: 0.4, freq: 60, h: "float a = hdCell( p * 16.0 ), b = hdCell( p * 34.0 + 5.0 ), big = step( 0.45, hdNoise( p * 7.0 + 2.0 ) ); float f = abs( 2.0 * hdNoise( p * vec3( 8.0, 15.0, 8.0 ) ) - 1.0 ); h = 0.3 * smoothstep( 0.0, 0.25, f ) + 0.45 * big * ( 1.0 - smoothstep( 0.1, 0.42, a ) ) + 0.3 * ( 1.0 - smoothstep( 0.1, 0.45, b ) ) + 0.08 * hdNoise( p * 60.0 );" },
   // an ape's bare face and palms: fine creases, dull
-  ape: { tall: 0.0012, dry: 0.9, damp: 0.6, dark: 0.2, freq: 90, h: "float w = abs( 2.0 * hdNoise( p * vec3( 30.0, 80.0, 30.0 ) ) - 1.0 ), v = abs( 2.0 * hdNoise( p * 90.0 + 9.0 ) - 1.0 ); h = 0.65 * smoothstep( 0.0, 0.3, w ) + 0.35 * smoothstep( 0.0, 0.35, v );" },
+  ape: { tall: 0.0006, dry: 0.85, damp: 0.6, dark: 0.1, freq: 90, h: "float w = abs( 2.0 * hdNoise( p * vec3( 30.0, 80.0, 30.0 ) ) - 1.0 ), v = abs( 2.0 * hdNoise( p * 90.0 + 9.0 ) - 1.0 ); h = 0.65 * smoothstep( 0.0, 0.3, w ) + 0.35 * smoothstep( 0.0, 0.35, v );" },
   // round pebbles packed close with a bigger one here and there, a little sticky
   gecko: { tall: 0.007, dry: 0.6, damp: 0.16, dark: 0.5, freq: 62, h: "float a = hdCell( p * 62.0 ), b = hdCell( p * 21.0 + 3.0 ); h = 0.6 * sqrt( 1.0 - smoothstep( 0.0, 0.62, a ) ) + 0.5 * ( 1.0 - smoothstep( 0.08, 0.36, b ) );" },
 };
@@ -123,6 +123,3 @@ export function realDetail(s: RealSkin, cover: string) {
     }`,
   };
 }
-/** TRIAL: 0 keeps a beast's storybook colours, 1 mutes them to a real animal's. */
-export const TONE = { value: 1 };
-export const TONE_COLOR = "\n  { float l = dot( diffuseColor.rgb, vec3( 0.3, 0.59, 0.11 ) ); diffuseColor.rgb = mix( diffuseColor.rgb, mix( vec3( l ), diffuseColor.rgb, 0.5 ) * vec3( 0.92, 0.84, 0.74 ), uTone ); }";

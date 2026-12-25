@@ -115,6 +115,11 @@ kelpie: () => quadruped({
 }),
 ```
 
+**The starters' eyes (owner, 2026-12-24: "real skins, storybook colours", and "heads and eyes" are what sells a beast).** The
+game draws them in place of the sheet's (`src/eyes.ts`, `LOOKS`): a wet ball, an iris and pupil after the real animal, and
+two lids of the hide's own colour. The mood is in the lids, not in a painted brow: how far open, and which way they slant.
+Nostrils are hollows in the skin, never dark balls on it. A beast given a row there also needs its skin in `src/hide.ts`.
+
 **The eye and the game.** The game gives every ball in the `eye` material a slit pupil at runtime
 (`src/eyes.ts`). The house eye draws its own round pupil, so it uses no `eye` material (`white`, `iris`, `pupil`,
 `glint`) and the game adds nothing. The iris and pupil are flattened lenses turned to the game's gaze (forward,

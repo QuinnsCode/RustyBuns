@@ -15,7 +15,7 @@ const LONG: Coat = { long: 0.036, dense: 95, lie: 0.75, thin: 0, band: 0, bare: 
 /** The coat of a beast that has one of its own, after the animal it is most like. */
 const OWN: Readonly<Record<string, Coat>> = {
   hodag: { long: 0.03, dense: 75, lie: 1.0, thin: 0.72, band: 0, bare: [0.05, 0.2] }, // wiry bristles over ox hide
-  squonk: { long: 0.03, dense: 60, lie: 0.5, thin: 0.93, band: 0, bare: [0.02, 0.1] }, // a few stray hairs on toad skin
+  squonk: { long: 0.03, dense: 60, lie: 0.5, thin: 0.93, band: 0, bare: [0.1, 0.22] }, // a few stray hairs on toad skin
   agropelter: { long: 0.07, dense: 85, lie: 1.0, thin: 0, band: 0, bare: [0.055, 0.15] }, // an orangutan's shag, its face bare
   jackalope: { long: 0.036, dense: 125, lie: 0.8, thin: 0, band: 1, bare: [0.012, 0.16] }, // a hare's soft agouti
 };
