@@ -55,7 +55,13 @@ export function warmPage(page: string, ready = "true") {
  * checks state, not pictures, whose page work runs on its frames (a meter's fall, a poll on a busy main thread).
  */
 export const noDraws = (tab: Tab) =>
-  tab.call("Page.addScriptToEvaluateOnNewDocument", { source: "for (const f of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced', 'drawRangeElements']) WebGL2RenderingContext.prototype[f] = () => {};" });
+  tab.call("Page.addScriptToEvaluateOnNewDocument", { source: `for (const f of ["drawArrays", "drawElements", "drawArraysInstanced", "drawElementsInstanced", "drawRangeElements"]) {
+    const draw = WebGL2RenderingContext.prototype[f];
+    WebGL2RenderingContext.prototype[f] = function (...args) { if (globalThis.testDraws) draw.apply(this, args); };
+  }` });
+
+/** After `noDraws`, the page's WebGL draws again (or stops): for the one part of a journey that reads the picture. */
+export const draws = (tab: Tab, on: boolean) => tab.eval<void>(`void (globalThis.testDraws = ${on})`);
 
 /**
  * The shared bar's corner boxes, [left, top, width, height] for the logo, the You chip and the bar, once the
