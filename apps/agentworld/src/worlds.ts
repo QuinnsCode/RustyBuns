@@ -3,6 +3,7 @@
 // one thing to ask an AI next.
 import { HARBOUR_FILES } from "./harbour.ts";
 import { LANTERN_FILES } from "./lanterns.ts";
+import { LIGHTHOUSE_FILES } from "./lighthouse.ts";
 import { ORCHARD_FILES } from "./orchard.ts";
 import { REEF_FILES } from "./reef.ts";
 import { WINDMILL_FILES } from "./windmills.ts";
@@ -15,4 +16,5 @@ export const READY: readonly Ready[] = [
   { name: "Autumn orchard", ask: "make it winter, with bare trees, falling snow and a frozen pond", files: ORCHARD_FILES },
   { name: "Windmill valley", ask: "add a red hot air balloon that drifts over the valley", files: WINDMILL_FILES },
   { name: "Lantern gate", ask: "add a second ghost by the flag, and two more lanterns to find", files: LANTERN_FILES },
+  { name: "Dark lighthouse", ask: "add a third level at the top of the lighthouse, with a sleepy owl to talk to", files: LIGHTHOUSE_FILES },
 ];

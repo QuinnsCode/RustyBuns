@@ -1167,11 +1167,15 @@ A scene that the game selects becomes a memory when it plays to its end. The gam
 
 ### Edit a game's scene in one window, and the edit is a file
 
-Stage opens a game's scene in the game's own renderer. You scrub it, move a camera key or a light, and save it back to its JSON file.
+Stage opens a game's scene in the game's own renderer. You scrub it, drag a camera key or a light, give the cast animation clips, and save it back to its JSON file.
 
 <details><summary>More</summary>
 
 [Stage](apps/stage/README.md) is the studio window. The outliner lists the takes, the look and the cast. The inspector edits the open item, and the timeline has a track for the camera, each cast member, the lights, the lines and the cues. Drag the timeline to scrub on 30 Hz ticks. An edit that would break the scene is refused with its path, and the file stays as it was. Save writes `apps/<app>/scenes/<id>.json` through the dev server, in the file's own layout, so a PR shows only the lines that you changed. Fleet Commander is the first game in it. Its larger scenes are whole battles as data: the [war stage](apps/fleet-commander/README.md#the-war-stage) draws who is there, who fires and what breaks, and the game uses the same stage to film moments of the battle that you are in.
+
+The view has handles. Pause, then drag the dot on a camera key or a light, or drag one of its x, y and z arms. "Free view" moves you back from the scene's camera and draws the camera's path. One drag is one undo.
+
+A scene can also have a `clips` block. A clip plays an animation on a cast member, or moves the cast member. In Fleet Commander the hangar doors open and close, a fighter leaves its pad, and the crew salute, point and nod. The camera and the lights follow a cast member that moves. `ClipPlayer` in `@rustybuns/rig/player` plays the clips on any rig, at any second.
 
 A scene's lights are data now. The optional `look` block in `@rustybuns/util/lab/shotlist` has the sky, fog, a sun, the sky's bounce, the exposure and point lights. A point light stands at a cast name and follows it. A file with no `look` keeps the game's own lights. The guard and the JSON Schema come from one definition, as for the takes.
 
@@ -1194,6 +1198,16 @@ Ships take a pounding first. The shield goes, then the plating, and only then do
 Each weapon has one job. Beams strip a shield, iron rods and missiles finish a ship that has none, and slow shells split the rock she hides behind. A ship has one or two reactors, so she can feed her shield, her drives or her guns, but not all three. In Dead Water, five fighters go into an old war's wreckage beside a black hole, with mines, lightning and solar flares.
 
 Watch them in a row at `/?film=the-war`. Any key skips. The lines are in `apps/fleet-commander/scenes/`, and [the README](apps/fleet-commander/README.md) says when each film plays.
+
+</details>
+
+### Fleet Commander battles have strange places in them
+
+Each battle now has two or three unknown contacts on the table. Send a Scob to read one. It can be a nebula to hide in, a storm that strips shields, a field of old wrecks, a layer of heat your sensors can't see across, a black hole, or a sun about to flare. Some are empty, some hold salvage, and some hide an ambush.
+
+<details><summary>More</summary>
+
+Every place helps and hurts both sides, and the enemy captains only use what they have scouted too. Go round a black hole and it throws you forward. Cross its red ring and you don't come back. In the Chase, each system has its own kind. The rules are in [the design notes](apps/fleet-commander/DESIGN.md), under "Anomalies".
 
 </details>
 
@@ -1226,6 +1240,18 @@ Ask for a game and your agent has the pieces: things to collect, a gate that ope
 - The calls are `spawn`, `pickup`, `zone`, `gate`, `walker` and `goal` in `@world/kit` (`apps/agentworld/src/kit.ts`), one short line each. Walk with WASD or by pressing the ground.
 - The galaxy never runs a neighbour's code. A game goes there as checked numbers and words, and one set of rules (`apps/agentworld/src/play.ts`) plays it in both places.
 - Agents are now told of `move`, `ride`, `bounce` and `chime` too, and the kit's windmill, Ferris wheel and car keep moving in the galaxy.
+
+</details>
+
+### Your agent can build an adventure in Agent World
+
+People who talk and wait for your answer, things to carry, hearts to lose, doors to the next level, and a quiet tune under it all: your agent has a call for each. Try **Dark lighthouse** on the front page, no AI needed: help Nell, mind the geese, answer Pike's riddle in the cave and light the lamp. It plays in the galaxy too.
+
+<details><summary>More</summary>
+
+- The calls are `talk`, `carry`, `hearts`, `level` and `tune` in `@world/kit` ([Agent World's README](apps/agentworld/README.md)). What you have counted comes with you through a door.
+- A level is another file of the world, or the same file run again with a name for where you are.
+- A speaker button turns chimes, game notes and tunes off, and this browser remembers it. Cmd+K has it too.
 
 </details>
 
@@ -1292,7 +1318,7 @@ The gear room teaches more than plugging a guitar in. At the chalkboard, **All 8
 
 ### Learn paths, tuned to you with three taps
 
-Qollab Studio's Learn shows paths: Set up the gear (the 18-lesson course), Electrical engineering, Solid-state physics and Computer engineering, and an Explore track of each for kids to high school. On the first visit, three one-tap questions (what you want to do, your age, how much gear you have set up) put the paths that fit on top. "See everything" shows them all, and "Tune my view again" asks again. Finish a path for its "Qollab Studio Certified" certificate, and every path for "Knowledge Wizard".
+Qollab Studio's Learn shows paths: Set up the gear (the 18-lesson course), Electrical engineering, Solid-state physics, Computer engineering and Sound and mixing, and an Explore track of the first four for kids to high school. On the first visit, three one-tap questions (what you want to do, your age, how much gear you have set up) put the paths that fit on top. "See everything" shows them all, and "Tune my view again" asks again. Finish a path for its "Qollab Studio Certified" certificate, and every path for "Knowledge Wizard".
 
 <details><summary>More</summary>
 
@@ -1305,6 +1331,18 @@ Qollab Studio's Learn shows paths: Set up the gear (the 18-lesson course), Elect
 - A path is data next to the course (`LEARN_PATHS` in `apps/fm-daw/src/paths.ts`): name, one-line why, level, subject, lesson groups, and `sits` (its place on the map, set by hand). A path with no lessons yet shows as a "coming soon" card, so a content PR only adds lessons.
 - The answers and the switch stay in the browser (`src/learn-view.ts`, read through a guard). `arrange()` ranks the paths and opens the best fit that has lessons. The board (`src/learn-board.ts`) is on the door's Learn shelf and the Green Room's Learn tab. The journey test is `test/learn-paths-journey.test.ts`.
 - The level select's Learn landing (`/door.html?menu=1#learn`) shows How it works too: a tile for each path with lessons (Solid-state physics, Electrical engineering, Computer engineering) and for each Explore track, each opening its first lesson with its lesson count. A concept lesson a flow step links to gets a tile under Stops on the walks. Cmd+K finds each path by name. The list is `HOW_IT_WORKS` in `apps/fm-daw/src/paths.ts`; the journey test is `test/door-how-it-works.test.ts`.
+
+</details>
+
+### Learn Sound and mixing: six lessons on a song you mix yourself
+
+A Learn path about making a song clear: what a mix is, level and headroom, pan and width, the ear and frequency, EQ to cut, and EQ to shape. Each lesson opens on a figure that plays QDAW's own demo beat in four parts. You move the faders, clip it, pan it, find a ring and cut it, and hear every change in place. Then the maths, a worked example, problems, and a check on the real desk.
+
+<details><summary>More</summary>
+
+- The song is `demoProject()`, each part rendered by the desk's engine in a worker once a page (`mix-song.ts`, `mix-worker.ts` in `apps/fm-daw/src/learn/figures/`), about 1.5 s. The EQ, the pan law and the strip's three knobs are the desk's own (`TsEq`, `STRIP_SHAPE`).
+- `mixBench` (`mix-bench.ts`) is the frame the six figures share: a new figure says how to mix, draw and read. `mix-maths.ts` holds the numbers. The host's `data-mixed` says `baking` or `ready`.
+- The numbers the lessons quote are checked against the song in `test/mix-maths.test.ts`. The journey is `test/mix-lessons-journey.test.ts`.
 
 </details>
 
@@ -1360,12 +1398,12 @@ For someone who wants only the DAW. QDAW's Start card asks what you play: **Guit
 
 ### QDAW: add a track, pick an instrument
 
-**Add a track**, under the track list, asks what you are adding. **MIDI** gives you a piano you can play at once, on the keys on screen, your letter keys or a MIDI keyboard, with every instrument listed under it. **Audio** opens a mic or a guitar, and **Audio file** brings in a sound you have. The **Instrument** button by a track's name opens the same list, and changing the instrument keeps the notes. The list is by family, with a search: **All** (the sound bank, the recorded grand piano and your plugins), **Mine** (ones you kept with **Keep this one**, in this browser) and **In this sesh** (what is on the other tracks).
+**Add a track**, under the track list, asks what you are adding. **MIDI** gives you a piano you can play at once, on the keys on screen, your letter keys or a MIDI keyboard, with every instrument listed under it. **Audio** opens a mic or a guitar, and **Audio file** brings in a sound you have. The **Instrument** button by a track's name opens the same list, and changing the instrument keeps the notes. The list is by family, with a search: **All** (the sound bank, the recorded grand piano and your plugins), **Mine** (ones you kept with **Keep this one**: in this browser, and signed in, on your account, so they are on your other computers) and **In this sesh** (what people shared here, and what is on the other tracks). In Mine, the people button shares an instrument with the sesh you are in. It stays in that sesh for the next song too. Press it again to take it out: a track that already plays it keeps its sound. Nothing you keep is shared until you press it, and a share is for that one sesh.
 
 <details><summary>More</summary>
 
 - A sesh has a fixed set of tracks, so a new one is the next synth track with no notes, no audio and no plugin. With none left it says so.
-- The rules are `apps/fm-daw/src/instrument-pick.ts`, the panel `src/ui/AddTrack.tsx`, and Mine `src/ui/my-instruments.ts`. Families come from each sound's `group` in `src/sounds.ts`: a new family shows up by itself. The test is `test/add-track-journey.test.ts`.
+- The rules are `apps/fm-daw/src/instrument-pick.ts`, the panel `src/ui/AddTrack.tsx`, and Mine `src/ui/my-instruments.ts` (a `src/ui/kept-list.ts`, as saved pedalboards and amps are). The account keeps 24. What a sesh shares is `src/shared-instruments.ts`, kept by its World beside the groove: up to 64, added by anyone who may edit, taken out by whoever shared it or a leader. Families come from each sound's `group` in `src/sounds.ts`: a new family shows up by itself. The tests are `test/add-track-journey.test.ts`, `test/shared-instruments-journey.test.ts` and `test/shared-instruments.test.ts`.
 
 </details>
 

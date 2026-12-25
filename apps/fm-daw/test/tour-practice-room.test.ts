@@ -9,8 +9,10 @@ import { chrome, hasChrome, useBrowser, vite, waitFor } from "./browser-kit.ts";
 setDefaultTimeout(60_000); // slow: the clocks settle in real time, and a three.js room further down
 useBrowser();
 
-test.skipIf(!hasChrome)("Practice room: invite, join and count in on one clock, then hear the band a loop late", async () => {
+// with Reduce Motion on the figures are still pictures, and Hear the room still has to run the room (#8435)
+test.skipIf(!hasChrome).each(["no-preference", "reduce"])("Practice room: invite, join and count in on one clock, then hear the band a loop late (motion: %s)", async (motion) => {
   const tab = await openTab(chrome.cdp, { w: 390, h: 844 }, true);
+  await tab.call("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: motion }] });
   const page = <T>(expr: string) => tab.eval<T>(`(async () => (${expr}))()`);
   const until = (what: string, expr: string) => waitFor(tab, what, expr, 30_000, undefined, 100);
   const fig = (part: string) => `document.querySelector('[data-part="${part}"] [data-figure-id="jam-clock"]')`;
@@ -36,7 +38,10 @@ test.skipIf(!hasChrome)("Practice room: invite, join and count in on one clock, 
     await page(`(document.querySelector('[data-part="hear"]').scrollIntoView({ block: "center" }), 0)`);
     const hear = fig("hear");
     await until("the band as it comes", `${hear}.dataset.figure === "on" && ${hear}.dataset.state === "play now on 4"`);
-    await until("Kit heard late", `/Kit (\\d+) ms/.test([...${hear}.querySelectorAll(".lf-read > span")].at(-1).textContent)`);
+    // a picture above mounts late on a slow machine, grows 700 px and pushes this one off the screen, where it rests: go
+    // after it, as a reader would (#8450). On screen it has to run by itself.
+    const follow = `((r) => { if (r.top > innerHeight || r.bottom < 0) ${hear}.scrollIntoView({ block: "center" }); })(${hear}.getBoundingClientRect())`;
+    await until("Kit heard late", `${follow}, /Kit (\\d+) ms/.test([...${hear}.querySelectorAll(".lf-read > span")].at(-1).textContent)`);
     const kit = Number(/Kit (\d+) ms/.exec(await read("hear", "Off the beat "))![1]);
     expect(kit).toBeGreaterThan(60);
     await press("hear", "A loop late");
@@ -45,5 +50,7 @@ test.skipIf(!hasChrome)("Practice room: invite, join and count in on one clock, 
 
     expect(await page<string>(`document.querySelector("a[data-try]").getAttribute("href")`)).toBe("/jam.html?start=keys");
     expect(await page<number>("document.documentElement.scrollWidth - innerWidth")).toBe(0);
+    // the first room's sound was closed when it scrolled away, and nothing asked anything of it after
+    expect(tab.noise.filter((n) => n.includes("AudioContext"))).toEqual([]);
   } finally { await tab.close(); }
 });

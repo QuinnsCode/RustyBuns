@@ -8,7 +8,7 @@ import type { FigureId } from "./figures/index.ts";
 import type { Formula } from "./math.ts";
 
 /** The Learn paths a concept lesson can sit in (paths.ts LEARN_PATHS ids). */
-export type ConceptPath = "ee" | "physics" | "boards" | "explore-setup" | "explore-ee" | "explore-physics" | "explore-boards";
+export type ConceptPath = "ee" | "physics" | "boards" | "mix" | "explore-setup" | "explore-ee" | "explore-physics" | "explore-boards";
 
 /** One idea. `term` is a new word, explained the first time the line uses it. `figure` is a live figure or 3D scene. */
 export interface ConceptStep { say: string; term?: { word: string; means: string }; figure?: FigureId }
@@ -61,6 +61,7 @@ export const LESSON_ORDER: readonly string[] = [
   "op-amp", "buffers-gain", "tone-stack", "clipping", "pedal-floor",
   "power-amp-classes", "rails-heat", "tube-output-stage", "speaker-load", "wire-a-stack",
   "schematic-netlist", "layout-routing", "ground-planes", "fab-files", "soldering", "board-test", "microcontroller", "adc-dac", "firmware", "midi",
+  "mix-what", "mix-headroom", "mix-pan", "mix-ear", "mix-cut", "mix-shape",
 ];
 /** A concept lesson's page. */
 export const conceptHref = (id: string) => `/learn.html?lesson=${encodeURIComponent(id)}`;
