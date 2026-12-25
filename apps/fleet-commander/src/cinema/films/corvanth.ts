@@ -1,13 +1,19 @@
 // Corvanth, over the horizon: his first command, and two fleets that never see each other. The wings go out past the
-// window, a light goes up beyond the curve of the sea, and then there is nothing to do but count.
+// window, forty of them, dropped like bats and flown like a dare; a light goes up beyond the curve of the sea, and then there is nothing to do but count.
 import type { Vec } from "../fx.ts";
-import type { Staging } from "../staging.ts";
+import { along, type Flight, type Staging, type Volley } from "../staging.ts";
 
 const R = 19500, SEA: Vec = [0, -R, 0];
 /** A place `far` along the curve of the world ahead, `up` off our own height. */
 const over = (far: number, up = 0, z = 0): Vec => [(R + up) * Math.sin(far / R), (R + up) * Math.cos(far / R) - R, z];
 const way = (t: number, far: number, up: number, z: number): [number, number, number, number] => [t, ...over(far, up, z)] as [number, number, number, number];
 const THERE = over(9300);
+
+/** Our cover over the target, going round and round with theirs. */
+const COVER: Flight["path"] = [way(44, 6160, -340, 20), way(50, 6960, -430, 10), way(57, 8360, -230, 30), way(63.5, 9240, 90, 40), way(68, 9700, 260, -60), way(71.5, 9560, 330, -330), way(74.5, 9150, 210, -400), way(77.5, 8860, 120, -180), way(81, 9150, 190, 90), way(86, 9800, 420, 60)];
+/** Two of theirs get in behind it: where they are is where it was. */
+const tails = (n: number): Flight => ({ id: `hunters-${n}`, side: "rim", role: "interceptor", count: 2, spread: [9, 5, 12], path: COVER.filter(([t]) => t > 60).map(([t, x, y, z]) => [t + 1.1 + n * 0.5, x, y + 6 * n, z] as const) });
+const chased = (start: number): Volley => { const a = along(COVER, start - 1.2), b = along(COVER, start + 0.5); return { from: a, to: b, gun: "bolt", side: "rim", size: 0.6, start, end: start + 0.5, every: 0.09, spread: [16, 9, 16], miss: true }; };
 
 export const corvanth: Staging = {
   sky: { deep: "#03060c", dust: "#1c2a3e", glow: "#15233a", sun: [0.62, -0.02, -0.78], sunTint: "#ffd8a8", sunSize: 2, fill: 0.2 },
@@ -17,33 +23,40 @@ export const corvanth: Staging = {
     { id: "flagship", kind: "destroyer", at: [0, 0, 0], vel: [5, 0, 0], drive: 0.45 },
     { id: "vigil", kind: "destroyer", at: [110, -30, 330], vel: [5, 0, 0], drive: 0.45 },
     { id: "resolute", kind: "destroyer", at: [60, -24, -340], vel: [5, 0, 0], drive: 0.45 },
-    { id: "hearth", kind: "carrier", at: THERE, vel: [0, 0, 6], turn: [-Math.PI / 2, 0, 0], drive: 0.22, shield: { until: 45.3, failing: 5 }, armor: 65.8, dark: 71, wounds: [{ at: 66.2, where: [0.15, -0.5, 0.4], size: 13 }, { at: 67.1, where: [0.1, -0.5, 0.4], size: 18 }, { at: 68, where: [-0.05, -0.4, 0.4], size: 16 }], breaks: { at: 70.4, cuts: [-0.2, 0.3], apart: 0.4, lead: 2.4, how: "burn" } },
+    { id: "hearth", kind: "carrier", at: THERE, vel: [0, 0, 6], turn: [-Math.PI / 2, 0, 0], drive: 0.22, shield: { until: 65.3, failing: 5 }, armor: 91.8, dark: 97.6, wounds: [{ at: 92.7, where: [0.15, -0.5, 0.4], size: 13 }, { at: 93.6, where: [0.1, -0.5, 0.4], size: 18 }, { at: 94.5, where: [-0.05, -0.4, 0.4], size: 16 }], breaks: { at: 97, cuts: [-0.2, 0.3], apart: 0.4, lead: 2.4, how: "burn" } },
     { id: "tern", kind: "cruiser", at: over(9120, 60, 330), vel: [0, 0, 6], turn: [-Math.PI / 2, 0, 0], drive: 0.22 },
   ],
   launches: [
-    { kind: "tubes", id: "ours", from: "flagship", role: "bomber", at: 9.5, salvos: 5, every: 1.3, until: 25 },
-    { kind: "tubes", id: "vigils", from: "vigil", role: "interceptor", at: 11, salvos: 5, every: 1.3, until: 25 },
-    { kind: "tubes", id: "resolutes", from: "resolute", role: "bomber", at: 10.2, salvos: 5, every: 1.3, until: 25 },
+    { kind: "tubes", id: "ours", from: "flagship", role: "bomber", at: 12.6, salvos: 2, every: 3, runIn: 3, until: 49 },
+    { kind: "tubes", id: "vigils", from: "vigil", role: "interceptor", at: 17.6, salvos: 2, every: 2.4, until: 49 },
+    { kind: "tubes", id: "resolutes", from: "resolute", role: "bomber", at: 18.2, salvos: 2, every: 2.6, until: 49 },
   ],
   flights: [
-    { id: "second", side: "navy", role: "bomber", count: 16, spread: [90, 10, 130], path: [way(44, 6500, -470, -50), way(50, 7100, -470, -40), way(58, 8400, -250, -30), way(65.5, 9180, 0, 0), way(70, 9900, 300, 60)], lost: { count: 8, from: 58, to: 67 } },
-    { id: "nest", side: "rim", role: "interceptor", count: 12, spread: [120, 40, 160], path: [way(48, 9400, 90, 90), way(58, 8800, 60, 60), way(66, 8950, 130, -90), way(72, 9500, 200, 160)], lost: { count: 6, from: 59, to: 68 } },
-    { id: "strike", side: "navy", role: "bomber", count: 16, spread: [120, 10, 170], path: [way(24, 6100, -420, -60), way(30, 6900, -520, -40), way(37, 8300, -330, -30), way(43.5, 9180, 30, 0), way(48, 9900, 320, 60)], lost: { count: 9, from: 38, to: 45.5 } },
-    { id: "cover", side: "navy", role: "interceptor", count: 8, spread: [150, 24, 220], path: [way(24, 6160, -340, 20), way(30, 6960, -430, 10), way(37, 8360, -230, 30), way(43.5, 9240, 90, 40), way(48, 9900, 420, 80)], lost: { count: 4, from: 38, to: 46 } },
-    { id: "theirs", side: "rim", role: "interceptor", count: 22, spread: [110, 40, 160], path: [way(34, 9300, 60, 120), way(39, 8700, 90, 60), way(44, 8900, 160, -100), way(50, 9500, 200, 160)], lost: { count: 9, from: 38, to: 47 } },
-    { id: "home", side: "navy", role: "bomber", count: 19, spread: [190, 16, 240], path: [way(77.5, 6400, -260, 40), way(88.5, 3300, -60, 60), way(102.5, 900, 50, 130)] },
+    // Past the glass, close enough to hear, and off down the curve of the world.
+    { id: "past", flock: true, side: "navy", role: "bomber", count: 25, spread: [120, 22, 46], path: [[33, -700, -60, 150], [36.5, -60, 22, 104], [40, 620, -84, 60], [49, 3000, -330, -40]] },
+    { id: "past-cover", flock: true, side: "navy", role: "interceptor", count: 15, spread: [90, 18, 40], path: [[35, -700, 130, -150], [38, -40, 66, -74], [41, 620, -76, -20], [49, 2900, -300, 30]] },
+    { id: "strike", flock: true, side: "navy", role: "bomber", count: 15, spread: [46, 8, 52], path: [way(44, 6100, -420, -60), way(50, 6900, -520, -40), way(57, 8300, -330, -30), way(63.5, 9180, 40, 0), way(68, 9900, 320, 60)], lost: { count: 8, from: 58, to: 65.5 } },
+    { id: "cover", flock: true, side: "navy", role: "interceptor", count: 10, spread: [30, 14, 34], path: COVER, lost: { count: 5, from: 58, to: 80 } },
+    { id: "second", flock: true, side: "navy", role: "bomber", count: 15, spread: [60, 9, 70], path: [way(70.5, 6500, -470, -50), way(76.5, 7100, -490, -40), way(84.5, 8400, -330, -30), way(92, 9180, -20, 0), way(96.5, 9900, 200, 60)], lost: { count: 8, from: 85, to: 94 } },
+    { id: "theirs", side: "rim", role: "interceptor", count: 22, spread: [110, 40, 160], path: [way(54, 9300, 60, 120), way(59, 8700, 90, 60), way(64, 8900, 160, -100), way(70, 9500, 200, 160), way(76, 9000, 260, -260), way(82, 9400, 160, 120)], lost: { count: 9, from: 58, to: 80 } },
+    tails(0), tails(1),
+    { id: "nest", side: "rim", role: "interceptor", count: 12, spread: [120, 40, 160], path: [way(75, 9400, 90, 90), way(84.5, 8800, 60, 60), way(92.5, 8950, 130, -90), way(98.5, 9500, 200, 160)], lost: { count: 6, from: 85.5, to: 94.5 } },
+    { id: "home", flock: true, side: "navy", role: "bomber", count: 19, spread: [70, 14, 62], path: [way(116, 6400, -260, 40), way(130, 2900, -60, 60), way(140, 1100, 40, 110), way(158, 240, 70, 150)] },
   ],
   volleys: [
-    { from: { on: "hearth", where: [0, 0.6, 0] }, to: over(8950, -30, 0), gun: "flak", side: "rim", start: 36, end: 69, every: 0.09, spread: [260, 110, 260] },
-    { from: { on: "tern", where: [0, 0.6, 0] }, to: over(8900, -20, 60), gun: "pdc", side: "rim", start: 36, end: 70, every: 0.07, spread: [160, 60, 160] },
-    { from: over(9010, 0, -10), to: { on: "hearth" }, gun: "torp", side: "navy", start: 41.7, end: 44.6, every: 0.3, spread: [60, 8, 10] },
+    { from: { on: "hearth", where: [0, 0.6, 0] }, to: over(8950, -30, 0), gun: "flak", side: "rim", start: 56, end: 95.5, every: 0.09, spread: [260, 110, 260] },
+    { from: { on: "tern", where: [0, 0.6, 0] }, to: over(8900, -20, 60), gun: "pdc", side: "rim", start: 56, end: 96.5, every: 0.07, spread: [160, 60, 160] },
+    // The first wave's missiles short out her shield; what is left of them only marks her deck.
+    { from: over(9010, 0, -10), to: { on: "hearth" }, gun: "missile", tip: "ion", side: "navy", start: 60.6, end: 64, every: 0.3, spread: [60, 8, 10] },
+    ...[68.3, 69.4, 70.6, 72, 73.5].map((start, i): Volley => ({ from: over(8980, 90 - i * 10, -70 + i * 30), to: { on: "hearth", where: [0.3 - i * 0.15, 0.5, 0] }, gun: "missile", tip: "breach", side: "navy", start, end: start + 0.4, every: 0.3, spread: [40, 6, 10] })),
+    ...[70.2, 71.4, 73, 74.4, 76, 77.4, 79].map(chased),
     // The second wave: along her plating, and then low, under the deck, where she keeps her fuel.
-    { from: over(9010, 0, -10), to: { on: "hearth", where: [0.2, 0.2, 0.4] }, gun: "torp", side: "navy", start: 61, end: 63.4, every: 0.3, spread: [60, 8, 10] },
-    { from: over(9010, -40, -10), to: { on: "hearth", where: [0.05, -0.5, 0.3] }, gun: "torp", side: "navy", start: 64.8, end: 66.6, every: 0.5, spread: [14, 4, 8] },
+    { from: over(8990, 0, -10), to: { on: "hearth", where: [0.2, 0.2, 0.4] }, gun: "missile", tip: "cluster", side: "navy", start: 87.6, end: 90, every: 0.35, spread: [60, 8, 10] },
+    { from: over(8990, -60, -10), to: { on: "hearth", where: [0.05, -0.5, 0.3] }, gun: "missile", tip: "thermite", side: "navy", start: 91.2, end: 93.4, every: 0.45, spread: [14, 4, 8] },
   ],
-  blasts: [{ at: 67.4, where: { on: "hearth", where: [0, 0.2, 0.2] }, size: 12, kind: "kill" }, { at: 77.1, where: over(8800, 120), size: 120, kind: "nuke" }],
+  blasts: [{ at: 94, where: { on: "hearth", where: [0, 0.2, 0.2] }, size: 12, kind: "kill" }, { at: 107.4, where: over(8800, 120), size: 120, kind: "nuke" }],
   bridge: [
-    { from: 12, to: 24.5, tall: 1.4, side: -0.9, ahead: 0.2, who: "cast.engineer", others: [{ who: "cast.flagcaptain", side: 1.25, ahead: 0.4 }] },
-    { from: 73, to: 104.5, tall: [1.4, 1.1], side: [-0.9, -0.72], ahead: 0.2, who: "cast.engineer", others: [{ who: "cast.flagcaptain", side: 1.25, ahead: 0.4 }] },
+    { from: 34, to: 49, tall: 1.4, side: -0.9, ahead: 0.2, who: "cast.engineer", others: [{ who: "cast.flagcaptain", side: 1.25, ahead: 0.4 }] },
+    ...[[106, 122], [132, 152]].map(([from, to]) => ({ from: from!, to: to!, tall: [1.4, 1.1] as const, side: [-0.9, -0.72] as const, ahead: 0.2, who: "cast.engineer", others: [{ who: "cast.flagcaptain", side: 1.25, ahead: 0.4 }] })),
   ],
 };
