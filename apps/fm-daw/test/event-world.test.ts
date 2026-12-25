@@ -31,10 +31,25 @@ test.skipIf(!hasChrome)("an event's room: two guests see each other and the perf
     // nothing here looks at the picture (who's in, the grants, the set and the lights are the room's state), and three
     // rooms share one browser's software GL: each page's blocking GL calls waited behind the others' frames, past a look's 60 s
     await noDraws(tab);
+    // what each call was offered and how it went: a candidate's kind and whether it is a .local name, never an address (CI logs are public)
+    await tab.call("Page.addScriptToEvaluateOnNewDocument", { source: `{
+      window.calls = [];
+      window.RTCPeerConnection = class extends RTCPeerConnection {
+        constructor(...a) {
+          super(...a);
+          const c = { states: [], mine: [], theirs: [] }, kind = (s) => s ? s.split(" ")[7] + (s.includes(".local ") ? " .local" : "") : "end";
+          window.calls.push(c);
+          this.kindOf = (s) => c.theirs.push(kind(s));
+          this.addEventListener("icecandidate", (e) => c.mine.push(kind(e.candidate?.candidate)));
+          this.addEventListener("iceconnectionstatechange", () => c.states.push(this.iceConnectionState));
+        }
+        addIceCandidate(c) { this.kindOf(c?.candidate); return super.addIceCandidate(c); }
+      };
+    }` });
     await load(chrome.cdp, tab, url, 0);
     const page = <T>(expr: string) => tab.eval<T>(`(async () => (${expr}))()`);
     // a miss says what the page said: its errors, failed requests and room states, not only its last answer
-    const until = (what: string, expr: string) => waitFor(tab, what, expr, 90_000, "(async () => [window.qjam?.state().net, window.qjam?.states?.(), window.qjam?.state().grants, await window.qjam?.pa()])()")
+    const until = (what: string, expr: string) => waitFor(tab, what, expr, 90_000, "(async () => [window.qjam?.state().net, window.qjam?.states?.(), window.qjam?.state().grants, (await window.qjam?.pa())?.live, (await window.qjam?.pa())?.calls, window.calls])()")
       .catch((e: Error) => { e.message += `; page: ${tab.noise.slice(-12).join(" | ") || "no errors"}; still open: ${[...tab.pending.values()].slice(-6).join(", ") || "nothing"}`; throw e; });
     await until("the room", `window.qjam?.state().net === "online"`);
     return { tab, page, until, state: () => page<State>("qjam.state()") };

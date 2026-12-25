@@ -14,13 +14,14 @@ test.skipIf(!hasChrome)("Practice room: invite, join and count in on one clock, 
   const page = <T>(expr: string) => tab.eval<T>(`(async () => (${expr}))()`);
   const fig = (part: string) => `document.querySelector('[data-part="${part}"] [data-figure-id="jam-clock"]')`;
   // a miss says each clock's figure as it stands and the frames drawn since the page loaded: GitHub's Macs never settle (#8418)
-  const seen = `({ frames: window.framesSeen, ms: Math.round(performance.now() - window.framesFrom), page: document.visibilityState, figures: ["hero", "hear"].map((p) => document.querySelector(\`[data-part="\${p}"] [data-figure-id="jam-clock"]\`)).map((f) => f && { ...f.dataset, says: f.querySelector(".lf-read")?.textContent }) })`;
-  const until = (what: string, expr: string) => waitFor(tab, what, expr, 30_000, seen, 100);
+  const seen = `({ frames: window.framesSeen, ms: Math.round(performance.now() - window.framesFrom), page: document.visibilityState, audio: window.audios?.map((c) => [c.state, c.currentTime]), hero: (({ top, bottom }) => [top, bottom, innerHeight, scrollY].map(Math.round))(document.querySelector('[data-part="hero"] [data-figure-id="jam-clock"]').getBoundingClientRect()), figures: ["hero", "hear"].map((p) => document.querySelector(\`[data-part="\${p}"] [data-figure-id="jam-clock"]\`)).map((f) => f && { ...f.dataset, says: f.querySelector(".lf-read")?.textContent }) })`;
+  const until = (what: string, expr: string) => waitFor(tab, what, expr, 30_000, seen, 100)
+    .catch((e: Error) => { e.message += `; page: ${tab.noise.slice(-8).join(" | ") || "no errors"}`; throw e; });
   const read = (part: string, name: string) => page<string>(`[...${fig(part)}.querySelectorAll(".lf-read > span")].find((s) => s.firstChild.textContent === "${name}")?.lastChild.textContent ?? ""`);
   const press = (part: string, words: string) => page(`[...${fig(part)}.querySelectorAll("button")].find((b) => b.textContent === "${words}").click()`);
   try {
     await load(chrome.cdp, tab, `${vite.url}tour.html?page=practice-room`, 0);
-    await page("(window.framesSeen = 0, window.framesFrom = performance.now(), requestAnimationFrame(function count() { window.framesSeen++; requestAnimationFrame(count); }), 0)");
+    await page("(window.framesSeen = 0, window.framesFrom = performance.now(), requestAnimationFrame(function count() { window.framesSeen++; requestAnimationFrame(count); }), window.audios = [], window.AudioContext = class extends AudioContext { constructor(...a) { super(...a); window.audios.push(this); } }, 0)");
     await until("the page", "window.qtour?.state().page === 'practice-room'");
     expect((await page<{ parts: string[] }>("qtour.state()")).parts.filter((p) => p !== "others")).toEqual(["hero", "invite", "join", "count", "hear", "room", "who", "try"]);
     const hero = fig("hero");
