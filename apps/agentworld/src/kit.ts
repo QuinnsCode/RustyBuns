@@ -1623,7 +1623,7 @@ export function level(to, { x = 0, z = 0, r = 4, turn = 0, needs: wants, color =
 // The visitor in this frame, when nobody outside says where one is: a small walker (WASD, or a press on the ground),
 // the score over the world, and a word to the page as they change.
 // { agentworld: true, walk: [x, z] } from the page walks it there, as a press does (the probe and the tests).
-let me = null, run = null, board = null, told = "", played = 0;
+let me = null, run = null, board = null, told = "", played = 0, speaking = false;
 const held = new Set(), WALK = { KeyW: [0, 1], KeyS: [0, -1], KeyA: [-1, 0], KeyD: [1, 0] };
 function enterGame() {
   run = newGo(Object.fromEntries((went?.n ?? []).map(({ n, k }) => [n, k])));
@@ -1719,6 +1719,9 @@ function playing(_, dt) {
   for (const [a, k] of Object.entries(heights(game, run, t))) { const c = carriers[a]; c.visible = k > 0; c.scale.y *= Math.max(k, 0.001); }
   const line = score(game, run, t), says = run.at && t - run.at < 5 ? run.say : run.talk !== null ? "" : run.from === null && !guest ? "WASD, or press the ground, to walk" : run.won !== null ? "Stand on the start to play again" : "", talk = talking(game, run);
   card(board.talk, talk);
+  // As someone starts to speak: the page puts its console away, which would cover them.
+  if (talk && !speaking) parent.postMessage({ agentworld_world: true, kind: "talk" }, "*");
+  speaking = talk !== null;
   const now = line + says + run.hand + JSON.stringify(talk);
   if (now === told) return;
   told = now;

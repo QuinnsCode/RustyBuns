@@ -65,6 +65,7 @@ await new Promise<void>((up) => {
   Layer.build(Main).pipe(Effect.andThen(Effect.sync(up)), Effect.andThen(Effect.never), Effect.scoped, Effect.runFork);
 });
 const galaxy = startGalaxy(room);
+document.addEventListener("world-talk", () => { Queue.offerUnsafe(consoleAsks, "talk"); });
 
 // Cmd+K: the page's own tools (agent.ts puts them up) and, for a person only, the two lines that connect an AI.
 const copy = (text: string) => navigator.clipboard.writeText(text).then(() => "Copied", () => "The clipboard said no: copy it from the console.");

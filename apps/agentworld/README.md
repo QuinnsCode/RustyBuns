@@ -327,6 +327,7 @@ WASD or by pressing the ground, and the page can walk it with
 `{ agentworld_world: true, kind: "game", game: { score, says, won, at } }` as it goes. In the galaxy it is
 `agentGalaxy.state().game`. Pickups, gates, walkers and carried things each use one of the land's 64 movers.
 `postMessage({ agentworld: true, pick: 0 }, "*")` presses a talk's first button.
+As someone starts to speak the page puts its console away (as Hide does), so it never covers them.
 
 A door asks the page for the next level: the page opens the same document again with the level's file in `world.js`'s
 place (`atLevel`, `src/world.ts`) and the counters written in. In the galaxy the level's land is read in a hidden frame,

@@ -35,12 +35,13 @@ async function show(host: Element, doc: string, level = false) {
 }
 
 /** What a world's frame says that its page answers: it makes sound (it is told on or off now, and the switch goes up),
- *  a visitor went through a level's door, or it wants a model from `files`. */
-export function answerFrame(e: MessageEvent, frame: Window, files: string, does: { noisy: () => void; level: (went: Went) => void }) {
+ *  a visitor went through a level's door, someone started to speak to them, or it wants a model from `files`. */
+export function answerFrame(e: MessageEvent, frame: Window, files: string, does: { noisy: () => void; level: (went: Went) => void; talk?: () => void }) {
   if (e.source !== frame || field(e.data, SAID_KEY) !== true) return;
   const kind = field(e.data, "kind");
   if (kind === "file") void hand(frame, files, String(field(e.data, "name")));
   else if (kind === "noisy") { tellSound(frame); does.noisy(); }
+  else if (kind === "talk") does.talk?.();
   else if (kind === "level") { const went = check(Went, field(e.data, "went")); if (went) does.level(went); }
 }
 export const tellSound = (frame: Window) => frame.postMessage({ agentworld: true, sound: frameSound() }, "*");
@@ -81,6 +82,7 @@ if (typeof customElements !== "undefined") customElements.define(WorldFrame.tag,
   private heard = (e: MessageEvent) => {
     const frame = this.frame(), from = this.world;
     if (frame) answerFrame(e, frame, `/api/r/${this.room}/files/`, {
+      talk: () => this.dispatchEvent(new Event("world-talk", { bubbles: true })),
       noisy: () => { this.button ??= soundButton(this); },
       // A door leads on from the world as it is now: one rebuilt meanwhile starts at its start.
       level: (went) => this.swap(() => (this.world === from ? atLevel(from, went) : null), true),

@@ -76,6 +76,30 @@ test("the Dark lighthouse plays from the start, through the door, to the win", a
   expect(tab.noise.filter((n) => !n.startsWith("HTTP "))).toEqual([]);
 }, 240_000); // slow: it walks both levels at a walker's pace
 
+for (const [size, w, h, mobile] of [["phone", 390, 800, true], ["desk", 1200, 760, false]] as const) test(`on a ${size} the connect card makes way as Nell speaks, and a press answers her`, async () => {
+  const mine = tab;
+  tab = await openTab(chrome.cdp, { w, h }, mobile);
+  try {
+    await open(`lighthouse${size}1`);
+    await tab.eval(`(void __commands.run("page_try_dark_lighthouse", {}), true)`);
+    await waitFor(tab, "the game", "!!window.__game", 20_000);
+    // Everything a talk may cover, from the score down past three choices: is any of it under the page's own things?
+    const covered = `Array.from({ length: 24 }, (_, i) => document.elementFromPoint(innerWidth / 2, 20 + i * 12)).some((e) => !e?.matches("iframe.world"))`;
+    expect(await tab.eval<boolean>(covered)).toBe(true);
+    await walk([12, 70]);
+    await waitFor(tab, "the card out of the way", `!(${covered}) && !!document.querySelector(".full-toggle")`, 5_000);
+    // A press down the middle of the talk, as a person's: on its name and words it does nothing, on its button it answers.
+    for (let y = 90; (await now()).talk?.text.startsWith("There you are") && y < 260; y += 14) {
+      for (const type of ["mousePressed", "mouseReleased"]) await tab.call("Input.dispatchMouseEvent", { type, x: w / 2, y, button: "left", clickCount: 1 });
+      await Bun.sleep(150);
+    }
+    expect((await now()).talk?.text).toStartWith("I need four cans");
+    // Show brings the card back.
+    await tab.eval(`(document.querySelector(".full-toggle").click(), true)`);
+    await waitFor(tab, "the card again", "!!document.querySelector('.dock')", 5_000);
+  } finally { await tab.close(); tab = mine; }
+});
+
 test("a door with no file behind it runs world.js again as that level, and the sound switch reaches the frame", async () => {
   await open("lighthouse0002");
   const world = `import { world, ground, spawn, level, here, tune, goal } from "@world/kit";
