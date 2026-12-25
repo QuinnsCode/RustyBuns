@@ -14,6 +14,7 @@ function icon(u: number, v: number) {
 
 export default defineConfig({
   esbuild: { jsx: "automatic" },
-  build: { target: "esnext", sourcemap: false, chunkSizeWarningLimit: 1500 },
+  // Libraries in their own file: after a deploy, a returning visitor downloads only the app code that changed.
+  build: { target: "esnext", sourcemap: false, chunkSizeWarningLimit: 1500, rolldownOptions: { output: { codeSplitting: { groups: [{ name: "vendor", test: /node_modules/ }] } } } },
   plugins: [installable({ name: "Hippo Tycoon", background: "#08100d", theme: "#140d09", icon })],
 });
