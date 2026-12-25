@@ -56,7 +56,8 @@ export function patchFor(voice: Instrument["voice"], a: PatchArgs): { params: nu
     ? patch({ ops: { 0: [1, 1, 0.005, 0.6, 0.7, 0.25] }, analog: { detune: 0.3, sub: 0.3, cutoff: 0.55, res: 0.25 }, gain: 0.45 })
     : patch({ ops: { 0: [1, 1, 0.002, 0.9, 0.4, 0.3], 1: [2, 0.4, 0.002, 0.6, 0.2, 0.3] }, gain: 0.45 }));
   const set = (i: number, v: number | undefined) => { if (v !== undefined) base[i] = v; };
-  base[P.MODE] = voice === "analog" ? 1 : 0;
+  // a sound started from keeps the voice it's made of: a trumpet played as FM isn't one
+  if (!from) base[P.MODE] = voice === "analog" ? 1 : 0;
   set(P.attack(0), a.attack); set(P.decay(0), a.decay); set(P.sustain(0), a.sustain); set(P.release(0), a.release);
   set(P.ratio(1), a.ratio); set(P.level(1), a.brightness);
   set(P.CUTOFF, a.cutoff); set(P.RES, a.res); set(P.DETUNE, a.detune); set(P.SUB, a.sub); set(P.DRIVE, a.drive); set(P.GLIDE, a.glide);

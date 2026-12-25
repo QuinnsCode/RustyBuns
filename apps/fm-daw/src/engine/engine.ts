@@ -1,4 +1,4 @@
-// The TypeScript engine: 12 tracks, each 4-operator FM, a plucked string, a struck bar, or the analog
+// The TypeScript engine: 12 tracks, each 4-operator FM, a plucked string, a struck bar, blown brass (brass.ts), or the analog
 // voice (detuned saws, pulses or a seven-saw supersaw + sub, a wavefolder, an
 // SVF, ladder, diode ladder or vowel filter, filter envelope, LFO, glide, drive),
 // with a pitch envelope and noise, a chorus, flanger or phaser per track, then
@@ -11,6 +11,7 @@
 // attack at CEILING, then a hard clamp at CEILING. Nothing leaves louder than
 // -1 dBFS, whatever the patch.
 import { TRACKS, OPS, NPARAMS, VOICES, CEILING, MOD_DEPTH, FB_DEPTH, P, LFO_DIVS, BEND_RANGE, DUCK_ATTACK, DUCK_RELEASE, DUCK_SENS, clampParam } from "./params.ts";
+import { BRASS_K, BRASS_Z, Brass } from "./brass.ts";
 import { TsEq, sendEq, type EqBand, type EqDoc } from "./eq.ts";
 
 /** render() works in chunks this long, so the inserts can filter each track's chunk before the sum. */
@@ -249,6 +250,10 @@ export class TsEngine implements FmEngine {
   private readonly barR = new Float64Array(TRACKS * BAR_MODES);
   private readonly barRr = new Float64Array(TRACKS * BAR_MODES);
   private readonly age = new Float64Array(TRACKS * VOICES);
+  // blown brass: its tables, each voice's state and each track's bell
+  private readonly brass: Brass;
+  private readonly brZ = new Float64Array(TRACKS * VOICES * BRASS_Z);
+  private readonly brK = new Float64Array(TRACKS * BRASS_K);
   // per-note drift: its start offset and envelope speed (-1..1), its wander's rate (Hz) and phase; the stack's pitch
   private readonly dOff = new Float64Array(TRACKS * VOICES);
   private readonly dEnv = new Float64Array(TRACKS * VOICES);
@@ -283,6 +288,7 @@ export class TsEngine implements FmEngine {
 
   constructor(sampleRate: number) {
     this.sr = sampleRate;
+    this.brass = new Brass(sampleRate);
     this.duckAtk = Math.exp(-1 / (DUCK_ATTACK * sampleRate));
     this.duckRel = Math.exp(-1 / (DUCK_RELEASE * sampleRate));
     this.clickCoef = decayCoef(0.04, sampleRate);
@@ -330,6 +336,7 @@ export class TsEngine implements FmEngine {
     else if (i === P.LOCUT) { this.hpOn[t] = v > 0.001 ? 1 : 0; svfCoefs(v, sr, this.hpK, t * 3); }
     else if (i === P.DRIVE) { this.driveG[t] = 1 + 6 * v; this.driveNorm[t] = 1 / Math.tanh(1 + 6 * v); }
     if (i === P.decay(0) || i === P.release(0) || i === P.RES || i === P.WAVE) this.tuneBar(t);
+    if (i === P.WAVE) this.brass.tune(v, this.brK, t * BRASS_K);
   }
 
   /** The struck bar's per-sample radius for each mode: op 1's decay (held) or the shorter of it and its release. */
@@ -348,7 +355,7 @@ export class TsEngine implements FmEngine {
   /** Fill a voice's string with its pick: noise through a low-pass (CUTOFF and velocity), combed at the pick point (DETUNE). */
   private pluck(t: number, k: number, vel: number) {
     const p = t * NPARAMS, o = k * STR_LEN;
-    const len = Math.min(Math.max(Math.round(this.sr / this.freq[k]), 2), STR_LEN - 2);
+    const len = Math.min(Math.max(Math.round(this.sr / this.freqNow[k]), 2), STR_LEN - 2);
     const bright = Math.min(Math.max(this.params[p + P.CUTOFF] + this.params[p + P.VEL_TONE] * (vel - 0.5), 0.02), 1);
     const g = bright * bright;
     const pick = Math.max(1, Math.round(len * (0.05 + 0.45 * this.params[p + P.DETUNE])));
@@ -378,7 +385,7 @@ export class TsEngine implements FmEngine {
     const hard = Math.min(Math.max(this.params[p + P.CUTOFF] + this.params[p + P.VEL_TONE] * (vel - 0.5), 0), 1);
     let a = 1;
     for (let i = 0; i < BAR_MODES; i++) {
-      const f = this.freq[k] * ratios[i], o = k * BAR_MODES + i;
+      const f = this.freqNow[k] * ratios[i], o = k * BAR_MODES + i;
       this.barY1[o] = f < BAR_TOP * this.sr ? BAR_GAIN[i] * a * Math.sin((TAU * f) / this.sr) : 0;
       this.barY2[o] = 0;
       a *= hard;
@@ -447,7 +454,11 @@ export class TsEngine implements FmEngine {
       this.phase[o] = ph; this.env[o] = 0; this.stage[o] = 0;
     }
     const mode = Math.round(this.params[t * NPARAMS + P.MODE]);
-    if (mode >= 2) {
+    if (mode === 4) {
+      // the players start a third of a wave or so apart, so a section never speaks as one
+      this.brZ.fill(0, k * BRASS_Z, (k + 1) * BRASS_Z);
+      for (let i = 0; i < 4; i++) this.brZ[k * BRASS_Z + i] = this.nextDrift();
+    } else if (mode >= 2) {
       // the string or bar is its own envelope: op 1's env tracks its fundamental's fall, to tell when it's done
       this.env[k * OPS] = 1; this.stage[k * OPS] = 1;
       if (mode === 2) this.pluck(t, k, vel); else this.strike(t, k, vel);
@@ -574,12 +585,42 @@ export class TsEngine implements FmEngine {
             }
             const pm = (pitchAmt > 0 ? Math.pow(2, (pitchAmt * this.pitchEnv[k]) / 12) : 1) * dm;
             this.pitchEnv[k] *= this.pitchCoef[t];
+            this.freqNow[k] = this.freq[k] + (this.freqNow[k] - this.freq[k]) * this.glideCoef[t];
+            if (vmode === 4) {
+              const oi = k * OPS, ti = t * OPS, zo = k * BRASS_Z, age = this.age[k];
+              this.age[k] = age + 1 / sr;
+              const x = Math.min(Math.max(this.params[p + P.CUTOFF] + this.params[p + P.LFO_CUT] * 0.4 * lfo + velTone * 2 * (this.vel[k] - 0.75), 0), 1);
+              let e = this.env[oi];
+              const st = this.stage[oi];
+              if (st === 0) {
+                // harder speaks sooner; the start is a swell, not a ramp
+                const up = Math.min(this.brZ[zo + 4] + (this.atkInc[ti] * jit) / (1.6 - 1.2 * x), 1);
+                this.brZ[zo + 4] = up;
+                e = up * up * (3 - 2 * up);
+                if (up >= 1) this.stage[oi] = 1;
+              } else if (st === 1) {
+                const s = this.params[p + P.sustain(0)];
+                e = s + (e - s) * this.decCoef[ti];
+              } else e *= this.relCoef[ti];
+              this.env[oi] = e;
+              const settle = Math.exp(-age / 0.09), fade = Math.min(Math.max((age - 0.42) / 0.5, 0), 1) * lfo;
+              // a held note is fed, so it opens as it goes
+              const body = (0.78 + (0.2 + x * x) * this.params[p + P.RES] * settle) * (0.9 + 0.24 * Math.pow(Math.min(1, age / 1.8), 1.6));
+              const cents = fade * vibAmt * 50 - (60 + 120 * x) * this.params[p + P.FENV_AMT] * Math.exp(-age / 0.024) + 12 * Math.sin(age * 95) * Math.exp(-age / 0.035);
+              const lag = 1 / (1 + sr * this.params[p + P.FENV_ATTACK] * (1.45 - 1.05 * x));
+              let y = this.brass.step(this.brZ, zo, this.brK, t * BRASS_K, this.freqNow[k] * pm * bend * Math.pow(2, cents / 1200), e * body, x, lag, settle,
+                fade * Math.min(1, vibAmt * 3), this.nextNoise(), wave, this.params[p + P.DETUNE], sub, noise * (6.8 - 4.8 * x), this.params[p + P.NOISE_TONE]);
+              if (drive) y = Math.tanh(y * this.driveG[t]) * this.driveNorm[t];
+              mono += y * this.params[p + P.level(0)] * this.amp[k];
+              if (st !== 0 && e < SILENT) this.active[k] = 0;
+              continue;
+            }
             if (vmode >= 2) {
               const oi = k * OPS, ti = t * OPS;
               const released = this.stage[oi] === 2;
               // the per-sample loss: op 1's decay while held, the shorter of decay and release once let go
               const c = released ? Math.min(this.decCoef[ti], this.relCoef[ti]) : this.decCoef[ti];
-              const base = this.freq[k] * pm * bend;
+              const base = this.freqNow[k] * pm * bend;
               let y = 0;
               if (vmode === 2) {
                 const o = k * STR_LEN, w = this.strW[k];
@@ -620,8 +661,6 @@ export class TsEngine implements FmEngine {
               continue;
             }
             if (analog) {
-              const target = this.freq[k];
-              this.freqNow[k] = target + (this.freqNow[k] - target) * this.glideCoef[t];
               const fade = Math.min(this.age[k] / VIB_FADE, 1);
               this.age[k] += 1 / sr;
               const vib = vibAmt > 0 ? Math.pow(2, (lfo * vibAmt * 0.5 * fade) / 12) : 1;
@@ -748,7 +787,7 @@ export class TsEngine implements FmEngine {
               if (!attacking && e < SILENT) this.active[k] = 0;
               continue;
             }
-            const base = this.freq[k] * pm * bend;
+            const base = this.freqNow[k] * pm * bend;
             const mv = (1 + velTone * (2 * this.vel[k] - 1)) * fmWob;
             // operators 4..1 (indices 3..0); oN holds this sample's output of operator N+1
             let o3 = 0, o2 = 0, o1 = 0;
