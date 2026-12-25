@@ -20,6 +20,8 @@
 //   gag        a three-second line on an event: a ring-out, the ink running dry, the last of the line-up stepping up.
 //   faceoff    every fight's start: the two fighters' cards slide in from either edge and meet at the middle, VS
 //              between them, while the camera spirals down over the arena; the cards slide off as the bars slide in.
+//   entrance   how everything else comes in (src/entrances.ts), before its standoff, in the ring you stand in: whole the
+//              first time and its last second and a half after that.
 //   film       a mythic's own: how it enters, how it goes into the Book, what it does with you (src/films/), each whole
 //              the first time and its best two seconds after that.
 //
@@ -32,12 +34,13 @@
 // No three.js and no DOM: main.ts draws the stage, the tests play it. The clock is the page's (real seconds).
 import { identified } from "./casefile.ts";
 import { film, partsOf, type Rolling, STARS } from "./films/script.ts";
+import type { Entering } from "./entrances.ts";
 import INTRO from "../content/intro.json";
 import TAPE from "../content/tape.json";
 import { cheese, clamp, crane, dollyZoom, follow, inOut, orbit, reel, smoothstep as smooth, spiralShot, sweepShot, truck, type Vec3 } from "@rustybuns/util";
 import { Director as Base, type Look, type Scene as BaseScene, type SceneShot, type SceneTable } from "@rustybuns/util/director";
 
-export type BeatId = "abduction" | "arrival" | "lookout" | "trail" | "standoff" | "freeze" | "found" | "gag" | "faceoff" | "film";
+export type BeatId = "abduction" | "arrival" | "lookout" | "trail" | "standoff" | "freeze" | "found" | "gag" | "faceoff" | "film" | "entrance";
 
 /** A camera the page puts over its own: a lens (vertical degrees, null: the page's) and a tilt (radians) as well. */
 export type StageShot = SceneShot;
@@ -81,6 +84,8 @@ export interface Stage {
   versus: { a: VsCard; b: VsCard; in: number; vs: number } | null;
   /** A mythic's film: src/films/stage.ts draws its set in the arena's place. */
   film: Rolling | null;
+  /** The one you are about to fight, coming in (src/entrances.ts): where it is and what it is doing this second. */
+  enter: Entering | null;
   /** 0..1: how far the fight HUD has slid in. Out while a scene holds the fight, in when it lets go. */
   hud: number;
 }
@@ -144,6 +149,7 @@ export interface Scene extends BaseScene {
   muffle?: number | ((t: number) => number);
   versus?: (t: number) => Stage["versus"];
   film?: (t: number) => Rolling;
+  enter?: (t: number) => Entering;
   /** A held scene lets the HUD slide back in from this second (by default only once it ends). */
   hudAt?: number;
 }
@@ -299,7 +305,7 @@ export function faceoff(a: VsCard, b: VsCard, at: Vec3, k = 0): Scene {
 
 // --- the director ------------------------------------------------------------------------------------------------
 
-const QUIET: Stage = { bars: 0, tape: 0, freeze: 0, caption: null, seat: "", title: null, label: "", timecode: "", shot: null, saucer: null, pov: null, file: null, muffle: 0, versus: null, film: null, hud: 1,
+const QUIET: Stage = { bars: 0, tape: 0, freeze: 0, caption: null, seat: "", title: null, label: "", timecode: "", shot: null, saucer: null, pov: null, file: null, muffle: 0, versus: null, film: null, enter: null, hud: 1,
   dip: 0, flash: 0, whip: 0, speed: 0, slow: 1 };
 
 /** A hand on the camera: a slow wander, the same for the same clock. */
@@ -310,13 +316,19 @@ export class Director extends Base<Scene> {
   private told = new Set<Gag>();
   private eased = { bars: 0, tape: 0, freeze: 0, hud: 1, slow: 1 };
   private label = "";
+  /** What waits behind an entrance (its case file, the fighters' cards), in order: the shared director keeps one waiting, not three. */
+  private after: Scene[] = [];
 
   constructor() { super(FADE); }
 
   /** Plays a scene (the shared director's rule: a held one waits, or cuts off a passing line); its caption starts clear. */
   override play(s: Scene): boolean {
     const was = this.now;
-    if (!super.play(s)) return false;
+    if (!super.play(s)) {
+      if (!s.hold || (was?.s.id !== "entrance" && this.next?.id !== "entrance" && !this.after.length)) return false;
+      this.after.push(s);
+      return true;
+    }
     if (this.now !== was) this.stage.caption = null;
     return true;
   }
@@ -334,7 +346,7 @@ export class Director extends Base<Scene> {
     return this.play(overEdge(line));
   }
   /** Cuts whatever is playing (and what waits) without a word: leaving the fight or the world. */
-  override cut() { super.cut(); this.eased = { bars: 0, tape: 0, freeze: 0, hud: 1, slow: 1 }; this.stage = { ...QUIET }; }
+  override cut() { super.cut(); this.after = []; this.eased = { bars: 0, tape: 0, freeze: 0, hud: 1, slow: 1 }; this.stage = { ...QUIET }; }
   /** Jumps the scene playing to second `t`; the bars and the tape snap to it. */
   override seek(t: number): boolean {
     const s = this.now?.s;
@@ -346,6 +358,7 @@ export class Director extends Base<Scene> {
   override step(dt: number, skip = false) {
     const f = super.step(dt, skip), s = f.scene, t = f.t, out = f.out;
     dt = f.dt;
+    if (!this.next && this.after.length) this.play(this.after.shift()!);
     // In and out over FADE, gone by the scene's end; a freeze frame cuts in, it doesn't fade.
     const ease = (k: "bars" | "tape" | "freeze") => {
       const want = (s?.[k] ?? 0) * out;
@@ -369,7 +382,7 @@ export class Director extends Base<Scene> {
     const here = s?.pov?.(t) ?? null;
     this.stage = {
       bars, tape, freeze: frozen, title, shot, saucer: s?.saucer?.(t) ?? null, pov: here, file: s?.file?.(t) ?? null, muffle: (typeof s?.muffle === "function" ? s.muffle(t) : s?.muffle ?? 0) * out,
-      caption: f.line, seat: here && f.line ? seat(f.line.who) || (here.t < 31 ? "high" : "") : "", versus: s?.versus?.(t) ?? null, film: s?.film?.(t) ?? null, hud: smooth(hud),
+      caption: f.line, seat: here && f.line ? seat(f.line.who) || (here.t < 31 ? "high" : "") : "", versus: s?.versus?.(t) ?? null, film: s?.film?.(t) ?? null, enter: s?.enter?.(t) ?? null, hud: smooth(hud),
       dip: f.look.dip, flash: f.look.flash, whip: f.look.whip, speed: f.look.speed * out, slow: s ? slow : 1,
       label: this.label, timecode: `${String(mm).padStart(2, "0")}:${String(ss).padStart(2, "0")}:${String(ff).padStart(2, "0")}`,
     };
