@@ -78,10 +78,12 @@ void main(){ vec3 n = normalize(vN), v = normalize(uEye - vP); vec3 q = n * 2.4 
   gl_FragColor = vec4(c, 1.); }`;
 
 /** An ice ring from inside it: bands by how far out, nothing close by, where the ice itself is drawn. */
-const RING = /* glsl */ `varying vec3 vP; varying float vR; uniform vec3 uTint, uEye; uniform vec2 uEnds;
+const RING = /* glsl */ `varying vec3 vP; varying float vR; uniform vec3 uTint, uEye, uHoles[4]; uniform vec2 uEnds; uniform float uCover;
 ${NOISE}
 void main(){ float k = (vR - uEnds.x) / (uEnds.y - uEnds.x), band = fbm(vec3(k * 60., 1., 2.)) * .7 + fbm(vec3(k * 420., 5., 2.)) * .5, near = length(vP - uEye);
-  float a = smoothstep(0., .02, k) * smoothstep(1., .97, k) * smoothstep(.3, .75, band) * (smoothstep(900., 5200., near) * .75 + smoothstep(40., 900., near) * .2), dust = .6 + .5 * fbm(vP * .002); gl_FragColor = vec4(uTint * (.35 + band * .75) * dust, a); }`;
+  float a = smoothstep(0., .02, k) * smoothstep(1., .97, k) * smoothstep(.3, .75, band) * (smoothstep(900., 5200., near) * .75 + smoothstep(40., 900., near) * .2), dust = .6 + .5 * fbm(vP * .002); a = max(a, uCover * smoothstep(20., 90., near) * (1. - smoothstep(7000., 16000., near)) * (.86 + .14 * fbm(vP * .02)));
+  float rag = fbm(vP * .016); for (int i = 0; i < 4; i++) if (uHoles[i].z > 1.) a *= smoothstep(.72, 1.1, length(vP.xz - uHoles[i].xy) / uHoles[i].z + (rag - .5) * .7);
+  gl_FragColor = vec4(uTint * (.35 + band * .75) * dust, a); }`;
 
 export class WarStage {
   readonly fire = new Fire();
@@ -425,7 +427,7 @@ export class WarStage {
     g["uExpose"]!.value = grade?.exposure ?? 1; g["uGrain"]!.value = grade?.grain ?? 0.055; g["uBleach"]!.value = grade?.bleach ?? 0.12;
     g["uDark"]!.value.set(grade?.dark ?? "#2a4a6a"); g["uLight"]!.value.set(grade?.light ?? "#fff4e4"); g["uT"]!.value = t % 100;
     this.planet.material.uniforms["uT"]!.value = t;
-    if (world) { const m = world.drift ?? [0, 0, 0]; this.planet.position.set(world.at[0] + m[0] * t, world.at[1] + m[1] * t, world.at[2] + m[2] * t); this.ring?.position.copy(this.planet.position); }
+    if (world) { const m = world.drift ?? [0, 0, 0]; this.planet.position.set(world.at[0] + m[0] * t, world.at[1] + m[1] * t, world.at[2] + m[2] * t); this.ring?.position.copy(this.planet.position); if (this.ring) this.ring.material.uniforms["uCover"]!.value = this.staged?.s.dust?.cover ?? 0; this.staged?.s.dust?.holes?.forEach((h, i) => { this.ring?.material.uniforms["uHoles"]!.value[i]?.set(...h.at, h.r * (1 - Math.exp(-Math.max(0, t - h.from) / 1.6))); }); }
     if (key === this.skyKey) return;
     this.skyKey = key;
     const sun = new THREE.Vector3(...sky.sun).normalize(), u = this.sky.uniforms, tint = new THREE.Color(sky.sunTint);
@@ -445,7 +447,7 @@ export class WarStage {
     if (this.ring) { this.scene.remove(this.ring); this.ring.geometry.dispose(); this.ring.material.dispose(); this.ring = null; }
     if (world?.ring) {
       const { inner, outer, tint } = world.ring;
-      this.ring = new THREE.Mesh(new THREE.RingGeometry(inner, outer, 256, 1), new THREE.ShaderMaterial({ side: THREE.DoubleSide, transparent: true, depthWrite: false, uniforms: { uTint: { value: new THREE.Color(tint) }, uEnds: { value: new THREE.Vector2(inner, outer) }, uEye: this.planet.material.uniforms["uEye"]! }, vertexShader: "varying vec3 vP; varying float vR; void main(){ vR = length(position.xy); vec4 w = modelMatrix * vec4(position, 1.); vP = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }", fragmentShader: RING }));
+      this.ring = new THREE.Mesh(new THREE.RingGeometry(inner, outer, 256, 1), new THREE.ShaderMaterial({ side: THREE.DoubleSide, transparent: true, depthWrite: false, uniforms: { uTint: { value: new THREE.Color(tint) }, uEnds: { value: new THREE.Vector2(inner, outer) }, uEye: this.planet.material.uniforms["uEye"]!, uCover: { value: 0 }, uHoles: { value: Array.from({ length: 4 }, () => new THREE.Vector3()) } }, vertexShader: "varying vec3 vP; varying float vR; void main(){ vR = length(position.xy); vec4 w = modelMatrix * vec4(position, 1.); vP = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }", fragmentShader: RING }));
       this.ring.rotation.x = -Math.PI / 2; this.ring.position.set(...world.at); this.ring.frustumCulled = false; this.scene.add(this.ring);
     }
     if (world) {

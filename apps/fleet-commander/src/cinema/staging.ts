@@ -116,7 +116,7 @@ export interface Staging {
   /** Fleets too far and too many to be actors. */
   ranks?: readonly Rank[];
   /** We are inside a planet's ring: a sheet of dust lying at this height, about so thick. */
-  dust?: { y: number; thick: number; tint: string };
+  dust?: { y: number; thick: number; tint: string; /** How much of what is behind the sheet it hides, 0 to 1, close by. */ cover?: number; /** Blown open: where (x and z), how wide, from which second. */ holes?: readonly { at: readonly [x: number, z: number]; r: number; from: number }[] };
   /** The rocks are ice. */
   ice?: boolean;
   /** What is out there to be feared (hazards.ts). */
