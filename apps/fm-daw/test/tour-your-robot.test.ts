@@ -58,13 +58,13 @@ test.skipIf(!hasChrome).each(["no-preference", "reduce"])("Your robot: taps land
   const page = <T>(expr: string) => tab.eval<T>(`(async () => (${expr}))()`);
   const until = (what: string, expr: string) => waitFor(tab, what, expr, 30_000, undefined, 100);
   const hero = `document.querySelector('[data-part="hero"] [data-figure-id="bot-jam"]')`;
-  const drawnIn = (ms: number) => page<number>(`(async () => { const c = ${hero}.querySelector("canvas"), was = c.drawn; await new Promise((r) => setTimeout(r, ${ms})); return c.drawn - was; })()`);
+  const drawnIn = (ms: number) => page<number>(`(async () => { const c = ${hero}.querySelector("canvas"), was = c.drawn; await new Promise((r) => setTimeout(r, ${ms})); return c.drawn - was; })()`); // sleep: counts the frames drawn in a fixed stretch of time
   /** Four taps, uneven, and how far (beats) each landed from where the time since the first says it should. */
   const tapFour = () => page<{ gaps: number[]; off: number[] }>(`(async () => {
     const fig = ${hero}, c = fig.querySelector("canvas"), at = [];
     fig.querySelector("[data-clear]").click();
     for (const wait of [0, 300, 700, 450]) {
-      await new Promise((r) => setTimeout(r, wait));
+      await new Promise((r) => setTimeout(r, wait)); // sleep: the uneven gaps between taps are what the test measures
       at.push(performance.now());
       fig.querySelector('[data-pad="60"]').dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
     }
