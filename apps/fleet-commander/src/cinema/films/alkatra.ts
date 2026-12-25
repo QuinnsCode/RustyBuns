@@ -34,12 +34,12 @@ export const alkatra: Staging = {
   world: { at: [48000, -14900 + 13.6 * H, 8000], r: 17600, land: "#3a2018", sea: "#140b0a", air: "#ff8a48", seed: 3.4, burning: 1.6, drift: [0, -13.6, 0] },
   grade: { exposure: 1.1, dark: "#3a2a34", light: "#ffe6cc", bleach: 0.22 }, hand: 0.12, rocks: ROCKS,
   // The haze we are hidden in: what the burning world has thrown up, still charged.
-  hazards: { storms: [{ at: [-260, -130, -40], spread: [900, 150, 760], count: 120, size: 250, tint: "#4a2114", bolt: "#ff9a60", seed: 9 }] },
+  hazards: { storms: [{ at: [-260, -130, -40], spread: [900, 150, 760], count: 120, size: 250, tint: "#4a2114", bolt: "#ff9a60", seed: 9, calm: 6 }] },
   // The Gull's lamp: over the rock, across our bow, and away.
   lights: [{ on: "gull", wide: 84, tint: "#ffd2a0", path: [[11, 1500, 260, 900], [16, 900, 150, 520], [21.5, 640, 128, 300], [25, 330, 118, 60], [29, 260, 150, -260], [34, 700, 330, -900]] }],
   actors: [
     { id: "flagship", kind: "dreadnought", at: [0, 0, 0], path: stalks([0, 0, 0]), heavy: 1, edge: EDGE, ready: H + 1, power: { cores: 2, plan: [COLD, { at: H + 35, shield: 0.55, drive: 0.3, guns: 0.7 }, { at: H + 112, shield: 0.8, drive: 0.4, guns: 0.2 }] } },
-    { id: "vigil", kind: "destroyer", at: [0, 0, 0], path: stalks([-180, -60, 560], [-560, -18, 24]), steers: stalks([0, 0, 0]), heavy: 1, edge: EDGE, ready: H + 3, power: { cores: 2, plan: [COLD, { at: H + 36, shield: 0.5, drive: 0.35, guns: 0.6 }] } },
+    { id: "vigil", kind: "destroyer", at: [0, 0, 0], path: stalks([-180, -60, 560], [-560, -18, 24]), steers: stalks([0, 0, 0]), heavy: 1, edge: EDGE, ready: H + 26.4, power: { cores: 2, plan: [COLD, { at: H + 36, shield: 0.5, drive: 0.35, guns: 0.6 }] } },
     { id: "calder", kind: "destroyer", at: [0, 0, 0], path: stalks([240, -80, -430], [-860, -30, -20]), steers: stalks([0, 0, 0]), heavy: 1, edge: EDGE, ready: H + 4, power: { cores: 2, plan: [COLD, { at: H + 36.4, shield: 0.5, drive: 0.35, guns: 0.6 }] } },
     { id: "magpie", kind: "cruiser", at: [0, 0, 0], path: runs([16000, 930, 2800]), heavy: 3, shield: { until: BARE, failing: 22 }, armor: OPEN, spin: [0.01, 0.004, 0.03], dark: ENDS + 0.4, breaks: { at: ENDS, cuts: [-0.45, 0.2], apart: 0.3, lead: 2.6, how: "spine" },
       // One reactor: running, there is little left to hold the shield up with.

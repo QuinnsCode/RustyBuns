@@ -128,7 +128,7 @@ export interface Staging {
 /** A black hole (its shadow's radius and its disc), clouds with lightning in them, the sun flaring, and mines left by somebody else's war. */
 export interface Hazards {
   hole?: { at: Vec; r: number; tilt?: Vec };
-  storms?: readonly { at: Vec; spread: Vec; count: number; size: number; tint: string; bolt: string; seed: number; /** Strokes laid by hand, as well as its own. */ strikes?: readonly { at: number; from: Vec; to: Vec }[] }[];
+  storms?: readonly { at: Vec; spread: Vec; count: number; size: number; tint: string; bolt: string; seed: number; /** Times as long between strokes: a quiet sky. */ calm?: number; /** Strokes laid by hand, as well as its own. */ strikes?: readonly { at: number; from: Vec; to: Vec }[] }[];
   flares?: readonly { at: number; rise: number; hold: number; k: number }[];
   mines?: readonly Mine[];
 }
