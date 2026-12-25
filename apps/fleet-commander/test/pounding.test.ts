@@ -5,7 +5,7 @@ import { FILMS } from "../src/cinema/films/index.ts";
 import { poseOf, shareOf } from "../src/cinema/staging.ts";
 
 const SPEED = { bolt: 620, heat: 620, torp: 150, ballista: 1250, missile: 235 };
-const THE_WAR = ["alkatra", "byrne", "corvanth", "datrino", "the-long-run", "our-end"] as const;
+const THE_WAR = ["alkatra", "byrne", "corvanth", "datrino", "the-long-run", "our-end", "the-crossfire"] as const;
 
 test("in the war's films no ship goes down until her shield and then her plating have been beaten in", () => {
   let ships = 0;

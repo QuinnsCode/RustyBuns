@@ -5,6 +5,7 @@ import { armada } from "./armada.ts";
 import { breath } from "./breath.ts";
 import { byrne } from "./byrne.ts";
 import { corvanth } from "./corvanth.ts";
+import { crossfire } from "./crossfire.ts";
 import { datrino } from "./datrino.ts";
 import { deadWater } from "./dead-water.ts";
 import { everything } from "./everything.ts";
@@ -30,6 +31,7 @@ export const FILMS: { readonly [scene: string]: Staging } = {
   "the-long-run": longRun,
   alkatra, byrne, corvanth, datrino,
   "dead-water": deadWater,
+  "the-crossfire": crossfire,
   "our-end": lost,
   "the-armada": armada,
   "launch-duskwing": drill,

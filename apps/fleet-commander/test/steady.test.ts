@@ -6,7 +6,7 @@ import { flightOf } from "../src/cinema/flock.ts";
 import { poseOf } from "../src/cinema/staging.ts";
 
 // The short set pieces are left out: ships jump into those, on purpose.
-const FILMS = Object.fromEntries(["alkatra", "byrne", "corvanth", "datrino", "dead-water", "the-long-run", "our-end", "the-armada"].map((id) => [id, ALL[id]!]));
+const FILMS = Object.fromEntries(["alkatra", "byrne", "corvanth", "datrino", "dead-water", "the-crossfire", "the-long-run", "our-end", "the-armada"].map((id) => [id, ALL[id]!]));
 const FRAME = 1 / 30, turned = (a: readonly number[], b: readonly number[]) => (Math.acos(Math.min(1, a[0]! * b[0]! + a[1]! * b[1]! + a[2]! * b[2]!)) * 180) / Math.PI;
 
 test("nothing in a film jumps or spins between two frames", () => {

@@ -31,6 +31,7 @@ function startsOn(what: "scenes" | "moments", key: string): boolean {
 const FILMS: { readonly [name: string]: { title: string; scenes: readonly string[] } } = {
   "last-breath": { title: "The Last Breath", scenes: [...[1, 2, 3, 4].map((n) => `last-breath-${n}`), "the-long-run"] },
   "the-war": { title: "The war, level by level", scenes: ["alkatra", "byrne", "corvanth", "datrino", "dead-water", "the-long-run", "the-armada"] },
+  "crossfire": { title: "The crossfire", scenes: ["the-crossfire"] },
   "launch": { title: "How they launch", scenes: ["launch-duskwing", "launch-liberation"] },
 };
 /** A set piece: its staging, and its shot list (the shape scenes/*.json has). */
