@@ -28,7 +28,7 @@ void main(){
   vec3 d = normalize(position), p = out3(d), rest = normalize(d / uR);
   float stirred = 0., touch = 0.;
   for (int i = 0; i < ${MOST}; i++) { float k = uHit[i].w; if (k <= 0.) continue; float age = uT - uWhen[i].x, far = length(d * uR - uHit[i].xyz * uR), here = age - far / (uDeep * 1.9); if (here < 0.) continue;
-    float after = max(0., here - uWhen[i].y); stirred += min(1., k) * smoothstep(0., .5, here) * exp(-after * .55) * exp(-far * far / (uDeep * uDeep * 20.)); touch += min(1.2, k) * smoothstep(0., .1, age) * exp(-max(0., age - uWhen[i].y) * 2.6) * exp(-far * far / (uDeep * uDeep * .5)); }
+    float after = max(0., here - uWhen[i].y); stirred += min(1., k) * smoothstep(0., .5, here) * exp(-after * .55) * exp(-far * far / (uDeep * uDeep * 20.)); touch += min(1.2, k) * smoothstep(0., .45, here) * exp(-max(0., age - uWhen[i].y) * 2.6) * exp(-far * far / (uDeep * uDeep * .5)); }
   float side = exp(-pow((d.z * uTuned.y + 1. - uTuned.x * .5) * 2.2, 2.)) * step(uTuned.x, 6.);
   vShown = clamp(stirred + side * .1, 0., 1.); vTouch = touch;
   if (uFell > 0.) { vShown = max(vShown * .6, .26 * smoothstep(.0, .3, uFell)) * exp(-uFell * 1.1); vTouch *= exp(-uFell * 3.); }
