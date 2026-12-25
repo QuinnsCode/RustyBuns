@@ -10,10 +10,10 @@ import type { Fire, Vec } from "./fx.ts";
 import { TIPS } from "./missiles.ts";
 import { chance, smooth, type Tip, type Volley } from "./staging.ts";
 
-/** Three beams that meet on the mark; a pair of long rails; a pair of heavy barrels; a missile bay under doors; four small barrels; a box of torpedo tubes. */
-export type Works = "phase" | "rail" | "heavy" | "bay" | "guard" | "box";
+/** Three beams that meet on the mark; a pair of long rails; a pair of heavy barrels; a missile bay under doors; four small barrels; a box of torpedo tubes; one very long ribbed gun with a bell for a mouth, that is only there on a ship that uses it. */
+export type Works = "phase" | "rail" | "heavy" | "bay" | "guard" | "box" | "horn";
 /** What throws each kind of shot. The lance has the whole ship for a barrel. */
-export const WORKS: { readonly [G in Volley["gun"]]: Works | null } = { phase: "phase", ballista: "rail", heat: "heavy", bolt: "heavy", missile: "bay", pdc: "guard", flak: "guard", torp: "box", lance: null };
+export const WORKS: { readonly [G in Volley["gun"]]: Works | null } = { phase: "phase", ballista: "rail", heat: "heavy", bolt: "heavy", missile: "bay", pdc: "guard", flak: "guard", torp: "box", boom: "horn", lance: null };
 
 /** A seat: how far along the hull and out from its middle (metres, one to each side unless `z` is 0), on its back or its belly. */
 type Seat = readonly [works: Works, x: number, z: number, belly?: true];
@@ -25,7 +25,7 @@ const FITS: { readonly [K in ShipKind]?: { size: number; seats: readonly Seat[] 
   frigate: { size: 0.4, seats: [["phase", 150, 0], ["rail", 40, 60], ["heavy", -40, 95], ["bay", -190, 90], ["guard", 210, 40], ["guard", -110, 150], ["box", 180, 0, true], ["guard", 60, 60, true]] },
   carrier: { size: 0.85, seats: [["heavy", 330, 0], ["heavy", -80, 190], ["bay", 90, 120], ["guard", 420, 90], ["guard", -330, 190], ["phase", 180, 0], ["rail", -180, 0], ["box", 300, 0, true], ["guard", 100, 160, true], ["heavy", -120, 0, true]] },
   bulwark: { size: 0.8, seats: [["heavy", 360, 0], ["heavy", -120, 170], ["bay", 120, 0], ["guard", 460, 110], ["guard", -330, 200], ["box", 380, 0, true]] },
-  cruiser: { size: 0.5, seats: [["heavy", 170, 0], ["heavy", -230, 0], ["bay", 20, 0], ["guard", 440, 40], ["guard", -90, 60], ["phase", 390, 0], ["rail", -330, 0], ["box", 430, 0, true], ["heavy", 60, 0, true]] },
+  cruiser: { size: 0.5, seats: [["heavy", 170, 0], ["heavy", -230, 0], ["bay", 20, 0], ["guard", 440, 40], ["guard", -90, 60], ["phase", 390, 0], ["rail", -330, 0], ["box", 430, 0, true], ["heavy", 60, 0, true], ["horn", 150, 0]] },
   corvette: { size: 0.32, seats: [["heavy", 60, 0], ["bay", -40, 0], ["guard", 140, 0], ["box", 90, 0, true]] },
 };
 
@@ -48,9 +48,10 @@ const tube = (from: number, to: number, y: number, z: number, r: number, seg = 1
 const both = (f: (s: 1 | -1) => Part[]): Part[] => [...f(1), ...f(-1)];
 
 /** How far up the hinge is, and where the barrels end, in metres of a full-size mount. */
-const HINGE: { readonly [W in Works]: number } = { phase: 52, rail: 58, heavy: 50, bay: 0, guard: 20, box: 46 };
+const HINGE: { readonly [W in Works]: number } = { phase: 52, rail: 58, heavy: 50, bay: 0, guard: 20, box: 46, horn: 78 };
 const ENDS: { readonly [W in Works]: readonly Vec[] } = {
   phase: [[176, 0, -30], [184, 12, 0], [176, 0, 30]], rail: [[352, 0, 0]], heavy: [[226, 0, -24], [226, 0, 24]], guard: [[58, 4, -5], [58, 4, 5], [58, -4, -5], [58, -4, 5]], box: [[92, 14, -24], [92, 14, 24], [92, -14, -24], [92, -14, 24]],
+  horn: [[1010, 0, 0]],
   bay: Array.from({ length: 8 }, (_, i): Vec => [(i % 4) * 38 - 57, 0, i < 4 ? -21 : 21]),
 };
 /** Its ring, what turns, and what tilts. */
@@ -69,6 +70,12 @@ const BUILDS: { readonly [W in Works]: { foot: Part[]; head: Part[]; arms: Part[
     foot: [[drum(70, 14, -6), "dark"], [drum(60, 14, 6), "hull"]],
     head: [[loft([[-84, 40, 36, 0], [-50, 56, 50, 0], [24, 56, 46, 0], [64, 44, 22, 0]], 8).translate(0, 18, 0), "hull"], [box(-92, 40, 0, 26, 26, 64), "dark"]],
     arms: ENDS.heavy.flatMap(([x, y, z]): Part[] => [[tube(6, x, y, z, 9), "hull"], [tube(6, 96, y, z, 14), "dark"], [tube(x - 30, x - 6, y, z, 13), "trim"], [tube(x - 4, x + 0.5, y, z, 6), "dark"]]),
+  },
+  horn: {
+    foot: [[drum(116, 16, -6), "dark"], [drum(102, 24, 8), "hull"], [drum(108, 6, 28), "trim"]],
+    head: [[loft([[-190, 50, 70, 0], [-120, 84, 92, 0], [40, 84, 88, 0], [96, 60, 60, 0]], 8).translate(0, 38, 0), "hull"], ...both((s) => [[box(10, 78, s * 66, 120, 84, 20), "trim"], [tube(-210, -70, 74, s * 44, 24), "dark"]])],
+    arms: [[tube(-60, 965, 0, 0, 23, 20), "hull"], [tube(-90, 120, 0, 0, 42, 20), "dark"], ...Array.from({ length: 13 }, (_, i): Part => [tube(170 + i * 58, 192 + i * 58, 0, 0, 37 - i * 0.7, 20), i % 3 ? "dark" : "trim"]), ...both((s) => [[box(430, -30, s * 16, 760, 12, 8), "trim"]]),
+      ...[0, 1, 2, 3].map((i): Part => [tube(930 + i * 20, 951 + i * 20, 0, 0, 30 + i * 8, 24), i === 3 ? "trim" : "hull"])],
   },
   guard: { foot: [[drum(22, 12, -5, 18), "dark"], [drum(18, 10, 5, 18), "hull"]], head: [[new THREE.SphereGeometry(17, 18, 12).translate(0, 18, 0), "trim"], [box(-16, 20, 0, 18, 18, 22), "dark"]], arms: [[box(12, 0, 0, 20, 16, 18), "dark"], ...ENDS.guard.map(([x, y, z]): Part => [tube(16, x, y, z, 2.2, 8), "hull"])] },
   box: { foot: [[drum(50, 12, -6), "dark"], [drum(42, 14, 5), "hull"]], head: [...both((s): Part[] => [[box(-6, 36, s * 52, 70, 46, 10), "hull"]])], arms: [[box(10, 0, 0, 150, 62, 90), "hull"], [box(86, 0, 0, 6, 68, 96), "trim"], ...ENDS.box.map(([x, y, z]): Part => [tube(x - 6, x - 1, y, z, 11), "dark"])] },
@@ -126,7 +133,7 @@ export class Mounts {
       if (works === "bay") for (const s of [1, -1] as const) { const leaf = solid(once(`${side}-leaf`, () => painted(LEAF, side))), hinge = new THREE.Group(); hinge.position.set(0, 18, s * 60); hinge.rotation.y = s > 0 ? 0 : Math.PI; hinge.add(leaf); root.add(hinge); doors.push(leaf); }
       // Power: from the reactors, amidships and aft, out along the deck to it, and a bank beside it that holds the next shot.
       const feed: THREE.Vector3[] = [], from = V(-SHEETS[kind].length * 0.12, 0, Math.sign(z) * Math.min(Math.abs(z), 70 * k));
-      if (works !== "guard") {
+      if (works !== "guard" && works !== "horn") {
         for (const [px, pz] of [[from.x, from.z], [x - 130 * k, from.z], [x - 130 * k, z], [x - 66 * k, z]] as const) { const last = feed.at(-1), steps = last ? Math.max(1, Math.round(Math.hypot(px - last.x, pz - last.z) / (110 * k))) : 1; for (let i = 1; i <= steps; i++) { const qx = last ? last.x + ((px - last.x) * i) / steps : px, qz = last ? last.z + ((pz - last.z) * i) / steps : pz, dy = deck(qx, qz, up); if (dy !== null) feed.push(V(qx, dy + up * 7 * k, qz)); } }
         feed.slice(1).forEach((p, i) => { const q = feed[i]!; if (p.distanceTo(q) > 4 && Math.abs(p.y - q.y) < 70 * k) { trunks.push([beam(q, p, 19 * k, 14 * k), "dark"]); trunks.push([beam(q.clone().lerp(p, 0.42).add(V(0, up * 3 * k, 0)), q.clone().lerp(p, 0.58).add(V(0, up * 3 * k, 0)), 27 * k, 17 * k), "trim"]); } });
         for (const s of [1, -1]) { const bx = x - 118 * k, bz = z + s * 48 * k, by = deck(bx, bz, up); if (by !== null) { trunks.push([box(bx, by + up * 11 * k, bz, 62 * k, 28 * k, 40 * k), "hull"]); for (let i = 0; i < 5; i++) trunks.push([box(bx + (i - 2) * 11 * k, by + up * 27 * k, bz, 4 * k, 12 * k, 36 * k), "trim"]); } }
@@ -177,9 +184,10 @@ export class Mounts {
   /** Everything swung to where it is at second `t`, and its power on its way to it. `place`: from the hull's frame to the world's. */
   at(t: number, fire: Fire, place: (p: THREE.Vector3) => THREE.Vector3, unit: number, live: boolean) {
     for (const m of this.all) {
+      if (m.works === "horn") m.root.visible = m.jobs.length > 0;
       if (m.works === "bay") { let open = 0; const from = this.ready?.at ?? Infinity; for (const j of m.jobs) open = Math.max(open, t < j.start ? smooth((t - from) / 5) : 0, smooth((t - j.start + OPENS + 0.4) / OPENS) * (1 - smooth((t - j.end - 1.6) / OPENS))); for (const d of m.doors) d.rotation.x = open * 1.9; if (live && open > 0.1) this.glow(m, t, fire, place, unit, open); continue; }
       const { yaw, pitch } = this.points(m, t), back = this.kick(m, t);
-      m.head.rotation.y = yaw; m.arms.rotation.z = pitch; m.arms.position.x = -(m.works === "rail" ? 46 : m.works === "heavy" ? 26 : 0) * back * Math.cos(pitch);
+      m.head.rotation.y = yaw; m.arms.rotation.z = pitch; m.arms.position.x = -(m.works === "horn" ? 120 : m.works === "rail" ? 46 : m.works === "heavy" ? 26 : 0) * back * Math.cos(pitch);
       if (live && this.ready && m.works !== "guard" && t > this.ready.at && t < this.ready.at + 14) this.flow(m, t, fire, place, m.size * unit, 0x4f8ad0, 0.4 * smooth((t - this.ready.at) / 3) * (1 - smooth((t - this.ready.at - 10) / 4)));
       if (live && m.works !== "guard" && m.jobs.length) this.charge(m, t, fire, place, unit);
     }
@@ -201,7 +209,7 @@ export class Mounts {
     const full = wait < 0 ? 1 : 1 - wait / lead, tint = beamed ? 0x6fb0ff : m.works === "rail" ? 0xbfe0ff : 0xffa860, w = m.size * unit;
     this.flow(m, t, fire, place, w, tint, full);
     if (beamed) for (let n = 0; n < 3; n++) { const p = place(this.mouth(m, t, n)); fire.trail([p.x, p.y, p.z], [0.01, 0, 0], (16 + 26 * full) * w, tint, 3 * full ** 2); fire.trail([p.x, p.y, p.z], [0.01, 0, 0], 11 * w, 0xffffff, 7 * full ** 2); }
-    else if (m.works === "rail") { const tip = this.mouth(m, t), root = this.mouth(m, t).sub(m.at).multiplyScalar(0.14).add(m.at); for (let i = 0; i < 8; i++) { const on = Math.min(1, Math.max(0, full * 9 - i)); if (on) { const p = place(root.clone().lerp(tip, 0.1 + i * 0.12)); fire.trail([p.x, p.y, p.z], [0.01, 0, 0], 30 * w, tint, 1.5 * on); } } }
+    else if (m.works === "rail" || m.works === "horn") { const tip = this.mouth(m, t), root = this.mouth(m, t).sub(m.at).multiplyScalar(0.14).add(m.at); for (let i = 0; i < 8; i++) { const on = Math.min(1, Math.max(0, full * 9 - i)); if (on) { const p = place(root.clone().lerp(tip, 0.1 + i * 0.12)); fire.trail([p.x, p.y, p.z], [0.01, 0, 0], 30 * w, tint, 1.5 * on); } } }
   }
 }
 /** The lance's mouth: the end of the gun the ship is built round, in metres. */

@@ -1,46 +1,79 @@
-// Byrne, under the ice: our line goes by the book, one behind the other, over the ring of a pale giant. The ring is what hides
-// them: a sheet of ice and dust too thick to see through, and one ship of theirs just beneath it, keeping pace. Her torpedoes come up through it
-// into the Anselm's belly. He says to fire at the ice, not at them: the big guns blow the sheet open, and there she is.
-// Everything happens on one side of the line, ahead and to starboard, and near enough that a gun and its mark share a frame.
+// Byrne, along the ice: our line goes by the book, one behind the other, past the ring of a pale giant. Far out on the
+// right hand lies a chain of ice mountains, two deep, with a channel between, and one ship of theirs is in there with a
+// gun nearly as long as herself. She fires through a gap, slides on behind the ice, and fires through the next. The Anselm,
+// second in line, takes all of it. He says to shoot the ice: the big guns knock down the mountains in front of her, and
+// there she is, with nothing left to hide behind. She was not the only one.
 import type { Vec } from "../fx.ts";
-import { chance, type Rock, type Staging, type Volley } from "../staging.ts";
+import { surface } from "../rocks.ts";
+import { belt, chance, type Actor, type Lane, type Rock, type Staging, type Volley } from "../staging.ts";
 
 const GO = 6.5;
-/** Seconds of the world: the Anselm's shield, her plate and her end; the ring blown open; the one under it runs; her shield, plate and end. */
-const BARE = 66, OPEN = 75, ENDS = 80, ICE_AT = 114, RUNS = 121, DOWN = 131, THIN = 141, GONE = 146;
-/** Just under the sheet and level with our line, then away from us as hard as she can go. */
-const EEL = Array.from({ length: 60 }, (_, i) => { const t = i * 4 - 4, on = Math.max(0, t - RUNS), k = Math.min(on, 10) ** 2 / 20 + Math.max(0, on - 10); return [t, 720 + GO * t + k * 13, -72 - k * 0.8, 420 + k * 9] as const; });
-/** The holes our guns make in the ring, over where she is. */
-const HOLES = ([[1395, 330, 170], [1530, 450, 190], [1660, 380, 180], [1790, 560, 200]] as const).map(([x, z, r], i) => ({ at: [x, z] as const, r, from: ICE_AT + i * 1.4 }));
-/** Ice in the ring: grit, gravel and a few pieces as big as a boat. None of it hides anybody: the sheet does. */
-const ICE: Rock[] = [];
-for (let i = 0; i < 2600; i++) { const r = 0.4 + chance(i, 4) ** 7 * 9, at: Vec = [chance(i, 1) * 4200 - 900, (chance(i, 2) + chance(i, 5) - 1) * 18, chance(i, 3) * 2400 - 900]; if (HOLES.every((h) => Math.hypot(at[0] - h.at[0], at[2] - h.at[1]) > h.r)) ICE.push({ at, r, seed: 60 + i }); }
+/** Seconds of the world: the Anselm's shield and her back; the last of the ice in the way; the one behind it runs; her shield, plate and end. */
+const BARE = 84, ENDS = 90, OPEN = 124, RUNS = 121, DOWN = 143, THIN = 150, GONE = 155;
+/** How far off the chain is: its near side, the channel, and its far side. */
+const FRONT = 3000, CHANNEL = 3450, BACK = 3960;
+type Way = NonNullable<Actor["path"]>;
+/** Gap to gap, stopping to shoot; and out into the open when the ice comes down. */
+const SLY: Way = [[-10, -180, 30, CHANNEL], [22, 250, 30, CHANNEL], [36, 480, 30, CHANNEL], [43, 530, 30, CHANNEL], [52, 1060, 30, CHANNEL], [58, 1110, 30, CHANNEL], [65.5, 1560, 30, CHANNEL], [76, 1640, 30, CHANNEL], [80, 1970, 30, CHANNEL], [85, 2020, 30, CHANNEL], [96, 2420, 30, CHANNEL], [RUNS, 2460, 30, CHANNEL], [127, 2580, 34, 3270], [135, 2790, 44, 2820], [145, 3220, 60, 2420], [160, 4000, 86, 2050], [200, 6400, 120, 1200]];
+/** The mountains. In front: between them are the gaps she shoots through. */
+const wall = (x: number, r: number, seed: number, z = FRONT): Rock => ({ at: [x, (chance(seed, 3) - 0.4) * 90, z + (chance(seed, 4) - 0.5) * 120], r, seed });
+const HIDES = [wall(1673, 118, 12), wall(2130, 205, 6), wall(2510, 185, 23), wall(2875, 170, 9)];
+const KEEPS = [wall(-1010, 230, 1), wall(-560, 215, 17), wall(-130, 185, 3), wall(240, 205, 29), wall(785, 212, 15), wall(1280, 160, 34), wall(3260, 200, 41), wall(3700, 235, 2)];
+/** Ours, over the ice: who is where at second `t`. */
+const LINE = { vanguard: 700, anselm: 330, flagship: -260, vigil: -760 };
+const ours = (who: keyof typeof LINE, t: number): Vec => [LINE[who] + GO * t, who === "flagship" ? 135 : 105, 0];
+const FAST = 2400;
+/** Three slugs to a mountain, and down it comes. */
+const shells = (r: Rock, first: number, who: keyof typeof LINE) => {
+  const hits = [0, 0.8, 1.5].map((late, i) => { const at = first + late, o = ours(who, at), d = [o[0] - r.at[0] + (i - 1) * 420, o[1] - r.at[1] + (i % 2) * 300, o[2] - r.at[2]] as const, n = Math.hypot(...d), way: Vec = [d[0] / n, d[1] / n, d[2] / n]; return { at, way, far: n }; });
+  const rock: Rock = { ...r, shelled: hits.map(({ at, way }) => ({ at, way })), gone: first + 2.1, hard: 11 };
+  const volleys = hits.map(({ at, way, far }, i): Volley => { const k = surface(r, way), start = at - (far - k) / FAST; return { from: { on: who, where: [0.4 - i * 0.5, 0.5, 0.4] }, to: [r.at[0] + way[0] * k, r.at[1] + way[1] * k, r.at[2] + way[2] * k], gun: "heat", side: "navy", size: 2.4, fast: FAST, start, end: start + 0.01, every: 9, spread: 0 }; });
+  return { rock, volleys };
+};
+const DOWNS = [shells(HIDES[1]!, 116.6, "flagship"), shells(HIDES[2]!, 118.8, "flagship"), shells(HIDES[0]!, 120, "vigil"), shells(HIDES[3]!, OPEN - 2.1, "vanguard")];
 
-const torp = (lands: number, x: number): Volley => ({ from: { on: "eel", where: [0.8, -0.4, 0] }, to: { on: "anselm", where: [x, -0.3, 0.5] }, gun: "torp", side: "rim", fast: 130, start: lands - 4.6, end: lands - 4.3, every: 0.2, spread: [6, 3, 4], size: 2 });
-const beam = (start: number, end: number, x: number): Volley => ({ from: { on: "flagship", where: [0.5, 0.2, 0.2] }, to: { on: "eel", where: [x, 0.4, -0.3] }, gun: "phase", side: "navy", start, end, every: 1 });
-const rod = (lands: number, x: number, on = "flagship"): Volley => ({ from: { on, where: [0.5, 0.45, 0.2] }, to: { on: "eel", where: [x, 0.05, 0] }, gun: "ballista", side: "navy", start: lands - 0.9, end: lands - 0.89, every: 9, spread: [6, 3, 3] });
+/** Nothing else in the way of a hull, a shot or a lens. */
+const at = (p: Way, t: number): Vec => { const i = Math.max(0, p.findLastIndex((s) => s[0] <= t)), a = p[i]!, b = p[Math.min(p.length - 1, i + 1)]!, k = b[0] === a[0] ? 0 : (t - a[0]) / (b[0] - a[0]); return [a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k, a[3] + (b[3] - a[3]) * k]; };
+const SHOTS = [[39.6, 0.1], [54, -0.2], [66.6, 0.35], [71, -0.35], [75.2, 0.2], [80.4, 0.4], [83.9, 0.15]] as const;
+const LANES: Lane[] = [
+  { along: SLY.map(([, x, y, z]) => [x, y, z]), r: 120 }, { along: [[-1300, 110, 0], [2300, 110, 0]], r: 330 },
+  ...SHOTS.map(([t]): Lane => ({ along: [at(SLY, t), ours("anselm", t + 3.6)], r: 46 })), ...[128, 134, 140, 146, 152].map((t): Lane => ({ along: [ours("flagship", t), at(SLY, t)], r: 60 })), ...DOWNS.map(({ rock }): Lane => ({ along: [[600, 120, 0], rock.at], r: 60 })),
+];
+const clear = (p: Vec, r: number) => LANES.every((l) => l.along.slice(1).every((b, i) => { const a = l.along[i]!, d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]] as const, k = Math.min(1, Math.max(0, ((p[0] - a[0]) * d[0] + (p[1] - a[1]) * d[1] + (p[2] - a[2]) * d[2]) / (d[0] ** 2 + d[1] ** 2 + d[2] ** 2 || 1))); return Math.hypot(p[0] - a[0] - d[0] * k, p[1] - a[1] - d[1] * k, p[2] - a[2] - d[2] * k) > l.r + r * 1.2; }));
+const ICE: Rock[] = [...KEEPS, ...DOWNS.map((d) => d.rock)];
+/** Behind her, and the chain going on both ways until it is lost in the haze. */
+for (let i = 0; i < 13; i++) ICE.push(wall(-1200 + i * 430 + chance(i, 7) * 120, 190 + chance(i, 8) * 120, 50 + i, BACK));
+for (let i = 0; i < 64; i++) { const s = i % 2 ? 1 : -1, x = s > 0 ? 4200 + (i >> 1) * 330 : -1500 - (i >> 1) * 330, z = (i % 4 < 2 ? FRONT : BACK) + (chance(i, 11) - 0.5) * 500, r = 110 + chance(i, 12) ** 2 * 210; ICE.push({ at: [x, (chance(i, 13) - 0.5) * 220, z], r, seed: 90 + i }); }
+/** What has broken off them, thick along the chain, and the ring's own gravel between it and us. */
+ICE.push(...belt({ from: [-1600, -230, 2620], to: [5200, 260, 4300], seed: 7, many: 1.1, lanes: LANES }));
+for (let i = 0; i < 2600; i++) { const r = 0.5 + chance(i, 4) ** 6 * 15, p: Vec = [chance(i, 1) * 7600 - 2400, (chance(i, 2) + chance(i, 5) - 1) * 26, chance(i, 3) * 3900 - 1200]; if (clear(p, r)) ICE.push({ at: p, r, seed: 60 + i }); }
+
+const boom = ([start, x]: readonly [number, number], big = 1): Volley => ({ from: { on: "eel", where: [0.2, 0.6, 0] }, to: { on: "anselm", where: [x, 0.05, 0.5] }, gun: "boom", side: "rim", start, end: start + 0.01, every: 9, spread: [6, 3, 2], size: big });
+const beam = (start: number, end: number, x: number): Volley => ({ from: { on: "flagship", where: [0.36, 0.3, 0.27] }, to: { on: "eel", where: [x, 0.3, -0.4] }, gun: "phase", side: "navy", start, end, every: 1, size: 1.1 });
+const rod = (lands: number, x: number, on: "flagship" | "vigil" = "flagship"): Volley => ({ from: { on, where: [0.5, 0.45, 0.2] }, to: { on: "eel", where: [x, 0.05, 0] }, gun: "ballista", side: "navy", size: 2, fast: 2300, start: lands - 1.3, end: lands - 1.29, every: 9, spread: [5, 3, 3] });
+const lost = { shield: { until: 1e4 } };
 
 export const byrne: Staging = {
-  sky: { deep: "#04070c", dust: "#1d2c3a", glow: "#0d1c28", sun: [-0.35, 0.34, -0.62], sunTint: "#e6f2ff", sunSize: 0.9, fill: 0.26 },
-  world: { at: [7000, 0, 21000], r: 8300, land: "#4a5c6a", sea: "#2c4458", air: "#6f9cc4", seed: 8.1, ring: { inner: 10600, outer: 36000, tint: "#64798a" } },
-  grade: { exposure: 1.1, dark: "#1f3a52", light: "#f0f6ff", bleach: 0.24 }, hand: 0.08, ice: true, rocks: ICE, dust: { y: 0, thick: 16, tint: "#b9d2e4", cover: 0.97, holes: HOLES },
+  sky: { deep: "#04070c", dust: "#1d2c3a", glow: "#0d1c28", sun: [-0.78, 0.36, -0.3], sunTint: "#e6f2ff", sunSize: 0.9, fill: 0.26 },
+  world: { at: [7000, 0, 21000], r: 8300, land: "#4a5c6a", sea: "#2c4458", air: "#6f9cc4", seed: 8.1, shine: 0.12, ring: { inner: 10600, outer: 36000, tint: "#64798a" } },
+  grade: { exposure: 1.1, dark: "#1f3a52", light: "#f0f6ff", bleach: 0.24 }, hand: 0.08, ice: true, rocks: ICE, dust: { y: 0, thick: 20, tint: "#b9d2e4", cover: 0.26 },
   actors: [
-    { id: "vanguard", kind: "destroyer", at: [700, 105, 0], vel: [GO, 0, 0], drive: 0.5 },
-    { id: "anselm", kind: "destroyer", at: [330, 105, 0], vel: [GO, 0, 0], dark: ENDS + 0.4, spin: [0, 0, 0], shield: { until: BARE, failing: 14 }, armor: OPEN, breaks: { at: ENDS, cuts: [-0.34, 0.36], apart: 0.3, lead: 2.4, how: "magazine" }, wounds: [{ at: 75.4, where: [0.66, -0.3, 0.4], size: 13 }, { at: 78, where: [0.7, -0.3, 0.4], size: 17 }],
-      turns: [{ at: 56, over: 6, by: [0, 0, -0.3] }],
-      power: { cores: 1, plan: [{ at: -10, shield: 0.25, drive: 0.45, guns: 0.1 }, { at: 55, shield: 1, drive: 0, guns: 0 }, { at: BARE, shield: 0, drive: 0.6, guns: 0.4 }] } },
-    { id: "flagship", kind: "dreadnought", at: [-260, 135, 0], vel: [GO, 0, 0], drive: 0.5, shield: { until: 1e4 } },
-    { id: "vigil", kind: "destroyer", at: [-760, 105, 0], vel: [GO, 0, 0], drive: 0.5 },
-    { id: "eel", kind: "cruiser", at: [720, -72, 420], path: EEL, heavy: 2, shield: { until: DOWN, failing: 9 }, armor: THIN, spin: [0.01, 0.01, 0.03], dark: GONE + 0.4, breaks: { at: GONE, cuts: [-0.25, 0.2], apart: 0.35, lead: 3, how: "burn" },
-      power: { cores: 1, plan: [{ at: -10, shield: 0, drive: 0.3, guns: 0.6 }, { at: RUNS - 1.5, shield: 0.4, drive: 0.6, guns: 0 }, { at: DOWN, shield: 0, drive: 1, guns: 0 }] } },
+    { id: "vanguard", kind: "destroyer", at: [LINE.vanguard, 105, 0], vel: [GO, 0, 0], drive: 0.5, ...lost },
+    { id: "anselm", kind: "destroyer", at: [LINE.anselm, 105, 0], vel: [GO, 0, 0], dark: ENDS + 0.4, shield: { until: BARE - 0.4, failing: 26 }, armor: BARE, breaks: { at: ENDS, cuts: [-0.34, 0.36], apart: 0.3, lead: 2.4, how: "spine" },
+      jolts: SHOTS.map(([t], i) => ({ at: t + 3.55, by: i > 5 ? 0.16 : 0.05 })),
+      power: { cores: 1, plan: [{ at: -10, shield: 0.25, drive: 0.45, guns: 0.1 }, { at: 56, shield: 1, drive: 0, guns: 0 }, { at: BARE, shield: 0, drive: 0.6, guns: 0.4 }] } },
+    { id: "flagship", kind: "dreadnought", at: [LINE.flagship, 135, 0], vel: [GO, 0, 0], drive: 0.5, ready: 108, ...lost },
+    { id: "vigil", kind: "destroyer", at: [LINE.vigil, 105, 0], vel: [GO, 0, 0], drive: 0.5, ...lost },
+    { id: "eel", kind: "cruiser", at: [0, 0, 0], path: SLY, heavy: 1.5, shield: { until: DOWN, failing: 12 }, armor: THIN, spin: [0.01, 0.01, 0.03], dark: GONE + 0.4, breaks: { at: GONE, cuts: [-0.25, 0.2], apart: 0.35, lead: 3, how: "burn" },
+      power: { cores: 1, plan: [{ at: -10, shield: 0, drive: 0.25, guns: 0.7 }, { at: RUNS - 1.5, shield: 0.4, drive: 0.6, guns: 0 }, { at: DOWN, shield: 0, drive: 1, guns: 0 }] } },
+    // Another of them, further on, who has not fired yet.
+    { id: "other", kind: "cruiser", at: [6100, 40, CHANNEL - 60], vel: [0, 0, 0], drive: 0.03, ready: 146, power: { cores: 1, plan: [{ at: -10, shield: 0, drive: 0.03, guns: 0.97 }] } },
   ],
   volleys: [
-    ...[40, 42.6, 45.4, 48, 50.6, 53.6, 57, 60, 63, 65.4, 68, 70.6, 72.6, 74.4].map((t, i) => torp(t, [-0.7, 0.6, 0.1, -0.4, 0.7, 0.5, -0.45, 0.1, 0.62, 0.66, 0.7, 0.64, 0.68, 0.66][i]!)),
-    ...[0.6, 0.1, -0.5].map((x, i): Volley => ({ from: { on: "anselm", where: [x, -0.3, 0.8] }, to: { on: "eel", where: [0, 1.4, 0] }, gun: "pdc", side: "navy", start: 47 + i * 0.7, end: 78, every: 0.09, spread: [70, 30, 70] })),
-    // The big guns, into the ice over her: three to a hole.
-    ...HOLES.flatMap((h, i) => [0, 1, 2].map((n): Volley => ({ from: { on: "flagship", where: [0.5, 0.5, 0.2] }, to: [h.at[0] + (n - 1) * 40, 0, h.at[1] + ((n * 7) % 3 - 1) * 30], gun: "heat", side: "navy", size: 1.5, start: ICE_AT - 1.8 + i * 1.4 + n * 0.25, end: ICE_AT - 1.79 + i * 1.4 + n * 0.25, every: 9, spread: 0 }))),
-    beam(122.5, 126, 0.2), beam(127.2, DOWN, -0.2),
-    ...[132.6, 134, 135.4, 136.8, 138.2, 139.6, 141.6, 143.2, 144.8].map((t, i) => rod(t, [0.4, -0.2, 0.15, -0.4, 0.55, -0.05, 0.3, -0.75, -0.7][i]!, i % 3 === 2 ? "vigil" : "flagship")),
+    ...SHOTS.map((s, i) => boom(s, i > 4 ? 1.25 : 1)), { ...boom([900, 0]), from: { on: "other", where: [0.2, 0.6, 0] }, to: { on: "vanguard" } },
+    ...DOWNS.flatMap((d) => d.volleys),
+    beam(131, 136.4, 0.2), beam(137.6, DOWN + 0.8, -0.2),
+    ...[145, 146.6, 148.2, 149.6, 151, 152.6, 154].map((t, i) => rod(t, [0.4, -0.2, 0.15, -0.4, 0.3, -0.75, -0.7][i]!, i % 3 === 2 ? "vigil" : "flagship")),
   ],
-  bridge: ([[11, 24], [54, 66], [84, 106], [148, 159]] as const).map(([from, to]) => ({ from, to, tall: 1.35, side: -0.82, who: "cast.recruit", ahead: 0.3, others: [{ who: "cast.admiral", side: 0.62, ahead: 0.9 }, { who: "cast.flagcaptain", side: 1.5, ahead: 0.5 }] })),
+  bridge: ([[11, 24], [50, 62], [90, 110], [158, 168]] as const).map(([from, to]) => ({ from, to, tall: 1.35, side: -0.82, who: "cast.recruit", ahead: 0.3, others: [{ who: "cast.admiral", side: 0.62, ahead: 0.9 }, { who: "cast.flagcaptain", side: 1.5, ahead: 0.5 }] })),
 };

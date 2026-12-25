@@ -29,6 +29,8 @@ export interface Actor {
   burns?: readonly { from: number; to: number; push: number }[];
   /** It turns on its thrusters: yaw, pitch and roll added, from `at`, taking `over` seconds. */
   turns?: readonly { at: number; over: number; by: Vec }[];
+  /** Blows that set the whole hull rocking: when, and how far over (radians). */
+  jolts?: readonly { at: number; by: number }[];
   /** Yaw, pitch and roll in radians: yaw 0 puts the nose along +x, a quarter turn along -z. */
   turn?: Vec; spin?: Vec;
   /** It comes out of hyperspace at this second, or goes into it. */
@@ -53,8 +55,9 @@ export type Mark = Vec | { on: string; where?: Vec };
 /** Three kinds of heavy weapon, each with its own work. `phase`: a beam held on its mark from `start` to `end`; it drains
  *  a shield, and only warms plate. `ballista`: a long iron rod thrown so hard it goes in one side of a ship and out of the
  *  other; a shield stops it dead, so it is for when the shield is down. `heat`, its slow cousin, melts and splits rock.
- *  `missile`: it steers, and its `tip` says what it is for. */
-export const GUNS = ["bolt", "pdc", "flak", "torp", "lance", "heat", "phase", "ballista", "missile"] as const;
+ *  `missile`: it steers, and its `tip` says what it is for.
+ *  `boom`: a knot of pressure out of one very long gun (boom.ts). It shakes a shield to bits, and then what is under it. */
+export const GUNS = ["bolt", "pdc", "flak", "torp", "lance", "heat", "phase", "ballista", "missile", "boom"] as const;
 /** What a missile has on its nose: it breaches a plate, shorts out what it lands on, bursts into many, sticks and burns, or is a sun for a moment. */
 export type Tip = "breach" | "ion" | "cluster" | "thermite" | "nova";
 export interface Volley {
@@ -85,7 +88,7 @@ export function shotsOf(v: Volley): number[] {
 export interface Blast { at: number; where: Mark; size: number; kind?: "hit" | "kill" | "nuke" | "pop" }
 
 export interface Sky { deep: string; dust: string; glow: string; /** Which way the sun is. */ sun: Vec; sunTint: string; sunSize?: number; fill?: number; /** How bright the stars are (1). */ stars?: number }
-export interface World3 { at: Vec; r: number; land: string; sea: string; air: string; seed: number; burning?: number; /** How far it moves a second: a sun coming up behind it. */ drift?: Vec; /** Its ring, lying flat: from its middle, and its colour. */ ring?: { inner: number; outer: number; tint: string } }
+export interface World3 { at: Vec; r: number; land: string; sea: string; air: string; seed: number; burning?: number; /** How bright the sun is in its seas (1). */ shine?: number; /** How far it moves a second: a sun coming up behind it. */ drift?: Vec; /** Its ring, lying flat: from its middle, and its colour. */ ring?: { inner: number; outer: number; tint: string } }
 export interface Staging {
   sky: Sky;
   world?: World3;
@@ -138,7 +141,7 @@ export interface Stood { who?: string; wears?: string; side: number; ahead: numb
 export interface Bridge { from: number; to: number; tall: number | readonly [number, number]; side: number | readonly [number, number]; ahead?: number; who?: string; wears?: string; others?: readonly Stood[]; alarm?: number }
 /** One hull many times over. `lamps`: when they light, one by one; `out`: a share of them die; `leaves`: they jump, one after the next; `drive`: when their drives light, `wave` seconds later for each unit further along. */
 export interface Rank { id: string; kind: ShipKind; at: readonly Vec[]; yaw: number; vel?: Vec; lamps?: { from: number; over: number; /** Bigger lamps than its own. */ k?: number }; out?: { from: number; over: number; share: number }; leaves?: { from: number; over: number }; drive?: { from: number; k: number; wave: number } }
-export interface Rock { at: Vec; r: number; seed: number; /** Shells that land on it: when, and which way from its middle. */ shelled?: readonly { at: number; way: Vec }[]; /** The second it comes apart. */ gone?: number }
+export interface Rock { at: Vec; r: number; seed: number; /** Shells that land on it: when, and which way from its middle. */ shelled?: readonly { at: number; way: Vec }[]; /** The second it comes apart. */ gone?: number; /** Times as hard as its pieces are thrown (1: they part and drift). */ hard?: number }
 /** A push on a shield: when, where (a direction from its middle, each axis over its own reach), how hard (about 1), and for how long. */
 export interface Strike { at: number; where: Vec; size: number; hold?: number; /** Where it is now, for a beam that is held on her while she moves. */ now?: (t: number) => Vec }
 
@@ -171,8 +174,11 @@ export function shareOf(p: NonNullable<Actor["power"]>, t: number): Omit<Share, 
   return { shield: mix("shield"), drive: mix("drive"), guns: mix("guns") };
 }
 
+/** Knocked about: it rings like a bell, and settles. */
+const rung = (a: Actor, t: number): number => { let k = 0; for (const j of a.jolts ?? []) { const on = t - j.at; if (on > 0) k += j.by * Math.exp(-on * 0.9) * Math.sin(on * 5.2); } return k; };
 export type Pose = { x: number; y: number; z: number; yaw: number; pitch: number; roll: number };
-export function poseOf(a: Actor, t: number): Pose {
+export function poseOf(a: Actor, t: number): Pose { const p = steady(a, t); if (a.jolts) { const k = rung(a, t); p.roll += k; p.pitch += k * 0.3; } return p; }
+function steady(a: Actor, t: number): Pose {
   if (a.path) {
     // Without power it keeps the way it was pointing, and tumbles.
     const { path } = a, on = Math.min(t, a.trips ?? a.dark ?? (a.breaks?.at ?? Infinity) - 0.4), [x, y, z] = along(path, t), s = a.spin ?? [0, 0, 0], loose = t - on;
