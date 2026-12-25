@@ -1,4 +1,4 @@
-# Qollab Studio: Learn, Studio, Event
+# Qollab Studio: Learn, Build, Event
 
 Qollab Studio is a DAW and an event planner in one shared 3D world, where a show is set up in a place that behaves
 like the real one. Three words split it, and every task names the problem it shortens:
@@ -7,7 +7,7 @@ like the real one. Three words split it, and every task names the problem it sho
   checked on the real gear as you go. LEARN and Sound Guy Simulator (`apps/load-in`) are one thing with two
   storylines: the same gear, models and step checker (`packages/gear` `steps.ts`), told as lessons here and as a
   career from the garage to the arena there. A speaker, amp or rig model built in Qollab Studio is one the game uses.
-- **STUDIO** is everything before an event (#6527): Stage Builder, QDAW, Q2Decks, Amps & Pedals, Circuit Lab, Speakers,
+- **BUILD** (called Studio until #8183; its id is still `studio`) is everything before an event (#6527): Stage Builder, QDAW, Q2Decks, Amps & Pedals, Circuit Lab, Speakers,
   and **Playground**, your own sesh that friends drop in on from the link (the jam lobby).
 - **EVENT** is the live show and the place it happens, for guests, hosts and performers: **Live Show**, a planned party
   taken live with its guest list and a listen link for the crowd.

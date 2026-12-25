@@ -1,5 +1,5 @@
 // Qollab Studio's front door (/door.html), a landing page (#6019): the live field at dusk (src/front-hero.ts) fills the
-// screen behind everything, crowded up under the title, LEARN, STUDIO and EVENT as lanes down the grass, each
+// screen behind everything, crowded up under the title, LEARN, BUILD and EVENT as lanes down the grass, each
 // with a list of its apps. Scroll and the
 // lane buttons slide up into the tabs along the top, and each lane's shelf follows one after another: its paths as
 // things swinging in the dark (src/front-shelf.ts), each card opening on its app's first step and sliding in as it
@@ -42,6 +42,10 @@ followTheme();
 // headings and buttons in this viewer's You > Look pick, again on a page the back button brings back
 wearFont(loadFont(), false);
 addEventListener("pageshow", () => wearFont(loadFont(), false));
+// lucide (ISC): layout-grid
+const ICON_ROOMS = '<rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/>';
+/** Build's quick start over the door, loaded when it is first asked for: it carries every room. */
+const pickRoom = async () => (await import("./build-start.ts")).openBuildStart({ token, ready: eq.ready });
 /** A lane's line: plain, with its weighed word strong, or as the console prompt whose last word rolls (door.html .roll). */
 const writeLine = (p: HTMLElement, s: Sector) => {
   if (s.rolls) {
@@ -75,6 +79,14 @@ const appList = (id: SectorId) => {
   first.className = "start";
   link.href = start.href; link.dataset.start = id; link.innerHTML = iconSvg(start.icon, 18); link.append(start.fork?.host ?? start.say);
   first.append(link); ul.append(first);
+  // Build's quick start (build-start.ts): pick a room, what is in it, go
+  if (id === "studio") {
+    const pick = document.createElement("a");
+    pick.href = "#rooms"; pick.dataset.rooms = ""; pick.setAttribute("aria-haspopup", "dialog");
+    pick.innerHTML = iconSvg(ICON_ROOMS, 18); pick.append("Pick your room");
+    pick.addEventListener("click", (e) => { e.preventDefault(); void pickRoom(); });
+    first.append(pick);
+  }
   // Event forks (#6551): host, or join with the code or link you were sent (the dialog below)
   // Learn lists its lessons, each a link that starts it, under where it is done
   if (start.fork) {
@@ -251,7 +263,7 @@ for (const s of SECTORS) {
 const eq = eqosys({ app: APP, url: EQOSYS, from: SIGN_IN_FROM, prefix: "qollab-studio", skin: SKIN });
 // the shared bar (shell.ts): see-through over the field, solid once you have scrolled off it (door.html), the logo,
 // the look in settings, You and the account where every page has them; the chip is the door's own, in the bar's slot
-const qs = mountShell({ name: "Front door", see: true, eq, account: false, search: "Learn, Studio, Event…" });
+const qs = mountShell({ name: "Front door", see: true, eq, account: false, search: "Learn, Build, Event…" });
 const chips = [qs.slot("account")];
 // once signed in, the door is the Green Room (src/green-room.ts); the full map (?map=1) stays where it is
 const toGreenRoom = () => { if (eq.login() && new URLSearchParams(location.search).get("map") !== "1") location.replace(DOOR); };
@@ -284,7 +296,7 @@ demo.addEventListener("click", (e) => { if (e.target === demo) demo.close(); });
 
 /** What the door offers, in words: each lane, its way in and its apps, and the demos. What an agent reads first. */
 const offers = () => ({
-  what: "Qollab Studio's front door. Three lanes: Learn (how to set gear up), Studio (make music and plan the sound), Event (play it live with people).",
+  what: "Qollab Studio's front door. Three lanes: Learn (how to set gear up), Build (pick a room and what is in it, make music, plan the sound), Event (play it live with people).",
   signedIn: !!eq.login(),
   lanes: SECTORS.map((s) => ({
     id: s.id, word: s.word, for: s.line, start: { say: s.start.say, href: s.start.href },
@@ -305,11 +317,12 @@ const openById = (args: unknown) => {
   return { ok: true, href };
 };
 addCommands([
-  { name: "qdoor_offers", title: "What can I do here?", group: "Qollab Studio", description: "The front door in words: the three lanes (Learn, Studio, Event), each lane's way in for someone new, its apps (what each does, its address, whether it asks for a sign-in), the one-click demos, Learn's lessons, and the flows (the walk from nothing to the show for a DJ, a musician, a crew, a class), each step with its address. Read this first, match it to what the person wants, then call qdoor_open.", annotations: { readOnlyHint: true }, execute: offers },
+  { name: "qdoor_offers", title: "What can I do here?", group: "Qollab Studio", description: "The front door in words: the three lanes (Learn, Build, Event; Build's id is studio), each lane's way in for someone new, its apps (what each does, its address, whether it asks for a sign-in), the one-click demos, Learn's lessons, and the flows (the walk from nothing to the show for a DJ, a musician, a crew, a class), each step with its address. Read this first, match it to what the person wants, then call qdoor_open.", annotations: { readOnlyHint: true }, execute: offers },
   { name: "qdoor_open", title: "Open…", group: "Qollab Studio", ask: "learn, studio, event, an app, a demo or a lesson", description: "Go to a lane's way in (learn, studio, event), an app (planner, daw, instruments, amps, builder, speakers, playground) a demo (beat, mix, amp, stage) or a lesson (lesson-guitar, lesson-beat, ...) by its id from qdoor_offers. Studio's way in is a room of your own, sat at the keys.", inputSchema: { type: "object", properties: { id: { type: "string" } }, required: ["id"] }, execute: openById },
   { name: "qdoor_demo", title: "Not sure? Try a demo", group: "Qollab Studio", description: "Opens the demo picker a person sees: four things that make a sound in one click.", agent: false, execute: () => demo.showModal() },
   { name: "qdoor_join", title: "Join with a code or link", group: "Start", ask: "the code or link you were sent", description: "Join an event or a room as a guest: `entry` is the link you were sent (a room's or a listen page's) or the room's code (words joined by dashes). Goes there, or says why it can't.", inputSchema: { type: "object", properties: { entry: { type: "string" } }, required: ["entry"] }, execute: (args: unknown) => { const e = check(Entry, args); if (!e) { joining.ask(); return { ok: false, why: "Give an entry: the code or the link." }; } return joining.go(e.entry); } },
-  { name: "qdoor_studio_record", title: "Studio: walk in recording", group: "Start", description: "Studio's way in, already in Record: a room of your own, sat at the keys, counting in to record what you play (Jam is one press away).", execute: () => { location.assign(STUDIO_RECORD); return { ok: true, href: STUDIO_RECORD }; } },
+  { name: "qdoor_studio_record", title: "Build: walk in recording", group: "Start", description: "Build's way in, already in Record: a room of your own, sat at the keys, counting in to record what you play (Jam is one press away).", execute: () => { location.assign(STUDIO_RECORD); return { ok: true, href: STUDIO_RECORD }; } },
+  { name: "qdoor_rooms", title: "Build: pick your room", group: "Start", description: "Build's quick start: pick a room, pick what is in it, and walk in.", agent: false, execute: () => void pickRoom() },
   { name: "qdoor_tour", title: "Take the Tour", group: "Start", description: "The Tour: marketing pages for someone new, one per thing Qollab Studio offers, from an electron to a band in a room, with live demos inside.", execute: () => { location.assign(TOUR_PAGE); return { ok: true, href: TOUR_PAGE }; } },
   ...SECTORS.map((s) => ({ name: `qdoor_${s.id}`, title: `${s.word}: ${s.start.say.toLowerCase()}`, group: "Start", description: `${s.word}'s way in.`, agent: false, execute: () => location.assign(s.start.href) })),
 ]);

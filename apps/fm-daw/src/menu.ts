@@ -1,6 +1,6 @@
 // Qollab Studio's front door as a game's level select (#6879), on /door.html?menu=1 while the owner tries it (the door
 // without it is src/front.ts, untouched). One calm night sky, the eqosys login's (apps/eqosys Sky.tsx, its look copied
-// here in CSS), behind three levels: Learn, Studio and Event, one in front at a time as its diorama (menu-scene.ts), its
+// here in CSS), behind three levels: Learn, Build and Event, one in front at a time as its diorama (menu-scene.ts), its
 // name and one line. Left and right switch (arrow keys, a swipe, the two chevrons; it stops at the ends), Enter or a
 // click on the diorama opens that level's landing: the diorama small, a big Enter, Settings and the level's things.
 // Every link the old door's lane cards and flow table had is on one of the three landings. Without WebGL the dioramas
@@ -141,7 +141,7 @@ const eq = eqosys({ app: APP, url: EQOSYS, from: SIGN_IN_FROM, prefix: "qollab-s
 void rolesFrom(eq); // which lessons are open (lesson-lock.ts), for Learn's landing
 // the shared bar (shell.ts), see-through over the sky: the logo menu, the look in settings, You and the account top
 // right where every page has them; the account chip is this page's own (it redraws on sign-in), in the bar's slot
-const qs = mountShell({ name: "Front door", see: true, eq, account: false, search: "Learn, Studio, Event…" });
+const qs = mountShell({ name: "Front door", see: true, eq, account: false, search: "Learn, Build, Event…" });
 const account = qs.slot("account");
 const join = joinDialog();
 const token = () => { const l = eq.login(); return l && eq.fresh(l, 5_000) ? l.token : null; };
@@ -189,7 +189,7 @@ function flowStops() {
   return HOW_IT_WORKS.flatMap((p) => pathLessons(p).filter((l) => hrefs.has(l.href) && !tiles.has(l.href)).map((l) => ({ p, l })));
 }
 
-/** What a level's landing holds below its Enter: Learn its lessons, Studio your rooms and the tools, Event its way in. */
+/** What a level's landing holds below its Enter: Learn its lessons, Build its quick start (build-start.ts), your rooms and the tools, Event its way in. */
 async function things(id: SectorId): Promise<HTMLElement[]> {
   if (id === "learn") return [
     ...LESSON_GROUPS.map((g) => group(g.say, g.lessons.map((l) => lessonTile(l, pathOf(l.on).icon)))),
@@ -197,7 +197,7 @@ async function things(id: SectorId): Promise<HTMLElement[]> {
     ...learnGroups(),
   ];
   if (id === "studio") {
-    const out: HTMLElement[] = [];
+    const { mountBuildStart } = await import("./build-start.ts"), out: HTMLElement[] = [mountBuildStart({ token, ready: eq.ready }).el];
     if (token()) {
       const { myDesigns } = await import("./studio/my-designs.ts");
       const mine = (await myDesigns(location.origin, token, localStorage).list()) ?? [];

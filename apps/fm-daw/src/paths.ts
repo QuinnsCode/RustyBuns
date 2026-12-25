@@ -1,5 +1,5 @@
-// Qollab Studio's three lanes and their apps (PATHWAYS.md), as the front door (/door.html) names them: LEARN, STUDIO
-// (everything before an event) and EVENT (the live show), and under each its apps with an icon, a short name, what you
+// Qollab Studio's three lanes and their apps (PATHWAYS.md), as the front door (/door.html) names them: LEARN, BUILD
+// (everything before an event; its id is still `studio`, which links and kept layouts carry) and EVENT (the live show), and under each its apps with an icon, a short name, what you
 // do there, and the page it opens on, at that app's first step. Pure: the page is src/front.ts.
 import { ACCENT, FRESH_SCHEME, mainOf, shade } from "./scheme.ts";
 import { conceptHref, type ConceptPath, type LessonHead } from "./learn/concept.ts";
@@ -42,7 +42,7 @@ export const SECTORS: readonly Sector[] = [
   { id: "learn", word: "Learn", tag: "Set up real gear, one lesson at a time.", line: "How to set it up and how to use it, checked on the real gear as you go.", start: { say: "First lesson", href: "/studio.html?lesson=guitar", icon: PLAY } },
   // the owner's copy (#6527): Studio's line is a console prompt whose last word rolls through what you build, each word
   // opening the app that builds it; `line` is the one still sentence a screen reader gets
-  { id: "studio", word: "Studio", tag: "Build your sound and jam it with friends.", line: "Build your set, speaker, signal, pedal, song or plugin.", rolls: [["set", "instruments"], ["speaker", "speakers"], ["signal", "planner"], ["pedal", "amps"], ["song", "daw"], ["plugin", "builder"]], start: { say: "Walk in and play", href: STUDIO_START, icon: PIANO } },
+  { id: "studio", word: "Build", tag: "Build your sound and jam it with friends.", line: "Build your set, speaker, signal, pedal, song or plugin.", rolls: [["set", "instruments"], ["speaker", "speakers"], ["signal", "planner"], ["pedal", "amps"], ["song", "daw"], ["plugin", "builder"]], start: { say: "Walk in and play", href: STUDIO_START, icon: PIANO } },
   { id: "event", word: "Event", tag: "Take it live for a crowd.", line: "Take your studio pieces to a 3D hangout and experience the sound and the worlds.", weigh: "experience", start: { say: "Host or join", href: "/rooms.html#party", icon: TICKET, fork: { host: "Host", join: "Join", icon: LOG_IN } }, soon: "Hang out online, make events, and combine them into festivals." },
 ];
 
@@ -246,7 +246,7 @@ export const iconSvg = (body: string, size = 24) =>
 export const DOOR_OPEN = '<path d="M10 21H2"/><path d="M10 3H7a2 2 0 0 0-2 2v16"/><path d="M14 12h.01"/><path d="M19 21V5a2 2 0 0 0-1.675-1.974l-6.163-1.013A1 1 0 0 0 10 3v18a1 1 0 0 0 1.124.992z"/><path d="M22 21h-3"/>';
 
 /** The journeys, each in its lane: the whole walk from nothing to the show, once for each kind of person. At the foot of
- *  the door, and on the Green Room's Learn, Studio and Event tabs. A step opens a tool on
+ *  the door, and on the Green Room's Learn, Build and Event tabs. A step opens a tool on
  *  a real first step (its page, a lesson, a seat in your studio); `does` is its hover tip and what an agent reads. */
 /** `any`: its steps are ways in, take one, not an order to do them in. */
 export interface Flow { id: string; lane: SectorId; who: string; any?: true; icon: PathId; steps: readonly { say: string; does: string; path: PathId; href?: string }[] }
