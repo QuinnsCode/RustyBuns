@@ -123,8 +123,8 @@
       { "id": "gran", "at": { "along": 0.14, "off": 12 }, "prop": "person", "name": "Granny Grubb", "to": "end" },
       { "id": "pa", "at": { "along": 0.3, "off": -26 }, "prop": "person", "name": "Old Man Lovelace", "to": "end" },
       { "id": "table", "at": { "along": 0.22, "off": -7 }, "prop": "table", "from": "end" },
-      { "id": "gran-2", "at": { "along": 0.24, "off": -8 }, "prop": "person", "name": "Granny Grubb", "from": "end" },
-      { "id": "pa-2", "at": { "along": 0.2, "off": -8 }, "prop": "person", "name": "Old Man Lovelace", "from": "end" }
+      { "id": "gran-2", "at": { "along": 0.228, "off": -7 }, "prop": "person", "name": "Granny Grubb", "from": "end" },
+      { "id": "pa-2", "at": { "along": 0.212, "off": -7 }, "prop": "person", "name": "Old Man Lovelace", "from": "end" }
     ],
     "steps": [
       { "id": "gran-s", "goal": "Granny Grubb wants a word.", "spots": [
@@ -173,6 +173,8 @@
     "things": [
       { "id": "judge", "at": { "along": 0.16, "off": 7 }, "prop": "person", "name": "Fair lady" },
       { "id": "tent", "at": { "along": 0.24, "off": 20 }, "prop": "tent" },
+      { "id": "lamp-a", "at": { "along": 0.232, "off": 12 }, "prop": "light", "from": "night" },
+      { "id": "lamp-b", "at": { "along": 0.25, "off": 8 }, "prop": "light", "from": "night" },
       { "id": "bare", "at": { "along": 0.24, "off": 10 }, "prop": "hodag-bare", "to": "night" },
       { "id": "done", "at": { "along": 0.24, "off": 10 }, "prop": "hodag-done", "from": "night" }
     ],
