@@ -33,7 +33,7 @@ type App = {
   smoke?: string;       // build the host's binary and check it runs, on every Mac and Linux runner, when the app changes
   boot?: boolean;       // borg tier 1: build the dev host and boot it on the local twins (scripts/boot.ts)
   bootOn?: string[];    // build the release binary on these targets' own runners and boot it (boot.ts --bin), when the app changes
-  with?: string[];      // other apps whose code this one runs: a change to them tests this one too
+  with?: string[];      // other apps whose code this one runs: a change to them tests this one too, and its lane installs them
   slow?: { when: RegExp; run: string }; // a longer check its first lane runs after the tests, only when a PR changes a file `when` matches or this row
 };
 
@@ -217,7 +217,9 @@ export async function scriptLanes(changed = new Set<string>(), only?: Set<string
   const lanes = laneCommands(SCRIPTS.test, files, SCRIPTS.shards, (f) => changed.has(f));
   return { include: lanes.map(({ test }, i, all) => ({ test, shard: `${i + 1}/${all.length}` })) };
 }
-const filters = (apps: string[]) => apps.map((n) => `--filter ./${appDir(n)}`).join(" ");
+/** What a lane installs: its own apps and the apps whose code they run (`with`), or that code's packages are missing. */
+export const filters = (apps: string[]) =>
+  [...new Set(apps.flatMap((n) => [n, ...(APPS[n]!.with ?? [])]))].map((n) => `--filter ./${appDir(n)}`).join(" ");
 
 const [cmd, arg = "", base = ""] = import.meta.main ? process.argv.slice(2) : [];
 

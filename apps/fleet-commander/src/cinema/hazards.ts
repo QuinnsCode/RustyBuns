@@ -58,7 +58,7 @@ type Storm = NonNullable<Set3["storms"]>[number];
 export function strikesOf(s: Storm, seconds = 400): Strike3[] {
   const out: Strike3[] = [], bolt = (at: number, i: number, k: number) => { const p = (n: number): Vec => [s.at[0] + (chance(s.seed * 7 + i, n) - 0.5) * 1.5 * s.spread[0], s.at[1] + (chance(s.seed * 7 + i, n + 1) - 0.5) * 1.5 * s.spread[1], s.at[2] + (chance(s.seed * 7 + i, n + 2) - 0.5) * 1.5 * s.spread[2]]; out.push({ at, from: p(1), to: p(4), k, seed: s.seed * 100 + i }); };
   let t = chance(s.seed, 90) * 2, i = 0;
-  while (t < seconds) { for (let n = 1 + Math.floor(chance(s.seed + i, 91) * 3); n > 0; n--, i++) bolt(t + n * 0.16, i, 0.5 + chance(i, 92) * 0.7); t += 1.1 + chance(s.seed + i, 93) * 3.4; }
+  while (t < seconds) { for (let n = 1 + Math.floor(chance(s.seed + i, 91) * 3); n > 0; n--, i++) bolt(t + n * 0.16, i, 0.5 + chance(i, 92) * 0.7); t += (1.1 + chance(s.seed + i, 93) * 3.4) * (s.calm ?? 1); }
   for (const [n, b] of (s.strikes ?? []).entries()) for (const again of [0, 0.15, 0.42]) out.push({ ...b, at: b.at + again, k: 1.5 - again, seed: s.seed * 100 + 5000 + n * 3 + Math.round(again * 9) });
   return out.sort((a, b) => a.at - b.at);
 }

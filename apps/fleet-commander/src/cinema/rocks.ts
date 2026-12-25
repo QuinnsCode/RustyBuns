@@ -38,9 +38,9 @@ export function surface(r: Rock, way: Vec): number {
   return (skin(e.divideScalar(k), shape).r / k) * r.r;
 }
 /** How finely each level is cut. */
-const CUT = [34, 14, 5] as const;
+const CUT = [34, 14, 5, 1] as const;
 const made: THREE.BufferGeometry[][] = [];
-export function rockShapes(level: 0 | 1 | 2 = 0): readonly THREE.BufferGeometry[] {
+export function rockShapes(level: 0 | 1 | 2 | 3 = 0): readonly THREE.BufferGeometry[] {
   return (made[level] ??= [0, 1, 2, 3, 4].map((seed) => {
     const g = new THREE.IcosahedronGeometry(1, CUT[level]), at = g.getAttribute("position"), v = new THREE.Vector3(), tint = new Float32Array(at.count * 3), normal = new Float32Array(at.count * 3), c = new THREE.Color();
     const long = longOf(seed), a = new THREE.Vector3(), b = new THREE.Vector3(), p = new THREE.Vector3(), q = new THREE.Vector3(), up = new THREE.Vector3();
@@ -210,7 +210,7 @@ export class Field {
     const skin = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: ice ? 0.5 : 0.96, metalness: 0.04 }), d = new THREE.Object3D();
     if (ice) skin.color.setRGB(1.05, 1.5, 2.05);
     this.stones = rocks.map((r) => { d.position.set(...r.at); d.rotation.copy(lies(r)); d.scale.setScalar(r.r); d.updateMatrix(); return { at: d.position.clone(), r: r.r, shape: r.seed % SHAPES, m: d.matrix.clone() }; });
-    this.cuts = ([0, 1, 2] as const).map((level) => rockShapes(level).map((geo, k) => {
+    this.cuts = ([0, 1, 2, 3] as const).map((level) => rockShapes(level).map((geo, k) => {
       const m = new THREE.InstancedMesh(geo, skin, Math.max(1, this.stones.filter((s) => s.shape === k).length));
       m.castShadow = m.receiveShadow = true; m.frustumCulled = false; this.group.add(m);
       return m;
@@ -224,7 +224,7 @@ export class Field {
     for (const m of all) m.count = 0;
     for (const s of this.stones) {
       const tall = s.r / (Math.max(1, s.at.distanceTo(camera.position) - s.r) * half), there = this.seen.intersectsSphere(this.ball.set(s.at, s.r * 1.7));
-      const m = this.cuts[!there || tall < 0.04 ? 2 : tall < 0.16 ? 1 : 0]![s.shape]!;
+      const m = this.cuts[tall < 0.012 || (!there && s.r < 20) ? 3 : !there || tall < 0.04 ? 2 : tall < 0.16 ? 1 : 0]![s.shape]!;
       m.setMatrixAt(m.count++, s.m);
     }
     for (const m of all) { m.visible = m.count > 0; m.instanceMatrix.needsUpdate = true; }

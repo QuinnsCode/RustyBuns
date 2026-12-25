@@ -43,7 +43,7 @@
     "circuit-json-to-gerber": "^0.0.127",
     "circuit-json-to-pnp-csv": "^0.0.18",
     "circuit-to-svg": "^0.0.473",
-    "vite": "^6.4.4"
+    "vite": "8.3.7"
   },
   "overrides": {
     "effect": "4.1.4",

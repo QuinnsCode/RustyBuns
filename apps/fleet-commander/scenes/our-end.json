@@ -13,16 +13,16 @@
     { "shot": "dolly", "seconds": 31, "from": { "on": "flagship", "offset": [ 70, 118, 8 ] }, "to": { "on": "flagship", "offset": [ 70, 118, 8 ] }, "look": { "on": "flagship", "offset": [ 900, 30, 40 ] }, "lens": [ 38, 41 ] }
   ],
   "events": [
-    { "at": 9, "line": { "who": "Sensors", "text": "The Vigil is not returning our hails, sir." }, "seconds": 3.69 },
-    { "at": 16.6, "line": { "who": "Captain Marrow", "text": "Vigil..." }, "seconds": 1.26 },
-    { "at": 17.92, "line": { "who": "Captain Marrow", "text": "Three hundred and ninety souls." }, "seconds": 2.9 },
-    { "at": 37.6, "line": { "who": "Captain Marrow", "text": "Resolute." }, "seconds": 1.33 },
-    { "at": 48.4, "line": { "who": "Captain Marrow", "text": "Calder." }, "seconds": 1.19 },
-    { "at": 53.6, "line": { "who": "Comms", "text": "Sir, what do we do?" }, "seconds": 2.05 },
-    { "at": 60, "line": { "who": "Commander", "text": "You knew the mission." }, "seconds": 2.19 },
-    { "at": 84.4, "line": { "who": "Captain Marrow", "text": "... and the log, Commander?" }, "seconds": 2.62 },
-    { "at": 91.6, "line": { "who": "Commander", "text": "... Leave it open." }, "seconds": 1.98 },
-    { "at": 93.64, "line": { "who": "Commander", "text": "Let them know." }, "seconds": 1.69 },
+    { "at": 9.76, "line": { "who": "Sensors", "text": "The Vigil is not returning our hails, sir." }, "seconds": 4.06 },
+    { "at": 15.52, "line": { "who": "Captain Marrow", "text": "Vigil..." }, "seconds": 1.54 },
+    { "at": 17.61, "line": { "who": "Captain Marrow", "text": "Three hundred and ninety souls." }, "seconds": 3.25 },
+    { "at": 40.7, "line": { "who": "Captain Marrow", "text": "Resolute." }, "seconds": 1.62 },
+    { "at": 42.87, "line": { "who": "Captain Marrow", "text": "Calder." }, "seconds": 1.47 },
+    { "at": 46.04, "line": { "who": "Comms", "text": "Sir, what do we do?" }, "seconds": 2.36 },
+    { "at": 50.09, "line": { "who": "Commander", "text": "You knew the mission." }, "seconds": 2.51 },
+    { "at": 87.4, "line": { "who": "Captain Marrow", "text": "... and the log, Commander?" }, "seconds": 2.95 },
+    { "at": 92.05, "line": { "who": "Commander", "text": "... Leave it open." }, "seconds": 2.28 },
+    { "at": 94.88, "line": { "who": "Commander", "text": "Let them know." }, "seconds": 1.99 },
     { "at": 105.2, "card": { "text": "The line ends here", "sub": "Nobody was left to write it down.", "kind": "chapter" }, "seconds": 3.8 }
   ]
 }

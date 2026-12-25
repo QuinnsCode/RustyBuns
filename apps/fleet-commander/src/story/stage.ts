@@ -247,7 +247,11 @@ export class Stage {
 
   draw(c: Compiled, t: number, shot: SceneShot | null): void {
     const w = this.canvas.clientWidth, h = this.canvas.clientHeight;
-    if (filmOf(c)) return this.war.play(c.world(t), shot, w, h);
+    if (filmOf(c)) {
+      // How fast the camera is going, within one take: a cut is not a move.
+      const ago = 1 / 30, at = c.list.takes.reduce((s, k) => (s + k.seconds <= t ? s + k.seconds : s), 0);
+      return this.war.play(c.world(t), shot, w, h, t - ago > at ? { shot: c.reel.at(t - ago), ago } : null);
+    }
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / Math.max(1, h);
     this.light(c, t);
