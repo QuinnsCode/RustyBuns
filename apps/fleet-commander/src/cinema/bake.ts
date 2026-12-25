@@ -162,6 +162,15 @@ export function placeOn(a: Actor, h: { len: number; unit: number; half: Vec }, w
 }
 
 /** Where something from `from` aimed at a place on a shielded ship meets the shield: the point, and its direction from the middle. */
+/** Where a line going `way` through `where` goes into a ship's sides and comes out of them, in her own halves: her sides
+ *  are a little inside her widest. */
+export function through(a: Actor, half: Vec, way: Vec, where: Vec, t: number): { in: Vec; out: Vec } {
+  const p = poseOf(a, t), v = new THREE.Vector3(...way).applyQuaternion(new THREE.Quaternion().setFromEuler(new THREE.Euler(p.roll, p.yaw, p.pitch, "YZX")).invert()), side: Vec = [0.94, 0.62, 0.7], go: Vec = [v.x / half[0], v.y / half[1], v.z / half[2]];
+  let near = -Infinity, far = Infinity;
+  for (const n of [0, 1, 2] as const) { if (Math.abs(go[n]) < 1e-6) continue; const a1 = (-side[n] - where[n]) / go[n], b1 = (side[n] - where[n]) / go[n]; near = Math.max(near, Math.min(a1, b1)); far = Math.min(far, Math.max(a1, b1)); }
+  const on = (k: number): Vec => [where[0] + go[0] * k, where[1] + go[1] * k, where[2] + go[2] * k];
+  return { in: on(Math.min(0, near)), out: on(Math.max(0, far)) };
+}
 export function meets(a: Actor, half: Vec, from: Vec, where: Vec, t: number): { at: Vec; way: Vec } | null {
   const p = poseOf(a, t), r = standsOff(half), q = new THREE.Quaternion().setFromEuler(new THREE.Euler(p.roll, p.yaw, p.pitch, "YZX")), eye = new THREE.Vector3(from[0] - p.x, from[1] - p.y, from[2] - p.z).applyQuaternion(q.clone().invert());
   const e = new THREE.Vector3(eye.x / r[0], eye.y / r[1], eye.z / r[2]), g = new THREE.Vector3((where[0] * half[0]) / r[0], (where[1] * half[1]) / r[1], (where[2] * half[2]) / r[2]).sub(e), b = e.dot(g), aa = g.lengthSq(), k = b * b - aa * (e.lengthSq() - 1);
@@ -251,7 +260,7 @@ export function bake(f: Fire, s: Staging, hulls: ReadonlyMap<string, HullModel>,
       }
       const back = add(from, to, -1), n = len(back) || 1, plate = TINT[v.side === "navy" ? "rim" : "navy"].plate;
       const hull = "on" in v.to ? by.get(v.to.on) : undefined;
-      if (hull && then < (hull.armor ?? -Infinity)) {
+      if (hull && !m && v.gun !== "ballista" && then < (hull.armor ?? -Infinity)) {
         const m = hulls.get(hull.id), w = "on" in v.to ? v.to.where ?? [0, 0, 0] : [0, 0, 0], big2 = d.span(3, 5) * Math.max(1, big);
         glance(f, d, to, velOf(v.to, then), then, big2, plate, add([0, 0, 0], back, 1 / n));
         if (m && d.next() < 0.6) m.wound([w[0] + d.span(-0.22, 0.22), w[1] + d.span(-0.2, 0.2), w[2]], (big2 * 0.8) / m.unit, then);
@@ -261,15 +270,19 @@ export function bake(f: Fire, s: Staging, hulls: ReadonlyMap<string, HullModel>,
       else if (v.gun === "bolt") hit(f, d, to, velOf(v.to, then), then, d.span(3, 5.5) * big, plate, add([0, 0, 0], back, 1 / n));
       else if (v.gun === "ballista") {
         // In one side, through whatever was there, and out of the other a moment later with a piece of the ship behind it.
-        const on = add([0, 0, 0], back, -1 / n), vel = velOf(v.to, then), beam = "on" in v.to ? half(v.to.on)[2] * 1.5 : 10, far = add(to, on, beam), w = "on" in v.to ? v.to.where ?? [0, 0, 0] : [0, 0, 0] as const;
-        hit(f, d, to, vel, then, d.span(3.4, 5) * big, plate, add([0, 0, 0], on, -1));
-        for (let i = 0; i < 46; i++) f.streak({ at: far, vel: add(vel, add(on, d.way(), 0.34), d.span(40, 330)), born: then + 0.05 + d.span(0, 0.12), life: d.span(0.5, 2), len: d.span(3, 14), width: d.span(0.1, 0.3) * big, tint: 0xffc890, glow: d.span(4, 13), drag: 0.9 });
+        const on = add([0, 0, 0], back, -1 / n), vel = velOf(v.to, then), who = "on" in v.to ? by.get(v.to.on) : undefined, w = "on" in v.to ? v.to.where ?? [0, 0, 0] : [0, 0, 0] as const, hole = who ? through(who, half(who.id), on, [w[0] + d.span(-0.1, 0.1), w[1], w[2] + d.span(-0.1, 0.1)], then) : { in: w, out: w };
+        const face = (i: number, s: number): Vec => (who ? at({ on: who.id, where: i % 2 ? hole.out : hole.in }, s) : add(to, on, i % 2 ? 10 : 0)), near = face(0, then), far = face(1, then + 0.05);
+        hit(f, d, near, vel, then, d.span(6, 8) * big, plate, add([0, 0, 0], on, -1));
+        // The rod itself, red hot, still going.
+        f.streak({ at: far, vel: add(vel, on, 700), born: then + 0.05, life: 1.6, len: 26 * big, width: 0.5 * big, tint: 0xff9a50, glow: 11 });
+        for (let i = 0; i < 70; i++) f.streak({ at: far, vel: add(vel, add(on, d.way(), 0.4), d.span(30, 260)), born: then + 0.05 + d.span(0, 0.16), life: d.span(0.7, 2.6), len: d.span(3, 15), width: d.span(0.15, 0.42) * big, tint: 0xffc890, glow: d.span(4, 13), drag: 0.9 });
         plates(f, d, far, add(vel, on, 34), then + 0.06, 16, 26, 3.2 * big, plate, on);
-        f.puff({ at: far, vel, born: then + 0.05, life: 0.25, from: 4 * big, to: 13 * big, kind: "flash", heat: 1, tint: 0xffe2b8, seed: d.next() });
+        f.puff({ at: far, vel, born: then + 0.05, life: 0.25, from: 6 * big, to: 17 * big, kind: "flash", heat: 1, tint: 0xffe2b8, seed: d.next() });
+        for (let i = 0; i < 9; i++) f.puff({ at: add(far, d.way(), 3), vel: add(add(vel, on, d.span(8, 60)), d.way(), 9), born: then + 0.06 + i * 0.03, life: d.span(0.9, 2.2), from: 3, to: d.span(11, 24) * big, kind: "fire", heat: 1, seed: d.next() });
         f.lamp({ at: add(far, on, 6), vel, born: then + 0.05, life: 0.7, peak: 2.6, reach: 26, tint: 0xffb878 });
         // Its air goes out of both holes until there is none.
-        for (let i = 0; i < 26; i++) { const s = then + 0.1 + i * 0.16, out = i % 2 ? on : add([0, 0, 0], on, -1), p = "on" in v.to ? add(at({ on: v.to.on, where: w }, s), out, i % 2 ? beam : 2) : to; f.puff({ at: p, vel: add(add(vel, out, d.span(14, 34) * (1 - i / 34)), d.way(), 2), born: s, life: d.span(1, 2.4), from: 0.8, to: d.span(4, 10), kind: i % 7 ? "vent" : "fire", heat: 0.85, seed: d.next() }); }
-        if ("on" in v.to) { const h = hulls.get(v.to.on); h?.wound([...w], (3.6 * big) / h.unit, then); h?.wound([w[0], w[1], -Math.sign(w[2] || 1) * 0.8], (6 * big) / h.unit, then + 0.05); }
+        for (let i = 0; i < 26; i++) { const s = then + 0.1 + i * 0.16, out = i % 2 ? on : add([0, 0, 0], on, -1), p = face(i, s); f.puff({ at: p, vel: add(add(vel, out, d.span(14, 34) * (1 - i / 34)), d.way(), 2), born: s, life: d.span(1, 2.4), from: 1.6, to: d.span(8, 19), kind: i % 7 ? "vent" : "fire", heat: 0.85, seed: d.next() }); }
+        if ("on" in v.to) { const h = hulls.get(v.to.on); h?.wound(hole.in, (6 * big) / h.unit, then); h?.wound(hole.out, (11 * big) / h.unit, then + 0.05); }
         continue;
       } else burst(f, d, to, velOf(v.to, then), then, v.gun === "lance" ? 20 : 10, plate, v.gun === "lance");
       if ("on" in v.to && d.next() < (v.gun === "bolt" ? 0.35 : 1)) hulls.get(v.to.on)?.wound(big > 1.5 && v.to.where ? [v.to.where[0] + d.span(-0.12, 0.12), v.to.where[1], v.to.where[2]] : [d.span(-0.7, 0.7), 0.2, d.span(-0.5, 0.5)], (v.gun === "bolt" ? 5 * big : 11) / (hulls.get(v.to.on)?.unit ?? 1), then);
