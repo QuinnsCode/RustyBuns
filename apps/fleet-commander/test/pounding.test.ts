@@ -22,7 +22,7 @@ test("in the war's films no ship goes down until her shield and then her plating
         for (let t = v.start; t < v.end; t += v.gun === "phase" ? 1 : v.every) {
           if (v.gun === "phase" || v.gun === "lance") { out.push(t); continue; }
           const p = "on" in v.from ? poseOf(by.get(v.from.on)!, t) : { x: v.from[0], y: v.from[1], z: v.from[2] }, q = poseOf(a, t);
-          out.push(t + Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z) / SPEED[v.gun]);
+          out.push(t + Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z) / (v.fast ?? SPEED[v.gun]));
         }
         return out;
       }).filter((t) => t < end);

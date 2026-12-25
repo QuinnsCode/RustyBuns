@@ -12,6 +12,7 @@ import { craftGeometry } from "../view/craft.ts";
 import { CRAFT_SIZE } from "../view/launch-gear.ts";
 import { bake, meets, placeOn, TINT } from "./bake.ts";
 import { Dangers } from "./hazards.ts";
+import { Dust } from "./dust.ts";
 import { Fire, NOISE, type Vec } from "./fx.ts";
 import { Bats } from "./bat.ts";
 import { flightOf, type Flown } from "./flock.ts";
@@ -22,7 +23,7 @@ import { Breaking, Field } from "./rocks.ts";
 import { Shield } from "./shield.ts";
 import { Ranks } from "./ranks.ts";
 import { Watcher } from "./watcher.ts";
-import { burnOf, diesAt, poseOf, present, powerOf, swung, type Pose, type Sky, type Staging, type Strike, type World3 } from "./staging.ts";
+import { along, burnOf, chance, diesAt, poseOf, present, powerOf, strays, swung, type Pose, type Sky, type Staging, type Strike, type World3 } from "./staging.ts";
 
 /** A ship as it is this frame. `broke`: the second it came apart, along `cuts`. */
 export type ShipNow = Pose & { id: string; kind: ShipKind; power: number; drive: number; broke: number; cuts: readonly number[]; apart: number; /** How hard its thrusters are swinging its nose: yaw, pitch. */ swing?: readonly [number, number] };
@@ -80,12 +81,12 @@ void main(){ vec3 n = normalize(vN), v = normalize(uEye - vP); vec3 q = n * 2.4 
 const RING = /* glsl */ `varying vec3 vP; varying float vR; uniform vec3 uTint, uEye; uniform vec2 uEnds;
 ${NOISE}
 void main(){ float k = (vR - uEnds.x) / (uEnds.y - uEnds.x), band = fbm(vec3(k * 60., 1., 2.)) * .7 + fbm(vec3(k * 420., 5., 2.)) * .5, near = length(vP - uEye);
-  float a = smoothstep(0., .02, k) * smoothstep(1., .97, k) * smoothstep(.3, .75, band) * smoothstep(900., 5200., near) * .85, dust = .6 + .5 * fbm(vP * .002); gl_FragColor = vec4(uTint * (.35 + band * .75) * dust, a); }`;
+  float a = smoothstep(0., .02, k) * smoothstep(1., .97, k) * smoothstep(.3, .75, band) * (smoothstep(900., 5200., near) * .75 + smoothstep(40., 900., near) * .2), dust = .6 + .5 * fbm(vP * .002); gl_FragColor = vec4(uTint * (.35 + band * .75) * dust, a); }`;
 
 export class WarStage {
   readonly fire = new Fire();
   private scene = new THREE.Scene();
-  private camera = new THREE.PerspectiveCamera(45, 16 / 9, 0.6, 60_000);
+  private camera = new THREE.PerspectiveCamera(45, 16 / 9, 0.6, 140_000);
   private sun = new THREE.DirectionalLight(0xffffff, 5);
   /** A cold edge from the far side, so a dark hull still has an outline. */
   private edge = new THREE.DirectionalLight(0x7fb0ff, 0.9);
@@ -114,6 +115,7 @@ export class WarStage {
   private pods: THREE.Group[] = [];
   private field: Field | null = null;
   private breaking: Breaking[] = [];
+  private dust: Dust | null = null;
   private ranks: Ranks[] = [];
   private dots: THREE.Points<THREE.BufferGeometry, THREE.PointsMaterial>;
   private ring: THREE.Mesh<THREE.RingGeometry, THREE.ShaderMaterial> | null = null;
@@ -121,6 +123,9 @@ export class WarStage {
   private shields = new Map<string, Shield>();
   /** This frame's beams, laid with its other lines of light. */
   private beams: { at: Vec; back: Vec; k: number }[] = [];
+  /** How fast the camera is crossing the battle, and which way. */
+  private rush: Vec = [0, 0, 0];
+  private shafts: { at: Vec; back: Vec; wide: number; tint: string; glow: number }[] = [];
   private dangers: Dangers | null = null;
   private struck: ReadonlyMap<string, readonly Strike[]> = new Map();
   private staged: { id: string; s: Staging } | null = null;
@@ -130,6 +135,7 @@ export class WarStage {
   private canopy = new THREE.Vector3();
   private right = new THREE.Vector3();
   private size = new THREE.Vector2();
+  private turn = new THREE.Quaternion();
 
   constructor(private renderer: THREE.WebGLRenderer) {
     const hdr = { type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter };
@@ -177,6 +183,7 @@ export class WarStage {
     for (const h of this.hulls.values()) this.scene.remove(h.root);
     this.hulls.clear(); this.scene.remove(...this.pods);
     if (this.field) { this.scene.remove(this.field.group); this.field.dispose(); this.field = null; }
+    if (this.dust) { this.scene.remove(this.dust.group); this.dust.dispose(); this.dust = null; }
     for (const b of this.breaking) { this.scene.remove(b.group); b.dispose(); }
     this.breaking = [];
     for (const r of this.ranks) { this.scene.remove(r.group); r.dispose(); }
@@ -212,14 +219,16 @@ export class WarStage {
     const kinds = new Map(s.actors.map((a) => [a.id, a.kind]));
     ({ struck: this.struck, missiles: this.missiles } = bake(this.fire, s, this.hulls, (who) => this.half(kinds.get(who) ?? "destroyer")));
     this.strew(s.rocks ?? [], s.ice);
+    if (s.dust) { this.dust = new Dust(s.dust, s.world?.at ?? [0, 0, 0]); this.scene.add(this.dust.group); }
     if (s.hazards) { this.dangers = new Dangers(s.hazards, this.fire, this.cube.texture); this.scene.add(this.dangers.solid); this.dangers.lay(); }
     this.staged = { id, s };
   }
 
   /** The staged film at its world's second `t`. */
-  play(t: number, shot: SceneShot | null, w: number, h: number) {
+  play(t: number, shot: SceneShot | null, w: number, h: number, /** Where the camera was a moment ago, and how long ago that is. */ was: { shot: SceneShot; ago: number } | null = null) {
     const s = this.staged?.s;
     if (!s) return;
+    this.rush = shot && was ? [(shot.from.x - was.shot.from.x) / was.ago, (shot.from.y - was.shot.from.y) / was.ago, (shot.from.z - was.shot.from.z) / was.ago] : [0, 0, 0];
     const ships = s.actors.flatMap((a): ShipNow[] => (present(a, t) ? [{ id: a.id, kind: a.kind, ...poseOf(a, t), power: powerOf(a, t).lights, drive: burnOf(a, t), swing: swung(a, t), broke: a.breaks?.at ?? Infinity, cuts: a.breaks?.cuts ?? [], apart: a.breaks?.apart ?? 1 }] : []));
     const crafts = (s.flights ?? []).flatMap((f) => Array.from({ length: f.count }, (_, i): CraftNow | null => {
       if (t >= diesAt(f, i) || t < (f.path[0]?.[0] ?? 0)) return null;
@@ -235,10 +244,21 @@ export class WarStage {
     for (const v of s.volleys ?? []) {
       const a = "on" in v.to ? s.actors.find((x) => "on" in v.to && x.id === v.to.on) : undefined, g = "on" in v.from ? s.actors.find((x) => "on" in v.from && x.id === v.from.on) : undefined;
       if (v.gun !== "phase" || t < v.start || t > v.end + 0.35 || !a || !g || !("on" in v.to) || !("on" in v.from)) continue;
-      const w = v.to.where ?? [0, 0, 0], o = v.from.where ?? [0, 0, 0], k = Math.min(1, (t - v.start) / 0.3) * Math.min(1, (v.end + 0.35 - t) / 0.35) * (0.88 + 0.12 * Math.sin(t * 37)), h = this.half(a.kind), hg = this.half(g.kind), size = (x: Vec) => ({ len: 0, unit: 1, half: x });
-      const mid = placeOn(g, size(hg), o, t), at = (t < (a.shield?.until ?? -Infinity) ? meets(a, h, mid, w, t)?.at : undefined) ?? placeOn(a, size(h), w, t);
+      const w = v.to.where ?? [0, 0, 0], o = v.from.where ?? [0, 0, 0], k = Math.min(1, (t - v.start) / 0.3) * Math.min(1, (v.end + 0.35 - t) / 0.35) * (0.96 + 0.04 * Math.sin(t * 11)), h = this.half(a.kind), hg = this.half(g.kind), size = (x: Vec) => ({ len: 0, unit: 1, half: x });
+      const gun = this.hulls.get(g.id), seat = gun?.mounts?.seat(v, o, () => new THREE.Vector3(1, 0, 0)), own = seat && [0, 1, 2].map((n): Vec => { const p = gun!.mounts!.mouth(seat, t, n); return [(p.x * gun!.unit) / hg[0], (p.y * gun!.unit) / hg[1], (p.z * gun!.unit) / hg[2]]; });
+      const mid = placeOn(g, size(hg), own?.[1] ?? o, t), on = (t < (a.shield?.until ?? -Infinity) ? meets(a, h, mid, w, t)?.at : undefined) ?? placeOn(a, size(h), w, t), off = strays(v, t);
+      // Off its mark it goes on past, into the dark.
+      const past = (i: 0 | 1 | 2) => mid[i] + (on[i] + off![i] - mid[i]) * 1.6, at: Vec = off ? [past(0), past(1), past(2)] : on;
       // Three of them, a little apart, that meet on the mark.
-      for (const [y, z] of [[0, -0.16], [0.1, 0], [0, 0.16]] as const) { const from = placeOn(g, size(hg), [o[0], o[1] + y, o[2] + z], t); this.beams.push({ at, back: [from[0] - at[0], from[1] - at[1], from[2] - at[2]], k }); }
+      for (const spot of own ?? ([[0, -0.16], [0.1, 0], [0, 0.16]] as const).map(([y, z]): Vec => [o[0], o[1] + y, o[2] + z])) { const from = placeOn(g, size(hg), spot, t); this.beams.push({ at, back: [from[0] - at[0], from[1] - at[1], from[2] - at[2]], k }); }
+    }
+    for (const l of s.lights ?? []) {
+      const a = s.actors.find((x) => x.id === l.on), first = l.path[0]![0], last = l.path.at(-1)![0], k = Math.min(1, (t - first) / 1.2, (last - t) / 1.2);
+      if (!a || k <= 0) continue;
+      const p = poseOf(a, t), m = along(l.path, t), back: Vec = [p.x - m[0], p.y - m[1], p.z - m[2]];
+      // A shaft that thins toward the lamp, and the lamp itself.
+      for (const [share, wide, glow] of [[1, 1, 0.05], [1, 0.5, 0.07], [1, 0.16, 0.12]] as const) this.shafts.push({ at: m, back: [back[0] * share, back[1] * share, back[2] * share], wide: l.wide * wide, tint: l.tint, glow: glow * k });
+      this.shafts.push({ at: [p.x, p.y, p.z], back: [0.01, 0, 0], wide: 26, tint: l.tint, glow: 3 * k });
     }
     this.draw(t, shot, { sky: s.sky, world: s.world, grade: s.grade, hand: s.hand ?? 0.4 }, ships, crafts, w, h);
   }
@@ -249,6 +269,8 @@ export class WarStage {
     this.fire.frame();
     for (const b of this.beams) { this.fire.trail(b.at, b.back, 9, 0x3f7cff, 0.5 * b.k); this.fire.trail(b.at, b.back, 1.5, 0xa8d0ff, 7 * b.k); }
     this.beams = [];
+    for (const l of this.shafts) this.fire.trail(l.at, l.back, l.wide, l.tint, l.glow);
+    this.shafts = [];
     for (const r of this.ranks) r.at(t, this.fire);
     const there = new Set(ships.map((s) => s.id));
     for (const [id, model] of this.hulls) model.root.visible = there.has(id);
@@ -257,8 +279,9 @@ export class WarStage {
       m.root.visible = true;
       m.root.position.set(s.x, s.y, s.z); m.root.rotation.set(s.roll, s.yaw, s.pitch, "YZX");
       m.root.updateMatrixWorld(true);
-      m.at(t, s.power, s.broke, s.apart);
-      if (s.drive > 0.02 && t < s.broke) this.plumes(m, s, t);
+      m.at(t, s.power, s.broke, s.apart, s.drive);
+      m.mounts?.at(t, this.fire, (p) => p.multiplyScalar(m.unit).applyQuaternion(this.turn.copy(m.root.quaternion)).add(m.root.position), m.unit, t < s.broke);
+      if (s.drive > 0.04 && t < s.broke) this.plumes(m, s, t);
     }
     for (const a of this.staged?.s.actors ?? []) {
       const h = this.hulls.get(a.id);
@@ -267,17 +290,18 @@ export class WarStage {
       if (!w) { w = new Shield(this.fire.shared, this.half(a.kind)); this.shields.set(a.id, w); this.fire.scene.add(w.mesh); }
       w.at(h.root, this.struck.get(a.id) ?? [], t, Math.min(1, Math.max(0, 1 - (a.shield.until - t) / (a.shield.failing ?? 5))), t - a.shield.until, a.shield.tuned?.findLast((k) => k.at <= t));
     }
-    this.fly(crafts, t); this.dangers?.lines(t);
+    this.fly(crafts); this.dangers?.lines(t);
     if (this.missiles.length && !this.rounds) { this.rounds = new Missiles(); this.scene.add(this.rounds.mesh); }
     this.rounds?.at(this.staged ? this.missiles : [], t, this.fire);
     this.aim(shot, air.hand, t, w / Math.max(1, h));
+    this.streak();
     // In the wheelhouse only while the lens is: over her own keel line. A cut outside in the middle of a speech has no glass round it.
     const helm = this.staged?.s.actors.find((a) => a.id === "flagship"), sat = helm && poseOf(helm, t), eye = this.camera.position, inside = sat && Math.abs(eye.z - sat.z) < 14 && eye.x > sat.x && eye.x < sat.x + 95;
     const on = inside ? this.staged?.s.bridge?.find((b) => t >= b.from && t < b.to) : undefined;
     this.fire.shared.uRoom.value = on ? 9 : 0;
     if (on && !this.watcher) { this.watcher = new Watcher(); this.scene.add(this.watcher.root); }
     this.watcher?.at(this.camera, on, t);
-    this.field?.look(this.camera);
+    this.field?.look(this.camera); this.dust?.at(t, this.camera, this.fire.shared.uSun.value, this.size.y / 2);
     this.dangers?.at(t, this.camera.position, this.camera.quaternion);
     const flare = this.dangers?.flare(t) ?? 0, at = this.canopy.copy(this.fire.shared.uSun.value).multiplyScalar(1000).add(this.camera.position).project(this.camera);
     this.grade.uniforms["uFlare"]!.value = flare; this.grade.uniforms["uSunAt"]!.value.set(at.x / 2 + 0.5, at.y / 2 + 0.5, at.z < 1 ? 1 : 0);
@@ -292,7 +316,7 @@ export class WarStage {
     const c = TINT[m.side].plume, nose = new THREE.Vector3(1, 0, 0).applyQuaternion(m.root.quaternion), p = new THREE.Vector3();
     m.nozzles.forEach((n, i) => {
       p.set(n.x, n.y, n.z).applyMatrix4(m.root.matrixWorld);
-      const r = n.r * m.unit, k = s.drive * (0.9 + 0.1 * Math.sin(t * 31 + i * 2.1)), at: Vec = [p.x + nose.x * r * 0.6, p.y + nose.y * r * 0.6, p.z + nose.z * r * 0.6];
+      const r = n.r * m.unit, k = s.drive * (0.97 + 0.03 * Math.sin(t * 9 + i * 2.1)), at: Vec = [p.x + nose.x * r * 0.6, p.y + nose.y * r * 0.6, p.z + nose.z * r * 0.6];
       this.fire.jet(at, [-nose.x, -nose.y, -nose.z], r * (3 + 26 * k), r, c, 3.4 * k, 3 + 2.4 * k);
       this.fire.trail(at, [-nose.x * r * 0.4, -nose.y * r * 0.4, -nose.z * r * 0.4], r * 0.95, c, 0.5 + 2.2 * k);
     });
@@ -302,7 +326,7 @@ export class WarStage {
       if (k < 0.12) continue;
       for (const end of [1, -1]) {
         // Bow to port means the bow's starboard side fires; its stern's port side answers.
-        const side = Math.sign(hard) * end * (across === 2 ? 1 : -1), pulse = 0.55 + 0.45 * Math.sin(t * 17 + end);
+        const side = Math.sign(hard) * end * (across === 2 ? 1 : -1), pulse = 0.85 + 0.15 * Math.sin(t * 8 + end);
         way.set(0, across === 1 ? side : 0, across === 2 ? side : 0).applyQuaternion(m.root.quaternion);
         for (const slip of [0, 0.07]) { p.set(((end * (end > 0 ? 0.62 : 0.8) - slip) * h[0]) / m.unit, across === 1 ? (side * h[1] * 0.5) / m.unit : 0, across === 2 ? (side * h[2] * (end > 0 ? 0.34 : 0.8)) / m.unit : 0).applyMatrix4(e); this.fire.jet([p.x, p.y, p.z], [way.x, way.y, way.z], h[0] * 0.3 * k * pulse, h[0] * 0.009, 0xdfeaff, 2.6 * k * pulse, 7); }
       }
@@ -327,7 +351,7 @@ export class WarStage {
     return g;
   }
 
-  private fly(crafts: readonly CraftNow[], t: number) {
+  private fly(crafts: readonly CraftNow[]) {
     const count = new Map<string, number>(), d = this.dummy;
     for (const c of crafts) {
       const key = `${c.side}-${c.role}`;
@@ -346,7 +370,7 @@ export class WarStage {
       d.updateMatrix(); if (m instanceof Bats) m.put(n, d.matrix, c.set?.open ?? 1); else m.setMatrixAt(n, d.matrix); count.set(key, n + 1);
       // Thrusters, away from the push: at the nose and the tail together it slides, and the puffs say so.
       const push = c.set?.push, hard = push ? Math.hypot(...push) : 0;
-      if (push && hard > 0.22 && Math.sin(t * 27 + n * 2.1) > -0.3) for (const at of [2.4, -2.6]) this.fire.jet([c.x + nx * at, c.y + ny * at, c.z + nz * at], [-push[0] / hard, -push[1] / hard, -push[2] / hard], 3.2 * hard + 1, 0.12, 0xdfeaff, 1.6 * hard, 5);
+      if (push && hard > 0.22) for (const at of [2.4, -2.6]) this.fire.jet([c.x + nx * at, c.y + ny * at, c.z + nz * at], [-push[0] / hard, -push[1] / hard, -push[2] / hard], 3.2 * hard + 1, 0.12, 0xdfeaff, 1.6 * hard, 5);
       if (burn < 0.02) continue;
       const back = m instanceof Bats ? 3.9 : 2.6, tail: Vec = [c.x - nx * back, c.y - ny * back, c.z - nz * back];
       this.fire.jet(tail, [-nx, -ny, -nz], (7 + v * 0.05) * burn, 0.5, TINT[c.side].plume, 4.5 * burn, 4);
@@ -356,7 +380,7 @@ export class WarStage {
   }
 
   private aim(shot: SceneShot | null, hand: number, t: number, aspect: number) {
-    const c = this.camera, sway = (k: number) => Math.sin(t * 0.9 * k + k * 5) * 0.55 + Math.sin(t * 2.3 * k + k * 11) * 0.3 + Math.sin(t * 5.1 * k + k) * 0.12;
+    const c = this.camera, sway = (k: number) => Math.sin(t * 0.5 * k + k * 5) * 0.7 + Math.sin(t * 1.1 * k + k * 11) * 0.25;
     if (shot) {
       c.position.set(shot.from.x, shot.from.y, shot.from.z);
       c.up.set(0, 1, 0); c.lookAt(shot.at.x, shot.at.y, shot.at.z);
@@ -367,12 +391,22 @@ export class WarStage {
     }
     const shake = this.calm?.matches ? 0 : this.fire.at(t, c.position), k = this.calm?.matches ? 0 : (hand * 0.0065 * c.fov) / 45;
     if (this.calm?.matches) this.fire.at(t, c.position);
-    c.rotateX(sway(1.1) * k + Math.sin(t * 71) * shake * 0.012); c.rotateY(sway(0.83) * k + Math.sin(t * 59 + 1) * shake * 0.014); c.rotateZ(sway(0.6) * k * 0.7 + Math.sin(t * 43) * shake * 0.008);
+    c.rotateX(sway(1.1) * k + Math.sin(t * 19) * shake * 0.005); c.rotateY(sway(0.83) * k + Math.sin(t * 16 + 1) * shake * 0.006); c.rotateZ(sway(0.6) * k * 0.7 + Math.sin(t * 13) * shake * 0.003);
     c.aspect = aspect; c.updateProjectionMatrix(); c.updateMatrixWorld();
     this.far.position.copy(c.position);
     this.disc.quaternion.copy(c.quaternion);
     this.planet.material.uniforms["uEye"]!.value.copy(c.position);
     const s = this.fire.shared; s.uNear.value = c.near; s.uFar.value = c.far;
+  }
+  /** Crossing the battle at speed, the dust between goes by in lines. */
+  private streak() {
+    const v = this.rush, fast = Math.hypot(...v), k = Math.min(1, (fast - 900) / 2600), e = this.camera.position;
+    if (k <= 0 || this.calm?.matches) return;
+    const n: Vec = [v[0] / fast, v[1] / fast, v[2] / fast], side = new THREE.Vector3(n[2], 0, -n[0]).normalize(), up = new THREE.Vector3(...n).cross(side), long = Math.min(900, fast * 0.03), box = 2400;
+    for (let i = 0; i < 260; i++) {
+      const a = chance(i, 61) * 6.283, r = 40 + chance(i, 62) ** 0.7 * 620, on = e.x * n[0] + e.y * n[1] + e.z * n[2], d = ((((chance(i, 63) * box - on) % box) + box) % box) + 60, c = Math.cos(a) * r, s = Math.sin(a) * r;
+      this.fire.trail([e.x + n[0] * d + side.x * c + up.x * s, e.y + n[1] * d + side.y * c + up.y * s, e.z + n[2] * d + side.z * c + up.z * s], [n[0] * long, n[1] * long, n[2] * long], 0.5 + r * 0.004, 0xa8c4e8, 0.55 * k * Math.min(1, (box - d) / 700));
+    }
   }
   /** Reduced motion: the camera is on a tripod. */
   private calm = typeof matchMedia === "function" ? matchMedia("(prefers-reduced-motion: reduce)") : null;
