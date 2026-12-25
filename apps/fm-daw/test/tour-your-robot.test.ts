@@ -7,7 +7,8 @@ import { load, openTab } from "../../../scripts/chrome.ts";
 import { chrome, hasChrome, useBrowser, vite, waitFor } from "./browser-kit.ts";
 
 setDefaultTimeout(60_000); // slow: the engine renders two loops in a worker, and a three.js room further down
-useBrowser();
+// a press from a script is no gesture, and without one Chrome holds the sound, and the clock the band keeps, at 0
+useBrowser("--autoplay-policy=no-user-gesture-required");
 
 test.skipIf(!hasChrome)("Your robot: jam with the drum machine, hear it after a tap, pull a loose phrase onto the beat", async () => {
   const tab = await openTab(chrome.cdp, { w: 390, h: 844 }, true);
