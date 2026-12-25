@@ -54,7 +54,7 @@ export const alkatra: Staging = {
   grade: { exposure: 1.1, dark: "#3a2a34", light: "#ffe6cc", bleach: 0.22 }, hand: 0.12, rocks: ROCKS,
   // The haze we are hidden in: what the burning world has thrown up, still charged.
   dust: { y: -20, thick: 420, tint: "#8a6a50" },
-  hazards: { storms: [{ at: [-260, -130, -40], spread: [900, 150, 760], count: 120, size: 250, tint: "#4a2114", bolt: "#ff9a60", seed: 9, calm: 6 }] },
+  hazards: { storms: [{ at: [-260, -130, -40], spread: [900, 150, 760], count: 120, size: 250, tint: "#4a2114", bolt: "#ff9a60", seed: 3, calm: 18 }] },
   // The Gull's lamp: over the rock, across our bow, and away.
   lights: [{ on: "gull", wide: 84, tint: "#ffd2a0", path: [[32, 1700, 200, 620], [38, 1100, 130, 420], [44, 420, 118, 200], [47.5, 140, 116, 20], [51, 20, 130, -260], [58, 500, 300, -900]] }],
   actors: [

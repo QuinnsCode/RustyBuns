@@ -40,7 +40,8 @@ export function bare(level: THREE.Object3D, len: number): { level: THREE.Object3
   // A bevelled block comes as loose faces: one drive is the biggest of what lies in the same place.
   const nozzles: Nozzle[] = [];
   for (const n of found.sort((a, b) => b.r - a.r)) if (!nozzles.some((m) => Math.abs(m.y - n.y) < m.high && Math.abs(m.z - n.z) < m.wide)) nozzles.push(n);
-  // And what is left of each block: the thin strips of its bevelled edges, and its end face.
+  // And what is left of each block: the thin strips of its bevelled edges, some in the hull's own paint, and its end face.
+  if (nozzles.length) own.traverse((o) => { if (o instanceof THREE.Mesh && !all.some((l) => l.mesh === o)) all.push(...lumps(o)); });
   for (const l of all) if (nozzles.some((n) => l.lo.x < n.x + len * 0.004 && l.lo.y > n.y - n.high * 1.1 && l.hi.y < n.y + n.high * 1.1 && l.lo.z > n.z - n.wide * 1.1 && l.hi.z < n.z + n.wide * 1.1)) gone.add(l);
   for (const mesh of new Set([...gone].map((l) => l.mesh))) {
     const g = mesh.geometry.clone(), at = (i: number) => (mesh.geometry.index ? mesh.geometry.index.getX(i) : i);
