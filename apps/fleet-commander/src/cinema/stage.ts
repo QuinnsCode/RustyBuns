@@ -277,7 +277,9 @@ export class WarStage {
     if (this.missiles.length && !this.rounds) { this.rounds = new Missiles(); this.scene.add(this.rounds.mesh); }
     this.rounds?.at(this.staged ? this.missiles : [], t, this.fire);
     this.aim(shot, air.hand, t, w / Math.max(1, h));
-    const on = this.staged?.s.bridge?.find((b) => t >= b.from && t < b.to);
+    // In the wheelhouse only while the lens is: over her own keel line. A cut outside in the middle of a speech has no glass round it.
+    const helm = this.staged?.s.actors.find((a) => a.id === "flagship"), sat = helm && poseOf(helm, t), eye = this.camera.position, inside = sat && Math.abs(eye.z - sat.z) < 14 && eye.x > sat.x && eye.x < sat.x + 95;
+    const on = inside ? this.staged?.s.bridge?.find((b) => t >= b.from && t < b.to) : undefined;
     this.fire.shared.uRoom.value = on ? 9 : 0;
     if (on && !this.watcher) { this.watcher = new Watcher(); this.scene.add(this.watcher.root); }
     this.watcher?.at(this.camera, on, t);

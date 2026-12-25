@@ -141,7 +141,7 @@ export class Dangers {
       if (!there) return;
       // Asleep, a lamp every three seconds. Awake it is quick, and quicker.
       const every = awake > 0 ? Math.max(0.24, 1.1 - awake * 0.05) : 3 + chance(i, 7), k = ((t + chance(i, 8) * 3) % every) / every, on = k < (awake > 0 ? 0.35 : 0.08) ? 1 : 0;
-      if (on) { const up = V(0, 2.5, 0).applyEuler(this.d.rotation); this.fire.trail([x + up.x, y + up.y, z + up.z], [0.01, 0, 0], 0.75, 0xff2414, 26); this.fire.trail([x + up.x, y + up.y, z + up.z], [0.01, 0, 0], 5.5, 0xff2414, 1.1); }
+      if (on) { const up = V(0, 2.5, 0).applyEuler(this.d.rotation); this.fire.trail([x + up.x, y + up.y, z + up.z], [0.01, 0, 0], 0.7, 0xff2414, 26); this.fire.trail([x + up.x, y + up.y, z + up.z], [0.01, 0, 0], 2.1, 0xff2414, 0.7); }
     });
     if (this.mines) this.mines.instanceMatrix.needsUpdate = true;
   }

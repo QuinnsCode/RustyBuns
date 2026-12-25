@@ -118,7 +118,7 @@ export function jump(f: Fire, d: Dice, at: Vec, nose: Vec, t: number, long: numb
   f.lamp({ at, born: t, life: 0.8, peak: 4, reach: long, tint: 0xbcd8ff });
 }
 
-const RATE = { bolt: 620, pdc: 520, flak: 620, torp: 150, lance: 2400, heat: 620, phase: 1e6, ballista: 1250, missile: 235 } as const;
+export const RATE = { bolt: 620, pdc: 520, flak: 620, torp: 150, lance: 2400, heat: 620, phase: 1e6, ballista: 1250, missile: 235 } as const;
 /** One round on its way: where from, at what, when. Answers the second it gets there. */
 export function round(f: Fire, d: Dice, gun: Volley["gun"], side: Side, from: Vec, to: Vec, t: number, vel: Vec = [0, 0, 0], big = 1): number {
   const dir: Vec = [to[0] - from[0], to[1] - from[1], to[2] - from[2]], far = len(dir) || 1, n: Vec = [dir[0] / far, dir[1] / far, dir[2] / far], v = RATE[gun], life = far / v, c = TINT[side];

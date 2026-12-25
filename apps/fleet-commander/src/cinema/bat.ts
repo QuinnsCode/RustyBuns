@@ -92,6 +92,8 @@ function partsOf(s: Shape): Part[] {
 
 const made = new Map<Role, THREE.BufferGeometry>();
 /** One geometry, painted by vertex, with each vertex's joint: 0 the body, 1 the arm, 2 the hand, and which side it is on. */
+/** Its points unbent, each with the wing it is on: what the fold is tried on. */
+export const batPoints = (role: Role): { at: Vec; side: number; joint: number }[] => partsOf(SHAPES[role]).flatMap((p) => { const g = p.geo.getAttribute("position"); return Array.from({ length: g.count }, (_, i) => { const at: Vec = [g.getX(i), g.getY(i), g.getZ(i)]; return { at, side: p.side, joint: p.joint }; }); });
 export function batGeometry(role: Role): THREE.BufferGeometry {
   let g = made.get(role);
   if (g) return g;

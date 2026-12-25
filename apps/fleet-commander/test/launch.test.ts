@@ -4,7 +4,8 @@ import { expect, test } from "bun:test";
 import { join } from "node:path";
 import * as THREE from "three";
 import { FILMS } from "../src/cinema/films/index.ts";
-import { aboard, craftIn, craftLength, departures, launched, patrolling, roundOf, tubesOn, type Flown, type TubeLaunch } from "../src/cinema/launch.ts";
+import { batPoints, folded } from "../src/cinema/bat.ts";
+import { aboard, BAT, craftIn, departures, launched, patrolling, roundOf, tubesOn, type Flown, type TubeLaunch } from "../src/cinema/launch.ts";
 import { poseOf, present, type Actor } from "../src/cinema/staging.ts";
 import { CRAFT_NAME, type Role, type ShipKind, type Side } from "../src/names.ts";
 import { craftGeometry } from "../src/view/craft.ts";
@@ -15,52 +16,55 @@ import { shipPieces } from "../src/view/ships.ts";
 
 const ROLES: readonly Role[] = ["interceptor", "bomber", "escort"], SHIPS: readonly ShipKind[] = ["destroyer", "dreadnought"];
 const unit = (kind: ShipKind) => SHEETS[kind].gameLength / SHEETS[kind].length;
-/** A craft's corners as the films draw it: the furthest points each way, off its middle, in battle units. */
-const points = (side: Side, role: Role) => {
+/** A craft's points as the films draw it, off its middle, in battle units: the navy's with its wings this far `open`. */
+const points = (side: Side, role: Role, open = 1) => {
+  if (side === "navy") return batPoints(role).map((p) => new THREE.Vector3(...folded(role, p.at, p.side, p.joint, open)));
   const p = craftGeometry(role, side).getAttribute("position");
   return Array.from({ length: p.count }, (_, i) => new THREE.Vector3().fromBufferAttribute(p, i).multiplyScalar(CRAFT_SIZE));
 };
-const corners = (side: Side, role: Role) => {
-  const all = points(side, role), out = new Set<THREE.Vector3>();
+const shapes = new Map<string, THREE.Vector3[]>();
+/** The furthest of them each way. */
+const corners = (side: Side, role: Role, open = 1): THREE.Vector3[] => {
+  const at = Number(open.toFixed(1)), key = `${side} ${role} ${side === "navy" ? at : ""}`, had = shapes.get(key);
+  if (had) return had;
+  const all = points(side, role, at), out = new Set<THREE.Vector3>();
   for (const x of [-1, 0, 1]) for (const y of [-1, 0, 1]) for (const z of [-1, 0, 1]) if (x || y || z) { const d = new THREE.Vector3(x, y, z); out.add(all.reduce((a, b) => (b.dot(d) > a.dot(d) ? b : a))); }
+  shapes.set(key, [...out]);
   return [...out];
 };
 
 test("every craft fits its launch tube: a tenth of the bore clear all round, and its whole length inside", () => {
   for (const kind of SHIPS) for (const role of ROLES) {
-    const t = tubesOn(kind)!, bore = t.bore * unit(kind), across = Math.max(...points("navy", role).map((p) => Math.hypot(p.y, p.z)));
+    const t = tubesOn(kind)!, bore = t.bore * unit(kind), across = Math.max(...points("navy", role, 0).map((p) => Math.hypot(p.y, p.z)));
     const name = `${kind}, ${CRAFT_NAME.navy[role]}`;
     expect([name, across < bore * 0.9, across > bore * 0.5]).toEqual([name, true, true]);
-    expect([name, craftLength("navy", role) < (t.breech - t.mouth) * unit(kind) * 0.75]).toEqual([name, true]);
+    expect([name, BAT * 2 < (t.breech - t.mouth) * unit(kind) * 0.75]).toEqual([name, true]);
+    // Out of it, its wings are worth having.
+    expect([name, Math.max(...points("navy", role).map((p) => Math.abs(p.z))) > across * 2.5]).toEqual([name, true]);
     // The tubes don't run into each other or out of the drum.
     const all = tubesOf(t);
     all.forEach((a, i) => { expect(Math.hypot(a.x - t.x, a.z) + t.bore).toBeLessThan(t.radius - 6); for (const b of all.slice(i + 1)) expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeGreaterThan(t.bore * 2 + 4); });
   }
 });
 
-test("a salvo starts inside the tubes, leaves by the middle of each mouth, and opens as rings round one axis", () => {
+test("a salvo falls shut out of its tubes, opens its wings only once it is clear, and comes together loosely without touching", () => {
   for (const kind of SHIPS) for (const role of ROLES) {
-    const l: TubeLaunch = { kind: "tubes", id: "x", from: "a", role, at: 1, salvos: 2, every: 0.9 }, t = tubesOn(kind)!, k = unit(kind), all = tubesOf(t), long = craftLength("navy", role) / 2;
-    expect(new Set(departures(l, kind).map((d) => d.at)).size).toBe(2);
-    let last = all.map((a) => a.radius * k);
-    for (let s = 0; s < 3; s += 1 / 60) {
-      const now = all.map((_, i) => aboard(l, kind, i, s)!), y = now[0]!.at[1];
+    const l: TubeLaunch = { kind: "tubes", id: "x", from: "a", role, at: 1, salvos: 2, every: 0.9 }, t = tubesOn(kind)!, k = unit(kind), all = tubesOf(t), name = `${kind}, ${role}`;
+    // Let go one by one, not as a machine would.
+    expect(new Set(departures(l, kind).map((d) => d.at)).size).toBe(all.length * 2);
+    const out = new Set<number>();
+    let near = Infinity;
+    for (let s = 0; s < 9; s += 1 / 30) {
+      const now = all.map((_, i) => aboard(l, kind, i, s)!);
       now.forEach((f, i) => {
         const tube = all[i]!;
-        if (f.nose[1] === -1) expect(Math.abs(f.at[1] - y)).toBeLessThan(1e-6);
-        // Any of it still in the tube: dead on the tube's own axis, nose straight out.
-        if (y + long > t.mouth * k) { expect(Math.hypot(f.at[0] - tube.x * k, f.at[2] - tube.z * k)).toBeLessThan(1e-6); expect(f.nose).toEqual([0, -1, 0]); }
-        if (s === 0) expect([y + long < t.breech * k, y - long > t.mouth * k]).toEqual([true, true]);
+        if (f.at[1] + BAT <= t.mouth * k) out.add(i);
+        if (!out.has(i)) expect([name, Math.hypot(f.at[0] - tube.x * k, f.at[2] - tube.z * k) < 0.05, f.nose[1] < -0.99, f.open]).toEqual([name, true, true, 0]);
+        for (const g of now.slice(i + 1)) near = Math.min(near, Math.hypot(...f.at.map((v, n) => v - g.at[n]!)));
       });
-      // While it is still going straight out, each ring is a circle on the drum's axis, wider every frame.
-      if (now[0]!.nose[1] === -1) {
-        const r = now.map((f) => Math.hypot(f.at[0] - t.x * k, f.at[2]));
-        t.rings.forEach((_, ring) => { const own = r.filter((_, i) => all[i]!.ring === ring); expect(Math.max(...own) - Math.min(...own)).toBeLessThan(1e-3); });
-        r.forEach((v, i) => expect(v).toBeGreaterThanOrEqual(last[i]! - 1e-9));
-        last = r;
-      }
+      if (s > 8) for (const f of now) expect([name, Math.abs((f.open ?? 0) - 1) < 0.02, f.nose[1] > -0.95]).toEqual([name, true, true]);
     }
-    expect(last.at(-1)!).toBeGreaterThan(all.at(-1)!.radius * k * 1.05);
+    expect([name, near > 1.5]).toEqual([name, true]);
   }
 });
 
@@ -89,13 +93,13 @@ class Solid {
 }
 const seat = (f: Flown) => { const x = new THREE.Vector3(...f.nose), y = new THREE.Vector3(...f.up); return new THREE.Matrix4().makeBasis(x, y, x.clone().cross(y)).setPosition(...f.at); };
 /** The first frame a craft touches the hull: any corner the far side of a wall from its middle, or its middle through one. */
-function touches(hull: Solid, shape: readonly THREE.Vector3[], fly: (t: number) => Flown | null, from: number, to: number): number | null {
+function touches(hull: Solid, shape: (f: Flown) => readonly THREE.Vector3[], fly: (t: number) => Flown | null, from: number, to: number): number | null {
   let was: THREE.Vector3 | null = null;
   for (let t = from; t <= to; t += 1 / 30) {
     const f = fly(t);
     if (!f) { was = null; continue; }
     const m = seat(f), at = new THREE.Vector3(...f.at);
-    if ((was && hull.crosses(was, at)) || shape.some((p) => hull.crosses(at, p.clone().applyMatrix4(m)))) return t;
+    if ((was && hull.crosses(was, at)) || shape(f).some((p) => hull.crosses(at, p.clone().applyMatrix4(m)))) return t;
     was = at;
   }
   return null;
@@ -112,7 +116,7 @@ test("no craft in a film touches the hull it leaves or flies round, on any frame
       return { kind, hulls: solid.get(kind)! };
     };
     for (const l of s.launches ?? []) {
-      const { kind, hulls } = await on(l.from), shape = corners(l.kind === "tubes" ? "navy" : "rim", l.role), n = craftIn(l, kind);
+      const { kind, hulls } = await on(l.from), shape = (f: Flown) => corners(l.kind === "tubes" ? "navy" : "rim", l.role, f.open), n = craftIn(l, kind);
       expect([film, l.id, n > 0]).toEqual([film, l.id, true]);
       // Every salvo flies as the first does; the second is there for how it is run in.
       for (const d of departures(l, kind).filter((d) => d.salvo < 2)) {
@@ -122,7 +126,7 @@ test("no craft in a film touches the hull it leaves or flies round, on any frame
     }
     for (const p of s.patrols ?? []) {
       const { kind, hulls } = await on(p.from), side = SHEETS[kind].side;
-      for (let i = 0; i < p.count; i++, rounds++) { const t = touches(hulls[0]!, corners(side, p.role), (t) => roundOf(p, kind, i, t), 0, 24); if (t !== null) bad.push(`${film} ${p.id} ${i} at ${t.toFixed(2)}`); }
+      for (let i = 0; i < p.count; i++, rounds++) { const t = touches(hulls[0]!, (f) => corners(side, p.role, f.open), (t) => roundOf(p, kind, i, t), 0, 24); if (t !== null) bad.push(`${film} ${p.id} ${i} at ${t.toFixed(2)}`); }
     }
   }
   expect(bad).toEqual([]);

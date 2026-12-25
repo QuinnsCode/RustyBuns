@@ -50,6 +50,8 @@ const FALL = 30, AWAY = 96;
 export const BAT = 4.7;
 /** Seconds after the mouth: when the arrowhead comes up out of its dive, and when the wings of a big salvo part. */
 const SWOOP = [0.9, 2.5], PART = [3, 4.6];
+/** How far to its own side a wing of a big salvo forms up. */
+const LANE = 46;
 /** How much wider than in the drum they are by the time their wings are out. */
 const WIDE = 1.5;
 const STEP = 1 / 120;
@@ -77,10 +79,13 @@ const teams = new Map<Tubes, { wing: number; n: number }[]>();
 function teamOf(gear: Tubes, tube: number) {
   let all = teams.get(gear);
   if (!all) {
-    const tubes = tubesOf(gear), mine: { wing: number; n: number }[] = tubes.map((t) => ({ wing: gear.rings.length > 2 && t.ring === gear.rings.length - 1 ? Math.sign(Math.round(t.z * 1e6)) : 0, n: 0 }));
+    const tubes = tubesOf(gear), mine: { wing: number; n: number }[] = tubes.map(() => ({ wing: 0, n: 0 }));
+    // A big drum is three wings, each off its own third of it, so nobody crosses over to join.
+    if (gear.rings.length > 2) tubes.map((_, i) => i).sort((a, b) => tubes[a]!.z - tubes[b]!.z || a - b).forEach((i, k) => { mine[i]!.wing = k < tubes.length / 3 - 0.5 ? -1 : k >= (tubes.length * 2) / 3 ? 1 : 0; });
     for (const wing of [-1, 0, 1]) {
-      const own = tubes.map((_, i) => i).filter((i) => mine[i]!.wing === wing).sort((a, b) => tubes[b]!.x - tubes[a]!.x || a - b);
-      own.slice(1).forEach((_, k) => { if (k % 2 === 0) { const pair = own.slice(1 + k, 3 + k).sort((a, b) => tubes[b]!.z - tubes[a]!.z); pair.forEach((i, j) => { mine[i]!.n = k + 1 + j; }); } });
+      const own = tubes.map((_, i) => i).filter((i) => mine[i]!.wing === wing).sort((a, b) => tubes[b]!.x - tubes[a]!.x || a - b), [, ...rest] = own, half = Math.ceil(rest.length / 2);
+      rest.sort((a, b) => tubes[b]!.z - tubes[a]!.z || a - b);
+      for (const [side, group] of [rest.slice(0, half), rest.slice(half)].entries()) group.sort((a, b) => tubes[b]!.x - tubes[a]!.x || a - b).forEach((i, k) => { mine[i]!.n = k * 2 + 1 + side; });
     }
     teams.set(gear, (all = mine));
   }
@@ -103,8 +108,9 @@ function fromTube(l: TubeLaunch, kind: ShipKind, i: number, t: number): Flown | 
     const p = s - since + past, wide = 1 + WIDE * (1 - Math.exp((-0.5 * Math.max(0, p) ** 2) / (Math.max(0, p) + 0.3))), fall: Vec = [start[0] + (x - start[0]) * wide, start[1] - FALL * p, z * wide];
     const joins = ease((p - opens) / (1.5 + chance(i, 83) * 0.5));
     if (!joins) return fall;
-    const line = spineAt(wing, p + lag(which)), up = canopy(line.nose, line.nose[1] < -0.7 ? fore : [0, 1, 0]), right = cross(line.nose, up), { off } = place(n, s, seed), spot = add(add(add(add(start, line.at), line.nose, off[0]), up, off[1]), right, off[2]);
-    return add(fall, add(spot, fall, -1), joins);
+    const line = spineAt(wing, p + lag(which)), up = canopy(line.nose, line.nose[1] < -0.7 ? fore : [0, 1, 0]), right = cross(line.nose, up), { off } = place(n, s, seed), spot = add(add(add(add(start, line.at), line.nose, off[0] - Math.abs(wing) * 10), up, off[1]), right, off[2] + wing * LANE);
+    // Each crosses to its place at a height of its own.
+    return add(add(fall, add(spot, fall, -1), joins), up, Math.sin(joins * Math.PI) * (n - 3) * 4);
   };
   const line = spineAt(wing, past), up = canopy(line.nose, line.nose[1] < -0.7 ? fore : [0, 1, 0]), wake = past - opens, tumble = (chance(i, 84) - 0.5) * 2.6 * ease(past / 0.5) * past * Math.exp(-Math.max(0, wake) * 2.4);
   const f = flown(where, since, up, tumble + place(n, since, seed).roll * ease((past - 3) / 1), 0.03);
