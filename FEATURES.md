@@ -1113,6 +1113,17 @@ If the set is not ready, the game plays the usual intro, and thus a fight never 
 
 </details>
 
+### Every Mythic Masters creature makes an entrance
+
+All 79 creatures now come into their first fight in their own way, in the ring where you stand. There are six ways in: out of the brush, down from above, up out of the water, there all along, from far off, and from behind you. Each entrance runs for 4 to 7 seconds and shows the creature's face and its blow. After that you see only the last 1.5 seconds. Any key skips it.
+
+<details><summary>More</summary>
+
+- Each creature is one row of data in `apps/mythic-masters/src/entrances.ts`: its way in, its voice, and one habit from its lore. A test fails if a creature has no row.
+- With reduced motion on, the camera stays still and the creature comes to it.
+
+</details>
+
 ### Real places stand in a game's world at their real size
 
 In Mythic Masters, the Valley of Mexico has things that only it has. You can walk up to Tula's four stone warriors, the round pyramid of Cuicuilco, two painted canal boats with wild axolotls beside them, and firs covered in monarch butterflies.

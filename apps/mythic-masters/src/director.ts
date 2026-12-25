@@ -316,8 +316,8 @@ export class Director extends Base<Scene> {
   private told = new Set<Gag>();
   private eased = { bars: 0, tape: 0, freeze: 0, hud: 1, slow: 1 };
   private label = "";
-  /** What waits behind an entrance and its case file (the fighters' cards): the shared director keeps one waiting, not two. */
-  private last: Scene | null = null;
+  /** What waits behind an entrance (its case file, the fighters' cards), in order: the shared director keeps one waiting, not three. */
+  private after: Scene[] = [];
 
   constructor() { super(FADE); }
 
@@ -325,8 +325,8 @@ export class Director extends Base<Scene> {
   override play(s: Scene): boolean {
     const was = this.now;
     if (!super.play(s)) {
-      if (!s.hold || was?.s.id !== "entrance" || this.last) return false;
-      this.last = s;
+      if (!s.hold || (was?.s.id !== "entrance" && this.next?.id !== "entrance" && !this.after.length)) return false;
+      this.after.push(s);
       return true;
     }
     if (this.now !== was) this.stage.caption = null;
@@ -346,7 +346,7 @@ export class Director extends Base<Scene> {
     return this.play(overEdge(line));
   }
   /** Cuts whatever is playing (and what waits) without a word: leaving the fight or the world. */
-  override cut() { super.cut(); this.last = null; this.eased = { bars: 0, tape: 0, freeze: 0, hud: 1, slow: 1 }; this.stage = { ...QUIET }; }
+  override cut() { super.cut(); this.after = []; this.eased = { bars: 0, tape: 0, freeze: 0, hud: 1, slow: 1 }; this.stage = { ...QUIET }; }
   /** Jumps the scene playing to second `t`; the bars and the tape snap to it. */
   override seek(t: number): boolean {
     const s = this.now?.s;
@@ -358,7 +358,7 @@ export class Director extends Base<Scene> {
   override step(dt: number, skip = false) {
     const f = super.step(dt, skip), s = f.scene, t = f.t, out = f.out;
     dt = f.dt;
-    if (this.last && this.now?.s.id !== "entrance") { const next = this.last; this.last = null; this.play(next); }
+    if (!this.next && this.after.length) this.play(this.after.shift()!);
     // In and out over FADE, gone by the scene's end; a freeze frame cuts in, it doesn't fade.
     const ease = (k: "bars" | "tape" | "freeze") => {
       const want = (s?.[k] ?? 0) * out;

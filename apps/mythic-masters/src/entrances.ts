@@ -71,7 +71,7 @@ export const ENTRANCES: Readonly<Record<string, Entrance>> = {
   sphinx: row("still", "purr", "tilt", "sand", "sits in sand to its neck, waiting for an answer"),
   sasabonsam: row("above", "creak", "sway", "leaves", "hangs its legs out of the tree until you walk under"),
   "ninki-nanka": row("water", "hiss", "rear", "lights", "scales like mirrors; you should not have looked"),
-  "mokele-mbembe": row("water", "bellow", "sway", "spray", "stops the river by standing in it"),
+  "mokele-mbembe": row("water", "bellow", "stomp", "spray", "stops the river by standing in it"),
   "emela-ntouka": row("water", "bellow", "ram", "spray", "the horn comes up under the elephant"),
   kongamato: row("above", "shriek", "bow", "spray", "comes in low enough to turn a canoe over"),
   grootslang: row("still", "hiss", "rear", "gold", "shows you the diamonds first"),
@@ -237,6 +237,9 @@ export function staged(id: string, ring: Ring, still = false) {
     const blow = w > 0 ? clamp(w * 1.08, 0, 0.98) : null;
     const strike = w > 0 ? Math.sin(Math.PI * clamp((w - 0.24) / 0.5, 0, 1)) : 0; // its weight goes at you with the blow
     if (strike) q = { x: q.x + fx * strike * 0.55, y: q.y, z: q.z + fz * strike * 0.55 };
+    // whatever its path and its habit made of it, it goes round you
+    const ox = q.x - you.pos.x, oz = q.z - you.pos.z, off = Math.hypot(ox, oz) || 1, room = you.round + foe.round + 0.4;
+    if (off < room) q = { x: you.pos.x + (ox / off) * room, y: q.y, z: you.pos.z + (oz / off) * room };
     const falls = r!.way === "above" && inA;
     return {
       id, row: r!, t, seconds, at: q, yaw, pitch, roll, spin, fly: falls && t < a - 0.1, shown: !gone.some(([from, to]) => t >= from && t < to) && !(falls && t < a * 0.12), walks, blow, mark,
