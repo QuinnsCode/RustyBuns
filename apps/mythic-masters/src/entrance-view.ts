@@ -36,7 +36,7 @@ export class EntranceView {
   private readonly root = new THREE.Group();
   /** The puppet hangs in here while it comes in, so a lean or a roll turns the whole body and its own pose never knows. */
   private readonly lean = new THREE.Group();
-  private readonly pool: THREE.Mesh<THREE.CircleGeometry, THREE.MeshStandardMaterial>;
+  private readonly pool: THREE.Mesh<THREE.CircleGeometry, THREE.MeshLambertMaterial>;
   private readonly rings: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>[];
   private readonly shade: THREE.Mesh<THREE.CircleGeometry, THREE.MeshBasicMaterial>;
   private readonly motes: THREE.Sprite[];
@@ -46,7 +46,7 @@ export class EntranceView {
 
   constructor(private readonly scene: THREE.Scene) {
     const map = spot(), flat = <M extends THREE.Material>(m: M, r = 1) => { const o = new THREE.Mesh(new THREE.CircleGeometry(r, 48).rotateX(-Math.PI / 2), m); o.renderOrder = 2; this.root.add(o); return o; };
-    this.pool = flat(new THREE.MeshStandardMaterial({ color: 0x0d2a33, roughness: 0.5, metalness: 0, transparent: true, opacity: 0.94, depthWrite: false }));
+    this.pool = flat(new THREE.MeshLambertMaterial({ color: 0x0f3a45, transparent: true, opacity: 0.94, depthWrite: false }));
     this.shade = flat(new THREE.MeshBasicMaterial({ map, color: 0x000000, transparent: true, depthWrite: false }), 1.3);
     this.rings = [0, 1, 2].map(() => { const o = new THREE.Mesh(new THREE.RingGeometry(0.93, 1, 56).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xbfdfe6, transparent: true, depthWrite: false })); o.renderOrder = 3; this.root.add(o); return o; });
     this.motes = Array.from({ length: MAX }, () => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, depthWrite: false })); this.root.add(s); return s; });
@@ -55,9 +55,10 @@ export class EntranceView {
   }
 
   /** Puts the foe `f` where `e` has it for this frame. Its fighter in the match is left alone. */
-  pose(e: Entering, f: Fighter, p: Puppet, dt: number, look: { x: number; y: number; z: number }, floor: number) {
+  pose(e: Entering, f: Fighter, p: Puppet, look: { x: number; y: number; z: number }, floor: number) {
     if (this.worn !== p) { this.off(); this.worn = p; this.lean.add(p.group); }
-    const y = e.at.y + (Math.hypot(e.at.x, e.at.z) > 16 ? floor : 0), was = this.last, moved = was ? Math.hypot(e.at.x - was.x, e.at.z - was.z) : 99, jumped = !was || moved > 1.2 + dt * 30;
+    // the entrance's own clock, not the page's: a frame that is held stands still
+    const dt = Math.max(0, Math.min(0.1, e.t - (this.last?.t ?? e.t))), y = e.at.y + (Math.hypot(e.at.x, e.at.z) > 16 ? floor : 0), was = this.last, moved = was ? Math.hypot(e.at.x - was.x, e.at.z - was.z) : 99, jumped = !was || moved > 1.2 + dt * 30;
     this.last = { ...e.at, y, t: e.t };
     const go = !jumped && dt > 0 && e.walks, move = f.moves.ultimate, n = frames(move);
     const body: Fighter = { ...f, pos: { x: e.at.x, y, z: e.at.z }, yaw: e.yaw, vel: go && was ? { x: (e.at.x - was.x) / dt, y: 0, z: (e.at.z - was.z) / dt } : { x: 0, y: 0, z: 0 },

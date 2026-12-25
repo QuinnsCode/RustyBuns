@@ -38,6 +38,8 @@ try {
       const frames: string[] = [], n = Math.floor(seconds / every);
       for (let i = 0; i <= n; i++) {
         const t = Math.min(i * every + 0.02, seconds - 0.05);
+        // a body in the ring is on springs: walk it up to the frame, thirty steps a second, as play would
+        if (met && i) await tab.eval(`(async () => { for (let t = ${t - every}; t < ${t}; t += 1 / 30) { mythicMasters.director.seek(t); await new Promise(requestAnimationFrame); } })()`);
         await tab.eval(`mythicMasters.director.seek(${t})`);
         await waitFor(tab, `${name} at ${t}`, `Math.abs((${at} ?? -9) - ${t}) < 0.01`);
         await tab.eval("new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)))");

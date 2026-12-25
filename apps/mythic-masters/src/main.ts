@@ -2359,7 +2359,7 @@ function draw(m: Match, alpha: number) {
     const tempo = f.act?.move.tempo, full = tempo?.kind === "charge" ? Math.min(1, holding(f) / (tempo.full * HZ)) ** 2 : 0; // a held swing pales as it fills, so you see it is about to go: a full strong breaks a guard
     const flash = Math.max(struck, armoured ? 0.15 + 0.2 * full : holding(f) > 0 ? 0.3 : f.invuln ? (m.tick % 8 < 4 ? (f.state === "ledge" ? 0.2 : 0.12) : 0) : 0); // brighter in the lip's shadow
     const p = puppets[i];
-    if (p && enter && i === newcomer) { p.flash(0xffffff, 0); (entering ??= new EntranceView(scene)).pose(enter, f, p, alpha, m.f[mine]!.pos, lawn?.y ?? 0); return; }
+    if (p && enter && i === newcomer) { p.flash(0xffffff, 0); (entering ??= new EntranceView(scene)).pose(enter, f, p, m.f[mine]!.pos, lawn?.y ?? 0); return; }
     // a blow lands as a hot pulse in the hide, not a white wash: white on a grey hide reads as the texture failing
     if (p) { const foe = m.f[foeOf(m, i)]!; p.square = m.over ? 0 : clamp((Math.hypot(foe.pos.x - f.pos.x, foe.pos.z - f.pos.z) - f.b.radius - foe.b.radius - 0.8) / 1.2, 0, 1); p.update(f, alpha, m.tick, foe.pos, foe.b.radius); if (shownY(f) > f.pos.y) p.group.position.y = shownY(f); p.flash(armoured ? (full > 0.6 ? 0xffee88 : 0xe8a020) : holding(f) > 0 ? 0xffee88 : struck > 0.01 ? 0xff6a30 : 0xffe8d0, flash); return; }
     const torso = g.children[0] as THREE.Mesh, mat = torso.material as THREE.MeshStandardMaterial;

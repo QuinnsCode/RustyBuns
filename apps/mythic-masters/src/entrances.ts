@@ -198,11 +198,11 @@ export function staged(id: string, ring: Ring, still = false) {
   const path = (t: number): Vec3 => {
     const k = clamp(t / a, 0, 1), on = clamp((t - a) / b, 0, 1);
     switch (r.way) {
-      case "brush": return t < a ? bend(p(16, 9), p(9, 5), p(near + 1.8, -2.4), k) : bend(p(near + 1.8, -2.4), p(near + 1, -2.2), mark, smooth(on * 1.25));
+      case "brush": return t < a ? bend(p(16, 9), p(9, 5), p(near + 1.8, -2.4), k ** 0.72) : bend(p(near + 1.8, -2.4), p(near + 1, -2.2), mark, smooth(on * 1.25));
       case "above": { const fall = clamp((t - a * 0.2) / (a * 0.8), 0, 1), from = p(near + 7, 5, 9 + H); return { ...mix(from, mark, fall), y: (9 + H) * (1 - fall ** 1.7) }; }
       case "water": { const up = t < a ? 0.36 * smooth((k - 0.45) / 0.55) : lerp(0.36, 1, smooth(on * 2.2)); return { ...mark, y: -(1 - up) * H * 1.15 }; }
       case "still": return t < a ? p(near + 5.5, -2.6 * wide) : mark;
-      case "far": return t < a ? mix(p(19, -4.2 * wide), p(near + 6.5, -1.8 * wide), k) : mix(p(near + 1.6, 0), mark, smooth(on * 1.4));
+      case "far": return t < a ? mix(p(17, -3.6 * wide), p(near + 3.6, -1.1 * wide), k) : mix(p(near + 1.6, 0), mark, smooth(on * 1.4));
       case "behind": return t < a ? mix(p(-9.5, -2.6 * wide), p(-3.4 - H * 0.5, -1.5 * wide - H * 0.2), smooth(k)) : bend(p(-2.6, -2.4 - H * 0.4), p(near * 0.5, -2.6 - H * 0.4), mark, smooth(on));
     }
   };
@@ -250,7 +250,7 @@ export function staged(id: string, ring: Ring, still = false) {
   const head = (t: number, h = 0.7): Vec3 => { const q = pose(t).at, up = pose(t); return { x: q.x + Math.cos(up.yaw) * H * 0.35, y: Math.max(0.15, q.y + H * h), z: q.z + Math.sin(up.yaw) * H * 0.35 }; };
   const back = 1.5 + Y * 1.15;
   const wayIn: Record<Way, Shot> = {
-    brush: (u) => ({ from: p(-back - 0.4, 1.15 * wide, 0.42 + Y * 0.12), at: mix(p(near + 6, 2), head(u * a), 0.72), fov: lens(36) }),
+    brush: (u) => ({ from: p(-back - 0.4, 1.15 * wide, 0.42 + Y * 0.12), at: mix(p(near + 6, 2), head(u * a), 0.8), fov: lens(lerp(25, 38, u)) }),
     above: (u) => ({ from: p(-back - 1.2, 1.3 * wide, 0.5), at: mix(p(near + 1, 0, 1.4), head(u * a, 0.5), 0.8), fov: lens(lerp(40, 44, u)), roll: 0.05 * side }),
     water: (u) => ({ from: p(-back * 0.8 + 0.5 * u, 2 * wide, 0.45 + Y * 0.6), at: p(near, 0.2 * wide, 0.12 + H * 0.2 * u), fov: lens(lerp(40, 33, u)) }),
     still: (u) => ({ from: p(-back - 0.6, lerp(2.5, 1.7, u) * wide, 0.5 + Y * 0.6), at: p(near + 5, lerp(0.6, -1.5, u) * wide, 0.5 + H * 0.4), fov: lens(lerp(38, 31, u)) }),
