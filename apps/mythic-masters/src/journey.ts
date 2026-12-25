@@ -229,6 +229,8 @@ export const Journey = obj({
   /** Who you met on the road (src/road.ts): how each show of the Second Opinion went, by region, and your answer at each
    * chance meeting. Missing until the first. */
   road: opt(obj({ crew: rec(oneOf(["won", "lost"] as const), 64), met: rec(str(16), 200) })),
+  /** The evenings (src/world/evenings.ts), by story id: the spots done, in order. Missing until the first. */
+  evenings: opt(rec(arr(str(16), 40, { drop: true }), 32)),
   /** Secret society lodges (src/world/lodges.ts), by society id: 1 once its puzzle opened it, 2 once a member handed you
    * its token and quest step. Missing until the first opens. */
   lodges: opt(rec(int(0, 2), 64)),

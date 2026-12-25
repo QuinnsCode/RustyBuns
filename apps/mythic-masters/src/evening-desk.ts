@@ -1,0 +1,87 @@
+// The evenings (src/world/evenings.ts) at play: what stands about, who you have walked up to, and what the page shows for
+// it. main.ts gives it the floor (its sheet, its fights, its clock) and asks it nothing about how a story goes.
+import type * as THREE from "three";
+import type { Foe } from "./factions/engine.ts";
+import type { Journey } from "./journey.ts";
+import { begun, calls, come, EVENINGS, over, ready, reply, spotAt, standing, stepOf, type Call, type Evening } from "./world/evenings.ts";
+import { walkedUp } from "./world/posts.ts";
+import { roadView, type RoadThing } from "./world/road-view.ts";
+import type { MapPin } from "./world/view.ts";
+
+/** What someone says, for the page's sheet: with replies `take` answers them, with a team there is a fight to have. */
+export interface Talk { who: string; said: string[]; replies: { id: string; say: string }[]; team: Foe[] | null; rival: { evening?: string }; n: number; k: number; take?: (id: string) => string[] }
+export interface Desk {
+  journey(): Journey | null;
+  pose(): { x: number; z: number; region: number; yaw: number };
+  dark(): boolean;
+  /** Something else has the screen, or a wild one is close. */
+  busy(): boolean;
+  /** Sits out the hours till dark; without it (a party's clock is the room's) you come back yourself. */
+  wait?(): (() => void) | undefined;
+  show(t: Talk): void;
+  saved(): void;
+  /** The Book remarks on it. */
+  murmur(line: string): void;
+}
+const HEAD = 1.95, DROPS = (ink: number) => (ink ? [`You have ${ink === 1 ? "a drop" : `${ink} drops`} more ink for your next fight.`] : []);
+
+export function eveningDesk(scene: THREE.Scene, groundY: (x: number, z: number) => number, camera: THREE.Camera, tags: HTMLElement, d: Desk) {
+  const view = roadView(scene, groundY, camera, tags), reached = new Set<string>();
+  let at = -1e9, things: RoadThing[] = [], open: Call[] = [];
+  const again = () => { at = -1e9; };
+  /** A step may have ended: kept, drawn at once, and the Book has its word when that was the last. */
+  function moved(j: Journey, e: Evening) { d.saved(); again(); if (over(j, e)) d.murmur(e.book); }
+
+  function face({ e, spot }: Call): boolean {
+    const j = d.journey();
+    if (!j) return false;
+    const base = { replies: [], team: null, rival: {}, n: e.n, k: e.k };
+    if (!spot) { d.show({ ...base, who: e.after.who, said: e.after.says }); return true; }
+    const got = come(j, e, spot, d.dark()), ask: Talk = { ...base, who: spot.who, said: got.said };
+    if (got.how === "early") {
+      const wait = d.wait?.();
+      if (wait) { ask.replies = [{ id: "wait", say: "Sit down and wait for dark" }, { id: "go", say: "Come back later" }]; ask.take = (id) => { if (id !== "wait") return ["You will be back. So will the dark."]; wait(); reached.delete(`${e.id}/${spot.id}`); return ["You sit. The light goes. It does not say goodbye."]; }; }
+    } else if (got.how === "fight") { ask.team = got.team; ask.rival = { evening: `${e.id}/${spot.id}` }; }
+    else if (got.how === "ask") {
+      ask.replies = spot.replies ?? [];
+      ask.take = (id) => {
+        const now = d.journey(), r = now && reply(now, e, spot, id);
+        if (!now || !r) return [];
+        if (r.right) moved(now, e); else d.show({ ...ask, said: [r.said], replies: ask.replies.filter((q) => q.id !== id) });
+        return [r.said, ...DROPS(r.ink)];
+      };
+    } else if (got.how === "done") { if (!got.said.length) return false; ask.said = [...got.said, ...DROPS(got.ink)]; moved(j, e); }
+    else { d.saved(); again(); }
+    d.show(ask);
+    return true;
+  }
+
+  return {
+    step(now: number) {
+      const j = d.journey();
+      if (!j) { view.hide(); return; }
+      const p = d.pose();
+      if (now - at > 400) { at = now; things = standing(j, p.region); open = calls(j, p.region); }
+      const load = EVENINGS.find((e) => e.n === p.region && begun(j, e) && e.steps[stepOf(j, e)]?.carry && open.some((c) => c.e === e && Math.hypot(c.x - p.x, c.z - p.z) < 600));
+      const carry = load?.steps[stepOf(j, load)]?.carry;
+      view.update(carry ? [...things, { id: `carry:${carry}`, prop: carry, name: "", sub: "", x: p.x, z: p.z, yaw: p.yaw, up: HEAD }] : things, now / 1000, p);
+      if (d.busy()) return;
+      const up = walkedUp(p, open, reached)[0];
+      if (up) face(up);
+    },
+    /** A story's next spot on the big map: every one you can start, and the one you are in. */
+    pins(): MapPin[] {
+      const j = d.journey();
+      if (!j) return [];
+      return EVENINGS.flatMap((e) => {
+        const first = !ready(j, e) || over(j, e) ? undefined : calls(j, e.n).find((c) => c.e === e);
+        return first ? [{ x: first.x, z: first.z, colour: "#e8b45a", quest: true }] : [];
+      });
+    },
+    /** For an agent: each story, how far it is, and where its open spots are; `face(id)` walks up to one ("portage/two"). */
+    state: () => { const j = d.journey(); return j && EVENINGS.map((e) => ({ id: e.id, n: e.n, k: e.k, ready: ready(j, e), step: over(j, e) ? "end" : e.steps[stepOf(j, e)]!.id, done: j.evenings?.[e.id] ?? [], open: calls(j, e.n).filter((c) => c.e === e).map(({ id, x, z }) => ({ id, x, z })), stands: standing(j, e.n).filter((s) => s.id.startsWith(`${e.id}/`)).map((s) => s.id) })); },
+    face(id: string) { const j = d.journey(), n = EVENINGS.find((e) => id.startsWith(`${e.id}/`))?.n, c = j && n !== undefined && calls(j, n).find((q) => q.id === id); return !!c && face(c); },
+    where: (id: string) => { const e = EVENINGS.find((q) => id.startsWith(`${q.id}/`)), s = e?.steps.flatMap((q) => q.spots).find((q) => `${e.id}/${q.id}` === id); return e && s && spotAt(e, s); },
+    again,
+  };
+}
