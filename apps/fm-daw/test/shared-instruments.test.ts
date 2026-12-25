@@ -37,7 +37,6 @@ test("a shared instrument is there for the others, and after a new song and a re
 
   say(bo.ws, { t: "op", op: { t: "replace", project: newProject() } });
   expect(names((await person("c", "Cy")).ws)).toEqual(["Harp", "Harp"]);
-  await Bun.sleep(0);
   // the room wakes with nothing in memory
   const again = new World(ctx as never, {});
   await ctx.gate;
