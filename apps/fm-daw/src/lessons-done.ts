@@ -12,8 +12,6 @@ const COURSE = new Set(LESSONS.map((l) => l.id));
 export const DoneList = arr(oneOf(IDS), IDS.length, { drop: true });
 /** The finished list with `more` in it: nothing finished is ever taken out. */
 export const withDone = (had: readonly string[], more: readonly string[]): string[] => IDS.filter((id) => had.includes(id) || more.includes(id));
-/** The most characters the list takes as JSON text, on its way to the account. */
-export const LESSONS_MAX = JSON.stringify(IDS).length + 1024;
 
 const told = new Set<() => void>();
 /** `f` whenever the finished lessons change: one finished here or in another tab, or more come from your account. */

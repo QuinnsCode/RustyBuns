@@ -4,7 +4,8 @@
 // on keeps a list for each. What was finished here before anyone signed in goes to the first who does.
 import { getJson } from "@rustybuns/util/http";
 import { peek } from "@rustybuns/util/token";
-import { addLessonsDone, DoneList, learnDone, LESSONS_DONE_KEY, onLessonsDone, withDone } from "./lessons-done.ts";
+import { LessonIds } from "./lesson-ids.ts";
+import { addLessonsDone, learnDone, LESSONS_DONE_KEY, onLessonsDone, withDone } from "./lessons-done.ts";
 
 /** Whose list this browser shows: an account's id; none until someone signs in. */
 export const LESSONS_OWNER_KEY = "qollab-studio:lessons-owner";
@@ -36,7 +37,7 @@ async function sync(): Promise<boolean> {
   const t = token?.(), uid = t ? peek(t)?.sub : undefined;
   if (!t || !uid || !claimLessons(uid)) return false;
   const ask = async (init?: RequestInit) => {
-    const ids = await getJson(`${location.origin}/lessons?token=${encodeURIComponent(t)}`, DoneList, init);
+    const ids = await getJson(`${location.origin}/lessons?token=${encodeURIComponent(t)}`, LessonIds, init);
     // someone else may have signed in, in another tab, while the account answered
     if (!ids || localStorage.getItem(LESSONS_OWNER_KEY) !== uid) return false;
     kept = { uid, ids };

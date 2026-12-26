@@ -8,8 +8,11 @@ import { jwksOf, newKey, sign } from "@rustybuns/util/token";
 import { load, type Tab } from "../../../scripts/chrome.ts";
 import { APP } from "../src/account.ts";
 import { LOCK_KEY } from "../src/lesson-lock.ts";
-import { LESSONS_DONE_KEY, learnDone } from "../src/lessons-done.ts";
+import { IDS_MAX, LessonIds } from "../src/lesson-ids.ts";
+import { smallStore } from "../src/layout-store.ts";
+import { LESSONS_DONE_KEY, learnDone, withDone } from "../src/lessons-done.ts";
 import { claimLessons } from "../src/lessons-keep.ts";
+import { LEARN_PATHS, pathLessons } from "../src/paths.ts";
 import Profile from "../src/profile.ts";
 import worker from "../src/worker.ts";
 import { chrome, hasChrome, noDraws, openTab, useBrowser, vite, waitFor } from "./browser-kit.ts";
@@ -86,7 +89,7 @@ test.skipIf(!hasChrome)("a lesson finished in one browser is ticked in another s
     await waitFor(other, "lesson one on", `qstudio.lesson().lesson?.id === "guitar"`, 10_000);
     await other.eval(`qstudio.lead("guitar", "out") && qstudio.plug("drive", "in") && qstudio.lead("drive", "out") && qstudio.plug("lead", "in") && qstudio.lead("lead", "speaker") && qstudio.plug("cab", "in"); qstudio.knob("lead", "gain", 5)`);
     await waitFor(other, "lesson one ticked", `!!document.querySelector('.learn-panel [data-lesson="guitar"].done')`, 30_000);
-    await onAccount(other, ["guitar", "ohms-law"]);
+    await onAccount(other, ["ohms-law", "guitar"]);
     // back to live: the room as it was
     await other.eval(`document.querySelector(".lesson-tab-leave:not(.lesson-tab-list)").click()`);
     expect([await seen(".learn-panel"), await seen(".lesson-frame"), (await other.eval<Mode>("qstudio.learning()")).on]).toEqual([false, false, false]);
@@ -113,4 +116,17 @@ test("two people on one browser: each has their own lessons, and what was finish
   const full = { ...store, setItem: () => { throw new Error("full"); } };
   expect(claimLessons("ana", full)).toBe(false);
   expect(learnDone(full)).toEqual(["gain"]);
+});
+
+test("the account's list only grows, up to its cap; every real lesson fits it, and the page leaves out an id it doesn't know", async () => {
+  const kept = new Map<string, unknown>();
+  const storage = { get: async (k: string) => kept.get(k), put: async (k: string, v: unknown) => void kept.set(k, v) };
+  const put = async (ids: string[]) => LessonIds(await (await smallStore(storage, new Request("https://profile/lessons", { method: "PUT", body: JSON.stringify(ids) }), "/lessons")).json());
+  const real = [...new Set(LEARN_PATHS.flatMap(pathLessons).map((l) => l.id))];
+  expect(await put(real)).toEqual(real);
+  expect(await put(["guitar", "Not An Id", "x".repeat(41)])).toEqual(real);
+  const junk = Array.from({ length: IDS_MAX }, (_, i) => `junk-${i}`), full = await put(junk);
+  expect(full.length).toBe(IDS_MAX);
+  expect(await put(["one-more"])).toEqual(full);
+  expect(withDone([], full).toSorted()).toEqual(real.toSorted());
 });
