@@ -48,7 +48,7 @@ lesson opens whole to an account with the role `learn` or `alpha` for FM DAW on 
 `SIGNUPS_TOKEN` secret, and without it nobody can read the list. The dev server has every lesson open. Every step is Simplified Technical English at high-school level: one action,
 short, a term explained the first time. A lesson's card opens on "Lesson n of 18. You will learn" (until a step goes
 green) and ends on "You can now" and a link to the next lesson; finishing one ticks it on Learn's card, kept in this
-browser (`src/lessons-done.ts`, read through a guard). Learn's card ends on the course plan for teachers,
+browser (`src/lessons-done.ts`, read through a guard) and, signed in, on your account. Learn's card ends on the course plan for teachers,
 `/course.html` (`src/course-page.ts`): every lesson, its minutes, what it teaches, to print. The crossover lesson, out
 of doors, is not in the course.
 
@@ -60,6 +60,10 @@ concept lesson from its entry. Add an id to `PLAN` in `src/learn/parts/corpus.ts
 **The cards' backing is gig gear, drawn in CSS and inline SVG** (`door.html`, `.lane .apps`; nothing downloaded, nothing moves): worn-ink grain and grille cloth on all three, a haze rising in the lane's colour, and each lane's own motif faint behind its list: Learn a fretboard (its top frets only on a phone), Studio a speaker cone, Event a cymbal's lathing and a flight case's riveted corners. Strokes stay under a quarter opacity so the list keeps its contrast.
 
 **A lesson on is framed:** whichever page a lesson runs on (the gear room, a jam room lesson, `?lesson=beat`, `mix`, `amp`, `build`, `plan`), a teal frame runs round the view with a tab saying which lesson and step, and **Leave**; done or left, the frame goes (`src/studio/lesson-frame.ts`, through the lesson card).
+
+**Live or Learn (#8184):** the gear room and a studio room have a switch in the shared bar (on a phone, one cap button). **Learn** lists the lessons this account can open beside the gear, by the lock's own rule (`src/lesson-lock.ts`): the ones on this room's gear start where you are, the others open in a new tab, so you stay in the room. The teal frame stays up between lessons and its tab counts what is done. It is your own view, nobody else in the room sees it, and it lasts for the browser tab (`src/studio/learning-mode.ts`; the probe is `qstudio.learning(true)` or `qjam.learning(true)`, the command `learning_mode`).
+
+**Finished lessons on your account (#8184):** `GET`/`PUT /lessons?token=` (`src/layout-store.ts`, in the Profile object beside `/you`; no migration). A `PUT` only adds: the account puts the list it is sent with the one it has, a bounded list of ids (`src/lesson-ids.ts`, which loads no lesson, so the Worker does not carry Learn). The page's half is `src/lessons-keep.ts`: on each page it reads the account's list, adds it to the browser's and sends what the account is missing, so a send that fails is sent by the next page. A browser two people sign in on keeps a list for each; what was finished signed out goes to the first to sign in. `onLessonsDone` tells a page to tick again. `test/learning-mode-journey.test.ts` plays both.
 
 **The foot of the door is the flows** (`FLOWS` in `src/paths.ts`): the whole walk from nothing to the show, a row each for
 someone starting from scratch, a DJ, a musician, a crew and a class. Every step is a link that opens its tool on a real first

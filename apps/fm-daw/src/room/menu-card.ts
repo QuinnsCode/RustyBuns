@@ -98,7 +98,7 @@ function lessonCard(s: LessonView): string {
 
 /** The card as things stand: the lesson that is on, else the spot you are at. Redrawn only when what it says changes. */
 export function drawMenu(card: HTMLElement, s: LessonView | null, at: SpotId): void {
-  const key = JSON.stringify(s ?? at);
+  const key = JSON.stringify(s ?? [at, nextRigLesson().id]);
   if (card.dataset.said === key) return;
   card.dataset.said = key;
   const held = card.contains(document.activeElement) ? document.activeElement?.closest<HTMLElement>("[data-spot]") : null;

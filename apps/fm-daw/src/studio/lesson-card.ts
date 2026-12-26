@@ -14,7 +14,7 @@ import { LESSONS, lessonOf, nextLesson } from "../paths.ts";
 import { askForLessons } from "../ask-lessons.ts";
 import { lessonDoor, lessonHref, roles, rolesRead, taste, tasteSteps, whoHere } from "../lesson-lock.ts";
 import { markLessonDone } from "../lessons-done.ts";
-import { mountLessonFrame } from "./lesson-frame.ts";
+import { type Learning, mountLessonFrame } from "./lesson-frame.ts";
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: string) => {
   const e = document.createElement(tag);
@@ -32,6 +32,8 @@ export type CardOptions = {
   offer?: Offer | readonly Offer[];
   /** Pinned to the window's corner (a page with no HUD of its own) rather than inside `parent`. */
   float?: boolean;
+  /** A room's Learning mode (learning-mode.ts), told the lesson on now: what the frame's tab says between lessons, null with the mode off. */
+  learning?: (now: LessonView | null) => Learning | null;
   /** What takes you to a step's target (lesson-guide.ts): the page guide's ring unless the room flies its camera. */
   guide?: Guide;
 };
@@ -101,11 +103,12 @@ export function mountLessonCard(parent: HTMLElement, lessons: LessonHost, o: Car
       let s = lessons.state();
       if (s && lookOver(s)) { ended = s; lessons.leave(); s = null; }
       else if (s) ended = null;
-      const key = ended ? `ended ${ended.id}` : JSON.stringify(s);
+      const mode = o.learning?.(s) ?? null;
+      const key = (ended ? `ended ${ended.id}` : JSON.stringify(s)) + (mode ? ` ${mode.say} ${!!mode.list}` : "");
       if (key === said) return;
       said = key;
       steer(s);
-      framed.show(s);
+      framed.show(s, mode);
       box.hidden = !s && !ended;
       if (ask) ask.hidden = !box.hidden;
       if (menu && s) menu.hidden = true;

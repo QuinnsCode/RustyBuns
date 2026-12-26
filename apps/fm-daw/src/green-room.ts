@@ -17,7 +17,7 @@ import { addCommands } from "@rustybuns/util/commands";
 import { check, obj, oneOf, str } from "@rustybuns/util/guard";
 import { APP, EQOSYS, SIGN_IN_FROM } from "./account.ts";
 import { SKIN } from "./guest-list.ts";
-import { lessonsDone } from "./lessons-done.ts";
+import { lessonsDone, onLessonsDone } from "./lessons-done.ts";
 import { mountLearnBoard } from "./learn-board.ts";
 import { lessonHref, lockSay, roles, rolesFrom, rolesRead, tasted, TASTES } from "./lesson-lock.ts";
 import { COURSE_PAGE, DOOR, FLOWS, LESSONS, PATHS, pathOf, savedHref, SECTORS, stepHref, STUDIO_START, type PathId, type SectorId } from "./paths.ts";
@@ -673,7 +673,9 @@ const drawChip = () => eq.accountChip(chip, { onSignIn: () => void pull(), onSig
 
 draw(); drawJourneys(); drawLearn(); drawEvent(); drawChip();
 void eq.ready.then(() => { if (!eq.login()) location.replace(MAP); });
-void rolesFrom(eq).then(() => { drawLearn(); drawNext(); drawTours(); }); // the lessons their roles open (lesson-lock.ts)
+const drawLessons = () => { drawLearn(); drawNext(); drawTours(); };
+void rolesFrom(eq).then(drawLessons); // the lessons their roles open (lesson-lock.ts)
+onLessonsDone(drawLessons); // and the ones their account says are finished
 void pull(); void loadSaved(); void loadParties(); void drawOnNow(); void loadBack();
 // a new account is asked what it's into, and walked into a room that fits, once (src/join-flow.ts)
 void joinOnce({ token, ready: eq.ready });

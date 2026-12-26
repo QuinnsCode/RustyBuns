@@ -58,7 +58,9 @@ import { GearScene } from "./gear-scene.ts";
 import { lounge } from "./lounge.ts";
 import { loadQuality } from "../studio/look.ts";
 import { Lessons, markAt, RIG_LESSONS, type Mark } from "../studio/lessons.ts";
+import { mountLearningMode } from "../studio/learning-mode.ts";
 import { mountLessonCard } from "../studio/lesson-card.ts";
+import { onLessonsDone } from "../lessons-done.ts";
 import { reducedMotion, roomGuide } from "../studio/lesson-guide.ts";
 import { GuideCam, glide, type Pose, aimOff } from "./guide-cam.ts";
 import { askedFor } from "../studio/page-lesson.ts";
@@ -565,7 +567,9 @@ const guideCam = new GuideCam();
 const WALK_KEYS = ["KeyW", "KeyA", "KeyS", "KeyD"];
 const eyePose = (): Pose => ({ at: [room.you.x, EYE, room.you.z], yaw: room.you.yaw, pitch: room.you.pitch });
 const lessonTarget = () => { const m = lessons.state()?.mark; return m ? markAt(room, m) : null; };
+let learning: ReturnType<typeof mountLearningMode> | null = null; // made with the shared bar, below
 const lessonCard = mountLessonCard($("hud"), lessons, {
+  learning: (s) => learning?.tab(s) ?? null,
   done: LESSON_DONE,
   guide: roomGuide(guideCam, { target: lessonTarget, eye: eyePose, say: (text) => { flash = { text, until: performance.now() + 4000 }; }, can: () => phase === "play" || phase === "menu" }),
 });
@@ -721,6 +725,8 @@ const harness = {
     const s = lessons.state(), view = guideCam.pose(eyePose(), performance.now() / 1000), at = guideCam.target;
     return { mark: s?.mark ?? null, gear: room.studio.patch.placed.find((p) => p.id === s?.mark?.id)?.gear ?? null, flying: !!view, off: view && at ? aimOff(view, at) : null, near: at && view ? Math.hypot(at[0] - view.at[0], at[1] - view.at[1], at[2] - view.at[2]) : null };
   },
+  /** Learning mode, after switching it when `on` is given: whether it is on, the lessons it lists and the ones finished. */
+  learning: (on?: boolean) => { if (on !== undefined) learning?.turn(on); return learning?.state() ?? null; },
   /** What the chalkboard over the rack says: its title, each line (done, next or neither) and the line under them. */
   board: () => board.words(),
   /** The spot the start card is at, after going to `id` when one is given; what the view looks at, and whether it is on its way. */
@@ -811,6 +817,10 @@ const letters = mountKeyMode({
   strip: { base: () => KEYS_C, note: (m, on) => wallLine?.note(m, on ? 0.8 : 0) },
 });
 shell.slot("sound").append($("speakers"));
+// Live or Learning mode (../studio/learning-mode.ts): the lessons you can open, beside the gear
+learning = mountLearningMode({ into: shell.slot("faces"), here: RIG_LESSONS, start: startLesson, changed: () => lessonCard.frame() });
+lessonCard.frame();
+onLessonsDone(lessonShown); // the start card's next lesson, once your account has said which are finished
 shell.slot("settings").append($("controls-host"));
 speakersButton($("speakers"), false);
 $("desk-close").addEventListener("click", () => openDesk(false));

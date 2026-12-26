@@ -66,6 +66,6 @@ export async function rolesFrom(eq: { ready: Promise<void>; login(): { token: st
 let asking: Promise<Roles> | null = null;
 /** The same for a page that holds no sign-in of its own (a lesson's page, the lesson card): asked once. */
 export const whoHere = (): Promise<Roles> => rolesRead() ? Promise.resolve(roles()) : asking ??= (async () => {
-  const [{ eqosys }, { APP, EQOSYS, SIGN_IN_FROM }] = await Promise.all([import("@rustybuns/util/eqosys"), import("./account.ts")]);
-  return rolesFrom(eqosys({ app: APP, url: EQOSYS, from: SIGN_IN_FROM, prefix: "qollab-studio" }));
+  const { pageEqosys } = await import("./sign-in.ts");
+  return rolesFrom(pageEqosys());
 })();
