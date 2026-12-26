@@ -1285,7 +1285,7 @@ export class Puppet {
     this.front = Math.max(...sheet.tips.map((t) => this.ik.worldPosition(t)[0]));
     this.tail = tail === null ? null : { tip: tail, rest: new THREE.Vector3(...this.ik.worldPosition(tail)), lag: new THREE.Vector3() };
     const ends = [...new Set([...sheet.tips, ...(tail === null ? [] : [tail])])].filter((t) => ![...sheet.feet, ...sheet.wings, ...head].includes(t));
-    this.hangs = ends.map((t) => tailLineOf(beast, t, [...sheet.feet, ...sheet.wings, ...head, ...ends.filter((o) => o !== t)]).map((l) => ({ ...l, way: new THREE.Quaternion() }))).filter((l) => l.length > 0);
+    this.hangs = ends.flatMap((t) => { const line = tailLineOf(beast, t, [...sheet.feet, ...sheet.wings, ...head, ...ends.filter((o) => o !== t)]).map((l) => ({ ...l, way: new THREE.Quaternion() })); return line.length ? [line] : []; });
     this.limbs = hangingLimbs(rig, sheet, head);
     if (this.wave) {
       const line = (t: number | undefined) => { const c: number[] = []; for (let j = t ?? 0; j > 0; j = rig.parents[j]!) c.push(j); return c; };
