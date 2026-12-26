@@ -6,6 +6,7 @@
 import { arr, check, int, nul, obj, opt, str, type Of } from "@rustybuns/util/guard";
 import type { StudioDef, Venue } from "./room.ts";
 import { edit, MAX_SPOTS, Studio } from "./builder.ts";
+import { nightOf, nightRoom } from "../guest-list.ts";
 
 export const MAX_PARTIES = 24;
 export const MAX_SCENES = 12;
@@ -100,6 +101,16 @@ export function openAsEvent(s: Parties, name: string, studio: StudioDef): Done {
   if (openParty(s)) return goLive(s, s.open ?? null);
   const made = makeParty(s, name, null, studio);
   return made.ok ? goLive(made.store, made.store.open ?? null) : made;
+}
+
+/** `studio` on stage at `event`'s night (#8186), and live: a party named for the event, as its room is. Taken live again,
+ *  the setup on its stage is the new one. Which party is open in the builder stays as it was. */
+export function nightParty(s: Parties, event: string, name: string, studio: StudioDef, performer: string): Done {
+  const id = nightRoom(event), had = s.parties.find((p) => p.id === id);
+  if (had) return goLive({ ...s, parties: s.parties.map((p) => p === had ? { ...p, scenes: p.scenes.map((x) => x.id === p.scene ? { ...x, studio: structuredClone(studio) } : x) } : p) }, id);
+  const made = makeParty(s, name, null, studio, performer.trim().slice(0, 40) || undefined);
+  if (!made.ok) return made;
+  return goLive({ ...made.store, open: s.open, parties: made.store.parties.map((p) => p.id === made.store.open ? { ...p, id, event } : p) }, id);
 }
 
 /** Change the open party's name or time. */
@@ -208,8 +219,9 @@ export function whenWords(when: number | null, locale?: string): string {
 // ---- on the owner's eqosys account (#5932): the Worker keeps one store per signed-in person (src/party-store.ts) ----
 /** Who owns a store, as its join links name them: a hash of their eqosys id, never the id itself. */
 export const OWNER = /^[0-9a-f]{24}$/;
-/** The Qollab room the live party is: the same room for everyone who has its join link, on any device. */
-export const partyRoom = (owner: string, id: string) => `party-${owner}-${id}`.slice(0, 64);
+/** The Qollab room the live party is: the same room for everyone who has its join link, on any device. A party named for an
+ *  event's night is in that night's room, which only the event's owner can open. */
+export const partyRoom = (owner: string, id: string) => nightOf(id) ? id : `party-${owner}-${id}`.slice(0, 64);
 /** GET or PUT /parties?token=: your store on your account, and the owner key your join links carry. */
 export const PartiesReply = obj({ owner: str(24, { re: OWNER }), store: Parties });
 export type PartiesReply = Of<typeof PartiesReply>;

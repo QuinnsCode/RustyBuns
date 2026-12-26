@@ -197,7 +197,7 @@ async function things(id: SectorId): Promise<HTMLElement[]> {
     ...learnGroups(),
   ];
   if (id === "studio") {
-    const { mountBuildStart } = await import("./build-start.ts"), out: HTMLElement[] = [mountBuildStart({ token, ready: eq.ready }).el];
+    const { mountBuildStart } = await import("./build-start.ts"), out: HTMLElement[] = [mountBuildStart({ token, ready: eq.ready, url: eq.eqosysUrl, name: () => eq.login()?.name ?? "" }).el];
     if (token()) {
       const { myDesigns } = await import("./studio/my-designs.ts");
       const mine = (await myDesigns(location.origin, token, localStorage).list()) ?? [];
