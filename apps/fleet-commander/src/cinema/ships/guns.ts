@@ -47,13 +47,6 @@ function hose(k: Kit, a: P, b: P, r: number, sag: number, coat: Solid = "dark") 
 const loom = (k: Kit, a: P, b: P, r: number, n: number, sag: number) => { for (let i = 0; i < n; i++) { const o = (i - (n - 1) / 2) * r * 2.3; hose(k, [a[0], a[1], a[2] + o], [b[0], b[1], b[2] + o], r * k.span(0.8, 1.1), sag * k.span(0.6, 1.3), i % 3 ? "dark" : "metal"); } };
 /** A flat bank of cooling fins standing on (x, y, z). */
 const fins = (k: Kit, x: number, y: number, z: number, l: number, h: number, w: number, n: number) => { k.block("dark", x, y + h * 0.12, z, l, h * 0.24, w, 0.3); for (let i = 0; i < n; i++) k.block("metal", x + ((i + 0.5) / n - 0.5) * l * 0.94, y + h * 0.6, z, (l / n) * 0.3, h * 0.8, w * 0.94); };
-/** Armour with some thickness to it: `side` is its outline, x and y, laid `t` thick from `z` outward, its plates on the outside, and stiffened on the inside. */
-function cheek(k: Kit, side: readonly (readonly [number, number])[], z: number, t: number, s: 1 | -1) {
-  const [a, b, c, d] = side as readonly [readonly [number, number], readonly [number, number], readonly [number, number], readonly [number, number]], q = (at: number, cut = 0): Quad => { const p = ([x, y]: readonly [number, number]): P => { const m = [(a[0] + b[0] + c[0] + d[0]) / 4, (a[1] + b[1] + c[1] + d[1]) / 4] as const; return [x + (m[0] - x) * cut, y + (m[1] - y) * cut, at * s]; }; return s > 0 ? [p(a), p(b), p(c), p(d)] : [p(b), p(a), p(d), p(c)]; };
-  const outer = q(z + t, 0.04), inner = q(z); k.plates(outer, PLATE);
-  for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; k.quad("armour", [inner[i]!, inner[j]!, outer[j]!, outer[i]!]); }
-  k.quad("dark", [inner[1], inner[0], inner[3], inner[2]], { ao: [0.6, 0.6, 0.8, 0.8] });
-}
 /** Four bars round a square hole, along x: `o` half its outside, `i` half the hole. */
 const frame = (k: Kit, c: Solid, x: number, l: number, y: number, z: number, o: number, i: number, bevel = 0.4) => { const t = o - i, m = (o + i) / 2; for (const s of [1, -1]) { k.block(c, x, y + s * m, z, l, t, 2 * o, bevel); k.block(c, x, y, z + s * m, l, 2 * i, t, bevel); } };
 /** A slab-sided steel box along x: sections of [x, bottom, top, half width], stern first, every face plated. */
