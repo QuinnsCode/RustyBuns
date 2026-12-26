@@ -10,8 +10,10 @@ useBrowser();
 
 type Spot = { at: string; card: boolean; flying: boolean; view: { at: number[]; yaw: number } };
 
-test.skipIf(!hasChrome)("you land at a spot with one button, go to another, and come back to it", async () => {
+// with Reduce Motion on (GitHub's Macs) the view cuts to a spot instead of gliding there
+test.skipIf(!hasChrome).each(["no-preference", "reduce"])("you land at a spot with one button, go to another, and come back to it (motion: %s)", async (motion) => {
   const tab = await openTab(chrome.cdp, { w: 1280, h: 800 });
+  await tab.call("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: motion }] });
   await noDraws(tab);
   await tab.call("Page.addScriptToEvaluateOnNewDocument", { source: `localStorage.setItem("qollab-studio:quality", "low")` });
   const page = <T>(expr: string) => tab.eval<T>(`(async () => (${expr}))()`);
