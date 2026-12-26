@@ -32,6 +32,7 @@ import type { Field } from "./fields.ts";
 import { jointed } from "./knees.ts";
 import { bend, type Fold, foldOf } from "./leg.ts";
 import { Clear, solidFor } from "./solid.ts";
+import { bellies, MUSCLE_VERT, Muscles, muscleVertPars } from "./muscle.ts";
 import { ARENA, HANG, held, poise, RISE, swingOf, type Fighter } from "./sim.ts";
 import { tellOf } from "./tells.ts";
 
@@ -422,7 +423,7 @@ const flashOf = (m: THREE.Material) => { let u = flashing.get(m); if (!u) flashi
 /** A spot on a model whose normals cancel out has none to normalize: a NaN pixel, which the bloom spreads into a black block
  * over most of the screen. There it faces the camera instead. (`!( x > y )` is also true of a NaN.) */
 const WHOLE_NORMAL = "if ( !( dot( normal, normal ) > 0.5 ) ) normal = normalize( vViewPosition );";
-function stylize(m: THREE.MeshStandardMaterial, top: { value: number }, name: string, fx: FieldLook | null = null, amt: { value: number } = { value: 1 }, surface: Surface = "hide", loose: LooseLag["uniforms"] | null = null, card = false, coat: { u: CoatUniforms; layer: boolean } | null = null, real: RealSkin | null = null) {
+function stylize(m: THREE.MeshStandardMaterial, top: { value: number }, name: string, fx: FieldLook | null = null, amt: { value: number } = { value: 1 }, surface: Surface = "hide", loose: LooseLag["uniforms"] | null = null, card = false, coat: { u: CoatUniforms; layer: boolean } | null = null, real: RealSkin | null = null, flex: Muscles["flex"] | null = null) {
   // a hide baked into a map (beast.py `hide`) already draws its grain; the shader's own on top washed it out
   // a card is too thin and flat for the grain: its bump tore along the edges and its tips lightened toward white (#5199)
   const kind = m.map || card || real ? null : surfaceFor(name, surface), hd = real ? realDetail(real, coat ? "vFurL * uFurStand * ( 1.0 - uFurThin )" : "0.0") : kind ? hideDetail(kind) : null;
@@ -437,6 +438,10 @@ function stylize(m: THREE.MeshStandardMaterial, top: { value: number }, name: st
     if (fx) { sh.uniforms.uFxTime = FX_TIME; sh.uniforms.uFxAmt = amt; }
     sh.vertexShader = "varying float vBeastY;\nuniform float uTop;\n" + (fx ? "varying vec3 vFxPos;\n" : "") + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n" + (fx ? "vFxPos = position / max(uTop, 1e-4);\n" : "") + "vBeastY = clamp(position.y / max(uTop, 1e-4), 0.0, 1.0);" + (hd ? hd.vert : ""));
     if (hd) sh.vertexShader = "varying vec3 vHideP;\n" + sh.vertexShader;
+    if (flex) {
+      sh.uniforms.uFlex = flex;
+      sh.vertexShader = muscleVertPars(flex.value.length) + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n" + MUSCLE_VERT);
+    }
     if (loose) {
       Object.assign(sh.uniforms, loose);
       sh.vertexShader = LOOSE_PARS + sh.vertexShader.replace("#include <skinning_vertex>", "#include <skinning_vertex>\n" + looseVert(card));
@@ -482,7 +487,7 @@ function stylize(m: THREE.MeshStandardMaterial, top: { value: number }, name: st
     if (coat) sh.fragmentShader = (coat.layer ? FUR_FRAG_PARS : ROOT_FRAG_PARS) + sh.fragmentShader.replace("#include <color_fragment>", "#include <color_fragment>\n" + (coat.layer ? FUR_COLOR : ROOT_COLOR));
     if (fx) sh.fragmentShader = "varying vec3 vFxPos;\nuniform float uFxTime;\nuniform float uFxAmt;\n" + fx.helpers + sh.fragmentShader;
   };
-  m.customProgramCacheKey = () => SHADE_KEY + (fx ? ":" + fx.key : "") + (hd ? ":" + hd.key : "") + (loose ? ":loose" : "") + (card ? ":card" : "") + (coat ? (coat.layer ? ":fur" : ":roots") : "");
+  m.customProgramCacheKey = () => SHADE_KEY + (fx ? ":" + fx.key : "") + (hd ? ":" + hd.key : "") + (loose ? ":loose" : "") + (flex ? `:flex${flex.value.length}` : "") + (card ? ":card" : "") + (coat ? (coat.layer ? ":fur" : ":roots") : "");
 }
 
 /** How long the coat is at each vertex of a beast's part (fur.ts), worked out once a beast. */
@@ -542,6 +547,8 @@ interface Foot { tip: number; home: THREE.Vector3; planted: THREE.Vector3; from:
   fold: Fold | null;
   /** How far its knee is swung out to the side now, to clear the body (radians). */
   splay: number;
+  /** Standing on a hock: the leg above it, and how far its shank may lean from upright (radians). */
+  hock: { upper: Fold; lean: number } | null;
   /** A leg with no joint of its own (the rig hangs its ankle straight off the body): from the top of the leg to its toe, at rest,
    *  and from the joint the rig hangs it on up to there. In the open world it swings from there in one piece, as an elephant's does (#8254); null for a leg that bends. */
   peg: THREE.Vector3 | null; top: THREE.Vector3;
@@ -894,6 +901,8 @@ const PACE_HOLD = 0.08;
 const FOLLOW = { walk: 40, fly: 90 } as const;
 /** An ankle this far (of the height) off the ground is a hock: its beast stands on its toes. */
 const HOCK = 0.07;
+/** How far a shank above the toes may lean from upright (radians): this much past how it is built, between the least and the most. */
+const SHANK = { more: 0.45, least: 0.85, most: 1.2 } as const;
 /** A knee with the body against it swings out: how far at most (radians), how much of the leg's length its knee stands off the line from hip to foot, and how fast (per second). */
 const SPLAY = { most: 0.7, arm: 0.25, rate: 18 } as const;
 /** How far a foot off the ground hangs toe down from its ankle (radians). */
@@ -939,6 +948,8 @@ export class Puppet {
   private readonly clear: Clear;
   private held = 0;
   private readonly headParts = new Set<number>();
+  /** The flesh on its limbs (muscle.ts). */
+  readonly muscles: Muscles;
   private readonly gq = new THREE.Quaternion();
   private readonly fq = [new THREE.Quaternion(), new THREE.Quaternion(), new THREE.Quaternion()] as const;
   private readonly fv = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()] as const;
@@ -1086,8 +1097,8 @@ export class Puppet {
   private readonly tmp4 = new THREE.Vector3();
   /** Out in the open world: the ground's height under the body, where the contact shadow lies (the ring's floor is 0 and ends at its edge). */
   ground: number | null = null;
-  /** The open world's ground, when it walks there; null in the ring, which is flat. */
-  footing: Footing | null = null;
+  /** The ground it stands on: the ring's flat floor, or the open world's when it walks there. Null only for the studio's look at the old legs, which the solver alone poses. */
+  footing: Footing | null = RING;
   /** How far back under the body the front feet stand while a blow is held (`Blow.brace`), in heights. */
   private braced = 0;
   private bracing = 0;
@@ -1159,6 +1170,7 @@ export class Puppet {
     const gains = opts.merged ? [] : looseParts(model.parts.map((p) => ({ name: (Array.isArray(p.material) ? p.material[0] : p.material)?.name ?? "", count: p.count })));
     const cards = opts.merged ? [] : cardParts(model.parts.map((p) => { const m = Array.isArray(p.material) ? p.material[0] : p.material; return { name: m?.name ?? "", count: p.count, mapped: m instanceof THREE.MeshStandardMaterial && !!m.map }; }));
     if (gains.some((x) => x > 0)) this.loose = new LooseLag(rig.parents.length, archetype);
+    this.muscles = new Muscles(beast);
     if (opts.merged) inner.add(this.mergedSkin(model, rig, skeleton, look, amt, surface));
     else if (eyeLookFor(model.name)) this.drawEyes(rig, skeleton, look, amt, surface);
     if (!opts.merged) for (const [pi, part] of model.parts.entries()) {
@@ -1166,7 +1178,8 @@ export class Puppet {
       let g = part.geometry.clone();
       const reach = gains[pi] ? reachFor(beast, pi, gains) : null;
       if (reach) g.setAttribute("aLoose", new THREE.BufferAttribute(reach, 1));
-      const card = !!cards[pi];
+      const card = !!cards[pi], push = bellies(beast).slice(part.start * 2, (part.start + part.count) * 2), fleshed = !card && push.some((x, i) => i % 2 === 1 && x > 1e-4 * sheet.height);
+      if (fleshed) g.setAttribute("aMuscle", new THREE.BufferAttribute(push, 2));
       if (card) { const c = cardFor(beast, pi, cards); g.setAttribute("aTip", new THREE.BufferAttribute(c.tip, 1)); g.setAttribute("aRoot", new THREE.BufferAttribute(c.root, 3)); g.setAttribute("aRootN", new THREE.BufferAttribute(c.normal, 3)); }
       g.setAttribute("skinIndex", new THREE.Uint16BufferAttribute(rig.skinIndex.slice(part.start * 4, (part.start + part.count) * 4), 4));
       g.setAttribute("skinWeight", new THREE.Float32BufferAttribute(rig.skinWeight.slice(part.start * 4, (part.start + part.count) * 4), 4));
@@ -1184,7 +1197,7 @@ export class Puppet {
         // an eye is wet and glossy with a glow behind it, not a lamp; flames and markings keep the colour they were given
         if (isEye) { this.lids.push({ m, open: m.color.clone(), shut: m.color.clone().multiplyScalar(0.12) }); m.roughness = 0.08; m.metalness = 0; m.emissiveIntensity = Math.min(m.emissiveIntensity, 1.2); }
         else if (m.emissiveIntensity > 0 && m.emissive.getHex() !== 0) m.toneMapped = false;
-        else stylize(m, this.top, m.name, look, amt, surface, reach && this.loose ? this.loose.uniforms : null, card, coatU && { u: coatU, layer: false }, realSkin(model.name, name));
+        else stylize(m, this.top, m.name, look, amt, surface, reach && this.loose ? this.loose.uniforms : null, card, coatU && { u: coatU, layer: false }, realSkin(model.name, name), fleshed ? this.muscles.flex : null);
         if (this.eyes && /^(hide|skin|fur|nose)$/.test(name)) shadeFace(m, this.face, name === "nose" ? [1, 1, 1] : eyeLookFor(model.name)!.socket);
         this.materials.push(m); this.glow.push({ color: m.emissive.clone(), intensity: m.emissiveIntensity }); }
       const sm = new THREE.SkinnedMesh(g, own.length === 1 ? own[0]! : own);
@@ -1195,7 +1208,7 @@ export class Puppet {
       const skin = mats[0];
       if (coatU && skin instanceof THREE.MeshStandardMaterial) {
         const m = skin.clone();
-        stylize(m, this.top, name, look, amt, surface, reach && this.loose ? this.loose.uniforms : null, false, { u: coatU, layer: true });
+        stylize(m, this.top, name, look, amt, surface, reach && this.loose ? this.loose.uniforms : null, false, { u: coatU, layer: true }, null, fleshed ? this.muscles.flex : null);
         if (this.eyes) shadeFace(m, this.face, eyeLookFor(model.name)!.socket);
         this.materials.push(m); this.glow.push({ color: m.emissive.clone(), intensity: m.emissiveIntensity });
         inner.add(coatMesh(sm, m, coatU, sheet.height, coat!));
@@ -1312,7 +1325,9 @@ export class Puppet {
       // a leg that bends is as long as its own bones, from its own hip: what it hangs from belongs to the back
       const fold = chain.length ? foldOf(chain, ankle < 0 ? tip : ankle, joint, sheet.feet.length === 4 && x > midX) : null;
       if (fold) { hip.copy(joint(chain[0]!)); reach = fold.way.reduce((a, w) => a + w.length(), heel.length()); }
-      return { tip, home, planted: new THREE.Vector3(), from: new THREE.Vector3(), to: new THREE.Vector3(), t: 1, swing: SWING, hip, reach, fore: 0, aft: 0, ankle, heel, place: 0, ahead: 0, short: false, roll: 0, back: heel.x > 0 ? 1 : -1, nose: ankle < 0 ? 0 : noseOf(tip, ankle, heel.x > 0 ? -1 : 1), chain, peg, top: socket, fold, splay: 0, spot: new THREE.Vector3(), plain: { x, z, fore: 0, aft: 0 } };
+      const front = sheet.feet.length === 4 && x > midX, shank = fold && ankle < 0 && chain.length > 2 ? fold.way[fold.way.length - 1]! : null;
+      const hock = shank && -shank.y > 0.6 * shank.length() ? { upper: foldOf(chain.slice(0, -1), chain[chain.length - 1]!, joint, front), lean: Math.min(SHANK.most, Math.max(SHANK.least, Math.acos(-shank.y / shank.length()) + SHANK.more)) } : null;
+      return { tip, home, planted: new THREE.Vector3(), from: new THREE.Vector3(), to: new THREE.Vector3(), t: 1, swing: SWING, hip, reach, fore: 0, aft: 0, ankle, heel, place: 0, ahead: 0, short: false, roll: 0, back: heel.x > 0 ? 1 : -1, nose: ankle < 0 ? 0 : noseOf(tip, ankle, heel.x > 0 ? -1 : 1), chain, peg, top: socket, fold, splay: 0, hock, spot: new THREE.Vector3(), plain: { x, z, fore: 0, aft: 0 } };
     });
     this.clear = new Clear(solidFor(beast), rig.parents, rig.joints, this.feet.filter((ft) => ft.fold).map((ft) => [...ft.chain, ft.ankle < 0 ? ft.tip : ft.ankle]));
     // each foot's place in the footfall: the front pair is the two furthest forward (some rigs stand the front feet behind
@@ -2207,6 +2222,8 @@ export class Puppet {
     if (KNEES.on && !hanging) this.layTail();
     this.sec.settle();
     this.swayLoose(dt);
+    // a limb on the ground bears weight; the body strains into a blow, braces in a guard, and shakes as one lands
+    this.muscles.step(dt, this.bones, (part) => (level && this.feet.some((ft) => ft.t >= 1 && solidFor(this.beast).part[ft.tip] === part) ? 1 : 0), Math.max(wind, mk, f.state === "guard" ? 0.6 : 0), Math.abs(this.jolt));
   }
 
   /** A tail is solid: where the pose would put it through the ground it bends to lie along it, from the root out. A spirit's
@@ -2406,6 +2423,7 @@ export class Puppet {
       if (ft.fold) {
         bend(ft.fold, y.copy(spot).sub(end).applyQuaternion(inv.copy(baseQ).invert()), (j) => bones[j]!.quaternion);
         this.splay(ft, ft.fold, end, baseQ, side, dt);
+        if (level && ft.hock) this.shank(ft, ft.fold, ft.hock, end, spot, baseQ);
         ft.fold.way.forEach((w, i) => { at.multiply(bones[ft.chain[i]!]!.quaternion); end.add(this.tmp4.copy(w).applyQuaternion(at)); });
       }
       y.copy(spot).sub(end);
@@ -2420,6 +2438,24 @@ export class Puppet {
       bones[ft.ankle]!.quaternion.copy(at).multiply(inv.setFromAxisAngle(ACROSS, level ? ft.roll : ft.back * DANGLE));
       bones[ft.tip]!.position.copy(ft.heel).negate(); bones[ft.tip]!.quaternion.identity();
     }
+  }
+  /** Folded deep, a shank leans only so far: the hock stays up over the toes and the knee takes the rest. */
+  private shank(ft: Foot, fold: Fold, hock: NonNullable<Foot["hock"]>, hip: THREE.Vector3, spot: THREE.Vector3, baseQ: THREE.Quaternion) {
+    const [shin, axis] = this.sv, q = this.sq, last = fold.way[fold.way.length - 1]!, bones = this.bones, ankle = ft.chain[ft.chain.length - 1]!;
+    q.copy(baseQ);
+    for (const j of ft.chain) q.multiply(bones[j]!.quaternion);
+    shin.copy(last).negate().applyQuaternion(q);
+    const lean = shin.angleTo(this.up);
+    if (lean <= hock.lean) return;
+    axis.crossVectors(shin, this.up).normalize();
+    shin.applyAxisAngle(axis, lean - hock.lean);
+    // turned up by just that much from how the fold left it, so it doesn't twist as the limit comes on
+    const turned = this.sq2.setFromAxisAngle(axis, lean - hock.lean).multiply(q);
+    q.copy(baseQ).invert();
+    bend(hock.upper, axis.copy(spot).add(shin).sub(hip).applyQuaternion(q), (j) => bones[j]!.quaternion);
+    q.copy(baseQ);
+    for (const j of hock.upper.bones) q.multiply(bones[j]!.quaternion);
+    bones[ankle]!.quaternion.copy(q.invert()).multiply(turned);
   }
   /** Swing the knee out about the line from hip to foot, until the body has room beside it: the foot stays where it is. */
   private splay(ft: Foot, fold: Fold, hip: THREE.Vector3, baseQ: THREE.Quaternion, side: number, dt: number) {
@@ -2516,7 +2552,7 @@ export class Puppet {
   }
 
   /** Where joint `j` is now, in the model's own space (for audits). */
-  jointLocal(j: number): [number, number, number] { return this.ik.worldPosition(j); }
+  jointLocal(j: number): [number, number, number] { this.bones[j]!.updateWorldMatrix(true, false); return this.tmp.setFromMatrixPosition(this.bones[j]!.matrixWorld).applyMatrix4(this.tmp3.copy(this.inner.matrixWorld).invert()).toArray(); }
 
   /** The furthest (m) a planted foot is drawn above or below `floor`; 0 in the air. */
   offGround(floor: (x: number, z: number) => number) {
