@@ -855,6 +855,16 @@ function legsOf(id: string, feet: number, plain: Legs): Paces | null {
   const quad = quadOf(id);
   return feet === 4 ? quad ? QUAD_LEGS[quad] : null : feet === 2 ? twoLegs(plain) : null;
 }
+/** How far (radians) hips or shoulders roll about the spine, at the most. The solver rolled a hydra's hips right over (51 degrees)
+ * to reach its feet; the legs reach for themselves (leg.ts). */
+const ROLLS = 0.3;
+const about = new THREE.Quaternion();
+function untwist(q: THREE.Quaternion) {
+  const roll = 2 * Math.atan2(q.x * Math.sign(q.w || 1), Math.abs(q.w)), kept = ROLLS * Math.tanh(roll / ROLLS);
+  q.multiply(about.set(Math.sin((kept - roll) / 2), 0, 0, Math.cos((kept - roll) / 2)));
+}
+/** The most a folded leg holds its hip up over where the pose has it, of its height. */
+const HOLD_UP = 0.3;
 /** How a beast dodges (hop.ts), by its kind of body. */
 const hopOf = (id: string, feet: number): HopWay => HOPS[(bounds(id) ? "hare" : leglessOf(id) || !feet ? "legless" : quadOf(id) ?? (wingedOf(id) ? "winged" : feet === 2 ? "biped" : "plain")) satisfies HopKind];
 /** How fast (per second) the legs take up a pace's ways and leave them. */
@@ -961,7 +971,12 @@ export class Puppet {
   private readonly tail: { tip: number; rest: THREE.Vector3; lag: THREE.Vector3 } | null;
   private tailSet = false;
   /** A solid tail's bones from its root out: each one, the one it carries, and how thick the skin under that one is. */
-  private tailLine: { j: number; to: number; thick: number; way: THREE.Quaternion }[] = [];
+  /** What hangs off it and is solid, each from its root out: its tail, its arms and what they hold. */
+  private hangs: { j: number; to: number; thick: number; way: THREE.Quaternion }[][] = [];
+  /** The hips' and shoulders' bones on four legs or more, past the root. */
+  private readonly girdle = new Set<number>();
+  /** The legs with no knee to fold: the floor holds the body up by them. */
+  private readonly stiffParts = new Set<number>();
   /** The limbs that hang (an upright beast's arms, a fin, a second tail): the top bone of each, the tip it swings. */
   private readonly limbs: { top: number; tip: number }[];
   /** Per hanging limb: +1 or -1 for an arm (its side), 0 for a limb that isn't one. Flying, the arms sweep back. */
@@ -1269,7 +1284,8 @@ export class Puppet {
     const solid = solidFor(beast); for (const t of head) this.headParts.add(solid.part[t]!);
     this.front = Math.max(...sheet.tips.map((t) => this.ik.worldPosition(t)[0]));
     this.tail = tail === null ? null : { tip: tail, rest: new THREE.Vector3(...this.ik.worldPosition(tail)), lag: new THREE.Vector3() };
-    if (tail !== null && !fields.includes("spirit")) this.tailLine = tailLineOf(beast, tail, [...sheet.feet, ...sheet.wings, ...head]).map((l) => ({ ...l, way: new THREE.Quaternion() }));
+    const ends = [...new Set([...sheet.tips, ...(tail === null ? [] : [tail])])].filter((t) => ![...sheet.feet, ...sheet.wings, ...head].includes(t));
+    this.hangs = ends.map((t) => tailLineOf(beast, t, [...sheet.feet, ...sheet.wings, ...head, ...ends.filter((o) => o !== t)]).map((l) => ({ ...l, way: new THREE.Quaternion() }))).filter((l) => l.length > 0);
     this.limbs = hangingLimbs(rig, sheet, head);
     if (this.wave) {
       const line = (t: number | undefined) => { const c: number[] = []; for (let j = t ?? 0; j > 0; j = rig.parents[j]!) c.push(j); return c; };
@@ -1333,6 +1349,8 @@ export class Puppet {
       const hock = shank && -shank.y > 0.6 * shank.length() ? { upper: foldOf(chain.slice(0, -1), chain[chain.length - 1]!, joint, front), lean: Math.min(SHANK.most, Math.max(SHANK.least, Math.acos(-shank.y / shank.length()) + SHANK.more)) } : null;
       return { tip, home, planted: new THREE.Vector3(), from: new THREE.Vector3(), to: new THREE.Vector3(), t: 1, swing: SWING, hip, reach, fore: 0, aft: 0, ankle, heel, place: 0, ahead: 0, short: false, roll: 0, back: heel.x > 0 ? 1 : -1, nose: ankle < 0 ? 0 : noseOf(tip, ankle, heel.x > 0 ? -1 : 1), chain, peg, top: socket, fold, splay: 0, hock, spot: new THREE.Vector3(), plain: { x, z, fore: 0, aft: 0 } };
     });
+    for (const ft of this.feet) if (!ft.fold) this.stiffParts.add(solid.part[ft.tip]!);
+    if (this.feet.length > 3) for (const ft of this.feet) for (let j = rig.parents[ft.chain[0] ?? ft.tip]!; j > 0; j = rig.parents[j]!) this.girdle.add(j);
     this.clear = new Clear(solidFor(beast), rig.parents, rig.joints, this.feet.filter((ft) => ft.fold).map((ft) => [...ft.chain, ft.ankle < 0 ? ft.tip : ft.ankle]));
     // each foot's place in the footfall: the front pair is the two furthest forward (some rigs stand the front feet behind
     // the root), the side is which way off the middle it stands
@@ -1888,8 +1906,9 @@ export class Puppet {
       const reeling = this.stagger > 0.12 || this.kb > 0.05;
       const swinging = this.feet.filter((ft) => ft.t < 1).length;
       // down from a hop it is still going fast: the feet dig in ahead of it and skid until it has slowed
-      const digging = !!hop && this.hopT >= HOP.long && speed > HOP.stops * h * s;
-      if (digging) for (const ft of this.feet) { ft.t = 1; ft.ahead = 0; ft.short = false; ft.planted.lerp(this.skid(ft, f, this.tmp2), 1 - Math.exp(-30 * dt)); }
+      // and so they do when a blow shoves it, once each has stepped back to catch the weight
+      const fast = speed > HOP.stops * h * s, shoved = f.state === "stun" && fast, digging = (!!hop && this.hopT >= HOP.long && fast) || shoved;
+      if (digging) for (const ft of this.feet) { if (shoved && ft.t < 1) continue; ft.t = 1; ft.ahead = 0; ft.short = false; ft.planted.lerp(this.skid(ft, f, this.tmp2), 1 - Math.exp(-30 * dt)); }
       this.skidding = digging;
       const due = digging ? [] : this.feet.filter((ft) => ft.t >= 1)
         .map((ft) => ({ ft, d: ft.planted.distanceTo(this.homeWorld(ft, this.tmp)) }))
@@ -2223,6 +2242,7 @@ export class Puppet {
       const p = this.ik.parents[j]!;
       if (p >= 0) this.m.premultiply(this.pm.fromArray(this.ik.matrixWorld(p) as number[]).invert());
       this.m.decompose(this.bones[j]!.position, this.bones[j]!.quaternion, this.bones[j]!.scale);
+      if (this.footing && this.girdle.has(j)) untwist(this.bones[j]!.quaternion);
     }
     // through a move it only gives more (a coil that leaves room doesn't step back in before the strike)
     const giveTo = !meet ? 0 : pose && pose.k > 0 ? this.give : Math.min(GIVE.most * this.radius, Math.max(pose ? this.give : 0, this.give + into));
@@ -2237,23 +2257,20 @@ export class Puppet {
     if (this.hoop && this.hoop.on > 1e-3) for (const b of this.bones) b.quaternion.slerp(this.q.identity(), this.hoop.on);
     if (this.wave && grounded) this.runWave(this.wave, tick, crawling, this.beast.sheet.height);
     this.swingLimbs(dt);
-    if (KNEES.on && !hanging) this.layTail();
+    if (KNEES.on && !hanging && this.footing) for (const line of this.hangs) this.layTail(this.footing, line);
     this.sec.settle();
     this.swayLoose(dt);
     // a limb on the ground bears weight; the body strains into a blow, braces in a guard, and shakes as one lands
     this.muscles.step(dt, this.bones, (part) => (level && this.feet.some((ft) => ft.t >= 1 && solidFor(this.beast).part[ft.tip] === part) ? 1 : 0), Math.max(wind, mk, f.state === "guard" ? 0.6 : 0), Math.abs(this.jolt));
   }
 
-  /** A tail is solid: where the pose would put it through the ground it bends to lie along it, from the root out. A spirit's
-   * goes through. */
-  private layTail() {
-    const F = this.footing;
-    if (!F || !this.tailLine.length) return;
+  /** A tail is solid, and so is an arm: where the pose would put it through the ground it bends to lie along it, from the root out. */
+  private layTail(F: Footing, line: Puppet["hangs"][number]) {
     const at = this.tmp, next = this.tmp2, turn = this.tmp4, s = this.scale, q = this.q, qw = this.qw;
-    this.bones[this.tailLine[0]!.j]!.updateWorldMatrix(true, true);
-    for (const l of this.tailLine) this.bones[l.j]!.matrixWorld.decompose(at, l.way, next);
+    this.bones[line[0]!.j]!.updateWorldMatrix(true, true);
+    for (const l of line) this.bones[l.j]!.matrixWorld.decompose(at, l.way, next);
     let bent = false;
-    for (const { j, to, thick, way } of this.tailLine) {
+    for (const { j, to, thick, way } of line) {
       const bone = this.bones[j]!, kid = this.bones[to]!;
       // past a bend each bone still points the way the pose had it, or the tail would curl up off the ground behind it
       if (bent) { bone.parent!.getWorldQuaternion(qw); bone.quaternion.copy(qw.invert().multiply(way)); bone.updateWorldMatrix(false, false); }
@@ -2536,7 +2553,14 @@ export class Puppet {
     // up, and how high the floor is, in the model's own space
     const up = this.up.set(0, 1, 0).transformDirection(this.inv);
     this.floor = this.sv[1].set(at.x, F.at(at.x, at.z), at.z).applyMatrix4(this.inv).dot(up);
-    const crawls = !this.feet.length, deep = Math.max(0, this.floor - C.lowest(up, (p) => !crawls && p > 0 && !this.headParts.has(p)));
+    const crawls = !this.feet.length; let deep = Math.max(0, this.floor - C.lowest(up, (p) => !crawls && p > 0 && !this.headParts.has(p) && !this.stiffParts.has(p)));
+    // and each hip stays as high over its foot as its leg is long folded up tight: any lower and the foot goes through the floor
+    for (const ft of this.feet) {
+      const goal = ft.fold ? this.ik.goalPosition(ft.ankle < 0 ? ft.tip : ft.ankle) : null;
+      if (!ft.fold || !goal) continue;
+      const away = this.sv[1].fromArray(C.at, ft.chain[0]! * 3).sub(this.tmp4.fromArray(goal)), rise = away.dot(up), off = away.lengthSq() - rise * rise;
+      deep = Math.max(deep, Math.min(HOLD_UP * this.beast.sheet.height, Math.sqrt(Math.max(0, ft.fold.near ** 2 - off)) - rise));
+    }
     this.held += (deep - this.held) * (1 - Math.exp(-(deep > this.held ? 40 : 10) * dt));
     if (this.held < 1e-4) return;
     root.position.addScaledVector(up, this.held);
