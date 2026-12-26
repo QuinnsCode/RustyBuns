@@ -343,3 +343,38 @@ body.mapped #deck { left: 268px; }
 #huddle .fuse { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--navy); transform-origin: left; animation: huddle-fuse var(--fuse, 6s) linear forwards; }
 @keyframes huddle-fuse { from { transform: scaleX(1); } to { transform: scaleX(0); } }
 @media (max-width: 700px) { #huddle { grid-template-columns: 1fr; width: min(320px, 92vw); bottom: 170px; } }
+
+/* ---- Alkatra's call panel: their cover, three drawn calls, wings kept home. The older controls stay out of the way. */
+.calling :is(#deck, #focus, #theirs, #supply, #huddle, #minimap, #clock, .yard) { display: none !important; }
+#callpanel { position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%); display: grid; grid-template-columns: 196px auto 132px; gap: 12px; align-items: stretch; padding: 10px; border-radius: 12px; background: var(--glass); border: 1px solid var(--edge); backdrop-filter: blur(6px); }
+#callpanel[hidden] { display: none; }
+#callpanel svg { display: block; width: 100%; height: auto; fill: none; stroke-linecap: round; }
+#callpanel :is(.fly, .bombs) { stroke: var(--navy); stroke-width: 1.8; }
+#callpanel .bombs { stroke: #fff; stroke-width: 4; }
+#callpanel :is(.prey, .guard) { fill: var(--rim); }
+#callpanel .ours { fill: var(--navy); }
+#callpanel .zone { stroke: var(--rim); stroke-width: 1.5; }
+#callpanel .cover { display: grid; align-content: center; gap: 2px; }
+#callpanel .cover b { display: block; font-size: 20px; color: var(--rim); }
+#callpanel span { font-size: 14px; line-height: 1.2; color: var(--ink); }
+#callpanel .calls { display: grid; grid-template-columns: repeat(3, 156px); gap: 8px; }
+#callpanel .calls button { position: relative; display: grid; gap: 1px; align-content: end; text-align: left; padding: 6px 10px 8px; border-radius: 9px; border: 1px solid var(--edge); background: rgba(12, 28, 46, 0.7); }
+#callpanel .calls b { font-size: 18px; }
+#callpanel .calls kbd { position: absolute; top: 6px; right: 6px; color: var(--ink); }
+#callpanel .calls button:is(:hover, :focus-visible):enabled { border-color: var(--navy); box-shadow: 0 0 0 1px var(--navy) inset; }
+#callpanel .calls button:disabled { opacity: 0.45; }
+#callpanel .calls button.out { opacity: 1; border-color: var(--navy); }
+#callpanel .stay { display: grid; gap: 6px; align-content: center; }
+#callpanel .stay div { display: flex; gap: 4px; }
+#callpanel .stay button { flex: 1; min-height: 44px; font-size: 18px; font-weight: 700; border-radius: 7px; border: 1px solid var(--edge); background: transparent; }
+#callpanel .stay button[aria-pressed="true"] { background: #1d4c74; border-color: var(--navy); }
+#callpanel output { font-size: 13px; color: var(--navy); }
+.calling #comms { bottom: 210px; }
+@media (max-width: 1000px) {
+  #callpanel { grid-template-columns: 1fr auto; width: min(560px, 96vw); gap: 8px; }
+  #callpanel .calls { grid-column: 1 / -1; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-row: 2; }
+  #callpanel .calls b { font-size: 16px; }
+  #callpanel .cover { grid-template-columns: 84px 1fr; align-items: center; }
+  #callpanel .stay { width: 140px; }
+  .calling :is(#comms, #roster) { display: none; }
+}

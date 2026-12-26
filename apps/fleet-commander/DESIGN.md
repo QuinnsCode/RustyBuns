@@ -77,6 +77,41 @@ there without the corner cutting your throat. And small films of the battle itse
   without firing on your pods, which is the only kind thing anyone does in the war, and nobody says so.
 - **Sappers** are there so a careless screen costs something you can see. The answer is the wing you kept home.
 
+## The call (the owner's turn, 2026-12-25)
+
+What a battle is about, and the war round it. Alkatra is the first battle built to it (`src/sim/alkatra.ts`); everything
+under "The war" is decided and not built.
+
+- **You** are an officer on the bridge. The Commander gives one order a battle; you do it your way and earn promotion on
+  the result, the ships you bring home and one dare. (Not built.)
+- **A battle** never stops. Six wings from two destroyer carriers; the command carrier holds back with the resources.
+  You read the cover their fighters fly, make a call, and pick the next one while the wings rearm. You can still grab any
+  wing by hand.
+
+| Call | How it goes | Beats |
+| --- | --- | --- |
+| Hammer | Fighters break the middle, bombers through the hole | Hold ground: each guards its own space |
+| Pull apart | Fighters swing wide both ways, bombers up the gap | Shadow: one guard on each of ours |
+| Flood and slip | Two fighter wings make noise on one side, every bomber goes low round the other | Hand-off: all of them jump the crowded side |
+
+- **Wings kept home** (none, one or two) decide how badly their counter hurts.
+- `bun scripts/calls.ts` plays every call into every cover and prints what each takes.
+
+**The war** (decided, not built)
+
+- A map of a thousand hexes or more, in turns; each hex opens into small ones for its battle, fought live.
+- Loud or quiet: ships hide in the plasma, and whoever is found first is hit first.
+- Two resources, fuel and metal. Open with a double fleet and rush, or with one fleet and logistics and grow. Fighters
+  have their own fuel, so steering them hard by hand burns it.
+- Research unlocks abilities; three go into a battle and each recharges.
+- The Liberation's weapon at the Core is a power source that never runs out. It ends the Duskwing hold on the galaxy's
+  energy, and could end worlds. Their learning speeds up every turn.
+- Weapons: a plasma laser strips shields and needs a clear line; bangers are heavy slugs that shred hull up close; quantum
+  weapons are for moons and planets.
+- Liberation ships jump one by one after about 20 seconds, unless their drive is hit. The Duskwing Fleet jumps together.
+- **Capital ships are a wedge of armour** over their core power and engine pods, with room for container-like pods inside:
+  the load is the mission. Smaller ships are mostly pod, with parts bolted on.
+
 ## How each side launches
 
 **Duskwing: a drill.** Craft go out of round tubes in the belly, a salvo at a time, open as rings, turn as one, then part

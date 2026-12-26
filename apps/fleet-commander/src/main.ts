@@ -10,7 +10,7 @@ import { esc } from "@rustybuns/util";
 import { accountChip, finishSignIn } from "./eqosys.ts";
 import { careerAt, SYSTEM_FILM, CRAFT_NAME, POWER_NAME, RIVAL_CAPTAIN, SHIP_NAME, type CareerStep, type Role } from "./names.ts";
 import { BOARD, COMMS_LAG, DT, FOCUS, HULL, LAYER, PUSH, PUSHES, QUEUE_MAX, TENDER, YARD, alive, board, builds, callTender, cancelWing, queueWing, sees, yardRoles, flagship, layerName, onDeck, shiftLayer, ship, spooling, step, usePower, wing, boardable, zoneGlow, type Doctrine, type Formation, type Power, type Push, type Ship, type Wing, type WingOrder, type World } from "./sim/world.ts";
-import { PLAYS, landsAt, radioLag, playById, send, wingsOf, type PlayId, type PlayTarget } from "./sim/plays.ts";
+import { PLAYS, courier, landsAt, radioLag, playById, send, wingsOf, type PlayId, type PlayTarget } from "./sim/plays.ts";
 import { autoCommander, brains } from "./sim/ai.ts";
 import { armada, quick } from "./sim/scenarios.ts";
 import { LEVELS, startLevel } from "./sim/levels.ts";
@@ -34,6 +34,9 @@ import { ARM_COLOR, keepCard, loadBook, showTable, sketchList, tableState, testC
 import { CANCEL_PX, HOLD_MS, alongLine, crossedWings, endOf, orderGoal, type Pt } from "./view/drag.ts";
 import { PLAY_ICON, allOpen, clearLevel, cleared, earnCard, openNow, opener, playKey, setAllOpen } from "./view/earned.ts";
 import { newOn, type Open } from "./sim/earned.ts";
+import { groundBrain } from "./sim/ground.ts";
+import { alkatra, makeCall, strikers, theirCaptain, type CallId } from "./sim/alkatra.ts";
+import { mountCallPanel } from "./view/calls.ts";
 import { suggest, turns, type Call, type Turn } from "./sim/huddle.ts";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -45,7 +48,7 @@ const sound = makeSound();
 const minimap = new Minimap($<HTMLCanvasElement>("minimap"));
 
 /** The brains a battle runs: the theater adds its sensors, mines and strongpoints in front of the usual ones. */
-const brainsOf = (w: World) => brainsFor(w) ?? (w.field ? theaterBrains : brains);
+const brainsOf = (w: World) => (w.call ? CALL_BRAINS : null) ?? brainsFor(w) ?? (w.field ? theaterBrains : brains);
 /** In the theater you only see (and so only click) the Liberation ships your sensors have. */
 const visible = (w: World, side: "navy" | "rim", id: number) => side === "navy" || sees(w, "navy", id);
 /** Every enemy hull and wing in sight, for the view; undefined when nothing is hidden. */
@@ -63,7 +66,7 @@ type Screen = "menu" | "battle" | "sector" | "report" | "levels" | "table";
 const ui = {
   screen: "menu" as Screen,
   w: null as World | null,
-  kind: "quick" as "quick" | "armada" | "campaign" | "theater" | "level",
+  kind: "quick" as "quick" | "armada" | "campaign" | "theater" | "level" | "alkatra",
   /** The level being fought (an index into LEVELS), when `kind` is "level". */
   level: 0,
   /** The plays your keys and buttons can call this battle: the ones won, and what a level lends (sim/earned.ts). */
@@ -126,8 +129,11 @@ function startBattle(w: World, kind: typeof ui.kind) {
   // Every battle has the minimap (the theater's fog and all, or the planet and both fleets).
   document.body.classList.add("mapped");
   document.body.classList.toggle("theater", !!w.field);
+  document.body.classList.toggle("calling", !!w.call);
   // The theater is a top-down RTS table: a free camera over the whole system, not one riding the flagship.
   if (w.field) { ui.ride.on = false; bridge.view.tilt = 1.15; bridge.view.x = fl.x + (tall ? 700 : 1600); bridge.view.z = fl.z; bridge.view.dist = 5200 * (tall ? 1.4 : 1); }
+  // Alkatra: the whole field at once, both carriers and her, and the wings are yours to grab.
+  if (w.call) { const her = ship(w, w.call.prey)!; ui.ride.on = false; bridge.view.tilt = 1.1; bridge.view.x = (fl.x + her.x) / 2 - (tall ? 0 : 700); bridge.view.z = 1100; bridge.view.dist = clampDist(tall ? 21000 : 13500); if (tall) bridge.view.yaw = Math.PI / 2; }
   show("battle");
   // Your wings start selected, so a first play works at once.
   if (w.mode === "flagship") for (const g of wingsOf(w, fl.id)) ui.sel.add(g.id);
@@ -143,6 +149,7 @@ function startBattle(w: World, kind: typeof ui.kind) {
   cores = new Map(w.ships.map((s) => [s.id, coreMarks(s)]));
   coreSeen = { arrived: false, lost: false };
   watch = new Watch(w);
+  if (kind === "alkatra") { flash("Read their cover, then make your call."); story.beats(["alkatra"]); return; }
   if (kind !== "level") setTimeout(() => ui.w === w && !w.t && story.warm(), 600);
   // Your career: you are dressed for your step, and its first battle opens on its scene (CAREER in src/names.ts).
   if (kind === "campaign") { const system = chase.state()?.system ?? 0, step = careerAt(system), film = SYSTEM_FILM[system]; story.dressed = { "cast.commander": step.person }; story.beats([step.scene, ...(film ? [film] : [])]); }
@@ -210,6 +217,7 @@ const standing = (w: World, side: "navy" | "rim") => { const all = w.ships.filte
 /** After a tick: the first drive kill, a carrier's engines dying and a capital ship jumping clear each have a scene
  *  (src/story/mount.ts plays each once a run). True if one started, so the battle stops ticking under it. */
 function battleBeats(w: World): boolean {
+  if (w.call) return false;
   let started = false;
   for (const s of w.ships) {
     if (s.side !== "rim" || !s.core) continue;
@@ -269,6 +277,7 @@ function battleBeats(w: World): boolean {
 
 function startTheater(seed = ui.seed) { ui.seed = seed; startBattle(theater(seed), "theater"); }
 
+function startAlkatra(seed = ui.seed) { ui.seed = seed; startBattle(alkatra(seed), "alkatra"); }
 function startQuick(seed = ui.seed) { ui.seed = seed; startBattle(quick(seed), "quick"); }
 function startArmada(seed = ui.seed) { ui.seed = seed; startBattle(armada(seed), "armada"); }
 /** A level: its lesson goes up on the banner as it starts (the list showed it first). */
@@ -292,7 +301,7 @@ function drawLevels() {
 
 function show(s: Screen) {
   ui.screen = s;
-  if (s !== "battle") document.body.classList.remove("theater", "mapped");
+  if (s !== "battle") document.body.classList.remove("theater", "mapped", "calling");
   $("hud").hidden = s !== "battle";
   $("menu").hidden = s !== "menu";
   $("sector").hidden = s !== "sector";
@@ -316,7 +325,7 @@ function endBattle(w: World) {
   const ours = standing(w, "navy"), gone = w.ships.some((s) => s.id === w.flagship && s.dead), over = gone && chase.state()?.outcome === "lost" && ui.kind === "campaign";
   // A battle can be won and your flagship lost in it: the chase is over all the same.
   if (over) story.beats(["our-end"]);
-  else if (!last && ui.kind !== "level" && o !== "draw") story.beats(o === "win" ? [...(core ? [] : [ours.left.length < ours.of ? "aftermath-costly" : "aftermath-won"]), "debrief-won"] : gone ? ["aftermath-lost", "debrief-lost"] : ["debrief-lost"]);
+  else if (!last && ui.kind !== "level" && ui.kind !== "alkatra" && o !== "draw") story.beats(o === "win" ? [...(core ? [] : [ours.left.length < ours.of ? "aftermath-costly" : "aftermath-won"]), "debrief-won"] : gone ? ["aftermath-lost", "debrief-lost"] : ["debrief-lost"]);
   $("report-title").textContent = o === "win" ? "Victory" : o === "loss" ? "Defeat" : "No decision";
   $("report-why").textContent = w.why;
   // A chase's debrief says where your career stands: the rank, and the uniform it wears.
@@ -372,7 +381,7 @@ function nextBattle(): { label: string; run: () => void } {
   const next = !!$("again").dataset.next;
   if (ui.kind === "level") return { label: next ? `Next: ${LEVELS[ui.level + 1].name}` : "Try again", run: () => playLevel(ui.level + (next ? 1 : 0), 1) };
   if (ui.kind === "campaign") return { label: "Back to the chase", run: () => show("sector") };
-  const start = ui.kind === "armada" ? startArmada : ui.kind === "theater" ? startTheater : startQuick;
+  const start = ui.kind === "alkatra" ? startAlkatra : ui.kind === "armada" ? startArmada : ui.kind === "theater" ? startTheater : startQuick;
   return { label: "Again", run: () => start(ui.seed + 1) };
 }
 
@@ -645,7 +654,7 @@ function rosterList(w: World): { id: number; kind: "ship" | "wing" }[] { return 
 function rosterBase(w: World): { id: number; kind: "ship" | "wing" }[] {
   const fl = flagship(w);
   const ships = w.ships.filter((s) => s.side === "navy").sort((a, b) => Number(b.auto) - Number(a.auto) || a.id - b.id);
-  const wings = fl ? wingsOf(w, fl.id) : [];
+  const wings = w.call ? strikers(w) : fl ? wingsOf(w, fl.id) : [];
   if (w.mode === "armada") return [...ships.filter((s) => s.auto).map((s) => ({ id: s.id, kind: "ship" as const })), ...wings.map((g) => ({ id: g.id, kind: "wing" as const }))];
   // The theater: your other hulls (the second destroyer, the sensor ship) come first, then the wings.
   if (w.field) return [...ships.filter((s) => s.id !== w.flagship && s.kind !== "frigate").map((s) => ({ id: s.id, kind: "ship" as const })), ...wings.map((g) => ({ id: g.id, kind: "wing" as const }))];
@@ -916,6 +925,8 @@ document.addEventListener("keydown", (e) => {
   if (VIEW_KEYS.has(e.code)) { held.add(e.code); return; }
   if (e.code.startsWith("Arrow")) held.add(e.code);
   const n = Number(e.key);
+  // Alkatra: 1 2 3 make the call, 4 is how many wings stay home. Wings are picked by hand.
+  if (ui.w?.call && n >= 1 && n <= 4) { if (n === 4) callPanel.cycleHome(); else callPanel.press(ui.w, n - 1); return; }
   // The huddle's sheet takes 1 2 3 and Esc while it is up; the rest of the keys work as ever under it.
   if (ui.huddle && n >= 1 && n <= ui.huddle.calls.length) { callHuddle(n - 1); return; }
   if (ui.huddle && key === "escape") { e.preventDefault(); closeHuddle(); return; }
@@ -1132,7 +1143,11 @@ function theirList(w: World) {
     + `<div class="card foe world" ${tip(`${p.name} base`, shielded ? "Under the bastion's shield" : "Open to the sky")}><span class="ri">${icon(shielded ? Shield : ShieldOff, 15)}</span><b>${esc(p.name)} base</b>${bar(p.base / p.baseMax, "hl")}</div>`;
 }
 
+const callPanel = mountCallPanel($("callpanel"), (id, home) => { if (ui.w) bark(makeCall(ui.w, id, home)); });
+/** Alkatra has its own captain; the courier carries what you order by hand. */
+const CALL_BRAINS = [groundBrain, courier, theirCaptain];
 function drawHud(w: World) {
+  callPanel.draw(w);
   const fl = flagship(w) ?? w.ships.find((s) => s.id === w.flagship)!;
   drawTakedown(w, ROLE_ICON);
   // The time left, and the goal in one plain line under it.
@@ -1411,6 +1426,9 @@ const harness = {
     };
   },
   quick: (seed = 1) => { startQuick(seed); return harness.state(); },
+  /** Alkatra, and a call in it with `home` wings kept back. Answers `World.call`. */
+  alkatra: (seed = 1) => { startAlkatra(seed); return ui.w!.call; },
+  sideCall: (id: CallId, home = 1) => { if (ui.w) makeCall(ui.w, id, home); return ui.w?.call; },
   /** Read every unknown contact on the table, as a Scob on each would. Answers what they are. */
   read: () => { for (const a of ui.w?.ground?.anomalies ?? []) a.read.navy = true; return harness.state().battle?.ground?.anomalies ?? []; },
   /** The Launch control (↵), as a player presses it: the picked wings off the deck (#6824). */
@@ -1534,7 +1552,7 @@ const story = mountStory(sound, () => { if (ui.screen === "battle" && ui.banner.
 
 /** The menu's buttons: each its symbol and key; the line that says what it is goes in the tooltip. */
 const MENU: [id: string, glyph: IconNode, key: string][] = [
-  ["theater", Orbit, "1"], ["play", Swords, "2"], ["campaign", MapIcon, "3"], ["armada", ShipGlyph, "4"], ["levels", ListOrdered, "5"], ["open-table", NotebookPen, "6"],
+  ["alkatra", Crosshair, "1"], ["theater", Orbit, "2"], ["play", Swords, "3"], ["campaign", MapIcon, "4"], ["armada", ShipGlyph, "5"], ["levels", ListOrdered, "6"], ["open-table", NotebookPen, "7"],
 ];
 function buildMenu() {
   for (const [id, glyph, key] of MENU) {
@@ -1599,6 +1617,8 @@ async function boot() {
     // The Director calls you in between the second system and the third; the Vox of Lumaria hails the fourth.
     jumped: (from, to) => { story.dressed = { "cast.commander": careerAt(to).person }; if (from < 2 && to >= 2) story.beat("director-audience"); if (from < 3 && to === 3) story.beat("datrino-broadcast", {}, { "cast.captain": "cast.speaker" }); },
   });
+  $("alkatra").addEventListener("click", () => startAlkatra(Date.now() >>> 0));
+  $("callpanel").addEventListener("click", (e) => callPanel.click(ui.w, e.target));
   $("play").addEventListener("click", () => startQuick(Date.now() >>> 0));
   $("armada").addEventListener("click", () => startArmada(Date.now() >>> 0));
   $("theater").addEventListener("click", () => startTheater(Date.now() >>> 0));
@@ -1627,6 +1647,7 @@ async function boot() {
   bridge.view = { ...bridge.view, x: 200, z: 100, dist: 2200 };
   const go = params.get("battle") ?? params.get("mode");
   if (go === "quick" || go === "1") startQuick(Number(params.get("seed") ?? 1));
+  else if (go === "alkatra") startAlkatra(Number(params.get("seed") ?? 1));
   else if (go === "armada") startArmada(Number(params.get("seed") ?? 1));
   else if (go === "theater") startTheater(Number(params.get("seed") ?? 1));
   else if (go === "campaign") startCampaign();

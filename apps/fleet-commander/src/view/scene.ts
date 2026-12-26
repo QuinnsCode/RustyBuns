@@ -1,6 +1,7 @@
 // The view from the bridge: the battle drawn from the sim each frame. Nothing here changes the battle; it reads
 // `World` and draws ships, wings, torpedoes and the fire between them (PDC streams, heavy bolts, drive plumes),
 // plus your orders as lines. Two looks: "cinema" (lit hulls in black space) and "holo" (the tactical table).
+import { rockBelt } from "./rocks.ts";
 import * as THREE from "three";
 import type { Role, Side } from "../names.ts";
 import { HULL, LINE, alive, flagship, gunRange, pdRange, type Fx, type Ship, type World } from "../sim/world.ts";
@@ -324,6 +325,7 @@ export class Bridge {
       for (const b of this.bodies) this.scene.remove(b);
       this.bodies = []; this.bodiesFor = w;
       if (this.fogPlane) { this.scene.remove(this.fogPlane); this.fogPlane = null; this.fog = null; }
+      if (w.call) { const rocks = rockBelt(w.ships.reduce((n, s) => n + s.x, 0) / w.ships.length); this.bodies.push(rocks); this.scene.add(rocks); }
       if (f) {
         const dot = dotTexture();
         f.wells.forEach((g, i) => {

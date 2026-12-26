@@ -1201,6 +1201,16 @@ Watch them in a row at `/?film=the-war`. Any key skips. The lines are in `apps/f
 
 </details>
 
+### Fleet Commander has a battle about reading the enemy
+
+Press Alkatra. Their fighters guard a carrier in one of three ways, and you have three calls. Each call beats one kind of guard. Keep a wing or two at home, or their bombers hurt your ships. The battle never stops, so you pick your next call while your wings rearm.
+
+<details><summary>More</summary>
+
+She jumps away after five minutes. Press 1, 2 or 3 to make a call and 4 to change how many wings stay home. You can also grab any wing by hand. The rules are in [the design notes](apps/fleet-commander/DESIGN.md), under "The call".
+
+</details>
+
 ### Fleet Commander battles have strange places in them
 
 Each battle now has two or three unknown contacts on the table. Send a Scob to read one. It can be a nebula to hide in, a storm that strips shields, a field of old wrecks, a layer of heat your sensors can't see across, a black hole, or a sun about to flare. Some are empty, some hold salvage, and some hide an ambush.
