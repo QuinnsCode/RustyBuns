@@ -1550,8 +1550,8 @@ export class Puppet {
       if (hung) this.ik.limit(hung, [L.tip, L.turn, L.nod]);
     }
   }
-  /** Which feet stand on the ground now, in `feetWorld`'s order: not one mid-step, however low it swings. */
-  feetDown() { return this.feet.map((ft) => this.airT <= 0 && !this.skidding && ft.t >= 1); }
+  /** Which feet stand on the ground now, in `feetWorld`'s order: not one mid-step, however low it swings, nor any on the way up over the ledge. */
+  feetDown() { return this.feet.map((ft) => this.airT <= 0 && !this.skidding && !this.off && ft.t >= 1); }
   private homeWorld(ft: Foot, out: THREE.Vector3) { out.copy(ft.home); if (ft.place % 2) out.x -= this.braced * this.beast.sheet.height; return this.onLand(out.multiplyScalar(this.scale).applyMatrix4(this.group.matrixWorld)); }
   /** Put a spot in the world on the ground there (in the ring, at the body's own height, as it is). */
   private onLand(at: THREE.Vector3) { if (this.footing) at.y = this.footing.at(at.x, at.z); return at; }
@@ -1643,6 +1643,7 @@ export class Puppet {
     if (this.hung && !hanging) { const kind = ledgeOff(f); this.off = kind && { kind, t: 0 }; }
     if (hanging) { this.hang.set(f.pos.x, f.pos.y, f.pos.z); this.off = null; }
     this.hung = hanging;
+    const lipped = hanging || !!this.off;
     const off = this.off, offK = off ? Math.min(1, off.t / LEDGE_OFF[off.kind]) : 1, offE = offK * offK * (3 - 2 * offK);
     if (off) { off.t += dt; if (offK >= 1) this.off = null; }
     if (hanging) { pitch += 0.6; roll += Math.sin(tick * 0.07) * 0.06; }
@@ -1875,7 +1876,7 @@ export class Puppet {
     if (grounded !== this.landed) this.easedSet = false;
     if (grounded && !this.landed) for (const ft of this.feet) { this.homeWorld(ft, ft.planted); ft.t = 1; }
     this.landed = grounded;
-    if (hanging) {
+    if (lipped) {
       // the front limbs grip the lip (the ring's top edge, straight in from the body) as wide as they stand; the rest
       // hang under the body, swinging a little out of step with the sway. A biped with no front pair grips with all.
       const fronts = this.feet.filter((ft) => ft.home.x > this.rest.x).length;
@@ -1884,6 +1885,9 @@ export class Puppet {
       for (const [n, ft] of this.feet.entries()) {
         if (ft.home.x > this.rest.x || fronts === 0) this.tmp.set(edge.x, edge.y, edge.z + ft.home.z);
         else { this.tmp.copy(ft.home).setY(ft.home.y - 0.06 * h); this.tmp.x += Math.sin(tick * 0.07 + n) * 0.05 * h; }
+        // coming up over it the grip lets go into where the foot will stand, as the body rises to stand over it: the sim has
+        // it on the ring at once, and feet planted up there while the hips were still below folded the legs inside out
+        if (off) { this.homeWorld(ft, ft.planted); ft.t = 1; ft.ahead = 0; ft.short = false; this.tmp.lerp(this.tmp4.copy(ft.planted).applyMatrix4(this.inv), offE); }
         this.ik.moveGoal(ft.tip, this.tmp.x, this.tmp.y, this.tmp.z);
       }
     } else if (grounded && this.airT > 0) {
@@ -2143,7 +2147,7 @@ export class Puppet {
     let ry = bodyY + bob + heave + (thrown.y + rear * 0.12 - lunge * 0.06 - dip - this.recoil * 0.07 * this.upright + bounce) * h;
     // the standing feet stay down: the hips sit no higher than every planted leg reaches (a bob or a sway that lifted them
     // off it stood the body on a lifted foot, or on none), lowered by up to the gait's sink of the height for it
-    if (grounded && !hanging && !rear) {
+    if (grounded && !lipped && !rear) {
       let cap = Infinity;
       for (const ft of this.feet) {
         if (ft.t < 1) continue;
@@ -2176,7 +2180,7 @@ export class Puppet {
     // the solver stand the long flat foot on its toe and fold the shin and ankle down onto the grass, so the foot and its
     // claws lay on the ground apart from the leg. On the ground each ankle is held one rest foot-length behind its toe,
     // level with the ground (turned with the body, not leaned with it), so the leg bends at the knee instead.
-    const level = grounded && !hanging;
+    const level = grounded && !lipped;
     if (level !== this.anklesHeld) { for (const ft of this.feet) if (ft.ankle >= 0) this.ik.setPinned(ft.ankle, level); this.anklesHeld = level; }
     if (level) {
       g.getWorldQuaternion(this.gq);
@@ -2293,7 +2297,7 @@ export class Puppet {
     this.give += (giveTo - this.give) * (1 - Math.exp(-GIVE.rate * dt));
     if (this.give < 1e-4) this.give = 0;
     if (this.footing) this.settle(dt, f.flying, rx, ry, rz);
-    if (this.footing) { this.offFloor(this.footing, dt, hanging || up < -0.2 || !over); this.closeLegs(level, dt); }
+    if (this.footing) { this.offFloor(this.footing, dt, lipped || up < -0.2 || !over); this.closeLegs(level, dt); }
     else if (this.anklesHeld) this.levelFeet();
     this.flexWings(grounded);
     this.tuck += ((f.flying && !hanging ? 1 : 0) - this.tuck) * (1 - Math.exp(-5 * dt));
@@ -2301,7 +2305,7 @@ export class Puppet {
     if (this.hoop && this.hoop.on > 1e-3) for (const b of this.bones) b.quaternion.slerp(this.q.identity(), this.hoop.on);
     if (this.wave && grounded) this.runWave(this.wave, tick, crawling, this.beast.sheet.height);
     this.swingLimbs(dt);
-    if (KNEES.on && !hanging && this.footing) for (const line of this.hangs) this.layTail(this.footing, line);
+    if (KNEES.on && !lipped && this.footing) for (const line of this.hangs) this.layTail(this.footing, line);
     this.sec.settle();
     this.swayLoose(dt);
     // a limb on the ground bears weight; the body strains into a blow, braces in a guard, and shakes as one lands
