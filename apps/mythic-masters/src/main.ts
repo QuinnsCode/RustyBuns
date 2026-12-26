@@ -54,6 +54,7 @@ import { road as roadOrder, travelOf } from "./world/world.ts";
 import { plantBudget, setPlantBudget } from "./world/flora.ts";
 import { applyQuality, budgetQuality, type Quality, QUALITY } from "@rustybuns/util/quality";
 import { CHOICES, type Choice, choose, FIGHT_VIEWS, fightView, keepFightView, looksOf, qualityNote, startChoice } from "./display.ts";
+import { FUR } from "./fur.ts";
 import { music as score, SCORE, type Cue } from "./music.ts";
 import { tutorial } from "@rustybuns/util/tutorial";
 import { accountChip, achieve, achievements, canSignIn, finishSignIn, fresh, login, ready, reportButton, SIGN_IN_FROM } from "./account.ts";
@@ -243,6 +244,7 @@ addEventListener("resize", resize); resize();
 /** What a tier change touches past the renderer: the plants, the composer's size, and whether bloom runs. */
 function onTier(q: Quality) {
   drawn = q;
+  FUR.share = q === "low" ? 0.4 : q === "mid" ? 0.7 : 1;
   setPlantBudget(q); // the plant ring shrinks or grows at the next re-plant
   composer?.setPixelRatio(renderer.getPixelRatio()); resize();
   setBloom();
