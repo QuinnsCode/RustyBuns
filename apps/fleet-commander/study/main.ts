@@ -7,19 +7,25 @@ import { HULLS, type Hull, LOADS, type Load, SCALE, SMALL, type Side, type Small
 import { craftGeometry, craftMaterial } from "../src/view/craft.ts";
 import { Kit } from "./kit.ts";
 import { liner } from "./liner.ts";
+import { type Family, rebel } from "./rebels.ts";
+import { mark, rusty } from "./rust.ts";
 import { Camera, type Shot, coat, signs } from "./paint.ts";
 
 const canvas = document.getElementById("stage") as HTMLCanvasElement, camera = new Camera(canvas);
 const v = (a: readonly number[]) => new THREE.Vector3(a[0], a[1], a[2]);
 const ships = new Map<string, THREE.Group>();
 
+/** Where each family's drives burn: up, across, how bright. */
+const REBEL_FIRE: { readonly [F in Family]: readonly (readonly [number, number, number])[] } = { a: [[0, 104, 2.6e4], [0, -104, 1.2e4]], b: [[-8, 0, 4e4]], c: [[-34, 34, 3e4], [64, 34, 1e4]] };
+const SCALE_PICK: Family = "c";
+
 const cut = new Map<string, THREE.Group>();
 /** What `draw` builds, as meshes; built once for each `key`, copied after that. */
-function built(kind: string, draw: (k: Kit) => void, key: string): THREE.Object3D {
+function built(kind: string, draw: (k: Kit) => void, key: string, rust = false): THREE.Object3D {
   let g = cut.get(kind + key);
   if (!g) {
     g = new THREE.Group(); const k = new Kit(41); draw(k);
-    for (const [c, geo] of k.geometry()) { const m = new THREE.Mesh(geo, c === "sign" ? signs() : coat(c)), lit = ["sign", "port", "lamp", "drive", "bay", "blind", "window", "pool", "glass"].includes(c); m.castShadow = !lit; m.receiveShadow = !lit; g.add(m); }
+    for (const [c, geo] of k.geometry()) { const m = new THREE.Mesh(geo, c === "sign" ? signs() : c === "mark" ? mark() : rust ? rusty(c) : coat(c)), lit = ["mark", "sign", "port", "lamp", "drive", "bay", "blind", "window", "pool", "glass"].includes(c); m.castShadow = !lit; m.receiveShadow = !lit; g.add(m); }
     cut.set(kind + key, g);
   }
   return g.clone();
@@ -31,6 +37,14 @@ async function ship(name: string): Promise<THREE.Group> {
   if (name.startsWith("today-")) {
     const near = (await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(`/ships/${name.slice(6)}.glb`)).scene.getObjectByName("near")!;
     near.traverse((o) => { if (o instanceof THREE.Mesh) o.castShadow = o.receiveShadow = true; }); g.add(near);
+  } else if (/^(cruiser|corvette)-[abc]/.test(name)) {
+    // "cruiser-a", "corvette-b", and "cruiser-a-90": her long gun turned that many degrees to port.
+    const [kind, family, turn] = name.split("-") as ["cruiser" | "corvette", Family, string | undefined], big = kind === "cruiser"; g.add(built(kind, (k) => rebel(k, kind, family, turn === undefined ? 0.42 : (Number(turn) * Math.PI) / 180), name, true));
+    for (const [y, z, p] of REBEL_FIRE[family]) { const l = new THREE.PointLight(0xff8434, p * (big ? 1 : 0.22), big ? 420 : 200, 1.7); l.position.set(big ? -640 : -290, big ? y : y / 2, big ? z : z / 2); g.add(l); }
+  } else if (name === "rebels" || name === "scale") {
+    // The three cruisers side by side, or one beside the navy's flagship at the films' lengths (3,900 m and 1,180 m).
+    const row: readonly (readonly [string, number, number, number, number])[] = name === "rebels" ? [["cruiser-a", 0, 0, -620, 1], ["cruiser-b", 0, 0, 0, 1], ["cruiser-c", 0, 0, 620, 1]] : [["command-part", 0, 0, -900, 3900 / 3400], [`cruiser-${SCALE_PICK}`, 700, 0, 1150, 1]];
+    for (const [n, x, y, z, s] of row) { const one = (await ship(n)).clone(); one.position.set(x, y, z); one.scale.setScalar(s); g.add(one); }
   } else if (name === "liner") {
     g.add(built("liner", liner, name));
     for (const x of [-360, -145, 70]) { const w = new THREE.PointLight(0xffe0b0, 2.2e3, 200, 1.6); w.position.set(x, 262, 0); g.add(w); }
