@@ -35,8 +35,8 @@ import { CANCEL_PX, HOLD_MS, alongLine, crossedWings, endOf, orderGoal, type Pt 
 import { PLAY_ICON, allOpen, clearLevel, cleared, earnCard, openNow, opener, playKey, setAllOpen } from "./view/earned.ts";
 import { newOn, type Open } from "./sim/earned.ts";
 import { groundBrain } from "./sim/ground.ts";
-import { alkatra, makeCall, strikers, theirCaptain, type CallId } from "./sim/alkatra.ts";
-import { mountCallPanel } from "./view/calls.ts";
+import { alkatra, makeCall, racked, strikers, theirCaptain, type CallId } from "./sim/alkatra.ts";
+import { callRoutes, coverLines, mountCallPanel } from "./view/calls.ts";
 import { suggest, turns, type Call, type Turn } from "./sim/huddle.ts";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -132,10 +132,11 @@ function startBattle(w: World, kind: typeof ui.kind) {
   document.body.classList.toggle("calling", !!w.call);
   // The theater is a top-down RTS table: a free camera over the whole system, not one riding the flagship.
   if (w.field) { ui.ride.on = false; bridge.view.tilt = 1.15; bridge.view.x = fl.x + (tall ? 700 : 1600); bridge.view.z = fl.z; bridge.view.dist = 5200 * (tall ? 1.4 : 1); }
-  // Alkatra: the whole field at once, both carriers and her, and the wings are yours to grab.
-  if (w.call) { const her = ship(w, w.call.prey)!; ui.ride.on = false; bridge.view.tilt = 1.1; bridge.view.x = (fl.x + her.x) / 2 - (tall ? 0 : 700); bridge.view.z = 1100; bridge.view.dist = clampDist(tall ? 21000 : 13500); if (tall) bridge.view.yaw = Math.PI / 2; }
+  // Alkatra: your two launching carriers and her fill the view, as ships. Nothing is picked, so no controls show.
+  if (w.call) { const her = ship(w, w.call.prey)!, deck = ship(w, w.call.decks[0])!; ui.ride.on = false; bridge.view.tilt = 0.85; bridge.view.x = (deck.x + her.x) / 2 - (tall ? 1200 : 500); bridge.view.z = tall ? 0 : 500; bridge.view.dist = clampDist(tall ? 18500 : 10500); bridge.setLook("cinema"); if (tall) bridge.view.yaw = Math.PI / 2; }
   show("battle");
   // Your wings start selected, so a first play works at once.
+  if (w.call) { ui.sel.clear(); return; }
   if (w.mode === "flagship") for (const g of wingsOf(w, fl.id)) ui.sel.add(g.id);
   // A level with no wings aboard: the ship is what you fly.
   if (w.mode === "flagship" && !ui.sel.size) ui.sel.add(fl.id);
@@ -733,7 +734,7 @@ type Gesture = {
 let gesture: Gesture | null = null;
 /** Where the mouse is over the table, for edge scrolling. */
 const mouse = { x: 0, y: 0, over: false };
-canvas.addEventListener("pointerenter", () => { mouse.over = true; });
+canvas.addEventListener("pointerenter", (e) => { mouse.x = e.clientX; mouse.y = e.clientY; mouse.over = true; });
 canvas.addEventListener("pointerleave", () => { mouse.over = false; });
 const touches = new Map<number, { x: number; y: number }>();
 /** Two fingers: how far apart they were, their middle, and the angle between them. */
@@ -1143,11 +1144,11 @@ function theirList(w: World) {
     + `<div class="card foe world" ${tip(`${p.name} base`, shielded ? "Under the bastion's shield" : "Open to the sky")}><span class="ri">${icon(shielded ? Shield : ShieldOff, 15)}</span><b>${esc(p.name)} base</b>${bar(p.base / p.baseMax, "hl")}</div>`;
 }
 
-const callPanel = mountCallPanel($("callpanel"), (id, home) => { if (ui.w) bark(makeCall(ui.w, id, home)); });
+const callPanel = mountCallPanel($("callpanel"), (id, home) => { if (!ui.w) return; bark(makeCall(ui.w, id, home)); ui.sel.clear(); });
 /** Alkatra has its own captain; the courier carries what you order by hand. */
 const CALL_BRAINS = [groundBrain, courier, theirCaptain];
 function drawHud(w: World) {
-  callPanel.draw(w);
+  callPanel.draw(w, !!w.call && selShips(w).length > 0);
   const fl = flagship(w) ?? w.ships.find((s) => s.id === w.flagship)!;
   drawTakedown(w, ROLE_ICON);
   // The time left, and the goal in one plain line under it.
@@ -1229,10 +1230,20 @@ function dragLines(w: World, g: Gesture, pv: Preview, o: Overlay, path: (pts: Pt
   }
 }
 
+/** Alkatra's table: their cover, the play under the pointer, and a slow pulse round the carriers that have wings ready. */
+function callOver(w: World, o: Overlay) {
+  const c = coverLines(w), color = 0xff9a3d, over = callPanel.over();
+  o.rings.push(...c.rings.map((r) => ({ ...r, color })));
+  o.lines.push(...c.lines.map(([a, b]) => ({ x1: a.x, z1: a.z, x2: b.x, z2: b.z, color })));
+  if (over) for (const pts of callRoutes(w, over)) for (let i = 1; i < pts.length; i++) o.lines.push({ x1: pts[i - 1].x, z1: pts[i - 1].z, x2: pts[i].x, z2: pts[i].z, color: 0x9fd8ff });
+  const on = racked(w);
+  for (const s of w.ships) if (!s.dead && w.call!.decks.includes(s.id) && on.some((g) => g.home === s.id)) o.rings.push({ x: s.x, z: s.z, r: 520 + 40 * Math.sin(w.t * 2), color: 0x9fd8ff, fade: ui.sel.has(s.id) ? 1 : 0.5 });
+}
+
 function overlay(w: World): Overlay {
   const o: Overlay = { selected: ui.sel, target: visible(w, "rim", ui.target) ? ui.target : 0, lines: [], rings: [], glows: [], sees: inSight(w), still: ui.screen === "menu" };
   // Every hull's reach: gun, point defence and sensor rings, faint, and bright on what you have picked.
-  o.rings.push(...reachRings(w, ui.sel, o.sees));
+  if (w.call) callOver(w, o); else o.rings.push(...reachRings(w, ui.sel, o.sees));
   // Every zone as a faint glow on the table, no edge to it: yours blue, the Liberation's orange where your sensors see them.
   for (const g of w.wings) if (g.state === "out" && g.order.k === "zone" && alive(g).length && visible(w, g.side, g.id)) o.glows.push({ ...zoneGlow(w, g, g.order), side: g.side });
   const pushC: Record<Push, number> = { allin: 0xff6a4a, steady: 0x9fd8ff, probe: 0x7dffb0 };
@@ -1291,8 +1302,8 @@ function overlay(w: World): Overlay {
   const goal = w.goal?.escort;
   if (goal) for (const k of [1, 0.6]) o.rings.push({ x: goal.x, z: goal.z, r: goal.r * k, color: 0x7dffb0 });
   drawOver(w, o);
-  // The lane's mouth, always.
-  o.rings.push({ x: w.lane.x, z: w.lane.z, r: 320, color: 0x6a5acd });
+  // The lane's mouth.
+  if (!w.call) o.rings.push({ x: w.lane.x, z: w.lane.z, r: 320, color: 0x6a5acd });
   // A ping going out: the ring of its reach.
   if (w.field && w.t < w.field.ping.until) o.rings.push({ x: w.field.ping.x, z: w.field.ping.z, r: PING.reach * Math.min(1, (w.t - (w.field.ping.until - PING.lasts)) / 1.5), color: 0x7dffb0 });
   return o;

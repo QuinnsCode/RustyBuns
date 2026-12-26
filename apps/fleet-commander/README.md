@@ -28,7 +28,7 @@ against their reinforcements, and burn their base on the world below. Or play th
 fog of war, where you hunt a Lumidian fleet hiding in rifts and in the star's heat, slingshot round gravity wells, and
 hold strongpoints for supply.
 
-Start with *Alkatra*: read the cover their fighters fly, make one of three calls (1 2 3), choose how many wings stay home (4),
+Start with *Alkatra*: read the cover their fighters fly, pick a carrier, choose one of three plays (or press 1 2 3) and how many wings stay home (4),
 and break the Open Hand before she jumps.
 
 **Play:** not online yet. Run it yourself: `bun install --frozen-lockfile` at the repo root, then
@@ -512,7 +512,7 @@ cues. Test: `test/sound-journey.test.ts`.
 | `src/sim/theater.ts` | the Theater: sensors and the fog (rifts, heat shear, pings, firing gives you away outside a rift), mines, strongpoints paying supply, thermal sensors, the Pyre system. Gravity wells are `wellAt` in `world.ts`. |
 | `src/view/fog.ts`, `minimap.ts` | the fog of war over the table (explored, seen, the veils) and the minimap |
 | `src/sim/scenarios.ts` | the battles: the assault on a base, a picket, a strike on a half-built base, the Armada |
-| `src/sim/alkatra.ts`, `src/view/calls.ts`, `src/view/rocks.ts` | Alkatra: the three calls, the three covers, their captain and the wings kept home; its panel; its asteroid belt (a look only). `scripts/calls.ts` is its balance table (DESIGN.md, "The call") |
+| `src/sim/alkatra.ts`, `src/view/calls.ts`, `src/view/rocks.ts` | Alkatra: the three calls, the three covers, their captain and the wings kept home; its strip, drawn plays and lines on the table; its asteroid belt (a look only). `scripts/calls.ts` is its balance table (DESIGN.md, "The call") |
 | `src/chase/campaign.ts` | Chase to the Core between battles: the chain of systems, caught, crippled and escaped, what carries over, and the race (`refitAt`, `rallyAt`, `mark`). Plain data |
 | `src/chase/phases.ts` | a system's three phases as data on the sim (`PHASE`, `phaseWorld`), the patch and reinforce clocks, mines, the kite, and two commanders (`commander`, `sharp` on `sharpMicro`) that the tests and `scripts/balance.ts` play it with |
 | `src/chase/mission.ts` | the bonus mission between systems: the convoy raid and the rescue, their rules and what they leave (`missionSetup`, `missionRules`) |

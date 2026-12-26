@@ -95,6 +95,10 @@ under "The war" is decided and not built.
 | Flood and slip | Two fighter wings make noise on one side, every bomber goes low round the other | Hand-off: all of them jump the crowded side |
 
 - **Wings kept home** (none, one or two) decide how badly their counter hurts.
+- **Units first, controls when you pick something.** At rest the screen is ships and one thin strip: her clock, her strength,
+  your wings. Pick a carrier and the three plays appear as drawings; point at one and its path is drawn across the field.
+  Their cover is drawn on their fighters: a fence round each, a line to the one it marks, or a chain through them all.
+  Names live in tooltips. Hulls and craft are drawn several times life size here (`SHOWN` in `src/view/scene.ts`).
 - `bun scripts/calls.ts` plays every call into every cover and prints what each takes.
 
 **The war** (decided, not built)

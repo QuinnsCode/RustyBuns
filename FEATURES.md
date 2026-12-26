@@ -1217,7 +1217,7 @@ Press Alkatra. Their fighters guard a carrier in one of three ways, and you have
 
 <details><summary>More</summary>
 
-She jumps away after five minutes. Press 1, 2 or 3 to make a call and 4 to change how many wings stay home. You can also grab any wing by hand. The rules are in [the design notes](apps/fleet-commander/DESIGN.md), under "The call".
+She jumps away after five minutes. Pick a carrier to see the three calls as drawings, or press 1, 2 or 3. Press 4 to change how many wings stay home. Their guard is drawn on their fighters. You can also grab any wing by hand. The rules are in [the design notes](apps/fleet-commander/DESIGN.md), under "The call".
 
 </details>
 

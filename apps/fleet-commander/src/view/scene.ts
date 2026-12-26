@@ -33,6 +33,9 @@ const ICON: Record<Side, number> = { navy: 0xcfeaff, rim: 0xff9a4d };
 const ICONS = 512, DOTS = 4096;
 /** A hull smaller than `TO_ICON` pixels across its radius turns into its icon; it comes back as a model past `TO_MODEL`.
  *  A craft the same, by its drawn length. The gap is the slack that stops one at the edge from flickering. */
+/** On a call battle, how many times life size hulls and craft are drawn, and how far a wing's craft are drawn apart:
+ *  the field is wide, and a unit has to look like a ship from the camera that sees all of it. Looks only. */
+export const SHOWN = { flagship: 2.2, hull: 5.5, craft: 9, apart: 2.2 };
 export const SWITCH = { toIcon: 6, toModel: 9, craftToDot: 5, craftToModel: 7 };
 /** An icon's length on screen, in pixels: bigger hulls a little bigger. */
 export const iconPx = (r: number) => 6 + 3 * Math.sqrt(r / 40);
@@ -364,7 +367,7 @@ export class Bridge {
     for (const s of w.ships) {
       let g = this.ships.get(s.id);
       if (!g) {
-        g = sheetModel(s.kind); g.userData.side = s.side; this.paint(g);
+        g = sheetModel(s.kind); g.userData.side = s.side; g.userData.life = g.scale.x; this.paint(g);
         // The Blender hull, when it has come in, in place of the sheet-built pieces (painted for the look now on).
         const worn = g;
         void wearHull(worn, s.kind).then((ok) => ok && this.paint(worn));
@@ -383,7 +386,7 @@ export class Bridge {
         continue;
       }
       // Units a pixel where the hull is: too few pixels across and it is its icon, the model not drawn at all.
-      const u = upp * Math.max(1, Math.hypot(s.x - eye.x, eye.y, s.z - eye.z)), r = HULL[s.kind].r;
+      const u = upp * Math.max(1, Math.hypot(s.x - eye.x, eye.y, s.z - eye.z)), size = !w.call ? 1 : s.id === w.flagship ? SHOWN.flagship : SHOWN.hull, r = HULL[s.kind].r * size;
       const icon = asIcon(r / u, this.iconic.has(s.id));
       if (icon) {
         this.iconic.add(s.id);
@@ -396,7 +399,7 @@ export class Bridge {
       }
       this.iconic.delete(s.id);
       if (!g.visible) { g.visible = true; sh.mesh.visible = true; }
-      g.position.set(s.x, 0, s.z);
+      g.position.set(s.x, 0, s.z); g.scale.setScalar(g.userData.life * size); sh.mesh.scale.set(size, size * 0.35, size);
       // A heading along +x in the sim is the model's nose; three's y rotation turns the other way.
       g.rotation.y = -s.a;
       if (s.kind === "station") g.rotation.y = now * 0.05;
@@ -425,11 +428,11 @@ export class Bridge {
 
   private drawCraft(w: World, sees?: Set<number>) {
     const counts = new Map<string, number>();
-    const k = this.craftScale();
+    const k = w.call ? SHOWN.craft : this.craftScale(), apart = w.call ? SHOWN.apart : 1;
     // Further still, every craft is one dot: the lines and wedges a wing flies still read, for one draw a side.
     const upp = this.unitsPerPixel(Math.max(1, this.renderer.domElement.clientHeight));
     const px = (Math.max(1, ...this.craftLen.values()) * k) / upp;
-    this.craftDots = this.craftDots ? px < SWITCH.craftToModel : px < SWITCH.craftToDot;
+    this.craftDots = w.call ? false : this.craftDots ? px < SWITCH.craftToModel : px < SWITCH.craftToDot;
     const dots = { navy: 0, rim: 0 };
     for (const g of w.wings) {
       if (g.state !== "out" && g.state !== "returning") continue;
@@ -450,7 +453,7 @@ export class Bridge {
       let n = counts.get(key) ?? 0;
       for (const c of alive(g)) {
         if (n >= 200) break;
-        this.dummy.position.set(c.x, 12 + (c.id % 7) * 3 + this.lift(g.alt), c.z);
+        this.dummy.position.set(g.x + (c.x - g.x) * apart, 12 + (c.id % 7) * 3 + this.lift(g.alt), g.z + (c.z - g.z) * apart);
         this.dummy.rotation.set(0, -Math.atan2(c.vz, c.vx), 0);
         this.dummy.scale.setScalar(k);
         this.dummy.updateMatrix();
