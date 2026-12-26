@@ -550,6 +550,8 @@ interface Foot { tip: number; home: THREE.Vector3; planted: THREE.Vector3; from:
   fold: Fold | null;
   /** How far its knee is swung out to the side now, to clear the body (radians). */
   splay: number;
+  /** Each joint's turn a frame ago: a leg swings fast, never from one frame to the next. */
+  was: THREE.Quaternion[];
   /** Standing on a hock: the leg above it, and how far its shank may lean from upright (radians). */
   hock: { upper: Fold; lean: number } | null;
   /** A leg with no joint of its own (the rig hangs its ankle straight off the body): from the top of the leg to its toe, at rest,
@@ -865,6 +867,10 @@ function untwist(q: THREE.Quaternion) {
   const roll = 2 * Math.atan2(q.x * Math.sign(q.w || 1), Math.abs(q.w)), kept = ROLLS * Math.tanh(roll / ROLLS);
   q.multiply(about.set(Math.sin((kept - roll) / 2), 0, 0, Math.cos((kept - roll) / 2)));
 }
+/** The furthest (radians) a four-legged body bows forward over its front legs. */
+const BOWS = 0.3;
+/** The most a leg joint turns in a frame, radians: in the air, and with its foot down. */
+const QUICK = { up: 0.55, down: 0.8 } as const;
 /** The most a folded leg holds its hip up over where the pose has it, of its height. */
 const HOLD_UP = 0.3;
 /** How a beast dodges (hop.ts), by its kind of body. */
@@ -1349,7 +1355,7 @@ export class Puppet {
       if (fold) { hip.copy(joint(chain[0]!)); reach = fold.way.reduce((a, w) => a + w.length(), heel.length()); }
       const front = sheet.feet.length === 4 && x > midX, shank = fold && ankle < 0 && chain.length > 2 ? fold.way[fold.way.length - 1]! : null;
       const hock = shank && -shank.y > 0.6 * shank.length() ? { upper: foldOf(chain.slice(0, -1), chain[chain.length - 1]!, joint, front), lean: Math.min(SHANK.most, Math.max(SHANK.least, Math.acos(-shank.y / shank.length()) + SHANK.more)) } : null;
-      return { tip, home, planted: new THREE.Vector3(), from: new THREE.Vector3(), to: new THREE.Vector3(), t: 1, swing: SWING, hip, reach, fore: 0, aft: 0, ankle, heel, place: 0, ahead: 0, short: false, roll: 0, back: heel.x > 0 ? 1 : -1, nose: ankle < 0 ? 0 : noseOf(tip, ankle, heel.x > 0 ? -1 : 1), chain, peg, top: socket, fold, splay: 0, hock, spot: new THREE.Vector3(), plain: { x, z, fore: 0, aft: 0 } };
+      return { tip, home, planted: new THREE.Vector3(), from: new THREE.Vector3(), to: new THREE.Vector3(), t: 1, was: [], swing: SWING, hip, reach, fore: 0, aft: 0, ankle, heel, place: 0, ahead: 0, short: false, roll: 0, back: heel.x > 0 ? 1 : -1, nose: ankle < 0 ? 0 : noseOf(tip, ankle, heel.x > 0 ? -1 : 1), chain, peg, top: socket, fold, splay: 0, hock, spot: new THREE.Vector3(), plain: { x, z, fore: 0, aft: 0 } };
     });
     for (const ft of this.feet) if (!ft.fold) this.stiffParts.add(solid.part[ft.tip]!);
     if (this.feet.length > 3) for (const ft of this.feet) for (let j = rig.parents[ft.chain[0] ?? ft.tip]!; j > 0; j = rig.parents[j]!) this.girdle.add(j);
@@ -1781,6 +1787,8 @@ export class Puppet {
     // the lean rides a spring that overshoots a little: a strike carries the body past its pose and it settles
     // back (the follow-through), and the coil's rock back snaps forward instead of easing
     const lk = 180, ld = 2 * 0.6 * Math.sqrt(lk), ldt = Math.min(dt, 1 / 30);
+    // on four feet a body bows only so far over its front legs, or a hard blow drives the nose into the dirt
+    if (grounded && this.feet.length > 3 && pitch < 0) pitch = -BOWS * Math.tanh(-pitch / BOWS);
     this.leanV += (lk * (pitch - this.lean) - ld * this.leanV) * ldt;
     this.lean += this.leanV * ldt;
     // a roll is one full tumble forward on top of the lean
@@ -2486,6 +2494,8 @@ export class Puppet {
         bend(ft.fold, y.copy(spot).sub(end).applyQuaternion(inv.copy(baseQ).invert()), (j) => bones[j]!.quaternion);
         this.splay(ft, ft.fold, end, baseQ, side, dt);
         if (level && ft.hock) this.shank(ft, ft.fold, ft.hock, end, spot, baseQ);
+        const most = (level && ft.t >= 1 ? QUICK.down : QUICK.up) * Math.max(1, dt * 60);
+        ft.chain.forEach((j, i) => { const q = bones[j]!.quaternion, was = ft.was[i] ??= q.clone(), by = was.angleTo(q); if (by > most) q.copy(was.slerp(q, most / by)); was.copy(q); });
         ft.fold.way.forEach((w, i) => { at.multiply(bones[ft.chain[i]!]!.quaternion); end.add(this.tmp4.copy(w).applyQuaternion(at)); });
       }
       y.copy(spot).sub(end);
