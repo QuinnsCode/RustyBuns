@@ -162,17 +162,21 @@ test.skipIf(!hasChrome)("deck A's overview: paused, a click puts the track there
   expect(Math.abs(after - before)).toBeLessThan(0.05);
 });
 
-/** A hand on deck A's lane of the close-up: down, `moves` drags of `dx` px 10 ms apart, `rest` ms still, up; then deck A over the next 2.5 s. */
+/** A hand on deck A's lane of the close-up: down, `moves` drags of `dx` px 10 ms apart, `rest` ms still, up; then deck A as it is let go and over the next 2.5 s.
+ *  The hand is a busy wait on the clock, not timers, as the platter's below: a timer over 70 ms late on a busy runner read as a hand at rest, so no flick (#8418). */
 const HAND = `async (grab, moves, dx, rest) => {
   qdecks.prefs({ grab }); qdecks.weight(0, 0);
   const z = document.querySelector(".dj-zoom"), r = z.getBoundingClientRect(), y = r.top + r.height / 4, wait = (ms) => new Promise((k) => setTimeout(k, ms));
+  const hold = (ms) => { const t = performance.now(); while (performance.now() - t < ms); };
   let x = r.left + r.width * 0.8;
   const fire = (type) => z.dispatchEvent(new PointerEvent(type, { pointerId: 7, clientX: x, clientY: y, bubbles: true, cancelable: true }));
   fire("pointerdown");
-  for (let i = 0; i < moves; i++) { await wait(10); x += dx; fire("pointermove"); }
-  await wait(rest); fire("pointerup");
+  for (let i = 0; i < moves; i++) { hold(10); x += dx; fire("pointermove"); }
+  hold(rest); fire("pointerup");
   const at = () => qdecks.state().decks[0].pos, p0 = at(), seen = [];
-  for (let t = 0; t < 2500; t += 100) { await wait(100); seen.push({ moved: at() - p0, coasting: qdecks.state().coasting[0], touched: qdecks.state().players[0].touched }); }
+  const look = () => { seen.push({ moved: at() - p0, coasting: qdecks.state().coasting[0], touched: qdecks.state().players[0].touched }); };
+  look();
+  for (let t = 0; t < 2500; t += 100) { await wait(100); look(); }
   return seen;
 }`;
 

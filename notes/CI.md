@@ -28,6 +28,8 @@ CI runs `bun run typecheck` repo-wide (`typecheck.yml`) and the tests of each ap
   as the app's average file, still too light for a browser journey: after adding slow files, run
   `bun scripts/test-times.ts <app>` once (it reads one green run's logs; no polling) and commit the JSON. A lane killed
   for time says `test <app> k/n (planned m min) Still running after 10 min` and stops none of its sibling lanes.
+- fm-daw's desktop builds (`desktop-drop`) run its tests with no Chrome (`noBrowser` in `scripts/ci-apps.ts`): each test
+  that opens a page must be `test.skipIf(!hasChrome)`, and runs in the web lanes only (#8418).
 - No root `bun test`, no whole-app suites, no repo-wide typecheck "to be safe". Push; CI does it.
 - Don't rerun a passing test or loop on a flaky one. Note it; file an issue if real.
 - A test with an open `ci-blocker` issue is quarantined on PRs (`scripts/quarantine.ts`, #7388): when it is a lane's only failure and the PR didn't edit its file, the lane reruns once without `--bail` and passes with a `quarantined` warning if nothing else fails. It still runs; main's hourly never quarantines.

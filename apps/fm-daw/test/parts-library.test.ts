@@ -3,13 +3,17 @@
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { catalogue, loadParts } from "../scripts/parts.ts";
+import { catalogue, loadParts, upToDate } from "../scripts/parts.ts";
 import { Part, partProblems } from "../src/learn/parts/corpus.ts";
 
 test("every entry reads, and docs/PARTS.md is up to date", () => {
   const parts = loadParts();
   expect(parts.length).toBeGreaterThan(0);
-  expect(readFileSync(join(import.meta.dir, "../docs/PARTS.md"), "utf8")).toBe(catalogue(parts));
+  // the text itself first, so a doc that is out of date shows its diff
+  expect(readFileSync(join(import.meta.dir, "../docs/PARTS.md"), "utf8").replaceAll("\r\n", "\n")).toBe(catalogue(parts));
+  // as a Windows checkout has it: still up to date; with an entry missing, on any OS, not
+  const windows = catalogue(parts).replaceAll("\n", "\r\n");
+  expect([upToDate(windows, parts), upToDate(windows, parts.slice(1))]).toEqual([true, false]);
 });
 
 test("an entry with no nephew line, or a link to nowhere, is refused", () => {
