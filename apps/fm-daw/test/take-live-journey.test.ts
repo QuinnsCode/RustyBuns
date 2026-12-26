@@ -16,7 +16,7 @@ import { DOOR } from "../src/paths.ts";
 import Profile from "../src/profile.ts";
 import worker from "../src/worker.ts";
 
-setDefaultTimeout(240_000); // two walks into the jam room, in software GL on CI's runners
+setDefaultTimeout(240_000); // slow: two walks into the jam room, in software GL on CI's runners
 useBrowser();
 
 test.skipIf(!hasChrome)("a saved setup goes live in one press, once however often it fails, and the link leads to the same gear", async () => {
