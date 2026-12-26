@@ -45,7 +45,7 @@ addEventListener("pageshow", () => wearFont(loadFont(), false));
 // lucide (ISC): layout-grid
 const ICON_ROOMS = '<rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/>';
 /** Build's quick start over the door, loaded when it is first asked for: it carries every room. */
-const pickRoom = async () => (await import("./build-start.ts")).openBuildStart({ token, ready: eq.ready });
+const pickRoom = async () => (await import("./build-start.ts")).openBuildStart({ token, ready: eq.ready, url: eq.eqosysUrl, name: () => eq.login()?.name ?? "" });
 /** A lane's line: plain, with its weighed word strong, or as the console prompt whose last word rolls (door.html .roll). */
 const writeLine = (p: HTMLElement, s: Sector) => {
   if (s.rolls) {

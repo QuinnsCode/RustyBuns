@@ -2360,7 +2360,14 @@ function hereLine() {
   $("here-names").replaceChildren(...[`${name} (you)`, ...[...jam.others.values()].map((o) => o.name || "Someone")].map((n) => { const li = document.createElement("li"); li.textContent = n; return li; }));
 }
 /** This room's link to hand a friend, signed with your name when you're signed in ("Ada invited you" on their door). */
-const shareLink = () => here ? inviteLink(location.origin, here.room, here.studio, here.name, signedIn() ? name : "") : location.href;
+const shareLink = () => here ? roomLink(signedIn() ? name : "") : location.href;
+/** This room's link for someone else. A party's names whose it is, so they stand in its gear too. */
+function roomLink(from = ""): string {
+  if (!here) return location.href;
+  const u = new URL(inviteLink(location.origin, here.room, here.studio, here.name, from));
+  if (partyOwner) u.searchParams.set("party", partyOwner);
+  return u.href;
+}
 /** The room's tier on the door and in the room (src/tiers.ts): its seats, and a clock counting down to when it closes. */
 function tierChip() {
   const left = session ? Math.max(0, session.until - Date.now()) : 0, s = Math.ceil(left / 1000);
@@ -2533,7 +2540,7 @@ function invites() {
 async function inviteFriend(id: string) {
   if (!here) return;
   asked.set(id, "sending"); invites();
-  const why = await friendHub.notify(id, inviteNote(here.name, def.name), inviteLink(location.origin, here.room, here.studio, here.name));
+  const why = await friendHub.notify(id, inviteNote(here.name, def.name), roomLink());
   asked.set(id, why ?? "sent"); invites();
   if (why) flash = { text: why, until: performance.now() + 3000 };
 }

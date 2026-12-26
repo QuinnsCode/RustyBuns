@@ -364,7 +364,7 @@ async function startBuild() {
   if (starting) return;
   starting = true;
   const { mountBuildStart } = await import("./build-start.ts");
-  $(".gr-start").replaceChildren(mountBuildStart({ token, ready: eq.ready }).el);
+  $(".gr-start").replaceChildren(mountBuildStart({ token, ready: eq.ready, url: eq.eqosysUrl, name: () => eq.login()?.name ?? "" }).el);
 }
 function drawStudio() {
   $(".gr-kit").replaceChildren(placeCard(MY_STUDIO, { big: true }), ...PATHS.filter((p) => p.sector === "studio" && p.id !== "playground")

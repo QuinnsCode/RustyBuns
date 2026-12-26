@@ -1410,13 +1410,14 @@ In a studio, sitting down puts you on a track of the room's QDAW sesh, and the d
 
 ### Qollab Studio: Build, pick a room and walk in
 
-The Studio lane is now called **Build**, and it opens like a game's level select. Press a room's picture, switch its drums, keys, bass, guitar, mic or decks on or off, and press **Go**: you are standing in it. The ready-made rooms and the setups you saved are side by side. **Save** keeps what you picked, on your account when you are signed in. Anyone you invite walks into the same room.
+The Studio lane is now called **Build**, and it opens like a game's level select. Press a room's picture, switch its drums, keys, bass, guitar, mic or decks on or off, and press **Go**: you are standing in it. The ready-made rooms and the setups you saved are side by side. **Save** keeps what you picked, on your account when you are signed in. Anyone you invite walks into the same room. A setup you saved has **Take it live**: one press makes an event with that gear and gives you the link to send.
 
 <details><summary>More</summary>
 
 - It is on the front door (**Pick your room** in the Build lane), on the level select's Build page, and first on the Green Room's **Build** tab. That tab took in the old Studio tab, so your tools and the things you made are under it.
 - What you add stands on clear floor, never in a wall, on another instrument or in the doorway. In a small room with no space left, it says so.
 - The picker is `apps/fm-daw/src/build-start.ts`; what goes in a room is `outfit` in `src/studio/setup.ts`, on the studio builder's own edits. A setup is saved as a design, so Stage Builder opens it too. The lane's id is still `studio`, so old links work. The test is `test/build-start-journey.test.ts`.
+- **Take it live** needs an eqosys sign-in. The doors open when you walk in, so a guest who is early waits. If it stops half way it says so, and pressing again finishes the same event. It is in `apps/fm-daw/src/studio/take-live.ts`, and the test is `test/take-live-journey.test.ts`.
 
 </details>
 
