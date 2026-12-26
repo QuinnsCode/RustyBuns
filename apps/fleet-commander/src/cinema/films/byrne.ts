@@ -8,8 +8,8 @@ import { surface } from "../rocks.ts";
 import { belt, chance, type Actor, type Lane, type Rock, type Staging, type Volley } from "../staging.ts";
 
 const GO = 6.5;
-/** Seconds of the world: the Anselm's shield and her back; the last of the ice in the way; the one behind it runs; her shield, plate and end. */
-const BARE = 84, ENDS = 90, OPEN = 124, RUNS = 121, DOWN = 143, THIN = 150, GONE = 155;
+/** Seconds of the world: the Anselm's shield, her plating and her back; the last of the ice in the way; the one behind it runs; her shield, plate and end. */
+const BARE = 83, TORN = 88, ENDS = 90.6, OPEN = 124, RUNS = 121, DOWN = 143, THIN = 150, GONE = 155;
 /** How far off the chain is: its near side, the channel, and its far side. */
 const FRONT = 3000, CHANNEL = 3450, BACK = 3960;
 type Way = NonNullable<Actor["path"]>;
@@ -34,7 +34,7 @@ const DOWNS = [shells(HIDES[1]!, 116.6, "flagship"), shells(HIDES[2]!, 118.8, "f
 
 /** Nothing else in the way of a hull, a shot or a lens. */
 const at = (p: Way, t: number): Vec => { const i = Math.max(0, p.findLastIndex((s) => s[0] <= t)), a = p[i]!, b = p[Math.min(p.length - 1, i + 1)]!, k = b[0] === a[0] ? 0 : (t - a[0]) / (b[0] - a[0]); return [a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k, a[3] + (b[3] - a[3]) * k]; };
-const SHOTS = [[39.6, 0.1], [54, -0.2], [66.6, 0.35], [71, -0.35], [75.2, 0.2], [80.4, 0.4], [83.9, 0.15]] as const;
+const SHOTS = [[39.6, 0.1], [54, -0.2], [66.6, 0.35], [71, -0.35], [75.2, 0.2], [80, 0.4], [81.2, -0.3], [82.4, 0.1], [83.9, 0.45], [84.9, -0.05]] as const;
 const LANES: Lane[] = [
   { along: SLY.map(([, x, y, z]) => [x, y, z]), r: 120 }, { along: [[-1300, 110, 0], [2300, 110, 0]], r: 330 },
   ...SHOTS.map(([t]): Lane => ({ along: [at(SLY, t), ours("anselm", t + 3.6)], r: 46 })), ...[128, 134, 140, 146, 152].map((t): Lane => ({ along: [ours("flagship", t), at(SLY, t)], r: 60 })), ...DOWNS.map(({ rock }): Lane => ({ along: [[600, 120, 0], rock.at], r: 60 })),
@@ -59,8 +59,8 @@ export const byrne: Staging = {
   grade: { exposure: 1.1, dark: "#1f3a52", light: "#f0f6ff", bleach: 0.24 }, hand: 0.08, ice: true, rocks: ICE, dust: { y: 0, thick: 20, tint: "#b9d2e4", cover: 0.26 },
   actors: [
     { id: "vanguard", kind: "destroyer", at: [LINE.vanguard, 105, 0], vel: [GO, 0, 0], drive: 0.5, ...lost },
-    { id: "anselm", kind: "destroyer", at: [LINE.anselm, 105, 0], vel: [GO, 0, 0], dark: ENDS + 0.4, shield: { until: BARE - 0.4, failing: 26 }, armor: BARE, breaks: { at: ENDS, cuts: [-0.34, 0.36], apart: 0.3, lead: 2.4, how: "spine" },
-      jolts: SHOTS.map(([t], i) => ({ at: t + 3.55, by: i > 5 ? 0.16 : 0.05 })),
+    { id: "anselm", kind: "destroyer", at: [LINE.anselm, 105, 0], vel: [GO, 0, 0], dark: ENDS + 0.4, shield: { until: BARE, failing: 26 }, armor: TORN, breaks: { at: ENDS, cuts: [-0.34, 0.36], apart: 0.3, lead: 2.4, how: "spine" },
+      jolts: SHOTS.map(([t], i) => ({ at: t + 3.55, by: i > 4 ? 0.09 : 0.05 })),
       power: { cores: 1, plan: [{ at: -10, shield: 0.25, drive: 0.45, guns: 0.1 }, { at: 56, shield: 1, drive: 0, guns: 0 }, { at: BARE, shield: 0, drive: 0.6, guns: 0.4 }] } },
     { id: "flagship", kind: "dreadnought", at: [LINE.flagship, 135, 0], vel: [GO, 0, 0], drive: 0.5, ready: 108, ...lost },
     { id: "vigil", kind: "destroyer", at: [LINE.vigil, 105, 0], vel: [GO, 0, 0], drive: 0.5, ...lost },
