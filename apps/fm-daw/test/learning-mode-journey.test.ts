@@ -91,7 +91,7 @@ test.skipIf(!hasChrome)("a lesson finished in one browser is ticked in another s
     await waitFor(other, "lesson one ticked", `!!document.querySelector('.learn-panel [data-lesson="guitar"].done')`, 30_000);
     await onAccount(other, ["ohms-law", "guitar"]);
     // back to live: the room as it was
-    await other.eval(`document.querySelector(".lesson-tab-leave:not(.lesson-tab-list)").click()`);
+    await other.eval(`document.querySelector(".lesson-tab-leave").click()`);
     expect([await seen(".learn-panel"), await seen(".lesson-frame"), (await other.eval<Mode>("qstudio.learning()")).on]).toEqual([false, false, false]);
 
     // and the first computer has both

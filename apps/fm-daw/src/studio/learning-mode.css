@@ -45,4 +45,6 @@
   .learn-panel { z-index: 38; top: auto; bottom: calc(40px + env(safe-area-inset-bottom, 0px)); left: var(--qs-inset, 10px); right: var(--qs-inset, 10px); width: auto; max-height: 56dvh; }
   .learn-panel.in-lesson { display: none; }
 }
+/* a window as narrow as a phone's with a mouse, sat at an instrument: Piano or Shortcuts (key-mode.css) needs the room; Cmd+K still has Learning mode */
+@media (max-width: 480px) and (hover: hover) { #key-mode:not([hidden]) ~ .learn-switch, .learn-switch:has(~ #key-mode:not([hidden])) { display: none; } }
 @media (pointer: coarse) { .learn-list summary, .learn-list li > * { min-height: 44px; } .learn-panel header button { width: 44px; height: 44px; } }

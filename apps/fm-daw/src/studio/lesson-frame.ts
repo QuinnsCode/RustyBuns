@@ -24,7 +24,7 @@ export function mountLessonFrame(leaveLesson: () => void) {
   words.className = "lesson-tab-name"; step.className = "lesson-tab-step";
   out.type = "button"; out.className = "lesson-tab-leave"; out.textContent = "Leave";
   out.addEventListener("click", () => leave());
-  list.type = "button"; list.className = "lesson-tab-leave lesson-tab-list"; list.textContent = "Lessons"; list.title = "Show the lessons again";
+  list.type = "button"; list.className = "lesson-tab-list"; list.textContent = "Lessons"; list.title = "Show the lessons again";
   list.addEventListener("click", () => open());
   tab.append(icon("graduation-cap", 16), words, step, list, out);
   document.body.append(frame, tab);
