@@ -9,6 +9,9 @@ A model is scaled to the placeholder's size (characters by height, the rest by t
 anchor (ships and wings are centred on it) and faces +z. If one faces the wrong way, set `yaw` (radians) on its
 line in `assets.json`.
 
+A model plays its own animations: name them as `src/story/clips.ts` does (`salute`, `doors.open`), or a scene's clips do
+nothing to it. The console says which are missing.
+
 ## Wardrobe
 
 Who wears what is `src/story/wardrobe.json`: one uniform per rank per side, with its exact Meshy words, and one line

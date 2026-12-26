@@ -58,12 +58,13 @@
     "pkg": "@rustybuns/rig",
     "dir": "rig",
     "name": "Rigs",
-    "does": "auto-rig's voxel rigger (skeleton and skin weights from any mesh), its wire codec, the GLB bake that feeds it, and the closed-chain IK that poses the result, plus a real hand (skeleton, skin, grip solver, mesh) that Sound Guy Simulator and Qollab Studio wear. auto-rig and Mythic Masters share the rigger; the Rust twin stays in apps/auto-rig/native.",
+    "does": "auto-rig's voxel rigger (skeleton and skin weights from any mesh), its wire codec, the GLB bake that feeds it, the closed-chain IK that poses the result, and a player that puts animation clips on any rig at any second, plus a real hand (skeleton, skin, grip solver, mesh) that Sound Guy Simulator and Qollab Studio wear. auto-rig and Mythic Masters share the rigger; the Rust twin stays in apps/auto-rig/native.",
     "add": "bun add @rustybuns/rig",
     "published": true,
     "picture": "auto-rig",
     "usedBy": [
       "auto-rig",
+      "fleet-commander",
       "fm-daw",
       "load-in",
       "mythic-masters"

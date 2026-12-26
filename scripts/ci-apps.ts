@@ -59,6 +59,7 @@ export const APPS: Record<string, App> = {
   "copy-desk":         { test: "bun test test", drop: false },
   "agentworld":        { test: "bun test test", drop: false },
   "starter-game":      { test: "bun test test", drop: false },
+  "blood-game":        { test: "bun test test", drop: false },
   "fleet-commander":   { test: "bun test test", drop: false },
   "stage":             { test: "bun test test", drop: false, with: ["fleet-commander"] },
   "load-in":           { test: "bun test test", drop: false },

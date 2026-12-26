@@ -214,12 +214,13 @@ export async function save(conf: Env, who: string, d: Draft, now = Date.now()): 
 /**
  * A studio's game went out for real (codeSplitter, for its maker: `eq_listing_ship`): a listing with no origins yet takes the address
  * it went to, through `save` (so only its studio's owner or admin, and a game in review goes back to a draft as any origin change does).
- * One that has origins keeps them: those change on the Studio tab.
+ * One that has origins keeps them: those change on the Studio tab. `repo` is the codeSplitter repo it came from, kept on its shelf row.
  */
-export async function ship(conf: Env, who: string, id: string, origin: string, now = Date.now()): Promise<Done> {
+export async function ship(conf: Env, who: string, id: string, origin: string, repo?: string, now = Date.now()): Promise<Done> {
   const l = await listing(conf, id);
   if (!l || !(await owns(conf, l.studio.id, who))) return no(404, `no game "${id}" in a studio you run`);
   if (l.state === "pulled") return no(409, `"${id}" is pulled`);
+  if (repo) await conf.DB.prepare("UPDATE studio_apps SET repo = ? WHERE app = ? AND studio_id = ?").bind(repo, id, l.studio.id).run();
   if (l.origins.length) return { ok: true, listing: l };
   return save(conf, who, { studio: l.studio.id, id: l.id, name: l.name, kind: l.kind === "suite" ? "suite" : "game", genre: l.genre, origins: [origin],
     ...(l.returns ? { returns: l.returns } : {}), ...(l.erase ? { erase: l.erase } : {}), ...(l.blurb ? { blurb: l.blurb } : {}) }, now);

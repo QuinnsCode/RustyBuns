@@ -69,7 +69,7 @@ export const mount: MountFigure = (el, { still }) => {
   const all = doors();
   const lane: Lane = dataPick(el, "lane", LANES) ?? "all";
   let signed = el.dataset.signed === "1", picked: Door | null = null;
-  const f = figureFrame(el, "Every place in Qollab Studio you can walk into, under Learn, Studio and Event, and which ones one sign-in opens");
+  const f = figureFrame(el, "Every place in Qollab Studio you can walk into, under Learn, Build and Event, and which ones one sign-in opens");
   f.root.classList.add("rm");
   const style = document.createElement("style");
   style.textContent = CSS;

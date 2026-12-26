@@ -22,9 +22,9 @@ Open `docs/story.html` for the map: regions as columns, the four kinds as rows, 
 | S1 | every playable region has 1 main, 2 sub, 3 side, 1 unlock | 100% | 1.00 |
 | S2 | every playable region's world names all 7 senses (place, life, weather, sound, people, history, craft) | 100% | 1.00 |
 | S3 | written beats tied to another arc (40% is full marks) | 100% | 1.00 |
-| S4 | written beats the game plays (built) | 43% | 0.43 |
+| S4 | written beats the game plays (built) | 49% | 0.49 |
 | S5 | world wants the game has (built) | 38% | 0.38 |
-| | **total** | | **3.81 of 5** |
+| | **total** | | **3.87 of 5** |
 
 ## Threads
 
@@ -42,7 +42,7 @@ Open `docs/story.html` for the map: regions as columns, the four kinds as rows, 
 | The Office's lost reels | sub | 8 | 8 | The Office films its subjects too, and Agent Quist loses a reel in every region. Each one is a page of the Office's file on you and the Book, read over the history of the place, with what the agents would never log said off the record. The last one says where Quist keeps the rest. |
 | The last bearer | sub | 3 | 0 | The rust thumbprint on every page belongs to someone. Their trail runs through lumber camps, a ghost town and a bayou: a hat, a field guide, a pirogue. Who they were is the owner's to write. |
 | Letters between the fires | sub | 8 | 8 | The eight believer groups write to each other but never meet. Carry their letters camp to camp along the road and, at the end, they hold their first convention at the Howl-Back Club's ridge. Each letter makes the next camp trust you sooner. |
-| Evenings in the east | side | 6 | 0 | One place, one evening each: a fire tower, a flooded bog, a logging train, a feud, a county fair, a portage. |
+| Evenings in the east | side | 6 | 5 | One place, one evening each: a fire tower, a flooded bog, a logging train, a feud, a county fair, a portage. |
 | Evenings in the west | side | 6 | 0 | A fallen giant, a missing reel, an island with no cars, a wolf count, a cave of bats, a crater survey. |
 | The low note | sub | 3 | 3 | One note sounds under the roads. It comes from the south, and each region down the road hears it louder. Nobody in the valley will say what it is, and nobody there thinks it is the ahuizotl. What it is stays the owner's to write (docs/ROAD-SOUTH.md). |
 | Evenings in the valley | side | 6 | 6 | A shopkeeper's rumour, a paste in a mining town, a child crying by a canal. |
@@ -76,8 +76,8 @@ Region 1, from level 2.
 
 **side**
 
-- **Fire tower watch** (Pine Barrens: Apple Pie Hill, level 4; idea). The warden at Apple Pie Hill's fire tower needs a night watcher. From the cab you can see Philadelphia's glow and Atlantic City's. Mark three lights moving over the pines that are not planes; the third one is the Jersey Devil, and its route shows the 1909 trail. *After: First Lamp.*
-- **Flood the bog** (Pine Barrens: Cranberry bogs, level 5; idea). At harvest a grower floods the cranberry bog so the ripe berries float. Open the sluice gates in order. When the red rises, something heavy is moving under it.
+- **Fire tower watch** (Pine Barrens: Apple Pie Hill, level 4; built). The warden at Apple Pie Hill's fire tower needs a night watcher. From the cab you can see Philadelphia's glow and Atlantic City's. Mark three lights moving over the pines that are not planes; the third one is the Jersey Devil, and its route shows the 1909 trail. *After: First Lamp.*
+- **Flood the bog** (Pine Barrens: Cranberry bogs, level 5; built). At harvest a grower floods the cranberry bog so the ripe berries float. Open the sluice gates in order. When the red rises, something heavy is moving under it.
 - **The Mullica River Prowler** (The Mullica River Prowler, level 6; built, from the game). A sighting board in Mullica River: the ranger saw the Wampus Cat. Three signs lead to its lair.
 - **The Cranberry bogs Brute** (The Cranberry bogs Brute, level 9; built, from the game). A sighting board in Cranberry bogs: the birdwatcher saw the Rougarou. Three signs lead to its lair.
 
@@ -141,7 +141,7 @@ Region 2, from level 10.
 
 - **The Shay up the grade** (Appalachian hollows: Cass, level 12; idea). Ride the geared Shay locomotive from Cass up to Bald Knob. Halfway, the snallygaster drops on the train. Fight on the flatcar while the grade gets steeper.
 - **The Skyline Drive Shrieker** (The Skyline Drive Shrieker, level 14; built, from the game). A sighting board in Skyline Drive: the trucker saw the Snallygaster. Three signs lead to its lair.
-- **Feud lines** (Appalachian hollows: Tug Fork, level 14; idea). Two families on either side of the Tug Fork both say they saw the wampus cat first, and both want it shot. Walk both banks, read the tracks, and find it saw them. *After: The New River Gorge Shrieker.*
+- **Feud lines** (Appalachian hollows: Tug Fork, level 14; built). Two families on either side of the Tug Fork both say they saw the wampus cat first, and both want it shot. Walk both banks, read the tracks, and find it saw them. *After: The New River Gorge Shrieker.*
 - **The New River Gorge Shrieker** (The New River Gorge Shrieker, level 17; built, from the game). A sighting board in New River Gorge: the birdwatcher saw the Snallygaster. Three signs lead to its lair.
 
 **unlock**
@@ -188,8 +188,8 @@ Region 3, from level 18.
 
 **side**
 
-- **The fair hodag** (Great North Woods: Rhinelander, level 18; idea). Rhinelander's fair wants Shepard's 1896 wired wooden hodag rebuilt. Find the parts in town. On fair night a real one comes to look at it. *After: The Wooden One.*
-- **Portage** (Great North Woods: Boundary Waters, level 21; idea). In the Boundary Waters you carry a canoe lake to lake over the portage trails. Every portage has a snapped spruce on it, snapped from the inside: a splintercat's trail.
+- **The fair hodag** (Great North Woods: Rhinelander, level 18; built). Rhinelander's fair wants Shepard's 1896 wired wooden hodag rebuilt. Find the parts in town. On fair night a real one comes to look at it. *After: The Wooden One.*
+- **Portage** (Great North Woods: Boundary Waters, level 21; built). In the Boundary Waters you carry a canoe lake to lake over the portage trails. Every portage has a snapped spruce on it, snapped from the inside: a splintercat's trail.
 - **The Nicolet Brute** (The Nicolet Brute, level 22; built, from the game). A sighting board in Nicolet: the birdwatcher saw the Beast of Bray Road. Three signs lead to its lair.
 - **The Boundary Waters Brute** (The Boundary Waters Brute, level 25; built, from the game). A sighting board in Boundary Waters: the deputy saw the Splintercat. Three signs lead to its lair.
 

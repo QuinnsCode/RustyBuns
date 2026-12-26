@@ -4,6 +4,7 @@
 import { Cog, Orbit, TriangleAlert, Users, Zap, ZapOff, type IconNode } from "lucide";
 import { CRAFT_NAME, type Role } from "../names.ts";
 import { boardable, capturing, mix, spooling, type Ship, type World } from "../sim/world.ts";
+import { anomalyChips } from "./anomalies.ts";
 import { icon as svg, tip } from "./hud.ts";
 
 /** Seconds the reveal stays up from the start of a battle. */
@@ -27,13 +28,13 @@ export function drawTakedown(w: World, roleIcon: Record<Role, IconNode>) {
   let html = "";
   if (s) {
     const c = s.core!, dead = c.drive <= 0, left = Math.ceil(c.spool - c.spooled);
-    html += `<span class="spool${dead ? " stopped" : ""}" ${tip(dead ? "Drive dead" : "Jump drive", dead ? `${s.name} can't jump` : w.ground ? `${s.name} jumps from their lane exit once this fills` : `${s.name} jumps when this fills`)}>${svg(dead ? ZapOff : Orbit)}<em>${dead ? "Their drive is dead" : left > 0 ? "They jump in" : "They run for their lane"}</em>${meter(c.spooled / c.spool, "jmp")}<b class="num">${dead || left <= 0 ? "" : mmss(left)}</b></span>`;
+    html += `<span class="spool${dead ? " stopped" : ""}" ${tip(dead ? "Drive dead" : "Jump drive", dead ? `${s.name} can't jump` : w.ground?.exits ? `${s.name} jumps from their lane exit once this fills` : `${s.name} jumps when this fills`)}>${svg(dead ? ZapOff : Orbit)}<em>${dead ? "Their drive is dead" : left > 0 ? "They jump in" : "They run for their lane"}</em>${meter(c.spooled / c.spool, "jmp")}<b class="num">${dead || left <= 0 ? "" : mmss(left)}</b></span>`;
   }
   if (dying) html += `<span class="cornered" ${tip("Cornered", `${dying.name}'s engines are going: she'll launch everything`)}>${svg(TriangleAlert, 20)}<em>All her fighters in</em><b class="num">${Math.ceil(dying.core!.diesAt - w.t)}</b></span>`;
   // The marines aboard: their capture clock, the way the jump bar is shown.
   const cap = capturing(w);
   if (cap) html += `<span class="capture" ${tip("Boarding", `${cap.ship.name} is ours when this fills. Their fighters near her break it.`)}>${svg(Users)}<em>Boarding</em>${meter(cap.done, "cap")}<b class="num">${Math.ceil(cap.left)}s</b></span>`;
-  put("jump", html);
+  put("jump", html + anomalyChips(w));
 }
 
 /** A capital ship's drive and engine bars, under its shield and hull bars. */
