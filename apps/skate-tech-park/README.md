@@ -105,6 +105,7 @@ bun scripts/trailers.ts skate-tech-park/trailer
 - `trailer/film.json` is the shot list (`@rustybuns/util/lab/shotlist`): cameras, cuts and captions. A take's note is its ride and the second of it to start at. The cameras keep the board between themselves and the park's landmark; a ride with `stay` leaves them standing where the board is at that second, as beside the tent and where the leap lands. The park's edge wall is hidden while a film is shot.
 - `trailer/score.ts` makes the music from code, with a clack where the board pops or lands. `trailer/timeline.ts` holds the seconds the music turns on: move a cut there and in `film.json` together.
 - `bun apps/skate-tech-park/trailer/shoot.ts --stills` draws the middle of every shot on one sheet, and `--at 1,2.5` just those seconds. The 1080p film lands in `trailer/out/`, which git ignores.
+- Two Macs: a Mac with no `ffmpeg` shoots the frames (`trailer/shoot.ts --frames`, into `trailer/out/frames`). Copy the folder over, and `FILM_FRAMES=<folder> bun scripts/trailers.ts skate-tech-park/trailer` joins them with the score, opening no browser.
 
 ## An agent can ride it
 

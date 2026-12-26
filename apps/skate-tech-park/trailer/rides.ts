@@ -43,10 +43,10 @@ export const RIDES: Record<string, Ride> = {
     { seconds: 1.1, push: 0.3 }, { seconds: 1.1, ollie: true, trick: "tre flip" }, { seconds: 1.5, push: 0.3 },
   ] },
   // both on the arch's open side, where the ramps and blocks stand thickest
-  arch: { park: "arches", weather: "golden", at: { x: 701.34, z: -738.95, yaw: 0.4408, speed: 16.03 }, face: 1.588, marks: MARKS, moves: [
+  arch: { park: "arches", weather: "noon", at: { x: 701.34, z: -738.95, yaw: 0.4408, speed: 16.03 }, face: 1.588, marks: MARKS, moves: [
     { seconds: 0.9832, push: 1 }, { seconds: 0.9676, ollie: true, trick: "360 hardflip" }, { seconds: 0.6702, manual: "tail" }, { seconds: 0.5471, push: 1 }, { seconds: 0.9789, ollie: true, trick: "double kickflip" }, { seconds: 1.4, push: 0.6 },
   ] },
-  arch2: { park: "arches", weather: "golden", at: { x: 709.6, z: -720.79, yaw: 2.4816, speed: 17.66 }, face: 1.616, marks: MARKS, moves: [
+  arch2: { park: "arches", weather: "noon", at: { x: 709.6, z: -720.79, yaw: 2.4816, speed: 17.66 }, face: 1.616, marks: MARKS, moves: [
     { seconds: 0.6841, push: 1 }, { seconds: 1.1704, ollie: true, trick: "tre flip" }, { seconds: 0.526, manual: "tail" }, { seconds: 0.6629, push: 1 }, { seconds: 1.0898, ollie: true, trick: "laser flip" }, { seconds: 1.4, push: 0.6 },
   ] },
   falls: { park: "yosemite-falls", weather: "noon", at: { x: -319.35, z: -822.19, yaw: -0.7854, speed: 17.87 }, face: -0.825, marks: { ...MARKS, low: [1.6, 1.7, 5.2],low2: [0.8, 1.8, 5],look: [1.4, 2.4, -10] }, moves: [
