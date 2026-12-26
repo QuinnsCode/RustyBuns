@@ -3,7 +3,7 @@
 // to beat one cover. The wings you keep home decide how badly their counter hurts. No DOM here.
 import * as dm from "@rustybuns/util/dmath";
 import { runPlay, runRoute, wingsOf } from "./plays.ts";
-import { BIG, ON_DECK, addShip, addWing, alive, craftSpeed, emptyWorld, launchWings, nextCall, onDeck, rand, say, sees, ship, spool, type Brain, type Ship, type Wing, type World } from "./world.ts";
+import { BIG, ON_DECK, addShip, addWing, alive, emptyWorld, launchWings, nextCall, onDeck, rand, say, sees, ship, spool, type Brain, type Ship, type Wing, type World } from "./world.ts";
 
 export const CALLS = ["hammer", "apart", "flood"] as const;
 export type CallId = (typeof CALLS)[number];
@@ -239,6 +239,3 @@ export const theirCaptain: Brain = (w) => {
     for (const g of strikers(w)) if (!c.watch.includes(g.id)) rearm(g);
   }
 };
-
-/** How long a bomber wing takes to reach her, for the page's clock. */
-export const flightTime = (w: World) => { const t = w.call && ship(w, w.call.prey), d = w.call && ship(w, w.call.decks[0]); return t && d ? dm.hypot(t.x - d.x, t.z - d.z) / craftSpeed(w, "bomber") : 0; };

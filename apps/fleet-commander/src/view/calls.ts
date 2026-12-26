@@ -33,7 +33,6 @@ export function mountCallPanel(el: HTMLElement, send: (id: CallId, home: number)
     press,
     /** 4 on the keyboard: none, one, two, none. */
     cycleHome: () => setHome((home + 1) % (HOME_MAX + 1)),
-    get home() { return home; },
     click(w: World | null, t: EventTarget | null) {
       const b = t instanceof Element ? t.closest("button") : null;
       if (b?.dataset.home) setHome(Number(b.dataset.home));
