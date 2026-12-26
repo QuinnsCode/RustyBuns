@@ -70,4 +70,4 @@ test("the hodag's launcher leaves the ground and its feet go with it, and its ta
     expect(low / p.tall).toBeGreaterThan(-0.005);
     if (id === "launcher") { expect(high / p.tall).toBeGreaterThan(0.25); expect(pop).toBeLessThan(0.3); }
   }
-}, 60_000);
+}, 30_000);
