@@ -3,9 +3,9 @@
 // in the lobby You > Sound says its levels are set inside a room, with no one's name or lights in it (#8175).
 import { expect, setDefaultTimeout, test } from "bun:test";
 import { load, until, type Tab } from "../../../scripts/chrome.ts";
-import { chrome, hasChrome, openTab, useBrowser, vite } from "./browser-kit.ts";
+import { chrome, draws, hasChrome, noDraws, openTab, useBrowser, vite } from "./browser-kit.ts";
 
-setDefaultTimeout(240_000); // slow: a jam room with its bloom in software GL on CI's runners
+setDefaultTimeout(240_000); // slow: one picture of a jam room with its bloom, in software GL on CI's runners
 useBrowser();
 
 /** How much of the page is black (0 to 1), from a screenshot: the room skips drawing some frames, and its canvas reads empty in those. */
@@ -25,6 +25,12 @@ async function black(tab: Tab): Promise<number> {
 test.skipIf(!hasChrome)("stand up and see the room, Esc closes You alone, and the lobby's Sound is about no room", async () => {
   const tab = await openTab(chrome.cdp, { w: 1000, h: 700 });
   const page = <T>(expr: string) => tab.eval<T>(`(async () => (${expr}))()`);
+  await noDraws(tab);
+  // three.js tells its devtools hook about each scene it makes: kept, so the test can reach your figure
+  await tab.call("Page.addScriptToEvaluateOnNewDocument", { source: `
+    window.scenes = [];
+    window.__THREE_DEVTOOLS__ = new EventTarget();
+    window.__THREE_DEVTOOLS__.addEventListener("observe", (e) => { if (e.detail.isScene) window.scenes.push(e.detail); });` });
   // medium: the lightest graphics with the bloom on
   await load(chrome.cdp, tab, `${vite.url}jam.html?room=stand-up&studio=live-room&quality=medium&sit=keys`, 0);
   await until(tab, `!!window.qjam && !!document.getElementById("play")?.getClientRects().length`, "the room's Enter", 60_000);
@@ -32,9 +38,26 @@ test.skipIf(!hasChrome)("stand up and see the room, Esc closes You alone, and th
   await until(tab, `qjam.state().you.seat === "keys"`, "a seat at the keys");
   await page(`qjam.stand()`);
   await until(tab, `qjam.state().you.seat === null && qjam.cameraStill()`, "the camera behind you, at rest", 60_000);
-  const seen: number[] = [];
-  for (let i = 0; i < 6; i++) seen.push(await black(tab));
-  expect(Math.max(...seen)).toBeLessThan(0.5);
+  // the bug needed one edge pixel whose colour was read a hair below zero, which most frames don't have: here your whole
+  // figure's is, so the first picture tells. (Much below zero, the look's root has a minus on both sides and comes out fine.)
+  expect(await page<number>(`(() => {
+    let n = 0;
+    for (const scene of scenes) scene.traverse(({ geometry }) => {
+      const { surface, color } = geometry?.attributes ?? {};
+      if (surface && color) { color.array.fill(-0.0005); color.needsUpdate = true; n++; }
+    });
+    return n;
+  })()`)).toBeGreaterThan(0);
+  const size = (width: number, height: number) => tab.call("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false });
+  await size(400, 280);
+  expect(await black(tab)).toBeGreaterThan(0.4); // no room drawn: all black but the page's own words and buttons
+  await draws(tab, true);
+  // one picture is enough, unless it caught a frame the room skipped
+  let dark = 1;
+  for (let i = 0; i < 3 && dark > 0.25; i++) dark = await black(tab);
+  await draws(tab, false);
+  await size(1000, 700);
+  expect(dark).toBeLessThan(0.25);
 
   const esc = () => page(`void document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", code: "Escape", bubbles: true, cancelable: true }))`);
   await page(`document.getElementById("qs-you").click()`);

@@ -25,10 +25,11 @@ const apps = (max: number) => or(arr(oneOf(APPS), max, { drop: true }), []);
 const sections = or(arr(oneOf(SECTIONS), SECTIONS.length, { drop: true }), []);
 
 /** The Green Room's tabs, along the top: Tours (what to try, ticked as you do it), News (your feed and every app), then one per part of the world. */
-export const TABS = ["tours", "news", "learn", "studio", "build", "event"] as const;
+export const TABS = ["tours", "news", "learn", "build", "event"] as const;
 export type TabId = (typeof TABS)[number];
-/** The tab you land on. "home" was News before there were tours, and what everyone kept without choosing: it reads as Tours. */
-const Land: Guard<TabId> = (v) => (v === "home" ? "tours" : oneOf(TABS)(v));
+/** The tab you land on. "home" was News before there were tours, and what everyone kept without choosing: it reads as Tours. "studio" was
+ *  a tab of its own until its lane became Build (#8183). */
+const Land: Guard<TabId> = (v) => (v === "home" ? "tours" : v === "studio" ? "build" : oneOf(TABS)(v));
 /** The things to try on the Tours tab (src/tours.ts), here so the Worker checks a layout without the pages. */
 export const TOUR_IDS = ["daw", "decks", "world", "jam", "circuits", "lessons", "event", "festival", "model", "speaker", "board", "rack"] as const;
 export type TourId = (typeof TOUR_IDS)[number];

@@ -31,5 +31,6 @@
   "prop.hailring": {"glb":"assets/prop.hailring.glb","placeholder":{"shape":"ring","size":[2,0.1,2],"color":"#7fd8ff"}},
   "prop.console": {"glb":"assets/prop.console.glb","placeholder":{"shape":"box","size":[1.4,1.1,0.6],"color":"#1d3a5c"}},
   "prop.ghostlines": {"glb":"assets/prop.ghostlines.glb","placeholder":{"shape":"ghostlines","size":[2.2,0.8,2.2],"color":"#ffb36b"}},
+  "prop.fighter": {"glb":"assets/prop.fighter.glb","placeholder":{"shape":"craft","size":[8.4,3,12]},"fit":"z"},
   "set.war": {"glb":"assets/set.war.glb","placeholder":{"shape":"war","size":[1,1,1]}}
 }

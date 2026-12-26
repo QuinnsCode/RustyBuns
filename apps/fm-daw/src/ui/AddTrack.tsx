@@ -1,19 +1,25 @@
 // Add a track: MIDI or audio. MIDI is a piano you can play at once, with every instrument beside it to change to; audio is a
 // mic or guitar, or a file. The same list opens on any track to change its instrument, and the notes stay.
 import { useEffect, useRef, useState } from "react";
-import { bank, pluginPicks, seshPicks, shelves, type Pick } from "../instrument-pick.ts";
+import { nameOf } from "../chat.ts";
+import { bank, pluginPicks, seshPicks, sharedPicks, shelves, type Pick } from "../instrument-pick.ts";
 import type { PluginChoice } from "../plugin-track.ts";
 import type { Project } from "../project.ts";
+import { MAX_SHARED, type Shared, type SharedClient } from "../shared-instruments.ts";
 import { Icon, ICONS } from "./AddMenu.tsx";
 import { AUDIO_ACCEPT } from "./import.ts";
-import { forgetInstrument, keepInstrument, useMyInstruments } from "./my-instruments.ts";
+import { forgetInstrument, keepInstrument, minePick, useMyInstruments, type Mine } from "./my-instruments.ts";
 
 /** Which question is up: what to add, or which instrument `track` plays (`fresh`: it was just added as a piano). */
 export type Adding = { ask: "kind" } | { ask: "instrument"; track: number; fresh: boolean };
 
-// lucide (ISC): plus, bookmark-plus
+/** What this sesh's people shared: the list, who you are in it (null offline) and what everyone is called. */
+export interface SeshShelf { list: readonly Shared[]; you: string | null; names: Record<string, string>; leads: boolean; send(m: SharedClient): void }
+
+// lucide (ISC): plus, bookmark-plus, users
 const PLUS = <><path d="M5 12h14" /><path d="M12 5v14" /></>;
 const KEEP = <><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z" /><path d="M12 7v6" /><path d="M15 10H9" /></>;
+const SHARE = <><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M22 21v-2a4 4 0 0 0-3-3.87" /><path d="M16 3.13a4 4 0 0 1 0 7.75" /></>;
 
 export function AddTrackButton(props: { onAdd(): void; open: boolean }) {
   return <button className="ghost add-track" aria-expanded={props.open} onClick={props.onAdd}><Icon>{PLUS}</Icon>Add a track</button>;
@@ -28,6 +34,7 @@ export function AddTrack(props: {
   keys: React.ReactNode;
   /** The plugin instruments found here. */
   plugins(): Promise<PluginChoice[]>;
+  sesh: SeshShelf;
   onMidi(): void; onAudio(): void; onFile(f: File): void; onPick(track: number, p: Pick): void; onClose(): void;
 }) {
   const { adding } = props, box = useRef<HTMLElement>(null), file = useRef<HTMLInputElement>(null);
@@ -55,10 +62,28 @@ export function AddTrack(props: {
     </section>
   );
 
-  const { track } = adding, t = props.project.tracks[track];
-  const from = shelf === "all" ? [...found.filter((x) => x.group === "Recorded"), ...bank(), ...found.filter((x) => x.group !== "Recorded")] : shelf === "mine" ? mine : seshPicks(props.project, track);
+  const { track } = adding, { sesh } = props, t = props.project.tracks[track];
+  const from = shelf === "all" ? [...found.filter((x) => x.group === "Recorded"), ...bank(), ...found.filter((x) => x.group !== "Recorded")] : shelf === "mine" ? mine.map(minePick) : [...sharedPicks(sesh.list), ...seshPicks(props.project, track)];
   const rows = shelves(from, find);
-  const keep = () => setSaid(keepInstrument(t.name || "My instrument", t.params) ? `${t.name} is in Mine` : "This browser wouldn't keep it");
+  const keep = () => void keepInstrument(t.name || "My instrument", t.params).then(setSaid);
+  const sharedHere = (m: Mine) => sesh.list.some((s) => s.who === sesh.you && s.name === m.name);
+  const takeOut = (who: string, name: string) => { sesh.send({ t: "instrument-unshare", who, name }); setSaid(`${name} isn't shared here any more. Tracks that use it keep their sound`); };
+  function turnShare(m: Mine) {
+    if (sesh.you && sharedHere(m)) return takeOut(sesh.you, m.name);
+    if (sesh.list.length >= MAX_SHARED) return setSaid("This sesh's list is full. Take one out first");
+    sesh.send({ t: "instrument-share", name: m.name, params: m.params });
+    setSaid(`${m.name} is shared with this sesh`);
+  }
+  const small = (label: string, icon: React.ReactNode, onClick: () => void, on?: boolean) => <button className={on ? "icon-btn tiny on" : "icon-btn tiny"} aria-pressed={on} onClick={onClick} aria-label={label} title={label}><Icon>{icon}</Icon></button>;
+  /** What a pick on this shelf has beside it: in Mine, share and forget; one shared here, a way out for its owner or a leader. */
+  function beside(x: Pick) {
+    const m = shelf === "mine" && mine.find((y) => y.name === x.name), { who } = x;
+    if (m) return <>
+      {sesh.you && small(`Share ${m.name} with this sesh`, SHARE, () => turnShare(m), sharedHere(m))}
+      {small(`Take ${m.name} out of Mine`, ICONS.x, () => void forgetInstrument(m).then(setSaid))}
+    </>;
+    return who && (who === sesh.you || sesh.leads) ? small(`Stop sharing ${x.name} here`, ICONS.x, () => takeOut(who, x.name)) : null;
+  }
   return (
     <section className="add-panel" ref={box} aria-label={`Instrument for ${t.name}`} onKeyDown={onKeyDown}>
       <header>
@@ -79,13 +104,13 @@ export function AddTrack(props: {
         {rows.map((r) => (
           <div key={r.group} className="add-shelf" role="group" aria-label={r.group}>
             <h3>{r.group}</h3>
-            <div>{r.picks.map((x) => <span key={`${x.plugin?.path ?? ""}${x.name}`} className="add-pick">
-              <button className="ghost" aria-pressed={x.name === t.name} onClick={() => props.onPick(track, x)}>{x.name}</button>
-              {shelf === "mine" && <button className="icon-btn tiny" onClick={() => { forgetInstrument(x.name); setSaid(`${x.name} is out of Mine`); }} aria-label={`Take ${x.name} out of Mine`} title={`Take ${x.name} out of Mine`}><Icon>{ICONS.x}</Icon></button>}
+            <div>{r.picks.map((x) => <span key={`${x.who ?? x.plugin?.path ?? ""}${x.name}`} className="add-pick">
+              <button className="ghost" aria-pressed={x.name === t.name} title={x.who && `Shared by ${nameOf(sesh, x.who)}`} onClick={() => props.onPick(track, x)}>{x.name}</button>
+              {beside(x)}
             </span>)}</div>
           </div>
         ))}
-        {!rows.length && <p>{find ? `Nothing called ${find} here.` : shelf === "mine" ? "Nothing kept yet. Make a sound you like, then press Keep this one." : "No one else has an instrument on yet."}</p>}
+        {!rows.length && <p>{find ? `Nothing called ${find} here.` : shelf === "mine" ? "Nothing kept yet. Make a sound you like, then press Keep this one." : "Nothing here yet. Share one from Mine, or put an instrument on another track."}</p>}
       </div>
     </section>
   );
