@@ -6,7 +6,7 @@ import { lessonHref, roles } from "./lesson-lock.ts";
 import { addCommands } from "@rustybuns/util/commands";
 import { mountShell } from "./shell.ts";
 import { COURSE_MINUTES, ICON, iconSvg, LESSON_GROUPS, LESSONS, pathOf } from "./paths.ts";
-import { lessonsDone } from "./lessons-done.ts";
+import { lessonsDone, onLessonsDone } from "./lessons-done.ts";
 
 // lucide (ISC): printer
 const PRINTER = '<path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6"/><rect x="6" y="14" width="12" height="8" rx="1"/>';
@@ -47,22 +47,29 @@ const style = document.createElement("style");
 style.textContent = CSS;
 document.head.append(style);
 
-const done = new Set(lessonsDone());
+const TICK = iconSvg(ICON.done, 18);
 const groups = LESSON_GROUPS.map((g) => `<h2>${esc(g.say)}</h2><ol>${g.lessons.map((l) => {
   const n = LESSONS.indexOf(l) + 1, where = l.href.startsWith("/studio.html") ? "the gear room" : l.href.startsWith("/jam.html") ? "the studio room, at its gear wall" : pathOf(l.on).name;
-  return `<li data-lesson="${l.id}"><span class="n">${n}</span><span class="name"><a href="${esc(lessonHref(l, roles()))}">${esc(l.name)}</a>${done.has(l.id) ? iconSvg(ICON.done, 18) : ""}</span><span class="min">${l.minutes} min</span>`
+  return `<li data-lesson="${l.id}"><span class="n">${n}</span><span class="name"><a href="${esc(lessonHref(l, roles()))}">${esc(l.name)}</a><span class="tick"></span></span><span class="min">${l.minutes} min</span>`
     + `<p class="does">${esc(l.does)}</p><ul class="learn">${l.learn.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>`
     + `<p class="where">Runs in ${esc(where)}${l.signIn ? ", signed in" : ""}. After it, students can ${esc(l.canNow)}.</p></li>`;
 }).join("")}</ol>`).join("");
 
 document.getElementById("course")!.innerHTML = `<header><h1><small>Qollab Studio · Learn</small>The course, for teachers</h1>
 <div class="tools"><button type="button" id="print">${iconSvg(PRINTER, 18)}Print</button></div></header>
-<p class="how">${LESSONS.length} lessons, about ${Math.round(COURSE_MINUTES / 6) / 10} hours in all. Take them in order: each one uses what the one before taught. Every step is checked on the gear as students go, and says why when something is wrong. Each lesson starts with what students will learn, and ends with what they can now do. Nobody needs an account. A tick shows a lesson finished in this browser.</p>
+<p class="how">${LESSONS.length} lessons, about ${Math.round(COURSE_MINUTES / 6) / 10} hours in all. Take them in order: each one uses what the one before taught. Every step is checked on the gear as students go, and says why when something is wrong. Each lesson starts with what students will learn, and ends with what they can now do. Nobody needs an account. A tick shows a lesson you finished.</p>
 ${groups}`;
+/** Tick what is finished: again when your account brings more. */
+function ticks() {
+  const done = lessonsDone();
+  for (const li of document.querySelectorAll<HTMLElement>("li[data-lesson]")) li.querySelector(".tick")!.innerHTML = done.includes(li.dataset.lesson ?? "") ? TICK : "";
+}
+ticks();
+onLessonsDone(ticks);
 document.getElementById("print")!.addEventListener("click", () => print());
 
 addCommands([
-  { name: "qcourse_lessons", title: "The course's lessons", group: "Qollab Studio", description: "Every Learn lesson in course order: its number, id, name, minutes, what it teaches and its address, and whether this browser finished it.", execute: () => ({ minutes: COURSE_MINUTES, lessons: LESSONS.map((l, i) => ({ n: i + 1, id: l.id, name: l.name, minutes: l.minutes, learn: l.learn, href: l.href, done: done.has(l.id) })) }) },
+  { name: "qcourse_lessons", title: "The course's lessons", group: "Qollab Studio", description: "Every Learn lesson in course order: its number, id, name, minutes, what it teaches and its address, and whether you finished it.", execute: () => ({ minutes: COURSE_MINUTES, lessons: LESSONS.map((l, i) => ({ n: i + 1, id: l.id, name: l.name, minutes: l.minutes, learn: l.learn, href: l.href, done: lessonsDone().includes(l.id) })) }) },
   { name: "qcourse_print", title: "Print the course", group: "Qollab Studio", description: "Opens the browser's print dialog for this page.", agent: false, execute: () => print() },
 ]);
 // the shared bar (shell.ts): the logo home (the old Front door link), the page's name, the look in settings; its search is Cmd+K

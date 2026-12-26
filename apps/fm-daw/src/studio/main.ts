@@ -145,10 +145,11 @@ import { RoomTubes } from "../dj/room-tube.ts";
 import { echoOf, guitarSettings, inputAt, inputTrack, lagWords, type Input, type Lag, boardSettings } from "../guitar.ts";
 import { mountLane } from "./lane.tsx";
 import { mountHelp } from "./help.ts";
+import { mountLearningMode } from "./learning-mode.ts";
 import { mountLessonCard } from "./lesson-card.ts";
 import { roomGuide } from "./lesson-guide.ts";
 import { GuideCam } from "../room/guide-cam.ts";
-import { type Mark, LESSON_GEAR, Lessons, bringsKit, markAt } from "./lessons.ts";
+import { type Mark, LESSON_GEAR, LESSONS, Lessons, bringsKit, markAt } from "./lessons.ts";
 import { mountRoomStates, padCard } from "../room-states.ts";
 import { classOf, lessonLine } from "./class.ts";
 import { mountClassCard } from "./class-card.ts";
@@ -1114,7 +1115,9 @@ function learn(id: string) {
 }
 // the guide (lesson-guide.ts): each new step flies the view to the gear on the wall and back; Show me or the pad's X again
 const guideCam = new GuideCam();
+let learning: ReturnType<typeof mountLearningMode> | null = null; // made with the room's own buttons, below
 const lessonCard = mountLessonCard($("hud"), lessons, {
+  learning: (s) => learning?.tab(s) ?? null,
   guide: roomGuide(guideCam, {
     target: () => { const m = lessons.state()?.mark, at = m && markAt(atWall.room, m); if (!at) return null; const v = gearScene.group.localToWorld(new THREE.Vector3(...at)); return [v.x, v.y, v.z]; },
     eye: () => cameraPose(jam),
@@ -2627,6 +2630,11 @@ function addCardOnce() {
 if (here && peopleBtn) curated = curateStudio({ shell: qs, add: () => addPanel?.toggle(true), room: [$("sources-open"), $("desk-open"), decksBtn, states.button], take: takeBar.el, strip: strip.el, stand: () => { if (jam.me.seat) sitOrStand(); }, seat: $("seat"), main: $("source-near"), people: peopleBtn, heard: $("heard") });
 
 if (chatBox) qs.slot("faces").append(chatBox.button);
+// Live or Learning mode (learning-mode.ts), in a room: a lesson picked starts as a link's does (`play`). The build sheet's is the gear room's alone
+if (here) {
+  learning = mountLearningMode({ into: qs.slot("faces"), here: LESSONS.map((l) => l.id).filter((id) => id !== "sheet"), start: (id) => { lessonAsked = id; play(); }, changed: () => lessonCard.frame() });
+  lessonCard.frame();
+}
 function menu() { if (phase !== "play") seatBar.sync(false); states.button.hidden = phase !== "play" || !here; social?.show(phase === "play"); chatBox?.show(phase === "play"); if (plugIn) { plugIn.button.hidden = phase !== "play"; if (phase !== "play") plugIn.toggle(false); } tune.show(!!here && phase === "play"); decksBtn.hidden = phase !== "play"; $("menu").hidden = phase === "play" || sweeping || states.paused; door(); people(); invites(); if (phase === "menu") void refreshHub(); }
 /** The room has a password and turned this page away for it (world.ts locked): the entry panel asks for it. */
 function gated() { return !!here && status.state === "full" && (status.full === "code" || status.full === "tries"); }
@@ -2931,6 +2939,8 @@ const harness = {
   wall: async () => { const { spec, ...heard } = atWall.wall(), s = await wallLine?.state() ?? null; return { heard: { ...heard, modules: spec.modules.map((m) => m.id), cables: spec.cables }, modules: s?.modules ?? null, load: s?.load ?? null }; },
   /** A box on the wall's floor in studio metres (x, z), to walk up to. */
   gearAt: (id: string) => atWall.at(id),
+  /** Learning mode, after switching it when `on` is given: whether it is on, the lessons it lists and the ones finished (null in the lobby). */
+  learning: (on?: boolean) => { if (on !== undefined) learning?.turn(on); return learning?.state() ?? null; },
   /** A setup lesson (lessons.ts): start one (guitar, voice, pa; the PA one brings its kit), null leaves it; then the lesson as it stands and the ones finished. */
   lesson: (id?: string | null) => { const a = id === null ? (lessons.leave(), { ok: true }) : id ? learn(id) : { ok: true }; lessonCard.frame(); const lesson = lessons.state(); lessonMark = lesson?.mark ?? null; return { ...a, lesson, finished: [...lessons.finished], marker: lessonMark && markAt(atWall.room, lessonMark) }; },
   /** The class card (L, class.ts): open or close it (left out: as it is); then whether it's open and the class as this page heard it. */

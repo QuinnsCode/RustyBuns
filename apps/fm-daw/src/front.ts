@@ -15,7 +15,7 @@ import { eqosys } from "@rustybuns/util/eqosys";
 import { APP, EQOSYS, SIGN_IN_FROM } from "./account.ts";
 import { keepScheme } from "./scheme-client.ts";
 import { SKIN } from "./guest-list.ts";
-import { lessonsDone } from "./lessons-done.ts";
+import { lessonsDone, onLessonsDone } from "./lessons-done.ts";
 import { mountLearnBoard } from "./learn-board.ts";
 import { lessonHref, lessonOpen, LOCK, lockSay, roles } from "./lesson-lock.ts";
 import { COURSE_PAGE, DEMOS, DOOR, FLOWS, ICON, iconSvg, LESSON_GROUPS, LESSONS, PATHS, pathOf, SECTORS, STUDIO_RECORD, stepHref, TONES, TOUR_PAGE, type Newest, type PathId, type Sector, type SectorId } from "./paths.ts";
@@ -96,7 +96,7 @@ const appList = (id: SectorId) => {
     join.addEventListener("click", (e) => { e.preventDefault(); joining.ask(); });
     first.append(join);
   }
-  // the lessons are one course, in order: a lesson finished in this browser (lessons-done.ts) wears a check for its icon
+  // the lessons are one course, in order: a lesson finished (lessons-done.ts) wears a check for its icon
   const done = id === "learn" ? lessonsDone() : [];
   if (id === "learn") LESSON_GROUPS.forEach((g) => {
     const head = document.createElement("li"), say = document.createElement("span");
@@ -111,7 +111,7 @@ const appList = (id: SectorId) => {
       li.append(a); ul.append(li);
     }
   });
-  // the course's teacher page, and how far this browser has come through it
+  // the course's teacher page, and how far you have come through it
   if (id === "learn") {
     const li = document.createElement("li"), a = document.createElement("a");
     li.className = "lesson course"; a.href = COURSE_PAGE; a.dataset.course = "";
@@ -146,7 +146,7 @@ for (const s of SECTORS) {
   const cards = section.querySelector(".cards")!;
   cards.before(appList(s.id));
   // Learn's shelf: the paths, the tune-your-view quiz on a first visit (learn-board.ts)
-  if (s.id === "learn") { const board = document.createElement("div"); board.className = "lb"; cards.before(board); mountLearnBoard(board); }
+  if (s.id === "learn") { const board = document.createElement("div"); board.className = "lb"; cards.before(board); onLessonsDone(mountLearnBoard(board).redraw); }
   for (const p of appsOf(s.id)) {
     const a = document.createElement("a");
     a.className = "path";
@@ -184,6 +184,8 @@ for (const s of SECTORS) {
   tabs.querySelector(".tablist")!.append(b); tabFor.set(s.id, b);
 }
 const hero = mountHero(document.getElementById("hero")!, SECTORS.map((s) => ({ id: s.id, word: s.word, tone: TONES[s.id], face: FACE, list: appList(s.id) })), go);
+// more lessons finished, on your account or in another tab: Learn's lists tick them, on its lane and on its shelf
+onLessonsDone(() => { for (const ul of document.querySelectorAll('[data-lane="learn"] .apps, [data-sector="learn"] .apps')) ul.replaceChildren(...appList("learn").childNodes); });
 document.getElementById("field-back")!.addEventListener("click", () => go(null));
 
 let reading: SectorId | null = null, frame = 0;

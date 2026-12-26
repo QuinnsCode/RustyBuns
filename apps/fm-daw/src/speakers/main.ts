@@ -13,7 +13,8 @@ import { BoxFilter, GEAR_IDS, MATERIALS, PLANS, curveOf, cutList, design, encode
 import { GEAR_SIZES, gear as gearModel, gearLook, type GearId } from "@rustybuns/models/gear";
 import { cabinet, cabinetParts, solidcraftScript } from "@rustybuns/models/speaker";
 import { h, iconButton } from "../amp/dom.ts";
-import { myStacks, signIn } from "../kept-page.ts";
+import { myStacks } from "../kept-page.ts";
+import { signIn } from "../sign-in.ts";
 import { keepScheme } from "../scheme-client.ts";
 import { idOf } from "../kept.ts";
 import { icon } from "../amp/icons.ts";

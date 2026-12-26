@@ -4,8 +4,9 @@
 // (the jam room's levels and people, its keys card, its graphics) with `add`. The room's setup is not
 // yours alone, so it stays in the room's own Room box. Your choices are kept by you-keep.ts, on your account when
 // signed in. Drawn once a page, in the shared bar (shell.ts).
-import { eqosys } from "@rustybuns/util/eqosys";
-import { APP, EQOSYS, SIGN_IN_FROM } from "./account.ts";
+import { EQOSYS } from "./account.ts";
+import { lessonsOnAccount } from "./lessons-keep.ts";
+import { signIn } from "./sign-in.ts";
 import { localMe } from "./ui/me.ts";
 import { scopeLine } from "./scope-line.ts";
 import { saveTheme } from "./ui/theme.ts";
@@ -111,12 +112,6 @@ let made: You | null = null;
 let nameOf: (() => string) | undefined;
 let redraw = () => {};
 
-/** The shared sign-in on a page that brings none of its own (as kept-page.ts does). */
-function signIn() {
-  const eq = eqosys({ app: APP, url: EQOSYS, from: SIGN_IN_FROM, prefix: "qollab-studio" });
-  return { ready: eq.ready, token: () => { const l = eq.login(); return l && eq.fresh(l, 5_000) ? l.token : null; } };
-}
-
 /** The You menu on this page, made once. A page with its own eqosys sign-in passes its `token` and `ready`, and
  *  the `name` it knows you by (else your chat name). */
 export function mountYou(o: { token?: () => string | null; ready?: Promise<unknown>; name?: () => string } = {}): You {
@@ -130,6 +125,7 @@ export function mountYou(o: { token?: () => string | null; ready?: Promise<unkno
   document.head.append(style);
   const acct = o.token ? { token: o.token, ready: o.ready } : signIn();
   void youOnAccount(acct.token, acct.ready);
+  void lessonsOnAccount(acct.token, acct.ready);
   wearFont(loadYou().font, false);
 
   const fullName = () => nameOf?.() || localMe().name;

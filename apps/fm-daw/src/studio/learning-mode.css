@@ -1,0 +1,48 @@
+/* Learning mode (learning-mode.ts): the switch in the shared bar, and the list of lessons beside the gear. Teal is the
+   lesson frame's own colour (lesson-frame.css), here on what is on or done. */
+.learn-switch { box-sizing: border-box; display: flex; flex: none; gap: 2px; height: var(--qs-ctl, 44px); padding: 3px; border: 1px solid var(--qs-line); border-radius: var(--qs-r, 12px); background: var(--qs-panel); }
+.learn-switch button { display: flex; align-items: center; gap: 7px; min-width: 36px; height: 100%; padding: 0 12px; border: 0; border-radius: 9px; background: none; color: var(--qs-soft); font: 600 13px/1 var(--qs-body, system-ui), sans-serif; cursor: pointer; }
+.learn-switch button:hover { color: var(--qs-text); }
+.learn-switch button[aria-pressed="true"] { background: color-mix(in srgb, var(--qs-text) 14%, transparent); color: var(--qs-text); }
+.learn-switch button + button[aria-pressed="true"] { background: #2dd4bf; color: #0f1013; }
+.learn-switch button:focus-visible, .learn-panel :focus-visible { outline: 2px solid var(--qs-main-text); outline-offset: 1px; }
+
+.learn-panel { position: fixed; z-index: 28; top: var(--qs-content, 80px); right: calc(var(--qs-inset, 16px) + env(safe-area-inset-right, 0px)); box-sizing: border-box; width: 320px; max-height: calc(100dvh - var(--qs-content, 80px) - 56px); display: flex; flex-direction: column; padding: 10px; border-radius: 16px; background: var(--qs-panel); color: var(--qs-text); font: 600 14px/1.25 var(--qs-body, system-ui), sans-serif; box-shadow: inset 0 0 0 1px var(--qs-line), 0 20px 44px -12px rgba(0, 0, 0, .65); pointer-events: auto; }
+.learn-panel[hidden] { display: none; }
+.learn-panel header { flex: none; display: flex; align-items: center; gap: 8px; padding: 0 0 6px 6px; }
+.learn-panel header > svg { flex: none; color: #2dd4bf; }
+.learn-panel h2 { flex: 1; margin: 0; font: 400 20px/1.1 var(--qs-head, system-ui), sans-serif; }
+.learn-panel header button { display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--qs-soft); cursor: pointer; }
+.learn-panel header button:hover { background: var(--qs-line); color: var(--qs-text); }
+.learn-list { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.learn-list summary { display: flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 8px 0 4px; border-radius: 10px; cursor: pointer; list-style: none; }
+.learn-list summary::-webkit-details-marker { display: none; }
+.learn-list summary:hover, .learn-list li > :hover { background: color-mix(in srgb, var(--qs-line) 55%, var(--qs-panel)); }
+.learn-list summary > svg { flex: none; color: var(--qs-soft); }
+.learn-list details[open] > summary > svg { transform: rotate(90deg); }
+.learn-list summary b { flex: 1; font-weight: 700; }
+.learn-list summary span, .learn-list .min { flex: none; color: var(--qs-soft); font-size: 12px; }
+.learn-list ol { margin: 0; padding: 0 0 6px; list-style: none; }
+.learn-list li > * { box-sizing: border-box; display: flex; align-items: center; gap: 8px; width: 100%; min-height: 40px; padding: 4px 8px 4px 6px; border: 0; border-radius: 10px; background: none; color: var(--qs-text); font: inherit; text-align: left; text-decoration: none; cursor: pointer; }
+.learn-list li svg { flex: none; color: var(--qs-soft); }
+.learn-list li .done > svg:first-child { color: #2dd4bf; }
+.learn-list li .name { flex: 1; min-width: 0; }
+.learn-list li > [aria-current] { background: #2dd4bf; color: #0f1013; }
+.learn-list li > [aria-current] :is(svg, .min) { color: inherit; }
+.learn-more { margin: 6px 6px 2px; color: var(--qs-soft); font-weight: 400; }
+.learn-more a { color: var(--qs-text); }
+
+/* sat at an instrument, the list ends above the dock (curate.css); a class's card (help.css) stands beside the list */
+:root.qs-docked .learn-panel { max-height: calc(100dvh - var(--qs-content, 80px) - var(--qs-above-strip, 86px) - var(--qs-dock-h, 0px) - 8px); }
+@media (min-width: 721px) { :root:has(.learn-panel:not([hidden])) #class { right: 352px; } }
+
+/* a phone: one button for the switch, and the list is a sheet at the foot, over the lesson tab's height. The lesson you
+   are in has the screen, so the sheet waits until it is done or left */
+@media (max-width: 720px) {
+  .learn-switch { padding: 0; }
+  .learn-switch button:first-child, .learn-switch span { display: none; }
+  .learn-switch button { width: 42px; padding: 0; justify-content: center; border-radius: 11px; }
+  .learn-panel { z-index: 38; top: auto; bottom: calc(40px + env(safe-area-inset-bottom, 0px)); left: var(--qs-inset, 10px); right: var(--qs-inset, 10px); width: auto; max-height: 56dvh; }
+  .learn-panel.in-lesson { display: none; }
+}
+@media (pointer: coarse) { .learn-list summary, .learn-list li > * { min-height: 44px; } .learn-panel header button { width: 44px; height: 44px; } }
