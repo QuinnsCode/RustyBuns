@@ -109,7 +109,7 @@ export async function mount(page: Page, place: string) {
       words.style.opacity = String(Math.min(e, (card[1] - t) / 0.1)); words.style.transform = `translateX(${(1 - e) * -60}px)`;
     }
     const trick = document.getElementById("trick")!;
-    const combo = document.getElementById("combo")!, quiet = t < T.drop || card?.[2].kind === "name"; // no calls over the opening or the name
+    const combo = document.getElementById("combo")!, quiet = t < T.drop || t >= T.swap; // no calls over the opening, nor the board's last score over the car
     if (quiet) trick.style.opacity = "0";
     combo.style.opacity = quiet || !combo.textContent ? "0" : "1";
     return { air: s.air, grind: s.grind >= 0, bail: fell || s.bail > 0, trick: trick.style.opacity === "0" ? "" : trick.textContent ?? "" };
