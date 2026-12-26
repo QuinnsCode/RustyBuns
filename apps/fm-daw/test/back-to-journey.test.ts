@@ -4,7 +4,7 @@
 // The account's /you is played by the page's own fetch, as in join-journey.test.ts.
 import { expect, setDefaultTimeout, test } from "bun:test";
 import { load, until as pageUntil } from "../../../scripts/chrome.ts";
-import { chrome, hasChrome, openTab, useBrowser, vite } from "./browser-kit.ts";
+import { chrome, hasChrome, noDraws, openTab, useBrowser, vite } from "./browser-kit.ts";
 import { DOOR } from "../src/paths.ts";
 
 setDefaultTimeout(240_000); // slow: the jam room's page loads whole (three.js, in software GL on CI's runners)
@@ -30,6 +30,7 @@ interface Back { name: string; href: string; picture: boolean; since: string[] }
 
 test.skipIf(!hasChrome)("a returning account opens Home on Back to the last room it was in, and what's new since", async () => {
   const tab = await openTab(chrome.cdp, { w: 1280, h: 860 }, false);
+  await noDraws(tab); // nothing here reads pixels
   const door = `${vite.url}${DOOR.slice(1)}`;
   const signIn = () => tab.eval(`localStorage.setItem("qollab-studio.eqosys", "http://127.0.0.1:9"); localStorage.setItem("qollab-studio.login", ${JSON.stringify(LOGIN)}); 1`);
   const back = () => tab.eval<Back | null>("qgreen.state().back");

@@ -2,6 +2,7 @@ import { afterAll, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { local as boot } from "../src/local.ts";
 import { createHash } from "node:crypto";
 import { CSP, csp, headersFile, inlineScriptHashes, secured } from "../src/security.ts";
+import { stillClock } from "./still-clock.ts";
 
 // End to end (password hashes, in-process D1), like invites.test.ts.
 setDefaultTimeout(20_000);
@@ -115,7 +116,7 @@ describe("Turnstile", () => {
 });
 
 describe("edge rate limit", () => {
-  test("AUTH_LIMIT turns a flood away before D1 counts it, for requests from the internet only", async () => {
+  test("AUTH_LIMIT turns a flood away before D1 counts it, for requests from the internet only", stillClock(async () => {
     const keys: string[] = [];
     const call = await local({ AUTH_LIMIT: { limit: async ({ key }: { key: string }) => { keys.push(key); return { success: keys.length <= 2 }; } } });
     const ip = { "cf-connecting-ip": "203.0.113.7" };
@@ -131,7 +132,7 @@ describe("edge rate limit", () => {
     // The desktop and the tests carry no cf-connecting-ip: not counted.
     expect((await signin()).status).toBe(404);
     expect(keys.length).toBe(3);
-  });
+  }));
 });
 
 describe("fail closed without BETTER_AUTH_SECRET", () => {

@@ -46,7 +46,8 @@ rides in URLs, `aud` and labels, so it has no `/`.) The names a token's `aud` al
   The Studio tab's **New game** saves a draft with no origins yet (`/do/new-game`, then off to codeSplitter to make it
   from the starter). Its first real deploy (stage `prod`) fills them in: codeSplitter calls `eq_listing_ship` with the
   maker's own token for codeSplitter (it signs in with `offline_access`, so it can refresh it), which sets the listing's
-  origin while it has none and puts the deploy on the Ship door. That and `eq_listing_play` are the only things an app's token may do to a
+  origin while it has none, puts the deploy on the Ship door and keeps the repo it came from (`studio_apps.repo`), which the
+  Make door and "Deploy to my own Cloudflare" open. That and `eq_listing_play` are the only things an app's token may do to a
   studio's games, and only codeSplitter's, for a studio the maker owns or runs as admin (#6833). A draft with no origins
   can't be sent.
   `eq_listing_play` says which public codeSplitter repo the draft plays from, before any deploy: its studio opens it at

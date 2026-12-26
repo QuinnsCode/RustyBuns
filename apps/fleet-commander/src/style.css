@@ -274,7 +274,10 @@ body.mapped #deck { left: 268px; }
 #jump .capture { color: var(--good); border-color: var(--good); }
 #jump .meter.cap i { background: var(--good); }
 #jump .cornered { color: var(--bad); border-color: var(--bad); animation: cornered 0.8s ease-in-out infinite alternate; }
-#jump .cornered b { min-width: 2ch; }
+#jump .cornered b, #jump .odd b { min-width: 2ch; }
+#jump .odd.good { color: var(--good); }
+#jump .odd.warn { color: #ffc85a; }
+#jump .odd.bad { color: var(--bad); border-color: var(--bad); }
 @keyframes cornered { to { box-shadow: 0 0 14px var(--bad); } }
 #reveal { position: absolute; top: 26%; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; gap: 8px; align-items: center; pointer-events: none !important; }
 #reveal p { margin: 0; display: flex; gap: 18px; padding: 8px 16px; border-radius: 10px; background: var(--glass); border: 1px solid var(--edge); color: var(--navy); }

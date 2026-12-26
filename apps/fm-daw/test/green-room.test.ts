@@ -58,17 +58,18 @@ test.skipIf(!hasChrome)("signed in, the door is the Green Room: star an app, pin
     expect(await tab.eval<string[]>("[...document.querySelectorAll('.gr-head .fold')].map((b) => b.textContent.trim())")).toEqual(["Learn", "3D Sandbox", "Make Music", "Circuit Sandbox"]);
     expect(await tab.eval<string>("getComputedStyle(document.querySelector('.gr-sec .star')).opacity")).toBe("0");
     // one row of tabs, News open: a plate per group with every app on it once, then yours, then what to carry on with
-    expect(g.destinations.map((d) => d.word)).toEqual(["Tours", "News", "Learn", "Studio", "Build", "Event"]);
+    expect(g.destinations.map((d) => d.word)).toEqual(["Tours", "News", "Learn", "Build", "Event"]);
     expect([g.here, g.tab, g.shown]).toEqual(["news", "news", ["news"]]);
     expect(g.plates.map((p) => p.title)).toEqual(["Learn", "3D Sandbox", "Make Music", "Circuit Sandbox", "Yours"]);
     expect(g.plates.slice(0, 4).flatMap((p) => p.blocks.map((b) => b.href)).sort()).toEqual(PATHS.map((p) => p.href).sort());
     expect(g.plates[4]!.blocks.map((b) => b.name)).toEqual(["My studio"]);
     expect(g.lesson).toContain("lesson=guitar");
-    // each lane's tab opens on its own journeys, in order; Studio lists every studio tool under them
+    // each lane's tab opens on its own journeys, in order; Build lists every tool of its lane under them
     for (const lane of ["learn", "studio", "event"] as const) {
-      await tab.eval(`document.querySelector('.gr-tab[data-tab="${lane}"]').click()`);
+      const at = lane === "studio" ? "build" : lane;
+      await tab.eval(`document.querySelector('.gr-tab[data-tab="${at}"]').click()`);
       g = await tab.eval<Green>("qgreen.state()");
-      expect(g.here).toBe(lane);
+      expect(g.here).toBe(at);
       expect(g.plates.map((p) => [p.title, p.blocks.map((b) => b.href)])).toEqual(FLOWS.filter((x) => x.lane === lane).map((x) => [x.who, x.steps.map((st) => stepHref(st))]));
     }
     expect(g.tools.length).toBe(PATHS.filter((p) => p.sector === "studio" && p.id !== "playground").length + 1);

@@ -5,8 +5,9 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { esc } from "@rustybuns/util";
 import type { Prop, Vehicle } from "../road.ts";
+import { eveningProp, GLOWS } from "./evening-props.ts";
 
-export interface RoadThing { id: string; x: number; z: number; yaw: number; name: string; sub: string; crew?: Vehicle; prop?: Prop }
+export interface RoadThing { id: string; x: number; z: number; yaw: number; name: string; sub: string; crew?: Vehicle; prop?: Prop; /** Metres off the ground. */ up?: number; /** Turns this fast, radians a second. */ spin?: number }
 const SEE_R = 170, TAG_R = 40;
 
 /** Collects parts in one colour-by-vertex geometry. */
@@ -38,7 +39,7 @@ function kit() {
     done: () => mergeGeometries(parts)!,
   };
 }
-type Kit = ReturnType<typeof kit>;
+export type Kit = ReturnType<typeof kit>;
 
 interface Look { coat: number; legs: number; skin: number; hair: number; tall?: number; wide?: number; armL?: [number, number, number]; armR?: [number, number, number] }
 /** A person about 1.75 m tall facing +z: boots, trousers, a coat with a hem and collar, arms with hands, a head with a face. */
@@ -146,6 +147,7 @@ function prop(k: Kit, p: Prop, id: string) {
     case "box": k.box(0.09, 1.1, 0.09, wood, [0, 0.55, 0]); k.box(0.26, 0.2, 0.46, 0x4a6a8a, [0, 1.2, 0]); k.tube(0.13, 0.13, 0.46, 0x4a6a8a, [0, 1.3, 0], [Math.PI / 2, 0, 0]); k.box(0.02, 0.22, 0.03, 0xc8402e, [0.15, id === "mailbox-2" ? 1.22 : 1.42, 0.05], [id === "mailbox-2" ? Math.PI / 2 : 0, 0, 0]); break;
     case "well": k.turn([[0.6, 0], [0.62, 0.75], [0.7, 0.78], [0.7, 0.88], [0.5, 0.88], [0.48, 0.3], [0, 0.3]], 0x8a8478, [0, 0, 0]); for (const s of [-1, 1]) k.box(0.09, 1.7, 0.09, wood, [s * 0.6, 1.4, 0]); k.tube(0.05, 0.05, 1.25, wood, [0, 1.75, 0], [0, 0, Math.PI / 2]); for (const s of [-1, 1]) k.box(1.6, 0.05, 0.75, 0x6a3a2a, [0, 2.4, s * 0.3], [s * 0.6, 0, 0]); k.tube(0.012, 0.012, 0.7, 0xb8a478, [0, 1.4, 0]); k.tube(0.13, 0.1, 0.2, wood, [0, 1, 0]); break;
     case "scope": someone(seed, { armR: [0.24, 1.2, 0.36] }); for (let i = 0; i < 3; i++) { const a = (i / 3) * Math.PI * 2; k.limb([0.5, 1.15, 0.35], [0.5 + Math.cos(a) * 0.4, 0.02, 0.35 + Math.sin(a) * 0.4], 0.022, wood); } k.limb([0.36, 1.05, 0.2], [0.75, 1.6, 0.75], 0.065, 0xb08a4a); break;
+    default: eveningProp(k, p);
   }
 }
 
@@ -156,13 +158,14 @@ export function roadView(scene: THREE.Scene, groundY: (x: number, z: number) => 
   scene.add(group);
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, side: THREE.DoubleSide });
   const lit = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, emissive: 0xffb050, emissiveIntensity: 0.9 });
+  const glow = new THREE.MeshBasicMaterial({ vertexColors: true, fog: false });
   const shapes = new Map<string, THREE.BufferGeometry>(), up = new Map<string, { mesh: THREE.Mesh; tag: HTMLElement }>();
   function drop(id: string) { const u = up.get(id); if (!u) return; group.remove(u.mesh); u.tag.remove(); up.delete(id); }
   function raise(t: RoadThing) {
     const key = t.crew ? `crew:${t.crew}` : t.id;
     let g = shapes.get(key);
     if (!g) { const k = kit(); if (t.crew) crew(k, t.crew); else if (t.prop) prop(k, t.prop, t.id); g = k.done(); g.computeVertexNormals(); shapes.set(key, g); }
-    const mesh = new THREE.Mesh(g, t.prop === "light" ? lit : mat), tag = document.createElement("div");
+    const mesh = new THREE.Mesh(g, t.prop && GLOWS.has(t.prop) ? glow : t.prop === "light" ? lit : mat), tag = document.createElement("div");
     mesh.castShadow = mesh.receiveShadow = true;
     tag.className = "tag t-rival"; tag.hidden = true;
     tag.style.setProperty("--tier", t.crew ? "#e0b84a" : "#d8c8a0");
@@ -181,11 +184,11 @@ export function roadView(scene: THREE.Scene, groundY: (x: number, z: number) => 
         const u = up.get(t.id) ?? raise(t), y = Math.max(0, groundY(t.x, t.z)), d = Math.hypot(t.x - me.x, t.z - me.z);
         // a lamp bobs where a hand would hold it; the living breathe
         const live = !!t.crew || t.prop === "person" || t.prop === "dog" || t.prop === "goat" || t.prop === "pie" || t.prop === "bird";
-        u.mesh.position.set(t.x, y + (t.prop === "light" ? Math.sin(clock * 1.7) * 0.06 : 0), t.z);
-        u.mesh.rotation.y = t.yaw;
+        u.mesh.position.set(t.x, y + (t.up ?? 0) + (t.prop === "light" ? Math.sin(clock * 1.7) * 0.06 : 0), t.z);
+        u.mesh.rotation.y = t.yaw + (t.spin ?? 0) * clock;
         u.mesh.scale.set(1, live ? 1 + Math.sin(clock * 2.1 + t.x) * 0.006 : 1, 1);
         at.set(t.x, y + (t.crew ? 2.75 : 2.3), t.z).project(camera);
-        const show = d < TAG_R && at.z < 1 && Math.abs(at.x) <= 1 && Math.abs(at.y) <= 1;
+        const show = t.name !== "" && d < TAG_R && at.z < 1 && Math.abs(at.x) <= 1 && Math.abs(at.y) <= 1;
         if (u.tag.hidden === show) u.tag.hidden = !show;
         if (show) { u.tag.style.left = `${((at.x + 1) / 2) * innerWidth}px`; u.tag.style.top = `${((1 - at.y) / 2) * innerHeight}px`; }
       }

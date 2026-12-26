@@ -7,7 +7,7 @@ import "./event-menu.css";
 import { events, opensFor, PLAYS, RUN_SHEET, type Event, type Plays, type Said } from "@rustybuns/util/events";
 import { check, oneOf } from "@rustybuns/util/guard";
 import { parseJson } from "@rustybuns/util/http";
-import { dates, DESKS, deskOf, doorsOf, DRUMS, freshPlan, hoursOf, INSTRUMENTS, nightHref, partsOf, phaseOf, PHASES, Plan, placeOf, planOf } from "./event-plan.ts";
+import { dates, DESKS, deskOf, doorsOf, DRUMS, freshPlan, hoursOf, INSTRUMENTS, partsOf, phaseOf, PHASES, Plan, placeOf, planOf, roomHref } from "./event-plan.ts";
 import { permSvg } from "./perms.ts";
 
 const DRAFT = "qollab-studio:night";
@@ -42,7 +42,7 @@ export function mountEventMenu(box: HTMLElement, host: EventMenuHost) {
   const say = (words: string, wrong = false) => { said = words; bad = wrong; };
   /** The answer, or null with why in the status line. */
   const got = <T>(r: Said<T>): T | null => { if (r.ok) return r.value; say(r.error, true); return null; };
-  const place = (e: Event, at = plan.place) => ({ ...e.where, room: `${location.origin}${nightHref(e, at)}` });
+  const place = (e: Event, at = plan.place) => ({ ...e.where, room: `${location.origin}${roomHref(e, at)}` });
   const keepMine = (e: Event) => { mine = mine.some((m) => m.id === e.id) ? mine.map((m) => (m.id === e.id ? e : m)) : [e, ...mine]; if (on?.id === e.id) on = e; };
 
   // ---- what you change: a draft stays in this browser, a made night saves to your account ----
@@ -171,11 +171,14 @@ export function mountEventMenu(box: HTMLElement, host: EventMenuHost) {
   function poster(): string {
     const at = plan.start, phase = on ? phaseOf(plan, Date.now()) : "before", name = PLACES.find(([id]) => id === plan.place)?.[1] ?? "Your room";
     const go = !on ? `<button type="button" class="go" data-act="make"${busy ? " disabled" : ""}>${plan.start === null ? "Go live now" : "Make the night"}</button>`
+      : phase === "after" && plan.place === "yours" ? `<a class="go" href="#build">Take it live again</a>`
       : phase === "after" ? `<button type="button" class="go" data-act="again">Run it again</button>`
-      : `<a class="go" href="${esc(nightHref({ id: on.id, name: plan.name }, plan.place))}" target="_blank" rel="noopener">${phase === "during" ? "Walk in" : "Open the room"}</a>`;
+      : `<a class="go" href="${esc(roomHref({ ...on, name: plan.name }, plan.place))}" target="_blank" rel="noopener">${phase === "during" ? "Walk in" : "Open the room"}</a>`;
+    // a setup of yours taken live has its own room: no ready-made place to swap it for, nor a picture of one
+    const own = plan.place === "yours", turn = (by: number, words: string, way: string) => own ? "" : `<button type="button" data-act="place" data-v="${by}" aria-label="${words}">${lucide(way)}</button>`;
     return `<article class="ev-poster${phase === "during" && on ? " live" : ""}">
-      <div class="shot"><img src="/places/${esc(plan.place)}.jpg" alt="" width="360" height="225"><i class="beam"></i><i class="beam two"></i>
-        <div class="place"><button type="button" data-act="place" data-v="-1" aria-label="The place before">${lucide(LEFT)}</button><span>${esc(name)}</span><button type="button" data-act="place" data-v="1" aria-label="The next place">${lucide(RIGHT)}</button></div></div>
+      <div class="shot">${own ? "" : `<img src="/places/${esc(plan.place)}.jpg" alt="" width="360" height="225">`}<i class="beam"></i><i class="beam two"></i>
+        <div class="place">${turn(-1, "The place before", LEFT)}<span>${esc(name)}</span>${turn(1, "The next place", RIGHT)}</div></div>
       <div class="bill">
         <p class="stamp">${on ? (phase === "during" ? "On now" : phase === "after" ? "That was" : "Coming up") : "Your next night"}</p>
         <textarea data-k="name" rows="2" maxlength="80" aria-label="The night's name">${esc(plan.name)}</textarea>

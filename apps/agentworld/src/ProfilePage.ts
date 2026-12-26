@@ -31,7 +31,7 @@ import { galaxyLock, lockLine, SIGN_IN_FIRST } from "./lock.ts";
 import { countParts, type Part as KitPart } from "./parts.ts";
 
 /** A person's Undo or Start over from Cmd+K (main.ts), for a made world whose console has neither button: the buttons' own messages. */
-export const consoleAsks = Effect.runSync(Queue.unbounded<"undo" | "reset">());
+export const consoleAsks = Effect.runSync(Queue.unbounded<"undo" | "reset" | "talk">());
 
 /** Where connecting stands, as the connect check says (connect.ts). */
 const Verdict = Schema.Literals(["room", "line", "ok"]);
@@ -46,6 +46,8 @@ export const PageMessage = UiSchema.TaggedEnum({
   ClickedUndo: {},
   ClickedReset: {},
   ClickedFull: {},
+  /** Someone in the world started to speak to the visitor (the kit's `talk`). */
+  TalkBegan: {},
   ClickedLeaveLanding: {},
   CompletedReportPage: {},
   ChangedRelay: { online: Schema.Boolean },
@@ -699,6 +701,8 @@ export const ProfilePageNoDeps = Def.make({
       }
       case "CooledCopy": return $.model.copied === message.what ? $.evolve({ copied: null }) : $.model;
       case "FailedCopy": return $.evolve({ copied: `failed: ${message.what}`, sending: null, flow: copiedFlow($.model.flow, message.what) });
+      // The console would cover them: put away, as Hide does, and Show brings it back.
+      case "TalkBegan": return $.evolve({ full: true });
       case "ClickedFull": return $.evolve({ full: !$.model.full });
       case "ClickedLeaveLanding": return $.evolve({ landing: false });
       // On your own world's landing, a ready-made world opens in a room of its own, never over yours.
@@ -775,7 +779,7 @@ export const ProfilePageNoDeps = Def.make({
       Effect.sync(() => watchGif((s) => Queue.offerUnsafe(queue, s))), (off) => Effect.sync(off))).pipe(
       Stream.map((s) => PageMessage.ChangedGif(s)))),
     // Cmd+K and window.agentGalaxy ask for the galaxy here, so every door goes through the same two messages.
-    Subscription.make("console", Stream.fromQueue(consoleAsks).pipe(Stream.map((a) => (a === "undo" ? PageMessage.ClickedUndo() : PageMessage.ClickedReset())))),
+    Subscription.make("console", Stream.fromQueue(consoleAsks).pipe(Stream.map((a) => (a === "undo" ? PageMessage.ClickedUndo() : a === "reset" ? PageMessage.ClickedReset() : PageMessage.TalkBegan())))),
     Subscription.make("galaxy", Stream.fromQueue(galaxyAsks).pipe(Stream.map((on) => (on ? PageMessage.ClickedGalaxy() : PageMessage.ClickedBack())))),
   ],
   view: (h, { page, past, log, online, draft, waiting, copied, gif, full, landing, galaxy, explain, flow, made, picked, other, folder, reveal, pill, big, idea, checked, caption }) => {

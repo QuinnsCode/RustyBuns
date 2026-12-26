@@ -173,7 +173,7 @@ test("one starter game around the loop: named on eqosys, made and edited in code
   await cs.env.DB.prepare("UPDATE account SET accessTokenExpiresAt = ? WHERE providerId = 'eqosys'").bind(new Date(Date.now() - 60_000).toISOString()).run();
   await finish(cs.env, run);
   expect(run.note).toBeUndefined();
-  expect(await draft()).toMatchObject({ state: "draft", shipped: { stage: "prod" } });
+  expect(await draft()).toMatchObject({ state: "draft", shipped: { stage: "prod" }, make: "ada-makes/starter-game" });
   // That door is codeSplitter's alone: the page's session is refused.
   expect((await route("/api/tools/eq_listing_ship", { json: { id: "starter-game", origin: SITE, stage: "prod", version: "x" }, cookie: ada })).status).toBe(403);
   // The deploy filled in its site: now it goes to review, and the review puts it on everyone's shelf.

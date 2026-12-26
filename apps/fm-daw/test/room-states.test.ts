@@ -4,7 +4,7 @@
 import { expect, setDefaultTimeout, test } from "bun:test";
 import { durableObject, serve } from "@rustybuns/shell-bun";
 import { load, openTab } from "../../../scripts/chrome.ts";
-import { chrome, hasChrome, useBrowser, vite, waitFor } from "./browser-kit.ts";
+import { chrome, hasChrome, noDraws, useBrowser, vite, waitFor } from "./browser-kit.ts";
 import worker from "../src/worker.ts";
 import World from "../packages/desktop/world.ts";
 
@@ -20,6 +20,7 @@ test.skipIf(!hasChrome)("Esc in the gear room is the pause menu, and a dropped l
   const ASSETS = { fetch: (r: Request) => { const u = new URL(r.url); return fetch(`${vite.url.replace(/\/$/, "")}${u.pathname}${u.search}`, { headers: { accept: r.headers.get("accept") ?? "*/*" } }); } };
   shell.mount(worker, { ASSETS, WORLD: durableObject(World, { ROOM_SEATS: "16" }), LOBBY: nothing, PROFILE: nothing, LISTEN: nothing });
   const tab = await openTab(chrome.cdp, { w: 1280, h: 800 });
+  await noDraws(tab); // nothing here reads pixels
   const page = <T>(expr: string) => tab.eval<T>(`(async () => (${expr}))()`);
   const until = (what: string, expr: string) => waitFor(tab, what, expr, 60_000, "window.qstudio?.states()", 100);
   try {

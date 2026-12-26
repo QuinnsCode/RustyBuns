@@ -32,7 +32,9 @@ export const partsOf = (id: Star): readonly Part[] => (isLegend(id) || isLair(id
 export const calledOf = (id: Legend | Lair) => (isLair(id) ? LOCKS.get(LAIRS[id])!.name : TITANS[id].name);
 
 /** What a film can sound like (src/films/sound.ts). */
-export type Sound = "hoof" | "wing" | "howl" | "howl-far" | "breath" | "hum" | "snap" | "splash" | "bell" | "tap" | "thump" | "clap" | "shriek" | "wind" | "waltz" | "step" | "flock" | "pour" | "bellow" | "creak" | "drain" | "catch" | "doors";
+export type Sound = "hoof" | "wing" | "howl" | "howl-far" | "breath" | "hum" | "snap" | "splash" | "bell" | "tap" | "thump" | "clap" | "shriek" | "wind" | "waltz" | "step" | "flock" | "pour" | "bellow" | "creak" | "drain" | "catch" | "doors"
+  // the entrances' (src/entrances.ts)
+  | "rustle" | "yowl" | "growl" | "crack" | "hiss" | "rattle" | "sob" | "yodel" | "squeak" | "whistle" | "croak" | "chain" | "crackle" | "purr" | "whinny" | "laugh" | "caw" | "drum";
 export interface Cuts {
   /** Seconds each shot runs, in order: the set has one take for each. */
   cuts: readonly number[];
@@ -130,7 +132,7 @@ const SEEN_KEY = "mythic-masters.films";
 export function seenFilms(store: Pick<Storage, "getItem" | "setItem">) {
   const read = () => { try { return new Set((store.getItem(SEEN_KEY) ?? "").split(",").filter(Boolean)); } catch { return new Set<string>(); } };
   return {
-    has: (id: Star, part: Part) => read().has(`${id}:${part}`),
-    add: (id: Star, part: Part) => { try { store.setItem(SEEN_KEY, [...read().add(`${id}:${part}`)].join(",")); } catch { /* a private window: whole again next time */ } },
+    has: (id: string, part: Part) => read().has(`${id}:${part}`),
+    add: (id: string, part: Part) => { try { store.setItem(SEEN_KEY, [...read().add(`${id}:${part}`)].join(",")); } catch { /* a private window: whole again next time */ } },
   };
 }

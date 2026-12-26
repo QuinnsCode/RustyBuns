@@ -14,13 +14,14 @@ test("each path starts at the bottom of its ladder, not at the first name in the
   expect(firstOf("physics")).toBe("electron");
   expect(firstOf("ee")).toBe("voltage-current");
   expect(firstOf("boards")).toBe("schematic-netlist");
+  expect(firstOf("mix")).toBe("mix-what");
   const ee = LEARN_PATHS.find((p) => p.id === "ee")?.groups[0]?.lessons.map((l) => l.id) ?? [];
   expect(ee.indexOf("decibels")).toBeLessThan(ee.indexOf("capacitors-rc"));
 });
 
 test("each path shows all its lessons in the ladder's order", () => {
   const lessons = Object.values(LESSON_FILES);
-  for (const path of ["physics", "ee", "boards"]) {
+  for (const path of ["physics", "ee", "boards", "mix"]) {
     const ids = new Set(lessons.filter((l) => l.path === path).map((l) => l.id));
     const shown = LEARN_PATHS.find((p) => p.id === path)?.groups[0]?.lessons.map((l) => l.id);
     expect({ path, shown }).toEqual({ path, shown: LESSON_ORDER.filter((id) => ids.has(id)) });

@@ -703,6 +703,9 @@ body:has(.gate) :is(.lesson-ask, .lesson-menu).lesson-float { display: none; }
 .add-shelves { display: grid; gap: calc(12 * var(--u, 1px)); max-height: min(34vh, calc(320 * var(--u, 1px))); overflow-y: auto; }
 .add-shelf > div { display: flex; flex-wrap: wrap; gap: calc(6 * var(--u, 1px)); }
 .add-pick { display: inline-flex; align-items: center; }
+/* share and take out sit side by side: room enough not to press the wrong one */
+.add-pick .icon-btn.tiny { width: calc(28 * var(--u, 1px)); height: calc(28 * var(--u, 1px)); }
+@media (pointer: coarse) { .add-pick .icon-btn.tiny { width: calc(40 * var(--u, 1px)); height: calc(40 * var(--u, 1px)); } .add-pick .ghost { min-height: calc(40 * var(--u, 1px)); } }
 .add-pick .ghost[aria-pressed="true"] { background: var(--warn); color: var(--on-hot); border-color: var(--warn); }
 .midi-land { display: grid; gap: calc(8 * var(--u, 1px)); padding: calc(12 * var(--u, 1px)) calc(14 * var(--u, 1px)); border: 1px solid var(--edge); border-radius: calc(6 * var(--u, 1px)); background: var(--panel); }
 .midi-land h2 { margin: 0; font: 700 calc(1 * var(--rem, 1rem)) var(--silk); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

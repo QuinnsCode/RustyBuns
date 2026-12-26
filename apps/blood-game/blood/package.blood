@@ -1,0 +1,8 @@
+/// The whole sim of Five Buoys: no host imports, no capabilities, two exports.
+Package {
+    name: "buoys"
+    src: "."
+    entry: "buoys.root"
+    caps: []
+    ffi: Ffi { symbols: ["buoys_*"] }
+}

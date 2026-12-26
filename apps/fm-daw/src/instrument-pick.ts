@@ -3,11 +3,12 @@
 // others in the sesh have on their tracks. Putting one on a track never touches its notes. Pure: ui/AddTrack.tsx shows it.
 import type { PluginChoice, TrackPlugin } from "./plugin-track.ts";
 import type { Project, TrackDoc } from "./project.ts";
+import type { Shared } from "./shared-instruments.ts";
 import { loadSound, SOUNDS } from "./sounds.ts";
 import { clipsOf } from "./take.ts";
 
-/** `plugin`: it plays through one, the recorded grand among them, and the patch waits behind it. */
-export interface Pick { name: string; group: string; params?: number[]; plugin?: TrackPlugin }
+/** `plugin`: it plays through one, the recorded grand among them, and the patch waits behind it. `who`: the person who shared it with the sesh. */
+export interface Pick { name: string; group: string; params?: number[]; plugin?: TrackPlugin; who?: string }
 
 /** What a new MIDI track plays until you choose: the bank's nearest thing to a piano. */
 export const PIANO: Pick = { ...(SOUNDS.find((s) => s.name === "Tine piano") ?? SOUNDS[0]), name: "Piano" };
@@ -29,13 +30,16 @@ export const pluginPicks = (choices: readonly PluginChoice[]): Pick[] => choices
   plugin: { path: c.path, index: c.index, ...(c.id ? { id: c.id } : {}), name: c.name, ...(c.web ? { web: true } : {}), values: [] },
 }));
 
+/** What people shared with this sesh (src/shared-instruments.ts): there whatever song is on. */
+export const sharedPicks = (list: readonly Shared[]): Pick[] => list.map((s) => ({ name: s.name, group: "Shared here", params: s.params, who: s.who }));
+
 /** The instruments on the sesh's other tracks, one of each name: what the group is playing. */
 export function seshPicks(p: Project, except: number): Pick[] {
   const seen = new Set<string>();
   return p.tracks.flatMap((t, i) => {
     if (i === except || t.kind !== "synth" || t.voiceless || seen.has(t.name)) return [];
     seen.add(t.name);
-    return [{ name: t.name, group: "In this sesh", params: t.params, ...(t.plugin ? { plugin: t.plugin } : {}) }];
+    return [{ name: t.name, group: "On the tracks", params: t.params, ...(t.plugin ? { plugin: t.plugin } : {}) }];
   });
 }
 

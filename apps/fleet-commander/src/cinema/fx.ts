@@ -6,6 +6,7 @@
 // Space, near enough: no smoke columns and no shockwave rings on a plane. A blast is a flash, burning gas that thins as
 // it spreads, a faint shell racing out, sparks and plate that keep going.
 import * as THREE from "three";
+import { NOISE } from "../view/hazard-glsl.ts";
 
 export type Vec = readonly [x: number, y: number, z: number];
 
@@ -57,15 +58,7 @@ class Pool<K extends string> {
   clear() { this.next = 0; this.used = 0; this.from = Infinity; this.to = -1; }
 }
 
-export const NOISE = /* glsl */ `
-float h13(vec3 p){ p = fract(p * .1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
-float vnoise(vec3 p){ vec3 i = floor(p), f = fract(p); f = f*f*(3.-2.*f);
-  return mix(mix(mix(h13(i),h13(i+vec3(1,0,0)),f.x),mix(h13(i+vec3(0,1,0)),h13(i+vec3(1,1,0)),f.x),f.y),
-             mix(mix(h13(i+vec3(0,0,1)),h13(i+vec3(1,0,1)),f.x),mix(h13(i+vec3(0,1,1)),h13(i+vec3(1,1,1)),f.x),f.y),f.z); }
-float fbm(vec3 p){ float a = .5, s = 0.; for (int i = 0; i < 4; i++) { s += a * vnoise(p); p = p * 2.03 + 17.1; a *= .5; } return s; }
-/* Hot gas by temperature, 0 (out) to 1 (white hot). */
-vec3 burn(float t){ t = clamp(t, 0., 1.); return vec3(1.,.13,.02)*smoothstep(.02,.35,t)*1.6 + vec3(1.,.5,.12)*smoothstep(.25,.7,t)*4. + vec3(1.,.86,.62)*smoothstep(.6,1.,t)*11.; }
-`;
+export { NOISE };
 
 /** What every effect's shader reads: the second, the lens, and the hulls' depth so gas fades into a hull instead of
  *  being cut by it. */

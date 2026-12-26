@@ -9,6 +9,7 @@ import type { ContainerApi } from "../src/sandbox.ts";
 import { gated, gateExports } from "./fake-gate.ts";
 // @ts-expect-error plain .mjs, no types: it is the server inside the deploy and check images
 import { exec, files } from "../deploy-sandbox/server.mjs";
+import { stillClock } from "./still-clock.ts";
 
 // End to end, with real git and real bun test runs: past bun's 5s default on a busy machine.
 setDefaultTimeout(30_000);
@@ -238,7 +239,7 @@ test("with CI_RUNNER bound, queued checks run in a container of their own, with 
   expect(seen.destroyed).toBeGreaterThanOrEqual(1);
 });
 
-test("container checks count against the owner's `checks` limit: one over it is cancelled, saying why (#750)", async () => {
+test("container checks count against the owner's `checks` limit: one over it is cancelled, saying why (#750)", stillClock(async () => {
   const holder = { ci: null as ReturnType<typeof ciNamespace> | null };
   const { call, send, add, settled, log } = await app({ CI_RUNNER: { get: (id: string) => holder.ci!.ns.get(id), idFromName: (n: string) => n } });
   holder.ci = ciNamespace(call.env);
@@ -252,9 +253,9 @@ test("container checks count against the owner's `checks` limit: one over it is 
   expect(await log(k.runs[0].id)).toContain("Slow down: container checks is limited to 1 per hour");
   expect(holder.ci.seen.env).toHaveLength(1);   // the second never started a container
   await holder.ci.idle();
-});
+}));
 
-test("container minutes come off one daily budget for the site, admins' runs included: a spent one cancels the run before a container starts (#797)", async () => {
+test("container minutes come off one daily budget for the site, admins' runs included: a spent one cancels the run before a container starts (#797)", stillClock(async () => {
   const holder = { ci: null as ReturnType<typeof ciNamespace> | null };
   const { call, send, add, settled, log } = await app({ ADMINS: "ryan", CI_RUNNER: { get: (id: string) => holder.ci!.ns.get(id), idFromName: (n: string) => n } });
   holder.ci = ciNamespace(call.env);
@@ -268,7 +269,7 @@ test("container minutes come off one daily budget for the site, admins' runs inc
   expect(await log(k.runs[0].id)).toContain("The site's container minutes for the day are used up (1).");
   expect(holder.ci.seen.env).toHaveLength(1);
   await holder.ci.idle();
-});
+}));
 
 test("a check that needs Rust is queued for the desktop up front; one that hits a missing tool in the container is handed over, not failed (#1689)", async () => {
   const holder = { ci: null as ReturnType<typeof ciNamespace> | null };

@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { adminRoute } from "../src/tokens.ts";
 import { local as boot } from "./app-kit.ts";
 import { queueCar } from "../src/train.ts";
+import { stillClock } from "./still-clock.ts";
 
 // These run the app end to end (real git, in-process D1): fine alone,
 // but a full run on a busy machine can stretch one past bun's 5s default.
@@ -91,7 +92,7 @@ test("personal API tokens: made once, scoped, limited and revoked", async () => 
   }
 
   // tokens count against their owner's rate limits, admin or not
-  {
+  await stillClock(async () => {
     const { send, make, as } = j;
     const t = await make("write");
     // Only requests from the internet are counted (cf-connecting-ip). New repos: 10 a day.
@@ -102,7 +103,7 @@ test("personal API tokens: made once, scoped, limited and revoked", async () => 
     expect(statuses[10]).toBe(429);
     // The cookie is still the admin's, and isn't limited.
     expect((await send("ryan", "/api/repos", { name: "by-cookie" })).status).toBe(201);
-  }
+  })();
 
   // a token needs a label, a scope and 1 to 365 days, and a cookie to be made
   {

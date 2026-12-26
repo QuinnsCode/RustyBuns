@@ -6,6 +6,7 @@
 import type { Place, SceneStage } from "@rustybuns/util/lab/shotlist";
 import { smoothstep } from "@rustybuns/util";
 import ASSETS from "./assets.json";
+import { clipsOf } from "./clips.ts";
 import { faults, wardrobe } from "./wardrobe.ts";
 import { filmFor } from "../cinema/films/index.ts";
 import { launched } from "../cinema/launch.ts";
@@ -56,6 +57,8 @@ export const ANCHORS: { [name: string]: Place } = {
   "drill.floor": at(0, 0, -20),
   "drill.instructor": at(0, 0, -8),
   "drill.recruit": at(0, 0, -5.6),
+  // A fighter parked on the deck, nose to the doors (a scene that lists "prop.fighter" moves it with a clip).
+  "hangar.pad": at(6.6, 0, -26),
   // (A walk covers no more than 1.4 m a second on average, or whoever it is breaks into a run.)
   // The leapfrog on the bridge: you walk in from the door, and your old drill instructor waits by the table.
   "leap.you": move("walk.go", 5, [0, 0, 4.4], [0, 0, -2.4]),
@@ -96,5 +99,6 @@ export const STORY: SceneStage = {
   resolve: (name) => (Object.hasOwn(ANCHORS, name) ? ANCHORS[name] : filmed(name)),
   assets: Object.keys(ASSETS),
   cues: CUES,
+  clips: clipsOf,
   faults: () => faults(wardrobe),
 };

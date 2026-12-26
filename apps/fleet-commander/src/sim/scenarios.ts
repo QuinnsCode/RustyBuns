@@ -3,6 +3,7 @@
 // through. The quick battle is the assault on a Lumidian base; the Armada puts you a level up, on a dreadnought whose
 // destroyers each run their own wings.
 import type { Role } from "../names.ts";
+import { pickAnomalies, setTraps, type Chart } from "./anomalies.ts";
 import { layGround, type GroundPlan } from "./ground.ts";
 import { BIG, ON_DECK, START_SUPPLY, addShip, addWing, emptyWorld, nextCall, rand, say, spool, type Wave, type World } from "./world.ts";
 
@@ -25,6 +26,10 @@ export const FULL_FLEET: Fleet = {
 
 /** Seconds before the Liberation flagship (its first carrier) can jump. */
 export const JUMP = { battle: 280, armada: 390 };
+
+/** A finished base at strength 2, in points. It outlasts the jump: a flagship that never launches can have the bastion
+ *  down by 178 s and be raking by 240 s, and this takes its guns 50 s, so the carrier is away first (#8449). */
+const BASE = 4000;
 
 export type BattleKind = "assault" | "seize" | "strike";
 
@@ -57,6 +62,13 @@ export const ARMADA_GROUND: GroundPlan = {
   bodies: [{ name: "Corvanth's near moon", ...at(-450, -1300), r: 1500 }, { name: "Corvanth's far moon", ...at(850, 1350), r: 1200 }],
 };
 
+/** Where each chart has room for an anomaly: off the straight road, clear of the belts, the moons and the lines. */
+export const QUICK_CHART: Chart = { spots: [at(-200, 440), at(230, -680), at(330, 930), at(-840, 720)], sun: at(-100, -1500) };
+export const ARMADA_CHART: Chart = { spots: [at(240, 330), at(330, -1150), at(80, 1500), at(-950, -1050)], sun: at(0, -2150) };
+/** The quick battle's ground and the Armada's with the anomalies this seed puts on it. */
+export const quickGround = (seed: number): GroundPlan => ({ ...QUICK_GROUND, anomalies: pickAnomalies(seed, QUICK_CHART) });
+export const armadaGround = (seed: number): GroundPlan => ({ ...ARMADA_GROUND, anomalies: pickAnomalies(seed ^ 0x41726d61, ARMADA_CHART) });
+
 export const TEMPERS: World["rimTemper"][] = ["zealot", "pragmatist", "cagey"];
 
 /** A battle over a world. assault: a Lumidian base under a bastion; seize: a resource world with a picket; strike: a base
@@ -70,7 +82,7 @@ export function battle(spec: BattleSpec): World {
   // A cagey captain probes and falls back here, and not yet in the Chase (#6892).
   w.cageyProbes = true;
   w.supply = { navy: START_SUPPLY, rim: START_SUPPLY };
-  w.planet = { name: spec.planet ?? "Vael", x: 1400 * K, z: 0, r: 420, base: 2600 * (spec.kind === "strike" ? 0.45 : spec.kind === "seize" ? 0.6 : 1) * (0.7 + spec.strength * 0.15), baseMax: 0 };
+  w.planet = { name: spec.planet ?? "Vael", x: 1400 * K, z: 0, r: 420, base: BASE * (spec.kind === "strike" ? 0.45 : spec.kind === "seize" ? 0.6 : 1) * (0.7 + spec.strength * 0.15), baseMax: 0 };
   w.planet.baseMax = w.planet.base;
   w.lane = { x: -150 * K, z: 1250 * K };
   const ground = spec.ground === undefined ? QUICK_GROUND : spec.ground;
@@ -108,17 +120,18 @@ export function battle(spec: BattleSpec): World {
   if (st >= 2) waves.push({ at: 170, done: false, ships: [{ kind: "corvette", wings: ["escort"] }, { kind: "corvette", wings: [] }] });
   if (spec.kind === "seize") waves.length = 1;
   w.waves = waves;
+  setTraps(w);
   say(w, "navy", "Helm", `Out of hyperspace over ${w.planet.name}. The Liberation is waiting.`);
   say(w, "navy", "Sensors", `A hyperspace lane opens to the south. Expect them to reinforce through it in ${waves[0].at} seconds.`);
   return w;
 }
 
 /** The quick battle: a full fleet against a Lumidian base. */
-export const quick = (seed: number) => battle({ seed, kind: "assault", strength: 2 });
+export const quick = (seed: number) => battle({ seed, kind: "assault", strength: 2, ground: quickGround(seed) });
 
 /** One level up: a dreadnought whose three destroyers are captained for you. You set each one's target and
  *  doctrine, they call plays for their own wings. */
-export function armada(seed: number, ground: GroundPlan | null = ARMADA_GROUND): World {
+export function armada(seed: number, ground: GroundPlan | null = armadaGround(seed)): World {
   const w = emptyWorld(seed, "armada");
   w.supply = { navy: START_SUPPLY, rim: START_SUPPLY };
   w.scale = BIG;
@@ -162,6 +175,7 @@ export function armada(seed: number, ground: GroundPlan | null = ARMADA_GROUND):
     { at: 90, done: false, ships: [{ kind: "cruiser", wings: ["bomber"] }, { kind: "corvette", wings: ["interceptor"] }, { kind: "corvette", wings: [] }] },
     { at: 200, done: false, ships: [{ kind: "carrier", wings: ["bomber", "interceptor"] }, { kind: "corvette", wings: ["escort"] }] },
   ];
+  setTraps(w);
   say(w, "navy", "Fleet", "The Sovereign and her destroyers are out of hyperspace over Corvanth.");
   return w;
 }

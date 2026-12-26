@@ -5,7 +5,7 @@
 // broken value sat in the key.
 import { expect, setDefaultTimeout, test } from "bun:test";
 import { load, openTab } from "../../../scripts/chrome.ts";
-import { chrome, hasChrome, useBrowser, vite, waitFor } from "./browser-kit.ts";
+import { chrome, hasChrome, noDraws, useBrowser, vite, waitFor } from "./browser-kit.ts";
 
 setDefaultTimeout(240_000); // the gear room is a 3D scene, drawn in software on CI's runners
 useBrowser();
@@ -15,6 +15,7 @@ type Now = { lesson: { id: string; steps: { done: boolean }[] } | null; marker: 
 
 test.skipIf(!hasChrome)("First lesson on the door starts lesson one in the gear room, and finished it is ticked on the door", async () => {
   const tab = await openTab(chrome.cdp, { w: 1280, h: 800 });
+  await noDraws(tab); // nothing here reads pixels
   const page = <T>(expr: string) => tab.eval<T>(`(async () => (${expr}))()`);
   const until = (what: string, expr: string) => waitFor(tab, what, expr, 60_000, undefined, 100);
   try {

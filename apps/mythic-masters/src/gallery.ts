@@ -132,6 +132,18 @@ export function gallery(scene: THREE.Scene, camera: THREE.PerspectiveCamera, ros
       s.p.group.updateMatrixWorld(true);
       box.makeEmpty();
       s.p.group.traverse((o) => { if (o instanceof THREE.SkinnedMesh) box.expandByObject(o); });
+      if (view === "face") {
+        // the head fills the frame: round the eyes, five times as wide as they are apart
+        box.makeEmpty();
+        s.p.group.traverse((o) => { if (o instanceof THREE.SkinnedMesh && !Array.isArray(o.material) && o.material.name === "eye") box.expandByObject(o, true); });
+        if (box.isEmpty()) return false;
+        box.getCenter(mid);
+        const d = box.getSize(new THREE.Vector3()).length() * 1.0 / Math.tan((FOV * Math.PI) / 360);
+        camera.position.set(mid.x, mid.y + d * 0.12, mid.z + d);
+        aim.copy(mid); camera.lookAt(aim);
+        orbiting = false;
+        return true;
+      }
       box.getCenter(mid);
       const size = box.getSize(new THREE.Vector3()), half = Math.tan((FOV * Math.PI) / 360);
       const d = Math.max(size.y, size.x / camera.aspect) * 0.55 / half + size.z / 4;
@@ -169,9 +181,9 @@ export function gallery(scene: THREE.Scene, camera: THREE.PerspectiveCamera, ros
   };
 }
 
-export type View = "side" | "front" | "three-quarter" | "grid";
+export type View = "side" | "front" | "three-quarter" | "face" | "grid";
 // A beast faces +x at yaw 0 (side-on to the camera) and +z, toward it, at a quarter turn.
-const YAW: Record<Exclude<View, "grid">, number> = { side: 0, front: Math.PI / 2, "three-quarter": Math.PI / 4 };
+const YAW: Record<Exclude<View, "grid">, number> = { side: 0, front: Math.PI / 2, "three-quarter": Math.PI / 4, face: Math.PI * 0.36 };
 interface Stand { id: string; f: Fighter; p: Puppet | null; beast: Beast | null; hidden: boolean }
 
 const BLACK = new THREE.MeshBasicMaterial({ color: 0x000000 });

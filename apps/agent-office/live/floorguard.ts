@@ -219,7 +219,7 @@ export function toldToast(who: string, to: string, text: string) {
   return `💬 ${who} told ${to}: ${line.length > 120 ? `${line.slice(0, 119)}…` : line}`;
 }
 
-type WorkState = { exists?: boolean; dirty: number; ahead?: number; unpushed: number; error?: string };
+export type WorkState = { exists?: boolean; dirty: number; ahead?: number; unpushed: number; error?: string };
 type Floor = { workers: { inspectWorktree(id: string): Promise<WorkState | undefined> } };
 
 /**

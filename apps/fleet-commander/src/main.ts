@@ -10,7 +10,7 @@ import { esc } from "@rustybuns/util";
 import { accountChip, finishSignIn } from "./eqosys.ts";
 import { careerAt, SYSTEM_FILM, CRAFT_NAME, POWER_NAME, RIVAL_CAPTAIN, SHIP_NAME, type CareerStep, type Role } from "./names.ts";
 import { BOARD, COMMS_LAG, DT, FOCUS, HULL, LAYER, PUSH, PUSHES, QUEUE_MAX, TENDER, YARD, alive, board, builds, callTender, cancelWing, queueWing, sees, yardRoles, flagship, layerName, onDeck, shiftLayer, ship, spooling, step, usePower, wing, boardable, zoneGlow, type Doctrine, type Formation, type Power, type Push, type Ship, type Wing, type WingOrder, type World } from "./sim/world.ts";
-import { PLAYS, landsAt, playById, send, wingsOf, type PlayId, type PlayTarget } from "./sim/plays.ts";
+import { PLAYS, landsAt, radioLag, playById, send, wingsOf, type PlayId, type PlayTarget } from "./sim/plays.ts";
 import { autoCommander, brains } from "./sim/ai.ts";
 import { armada, quick } from "./sim/scenarios.ts";
 import { LEVELS, startLevel } from "./sim/levels.ts";
@@ -485,8 +485,7 @@ const orderWings = (w: World) => { const ws = selWings(w); return ws.length ? ws
 /** You say it on the bridge; the wings hear it when the radio gets it there (at once under Command Voice). */
 function bark(line: string) {
   const w = ui.w; if (!w) return;
-  const lag = w.t >= w.voiceUntil;
-  flash(lag ? `${line} Radio: ${COMMS_LAG} s.` : line);
+  flash(w.t >= w.voiceUntil ? `${line} Radio: ${radioLag(w)} s.` : line);
   w.comms.push({ t: w.t, side: "navy", who: "You", say: line });
 }
 
@@ -597,7 +596,7 @@ function orderAt(x: number, z: number) {
   const slop = slopAt(x, z);
   const s = shipAt(w, x, z, slop);
   const ws = selWings(w);
-  if (ws.length) { send(w, { at: landsAt(w), k: "route", wings: ws.map((g) => g.id), route: [], end: orderFor(w, x, z), group: 0, push: ui.push }); if (w.t >= w.voiceUntil) flash(`Radio: ${COMMS_LAG} s.`); }
+  if (ws.length) { send(w, { at: landsAt(w), k: "route", wings: ws.map((g) => g.id), route: [], end: orderFor(w, x, z), group: 0, push: ui.push }); if (w.t >= w.voiceUntil) flash(`Radio: ${radioLag(w)} s.`); }
   for (const sh of selShips(w)) {
     if (s && s.side === "rim") { sh.order = { k: "engage", target: s.id, broadside: false }; sh.focus = s.id; }
     else if (sh.kind === "frigate" && Math.hypot(x - w.lane.x, z - w.lane.z) < 350) sh.order = { k: "lane" };
@@ -1398,7 +1397,7 @@ const harness = {
         aim: ui.aim?.name ?? null,
         huddle: ui.huddle ? { why: ui.huddle.why, calls: ui.huddle.calls.map((c) => ({ play: c.play, line: c.line, target: c.target })) } : null, drag: gesture ? previewWords(w, previewOf(w, gesture)) || null : null,
         ships: w.ships.map((s) => shipState(w, s)), wings: w.wings.map((g) => wingState(w, g)),
-        ground: w.ground ? { exits: w.ground.exits, belts: w.ground.belts.map((b) => ({ side: b.side, paths: b.paths.map((p) => ({ at: p.at, known: p.known.navy })) })), hidden: { ours: w.ground.hidden.rim.size, theirs: w.ground.hidden.navy.size } } : null,
+        ground: w.ground ? { exits: w.ground.exits, belts: w.ground.belts.map((b) => ({ side: b.side, paths: b.paths.map((p) => ({ at: p.at, known: p.known.navy })) })), anomalies: w.ground.anomalies.map((a) => ({ kind: a.read.navy ? a.kind : null, nature: a.read.navy ? a.nature : null, x: Math.round(a.x), z: Math.round(a.z), r: a.r, taken: a.taken })), hidden: { ours: w.ground.hidden.rim.size, theirs: w.ground.hidden.navy.size } } : null,
         torps: w.torps.length, stats: w.stats, comms: w.comms.slice(-5),
         field: w.field ? {
           supply: Math.floor(w.supply.navy), sensors: w.field.tier.navy, pingReady: Math.max(0, Math.ceil(w.field.ping.ready - w.t)), heldSince: w.field.heldSince,
@@ -1412,6 +1411,8 @@ const harness = {
     };
   },
   quick: (seed = 1) => { startQuick(seed); return harness.state(); },
+  /** Read every unknown contact on the table, as a Scob on each would. Answers what they are. */
+  read: () => { for (const a of ui.w?.ground?.anomalies ?? []) a.read.navy = true; return harness.state().battle?.ground?.anomalies ?? []; },
   /** The Launch control (↵), as a player presses it: the picked wings off the deck (#6824). */
   launch: () => { launchOrder(); return harness.state().battle; },
   /** The Table, as the menu opens it; answers what is on its board. */

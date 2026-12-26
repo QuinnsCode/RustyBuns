@@ -7,15 +7,18 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import type { Compiled, SceneLook } from "@rustybuns/util/lab/shotlist";
 import type { SceneShot } from "@rustybuns/util/director";
+import { ClipPlayer } from "@rustybuns/rig/player";
 import { arr, num, obj, oneOf, opt, rec, str } from "@rustybuns/util/guard";
 import ASSETS from "./assets.json";
 import { dressOf, personOf, wardrobe, type Slots, type Wardrobe } from "./wardrobe.ts";
 import { crewIn, stand, type Dress } from "./crew.ts";
 import { FACING } from "./anchors.ts";
+import { clipsOf, LEAF, type StoryClip } from "./clips.ts";
+import { craftGeometry, craftMaterial } from "../view/craft.ts";
 import { filmFor } from "../cinema/films/index.ts";
 import { WarStage } from "../cinema/stage.ts";
 
-const SHAPES = ["bridge", "flagbridge", "hangar", "box", "figure", "table", "hands", "ring", "ghostlines", "war"] as const;
+const SHAPES = ["bridge", "flagbridge", "hangar", "box", "figure", "table", "hands", "ring", "ghostlines", "craft", "war"] as const;
 const Asset = obj({
   glb: str(200),
   placeholder: obj({ shape: oneOf(SHAPES), size: arr(num(0.01, 1000), 3, { min: 3 }), color: opt(str(7, { re: /^#[0-9a-f]{6}$/i })) }),
@@ -99,6 +102,13 @@ function build(spec: AssetSpec, dress?: Dress): THREE.Group {
       box(g, w, 5, d - 1, body, 0, h + 0.8, -0.5);
       box(g, w * 0.5, 4, d * 1.4, dark, 0, -3, -d * 0.2);
       box(g, 14, 5, 12, dark, 0, h + 5.5, -d * 0.25);
+      // The doors, slid back inside the walls until a clip brings them out (clips.ts).
+      for (const [name, side] of [["doorL", -1], ["doorR", 1]] as const) {
+        const leaf = box(g, 11.8, h - 2.1, 0.4, mat(new THREE.Color(color).multiplyScalar(1.25)), side * (5.9 + LEAF), (h - 2) / 2, d / 2 - 1.8);
+        leaf.name = name;
+        for (const y of [-0.3, 0, 0.3]) leaf.add(new THREE.Mesh(new THREE.BoxGeometry(11, 0.12, 0.5), dark).translateY(y * h));
+        leaf.add(new THREE.Mesh(new THREE.BoxGeometry(0.3, h - 3, 0.5), lit("#e8c66a")).translateX(-side * 5.6));
+      }
       break;
     }
     case "box": {
@@ -125,6 +135,13 @@ function build(spec: AssetSpec, dress?: Dress): THREE.Group {
     case "ring": {
       for (const r of [0.5, 0.36]) mesh(g, new THREE.TorusGeometry(w * r, h * 0.25, 8, 48), lit(color), 0, h / 2, 0).rotation.x = Math.PI / 2;
       mesh(g, new THREE.CylinderGeometry(w * 0.45, w * 0.5, 2.2, 40, 1, true), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.1, depthWrite: false, side: THREE.DoubleSide }), 0, 1.1, 0).name = "beam";
+      break;
+    }
+    case "craft": {
+      const geo = craftGeometry("interceptor", "navy").rotateY(-Math.PI / 2);
+      geo.computeBoundingBox();
+      const b = geo.boundingBox!, k = d / (b.max.z - b.min.z);
+      mesh(g, geo.translate(0, -b.min.y, -(b.min.z + b.max.z) / 2).scale(k, k, k), craftMaterial("navy"));
       break;
     }
     case "ghostlines": {
@@ -164,7 +181,20 @@ function hologram(root: THREE.Object3D, color: string): void {
   root.traverse((o) => { if (o instanceof THREE.Mesh) o.material = m; });
 }
 
-interface Piece { root: THREE.Group; from: "glb" | "placeholder"; ready: Promise<void> }
+/** The story's clips (clips.ts) as three.js ones, for the parts under `root`: moves are from where each was built. */
+export function buildClips(root: THREE.Object3D, clips: { readonly [name: string]: StoryClip }): THREE.AnimationClip[] {
+  const q = new THREE.Quaternion(), e = new THREE.Euler();
+  return Object.entries(clips).map(([name, c]) => new THREE.AnimationClip(name, c.seconds, [
+    ...Object.entries(c.turns ?? {}).map(([part, keys]) => new THREE.QuaternionKeyframeTrack(`${part}.quaternion`, keys.map(([s]) => s),
+      keys.flatMap(([, x, y, z]) => q.setFromEuler(e.set(THREE.MathUtils.degToRad(x), THREE.MathUtils.degToRad(y), THREE.MathUtils.degToRad(z))).toArray()))),
+    ...Object.entries(c.moves ?? {}).flatMap(([part, keys]) => {
+      const at = root.getObjectByName(part)?.position;
+      return at ? [new THREE.VectorKeyframeTrack(`${part}.position`, keys.map(([s]) => s), keys.flatMap(([, x, y, z]) => [at.x + x, at.y + y, at.z + z]))] : [];
+    }),
+  ]));
+}
+
+interface Piece { root: THREE.Group; from: "glb" | "placeholder"; ready: Promise<void>; player: ClipPlayer }
 
 /** The lights a scene with no `look` block gets (the file's `look` overrides each part it names). */
 export const DEFAULT_LOOK = {
@@ -216,7 +246,8 @@ export class Stage {
     root.add(placeholder(id, wardrobe, this.slots)!);
     root.visible = false;
     this.scene.add(root);
-    const made: Piece = { root, from: "placeholder", ready: Promise.resolve() };
+    const clips = clipsOf(id) ?? {};
+    const made: Piece = { root, from: "placeholder", ready: Promise.resolve(), player: new ClipPlayer(root, buildClips(root, clips)) };
     made.ready = (async () => {
       let bytes: ArrayBuffer | null = null;
       for (const file of glbs(id, wardrobe, this.slots)) if ((bytes = await glbBytes(this.base + file))) break;
@@ -226,6 +257,9 @@ export class Stage {
       root.clear();
       root.add(fitted(gltf.scene, spec));
       made.from = "glb";
+      made.player = new ClipPlayer(gltf.scene, gltf.animations);
+      const lacks = Object.keys(clips).filter((c) => !made.player.names.includes(c));
+      if (lacks.length) console.warn(`story asset ${id}: its GLB has no animation ${lacks.join(", ")}`);
     })().catch((e: unknown) => console.warn(`story asset ${id}: ${e instanceof Error ? e.message : String(e)}`));
     this.pieces.set(key, made);
     return made;
@@ -249,8 +283,10 @@ export class Stage {
     const w = this.canvas.clientWidth, h = this.canvas.clientHeight;
     if (filmOf(c)) {
       // How fast the camera is going, within one take: a cut is not a move.
+      // Only when it looks through the scene's own camera: a studio's free view isn't on that path.
+      const own = c.reel.at(t).from, through = shot !== null && Math.hypot(shot.from.x - own.x, shot.from.y - own.y, shot.from.z - own.z) < 1e-3;
       const ago = 1 / 30, at = c.list.takes.reduce((s, k) => (s + k.seconds <= t ? s + k.seconds : s), 0);
-      return this.war.play(c.world(t), shot, w, h, t - ago > at ? { shot: c.reel.at(t - ago), ago } : null);
+      return this.war.play(c.world(t), shot, w, h, through && t - ago > at ? { shot: c.reel.at(t - ago), ago } : null);
     }
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / Math.max(1, h);
@@ -258,7 +294,7 @@ export class Stage {
     for (const p of this.pieces.values()) p.root.visible = false;
     for (const [id, anchor] of Object.entries(c.list.assets ?? {})) {
       const p = this.piece(id);
-      if (p) this.place(id, p.root, c, anchor, t);
+      if (p) this.place(id, p, c, anchor, t);
     }
     if (shot) {
       this.camera.position.set(shot.from.x, shot.from.y, shot.from.z);
@@ -308,7 +344,7 @@ export class Stage {
   }
 
   /** One asset at second `t`, with what the cues do to it. Everything is set afresh, so any second can be asked for. */
-  private place(id: string, root: THREE.Group, c: Compiled, anchor: string, t: number): void {
+  private place(id: string, { root, player }: Piece, c: Compiled, anchor: string, t: number): void {
     const spec = manifest[id]!, at = c.where(anchor, t);
     const has = (...cues: string[]) => c.scene.cues.some(([, cue]) => cues.includes(cue));
     const fired = (...cues: string[]) => c.scene.cues.some(([when, cue]) => cues.includes(cue) && when <= t);
@@ -318,6 +354,8 @@ export class Stage {
     root.position.set(at.x, at.y, at.z);
     root.scale.setScalar(1);
     root.rotation.set(0, spec.yaw ?? 0, 0);
+    // Crew are posed afresh below; anything else goes back to how it was built before its clips.
+    player.rest();
     switch (spec.placeholder.shape) {
       case "figure": {
         // Whoever has walked somewhere faces the way they went; a hologram forms as the ring opens.
@@ -344,5 +382,7 @@ export class Stage {
         break;
       }
     }
+    root.rotation.y += c.turned(anchor, t);
+    player.apply(c.playing(anchor, t));
   }
 }

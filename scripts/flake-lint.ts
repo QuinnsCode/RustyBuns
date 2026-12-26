@@ -10,7 +10,8 @@
 //
 //   bun scripts/flake-lint.ts [base]   base defaults to the merge base with origin/main; CI passes $BASE
 //
-// Exits 1 when an added line breaks a rule. The `flakes` job in .github/workflows/apps.yml runs it on every PR.
+// Exits 1 when an added line breaks a rule. The `flakes` job in .github/workflows/apps.yml runs it on every PR, and
+// scripts/preflight.ts runs it before the PR opens (#8451).
 import { help } from "./help.ts";
 
 export interface Changed { path: string; text: string; added: Set<number> }
@@ -64,16 +65,23 @@ export function addedLines(diff: string): Map<string, Set<number>> {
   return out;
 }
 
-if (import.meta.main) {
-  help(import.meta.path);
-  const git = (...a: string[]) => { const r = Bun.spawnSync(["git", ...a]); if (r.exitCode) throw new Error(`git ${a.join(" ")}: ${r.stderr}`); return r.stdout.toString(); };
-  const base = process.argv[2] ?? git("merge-base", "origin/main", "HEAD").trim();
+/** How many test files HEAD changes since `base`, and what the rules find on the lines it adds to them. */
+export function branchFlakes(git: (...a: string[]) => string, base: string): { files: number; found: Flake[] } {
   const files: Changed[] = [];
   for (const [path, added] of addedLines(git("diff", "-U0", "--no-color", "--diff-filter=AMR", base, "HEAD"))) {
     if (TEST_FILE.test(path) && added.size) files.push({ path, added, text: git("show", `HEAD:${path}`) });
   }
-  const found = flakes(files);
-  for (const f of found) console.log(`${f.path}:${f.line} ${f.rule}: ${f.why}\n    ${f.text}`);
-  console.log(found.length ? `\n${found.length} flaky wait(s) added (#7263)` : `flake lint: ${files.length} changed test file(s), no flaky waits added`);
+  return { files: files.length, found: flakes(files) };
+}
+
+/** A finding as it is printed: where, which rule, what to do, and the line itself. */
+export const flakeLine = (f: Flake) => `${f.path}:${f.line} ${f.rule}: ${f.why}\n    ${f.text}`;
+
+if (import.meta.main) {
+  help(import.meta.path);
+  const git = (...a: string[]) => { const r = Bun.spawnSync(["git", ...a]); if (r.exitCode) throw new Error(`git ${a.join(" ")}: ${r.stderr}`); return r.stdout.toString(); };
+  const { files, found } = branchFlakes(git, process.argv[2] ?? git("merge-base", "origin/main", "HEAD").trim());
+  for (const f of found) console.log(flakeLine(f));
+  console.log(found.length ? `\n${found.length} flaky wait(s) added (#7263)` : `flake lint: ${files} changed test file(s), no flaky waits added`);
   process.exit(found.length ? 1 : 0);
 }

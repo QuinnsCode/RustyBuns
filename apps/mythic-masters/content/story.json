@@ -554,7 +554,7 @@
           "needs": [
             "lamplighters-1"
           ],
-          "status": "idea"
+          "status": "built"
         },
         {
           "id": "flood-the-bog",
@@ -564,7 +564,7 @@
           "fights": [
             "rougarou"
           ],
-          "status": "idea"
+          "status": "built"
         },
         {
           "id": "shay-up-the-grade",
@@ -587,7 +587,7 @@
           "fights": [
             "wampus-cat"
           ],
-          "status": "idea"
+          "status": "built"
         },
         {
           "id": "fair-hodag",
@@ -600,7 +600,7 @@
           "fights": [
             "hodag"
           ],
-          "status": "idea"
+          "status": "built"
         },
         {
           "id": "portage",
@@ -610,7 +610,7 @@
           "fights": [
             "splintercat"
           ],
-          "status": "idea"
+          "status": "built"
         }
       ]
     },

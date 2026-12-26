@@ -6,6 +6,7 @@ import * as dm from "@rustybuns/util/dmath";
 import type { Role } from "../names.ts";
 import { flyCard } from "./playbook.ts";
 import { LINE_WORD, dangerMan, defenseOf, nudgeLine, shapeZones } from "./shape.ts";
+import { STORM, inside } from "./anomalies.ts";
 import { COMMS_LAG, alive, approachPoint, flagship, launchWings, nearestShip, say, sees, ship, wing, type Approach, type Formation, type Push, type Ship, type Wing, type World, type WingOrder } from "./world.ts";
 
 export type PlayId = "torpedo-run" | "pincer" | "hammer-anvil" | "screen" | "hunt" | "feint" | "zone" | "man" | "recall";
@@ -227,7 +228,9 @@ export type Pending =
 
 /** When an order given now lands: `lag` s from now (the radio's `COMMS_LAG`; a saved card's is shorter), or at once
  *  under Command Voice. Rounded as the clock is, so it lands on its tick. */
-export const landsAt = (w: World, lag = COMMS_LAG) => (w.t < w.voiceUntil ? w.t : Math.round((w.t + lag) * 1000) / 1000);
+export const landsAt = (w: World, lag = COMMS_LAG) => (w.t < w.voiceUntil ? w.t : Math.round((w.t + radioLag(w, lag)) * 1000) / 1000);
+/** How long an order takes now: longer with your flagship in an ion storm. */
+export const radioLag = (w: World, lag = COMMS_LAG) => { const fl = flagship(w); return lag * (fl && inside(w.ground, "storm", fl) ? STORM.radio : 1); };
 
 /** Put an order on the radio. One that lands now (Command Voice) runs at once. */
 export function send(w: World, p: Pending) {

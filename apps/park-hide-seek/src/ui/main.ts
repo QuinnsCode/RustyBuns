@@ -285,6 +285,8 @@ Reflect.set(window, "parkHideSeek", { start: jump, state: () => view && { phase:
   skip: () => { if (session instanceof LocalSession) session.hunt.endsAt = Date.now(); },
   /** Hand the world to a film (trailer/stage.ts): the page stops drawing it, for good. */
   film: () => { filming = true; return world; },
+  /** A film's shot from a player's own eyes: the round's real HUD for this view and body, or null to put it away. */
+  filmHud: (v: View | null, you: typeof body = null) => { $("hud").hidden = !v; body = you; if (v) hud(v, zoneById(v.zone), v.now); },
   /** Forget the tutorial was done in this browser, so the next Play runs it again. */
   forgetTutorial: coach.forget,
   poster: (t: Tod) => paintPoster(t) });

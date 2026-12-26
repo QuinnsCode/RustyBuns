@@ -7,6 +7,7 @@ import { STAND_IN } from "../src/egress.ts";
 import { gated } from "./fake-gate.ts";
 // @ts-expect-error plain .mjs, no types: it is the server inside the container image
 import { linesOf, notesOf, run, test as testCut } from "../sandbox/server.mjs";
+import { stillClock } from "./still-clock.ts";
 
 // These run the app end to end (real git, password hashes, in-process D1): fine alone,
 // but a full run on a busy machine can stretch one past bun's 5s default.
@@ -372,7 +373,7 @@ describe("POST /api/repos/:o/:r/agents with AGENT_SANDBOX bound", () => {
     expect(text(await doc(call))).toBe("var x = 1\nf()");
   });
 
-  test("hosted runs share one daily budget for the site, admins' runs included (#797)", async () => {
+  test("hosted runs share one daily budget for the site, admins' runs included (#797)", stillClock(async () => {
     const { call, post, env } = await hosted(async (b) => ({ code: 0, out: "", text: b.text }));
     await env.DB.prepare("INSERT INTO limit_rules (name, max, window_s, enabled, on_fail) VALUES ('hosted', 1, 86400, 1, 'reject')").run();
     await finished(call, { harness: "claude", path: "src/a.js", task: "x" });
@@ -380,7 +381,7 @@ describe("POST /api/repos/:o/:r/agents with AGENT_SANDBOX bound", () => {
     expect(res.status).toBe(429);
     expect(((await res.json()) as any).error).toStartWith("The site's hosted runs for the day are used up (1).");
     expect((await post("ryan-quinn", "/api/me/feed/digest", { harness: "claude" })).status).toBe(429);
-  });
+  }));
 
   test("a hosted run past its 15 minutes is stopped, however many times its CLI went round, and nothing lands (#797)", async () => {
     const { call, env } = await hosted(async (b) => { await Bun.sleep(200); return { code: 0, out: "", text: b.text.replace("var", "let") }; });

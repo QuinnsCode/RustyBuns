@@ -166,6 +166,7 @@
   #demo form { margin: 14px 0 0; text-align: center; }
   #demo .no { padding: 8px 12px; border: 0; background: none; color: var(--qs-soft); font: inherit; text-decoration: underline; cursor: pointer; }
   /* Event forks: Host | Join, two halves of its start (#6551) */
+  .apps .start:has([data-rooms]) { row-gap: 6px; }
   .apps .start:has([data-join]) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
   .apps .start:has([data-join]) a { padding-inline: 6px; gap: 6px; }
   #join { box-sizing: border-box; width: min(420px, calc(100vw - 32px)); padding: 22px; border: 1px solid color-mix(in srgb, var(--qs-text) 20%, transparent); border-radius: 20px; background: var(--qs-bg); color: var(--qs-text); font: 15px/1.4 var(--qs-body), system-ui, sans-serif; }
@@ -340,14 +341,14 @@
     <p class="back" data-out="back"></p>
   </div>
 </header>
-  <div class="lanes" role="group" aria-label="Learn, Studio and Event, and the apps in each"></div>
+  <div class="lanes" role="group" aria-label="Learn, Build and Event, and the apps in each"></div>
 <div id="cover" aria-hidden="true"></div>
 <nav id="tabs" aria-label="Lanes">
   <button id="field-back" type="button" title="Back to the field (Esc)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg><b>Qollab <span>Studio</span></b></button>
   <div class="tablist" role="tablist"></div>
 </nav>
 <section id="lane-view">
-  <nav id="paths" aria-label="Learn, Studio and Event"></nav>
+  <nav id="paths" aria-label="Learn, Build and Event"></nav>
 </section>
 <main>
   <section class="block"><h2>From scratch to the show</h2>

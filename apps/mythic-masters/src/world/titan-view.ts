@@ -293,7 +293,7 @@ export function titanView(group: THREE.Group, w: World, hud: HTMLElement, hooks:
         else if (e.kind === "phase") { if (e.phase === "rise") { if (!o.company.length && !o.indoors && !soul && hooks?.film?.roll(h.titan.id)) { filming = true; continue; } kick = 1; if (hooks?.shake() && !o.company.length) shot = { t: 0, me: { ...o.me }, from: null }; say.push(`${icon("triangle-alert")} ${esc(WORDS[h.titan.id].rise)}`); } }
         else { const line = soul ? "" : hooks?.over(h.titan.id, "lived"); end(); if (line) say.push(line); return say; }
       }
-      if (o.indoors) return say;
+      if (o.indoors) { shot = null; hud.classList.remove("titan-shot"); eye.hidden = true; return say; } // nothing of it shows in there, nor waits for you to come out
       draw(dt, o.me);
       // Whether it sees you, how far off it is and which way, while it hunts.
       const p = prey[0]!, show = h.phase === "hunt" && !soul;
@@ -363,7 +363,7 @@ export function titanView(group: THREE.Group, w: World, hud: HTMLElement, hooks:
       }
       return shoal;
     },
-    state: () => ({ soul: soul && +soul.t.toFixed(1), titans: TITANS.map((t) => t.id), ponds: pond.count, hunt: hunt && { id: hunt.titan.id, phase: hunt.phase, t: +hunt.t.toFixed(1), x: +hunt.x.toFixed(1), z: +hunt.z.toFixed(1), yaw: +hunt.yaw.toFixed(2), speed: +hunt.speed.toFixed(1), jaw: +hunt.jaw.toFixed(2), d: +nearest.toFixed(1), hidden: !!prey[0]?.hidden, safe: !!prey[0]?.safe, real: !!make } }),
+    state: () => ({ soul: soul && +soul.t.toFixed(1), titans: TITANS.map((t) => t.id), ponds: pond.count, hunt: hunt && { id: hunt.titan.id, phase: hunt.phase, t: +hunt.t.toFixed(1), x: +hunt.x.toFixed(1), z: +hunt.z.toFixed(1), yaw: +hunt.yaw.toFixed(2), speed: +hunt.speed.toFixed(1), jaw: +hunt.jaw.toFixed(2), d: +nearest.toFixed(1), hidden: !!prey[0]?.hidden, safe: !!prey[0]?.safe, friends: prey.slice(1).map((p) => ({ id: p.id, safe: p.safe })), real: !!make } }),
     /** Skips ahead to phase `p` of the one that is up, for an agent's screenshot. */
     skipTo(p: Phase) { if (!hunt) return false; let s = 0; for (const [q2, len] of PHASES) { if (q2 === p) break; s += len; } hunt.t = s; return true; },
   };

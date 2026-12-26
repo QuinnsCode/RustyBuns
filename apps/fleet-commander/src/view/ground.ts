@@ -6,6 +6,7 @@ import type { Side } from "../names.ts";
 import { EXIT, frame, inBelt, type Belt } from "../sim/ground.ts";
 import type { World } from "../sim/world.ts";
 import { planetTexture } from "./models.ts";
+import { mapAnomalies } from "./anomalies.ts";
 import { blindSpots, type Blind } from "./fog.ts";
 
 const TINT: Record<Side, number> = { navy: 0x63e6ff, rim: 0xff9a4d };
@@ -64,10 +65,11 @@ export class GroundView {
     this.clear();
     if (!g) return;
     const lines = (pts: number[], color: number, opacity: number) => this.group.add(new THREE.LineSegments(new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(pts, 3)), new THREE.LineBasicMaterial({ color, transparent: true, opacity, depthWrite: false })));
-    for (const side of ["navy", "rim"] as const) {
+    const exits = g.exits;
+    if (exits) for (const side of ["navy", "rim"] as const) {
       const flat = (inner: number, outer: number, from: number, arc: number, opacity: number) => {
         const m = new THREE.Mesh(new THREE.RingGeometry(inner, outer, 64, 1, from, arc).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: TINT[side], transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide }));
-        m.position.set(g.exits[side].x, 4, g.exits[side].z); this.group.add(m);
+        m.position.set(exits[side].x, 4, exits[side].z); this.group.add(m);
         return m;
       };
       flat(EXIT.r * 0.95, EXIT.r, 0, Math.PI * 2, 0.8);
@@ -130,6 +132,7 @@ export function mapGround(c: CanvasRenderingContext2D, w: World, blind: Blind[],
     b.rim.forEach((p, i) => { const x = u(b.x + Math.cos(p.a) * p.out), y = v(b.z + Math.sin(p.a) * p.out); if (i) c.lineTo(x, y); else c.moveTo(x, y); });
     c.closePath(); c.fill();
   }
+  mapAnomalies(c, w, u, v, k, dpr);
   for (const b of g.bodies) { c.fillStyle = "#4d6474"; c.beginPath(); c.arc(u(b.x), v(b.z), k(b.r), 0, Math.PI * 2); c.fill(); }
   for (const b of g.belts) {
     const f = frame(b), bar = (p0: number, p1: number, color: string, alpha: number) => {
@@ -139,8 +142,9 @@ export function mapGround(c: CanvasRenderingContext2D, w: World, blind: Blind[],
     bar(0, f.len, css(TINT[b.side]), 0.45);
     for (const p of known(b)) bar(p.at * f.len - p.half, p.at * f.len + p.half, css(SAFE), 1);
   }
-  for (const side of ["navy", "rim"] as const) {
+  const exits = g.exits;
+  if (exits) for (const side of ["navy", "rim"] as const) {
     c.strokeStyle = css(TINT[side]); c.lineWidth = 1.5 * dpr;
-    for (const r of [5, 2.5]) { c.beginPath(); c.arc(u(g.exits[side].x), v(g.exits[side].z), r * dpr, 0, Math.PI * 2); c.stroke(); }
+    for (const r of [5, 2.5]) { c.beginPath(); c.arc(u(exits[side].x), v(exits[side].z), r * dpr, 0, Math.PI * 2); c.stroke(); }
   }
 }

@@ -80,7 +80,7 @@ test("a moon hides a ship from every eye on its far side until it fires", () => 
 });
 
 test("left alone, their quarry runs to its own lane exit and jumps from there", () => {
-  const w = quick(1), her = w.ships.find((s) => s.core?.spool)!, exit = w.ground!.exits.rim;
+  const w = quick(1), her = w.ships.find((s) => s.core?.spool)!, exit = w.ground!.exits!.rim;
   // Your flagship out of the fight, so nothing stops her.
   const fl = flagship(w)!;
   fl.hull = fl.hullMax = 1e9;

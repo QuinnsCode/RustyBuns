@@ -5,11 +5,13 @@
 import * as dm from "@rustybuns/util/dmath";
 import type { Role, ShipKind } from "../names.ts";
 import { brains, sharpMicro, strikeIn } from "../sim/ai.ts";
+import type { AnomalyPlan } from "../sim/anomalies.ts";
+import { layGround } from "../sim/ground.ts";
 import { runPlay, wingsOf, type PlayId } from "../sim/plays.ts";
 import type { Fleet } from "../sim/scenarios.ts";
 import { CHASE_MAP, HULL, START_SUPPLY, addShip, addWing, alive, boardable, emptyWorld, flagship, fx, hitCraft, hitShip, nextCall, reachAt, say, ship, spool, step, type Brain, type Ship, type Wave, type World } from "../sim/world.ts";
-import { CORE, CHAIN, OUR_HULLS, finishPhase, reachTier, phasesAt, type Chase, type PhaseId, type PhaseReport, type Prize, type Quarry } from "./campaign.ts";
-import { coreRules, directorPhase, passOf, type CoreState } from "./core.ts";
+import { CORE, CHAIN, OUR_HULLS, finishPhase, reachTier, phasesAt, type Chase, type MissionId, type PhaseId, type PhaseReport, type Prize, type Quarry } from "./campaign.ts";
+import { STAR, coreRules, directorPhase, passOf, type CoreState } from "./core.ts";
 import { missionReport, missionRules, missionSetup, type MissionState } from "./mission.ts";
 
 export const PHASE: Record<PhaseId, { name: string; goal: string; limit: number; window: number }> = {
@@ -59,6 +61,18 @@ export interface PhaseState {
   core?: CoreState;
   /** A bonus mission between systems (src/chase/mission.ts). */
   mission?: MissionState;
+}
+
+/** What is strange about each system down the chain, one new kind in each: the Pyre's heat, the wrecks of Vael, Corvanth's
+ *  storm, the dark at Hollow, and the Core's own star. The bonus missions are run past a nebula. */
+export const STRANGE = ["thermal", "wreck", "storm", "hole", "flare"] as const;
+/** Where it lies, phase by phase, off the straight road at them. */
+const STRANGE_AT = [{ x: -250, z: 560 }, { x: -200, z: -900 }, { x: 330, z: 800 }];
+/** The convoy runs through its nebula on the way to the lane; the rescue's lies north of the fight, to hide in. */
+const PAST: Record<MissionId, { x: number; z: number }> = { convoy: { x: 520, z: -640 }, rescue: { x: -150, z: -700 } };
+export function strangeAt(system: number, phase: number, mission: MissionId | null): AnomalyPlan {
+  const at = mission ? PAST[mission] : STRANGE_AT[phase % STRANGE_AT.length], kind = mission ? "nebula" : STRANGE[system], sun = kind === "flare";
+  return { kind, x: (sun ? STAR.x : at.x * K), z: (sun ? STAR.z : at.z * K), ...(sun ? { r: STAR.core } : {}), nature: kind === "wreck" && phase === 1 ? "salvage" : "live", first: 25, every: 160, ...(kind === "storm" ? { drift: { x: 6, z: phase === 1 ? 12 : -12 } } : {}) };
 }
 
 const phases = new WeakMap<World, PhaseState>();
@@ -163,6 +177,7 @@ export function phaseWorld(c: Chase): World {
   const waves: Wave[] = [];
   for (let i = c.waves; !c.mission && waveAt(i) - c.clock < w.limit; i++) waves.push(wave(i, Math.max(2, waveAt(i) - c.clock), c.rally));
   w.waves = waves;
+  w.ground = layGround({ exits: null, belts: [], bodies: [], anomalies: [strangeAt(c.system, c.phase, c.mission)] });
   phases.set(w, p);
   say(w, "navy", "Helm", `${CHAIN[c.system]}, ${spec.name}. ${spec.goal}`);
   return w;

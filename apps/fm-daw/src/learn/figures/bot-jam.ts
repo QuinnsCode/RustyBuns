@@ -41,20 +41,17 @@ export const mount: MountFigure = (el, { still }) => {
   let beat = 0, pass = 0;
   let snd: { ctx: AudioContext; t0: number; spb: number } | null = null;
   const pal: Palette = palette();
+  /** Moves the clock on: to the sound's own time while it plays, else by `dt` seconds. */
+  const move = (dt: number) => {
+    const at = snd ? (snd.ctx.currentTime - snd.t0) / snd.spb : pass * beats + beat + (dt * p.bpm) / 60;
+    pass = Math.floor(at / beats); beat = at - pass * beats;
+  };
 
-  const { f, redraw } = toyFrame(el, {
+  const { f, redraw, run } = toyFrame(el, {
     name: "A robot on drums, a friend on bass and you on five pads: your taps, and where the robot pulls them onto its beat",
     still,
     height: (w) => Math.round(Math.min(380, Math.max(250, w < 560 ? w * 0.86 : w * 0.42))),
-    tick: (dt) => {
-      if (snd) {
-        const at = (snd.ctx.currentTime - snd.t0) / snd.spb;
-        pass = Math.floor(at / beats); beat = at - pass * beats;
-      } else {
-        beat += (dt * p.bpm) / 60;
-        if (beat >= beats) { beat -= beats; pass++; }
-      }
-    },
+    tick: move,
     draw: (c) => draw(c.ctx, c.w, c.h),
   });
   legendItem(f, HOLE, "band", "Robot: the drum machine");
@@ -222,11 +219,13 @@ export const mount: MountFigure = (el, { still }) => {
     anchor(ctx);
     loops();
     ahead();
+    run(true);
     return () => {
       if (!live) return;
       clearInterval(live.timer);
       for (const s of live.srcs) { try { s.stop(); } catch { /* not started */ } }
       live = null; snd = null;
+      run(false);
       f.host.dataset.band = "off";
     };
   });
@@ -237,12 +236,17 @@ export const mount: MountFigure = (el, { still }) => {
   padRow.className = "lf-seg bj-pads";
   padRow.setAttribute("role", "group");
   padRow.setAttribute("aria-label", "Your pads");
+  let tapped = performance.now();
   const pads = PADS.map((pd) => {
     const b = document.createElement("button");
     b.type = "button"; b.textContent = pd.words; b.dataset.pad = String(pd.m);
     const hit = (e: Event) => {
       e.preventDefault();
       if (!seats.has("you")) return;
+      // a silent still picture (Reduce Motion) has no frames to move its clock, so a tap moves it on by the time gone by
+      const now = performance.now();
+      move(still ? (now - tapped) / 1000 : 0);
+      tapped = now;
       const ctx = sound.live();
       if (ctx && live) pluck(ctx, live.you, pd.m, ctx.currentTime);
       taps.push({ note: { s: Math.round(beat * 1e4) / 1e4, l: 0.5, m: pd.m, v: 0.9 }, pass });

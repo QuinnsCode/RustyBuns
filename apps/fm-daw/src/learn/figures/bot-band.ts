@@ -1,12 +1,13 @@
 // `bot-jam`'s band (the Tour's "Wait, is that your robot?", #7509), with no page in it, so the worker that renders the
 // loops (bot-jam-worker.ts) and the figure share it: the seats, the grooves by id, your pads, the band's project (the
 // demo beat with a drum-machine groove on its drums) and one seat of it rendered by the desk's own engine.
-import { Bad, int, obj, oneOf, type Guard, type Of } from "@rustybuns/util/guard";
+import { int, obj, oneOf, type Of } from "@rustybuns/util/guard";
 import { GROOVES, LANES, laneNotes, type Groove } from "../../drums.ts";
 import { TsEngine } from "../../engine/engine.ts";
 import { renderProject } from "../../engine/offline.ts";
 import { demoProject } from "../../presets.ts";
 import { loopBeats, type Note, type Project } from "../../project.ts";
+import { samples } from "./samples.ts";
 
 export const SEATS = [
   { id: "robot", words: "Robot" },
@@ -58,10 +59,6 @@ export function offGrid(notes: readonly Note[], grid: number): number {
 /** The figure asks the worker for a groove's two loops at the sound's rate. */
 export const BotAsk = obj({ id: int(0, Number.MAX_SAFE_INTEGER), groove: oneOf(GROOVE_IDS), rate: int(8000, 192000) });
 export type BotAsk = Of<typeof BotAsk>;
-const samples: Guard<Float32Array<ArrayBuffer>> = (v) => {
-  if (!(v instanceof Float32Array)) throw new Bad("samples, as a Float32Array");
-  return new Float32Array(v);
-};
 /** The worker's answer: the robot's loop and the friend's, each interleaved stereo. */
 export const BotReply = obj({ id: int(0, Number.MAX_SAFE_INTEGER), groove: oneOf(GROOVE_IDS), robot: samples, friend: samples });
 export type BotReply = Of<typeof BotReply>;

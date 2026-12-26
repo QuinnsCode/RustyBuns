@@ -1,7 +1,7 @@
 // A starter game's first real deploy, around the loop (#6833, Full Circle): eqosys's Studio kept the game as a draft with no site
 // when its maker pressed New game there; once it ships to `prod` here, codeSplitter, for that maker:
-//   1. tells eqosys where it went and what went out (`eq_listing_ship`, with the maker's own eqosys token for codeSplitter),
-//      which fills in the listing's site while it has none and puts the deploy on the Ship door;
+//   1. tells eqosys where it went, what went out and from which repo (`eq_listing_ship`, with the maker's own eqosys token for codeSplitter),
+//      which fills in the listing's site while it has none, puts the deploy on the Ship door and points its deploy link at the repo;
 //   2. sets SIGN_IN_FROM in the game's src/eqosys.ts to that address, as a commit of the maker's, so people can sign in from it.
 // Only a repo whose src/eqosys.ts is still the starter's (empty SIGN_IN_FROM) does either: after that the maker owns both.
 // Previews never do: they are torn down, and each gets a new address.
@@ -78,7 +78,7 @@ export async function afterRealDeploy(env: Env, owner: string, repo: string, by:
   const doc: Doc = await fileDoc(env, owner, repo, path, by);
   const was = text(doc), app = eqosysApp(was), next = app && signInFrom(was, origin);
   if (!app || !next) return null;
-  const told = await reportShip(env, by, { id: app, origin, stage: d.stage, version: (d.commit ?? "unknown").slice(0, 64) });
+  const told = await reportShip(env, by, { id: app, origin, stage: d.stage, version: (d.commit ?? "unknown").slice(0, 64), repo: `${owner}/${repo}` });
   const res = await toFile(env, owner, repo, path, by, "ops", { method: "POST", body: JSON.stringify({ ops: diffToOps(doc.lines, next.split("\n")), ifRev: doc.rev }) });
   if (res.ok) await commitMain(env, owner, repo, by, `Sign in from ${origin}`, [path], {}, { added: [], modified: [path], removed: [] });
   return told ? null : UNTOLD;

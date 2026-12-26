@@ -31,7 +31,7 @@ export const HOUSE = { id: "qntbr", name: "QNTBR", kind: "business" as Kind };
  * A studio's own game (listings.ts) is live once listed, and says where its review stands, with the reviewer's `note` on a refusal,
  * what it was saved with (`draft`, what the Studio tab's form starts from) and its players' newest reports (reports.ts). */
 export interface ShelfApp {
-  id: string; name: string; play: string | null; make: string | null; ship: "live" | "not deployed"; shipped: Shipped | null;
+  id: string; name: string; play: string | null; /** Its codeSplitter repo, "owner/name": the one its first deploy or its play link reported. */ make: string | null; ship: "live" | "not deployed"; shipped: Shipped | null;
   state?: State; note?: string; draft?: Draft; reports?: Received[];
   /** Where its studio plays it before it is listed, running from its codeSplitter repo (app/play.tsx). */ trying?: string;
   /** The friends a party link let in to it (listings.ts letIn), shown to the studio's owners and admins. */ guests?: Guest[];
@@ -50,7 +50,7 @@ export interface Studio { id: string; name: string; kind: Kind; role: Role; memb
 const shelfApp = async (conf: Env, id: string, repo: string | null, shipped: Shipped | null, theirs: Listing[], runs: boolean): Promise<ShelfApp> => {
   const l = theirs.find((x) => x.id === id), a: QApp | undefined = ourApp(id) ?? l;
   const live = l ? l.state === "listed" : !!(shipped || a?.origins.length);
-  return { id, name: a?.name ?? id, play: a && l?.state !== "pulled" && l?.state !== "refused" ? playOf(a) : null, make: repo, ship: live ? "live" : "not deployed", shipped,
+  return { id, name: a?.name ?? id, play: a && l?.state !== "pulled" && l?.state !== "refused" ? playOf(a) : null, make: repo ?? l?.play ?? null, ship: live ? "live" : "not deployed", shipped,
     ...(l ? { state: l.state, ...(l.note ? { note: l.note } : {}), draft: draftOf(l), reports: await inboxOf(conf, id), ...(l.play && (l.state === "draft" || l.state === "in review") ? { trying: `/play/${id}` } : {}), ...(runs ? { guests: await guestsOf(conf, id) } : {}) } : {}) };
 };
 

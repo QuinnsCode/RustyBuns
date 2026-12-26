@@ -20,6 +20,7 @@ import { decodeLanternServer, type LanternClient, type LanternServer } from "../
 import { decodeGuestServer, type GuestClient, type GuestServer } from "../guest-list.ts";
 import type { Acted, GuestAct, GuestList } from "@rustybuns/util/guests";
 import { decodeDesignServer, type DesignClient, type DesignServer } from "../studio/designs.ts";
+import { decodeSharedServer, type Shared, type SharedClient, type SharedServer } from "../shared-instruments.ts";
 import { decodeOnTrackServer, type OnTrackClient, type OnTrackServer } from "../presence.ts";
 
 /** `locked`: the sesh is private (it has a code). */
@@ -61,6 +62,8 @@ export interface Net {
   board(board: Board): void;
   /** Keep or bin one of the studio's designs (src/studio/designs.ts); dropped while offline (the list is sent whole on the way back in). */
   design(m: DesignClient): void;
+  /** Share an instrument with the sesh, or take one out (src/shared-instruments.ts); dropped while offline. */
+  instrument(m: SharedClient): void;
   /** Take an open-air room's lantern or set yours down (src/lanterns.ts); dropped while offline. */
   lantern(m: LanternClient): void;
   /** The track this page is on, for everyone's strip (src/presence.ts); said again after each reconnect's hello. */
@@ -139,6 +142,8 @@ export function connect(opts: {
   onStudio?(m: StudioServer): void;
   /** The studio's designs: all of them on joining, then each change (src/studio/designs.ts). */
   onDesign?(m: DesignServer): void;
+  /** The sesh's own instruments, all of them: on joining a sesh that has some, then on each change. */
+  onInstruments?(list: Shared[]): void;
   /** An open-air room's lanterns: who carries each, or where it stands (src/lanterns.ts). */
   onLanterns?(m: LanternServer): void;
   /** Online, the room's tier as it stands (src/tiers.ts): its seats and when it closes. */
@@ -179,14 +184,14 @@ export function connect(opts: {
   let fullN: number | undefined;
   let onTrack: number | null | undefined;
   opts.onStatus({ state: "connecting", peers });
-  const link = connectSocket<ServerMsg | ChatServer | GrantServer | SpinServer | RtcServer | ClockServer | StudioServer | LanternServer | GuestServer | DesignServer | OnTrackServer, ClientMsg | ChatClient | GrantClient | GuestClient | SpinClient | RtcClient | ClockClient | StudioClient | LanternClient | DesignClient | OnTrackClient>(() => {
+  const link = connectSocket<ServerMsg | ChatServer | GrantServer | SpinServer | RtcServer | ClockServer | StudioServer | LanternServer | GuestServer | DesignServer | SharedServer | OnTrackServer, ClientMsg | ChatClient | GrantClient | GuestClient | SpinClient | RtcClient | ClockClient | StudioClient | LanternClient | DesignClient | SharedClient | OnTrackClient>(() => {
     const t = opts.token?.();
     if (!t) return url;
     const signed = new URL(url);
     signed.searchParams.set("token", t);
     return signed;
   }, {
-    decode: (v) => decodeServer(v) ?? decodeChatServer(v) ?? decodeGrantServer(v) ?? decodeSpinServer(v) ?? decodeRtcServer(v) ?? decodeClockServer(v) ?? decodeStudioServer(v) ?? decodeLanternServer(v) ?? decodeGuestServer(v) ?? decodeDesignServer(v) ?? decodeOnTrackServer(v), queue: 200,
+    decode: (v) => decodeServer(v) ?? decodeChatServer(v) ?? decodeGrantServer(v) ?? decodeSpinServer(v) ?? decodeRtcServer(v) ?? decodeClockServer(v) ?? decodeStudioServer(v) ?? decodeLanternServer(v) ?? decodeGuestServer(v) ?? decodeDesignServer(v) ?? decodeSharedServer(v) ?? decodeOnTrackServer(v), queue: 200,
     onMessage: (m) => {
       if (m.t === "chat" || m.t === "grants") stamper.heard(m);
       if (m.t === "snapshot") {
@@ -210,6 +215,7 @@ export function connect(opts: {
       else if (m.t === "studio-all" || m.t === "studio-op" || m.t === "studio-board") opts.onStudio?.(m);
       else if (m.t === "lanterns") opts.onLanterns?.(m);
       else if (m.t === "designs" || m.t === "design-put" || m.t === "design-bin") opts.onDesign?.(m);
+      else if (m.t === "instruments") opts.onInstruments?.(m.list);
       else if (m.t === "guests") opts.onGuests?.(m.list);
       else if (m.t === "tracks-on") opts.onTracksOn?.(m.on);
       else if (m.t === "guest-said") asked.shift()?.(m.ok && m.list ? { ok: true, list: m.list } : { ok: false, why: m.why ?? "That didn't go through." });
@@ -232,7 +238,7 @@ export function connect(opts: {
       opts.onStatus({ state: "offline", peers: 0, tries: e.tries, retryAt: Date.now() + wait });
       return wait;
     },
-    onOpen: () => { opts.onStatus({ state: "connecting", peers, floor }); link.send({ t: "hello", ...opts.hello() }); if (onTrack !== undefined) link.send({ t: "on-track", track: onTrack }); },
+    onOpen: () => { opts.onStatus({ state: "connecting", peers, floor }); opts.onInstruments?.([]); link.send({ t: "hello", ...opts.hello() }); if (onTrack !== undefined) link.send({ t: "on-track", track: onTrack }); },
   });
   return {
     stamp: (op) => stamper.stamp(op, opts.now?.() ?? null),
@@ -256,6 +262,7 @@ export function connect(opts: {
     studio: (step) => { if (link.open) link.send({ t: "studio", op: step }); },
     board: (board) => { if (link.open) link.send({ t: "studio-board", board }); },
     design: (m) => { if (link.open) link.send(m); },
+    instrument: (m) => { if (link.open) link.send(m); },
     onTrack: (track) => { onTrack = track; if (link.open) link.send({ t: "on-track", track }); },
     lantern: (m) => { if (link.open) link.send(m); },
     retry: () => link.retry(),

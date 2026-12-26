@@ -86,6 +86,7 @@
 :is(.lb-path, .lb-spine)[data-subject="ee"] { --cloth: color-mix(in srgb, var(--qs-panel) 72%, #000); }
 :is(.lb-path, .lb-spine)[data-subject="physics"] { --cloth: color-mix(in srgb, var(--qs-line) 60%, var(--qs-panel)); }
 :is(.lb-path, .lb-spine)[data-subject="boards"] { --cloth: color-mix(in srgb, var(--qs-panel) 88%, var(--qs-main)); }
+:is(.lb-path, .lb-spine)[data-subject="mix"] { --cloth: color-mix(in srgb, var(--qs-panel) 84%, var(--qs-text)); }
 :is(.lb-path, .lb-spine)[data-level="explore"] { --cloth: var(--qs-main); --foil: var(--qs-on-main); --ink: color-mix(in srgb, var(--qs-on-main) 78%, transparent); }
 :is(.lb-path, .lb-spine)[data-level="explore"][data-subject="ee"] { --cloth: color-mix(in srgb, var(--qs-main) 88%, #000); }
 :is(.lb-path, .lb-spine)[data-level="explore"][data-subject="physics"] { --cloth: color-mix(in srgb, var(--qs-main) 80%, #000); }
@@ -122,6 +123,7 @@ a.lb-path:focus-visible { box-shadow: 0 0 0 2px var(--qs-text), 0 28px 40px -12p
   box-shadow: 3px 0 6px -2px #0009; transition: transform .2s; }
 .lb-spine[data-subject="ee"] { width: 66px; }
 .lb-spine[data-subject="physics"] { width: 56px; }
+.lb-spine[data-subject="mix"] { width: 58px; }
 .lb-spine[data-level="explore"] { width: 50px; }
 .lb-spine[data-level="explore"][data-subject="ee"] { width: 54px; }
 .lb-spine:hover, .lb-spine:focus-visible { transform: translateY(-10px); outline: none; }

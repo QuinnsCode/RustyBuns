@@ -400,7 +400,10 @@ bun run scene contact apps/fleet-commander/scenes/hail.json    # nine frames on 
 ```
 
 The takes' seconds must add up to the scene's. The anchors and cues a scene may name are in `src/story/anchors.ts`
-(a moving anchor starts from a cue, so the file owns the timing); asset ids are in `src/story/assets.json`. Every
+(a moving anchor starts from a cue, so the file owns the timing); asset ids are in `src/story/assets.json`. A scene's
+`clips` move and animate its cast ([the block](../stage/README.md#clips)): the crew `salute`, `point` and `nod`, the
+hangar has `doors.open` and `doors.close` (`src/story/clips.ts`), and anything but the war stage can be moved, such as
+the fighter `prop.fighter` parked at `hangar.pad`. Every
 character, set and ship is a placeholder until a GLB named after its id lands in
 [`public/assets/`](public/assets/README.md).
 
@@ -517,7 +520,8 @@ cues. Test: `test/sound-journey.test.ts`.
 | `src/main.ts` | the page: input, the HUD, the harness |
 | `src/view/hud.ts` | the symbol buttons, their keycaps and the one tooltip (`data-tip`, `data-more`, `data-key`) |
 | `src/sim/ground.ts`, `src/view/ground.ts` | the ground: lane exits, mine belts and their safe paths, blind spots (DESIGN.md, "The ground"); how it is drawn. Where they are is in `scenarios.ts` (`QUICK_GROUND`, `ARMADA_GROUND`) |
-| `src/sim/sensors.ts` | how far each hull and craft sees |
+| `src/sim/anomalies.ts`, `src/view/anomalies.ts` | the anomalies: nebulas, ion storms, wrecks, thermal layers, black holes and flaring suns (DESIGN.md, "Anomalies"); how they look on the table, the minimap and the HUD. `src/view/hazard-glsl.ts` is the shaders the films draw them with too |
+| `src/sim/sensors.ts` | how far each hull and craft sees, and how deep into a veil |
 | `src/view/takedown.ts` | the takedown on the HUD: the launch reveal, their jump bar, the cornered warning, drive and engine bars. The rules are in `world.ts` (`TAKEDOWN`, `Core`, `boardable`, and `BOARD`/`board` for the shuttles and the capture clock); jump times are in `scenarios.ts` (`JUMP`) and each level |
 | `src/names.ts` | every faction, hull and wing name the player reads |
 
@@ -525,6 +529,7 @@ cues. Test: `test/sound-journey.test.ts`.
 
 `window.fleetCommander.state()` returns the screen, the battle (time, outcome, focus, the base, every ship and wing
 with its order, the Liberation admiral's temper and doctrine) and the campaign chase. `quick(seed)`, `armada(seed)`, `campaign(seed)`,
+`read()` (read every unknown contact),
 `engage()` (fight the phase), `jump(watches)` (between systems) and `pass('obey' | 'cover' | 'refuse')` (the Director's order at the Core) start things, and `theater(seed)` the Theater (`ping()`, `buy()` (thermal sensors), `box(x1, y1, x2, y2)` there; its state
 has `field`: strongpoints, what you see and last saw); `select(...ids)`, `mark(id)`, `play(id)`, `push(p)`, `formation(f)`,
 `flagship('broadside' | 'rake' | 'hold')`, `board(id)` (the shuttles, at a ship dead in the water), `lane()`, `orderAt(x, z)`, `power(p)` command; for cards, `table()`, `cards()`,

@@ -13,7 +13,9 @@
     <label class="pick"><span>Scene</span><select id="scene" aria-label="Scene"></select></label>
     <span class="grow"></span>
     <button id="play" type="button">Play</button>
+    <button id="free" type="button" class="ghost" aria-pressed="false" title="Stand back from the scene's camera (F)">Free view</button>
     <button id="lamp" type="button" class="ghost">Light</button>
+    <button id="clip" type="button" class="ghost">Clip</button>
     <button id="undo" type="button" class="ghost">Undo</button>
     <button id="save" type="button" class="main">Save</button>
     <kbd title="Commands">⌘K</kbd>
@@ -22,6 +24,7 @@
     <nav id="outline" class="panel outline" aria-label="Outliner"></nav>
     <section class="view">
       <canvas id="view" aria-label="The scene through its camera"></canvas>
+      <svg id="handles" class="handles" aria-label="Camera keys and lights: drag a dot, or one of its arms"></svg>
       <div id="cards" class="cards" aria-live="polite"></div>
       <p id="line" class="line" hidden></p>
       <p id="readout" class="readout qs-readout"></p>

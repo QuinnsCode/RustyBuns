@@ -10,7 +10,7 @@
 import * as dm from "@rustybuns/util/dmath";
 import type { Role, ShipKind, Side } from "../names.ts";
 import { brains } from "./ai.ts";
-import { CRAFT_SENSOR, POINT_BLANK, SENSOR } from "./sensors.ts";
+import { CRAFT_SENSOR, POINT_BLANK, SENSOR, veilDepth } from "./sensors.ts";
 import { HULL, LAYER, addShip, addSupply, addWing, alive, emptyWorld, fx, hitCraft, hitShip, nextCall, rand, say, sees, type Brain, type Field, type World } from "./world.ts";
 
 export const MINE = { dmg: 520, bypass: 0.45, trigger: 70, see: 450, lay: 18, most: 40 };
@@ -35,13 +35,6 @@ export function eyes(w: World, side: Side) {
   for (const g of w.wings) if (g.side === side && g.state === "out" && alive(g).length) out.push({ x: g.x, z: g.z, r: CRAFT_SENSOR[g.role].range * (g.alt > 0.5 ? LAYER.sees : 1), tier: CRAFT_SENSOR[g.role].tier + bonus });
   for (const p of w.field?.points ?? []) if (p.owner === side) out.push({ x: p.x, z: p.z, r: POST_EARS, tier: bonus });
   return out;
-}
-
-/** How deep the veils are at a point: 0 in open space. The chase's Core asks it of its one star (src/chase/core.ts). */
-export function veilDepth(f: Pick<Field, "veils">, x: number, z: number) {
-  let d = 0;
-  for (const v of f.veils) if (dist(v.x, v.z, x, z) < v.r) d = Math.max(d, v.depth);
-  return d;
 }
 
 type Eye = ReturnType<typeof eyes>[number];

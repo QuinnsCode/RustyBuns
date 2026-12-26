@@ -7,7 +7,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { STORY } from "../../fleet-commander/src/story/anchors.ts";
 import { Cinema } from "../src/cinema.ts";
-import { Edit } from "../src/edit.ts";
+import { Edit, type Vec } from "../src/edit.ts";
+import { arms, drag, FreeCamera, grab, project, vec, viewOf, type View } from "../src/handles.ts";
 import { api, type Disk } from "../src/server.ts";
 
 const FLEET = join(import.meta.dir, "../../fleet-commander/scenes");
@@ -22,7 +23,7 @@ const call = async (path: string, init: { method?: string; body?: string } = {})
   return { status: res.status, body: await res.json() };
 };
 const file = (id: string) => readFileSync(join(apps, "fleet-commander/scenes", `${id}.json`), "utf8");
-type Said = { take?: { n: number; kind: string; says: string }; line?: { who: string; text: string } | null; camera?: { from: number[] }; lights?: { name: string; at: number[] }[] };
+type Said = { take?: { n: number; kind: string; says: string }; line?: { who: string; text: string } | null; camera?: { from: number[] }; lights?: { name: string; at: number[] }[]; clips?: { on: string; clip: string; through: number; weight: number }[] };
 const said = (c: Cinema): Said => c.state();
 
 test("open the launch scene, scrub it, move a camera key and a light, save: the file changes by exactly that", async () => {
@@ -81,6 +82,88 @@ test("open the launch scene, scrub it, move a camera key and a light, save: the 
   const again = new Edit("fleet-commander", "launch-reveal", (await call("/api/scene?app=fleet-commander&id=launch-reveal")).body, STORY);
   expect(again.keys()[0]!.at).toEqual([115, -34, 52]);
   expect(again.dirty).toBe(false);
+});
+
+/** Presses the pixel `from` in the view, drags to `to` in three moves and lets go, as the page does. */
+function dragged(edit: Edit, cinema: Cinema, v: View, picked: string | null, from: { x: number; y: number }, to: { x: number; y: number }, take: number, clip: number | null = null): string | null {
+  const on = grab(v, edit.handles(cinema.t, take, clip), picked, from.x, from.y);
+  if (!on) return null;
+  const at = drag(v, on.handle.at, on.part, from.x, from.y);
+  [0.3, 0.7, 1].forEach((k, i) => {
+    expect(edit.set(on.handle.path, on.handle.value(at(from.x + (to.x - from.x) * k, from.y + (to.y - from.y) * k)), i > 0)).toEqual([]);
+    cinema.reload();
+  });
+  return on.handle.id;
+}
+
+test("add a clip, scrub it, drag a camera key and a light in the view, save: the file changes by exactly those lines", async () => {
+  const open = async () => new Edit("fleet-commander", "bridge-establish", (await call("/api/scene?app=fleet-commander&id=bridge-establish")).body, STORY);
+  const before = file("bridge-establish"), edit = await open(), cinema = new Cinema();
+  cinema.play(edit, 2);
+
+  // The Commander salutes from second 2; scrubbed, it fades in, holds and is gone.
+  expect(edit.addClip(cinema.t, "commander", "salute")).toBe(0);
+  cinema.reload();
+  const clips = (t: number) => { cinema.hold(t); return said(cinema).clips; };
+  expect(clips(1.9)).toEqual([]);
+  expect(clips(3)).toEqual([{ on: "commander", clip: "salute", through: 0.5, weight: 1 }]);
+  expect(clips(3.9)![0]!.weight).toBeLessThan(0.5);
+  expect(clips(5)).toEqual([]);
+  expect([...edit.live(3)]).toContain("clip.0");
+  // Nobody without that clip gets it, and nothing changes.
+  expect(edit.addClip(1, "table", "salute")).toEqual(['clips.1.clip: "table" has no clip "salute" (it only moves)']);
+  expect(edit.list.clips).toHaveLength(1);
+
+  // Stand back from the take and drag the dolly's end along its x arm, by the pixels that are 1.5 m there.
+  cinema.hold(2);
+  const cam = new FreeCamera();
+  cam.frame(edit.handles(cinema.t, 0).map((k) => k.at));
+  const v = viewOf(cam.shot(), 1000, 600), to = edit.handles(cinema.t, 0).find((k) => k.id === "key.0.to")!;
+  expect(to.at).toEqual([0.2, 2.5, -1.5]);
+  const tip = arms(v, to.at).find((a) => a.part === "x")!.tip, slid: Vec = [tip[0] + 1.5, tip[1], tip[2]];
+  expect(dragged(edit, cinema, v, "key.0.to", project(v, tip)!, project(v, slid)!, 0)).toBe("key.0.to");
+  const moved = edit.keys().find((k) => k.take === 0 && k.field === "to")!.at;
+  expect(moved).toEqual([1.7, 2.5, -1.5]);
+  cinema.hold(5.5);
+  expect(said(cinema).camera!.from[0]).toBeGreaterThan(1);
+  // One drag is one undo.
+  edit.undo();
+  expect(edit.keys().find((k) => k.take === 0 && k.field === "to")!.at).toEqual([0.2, 2.5, -1.5]);
+  expect(edit.moveKey({ path: ["takes", 0, "to"] }, moved)).toEqual([]);
+
+  // A light on the Commander, dragged by its dot, stays on them and stands off by the drag.
+  expect(edit.addLamp("commander")).toBe(0);
+  cinema.reload();
+  cinema.hold(2);
+  const dot = project(v, vec(edit.compiled.point("commander", 2)))!;
+  expect(dragged(edit, cinema, v, null, dot, { x: dot.x, y: dot.y - 80 }, 0)).toBe("light.0");
+  const lamp = edit.list.look!.lights![0]!.at;
+  expect(lamp).toMatchObject({ on: "commander" });
+  expect(said(cinema).lights![0]!.at[1]).toBeGreaterThan(0.5);
+  // A press on empty space takes hold of nothing.
+  expect(grab(v, edit.handles(2, 0), null, 3, 3)).toBeNull();
+
+  expect((await call("/api/scene?app=fleet-commander&id=bridge-establish", { method: "PUT", body: edit.text() })).status).toBe(200);
+  const after = file("bridge-establish"), had = new Set(before.split("\n")), has = new Set(after.split("\n"));
+  expect(after.split("\n").filter((l) => !had.has(l))).toEqual([
+    expect.stringContaining('"to": [ 1.7, 2.5, -1.5 ]'),
+    '  "clips": [',
+    '    { "on": "commander", "clip": "salute", "at": 2, "seconds": 2, "mask": "upper", "fadeIn": 0.35, "fadeOut": 0.35 }',
+    expect.stringMatching(/^ {2}"look": \{ "lights": \[ \{ "name": "lamp-1", "at": \{ "on": "commander", "offset": \[ [-0-9., ]+ \] \}, "color": "#ffd8a0", "intensity": 40 \} \] \}$/),
+  ]);
+  expect(before.split("\n").filter((l) => !has.has(l))).toEqual([expect.stringContaining('"to": [ 0.2, 2.5, -1.5 ]'), "  ]"]);
+  expect((await open()).list.clips).toEqual(edit.list.clips);
+});
+
+test("a hangar with no cast name gets one with its doors' clip; a film's ships take none", async () => {
+  const open = async (id: string) => new Edit("fleet-commander", id, (await call(`/api/scene?app=fleet-commander&id=${id}`)).body, STORY);
+  const drill = await open("drill-lesson");
+  expect(drill.addClip(1, "hangar", "doors.close")).toBe(0);
+  expect(drill.list.cast.hangar).toBe("drill.floor");
+  expect(drill.compiled.playing("drill.floor", 13).map((p) => p.clipTime)).toEqual([1, 1]);
+  drill.undo();
+  expect(drill.dirty).toBe(false);
+  expect((await open("launch-reveal")).addClip(1)).toEqual(["nobody in this scene takes clips"]);
 });
 
 test("saving an untouched scene writes the same bytes, for every Fleet scene", async () => {

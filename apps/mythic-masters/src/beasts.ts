@@ -19,11 +19,12 @@ import { rigFromWire, type RigResult } from "@rustybuns/rig";
 import { DAMP, IkRig } from "@rustybuns/rig/ik";
 import { loadGlb, type Model } from "@rustybuns/rig/model";
 import { bakedLoader, bakedPath, DETAILS, type Detail } from "./baked.ts";
-import { pupils } from "./eyes.ts";
+import { drawnEyes, EYE_PART, eyeLookFor, eyeMaterial, type EyeUniforms, eyeUniforms, type Face, drops, lidMaterial, pupils, rounder, shadeFace, SOFT, takeNostrils } from "./eyes.ts";
 import { Secondary } from "./secondary.ts";
 import { CARD_COLOR, CARD_FACE, CARD_FRAG_PARS, CARD_LIGHT, CARD_NORMAL, CARD_VERT, CARD_VERT_PARS, LOOSE_PARS, LooseLag, looseVert, cardParts, looseParts, reachOf, rootOf, soundNormals, tipOf } from "./loose.ts";
+import { BARE, type Coat, coatFor, coatMesh, coatUniforms, type CoatUniforms, FUR_COLOR, FUR_FRAG_PARS, FUR_VERT, FUR_VERT_PARS, lengths, ROOT_COLOR, ROOT_FRAG_PARS, ROOT_VERT, ROOT_VERT_PARS } from "./fur.ts";
 import { smoothNormals } from "./smooth.ts";
-import { hideDetail, surfaceFor, surfaceOf, type Surface } from "./hide.ts";
+import { hideDetail, realDetail, type RealSkin, realSkin, surfaceFor, surfaceOf, type Surface } from "./hide.ts";
 import type { Archetype, Body, Move } from "./roster.ts";
 import type { Motion } from "./moves.ts";
 import { FX_TIME, fieldLook, type FieldLook } from "./effects.ts";
@@ -311,7 +312,7 @@ export function reloadBeast(id: string): Promise<Beast | null> {
  * sky fill in shadow against the warm sun, a view-dependent rim, and a value gradient dark at the feet to
  * bright at the head. `top` is the model's height, shared by every material of one beast.
  */
-const SHADE_KEY = "beast-shade-v3";
+const SHADE_KEY = "beast-shade-v4";
 /** How much each material is flashing now (0 or 1), as its shader reads it: a flash sits on the edges of the body, so a
  * charging beast keeps its own colours. Over the whole hide it washed out to cream. */
 const flashing = new WeakMap<THREE.Material, { value: number }>();
@@ -319,15 +320,16 @@ const flashOf = (m: THREE.Material) => { let u = flashing.get(m); if (!u) flashi
 /** A spot on a model whose normals cancel out has none to normalize: a NaN pixel, which the bloom spreads into a black block
  * over most of the screen. There it faces the camera instead. (`!( x > y )` is also true of a NaN.) */
 const WHOLE_NORMAL = "if ( !( dot( normal, normal ) > 0.5 ) ) normal = normalize( vViewPosition );";
-function stylize(m: THREE.MeshStandardMaterial, top: { value: number }, name: string, fx: FieldLook | null = null, amt: { value: number } = { value: 1 }, surface: Surface = "hide", loose: LooseLag["uniforms"] | null = null, card = false) {
+function stylize(m: THREE.MeshStandardMaterial, top: { value: number }, name: string, fx: FieldLook | null = null, amt: { value: number } = { value: 1 }, surface: Surface = "hide", loose: LooseLag["uniforms"] | null = null, card = false, coat: { u: CoatUniforms; layer: boolean } | null = null, real: RealSkin | null = null) {
   // a hide baked into a map (beast.py `hide`) already draws its grain; the shader's own on top washed it out
   // a card is too thin and flat for the grain: its bump tore along the edges and its tips lightened toward white (#5199)
-  const kind = m.map || card ? null : surfaceFor(name, surface), hd = kind ? hideDetail(kind) : null;
+  const kind = m.map || card || real ? null : surfaceFor(name, surface), hd = real ? realDetail(real, coat ? "vFurL * uFurStand * ( 1.0 - uFurThin )" : "0.0") : kind ? hideDetail(kind) : null;
   const hard = /horn|claw|spike|tooth|teeth|beak|talon|tusk|fang|bone/.test(name);
   if (hard) m.roughness = Math.min(m.roughness, 0.32);
   else if (m.roughnessMap) m.roughness = 1; // a baked hide's roughness map says where it shines (wet skin, a scale's crown)
   else m.roughness = Math.max(0.78, Math.min(m.roughness, 0.9)); // hide, fur and scale take light softly: no vinyl sheen
-  if (card) { m.roughness = 1; m.metalness = 0; }
+  if (card || coat) { m.roughness = 1; m.metalness = 0; }
+  if (coat || real) { m.roughness = 1; m.roughnessMap = null; } // hair doesn't shine; a real skin says itself where it is damp
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uTop = top; sh.uniforms.uFlash = flashOf(m);
     if (fx) { sh.uniforms.uFxTime = FX_TIME; sh.uniforms.uFxAmt = amt; }
@@ -339,6 +341,10 @@ function stylize(m: THREE.MeshStandardMaterial, top: { value: number }, name: st
     }
     if (card) {
       sh.vertexShader = CARD_VERT_PARS + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n" + CARD_VERT).replace("#include <beginnormal_vertex>", "#include <beginnormal_vertex>\n" + CARD_NORMAL);
+    }
+    if (coat) {
+      Object.assign(sh.uniforms, coat.u);
+      sh.vertexShader = (coat.layer ? FUR_VERT_PARS : ROOT_VERT_PARS) + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n" + (coat.layer ? FUR_VERT : ROOT_VERT));
     }
     // half-Lambert squared: a surface turned from the light keeps a soft share of it
     // only the diffuse term is wrapped: the specular BRDF divides by the true N.L and blows up on the dark side
@@ -354,7 +360,7 @@ function stylize(m: THREE.MeshStandardMaterial, top: { value: number }, name: st
         // rather than stacking on it. And a pale hide has no dark to set a light edge against: a full rim on it glazed the
         // whole silhouette into glass (#4265).
         float beastLum = dot( diffuseColor.rgb, vec3( 0.3, 0.59, 0.11 ) );
-        float beastRim = mix( 0.35, 1.0, smoothstep( 0.35, 0.8, roughnessFactor ) ) * ( 1.0 - 0.6 * smoothstep( 0.15, 0.6, beastLum ) );
+        float beastRim = ${coat ? "0.12" : "0.4"} * mix( 0.35, 1.0, smoothstep( 0.35, 0.8, roughnessFactor ) ) * ( 1.0 - 0.6 * smoothstep( 0.15, 0.6, beastLum ) );
         {
           vec3 wN = inverseTransformDirection( normal, viewMatrix );
           float sky = wN.y * 0.5 + 0.5;
@@ -371,10 +377,27 @@ function stylize(m: THREE.MeshStandardMaterial, top: { value: number }, name: st
       .replace("#include <clearcoat_normal_fragment_begin>", `${WHOLE_NORMAL}\n#include <clearcoat_normal_fragment_begin>`);
     if (hd) sh.fragmentShader = hd.pars + sh.fragmentShader.replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\n" + hd.frag);
     if (card) sh.fragmentShader = CARD_FRAG_PARS + sh.fragmentShader.replace("#include <color_fragment>", "#include <color_fragment>\n" + CARD_COLOR).replace("#include <normal_fragment_begin>", "#include <normal_fragment_begin>\n" + CARD_FACE);
+    if (coat) sh.fragmentShader = (coat.layer ? FUR_FRAG_PARS : ROOT_FRAG_PARS) + sh.fragmentShader.replace("#include <color_fragment>", "#include <color_fragment>\n" + (coat.layer ? FUR_COLOR : ROOT_COLOR));
     if (fx) sh.fragmentShader = "varying vec3 vFxPos;\nuniform float uFxTime;\nuniform float uFxAmt;\n" + fx.helpers + sh.fragmentShader;
   };
-  m.customProgramCacheKey = () => SHADE_KEY + (fx ? ":" + fx.key : "") + (hd ? ":" + hd.key : "") + (loose ? ":loose" : "") + (card ? ":card" : "");
+  m.customProgramCacheKey = () => SHADE_KEY + (fx ? ":" + fx.key : "") + (hd ? ":" + hd.key : "") + (loose ? ":loose" : "") + (card ? ":card" : "") + (coat ? (coat.layer ? ":fur" : ":roots") : "");
 }
+
+/** How long the coat is at each vertex of a beast's part (fur.ts), worked out once a beast. */
+const furs = new WeakMap<Beast, Map<number, Float32Array>>();
+function furFor(beast: Beast, part: number, coat: Coat): Float32Array {
+  let m = furs.get(beast); if (!m) furs.set(beast, m = new Map());
+  let f = m.get(part);
+  if (!f) {
+    const parts = beast.model.parts;
+    f = lengths(parts[part]!.geometry.getAttribute("position"), parts.filter((p) => BARE.test(nameOf(p))).map((p) => p.geometry.getAttribute("position")), beast.sheet.height, coat.bare);
+    m.set(part, f);
+  }
+  return f;
+}
+
+const nameOf = (p: Model["parts"][number]) => (Array.isArray(p.material) ? p.material[0] : p.material)?.name ?? "";
+const NOSTRIL = /^(dark|nostril)$/;
 
 const CONTACT_GEO = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
 /** Black, opaque in the middle and falling to nothing at the rim: the contact shadow's alpha. */
@@ -762,6 +785,9 @@ export class Puppet {
   private readonly soft = { x: 0, y: 0, z: 0 };
   private readonly lids: { m: THREE.MeshStandardMaterial; open: THREE.Color; shut: THREE.Color }[] = [];
   private readonly pupilMeshes: THREE.Object3D[] = [];
+  /** The starters' drawn eyes (eyes.ts): their lids and where they look. */
+  private eyes: EyeUniforms | null = null;
+  private readonly face: Face = { sockets: [], holes: [] };
   private readonly rest: THREE.Vector3;
   private readonly scale: number;
   /** The body's lean, pitched, rolled and twisted about the hips: the frame the skin hangs in. */
@@ -891,8 +917,9 @@ export class Puppet {
    * beast in a friend's line-up: about 2 draw calls in place of 7, at the cost of the eyes' blink and gloss and each part's own
    * finish (#3796). */
   constructor(readonly beast: Beast, b: Body, archetype: Archetype = "bruiser", fields: readonly Field[] = [], fxAmount = 1, opts: { merged?: boolean } = {}) {
-    const look = fieldLook(fields), amt = { value: fxAmount };
     const { model, rig, sheet } = beast;
+    // a beast with a real skin keeps its own colours: its fields' tint muddied them (orange patches on a green hodag), and the tile at its feet says them
+    const look = realSkin(model.name, "hide") ? null : fieldLook(fields), amt = { value: fxAmount };
     this.top.value = sheet.height;
     this.style = STYLE[archetype];
     this.archetype = archetype;
@@ -924,8 +951,10 @@ export class Puppet {
     const cards = opts.merged ? [] : cardParts(model.parts.map((p) => { const m = Array.isArray(p.material) ? p.material[0] : p.material; return { name: m?.name ?? "", count: p.count, mapped: m instanceof THREE.MeshStandardMaterial && !!m.map }; }));
     if (gains.some((x) => x > 0)) this.loose = new LooseLag(rig.parents.length, archetype);
     if (opts.merged) inner.add(this.mergedSkin(model, rig, skeleton, look, amt, surface));
-    else for (const [pi, part] of model.parts.entries()) {
-      const g = part.geometry.clone();
+    else if (eyeLookFor(model.name)) this.drawEyes(rig, skeleton, look, amt, surface);
+    if (!opts.merged) for (const [pi, part] of model.parts.entries()) {
+      if (this.eyes && EYE_PART.test(nameOf(part))) continue;
+      let g = part.geometry.clone();
       const reach = gains[pi] ? reachFor(beast, pi, gains) : null;
       if (reach) g.setAttribute("aLoose", new THREE.BufferAttribute(reach, 1));
       const card = !!cards[pi];
@@ -933,19 +962,35 @@ export class Puppet {
       g.setAttribute("skinIndex", new THREE.Uint16BufferAttribute(rig.skinIndex.slice(part.start * 4, (part.start + part.count) * 4), 4));
       g.setAttribute("skinWeight", new THREE.Float32BufferAttribute(rig.skinWeight.slice(part.start * 4, (part.start + part.count) * 4), 4));
       const mats = Array.isArray(part.material) ? part.material : [part.material];
+      if (this.eyes) { // the rest of the face goes with the eyes: holes for nostrils, drops for tears, a round tongue
+        if (NOSTRIL.test(nameOf(part))) takeNostrils(g, sheet.height);
+        else if (nameOf(part) === "tear") g = drops(g, g.getAttribute("skinIndex").array, g.getAttribute("skinWeight").array);
+        else if (SOFT.test(nameOf(part))) g = rounder(g);
+      }
       const own = mats.map((m) => m.clone());
+      const name = mats[0]?.name ?? "", coat = card || own.length > 1 ? null : coatFor(model.name, name, surface), coatU = coat && coatUniforms(coat, sheet.height);
+      if (coat) g.setAttribute("aFur", new THREE.BufferAttribute(furFor(beast, pi, coat), 1));
       const isEye = own.length === 1 && own[0]!.name === "eye";
       for (const m of own) if (m instanceof THREE.MeshStandardMaterial) {
         // an eye is wet and glossy with a glow behind it, not a lamp; flames and markings keep the colour they were given
         if (isEye) { this.lids.push({ m, open: m.color.clone(), shut: m.color.clone().multiplyScalar(0.12) }); m.roughness = 0.08; m.metalness = 0; m.emissiveIntensity = Math.min(m.emissiveIntensity, 1.2); }
         else if (m.emissiveIntensity > 0 && m.emissive.getHex() !== 0) m.toneMapped = false;
-        else stylize(m, this.top, m.name, look, amt, surface, reach && this.loose ? this.loose.uniforms : null, card);
+        else stylize(m, this.top, m.name, look, amt, surface, reach && this.loose ? this.loose.uniforms : null, card, coatU && { u: coatU, layer: false }, realSkin(model.name, name));
+        if (this.eyes && /^(hide|skin|fur|nose)$/.test(name)) shadeFace(m, this.face, name === "nose" ? [1, 1, 1] : eyeLookFor(model.name)!.socket);
         this.materials.push(m); this.glow.push({ color: m.emissive.clone(), intensity: m.emissiveIntensity }); }
       const sm = new THREE.SkinnedMesh(g, own.length === 1 ? own[0]! : own);
       sm.bind(skeleton, new THREE.Matrix4());
       sm.frustumCulled = false;
       sm.castShadow = true;
       inner.add(sm);
+      const skin = mats[0];
+      if (coatU && skin instanceof THREE.MeshStandardMaterial) {
+        const m = skin.clone();
+        stylize(m, this.top, name, look, amt, surface, reach && this.loose ? this.loose.uniforms : null, false, { u: coatU, layer: true });
+        if (this.eyes) shadeFace(m, this.face, eyeLookFor(model.name)!.socket);
+        this.materials.push(m); this.glow.push({ color: m.emissive.clone(), intensity: m.emissiveIntensity });
+        inner.add(coatMesh(sm, m, coatU, sheet.height, coat!));
+      }
       const pupil = isEye ? pupils(g, g.getAttribute("skinIndex").array, g.getAttribute("skinWeight").array) : null;
       if (pupil) {
         const pm = new THREE.SkinnedMesh(pupil, new THREE.MeshStandardMaterial({ color: 0x0a0806, roughness: 0.05 }));
@@ -1108,6 +1153,29 @@ export class Puppet {
     this.bones.forEach((bone, j) => { bone.position.fromArray(a, j * 7).lerp(this.tmp.fromArray(b, j * 7), t); turn(bone.quaternion, j * 7 + 3); });
     turn(this.pivot.quaternion, n - 7); this.pivot.scale.fromArray(a, n - 3).lerp(this.tmp.fromArray(b, n - 3), t);
   }
+  /** The eyes this beast has of its own, in place of the sheet's: the balls and their lids, two draws. */
+  private drawEyes(rig: RigResult, skeleton: THREE.Skeleton, look: FieldLook | null, amt: { value: number }, surface: Surface) {
+    const { model } = this.beast, l = eyeLookFor(model.name)!, named = (n: RegExp) => model.parts.find((p) => !Array.isArray(p.material) && n.test(p.material.name));
+    const src = named(/^white$/) ?? named(/^eye$/), hide = named(/^(hide|skin|fur)$/);
+    if (!src || !(hide?.material instanceof THREE.MeshStandardMaterial)) return;
+    const own = (a: ArrayLike<number> & { slice(a: number, b: number): ArrayLike<number> }) => a.slice(src.start * 4, (src.start + src.count) * 4);
+    const g = drawnEyes(src.geometry, l, own(rig.skinIndex), own(rig.skinWeight), hide.geometry);
+    if (!g) return;
+    this.face.sockets.push(...g.sockets);
+    for (const p of model.parts) if (NOSTRIL.test(nameOf(p))) this.face.holes.push(...takeNostrils(p.geometry.clone(), this.beast.sheet.height));
+    const u = (this.eyes = eyeUniforms(l)), skin = hide.material.clone();
+    skin.side = THREE.DoubleSide;
+    skin.normalMap = skin.roughnessMap = null; // a lid takes one spot of the map, which has no slope to read a bump from
+    stylize(skin, this.top, skin.name, look, amt, surface, null, false, null, realSkin(model.name, skin.name));
+    for (const [geometry, m] of [[g.ball, eyeMaterial(l, u)], [g.lids, lidMaterial(skin, l, u)]] as const) {
+      const sm = new THREE.SkinnedMesh(geometry, m);
+      sm.bind(skeleton, new THREE.Matrix4());
+      sm.frustumCulled = false;
+      this.inner.add(sm);
+      this.materials.push(m); this.glow.push({ color: m.emissive.clone(), intensity: m.emissiveIntensity });
+    }
+  }
+
   /** Every part of the skin in one SkinnedMesh: each part's material colour (with a little of its glow) baked into a colour
    * attribute, the pupils in black, under one stylized vertex-coloured material. */
   private mergedSkin(model: Model, rig: RigResult, skeleton: THREE.Skeleton, look: FieldLook | null, amt: { value: number }, surface: Surface): THREE.SkinnedMesh {
@@ -1710,6 +1778,15 @@ export class Puppet {
     if (look && this.head.length) {
       this.tmp.set(look.x, look.y, look.z).applyMatrix4(this.inv).sub(this.head[0]!.rest);
       if (this.tmp.x > 0) this.look.set(0, Math.max(-1, Math.min(1, this.tmp.y / (this.tmp.length() || 1))), Math.max(-1, Math.min(1, this.tmp.z / (this.tmp.length() || 1)))).multiplyScalar(0.08 * h);
+    }
+    if (this.eyes) {
+      // the eyes get there before the head does, and never sit quite still: a small dart to a new spot every second or so
+      const spot = Math.floor(tick / 70), dart = (k: number) => Math.sin(spot * k) * 0.09;
+      const G = this.eyes.uGaze.value, turn = 1 - Math.exp(-22 * dt);
+      G.x += (THREE.MathUtils.clamp((this.look.z / (0.08 * h)) * 0.6, -0.34, 0.34) + dart(12.9) - G.x) * turn;
+      G.y += (THREE.MathUtils.clamp((this.look.y / (0.08 * h)) * 0.4, -0.2, 0.2) + dart(78.2) * 0.6 - G.y) * turn;
+      // narrowed to aim, screwed up when hurt, wide as it strikes
+      this.eyes.uShut.value = Math.max(shut, stunK * 0.8, wind * 0.45, f.state === "guard" ? 0.35 : 0) - 0.18 * mk;
     }
     this.look.x += (past * 0.3 + lunge * 0.12 + jab * 0.1 + rear * 0.04 - back * 0.08 - stunK * 0.06 + curl * 0.16 - this.snap * 0.3) * h;
     this.look.y += (this.snap * 0.14 - curl * 0.12 + rebound * 0.25) * h;

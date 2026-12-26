@@ -19,7 +19,8 @@ import { Effect, Option, Queue, Schema } from "effect";
 import { currentPage, unsavedKey, watchPage } from "./agent.ts";
 import { COMMON_CITY } from "./commonCity.ts";
 import { cameBy, type Land, PLOT, pose, walkable } from "./land.ts";
-import { type Go, heights, newGo, score, shut, step } from "./play.ts";
+import { answer, card, carried, type Go, heights, newGo, score, shut, sing, step, talking, talkKey } from "./play.ts";
+import { coverFrames, soundButton, soundOn } from "./sound.ts";
 import type { Content, Person, Scene3d } from "./land3d.ts";
 import { cellOf, Claimed, FromGalaxy, keptFree, type Look, lookOf, type Plot, Plots, Robot, type ToGalaxy, VIEW_MAX, type Walker } from "./galaxy.ts";
 import { copyInvite, dropInvite, heldInvite } from "./invite.ts";
@@ -52,7 +53,7 @@ interface G {
   /** The plot whose ride (the kit's `ride`) carries you, and how high it holds you; null when you walk. */
   riding: string | null; rideY: number;
   /** Your go at the game of the land you stand on (the kit's `goal` and the rest), dropped as you leave it. */
-  go: { land: Land; plot: string; s: Go; t: number } | null; board: HTMLElement;
+  go: { land: Land; plot: string; s: Go; t: number } | null; board: HTMLElement; talk: HTMLElement;
   /** The ride's clock (seconds) when you were last seen standing at its stop; null when you aren't. */
   waited: number | null;
   /** Your passport's button and card (passportView.ts). */
@@ -96,7 +97,11 @@ const asked = new Map<string, Promise<Land | null>>();
 /** Worlds are read three at a time, each in its own hidden frame: the land nearest to where you stand now goes next. */
 const reading = nearestFirst(3);
 let myPlot: string | null = null;
-const forget = (id: string) => { lands.delete(id); asked.delete(id); };
+/** The level you are in, behind a door of the land you stand on (the kit's `level`): only you see it, till you leave. */
+let deepest = 0, deep: { id: string; plot: Plot; land: Land } | null = null;
+/** The land with this plot id as you see it. */
+const landFor = (id: string | null | undefined) => (!id ? null : deep?.id === id ? deep.land : lands.get(id));
+const forget = (id: string) => { lands.delete(id); asked.delete(id); if (deep?.id === id) deep = null; };
 
 /** Your plot: the server hands one to a signed-in person whose world is made and who has signed, the same one each time.
  *  An invite this browser holds (invite.ts) asks for the plot it names; once a plot is held it is spent. */
@@ -194,6 +199,14 @@ function letGo() {
 const wonderPage = async (id: string): Promise<Page | null> => (await import("./wonderWorlds.ts")).wonderPage(id);
 const savedWorld = async (id: string) => Option.getOrNull(decodePage(await fetch(`/api/galaxy/world/${id}`).then((r) => (r.ok ? r.json() : null), () => null)));
 
+/** A plot's land out of its world, or the level behind one of its doors. */
+async function landIn(id: string, three: NonNullable<G["three"]>, level: string | null = null): Promise<Land | null> {
+  const page = id === myPlot ? currentPage() : wonderById(id) ? await wonderPage(id) : await savedWorld(id);
+  if (!page) return null;
+  // Your own models by your room, anyone else's by their plot's public id: never by their room.
+  return id === myPlot ? three.landOf(page, `/api/r/${home}/files/`, Infinity, level) : three.landOf(page, `/api/galaxy/file/${id}/`, three.NEIGHBOUR_BYTES, level);
+}
+
 function read({ x, y }: Plot, id: string, three: NonNullable<G["three"]>): Promise<Land | null> {
   const had = asked.get(id);
   if (had) return had;
@@ -204,9 +217,7 @@ function read({ x, y }: Plot, id: string, three: NonNullable<G["three"]>): Promi
     // Nobody in the galaxy by the time its turn came: ask again next time.
     if (!g && !warm) { asked.delete(id); return null; }
     await idle();
-    const page = id === myPlot ? currentPage() : wonderById(id) ? await wonderPage(id) : await savedWorld(id);
-    // Your own models by your room, anyone else's by their plot's public id: never by their room.
-    const land = page ? await (id === myPlot ? three.landOf(page, `/api/r/${home}/files/`) : three.landOf(page, `/api/galaxy/file/${id}/`, three.NEIGHBOUR_BYTES)) : null;
+    const land = await landIn(id, three);
     if (asked.get(id) === next) lands.set(id, land);
     return land;
   }).catch(() => null);
@@ -222,8 +233,8 @@ function show(s: Pick<G, "scene" | "plot" | "three"> & { signs?: GallerySigns },
   if (p.city) return set("town", { kind: "town" });
   const sign = next && invitable(p);
   if (!p.id) return set(sign ? "open:sign" : "open", { kind: "open", sign });
-  const id = p.id, known = lands.get(id);
-  if (known) return set(`land:${id}`, { kind: "land", land: known });
+  const id = p.id, known = landFor(id);
+  if (known) return set(`land:${id}${deep?.id === id ? `:${deepest}` : ""}`, { kind: "land", land: known });
   // A wonder has no picture: open ground until it is read, and it is read wherever it is in view.
   const wonder = wonderById(id) !== undefined;
   if (wonder) { if (!s.scene?.shows()[`${p.x},${p.y}`]) set("open", { kind: "open", sign: false }); }
@@ -274,7 +285,7 @@ async function onPlot(g: G, ready?: readonly Plot[]) {
  *  `block`, buildings, tall boxes). Lands not read yet have none. */
 function free(g: G, x: number, z: number) {
   const px = Math.floor(x), pz = Math.floor(z), id = g.plots.get(key(px, pz))?.id;
-  const land = id ? lands.get(id) : null;
+  const land = landFor(id);
   if (g.go && land?.game && g.go.land === land && shut(land.game, g.go.s, (x - px - 0.5) * PLOT, (z - pz - 0.5) * PLOT)) return false;
   return walkable(land, x - px, z - pz);
 }
@@ -349,15 +360,16 @@ function tick(g: G, dt: number, now: number) {
   const folk: Person[] = [...visible(g).map((p) => ({ id: p.id, look: p.look, x: p.x + p.px, z: p.y + p.pz, me: false })),
     { id: g.me.id, look: g.look ?? lookOf(g.me.id), x: g.plot.x + g.pos.x, z: g.plot.y + g.pos.z, me: true, ...(g.riding ? { y: g.rideY } : {}) }];
   g.scene.draw(innerWidth, innerHeight, folk, g.cam, g.me, g.lift, g.shop ? innerHeight - g.shop.el.offsetTop : null,
-    g.go?.land.game ? { plot: g.go.plot, tall: heights(g.go.land.game, g.go.s, g.go.t) } : null);
+    g.go?.land.game ? { plot: g.go.plot, tall: heights(g.go.land.game, g.go.s, g.go.t), carried: carried(g.go.land.game, g.go.s, (g.pos.x - 0.5) * PLOT, (g.pos.z - 0.5) * PLOT) } : null);
   chimeNear(g);
+  hum(g);
   g.signs.place();
 }
 
 /** A land's ride (the kit's `ride`): stand still at its stop and you get on as it comes by; walk and you get off where
  *  you are. The same clock as the scene's, so you sit on it. */
 function rideAlong(g: G, walking: boolean, now: number) {
-  const id = g.plots.get(key(g.plot.x, g.plot.y))?.id, land = id ? lands.get(id) : null, ride = land?.ride, m = ride ? land?.moves?.[ride.a] : undefined;
+  const id = g.plots.get(key(g.plot.x, g.plot.y))?.id, land = landFor(id), ride = land?.ride, m = ride ? land?.moves?.[ride.a] : undefined;
   if (!id || !ride || !m || walking || (g.riding && g.riding !== id)) { g.riding = null; g.waited = null; return; }
   const t = matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : now / 1000, p = pose(m, t);
   if (!g.riding) {
@@ -377,29 +389,64 @@ function rideAlong(g: G, walking: boolean, now: number) {
 /** The game of the land you stand on, by the same rules its own frame plays (play.ts). Yours alone: a neighbour on the
  *  same land plays their own. */
 function play(g: G, dt: number, now: number) {
-  const plot = key(g.plot.x, g.plot.y), id = g.plots.get(plot)?.id, land = id ? lands.get(id) : null, game = land?.game;
-  if (!land || !game) { g.go = null; g.board.textContent = ""; return; }
+  const plot = key(g.plot.x, g.plot.y);
+  // Off its plot, a land is at its start again.
+  if (deep && key(deep.plot.x, deep.plot.y) !== plot) { const { plot: was } = deep; deep = null; show(g, was); }
+  const id = g.plots.get(plot)?.id, land = landFor(id), game = land?.game;
+  if (!land || !game) { g.go = null; g.board.textContent = ""; card(g.talk, null); return; }
   if (g.go?.land !== land || g.go.plot !== plot) g.go = { land, plot, s: newGo(), t: 0 };
   const t = (g.go.t += dt);
   const moving = matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : now / 1000, where: Record<number, [number, number]> = {};
   for (const { a, take } of game.spots) { const m = a === undefined || take ? undefined : land.moves?.[a]; if (m) { const p = pose(m, moving); where[a!] = [p.x, p.z]; } }
   const s = g.go.s, what = step(game, s, (g.pos.x - 0.5) * PLOT, (g.pos.z - 0.5) * PLOT, t, where);
-  if (what === "back" && game.spawn) {
-    const inside = (v: number) => Math.min(0.999, Math.max(0, v / PLOT + 0.5));
-    g.riding = null;
-    g.pos = { x: inside(game.spawn.x), z: inside(game.spawn.z) };
-  }
-  for (const f of { got: [880], won: [523, 659, 784], back: [196], again: [], "": [] }[what]) ring(f);
+  if (what === "back") toSpawn(g, land);
+  if (what === "level" && s.to && id) void through(g, id, s.to);
+  for (const f of { got: [880], won: [523, 659, 784], back: [196], hurt: [147], level: [], again: [], "": [] }[what]) ring(f);
+  card(g.talk, talking(game, s));
   // Till you touch something it is only a land you are walking over.
-  const line = [s.from === null ? "" : score(game, s, t), s.at && t - s.at < 5 ? s.say : ""].filter(Boolean).join("  ");
+  const line = [s.from === null && s.hp === null && !Object.keys(s.base).length ? "" : score(game, s, t), s.at && t - s.at < 5 ? s.say : ""].filter(Boolean).join("  ");
   if (g.board.textContent !== line) g.board.textContent = line;
+}
+
+function toSpawn(g: G, land: Land) {
+  if (!land.game?.spawn) return;
+  const inside = (v: number) => Math.min(0.999, Math.max(0, v / PLOT + 0.5));
+  g.riding = null;
+  g.pos = { x: inside(land.game.spawn.x), z: inside(land.game.spawn.z) };
+}
+
+/** You went through a land's door: read the level behind it the way its land was read, and stand in it with your counters. */
+async function through(g: G, id: string, to: string) {
+  const go = g.go, plot = g.plots.get(key(g.plot.x, g.plot.y));
+  if (!go || !plot || !g.three) return;
+  const land = await landIn(id, g.three, to).catch(() => null);
+  // Walked off, or the land changed, while it was read.
+  if (g.go !== go) return;
+  if (!land) { go.s.say = "The door won't open"; go.s.at = go.t; return; }
+  deep = { id, plot, land }; deepest++;
+  g.go = { land, plot: go.plot, s: newGo(go.s.n), t: 0 };
+  toSpawn(g, land);
+  show(g, plot);
+}
+
+/** The tune of the land you stand on (the kit's `tune`), softly, from its start each time you come. */
+const sung = { next: 0, i: 0, land: null as Land | null };
+function hum(g: G) {
+  const land = landFor(g.plots.get(key(g.plot.x, g.plot.y))?.id) ?? null;
+  if (sung.land !== land) { sung.land = land; sung.i = 0; }
+  if (!land?.tune || !soundOn() || !navigator.userActivation.hasBeenActive) return;
+  try {
+    ears ??= new AudioContext();
+    if (ears.state === "suspended") void ears.resume();
+    else sing(land.tune, sung, ears);
+  } catch { /* no sound here */ }
 }
 
 /** A land's chimes (the kit's `chime`) ring as you come near one: once each time you walk up to it. */
 const ringing = new Set<string>();
 let ears: AudioContext | null = null;
 function chimeNear(g: G) {
-  const id = g.plots.get(key(g.plot.x, g.plot.y))?.id, chimes = (id ? lands.get(id)?.chimes : null) ?? [];
+  const id = g.plots.get(key(g.plot.x, g.plot.y))?.id, chimes = landFor(id)?.chimes ?? [];
   const x = (g.pos.x - 0.5) * PLOT, z = (g.pos.z - 0.5) * PLOT;
   chimes.forEach((c, i) => {
     const k = `${id}:${i}`;
@@ -410,6 +457,7 @@ function chimeNear(g: G) {
   });
 }
 function ring(f: number) {
+  if (!soundOn()) return;
   try {
     ears ??= new AudioContext();
     const o = ears.createOscillator(), v = ears.createGain(), now = ears.currentTime;
@@ -453,6 +501,10 @@ function mount(room: string) {
   where.textContent = "Finding your land…";
   const board = el("p", "galaxy-game", layer);
   board.setAttribute("role", "status");
+  const talk = el("div", "galaxy-talk", layer);
+  talk.hidden = true;
+  talk.setAttribute("role", "group");
+  talk.setAttribute("aria-live", "polite");
   el("p", "galaxy-hint", layer).textContent = "Walk: WASD or the arrow keys";
   const stick = el("div", "galaxy-stick", layer);
   const knob = el("i", "", stick);
@@ -473,9 +525,14 @@ function mount(room: string) {
   const s: G = {
     layer, canvas, where, three: null, scene: null, lift: 0, since: performance.now(), me: null, error: null, ready: Promise.resolve(),
     plot: { x: 0, y: 0 }, pos: { x: 0.5, z: 0.5 }, cam: null, plots: new Map(), players: new Map(),
-    live: { kind: "empty", id: null, files: [] }, riding: null, rideY: 0, go: null, board, waited: null, link: null, keys: new Set(), stick: { x: 0, z: 0 },
+    live: { kind: "empty", id: null, files: [] }, riding: null, rideY: 0, go: null, board, talk, waited: null, link: null, keys: new Set(), stick: { x: 0, z: 0 },
     raf: 0, sentAt: 0, sent: "", token: 0, moving: Promise.resolve(), look: null, shop: null, fresh: false, off: [], signs: gallerySigns(layer), done: false, passport: passportView(layer),
   };
+  const pick = (k: number) => { const game = s.go?.land.game; if (k >= 0 && s.go && game && answer(game, s.go.s, k, s.go.t) === "got") ring(880); };
+  talk.addEventListener("click", (e) => { const b = e.target instanceof Element ? e.target.closest("button") : null; if (b) pick(Number(b.dataset.k)); });
+  s.off.push(soundButton(layer));
+  coverFrames(true);
+  s.off.push(() => coverFrames(false));
   dress.addEventListener("click", () => openShop(s));
   ask.addEventListener("click", () => void invite(s));
   const on = (t: EventTarget, type: string, f: (e: Event) => void) => { t.addEventListener(type, f); s.off.push(() => t.removeEventListener(type, f)); };
@@ -484,6 +541,7 @@ function mount(room: string) {
     if (s.shop) { if (e.key === "Escape") closeShop(s); return; }
     const k = e.code in DIRS ? e.code : e.key;
     if (k in DIRS) { s.keys.add(k); e.preventDefault(); }
+    else if (!e.repeat) pick(talkKey(e.code));
   });
   on(window, "keyup", (e) => { if (e instanceof KeyboardEvent) { s.keys.delete(e.code); s.keys.delete(e.key); } });
   on(window, "blur", () => s.keys.clear());
@@ -580,7 +638,7 @@ function unmount() {
   const s = g;
   if (!s) return;
   closeShop(s);
-  g = null;
+  g = null; deep = null;
   hurry = false;
   cancelAnimationFrame(s.raf);
   for (const f of s.off) f();
@@ -616,7 +674,7 @@ export function galaxyState() {
   // Got ready before the click: how far, whose lands are read (by plot id), and whether your own is (before a plot).
   const ready = { now: preload, lands: lands.entries().filter(([, l]) => l !== null).map(([id]) => id).toArray(), early: warm?.early !== undefined && warm.early !== null };
   if (!g) return { preload: ready, riding: false, in: false, ready: false, look: null, building: false, error: null, me: null, plot: null, pos: null, plots: [], players: [], live: null, shows: {}, signing: false, signs: {}, air: null, game: null, passport: passportState(null) };
-  const s = g;
+  const s = g, hand = s.go?.s.hand ?? null, held = hand === null ? undefined : s.go?.land.game?.items?.[hand];
   return {
     preload: ready, riding: s.riding !== null,
     in: true, ready: s.me !== null, look: s.look, building: s.shop !== null, error: s.error, me: s.me, plot: { ...s.plot }, pos: { ...s.pos },
@@ -627,7 +685,7 @@ export function galaxyState() {
     signing: s.signs.signing(), signs: s.signs.state(),
     passport: passportState(s.passport),
     air: s.scene?.air() ?? null,
-    game: s.go?.land.game ? { counts: { ...s.go.s.n }, won: s.go.s.won !== null, says: s.go.s.say } : null,
+    game: s.go?.land.game ? { counts: { ...s.go.s.n }, won: s.go.s.won !== null, says: s.go.s.say, talk: talking(s.go.land.game, s.go.s), hearts: s.go.s.hp ?? s.go.land.game.hearts ?? null, holding: held?.name ?? null, carried: held ? s.scene?.moverAt(key(s.plot.x, s.plot.y), held.a) ?? null : null, deep: deep !== null } : null,
   };
 }
 

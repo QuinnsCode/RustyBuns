@@ -1,6 +1,6 @@
 // One headless Chrome (scripts/chrome.ts) and the app's vite dev server for a test file's page journeys: `useBrowser()`
-// starts both before the file's tests and stops them after; `chrome` and `vite` fill in once it has. The linux-arm64 and
-// Windows drop runners have no Chrome (#5553), so a page test runs `test.skipIf(!hasChrome)`, as the others do.
+// starts both before the file's tests and stops them after; `chrome` and `vite` fill in once it has. A desktop
+// build runs with none (CHROME=none, `noBrowser` in scripts/ci-apps.ts), so a page test runs `test.skipIf(!hasChrome)`, as the others do.
 import { afterAll, afterEach, beforeAll } from "bun:test";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
@@ -55,7 +55,13 @@ export function warmPage(page: string, ready = "true") {
  * checks state, not pictures, whose page work runs on its frames (a meter's fall, a poll on a busy main thread).
  */
 export const noDraws = (tab: Tab) =>
-  tab.call("Page.addScriptToEvaluateOnNewDocument", { source: "for (const f of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced', 'drawRangeElements']) WebGL2RenderingContext.prototype[f] = () => {};" });
+  tab.call("Page.addScriptToEvaluateOnNewDocument", { source: `for (const f of ["drawArrays", "drawElements", "drawArraysInstanced", "drawElementsInstanced", "drawRangeElements"]) {
+    const draw = WebGL2RenderingContext.prototype[f];
+    WebGL2RenderingContext.prototype[f] = function (...args) { if (globalThis.testDraws) draw.apply(this, args); };
+  }` });
+
+/** After `noDraws`, the page's WebGL draws again (or stops): for the one part of a journey that reads the picture. */
+export const draws = (tab: Tab, on: boolean) => tab.eval<void>(`void (globalThis.testDraws = ${on})`);
 
 /**
  * The shared bar's corner boxes, [left, top, width, height] for the logo, the You chip and the bar, once the

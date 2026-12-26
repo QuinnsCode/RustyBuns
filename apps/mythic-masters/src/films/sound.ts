@@ -2,8 +2,12 @@
 // oscillators and noise like the rest of the game's sound. Made on first use, silent where there is no AudioContext.
 import { cutsOf, type Rolling, type Sound } from "./script.ts";
 
+/** Something with a cutting list, at second `t` of it. */
+export interface Heard { key: string; t: number; sounds: readonly (readonly [at: number, what: Sound])[] }
+export const heardIn = (r: Rolling): Heard => ({ key: `${r.id} ${r.part}`, t: r.t, sounds: cutsOf(r.id, r.part).sounds });
+
 export function filmSound(loudness: () => number) {
-  let ctx: AudioContext | null = null, out: GainNode | null = null, hiss: AudioBuffer | null = null, was: Rolling | null = null;
+  let ctx: AudioContext | null = null, out: GainNode | null = null, hiss: AudioBuffer | null = null, was: Heard | null = null;
 
   function wake() {
     if (ctx || typeof AudioContext === "undefined") return ctx;
@@ -35,6 +39,12 @@ export function filmSound(loudness: () => number) {
       shake.connect(depth).connect(o.frequency); shake.start(); shake.stop(c.currentTime + len);
     }
   }
+  /** A voice: a buzz sliding through `notes` in a throat at `at` hertz, rough by `rasp` (0 to 1) of breath. */
+  function voice(c: AudioContext, notes: readonly (readonly [after: number, hz: number])[], len: number, at: number, vol: number, rasp = 0.3, late = 0, Q = 2) {
+    const f = new BiquadFilterNode(c, { type: "bandpass", frequency: at, Q }); f.connect(swell(c, c.currentTime + late, vol, len * 0.12, len));
+    tone(c, "sawtooth", notes, len, f, late); tone(c, "square", notes.map(([t, hz]): [number, number] => [t, hz * 0.505]), len, f, late);
+    if (rasp && !late) noise(c, "bandpass", at, at * 0.7, len, vol * rasp, len * 0.12, 1);
+  }
   const PLAY: Record<Sound, (c: AudioContext) => void> = {
     hoof: (c) => { noise(c, "lowpass", 900, 180, 0.12, 0.9); tone(c, "sine", [[0, 150], [0.08, 60]], 0.12, swell(c, c.currentTime, 0.7, 0.004, 0.12)); },
     tap: (c) => { noise(c, "bandpass", 1900, 900, 0.06, 0.6, 0.002, 3); tone(c, "sine", [[0, 210], [0.05, 110]], 0.08, swell(c, c.currentTime, 0.4, 0.003, 0.08)); },
@@ -65,19 +75,37 @@ export function filmSound(loudness: () => number) {
     doors: (c) => { noise(c, "lowpass", 170, 90, 3, 0.9, 0.3); tone(c, "sine", [[0, 41], [2.8, 33]], 3, swell(c, c.currentTime, 0.5, 0.3, 3)); const f = new BiquadFilterNode(c, { type: "bandpass", frequency: 420, Q: 3 }); f.connect(swell(c, c.currentTime, 0.2, 0.5, 2.6)); tone(c, "sawtooth", [[0, 61], [0.9, 83], [1.7, 58], [2.6, 71]], 2.6, f); },
     // lower than a ship, and in no hurry
     bellow: (c) => { const throat = new BiquadFilterNode(c, { type: "lowpass", frequency: 260, Q: 2 }); throat.connect(swell(c, c.currentTime, 0.75, 0.9, 4)); for (const [type, by] of [["sawtooth", 1], ["sawtooth", 1.012], ["triangle", 0.5]] as const) tone(c, type, [[0, 44 * by], [0.9, 58 * by], [2.4, 54 * by], [4, 36 * by]], 4, throat); },
+    rustle: (c) => { for (let i = 0; i < 9; i++) setTimeout(() => noise(c, "highpass", 1500 + (i % 4) * 500, 2600, 0.12, 0.22, 0.03, 0.7), i * 70 + (i % 3) * 25); },
+    yowl: (c) => voice(c, [[0, 330], [0.35, 620], [0.8, 540], [1.2, 260]], 1.25, 1250, 0.7, 0.15),
+    growl: (c) => { voice(c, [[0, 62], [0.3, 78], [1, 54]], 1.1, 420, 1, 0.8); voice(c, [[0, 71], [1, 60]], 1.1, 240, 0.8, 0); },
+    crack: (c) => { noise(c, "bandpass", 1500, 350, 0.18, 1, 0.001, 1); noise(c, "highpass", 2600, 1200, 0.32, 0.4, 0.01); tone(c, "sine", [[0, 160], [0.12, 50]], 0.2, swell(c, c.currentTime, 0.8, 0.003, 0.2)); },
+    hiss: (c) => noise(c, "highpass", 3200, 4600, 1.1, 0.4, 0.12, 0.8),
+    rattle: (c) => { for (let i = 0; i < 16; i++) setTimeout(() => noise(c, "bandpass", 4200, 3300, 0.035, 0.45, 0.002, 4), i * 48); },
+    sob: (c) => { for (const [i, hz] of [430, 400, 360].entries()) voice(c, [[0, hz], [0.12, hz * 1.22], [0.34, hz * 0.8]], 0.36, 900, 0.45, 0.2, i * 0.42); },
+    yodel: (c) => { for (const [i, hz] of [262, 392, 330, 523].entries()) tone(c, "triangle", [[0, hz]], 0.24, swell(c, c.currentTime + i * 0.2, 0.3, 0.02, 0.24), i * 0.2); },
+    squeak: (c) => { for (const i of [0, 1]) tone(c, "triangle", [[0, 1500], [0.07, 2300], [0.16, 1700]], 0.17, swell(c, c.currentTime + i * 0.2, 0.22, 0.01, 0.17), i * 0.2); },
+    whistle: (c) => { tone(c, "sine", [[0, 900], [0.5, 1950], [1.3, 2050]], 1.4, swell(c, c.currentTime, 0.2, 0.4, 1.4)); noise(c, "bandpass", 1500, 2100, 1.3, 0.16, 0.4, 5); },
+    croak: (c) => { for (const i of [0, 1]) voice(c, [[0, 92], [0.1, 128], [0.3, 84]], 0.32, 620, 0.9, 0.2, i * 0.38, 3); },
+    chain: (c) => { for (let i = 0; i < 8; i++) setTimeout(() => { for (const hz of [2100 + (i % 3) * 330, 3470 + (i % 4) * 210]) tone(c, "square", [[0, hz]], 0.07, swell(c, c.currentTime, 0.05, 0.002, 0.07)); }, i * 85 + (i % 2) * 30); },
+    crackle: (c) => { noise(c, "lowpass", 300, 900, 1.2, 0.4, 0.2); for (let i = 0; i < 14; i++) setTimeout(() => noise(c, "highpass", 2400, 1800, 0.025, 0.5, 0.001), i * 71 + (i % 5) * 19); },
+    purr: (c) => { for (let i = 0; i < 22; i++) setTimeout(() => noise(c, "lowpass", 210, 90, 0.05, 0.55, 0.012), i * 50); },
+    whinny: (c) => voice(c, [[0, 980], [0.12, 700], [0.2, 900], [0.32, 620], [0.42, 780], [0.56, 520], [0.66, 640], [1, 330]], 1.05, 1400, 0.55, 0.25),
+    laugh: (c) => { for (let i = 0; i < 5; i++) voice(c, [[0, 175 - i * 12], [0.12, 128 - i * 9]], 0.15, 640, 0.75, 0, i * 0.19); },
+    caw: (c) => { for (const i of [0, 1]) voice(c, [[0, 520], [0.08, 610], [0.32, 430]], 0.34, 1500, 0.65, 0.5, i * 0.42); },
+    drum: (c) => { for (const [late, hz] of [[0, 86], [0.24, 86], [0.4, 108], [0.72, 74]] as const) tone(c, "sine", [[0, hz * 1.7], [0.05, hz], [0.3, hz * 0.8]], 0.36, swell(c, c.currentTime + late, 0.9, 0.004, 0.36), late); },
     // three beats to the bar on a tired squeezebox
     waltz: (c) => { [57, 64, 64, 62, 65, 65, 60, 64, 64, 57, 60, 60, 56, 62, 62, 57, 64, 64].forEach((midi, i) => { const late = i * 0.45, bass = i % 3 === 0; tone(c, "square", [[0, 440 * 2 ** ((midi - 69 + (bass ? 0 : 12)) / 12)]], 0.38, swell(c, c.currentTime + late, bass ? 0.09 : 0.045, 0.04, 0.38), late); }); },
   };
 
   return {
     /** Each frame: sounds whatever the cutting list has between the last second and this one. */
-    update(roll: Rolling | null) {
-      const from = was && roll && was.id === roll.id && was.part === roll.part && roll.t >= was.t ? was.t : roll ? roll.t - 0.02 : 0;
+    update(roll: Heard | null) {
+      const from = was && roll && was.key === roll.key && roll.t >= was.t ? was.t : roll ? roll.t - 0.02 : 0;
       was = roll && { ...roll };
       const vol = loudness();
       if (out && ctx) out.gain.setTargetAtTime(roll ? vol * 0.6 : 0, ctx.currentTime, roll ? 0.02 : 0.12); // a skipped film goes quiet with its picture
       if (!roll || vol <= 0) return;
-      for (const [at, what] of cutsOf(roll.id, roll.part).sounds) if (at >= from && at < roll.t) {
+      for (const [at, what] of roll.sounds) if (at >= from && at < roll.t) {
         const c = wake();
         if (!c) return;
         if (c.state === "suspended") void c.resume();

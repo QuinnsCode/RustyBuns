@@ -2,55 +2,12 @@
 // with lightning walking about inside them, the sun flaring until nobody can see, and mines somebody else left. The
 // same places the game's table calls wells, storms and minefields (sim/ground.ts), as a lens would find them.
 import * as THREE from "three";
+import { CLOUD_FRAG, CLOUD_VERT, HOLE_FRAG, HOLE_VERT, LIT } from "../view/hazard-glsl.ts";
 import { rod, V, merge } from "../view/piece.ts";
 import { along, chance, type Hazards as Set3, type Mine } from "./staging.ts";
-import { NOISE, type Fire, type Shared, type Vec } from "./fx.ts";
+import type { Fire, Shared, Vec } from "./fx.ts";
 
-/** Each pixel's ray is walked through the hole's pull a step at a time, so the far side of its disc is seen lifted over the
- *  top and folded up from below, and the stars round it are smeared into arcs. Lengths are in shadow radii over 2.6. */
-const HOLE_FRAG = /* glsl */ `
-varying vec3 vAt; uniform vec3 uEye, uMid, uNorm; uniform float uR, uT; uniform samplerCube uSky;
-${NOISE}
-vec3 stars(vec3 d){ vec3 q = d * 210., c = floor(q); float h = h13(c); vec3 o = fract(q) - .5 - (vec3(h13(c + 3.), h13(c + 7.), h13(c + 11.)) - .5) * .7; return vec3(.85, .92, 1.) * step(.988, h) * smoothstep(.16, .0, length(o)) * (1. + 5. * pow(fract(h * 977.), 8.)); }
-void main(){
-  float rs = uR / 2.6; vec3 p = (uEye - uMid) / rs, v = normalize(vAt - uEye); float far = 17.;
-  float b = dot(p, v), c = dot(p, p) - far * far, k = b * b - c; if (k < 0.) discard;
-  float into = -b - sqrt(k); if (into > 0.) p += v * into;
-  vec3 first = v; float h2 = dot(cross(p, v), cross(p, v)); vec3 col = vec3(0.); float clear = 1., least = 1e3; bool fell = false;
-  vec3 ax = normalize(cross(uNorm, vec3(.3, .2, .9))), ay = cross(uNorm, ax);
-  for (int i = 0; i < 170; i++) {
-    float r2 = dot(p, p), r = sqrt(r2); least = min(least, r); if (r < 1.) { fell = true; break; } if (r > far + .5) break;
-    float dt = clamp(r * .085, .035, .8); vec3 was = p; v += -1.5 * h2 * p / (r2 * r2 * r) * dt; p += v * dt;
-    float s0 = dot(was, uNorm), s1 = dot(p, uNorm);
-    if (s0 * s1 < 0.) { vec3 q = mix(was, p, s0 / (s0 - s1)); float d = length(q);
-      if (d > 2.7 && d < 12.) { float a = atan(dot(q, ay), dot(q, ax)), turn = a + uT * 5. / pow(d, 1.5);
-        float lanes = .55 + .75 * fbm(vec3(d * 3.4, 3., 1.)) , knots = fbm(vec3(cos(turn) * d * .9, sin(turn) * d * .9, d * .7)), fine = fbm(vec3(cos(turn) * d * 2.4, d * 6., sin(turn) * d * 2.4));
-        float body = smoothstep(2.7, 3.3, d) * smoothstep(12., 6., d) * lanes * (.25 + knots * 1.25) * (.6 + fine * .8);
-        /* The side coming at us is brighter and bluer, the side going away dim and red. */
-        vec3 way = normalize(cross(uNorm, q)); float beam = pow(1. / (1. + .62 * dot(way, normalize(v)) / sqrt(d * .33)), 3.);
-        float heat = pow(3. / d, 1.1) * beam; vec3 tone = mix(vec3(1., .32, .08), vec3(1., .78, .52), clamp(heat * .9, 0., 1.)); tone = mix(tone, vec3(.86, .93, 1.), clamp(heat - 1., 0., .8));
-        float a2 = clamp(body * 1.05, 0., .96); col += clear * tone * heat * body * 3.6; clear *= 1. - a2; } }
-  }
-  vec3 out_ = normalize(v); float edge = smoothstep(far, far * .62, length(cross((uEye - uMid) / rs, first)));
-  vec3 sky = textureCube(uSky, vec3(out_.x, out_.y, out_.z)).rgb + stars(out_);
-  if (!fell) { col += clear * sky; col += vec3(1., .86, .66) * smoothstep(.16, .0, abs(least - 1.56)) * clear * .7; } else clear = 0.;
-  gl_FragColor = vec4(col, max(edge, 1. - clear) * step(.001, edge + (1. - clear)));
-  /* Whatever is behind the disc or the dark is behind it. */
-  gl_FragDepth = 1. - clear > .3 ? gl_FragCoord.z : 1.;
-}`;
 
-const LIT = 6;
-const CLOUD_VERT = /* glsl */ `attribute vec4 aAt; attribute float aSeed; varying vec2 vP; varying vec3 vW; varying float vSeed, vZ, vR;
-void main(){ vP = position.xy; vSeed = aSeed; vR = aAt.w; vec4 mv = viewMatrix * vec4(aAt.xyz, 1.); float a = aSeed * 6.283; mv.xy += mat2(cos(a), sin(a), -sin(a), cos(a)) * position.xy * aAt.w; vZ = -mv.z; vW = (inverse(viewMatrix) * mv).xyz; gl_Position = projectionMatrix * mv; }`;
-const CLOUD_FRAG = /* glsl */ `varying vec2 vP; varying vec3 vW; varying float vSeed, vZ, vR; uniform vec3 uTint, uBolt, uSun; uniform vec4 uLit[${LIT}]; uniform float uT, uReach; uniform sampler2D uDepth; uniform float uNear, uFar; uniform vec2 uSize;
-${NOISE}
-float behind(){ float d = texture2D(uDepth, gl_FragCoord.xy / uSize).x * 2. - 1.; return 2. * uNear * uFar / (uFar + uNear - d * (uFar - uNear)); }
-void main(){ float r = length(vP); if (r > 1.) discard;
-  vec3 q = vW / uReach * 1.5 + vSeed * .3 + uT * .004; float n = fbm(q), m = fbm(q * 3.1 + n * 1.6 + 5.), bulge = sqrt(1. - r * r);
-  float body = smoothstep(.34, .95, bulge * .75 + (n - .5) * 1.5 + (m - .5) * .7) * smoothstep(1., .55, r), a = body * .5 * clamp((behind() - vZ) / (vR * .4), 0., 1.) * smoothstep(vR * .3, vR * 1.2, vZ);
-  vec3 col = uTint * (.03 + .34 * m * m * m + .16 * max(0., dot(normalize(vec3(vP, bulge)), normalize((viewMatrix * vec4(uSun, 0.)).xyz))));
-  for (int i = 0; i < ${LIT}; i++) { vec3 d = vW - uLit[i].xyz; float k = uLit[i].w; if (k > 0.) col += mix(uTint, uBolt, .75) * k * exp(-dot(d, d) / (uReach * uReach * .11)) * (.1 + m * m * 2.6); }
-  gl_FragColor = vec4(col * a, a); }`;
 
 type Strike3 = { at: number; from: Vec; to: Vec; k: number; seed: number };
 type Storm = NonNullable<Set3["storms"]>[number];
@@ -118,7 +75,7 @@ export class Dangers {
     for (const c of this.clouds) fire.scene.add(c.mesh);
     if (set.hole) {
       const { at, r, tilt = [0.32, 0, 0.12] } = set.hole;
-      this.hole = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({ transparent: true, uniforms: { uEye: { value: new THREE.Vector3() }, uMid: { value: new THREE.Vector3(...at) }, uNorm: { value: new THREE.Vector3(0, 1, 0).applyEuler(new THREE.Euler(...tilt)) }, uR: { value: r }, uT: fire.shared.uT, uSky: { value: sky } }, vertexShader: "varying vec3 vAt; void main(){ vec4 w = modelMatrix * vec4(position, 1.); vAt = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }", fragmentShader: HOLE_FRAG }));
+      this.hole = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({ transparent: true, uniforms: { uEye: { value: new THREE.Vector3() }, uMid: { value: new THREE.Vector3(...at) }, uNorm: { value: new THREE.Vector3(0, 1, 0).applyEuler(new THREE.Euler(...tilt)) }, uR: { value: r }, uT: fire.shared.uT, uSky: { value: sky } }, vertexShader: HOLE_VERT, fragmentShader: HOLE_FRAG }));
       this.hole.position.set(...at); this.hole.scale.setScalar(r * 14.5); this.hole.frustumCulled = false; this.hole.renderOrder = -1; this.solid.add(this.hole);
     }
     if (set.mines?.length) {

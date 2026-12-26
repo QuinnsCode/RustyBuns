@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { local as boot } from "./app-kit.ts";
 import { review } from "../src/deploy-review.ts";
 import { CONFIG_READ, KEEP, logStart, loginNote, preview, STEPS, urlIn, type Run, type Runner } from "../src/preview.ts";
+import { stillClock } from "./still-clock.ts";
 
 // These run the app end to end (real git, password hashes, in-process D1): fine alone,
 // but a full run on a busy machine can stretch one past bun's 5s default.
@@ -230,7 +231,7 @@ test("urlIn reads Alchemy's outputs", () => {
   expect(urlIn("nothing here")).toBeUndefined();
 });
 
-test("over the preview limit, one queues: the replay starts the run, and the page polls it as before", async () => {
+test("over the preview limit, one queues: the replay starts the run, and the page polls it as before", stillClock(async () => {
   const { call } = await app(fake({ "bun -e": { out: CONFIG } }).runner, { ADMINS: "boss" });   // else everyone is an admin, and never limited
   await call.env.DB.prepare("INSERT INTO limit_rules (name, max, window_s, enabled, on_fail) VALUES ('preview', 1, 3600, 1, 'queue')").run();
   const start = () => call("ryan", "/api/repos/ryan/lab/preview", { method: "POST", headers: { "cf-connecting-ip": "203.0.113.7" }, body: "{}" });
@@ -249,7 +250,7 @@ test("over the preview limit, one queues: the replay starts the run, and the pag
   // The profile's list names it, and links to the repo whose page follows the run.
   const { jobs } = (await (await call("ryan", "/api/jobs")).json()) as any;
   expect(jobs[0]).toMatchObject({ what: "preview of ryan/lab", result: { owner: "ryan", name: "lab" } });
-});
+}));
 
 test("a folder mirror's deploy installs with the monorepo's workspace packages laid out around the folder (#3392)", async () => {
   const fs = await import("node:fs"), { join } = await import("node:path"), os = await import("node:os");

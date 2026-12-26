@@ -10,7 +10,8 @@
 // When three or more of those PRs already wait on each other through their `Merge after` lines, it says so (#6562):
 // yours would be one more in the line, and each landing dirties the rest again. A warning, exit code unchanged.
 //
-// Before all that it names any file the branch rolls back to a copy main had before a recent commit (#5687).
+// Before all that it names any file the branch rolls back to a copy main had before a recent commit (#5687), and any
+// flaky wait it adds to a test, which CI's `flakes` check would turn red (scripts/flake-lint.ts, #8451).
 //
 // When `gh pr list` never reaches GitHub (no network, a timeout; not a "no" GitHub gave) it says so in one line,
 // skips the open-PR part and still runs the rest and writes its stamp (#7067). With CODESPLITTER_REPO=owner/name set
@@ -18,7 +19,7 @@
 // GET …/merge-plan and …/dispatch-hint?paths= give the open branches on your files, in merge order, and a
 // `Merge after <branch>` line; its first line says it read codeSplitter, not GitHub. The stamp names no PRs then.
 //
-// Reads git and `gh` only; commit first, it merges HEAD, not the working tree. Exits 1 on a rollback, a card or an
+// Reads git and `gh` only; commit first, it merges HEAD, not the working tree. Exits 1 on a rollback, a flaky wait, a card or an
 // unsettled clash in your files (so a hook can stop and ask), 0 otherwise. It prints a `Merge after #N` line for the PR body;
 // scripts/after.ts (after.yml) merges main into the branch once those land (#5344). It notes the HEAD it read in the worktree's git folder
 // (`rustybuns-preflight`) with the PRs it named, and .claude/hooks/guard.ts turns away `gh pr create` on a commit it
@@ -31,6 +32,7 @@ import { GENERATED } from "../packages/util/src/overlap.ts";
 import { blockers } from "./after-line.ts";
 import { type Board, type Clash, type FileRow, run } from "../apps/codesplitter/scripts/mervin-board.ts";
 import { noteSaved } from "./conflicts-saved.ts";
+import { branchFlakes, flakeLine } from "./flake-lint.ts";
 import { unreachable } from "../packages/util/src/github-rate.ts";
 import { Hint, MergePlan } from "../packages/util/src/codesplitter.ts";
 import { desk } from "../packages/util/src/codesplitter-site.ts";
@@ -171,20 +173,23 @@ if (import.meta.main) {
   if (offline && !onDesk) console.log("GitHub did not answer (gh pr list), so the open-PR overlap check was skipped; the local checks below still ran.");
   else if (!offline && list.exitCode !== 0) { console.error(`gh pr list: ${list.stderr.toString().trim()}`); process.exit(2); }
   const prs = offline ? [] : arr(OpenPr, Infinity)(JSON.parse(list.stdout.toString()));
-  const back = rollbacks((...a) => run$(["git", ...a]), base);
+  const git = (...a: string[]) => run$(["git", ...a]);
+  const back = rollbacks(git, base);
+  const flaky = branchFlakes(git, git("merge-base", base, "HEAD").trim()).found;
   const { clash, generated } = overlaps(mine, prs, branch);
   const others = clash.map((o) => prs.find((p) => p.number === o.pr)!);
   const v = others.length ? verdict(run(undefined, run$(["git", "rev-parse", base]).trim(), [...others, { number: ME, title: "this branch", headRefOid: head, headRefName: branch }]).board) : undefined;
   const line = chain(others);
   // Each file Mervin settles for this branch is a conflict nobody fights: counted once per branch and file.
   for (const f of v?.settles ?? []) noteSaved("preflight", `preflight ${branch} ${f.path}`);
-  if (args.includes("--json")) console.log(JSON.stringify({ clash, generated, rollbacks: back, chain: line, ...(v && { mervin: v }), ...(offline && { github: "did not answer" }), ...(cs && onDesk && { codesplitter: { repo: cs.repo, busy: onDesk } }) }, null, 2));
+  if (args.includes("--json")) console.log(JSON.stringify({ clash, generated, rollbacks: back, flakes: flaky, chain: line, ...(v && { mervin: v }), ...(offline && { github: "did not answer" }), ...(cs && onDesk && { codesplitter: { repo: cs.repo, busy: onDesk } }) }, null, 2));
   else {
     if (back.length) {
       console.log("This branch puts back older copies of files main has changed since (#5687):");
       for (const r of back) console.log(`  ${r.path}  undoes ${r.commit.slice(0, 9)} ${r.subject}`);
       console.log(`Unless you meant to revert them, take main's copy and commit: git checkout ${base} -- ${back.map((r) => r.path).join(" ")}\n`);
     }
+    if (flaky.length) console.log(`Flaky waits this branch adds to its tests; CI's flakes check fails on them, so fix them before the PR opens (#8451):\n${flaky.map((f) => `  ${flakeLine(f)}`).join("\n")}\n`);
     if (cs && onDesk) console.log(deskLines(cs.repo, onDesk).join("\n"));
     for (const o of clash) console.log(`#${o.pr} ${o.title}\n  also changes: ${o.files.slice(0, 8).join(", ")}${o.files.length > 8 ? ` (+${o.files.length - 8})` : ""}`);
     for (const o of generated) console.log(`#${o.pr} shares only generated files (${o.files.join(", ")}): regenerate after merging main`);
@@ -206,11 +211,11 @@ if (import.meta.main) {
       for (const l of line) console.log(`  #${l.pr}${l.after.length ? ` after ${l.after.map((n) => `#${n}`).join(", ")}` : ""}`);
       console.log("Better: wait for them to land and rebase, or hand your change to one of their workers.");
     }
-    const prose = commitMessages((...a) => run$(["git", ...a]), base).flatMap(([sha, msg]) => report(sha, proseSlop(msg)));
+    const prose = commitMessages(git, base).flatMap(([sha, msg]) => report(sha, proseSlop(msg)));
     if (prose.length) console.log(`\nProse tells in your commit messages (a warning, #5953; check the PR body with bun scripts/prose-slop.ts body.md):\n${prose.join("\n")}`);
     if (others.length) console.log(`\nPut this line in the PR body; scripts/after.ts merges main in once they land:\n  Merge after ${others.map((p) => `#${p.number}`).join(", ")}`);
   }
-  const code = back.length || (v && (v.cards.length || v.clashes.length)) ? 1 : 0;
+  const code = back.length || flaky.length || (v && (v.cards.length || v.clashes.length)) ? 1 : 0;
   const stamp = run$(["git", "rev-parse", "--path-format=absolute", "--git-path", "rustybuns-preflight"]).trim();
   await Bun.write(stamp, `${head} ${code} ${others.map((p) => p.number).join(",")}\n`);
   process.exit(code);

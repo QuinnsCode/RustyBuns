@@ -368,15 +368,18 @@ export async function eqosysRefresh(at: { eqosys: string; get?: EqosysBinding["f
 
 /** codeSplitter's id in eqosys's APPS: the one app whose token may fill in a studio's game after its first real deploy. */
 export const CODESPLITTER_APP = "codesplitter";
+/** A codeSplitter repo as "owner/name". */
+const RepoSlug = str(140, { re: /^[\w-]+(\.[\w-]+)*\/[\w-]+(\.[\w-]+)*$/ });
 /**
  * A starter game's first real deploy, as codeSplitter reports it to eqosys for its maker (`eq_listing_ship`, with the maker's
  * token for codeSplitter): the listing's id, the address it went out to (its origin, filled in while the listing has none),
- * and what went out (the Ship door's row). Both ends read it through this one guard.
+ * what went out (the Ship door's row), and the codeSplitter `repo` it came from (left out by a codeSplitter older than it). Both ends
+ * read it through this one guard.
  */
-export const ListingShip = obj({ id: str(40, { min: 3, re: /^[a-z0-9]+(-[a-z0-9]+)*$/ }), origin: str(200, { re: /^https:\/\/[^\s/?#]+$/ }), stage: str(32, { min: 1 }), version: str(64, { min: 1 }) });
+export const ListingShip = obj({ id: str(40, { min: 3, re: /^[a-z0-9]+(-[a-z0-9]+)*$/ }), origin: str(200, { re: /^https:\/\/[^\s/?#]+$/ }), stage: str(32, { min: 1 }), version: str(64, { min: 1 }), repo: opt(RepoSlug) });
 export type ListingShip = Of<typeof ListingShip>;
 /** What codeSplitter tells eqosys of a game that plays from its repo, before any deploy (`POST /api/tools/eq_listing_play`): the listing's id and the public repo. */
-export const ListingPlay = obj({ id: str(40, { min: 3, re: /^[a-z0-9]+(-[a-z0-9]+)*$/ }), repo: str(140, { re: /^[\w-]+(\.[\w-]+)*\/[\w-]+(\.[\w-]+)*$/ }) });
+export const ListingPlay = obj({ id: str(40, { min: 3, re: /^[a-z0-9]+(-[a-z0-9]+)*$/ }), repo: RepoSlug });
 export type ListingPlay = Of<typeof ListingPlay>;
 
 /**

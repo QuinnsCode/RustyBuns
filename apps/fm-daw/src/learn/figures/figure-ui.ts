@@ -262,16 +262,17 @@ export function screenLoop(el: Element, step: (now: number) => void, on = true):
   return { run: (o) => { on = o; sync(); }, stop: () => { done = true; io?.disconnect(); sync(); } };
 }
 
-/** A frame loop calling `tick(seconds since the last)` while on screen, until dispose; none at all when `still`. */
+/** A frame loop calling `tick(seconds since the last)` while on screen, until dispose. A `still` one runs only while the switch
+ *  it hands back is on: sound the reader started needs its clock, Reduce Motion or not. */
 export function frameLoop(f: Frame, still: boolean, tick: (dt: number) => void) {
-  if (still) return;
   let last = performance.now();
   const loop = screenLoop(f.host, (now) => {
     // a frame can be stamped a little before the loop began, so a step is never below 0; back on screen, at most 0.1 s
     tick(Math.min(Math.max(0, (now - last) / 1000), 0.1));
     last = now;
-  });
+  }, !still);
   f.onDispose(loop.stop);
+  return (on: boolean) => loop.run(on || !still);
 }
 
 /** A number from a data attribute, or undefined if it is missing or not a number from `lo` to `hi`. */

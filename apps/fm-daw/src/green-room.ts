@@ -4,8 +4,8 @@
 // switches it between words and icons alone. Each section folds; Arrange (the column's foot) lets them move (drag a head,
 // or its arrows), and Done locks them again. Along the top one row of tabs. Everything you can open is a block on a plate
 // (`plate`), one shape everywhere. Tours comes first: things to try, each ticked once you've done it (src/tours.ts). News
-// has a plate per group (the 3D Sandbox, Make Music, the Circuit Sandbox) and one for what's yours, with what to carry on with under them; Learn, Studio and Event open on their journeys (FLOWS in src/paths.ts), each a plate of numbered steps, then the
-// course, every tool, or tonight; Build is your saved things on shelves. Any tab can be the one you land on. All of it is
+// has a plate per group (the 3D Sandbox, Make Music, the Circuit Sandbox) and one for what's yours, with what to carry on with under them; Learn, Build and Event open on their journeys (FLOWS in src/paths.ts), each a plate of numbered steps, then the
+// course, every tool, or tonight; Build opens on its quick start (src/build-start.ts: pick a room, what is in it, go) and ends on your saved things on shelves. Any tab can be the one you land on. All of it is
 // kept on the account (/layout, src/green-room-layout.ts), so it follows the person to any device. `qgreen` is the
 // harness (test/green-room.test.ts).
 import "./brand.css";
@@ -17,7 +17,7 @@ import { addCommands } from "@rustybuns/util/commands";
 import { check, obj, oneOf, str } from "@rustybuns/util/guard";
 import { APP, EQOSYS, SIGN_IN_FROM } from "./account.ts";
 import { SKIN } from "./guest-list.ts";
-import { lessonsDone } from "./lessons-done.ts";
+import { lessonsDone, onLessonsDone } from "./lessons-done.ts";
 import { mountLearnBoard } from "./learn-board.ts";
 import { lessonHref, lockSay, roles, rolesFrom, rolesRead, tasted, TASTES } from "./lesson-lock.ts";
 import { COURSE_PAGE, DOOR, FLOWS, LESSONS, PATHS, pathOf, savedHref, SECTORS, stepHref, STUDIO_START, type PathId, type SectorId } from "./paths.ts";
@@ -72,8 +72,7 @@ const TAB_SAY: Record<TabId, { word: string; rune: RuneId; line: string }> = {
   tours: { word: "Tours", rune: "favorites", line: "Things to try, ticked once you've done them." },
   news: { word: "News", rune: "recent", line: "Your feed, and everything you can open." },
   learn: { word: SECTORS[0]!.word, rune: "learn", line: SECTORS[0]!.tag },
-  studio: { word: SECTORS[1]!.word, rune: "studio", line: SECTORS[1]!.tag },
-  build: { word: "Build", rune: "builder", line: "Everything you've made, on shelves." },
+  build: { word: SECTORS[1]!.word, rune: "studio", line: SECTORS[1]!.tag },
   event: { word: SECTORS[2]!.word, rune: "event", line: SECTORS[2]!.tag },
 };
 
@@ -97,8 +96,7 @@ root.innerHTML = `
         <section class="gr-card gr-on" aria-labelledby="gr-on" hidden><h3 id="gr-on">On now</h3><ul></ul></section>
       </section>
       <section class="gr-panel" id="gr-learn" role="tabpanel" data-tab="learn" hidden><div class="gr-map" data-lane="learn"></div><div class="gr-trail"></div></section>
-      <section class="gr-panel" id="gr-studio" role="tabpanel" data-tab="studio" hidden><div class="gr-map" data-lane="studio"></div><div class="gr-kit"></div></section>
-      <section class="gr-panel" id="gr-build" role="tabpanel" data-tab="build" hidden><div class="gr-shelves"></div></section>
+      <section class="gr-panel" id="gr-build" role="tabpanel" data-tab="build" hidden><div class="gr-start"></div><div class="gr-map" data-lane="studio"></div><div class="gr-kit"></div><h2 class="gr-h">What you've made</h2><div class="gr-shelves"></div></section>
       <section class="gr-panel" id="gr-event" role="tabpanel" data-tab="event" hidden>
         <form class="gr-join" novalidate><label for="gr-code">Got a code?</label><input id="gr-code" type="text" placeholder="Code or link" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go"><button type="submit">Join</button><p class="why" role="alert"></p></form>
         <div class="gr-night"></div>
@@ -359,7 +357,15 @@ function drawNext() {
   }));
 }
 
-// ---- Studio: every tool in the studio lane, with what it has in it, and your studio first ----
+// ---- Build: the quick start, then every tool in the lane with what it has in it, your studio first ----
+let starting = false;
+/** The quick start, brought in the first time Build is opened: it carries every room. */
+async function startBuild() {
+  if (starting) return;
+  starting = true;
+  const { mountBuildStart } = await import("./build-start.ts");
+  $(".gr-start").replaceChildren(mountBuildStart({ token, ready: eq.ready, url: eq.eqosysUrl, name: () => eq.login()?.name ?? "" }).el);
+}
 function drawStudio() {
   $(".gr-kit").replaceChildren(placeCard(MY_STUDIO, { big: true }), ...PATHS.filter((p) => p.sector === "studio" && p.id !== "playground")
     .map((p) => placeCard({ ...cardOf(appPlace(p.id)), kind: p.features.toUpperCase() })));
@@ -499,7 +505,7 @@ function drawLearn() {
   mountLearnBoard(board, { who: () => eq.login()?.name ?? null });
 }
 
-// ---- Build: a shelf per kind of thing you make, yours on it newest first, a fresh one at the front ----
+// ---- and under them a shelf per kind of thing you make, yours on it newest first, a fresh one at the front ----
 function drawBuild() {
   const box = $(".gr-shelves");
   box.replaceChildren();
@@ -613,7 +619,8 @@ async function loadBack() {
 onYou(() => { drawBack(); drawTours(); });
 
 // ---- the tab rail: the tab in the address (#learn), else the one you land on; "Land here" makes this one it ----
-const fromHash = () => check(oneOf(TABS), location.hash.slice(1));
+/** The address's tab; #studio is Build, as it was called. */
+const fromHash = () => check(oneOf(TABS), location.hash === "#studio" ? "build" : location.hash.slice(1));
 let tab: TabId = fromHash() ?? layout.land;
 function show(t: TabId) {
   tab = t;
@@ -631,6 +638,7 @@ function drawTabs() {
     return b;
   }));
   for (const p of root.querySelectorAll<HTMLElement>(".gr-panel")) { p.hidden = p.dataset.tab !== tab; p.setAttribute("aria-labelledby", `gr-tab-${p.dataset.tab}`); }
+  if (tab === "build") void startBuild();
   const land = $<HTMLButtonElement>(".gr-land"), here = tab === layout.land;
   land.setAttribute("aria-pressed", String(here)); land.disabled = here;
   land.querySelector("span")!.textContent = here ? "Opens here" : "Open here";
@@ -665,7 +673,9 @@ const drawChip = () => eq.accountChip(chip, { onSignIn: () => void pull(), onSig
 
 draw(); drawJourneys(); drawLearn(); drawEvent(); drawChip();
 void eq.ready.then(() => { if (!eq.login()) location.replace(MAP); });
-void rolesFrom(eq).then(() => { drawLearn(); drawNext(); drawTours(); }); // the lessons their roles open (lesson-lock.ts)
+const drawLessons = () => { drawLearn(); drawNext(); drawTours(); };
+void rolesFrom(eq).then(drawLessons); // the lessons their roles open (lesson-lock.ts)
+onLessonsDone(drawLessons); // and the ones their account says are finished
 void pull(); void loadSaved(); void loadParties(); void drawOnNow(); void loadBack();
 // a new account is asked what it's into, and walked into a room that fits, once (src/join-flow.ts)
 void joinOnce({ token, ready: eq.ready });

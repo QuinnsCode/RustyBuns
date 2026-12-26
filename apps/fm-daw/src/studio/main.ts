@@ -88,6 +88,7 @@ import { designList } from "./design-list.ts";
 import { changeLayoutHref } from "./design-back.ts";
 import { heardDesigns, type Design } from "./designs.ts";
 import { myDesigns } from "./my-designs.ts";
+import { seshBuiltKey } from "./setup.ts";
 import { DESK_REACH, deskPlace } from "./design-place.ts";
 import { BoardRig, newBoard } from "../amp/board-rig.ts";
 import { baleSeat } from "./bales.ts";
@@ -144,10 +145,11 @@ import { RoomTubes } from "../dj/room-tube.ts";
 import { echoOf, guitarSettings, inputAt, inputTrack, lagWords, type Input, type Lag, boardSettings } from "../guitar.ts";
 import { mountLane } from "./lane.tsx";
 import { mountHelp } from "./help.ts";
+import { mountLearningMode } from "./learning-mode.ts";
 import { mountLessonCard } from "./lesson-card.ts";
 import { roomGuide } from "./lesson-guide.ts";
 import { GuideCam } from "../room/guide-cam.ts";
-import { type Mark, LESSON_GEAR, Lessons, bringsKit, markAt } from "./lessons.ts";
+import { type Mark, LESSON_GEAR, LESSONS, Lessons, bringsKit, markAt } from "./lessons.ts";
 import { mountRoomStates, padCard } from "../room-states.ts";
 import { classOf, lessonLine } from "./class.ts";
 import { mountClassCard } from "./class-card.ts";
@@ -180,10 +182,9 @@ const $ = (id: string) => { const e = document.getElementById(id); if (!e) throw
 const here = fromLink(location.search);
 const pick = here?.studio ?? "";
 // "yours" in a sesh is the room its leader built and sent with the move (kept here by sesh), else the one this browser built
-const SESH_BUILT = (room: string) => `qollab-studio:sesh-built:${room}`;
 function seshBuilt(): StudioDef | null {
   if (!here) return null;
-  try { const s = localStorage.getItem(SESH_BUILT(here.room)); return s ? check(Studio, JSON.parse(s)) : null; } catch { return null; }
+  try { const s = localStorage.getItem(seshBuiltKey(here.room)); return s ? check(Studio, JSON.parse(s)) : null; } catch { return null; }
 }
 // a harness's builtLink (qrooms.enter()) brings its room along in the link, ahead of the sesh's and this browser's
 const picked = (pick === "yours" ? fromBuilt(location.search) ?? seshBuilt() ?? yours() : ROOMS[pick]) ?? LIVE_ROOM;
@@ -1114,7 +1115,9 @@ function learn(id: string) {
 }
 // the guide (lesson-guide.ts): each new step flies the view to the gear on the wall and back; Show me or the pad's X again
 const guideCam = new GuideCam();
+let learning: ReturnType<typeof mountLearningMode> | null = null; // made with the room's own buttons, below
 const lessonCard = mountLessonCard($("hud"), lessons, {
+  learning: (s) => learning?.tab(s) ?? null,
   guide: roomGuide(guideCam, {
     target: () => { const m = lessons.state()?.mark, at = m && markAt(atWall.room, m); if (!at) return null; const v = gearScene.group.localToWorld(new THREE.Vector3(...at)); return [v.x, v.y, v.z]; },
     eye: () => cameraPose(jam),
@@ -1561,10 +1564,20 @@ let lane: LaneModel | null = null;
 /** What you hear: the room's level (the remote's master fader, src/remote/) on the jam room's own. */
 const masterMsg = (p: Project) => ({ t: "master" as const, gain: dbToGain(START_DB) * roomGain(p) });
 function groove(p: Project) { const was = project.master; project = p; out?.send(loadMsg(p)); syncTakes(p); deskSync(); if (p.master !== was) out?.send(masterMsg(p)); drawMade(); drawAdded(); dressKeys(); lane?.refresh(); keepBuilt(p); walkOver(p); rigOver(p); ampsOver(); lightRoom(); }
+/** The room Build's quick start (../build-start.ts) set up for this sesh, until the sesh has it: its maker's first walk in (?in=1). */
+let settingUp = here && pick === "yours" && !partyFrom(location.search) && new URLSearchParams(location.search).get("in") === "1" ? seshBuilt() : null;
+/** Hands it to the sesh, so whoever joins by the link stands in the same room. */
+function setUp() {
+  if (!settingUp || !iLead()) return;
+  const built = settingUp;
+  settingUp = null;
+  if (!project.studio) player.edit({ t: "studio", id: "yours", built });
+}
 /** The sesh's built room: kept for this sesh, and walked into again when it isn't the one standing here. */
 function keepBuilt(p: Project) {
   if (!here) return;
-  const key = SESH_BUILT(here.room);
+  const key = seshBuiltKey(here.room);
+  if (settingUp && !p.studio) return; // set up a moment ago, and the sesh hasn't heard of it yet
   // the sesh has no build of its own now: forget the old one, so "yours" is this browser's room again
   if (partyOwner || p.studio !== "yours" || !p.built) { try { localStorage.removeItem(key); } catch { /* no storage */ } return; }
   const json = JSON.stringify(p.built);
@@ -2010,7 +2023,7 @@ function pauseRoom() { phase = "menu"; releaseAll(); document.exitPointerLock?.(
 
 if (here) net = connect({
   onGuests(list) { rights.guests = list; enforce(); people(); },
-  onGrants(m) { lastGrants = m; rights.grants = m.grants; peerIds = m.peers; deskSync(); rights.asked = (rights.me && m.asks[rights.me]) || null; enforce(); people(); roomStudios(); card.draw(); },
+  onGrants(m) { lastGrants = m; rights.grants = m.grants; peerIds = m.peers; setUp(); deskSync(); rights.asked = (rights.me && m.asks[rights.me]) || null; enforce(); people(); roomStudios(); card.draw(); },
   onSpin,
   onRewound: back.answer,
   onStudio(m) {
@@ -2347,7 +2360,14 @@ function hereLine() {
   $("here-names").replaceChildren(...[`${name} (you)`, ...[...jam.others.values()].map((o) => o.name || "Someone")].map((n) => { const li = document.createElement("li"); li.textContent = n; return li; }));
 }
 /** This room's link to hand a friend, signed with your name when you're signed in ("Ada invited you" on their door). */
-const shareLink = () => here ? inviteLink(location.origin, here.room, here.studio, here.name, signedIn() ? name : "") : location.href;
+const shareLink = () => here ? roomLink(signedIn() ? name : "") : location.href;
+/** This room's link for someone else. A party's names whose it is, so they stand in its gear too. */
+function roomLink(from = ""): string {
+  if (!here) return location.href;
+  const u = new URL(inviteLink(location.origin, here.room, here.studio, here.name, from));
+  if (partyOwner) u.searchParams.set("party", partyOwner);
+  return u.href;
+}
 /** The room's tier on the door and in the room (src/tiers.ts): its seats, and a clock counting down to when it closes. */
 function tierChip() {
   const left = session ? Math.max(0, session.until - Date.now()) : 0, s = Math.ceil(left / 1000);
@@ -2520,7 +2540,7 @@ function invites() {
 async function inviteFriend(id: string) {
   if (!here) return;
   asked.set(id, "sending"); invites();
-  const why = await friendHub.notify(id, inviteNote(here.name, def.name), inviteLink(location.origin, here.room, here.studio, here.name));
+  const why = await friendHub.notify(id, inviteNote(here.name, def.name), roomLink());
   asked.set(id, why ?? "sent"); invites();
   if (why) flash = { text: why, until: performance.now() + 3000 };
 }
@@ -2617,6 +2637,11 @@ function addCardOnce() {
 if (here && peopleBtn) curated = curateStudio({ shell: qs, add: () => addPanel?.toggle(true), room: [$("sources-open"), $("desk-open"), decksBtn, states.button], take: takeBar.el, strip: strip.el, stand: () => { if (jam.me.seat) sitOrStand(); }, seat: $("seat"), main: $("source-near"), people: peopleBtn, heard: $("heard") });
 
 if (chatBox) qs.slot("faces").append(chatBox.button);
+// Live or Learning mode (learning-mode.ts), in a room: a lesson picked starts as a link's does (`play`). The build sheet's is the gear room's alone
+if (here) {
+  learning = mountLearningMode({ into: qs.slot("faces"), here: LESSONS.map((l) => l.id).filter((id) => id !== "sheet"), start: (id) => { lessonAsked = id; play(); }, changed: () => lessonCard.frame() });
+  lessonCard.frame();
+}
 function menu() { if (phase !== "play") seatBar.sync(false); states.button.hidden = phase !== "play" || !here; social?.show(phase === "play"); chatBox?.show(phase === "play"); if (plugIn) { plugIn.button.hidden = phase !== "play"; if (phase !== "play") plugIn.toggle(false); } tune.show(!!here && phase === "play"); decksBtn.hidden = phase !== "play"; $("menu").hidden = phase === "play" || sweeping || states.paused; door(); people(); invites(); if (phase === "menu") void refreshHub(); }
 /** The room has a password and turned this page away for it (world.ts locked): the entry panel asks for it. */
 function gated() { return !!here && status.state === "full" && (status.full === "code" || status.full === "tries"); }
@@ -2629,7 +2654,7 @@ function tryCode(): boolean {
   return true;
 }
 $("code-gate").addEventListener("submit", (e) => { e.preventDefault(); tryCode(); });
-function play() {
+function play(walkedIn = false) {
   if (!here) return; if (gated()) { tryCode(); return; } sweepOver(); states.pause(false); states.away(false); phase = "play"; menu();
   // walked up to it first: sit() only takes a spot within reach
   const spot = sitAsked ? spotOf(jam, sitAsked) : null;
@@ -2637,13 +2662,13 @@ function play() {
   if (spot && !jam.me.seat) { jam.me.x = spot.at[0]; jam.me.z = spot.at[1]; sit(jam, spot.id); live(body(jam)); }
   // walked in from the front door and sat down: the keys under your hands, not the card of every key (? brings it)
   const lesson = lessonAsked; lessonAsked = null;
-  if (help.firstTime() && !spot && !lesson) help.open(); else lock();
+  if (help.firstTime() && !spot && !lesson && !walkedIn) help.open(); else lock();
   if (lesson) learnWhenReady(lesson);
   addPicked(); addCardOnce();
   void startAudio();
   if (recAsked) { recAsked = false; recordMode(); const u = new URL(location.href); u.searchParams.delete("rec"); history.replaceState(null, "", u); }
 }
-$("play").addEventListener("click", play);
+$("play").addEventListener("click", () => play());
 // ---- Look around, on the room card: the card steps aside and the camera goes once round the room (jam.ts sweepPose).
 // Any key, a press anywhere, a pad's button or the end of the lap brings the card back.
 function lookAround() {
@@ -2921,6 +2946,8 @@ const harness = {
   wall: async () => { const { spec, ...heard } = atWall.wall(), s = await wallLine?.state() ?? null; return { heard: { ...heard, modules: spec.modules.map((m) => m.id), cables: spec.cables }, modules: s?.modules ?? null, load: s?.load ?? null }; },
   /** A box on the wall's floor in studio metres (x, z), to walk up to. */
   gearAt: (id: string) => atWall.at(id),
+  /** Learning mode, after switching it when `on` is given: whether it is on, the lessons it lists and the ones finished (null in the lobby). */
+  learning: (on?: boolean) => { if (on !== undefined) learning?.turn(on); return learning?.state() ?? null; },
   /** A setup lesson (lessons.ts): start one (guitar, voice, pa; the PA one brings its kit), null leaves it; then the lesson as it stands and the ones finished. */
   lesson: (id?: string | null) => { const a = id === null ? (lessons.leave(), { ok: true }) : id ? learn(id) : { ok: true }; lessonCard.frame(); const lesson = lessons.state(); lessonMark = lesson?.mark ?? null; return { ...a, lesson, finished: [...lessons.finished], marker: lessonMark && markAt(atWall.room, lessonMark) }; },
   /** The class card (L, class.ts): open or close it (left out: as it is); then whether it's open and the class as this page heard it. */
@@ -3080,3 +3107,12 @@ const harness = {
   live: (peer: number, e: Live) => { onLive(peer, e); return harness.state().others; },
 };
 window.qjam = harness;
+// walked in from Build's quick start (../build-start.ts, ?in=1): Go was the Enter, so stand in the room. A browser that
+// holds sound back until this page is touched starts it at the first press. Only this once: a reload asks at the card.
+if (here && new URLSearchParams(location.search).get("in") === "1") {
+  const u = new URL(location.href);
+  u.searchParams.delete("in"); history.replaceState(null, "", u);
+  play(true);
+  const wake = () => { if (out?.ctx.state === "suspended") void out.ctx.resume(); };
+  addEventListener("pointerdown", wake, { once: true }); addEventListener("keydown", wake, { once: true });
+}

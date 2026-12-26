@@ -205,12 +205,13 @@ export function StackPanel(props: {
 function OpenDevice(props: { stack: readonly StackDevice[]; win: { id: string; inside?: string } | null; onWin(w: { id: string; inside?: string } | null): void; acts: StackActs; on: string; effects: PluginChoice[]; shown(id: string): DeviceShown | undefined }) {
   const { win, onWin, acts } = props, setups = useSetups(), d = props.stack.find((x) => x.id === win?.id);
   if (!win || !d || d.kind === "web") return null;
-  const board = (b: PedalsDevice, where: string, put: (b: PedalsDevice, group?: string) => void, close: () => void) => (
-    <DeviceWindow key={b.id} title="QPedals" name={b.board.name} where={where} onName={(name) => put({ ...b, board: { ...b.board, name } })}
-      onSave={(name) => saveSetup(name, { ...b, board: { ...b.board, name } })} onForget={setups.some((x) => x.name === b.board.name && x.device.kind === "pedals") ? (name) => forgetSetup(name, "pedals") : undefined} onUndo={acts.undo} onClose={close}>
+  const board = (b: PedalsDevice, where: string, put: (b: PedalsDevice, group?: string) => void, close: () => void) => {
+    const saved = setups.find((x) => x.name === b.board.name && x.device.kind === "pedals");
+    return <DeviceWindow key={b.id} title="QPedals" name={b.board.name} where={where} onName={(name) => put({ ...b, board: { ...b.board, name } })}
+      onSave={(name) => saveSetup(name, { ...b, board: { ...b.board, name } })} onForget={saved && (() => forgetSetup(saved))} onUndo={acts.undo} onClose={close}>
       <PedalsEditor board={b.board} onBoard={(next, group) => put({ ...b, board: next }, group)} />
-    </DeviceWindow>
-  );
+    </DeviceWindow>;
+  };
   const send = (x: StackDevice, group?: string) => acts.device(x, group ? { group: `${x.id}:${group}` } : {});
   if (d.kind === "pedals") return board(d, `on ${props.on}`, send, () => onWin(null));
   const inner = d.inside ?? [], within = (list: InnerDevice[], group?: string) => send({ ...d, inside: list }, group);
@@ -221,6 +222,7 @@ function OpenDevice(props: { stack: readonly StackDevice[]; win: { id: string; i
 
 function AmpOpen(props: { d: AmpDevice; on: string; send(d: StackDevice, group?: string): void; undo(): void; within(list: InnerDevice[], group?: string): void; onWin(w: { id: string; inside?: string } | null): void; acts: StackActs; effects: PluginChoice[]; shown(id: string): DeviceShown | undefined }) {
   const { d } = props, inner = d.inside ?? [], setups = useSetups(), name = headOf(d.amp.amp)?.name ?? "QAmps";
+  const saved = setups.find((x) => x.name === name && x.device.kind === "amp");
   const [open, setOpen] = useState<string | null>(null), [link, setLink] = useState(false), [note, setNote] = useState<string | null>(null);
   const add = (x: InnerDevice) => { props.within([...inner, x]); setLink(false); setNote(null); if (x.kind === "web") setOpen(x.id); else props.onWin({ id: d.id, inside: x.id }); };
   const swap = (x: InnerDevice, group?: string) => props.within(inner.map((y) => (y.id === x.id ? x : y)), group);
@@ -233,7 +235,7 @@ function AmpOpen(props: { d: AmpDevice; on: string; send(d: StackDevice, group?:
     return s?.site ? "Needs your yes" : s?.error ? "Stopped" : s?.starting ? "Starting…" : "Web plugin";
   };
   return (
-    <DeviceWindow key={d.id} title="QAmps" name={name} where={`on ${props.on}`} onSave={(as) => saveSetup(as, d)} onForget={setups.some((x) => x.name === name && x.device.kind === "amp") ? (as) => forgetSetup(as, "amp") : undefined} onUndo={props.undo} onClose={() => props.onWin(null)}>
+    <DeviceWindow key={d.id} title="QAmps" name={name} where={`on ${props.on}`} onSave={(as) => saveSetup(as, d)} onForget={saved && (() => forgetSetup(saved))} onUndo={props.undo} onClose={() => props.onWin(null)}>
       <AmpEditor d={d} onAmp={(amp, group) => props.send({ ...d, amp }, group)}>
         {inner.map((b, i) => (
           <div key={b.id} className={b.on ? "q-inner" : "q-inner off"} data-inner={b.id}>

@@ -6,7 +6,9 @@
 import { camera } from "./camera.ts";
 import { KIT } from "./kit.ts";
 import { KIT_LIBS } from "./kitLibs.ts";
+import { isRecord } from "@rustybuns/util/guard";
 import type { Page } from "./page.ts";
+import type { Went } from "./play.ts";
 
 /** A model's name among the files beside a world (files.ts): all a world may name when it asks the page for one. */
 export const MODEL_NAME = /^[a-z0-9][a-z0-9_-]{0,40}\.glb$/;
@@ -125,4 +127,16 @@ export function worldDoc(page: Page, origin: string | undefined = globalThis.loc
   const doctype = html.match(/^\s*<!doctype[^>]*>/i)?.[0] ?? "";
   html = html.slice(doctype.length);
   return `${doctype || "<!doctype html>"}${head}${html}`;
+}
+
+/** The same document, come through a level's door (the kit's `level`): the level's own file runs in world.js's place, or
+ *  world.js again when there is none, and the kit is told which level this is and the counters brought along. */
+export function atLevel(doc: string, went: Went): string {
+  const open = '<script type="importmap">', at = doc.indexOf(open), end = doc.indexOf("</script>", at);
+  if (at < 0) return doc;
+  const map: unknown = JSON.parse(doc.slice(at + open.length, end));
+  const imports = isRecord(map) && isRecord(map.imports) ? map.imports : {};
+  const file = imports[`@world/${went.to}.js`];
+  if (file !== undefined) imports["@world/world.js"] = file;
+  return `${doc.slice(0, at)}<script>globalThis.agentworld_went = ${safeIn(JSON.stringify(went), "script")}</script>${open}${safeIn(JSON.stringify({ imports }), "script")}${doc.slice(end)}`;
 }

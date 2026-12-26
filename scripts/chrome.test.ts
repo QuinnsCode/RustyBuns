@@ -30,6 +30,14 @@ test.skipIf(!chromePath())("Chrome dies with the script that started it, even on
   expect(existsSync(dir)).toBe(false);
 });
 
+test("CHROME=none finds no Chrome, wherever one is installed", () => {
+  const was = process.env.CHROME;
+  try {
+    process.env.CHROME = "none";
+    expect(chromePath()).toBeUndefined();
+  } finally { if (was === undefined) delete process.env.CHROME; else process.env.CHROME = was; }
+});
+
 const hasChrome = !!chromePath();
 let chrome: Awaited<ReturnType<typeof launchChrome>>;
 const server = Bun.serve({

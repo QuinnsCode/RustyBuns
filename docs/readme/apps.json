@@ -279,6 +279,11 @@
         "line": "Times Cloudflare's Kitesurf agent browser against Chromium on our own live pages, from inside a Worker. Deploy, press Run, copy the table, destroy."
       },
       {
+        "app": "blood-game",
+        "name": "Five Buoys",
+        "line": "A 90-second game with its whole sim written in Blood, a pre-alpha systems language, as 9 KB of wasm. Steer a lantern boat through fog and light five buoys before dawn. The README measures what Blood was like beside Rust."
+      },
+      {
         "app": "agent-office",
         "name": "Agent Office",
         "line": "Someone else's Node server (PTYs, WebSockets, a 3D client) as one binary, nothing forked"

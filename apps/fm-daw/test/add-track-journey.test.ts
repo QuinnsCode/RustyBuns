@@ -1,14 +1,30 @@
 // Add a track in the running studio: MIDI gives a piano that plays from the letter keys at once; changing its instrument
-// keeps the notes; one kept as mine is there after a reload. In headless Chrome over CDP (scripts/chrome.ts).
+// keeps the notes; one kept as mine is there after a reload; the recorded grand is heard; Audio opens the mic on a new
+// track and Audio file lands a sound on one. In headless Chrome over CDP (scripts/chrome.ts).
 import { expect, setDefaultTimeout, test } from "bun:test";
 import { load, openTab } from "../../../scripts/chrome.ts";
 import { chrome, hasChrome, useBrowser, vite, waitFor } from "./browser-kit.ts";
 
 setDefaultTimeout(30_000);
-useBrowser();
+useBrowser("--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream");
+
+/** The grand's recordings, which only the deployed Worker has: a second of a tone for each file it asks for. And a WAV to add. */
+const SOUNDS = `(() => {
+  window.tone = () => {
+    const rate = 48000, n = rate, b = new ArrayBuffer(44 + n * 2), v = new DataView(b);
+    const w = (o, s) => [...s].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+    w(0, "RIFF"); v.setUint32(4, 36 + n * 2, true); w(8, "WAVEfmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+    v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, "data"); v.setUint32(40, n * 2, true);
+    for (let i = 0; i < n; i++) v.setInt16(44 + i * 2, Math.sin(i * 0.05) * 12000, true);
+    return b;
+  };
+  const real = window.fetch.bind(window);
+  window.fetch = (input, init) => String(input instanceof Request ? input.url : input).includes("/samples/grand/") ? Promise.resolve(new Response(window.tone())) : real(input, init);
+})();`;
 
 test.skipIf(!hasChrome)("add a MIDI track, play it, change its instrument and keep it: the notes stay and the sound is yours", async () => {
   const tab = await openTab(chrome.cdp, { w: 1280, h: 900 });
+  await tab.call("Page.addScriptToEvaluateOnNewDocument", { source: SOUNDS });
   try {
     const page = <T>(expr: string) => tab.eval<T>(`(async () => (${expr}))()`);
     const until = (what: string, expr: string) => waitFor(tab, what, expr, 20_000);
@@ -51,6 +67,11 @@ test.skipIf(!hasChrome)("add a MIDI track, play it, change its instrument and ke
     await press(named(".add-pick > .ghost", "Grand piano (sampled)"));
     await until("the grand", `document.querySelector(".track.sel .kind").textContent === "plugin"`);
     expect(await page<unknown>(`fmdaw.notes(${track})`)).toEqual(part);
+    // and heard, in a bounce of its track alone
+    await until("the grand up", `(() => { const p = fmdaw.state().tracks[${track}].plays; return p.starting === false && !p.error; })()`);
+    const bounced = await page<{ l: number; missed: string[] }>(`fmdaw.mix(${track}, 1)`);
+    expect(bounced.missed).toEqual([]);
+    expect(bounced.l).toBeGreaterThan(0.001);
     await press(named(".add-pick > .ghost", "Harp"));
     await until("the harp again", `document.querySelector(".track.sel .kind").textContent === "synth"`);
     expect(await plays()).toBe("synth");
@@ -62,5 +83,19 @@ test.skipIf(!hasChrome)("add a MIDI track, play it, change its instrument and ke
     await until("the list", `!!document.querySelector(".add-tools")`);
     await press(named(".add-tools .seg button", "Mine"));
     await until("the harp in Mine", `!!(${named(".add-pick > .ghost", "Harp")})`);
+
+    // Audio opens the mic on a track of its own; Audio file lands a sound on the next
+    const fresh = await tracks(); // plain vite keeps no groove, so the reload began a new one
+    const ask = async (kind: string) => { await press(`document.querySelector(".add-track")`); await until("the question", `!!document.querySelector('.add-kind[data-kind="${kind}"]')`); };
+    await ask("audio");
+    await press(`document.querySelector('.add-kind[data-kind="audio"]')`);
+    await until("the mic open on a new track", `fmdaw.state().tracks[fmdaw.state().selected].name === "Audio" && !!document.querySelector(".input-chip")`);
+    const mic = await page<number>("fmdaw.state().selected");
+    await ask("file");
+    await page(`(() => { const i = document.querySelector(".add-panel input[type=file]"), d = new DataTransfer(); d.items.add(new File([tone()], "bell.wav", { type: "audio/wav" })); i.files = d.files; i.dispatchEvent(new Event("change", { bubbles: true })); })()`);
+    await until("the file on a track", `!!fmdaw.state().tracks[fmdaw.state().selected].take`);
+    const landed = await page<number>("fmdaw.state().selected");
+    expect(landed).not.toBe(mic);
+    expect([fresh[mic].notes, fresh[landed].notes]).toEqual([0, 0]); // neither went over the groove
   } finally { await tab.close(); }
 });
