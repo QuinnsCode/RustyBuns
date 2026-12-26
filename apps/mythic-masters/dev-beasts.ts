@@ -2,13 +2,15 @@
 // rigger) and answers when public/models/<id>.glb is new, so the gallery can hot-swap it. The builds go to one
 // `bun scripts/beasts.ts --serve`, started on the first nudge, so every nudge after it skips Blender's cold start
 // (#3822); it ends with the dev server (its stdin closes).
-// GET /__beast/sheets answers each sheet's id and triangle budget. A production build has neither.
-import { readdirSync } from "node:fs";
-import { readFile, writeFile } from "node:fs/promises";
+// GET and PUT /__motion/flags keep what the fight wall (scripts/matrix.ts) flagged, in .cache/motion-flags.json.
+// GET /__beast/sheets answers each sheet's id and triangle budget. A production build has none of them.
+import { existsSync, readdirSync } from "node:fs";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { join } from "node:path";
 import type { Plugin } from "vite";
 import { Bad, bool, obj, str } from "@rustybuns/util/guard";
+import { Flags } from "./src/flags.ts";
 import { Nudge, nudged } from "./src/nudge.ts";
 
 const APP = import.meta.dirname;
@@ -65,6 +67,17 @@ export function devBeasts(): Plugin {
           return { id, budget: typeof budget === "number" ? budget : null };
         }));
         reply(res, 200, rows);
+      });
+      const kept = join(APP, ".cache", "motion-flags.json");
+      vite.middlewares.use("/__motion/flags", async (req, res) => {
+        if (req.method !== "PUT") return reply(res, 200, existsSync(kept) ? JSON.parse(await readFile(kept, "utf8")) : {});
+        try {
+          let text = ""; for await (const c of req) text += c;
+          const flags = Flags(JSON.parse(text));
+          await mkdir(join(APP, ".cache"), { recursive: true });
+          await writeFile(kept, JSON.stringify(flags, null, 1));
+          reply(res, 200, { ok: true });
+        } catch (e) { reply(res, 400, { error: e instanceof Bad ? e.message : "a JSON list of flags" }); }
       });
       vite.middlewares.use("/__beast/nudge", async (req, res) => {
         if (req.method !== "POST") return reply(res, 405, { error: "POST a nudge" });

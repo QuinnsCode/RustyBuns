@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Mythic Masters fight wall</title>
+<!-- The fight wall (scripts/matrix.ts): every creature doing one move, or one creature doing every move, all looping at once. Click the bad ones. Dev only. -->
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#1b1d1c;color:#ece7da;font:14px/1.35 system-ui,sans-serif}
+header{position:sticky;top:0;z-index:3;display:flex;gap:8px 14px;flex-wrap:wrap;align-items:center;padding:10px 14px;background:#232624}
+h1{font-size:17px;margin:0}
+button,select,input{font:inherit;color:inherit;background:#333835;border:0;border-radius:6px;padding:6px 10px}
+button{cursor:pointer}button:hover{background:#414743}button[aria-pressed=true]{background:#d9a441;color:#1b1d1c}
+:focus-visible{outline:2px solid #f0c46c;outline-offset:2px}
+.row{display:flex;gap:5px;align-items:center}
+#tally{margin-left:auto;font-variant-numeric:tabular-nums}
+#view{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:1}
+#wall{display:grid;grid-template-columns:repeat(auto-fill,minmax(var(--tile,250px),1fr));gap:10px;padding:14px}
+.tile{position:relative;z-index:2;border-radius:10px;outline:1px solid #3a403c;overflow:hidden}
+.tile.bad{outline:4px solid #ff5a3c}
+.pic{display:block;width:100%;aspect-ratio:4/3;padding:0;border-radius:0;background:none!important}
+.name{position:absolute;left:0;right:0;top:0;display:flex;justify-content:space-between;gap:8px;padding:6px 9px;pointer-events:none;color:#1b1d1c;font-weight:600}
+.name span{font-weight:400}
+.stamp{display:none;position:absolute;right:8px;top:30px;padding:2px 8px;border-radius:5px;background:#c93a1f;color:#fff;font-weight:700;pointer-events:none}
+.bad .stamp{display:block}
+.why{display:none;width:100%;border-radius:0}.bad .why{display:block}
+@media(max-width:600px){#wall{gap:8px;padding:8px}#tally{margin-left:0}}
+</style></head>
+<body>
+<canvas id="view"></canvas>
+<header><h1>Fight wall</h1>
+<div class="row"><button data-by="move">Every creature</button><button data-by="beast">Every move</button></div>
+<select id="pick" aria-label="What to show"></select>
+<div class="row" id="speeds"></div><div class="row" id="views"></div>
+<div class="row"><button data-legs="new">Proposed</button><button data-legs="old">Before</button></div>
+<button id="only">Only flagged</button>
+<span id="tally" role="status"></span></header>
+<main id="wall"></main>
+<script type="module" src="./matrix.ts"></script>
+</body></html>
