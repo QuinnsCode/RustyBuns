@@ -35,12 +35,24 @@ export function away(q: Quad, p: P): Quad {
 /** The four edges of a face, each with the matching edge of another. */
 const rims = (a: Quad, b: Quad): Quad[] => [[a[0], a[1], b[1], b[0]], [a[1], a[2], b[2], b[1]], [a[2], a[3], b[3], b[2]], [a[3], a[0], b[0], b[3]]];
 
+type UV = readonly [number, number];
+/** What is left of a shape on the inner side of a line `d` in from the edge a to b. */
+function trim(shape: readonly UV[], a: UV, b: UV, d: number): UV[] {
+  const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / l, ny = (b[0] - a[0]) / l, side = (p: UV) => (p[0] - a[0]) * nx + (p[1] - a[1]) * ny - d;
+  return shape.flatMap((p, i): UV[] => { const q = shape[(i + 1) % shape.length]!, s = side(p), t = side(q), k = s / (s - t), cross: UV = [p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k]; return s >= 0 ? (t >= 0 ? [p] : [p, cross]) : t >= 0 ? [cross] : []; });
+}
+/** A shape with every edge moved `d` in, corner for corner. */
+const shrink = (shape: readonly UV[], d: number): UV[] => shape.map((p, i) => {
+  const a = shape[(i + shape.length - 1) % shape.length]!, b = shape[(i + 1) % shape.length]!, u = Math.hypot(p[0] - a[0], p[1] - a[1]) || 1, w = Math.hypot(b[0] - p[0], b[1] - p[1]) || 1, ux = (p[0] - a[0]) / u, uy = (p[1] - a[1]) / u, wx = (b[0] - p[0]) / w, wy = (b[1] - p[1]) / w, k = d / Math.max(0.35, 1 + ux * wx + uy * wy);
+  return [p[0] + (-uy - wy) * k, p[1] + (ux + wx) * k];
+});
+
 /** Corners as they are laid, in arrays that grow. */
 class Slot {
   n = 0; faces = 0;
   pos = new Float32Array(3 << 12); nor = new Int8Array(4 << 12); uv = new Float32Array(2 << 12); size = new Uint16Array(4 << 12); tone = new Uint8Array(4 << 12); idx = new Uint32Array(6 << 10);
   room(corners: number, tris: number) {
-    if ((this.n + corners) * 3 > this.pos.length) { const grow = <T extends Float32Array | Int8Array | Uint16Array | Uint8Array>(a: T, b: T): T => { b.set(a as never); return b; }; const k = this.pos.length / 3 * 2; this.pos = grow(this.pos, new Float32Array(k * 3)); this.nor = grow(this.nor, new Int8Array(k * 4)); this.uv = grow(this.uv, new Float32Array(k * 2)); this.size = grow(this.size, new Uint16Array(k * 4)); this.tone = grow(this.tone, new Uint8Array(k * 4)); }
+    if ((this.n + corners) * 3 > this.pos.length) { const grow = <T extends { set(from: ArrayLike<number>): void }>(a: ArrayLike<number>, b: T): T => { b.set(a); return b; }; const k = this.pos.length / 3 * 2; this.pos = grow(this.pos, new Float32Array(k * 3)); this.nor = grow(this.nor, new Int8Array(k * 4)); this.uv = grow(this.uv, new Float32Array(k * 2)); this.size = grow(this.size, new Uint16Array(k * 4)); this.tone = grow(this.tone, new Uint8Array(k * 4)); }
     if ((this.faces + tris) * 3 > this.idx.length) { const b = new Uint32Array(this.idx.length * 2); b.set(this.idx); this.idx = b; }
   }
 }
@@ -135,23 +147,56 @@ export class Kit {
     for (let i = 0; i < 8; i++) { const j = (i + 1) % 8; this.quad(c, [hi[i]!, hi[j]!, top[j]!, top[i]!], { tone, edge: true }); this.quad(c, [lo[i]!, lo[j]!, hi[j]!, hi[i]!], { tone, edge: true, ao: [0.35, 0.35, 0.9, 0.9] }); }
   }
 
+  /** One plate of any shape with its corners all outward: `shape` in metres along and across from the first corner of `q`. */
+  private sheet(c: Solid, q: Quad, shape: readonly UV[], h: number, bevel: number, tone: readonly [number, number]) {
+    const f = this.frame(q), g = this.unit, us = shape.map((p) => p[0]), vs = shape.map((p) => p[1]), u0 = Math.min(...us), v0 = Math.min(...vs), size = { w: (Math.max(...us) - u0) * g, h: (Math.max(...vs) - v0) * g }, n = shape.length;
+    const at = (p: UV, up: number) => add(add(add(q[0], f.u, p[0]), f.v, p[1]), f.n, up), inner = shrink(shape, bevel), top = inner.map((p) => at(p, h)), rim = shape.map((p) => at(p, this.fine ? h - bevel * 0.8 : 0)), foot = shape.map((p) => at(p, 0));
+    for (let i = 1; i + 1 < n; i += 2) { const k = [0, i, i + 1, Math.min(i + 2, n - 1)]; this.quad(c, [top[k[0]!]!, top[k[1]!]!, top[k[2]!]!, top[k[3]!]!], { tone, normals: [f.n, f.n, f.n, f.n], part: { at: k.map((j) => [(inner[j]![0] - u0) * g, (inner[j]![1] - v0) * g] as const), ...size } }); }
+    for (let i = 0; i < n; i++) { const j = (i + 1) % n; this.quad(c, [rim[i]!, rim[j]!, top[j]!, top[i]!], { tone, edge: true, ao: this.fine ? undefined : [0.55, 0.55, 1, 1] }); if (this.fine) this.quad(c, [foot[i]!, foot[j]!, rim[j]!, rim[i]!], { tone, edge: true, ao: [0.35, 0.35, 0.9, 0.9] }); }
+  }
+
   /** Armour over a face. It is cut the way a yard cuts it: the whole face halved and halved again, mostly across its long
-   *  side, until each piece is one a crane can lift. Most lie flush; a few stand proud or are left off. */
+   *  side, until each piece is one a crane can lift. Most lie flush; a few stand proud or are left off. On a face that
+   *  narrows, the plates are still laid square to the ship and trimmed where the edge runs across them. */
   plates(q: Quad, o: Plating) {
     const { coat = "armour", open = 0.02, band = 0, cut = 0.16 } = o, g = 1 / this.unit, [lo, hi] = o.thick ?? [1.5, 4], gap = (o.gap ?? 0.7) * g, bevel = (o.bevel ?? 0.6) * g, f = this.frame(q);
     if (!this.detail) { this.quad(coat, push(q, (lo + (hi - lo) * 0.1) * g)); return; }
     this.quad("works", q, { ao: [0.3, 0.3, 0.3, 0.3] });
     const W = Math.max(f.w, len(sub(q[2], q[3]))), H = Math.max(f.h, len(sub(q[2], q[1]))), L = o.size[0] * g, B = o.size[1] * g;
     if (W * H < 4 * g * g) return;
+    const flat = q.map((p): UV => { const d = sub(p, q[0]); return [dot(d, f.u), dot(d, f.v)]; }), bent = Math.max(...q.map((p) => Math.abs(dot(sub(p, q[0]), f.n)))), skew = Math.max(Math.abs(flat[3]![0]), Math.abs(flat[2]![0] - flat[1]![0])) / H + Math.abs(flat[2]![1] - flat[1]![1] - flat[3]![1]) / H;
+    if (skew > 0.06 && bent < 2 * g && Math.min(f.w, f.h) > 1e-3) {
+      const us = flat.map((p) => p[0]), vs = flat.map((p) => p[1]), a = Math.min(...us), b = Math.max(...us), c = Math.min(...vs), d = Math.max(...vs);
+      const lay = (u0: number, u1: number, v0: number, v1: number) => {
+        const up = (lo + (hi - lo) * (this.r() < 0.14 ? 0.7 + 0.3 * this.r() : this.r() * 0.22)) * g, tone = [this.r(), this.r()] as const, left = this.r() < open && this.fine, painted = this.r() > 1 - band, corner = this.r() < cut ? Math.min(u1 - u0, v1 - v0) * this.span(0.14, 0.3) : 0, which = this.r() < 0.5, e = gap / 2;
+        let shape: UV[] = [[u0 + e, v0 + e], [u1 - e, v0 + e], [u1 - e, v1 - e], [u0 + e, v1 - e]];
+        if (corner) shape = which ? [[u0 + e, v0 + e], [u1 - e - corner, v0 + e], [u1 - e, v0 + e + corner], [u1 - e, v1 - e], [u0 + e, v1 - e]] : [[u0 + e, v0 + e], [u1 - e, v0 + e], [u1 - e, v1 - e], [u0 + e + corner, v1 - e], [u0 + e, v1 - e - corner]];
+        for (let i = 0; i < 4 && shape.length; i++) { const p = flat[i]!, n = flat[(i + 1) % 4]!; if (Math.hypot(n[0] - p[0], n[1] - p[1]) > 1e-3) shape = trim(shape, p, n, e); }
+        shape = shape.filter((p, i) => { const n = shape[(i + 1) % shape.length]!; return Math.hypot(n[0] - p[0], n[1] - p[1]) > bevel * 1.5; });
+        const area = shape.reduce((s, p, i) => { const n = shape[(i + 1) % shape.length]!; return s + p[0] * n[1] - n[0] * p[1]; }, 0) / 2, round = shape.reduce((s, p, i) => { const n = shape[(i + 1) % shape.length]!; return s + Math.hypot(n[0] - p[0], n[1] - p[1]); }, 0);
+        if (shape.length < 3 || left || area < round * bevel * 1.2) return;
+        this.sheet(painted ? "band" : coat, q, shape, up, bevel, tone);
+        if (area > 200 * g * g && this.r() < 0.3) { const m = shape.reduce<[number, number]>((s, p) => [s[0] + p[0] / shape.length, s[1] + p[1] / shape.length], [0, 0]), r = Math.sqrt(area) * 0.25, at = (x: number, y: number) => add(add(q[0], f.u, m[0] + x), f.v, m[1] + y); this.small(() => this.fittings([at(-r, -r), at(r, -r), at(r, r), at(-r, r)], up)); }
+      };
+      const halve = (u0: number, u1: number, v0: number, v1: number, deep: number) => {
+        const w = (u1 - u0) / L, h = (v1 - v0) / B, k = this.r();
+        const free = deep > 1 && this.r() < 0.2 ? 2.1 : 1;
+        if (deep > 14 || (w < 1.5 * free && h < 1.5 * free && (Math.max(w, h) < 0.95 || k < 0.5 || free > 1))) return lay(u0, u1, v0, v1);
+        const at = k < 0.4 ? 0.5 : k < 0.7 ? 0.38 : 0.62; if (w > h * (0.8 + this.r() * 0.5)) { const m = u0 + (u1 - u0) * at; halve(u0, m, v0, v1, deep + 1); halve(m, u1, v0, v1, deep + 1); } else { const m = v0 + (v1 - v0) * at; halve(u0, u1, v0, m, deep + 1); halve(u0, u1, m, v1, deep + 1); }
+      };
+      halve(a, b, c, d, 0); return;
+    }
     const lay = (u0: number, u1: number, v0: number, v1: number) => {
       const w = (u1 - u0) * W, h = (v1 - v0) * H, gu = Math.min(0.2 * (u1 - u0), gap / 2 / W), gv = Math.min(0.2 * (v1 - v0), gap / 2 / H), cell = sub4(q, u0 + gu, u1 - gu, v0 + gv, v1 - gv), k = this.r(), up = (lo + (hi - lo) * (this.r() < 0.14 ? 0.7 + 0.3 * this.r() : this.r() * 0.22)) * g, corner = this.r() < cut ? Math.min(w, h) * this.span(0.14, 0.3) : 0, which = Math.floor(this.r() * 6), tone = [this.r(), this.r()] as const;
-      if (k < open && Math.min(w, h) > 5 * g) { this.under(0.6, () => this.works(cell, 0.8, hi * 1.3 * g)); return; }
+      if (this.fine && k < open && Math.min(w, h) > 5 * g) { this.under(0.6, () => this.works(cell, 0.8, hi * 1.3 * g)); return; }
       this.plate(k > 1 - band ? "band" : coat, cell, up, bevel, corner ? [which === 0 || which === 4 ? corner : 0, which === 1 || which === 4 ? corner : 0, which === 2 || which === 5 ? corner : 0, which === 3 || which === 5 ? corner : 0] : undefined, tone);
       if (Math.min(w, h) > 9 * g && this.r() < 0.4) this.small(() => this.fittings(cell, up));
     };
     const halve = (u0: number, u1: number, v0: number, v1: number, deep: number) => {
       const w = ((u1 - u0) * W) / L, h = ((v1 - v0) * H) / B, k = this.r();
-      if (deep > 13 || (w < 1.5 && h < 1.5 && (Math.max(w, h) < 0.95 || k < 0.5))) return lay(u0, u1, v0, v1);
+      // One in five is left as a great sweeping panel.
+      const free = deep > 1 && this.r() < 0.2 ? 2.1 : 1;
+      if (deep > 13 || (w < 1.5 * free && h < 1.5 * free && (Math.max(w, h) < 0.95 || k < 0.5 || free > 1))) return lay(u0, u1, v0, v1);
       // Never quite in half, and where a face is long, in thirds, so no seam runs right across the ship.
       const at = k < 0.4 ? 0.5 : k < 0.7 ? 0.38 : 0.62;
       if (w > h * (0.8 + this.r() * 0.5)) { const m = u0 + (u1 - u0) * at; halve(u0, m, v0, v1, deep + 1); halve(m, u1, v0, v1, deep + 1); } else { const m = v0 + (v1 - v0) * at; halve(u0, u1, v0, m, deep + 1); halve(u0, u1, m, v1, deep + 1); }

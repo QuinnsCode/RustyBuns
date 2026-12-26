@@ -6,9 +6,9 @@ import { type Kit, type P, type Plating, type Quad, away, on, push, sub4 } from 
 import { beam, bridge, chined, drive, hangar, lance, mast, radiator, rib } from "./parts.ts";
 import { AFT, CREEP, DECK, HW, type Hull, PITCH, POD, SLOPE, lines, scaleOf } from "./specs.ts";
 
-const BIG: Plating = { size: [62, 34], thick: [1.2, 3.6], gap: 0.55, bevel: 0.45, open: 0.015 };
-const MID: Plating = { size: [34, 19], thick: [0.8, 2.4], gap: 0.4, bevel: 0.35, open: 0.02 };
-const BELT: Plating = { size: [84, 46], thick: [1.8, 4.6], gap: 0.8, bevel: 0.7, open: 0.004, cut: 0.3 };
+const BIG: Plating = { size: [150, 72], thick: [0.9, 2.8], gap: 0.4, bevel: 0.4, open: 0.006 };
+const MID: Plating = { size: [92, 40], thick: [0.7, 2], gap: 0.32, bevel: 0.32, open: 0.008 };
+const BELT: Plating = { size: [210, 80], thick: [1.6, 4], gap: 0.6, bevel: 0.6, open: 0.002, cut: 0.3 };
 const BLUE: Plating = { ...BIG, coat: "band" };
 
 const { a: A, b: B, fore: FORE, aft: BACK } = POD;
@@ -23,7 +23,7 @@ const patch = (s: Side, x0: number, x1: number, v0: number, v1: number, h = 0): 
 /** A sunk gallery: a plated wall down in a slot, with its decks of lit ports. */
 function gallery(k: Kit, q: Quad, deep: number) {
   const wall = k.well(q, deep), decks = Math.max(2, Math.round((k.frame(wall).h * k.unit) / 7.5));
-  k.under(0.75, () => { k.plates(wall, { ...MID, size: [24, 9], thick: [0.3, 0.9], bevel: 0.15, gap: 0.25 }); k.ports(push(wall, 0.75 / k.unit), decks); });
+  k.under(0.75, () => { k.plates(wall, { ...MID, size: [70, 16], thick: [0.3, 0.9], bevel: 0.15, gap: 0.25 }); k.ports(push(wall, 0.75 / k.unit), decks); });
 }
 /** A face with a gallery sunk across its middle. */
 const sunk = (k: Kit, q: Quad, deep: number) => { k.plates(sub4(q, 0, 1, 0, 0.34), MID); k.plates(sub4(q, 0, 1, 0.7, 1), MID); gallery(k, sub4(q, 0, 1, 0.34, 0.7), deep); };
@@ -34,7 +34,7 @@ function doors(k: Kit, s: Side, open: boolean) {
   if (!open) {
     k.quad("works", q, { ao: [0.3, 0.3, 0.3, 0.3] });
     for (const [a, b] of [[0, 0.485], [0.515, 1]] as const) for (let i = 0; i < 3; i++) {
-      const leaf = sub4(q, (i + 0.012) / 3, (i + 0.988) / 3, a, b); k.slab(leaf, 9, 5, { ...BELT, size: [60, 34], thick: [1, 2.6] });
+      const leaf = sub4(q, (i + 0.012) / 3, (i + 0.988) / 3, a, b); k.slab(leaf, 9, 5, { ...BELT, size: [120, 60], thick: [1, 2.6] });
       // Hinge knuckles along the outside edge.
       const out = a ? 1 : 0; for (let j = 0; j < 4; j++) k.box("dark", on(leaf, (j + 0.5) / 4, out), f, [9, 7, 5], 1);
     }
@@ -97,7 +97,7 @@ function stern(k: Kit, q: Quad, o: P, r: number) {
   const f = k.frame(q), g = 1 / k.unit, rim = Math.min(f.w, f.h) * 0.07;
   k.hot(0.2, () => {
     k.under(0.75, () => k.works(q, 0.85, Math.min(16, 15 * g), 24));
-    const edge = { ...MID, size: [30, 14] as const }, m = rim / f.w, n = rim / f.h; for (const s of [sub4(q, 0, 1, 0, n), sub4(q, 0, 1, 1 - n, 1), sub4(q, 0, m, n, 1 - n), sub4(q, 1 - m, 1, n, 1 - n)]) k.slab(s, 14 * g, 3 * g, edge);
+    const edge = { ...MID, size: [80, 14] as const }, m = rim / f.w, n = rim / f.h; for (const s of [sub4(q, 0, 1, 0, n), sub4(q, 0, 1, 1 - n, 1), sub4(q, 0, m, n, 1 - n), sub4(q, 1 - m, 1, n, 1 - n)]) k.slab(s, 14 * g, 3 * g, edge);
     k.lathe("armour", o, f.n, [[0, r * 1.34], [9 * g, r * 1.3], [13 * g, r * 1.24], [13 * g, r * 0.98], [2 * g, r * 0.9]], 48, { ao: [0.6, 0.9, 1, 0.8, 0.3] }); k.lathe("dark", o, f.n, [[2 * g, r * 0.95], [2 * g, 0]], 32, { ao: [0.3, 0.3] });
     for (let i = 0; i < 16; i++) { const a = (i / 16) * Math.PI * 2, d: P = [0, Math.cos(a), Math.sin(a)]; k.box("metal", [o[0] + f.n[0] * 13 * g, o[1] + d[1] * r * 1.11, o[2] + d[2] * r * 1.11], { u: d, n: f.n, v: [0, -d[2], d[1]] }, [r * 0.09, 3 * g, r * 0.035], 0.4 * g); }
   });

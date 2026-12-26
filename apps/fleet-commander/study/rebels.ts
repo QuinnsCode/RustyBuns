@@ -97,7 +97,7 @@ function cells(k: Kit, q: Quad, nu: number, nv: number, r: number, open = -1) {
     else { k.lathe(k.r() < 0.3 ? "band" : "armour", c, f.n, [[0.4, r], [2.2, r], [3.2, r * 0.86], [3.2, 0]], 24); bar(k, V(V(c, f.u, -r * 0.7), f.n, 3.8), V(V(c, f.u, r * 0.7), f.n, 3.8), r * 0.22, 1.4, "metal", f.n, 0.2); } }
 }
 
-/** The long gun, facing the nose before it is turned: a ring let into the deck, two cheeks, a ribbed barrel and its bell. `s`: 1 for the cruiser's, whose barrel reaches 500 m. */
+/** The long gun, facing the nose before it is turned: a ring let into the deck, two cheeks, and a square barrel in bolted lengths, finned, with a blunt slotted end. `s`: 1 for the cruiser's, whose barrel reaches 500 m. */
 export function longGun(k: Kit, x: number, y: number, z: number, turn: number, s = 1, lift = 0.045) {
   k.at(x, y, z, () => {
     k.lathe("frame", [0, -4, 0], [0, 1, 0], [[0, 66], [6, 66], [8, 63], [8, 0]], 56); for (let i = 0; i < 36; i++) { const a = (i / 36) * Math.PI * 2; k.block("metal", Math.cos(a) * 61, 5.4, Math.sin(a) * 61, 3.4, 3.4, 3.4, 0.5); }
@@ -108,11 +108,16 @@ export function longGun(k: Kit, x: number, y: number, z: number, turn: number, s
       // Breech and counterweight, slides, then the barrel in its cradle.
       block(k, [ring(-112, 0, 17, -17, 17), ring(-96, 0, 23, -22, 24), ring(-6, 0, 23, -22, 24), ring(22, 0, 19, -17, 19)], { over: 5000, gaps: 0, beads: 0.5 }); k.lathe("metal", [-112, 0, 0], [-1, 0, 0], [[0, 13], [9, 13], [11, 10], [11, 0]], 28);
       for (const e of [1, -1]) { k.tube("metal", [10, 21, e * 11], [138, 19, e * 11], 5, 5, 16, true); k.tube("dark", [-70, 27, e * 11], [16, 25, e * 11], 7.5, 7.5, 16, true); }
-      k.lathe("dark", [16, 0, 0], [1, 0, 0], [[0, 20], [40, 20], [44, 17.5], [130, 16.5], [134, 14.5]], 32); k.lathe("metal", [16, 0, 0], [1, 0, 0], [[120, 14], [446, 10.5]], 32);
-      for (let i = 0; i < 22; i++) { const at = 66 + i * 17.6, r = 20.5 - i * 0.27; if (at < 444) k.lathe(i % 4 === 1 ? "armour" : "frame", [at, 0, 0], [1, 0, 0], [[0, 10], [0, r - 1], [1, r], [6.2, r], [7.2, r - 1], [7.2, 10]], 28); }
+      const bars = (c: "armour" | "frame" | "metal" | "burn" | "dark", x: number, l: number, o: number, i: number) => { const t = o - i, m = (o + i) / 2; for (const e of [1, -1]) { k.block(c, x, e * m, 0, l, t, 2 * o, 0.5); k.block(c, x, 0, e * m, l, 2 * i, t, 0.5); } };
+      k.block("dark", 80, 0, 0, 130, 34, 34, 1.5); k.block("dark", 290, 0, 0, 330, 19, 19, 1);
+      for (let i = 0; i < 8; i++) {
+        const a = 52 + i * 48, o = 20.5 - i * 0.7; bars("metal", a + 2.5, 5, o + 1.6, 9); k.block(i % 3 === 1 ? "armour" : "frame", a + 14, 0, 0, 18, o * 1.9, o * 1.9, 1.2);
+        for (const e of [1, -1]) for (const f of [1, -1]) k.block("dark", a + 5.6, e * (o - 3), f * (o - 3), 1.6, 3, 3);
+        for (let j = 0; j < 6; j++) bars(j % 3 === 1 ? "metal" : "dark", a + 26 + j * 3.6, 1.5, o * (j % 2 ? 0.96 : 0.88), 9);
+      }
       // Stays, so it does not droop.
       for (const e of [1, -1]) { bar(k, [20, -17, e * 9], [250, -25, e * 4], 3, 4, "frame"); bar(k, [250, -25, e * 4], [420, -14, e * 5], 3, 4, "frame"); } for (const at of [110, 180, 250, 330]) bar(k, [at, -12, 0], [at, -25, 0], 5, 10, "frame", [1, 0, 0]);
-      k.lathe("metal", [452, 0, 0], [1, 0, 0], [[-10, 11], [0, 14.5], [12, 17], [24, 21], [34, 27], [42, 35], [45, 38], [46, 37]], 44); k.heat = 0.8; k.lathe("burn", [452, 0, 0], [1, 0, 0], [[-10, 8], [0, 9.5], [12, 13], [24, 18], [34, 25], [42, 34], [46, 37]], 44, true); k.heat = 0; k.lathe("frame", [452, 0, 0], [1, 0, 0], [[21, 20], [20, 24], [25, 26], [27, 22]], 44);
+      k.heat = 0.7; for (let i = 0; i < 4; i++) bars("burn", 442 + i * 15, 8, 18, 8.4); for (const e of [1, -1]) k.block("burn", 464, e * 15.6, 0, 50, 4.6, 35, 0.5); k.lathe("burn", [436, 0, 0], [1, 0, 0], [[0, 8.6], [54, 8.6], [54, 6.6]], 28); k.lathe("dark", [450, 0, 0], [1, 0, 0], [[0, 6.6], [40, 6.6]], 28, true); k.heat = 0;
     }, [0, 0, lift]);
     k.block("armour", -34, 24, 0, 44, 22, 44, 1.5); k.tube("dark", [-52, 22, 18], [-52, 46, 18], 1.2, 1, 6);
   }, [0, turn, 0], s);
@@ -123,7 +128,7 @@ function gun(k: Kit, x: number, y: number, z: number, r: number, turn = 0, under
     k.lathe("frame", [0, -r * 0.2, 0], [0, 1, 0], [[0, r * 1.12], [r * 0.24, r * 1.12], [r * 0.24, 0]], 32); k.lathe("armour", [0, 0, 0], [0, 1, 0], [[0, r], [r * 0.2, r], [r * 0.24, r * 0.95], [r * 0.24, 0]], 32); const o: Hide = { size: [r * 1.1, r * 0.8], over: 1e9, gaps: 0, beads: 0 };
     for (const e of [1, -1]) slab(k, away([[-r * 0.9, r * 0.24, e * r * 0.62], [r * 0.8, r * 0.24, e * r * 0.62], [r * 0.5, r * 1.05, e * r * 0.5], [-r * 0.7, r * 1.05, e * r * 0.5]], [0, r * 0.6, 0]), r * 0.12, o);
     slab(k, away([[r * 0.78, r * 0.26, -r * 0.6], [r * 0.78, r * 0.26, r * 0.6], [r * 0.5, r * 1.05, r * 0.48], [r * 0.5, r * 1.05, -r * 0.48]], [0, r * 0.6, 0]), r * 0.1, o); slab(k, away([[-r * 0.7, r * 1.05, -r * 0.5], [r * 0.5, r * 1.05, -r * 0.5], [r * 0.5, r * 1.05, r * 0.5], [-r * 0.7, r * 1.05, r * 0.5]], [0, 0, 0]), r * 0.1, o);
-    k.block("dark", -r * 0.75, r * 0.62, 0, r * 0.5, r * 0.6, r * 0.7, 0.4); k.at(r * 0.4, r * 0.68, 0, () => { k.tube("dark", [0, 0, 0], [r * 1.0, 0, 0], r * 0.27, r * 0.24, 20, true); k.tube("metal", [r * 0.9, 0, 0], [r * 2.7, 0, 0], r * 0.16, r * 0.13, 20); k.lathe("frame", [r * 2.5, 0, 0], [1, 0, 0], [[0, r * 0.13], [0, r * 0.24], [r * 0.4, r * 0.24], [r * 0.4, r * 0.1]], 20); }, [0, 0, 0.08]);
+    k.block("dark", -r * 0.75, r * 0.62, 0, r * 0.5, r * 0.6, r * 0.7, 0.4); k.at(r * 0.4, r * 0.68, 0, () => { k.block("dark", r * 0.5, 0, 0, r, r * 0.5, r * 0.5, 0.4); k.block("frame", r * 1.7, 0, 0, r * 1.5, r * 0.32, r * 0.32, 0.4); for (let i = 0; i < 5; i++) k.block("dark", r * (1.15 + i * 0.2), 0, 0, r * 0.07, r * 0.42, r * 0.42, 0.2); for (const e of [2.4, 2.62, 2.84]) k.block("metal", r * e, 0, 0, r * 0.13, r * 0.44, r * 0.44, 0.3); k.tube("dark", [r * 2.3, 0, 0], [r * 2.92, 0, 0], r * 0.13, r * 0.13, 16, true); }, [0, 0, 0.08]);
   }, [under ? Math.PI : 0, turn, 0]);
 }
 /** The bridge: a low cowl of the thickest plate aboard, with one slit in it. Looks at the nose. */
