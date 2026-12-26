@@ -1,0 +1,4 @@
+{ "tools": [
+  { "id": "lamp", "icon": "lamp", "name": "Wren's lamp", "won": "Wren gave me a lamp: after dark, it shows the way back to the lights. It lights itself. I have not asked it why." },
+  { "id": "canoe", "icon": "sailboat", "name": "The folding canoe", "won": "The canoe is mine now: when I walk into deep water, I am in a boat. It folds up after. Nobody could tell me how, and one man left the room." }
+], "marks": "There are marks in the lamplight, and they go back to the lights. Somebody drew them low down, as if they were lying on their front." }

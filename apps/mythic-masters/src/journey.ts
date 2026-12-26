@@ -30,6 +30,8 @@ export const PARTY_FIRST = 3, PARTY_MAX = 5;
 export const OWN_MAX = 9;
 /** The line-up a save from before the cap could hold; `loadJourney` moves the extra into the Compendium. */
 const PARTY_OLD = 6;
+/** The tools of the road (src/world/tools.ts). */
+export const TOOLS = ["lamp", "canoe"] as const;
 export const SECTIONS = 12; // the last is the region's mythic, at its arena
 
 export interface Section {
@@ -231,6 +233,8 @@ export const Journey = obj({
   road: opt(obj({ crew: rec(oneOf(["won", "lost"] as const), 64), met: rec(str(16), 200) })),
   /** The evenings (src/world/evenings.ts), by story id: the spots done, in order. Missing until the first. */
   evenings: opt(rec(arr(str(16), 40, { drop: true }), 32)),
+  /** The tools of the road you have been handed (src/world/tools.ts), in order. Missing until the first. */
+  tools: opt(arr(oneOf(TOOLS), 8, { drop: true })),
   /** Secret society lodges (src/world/lodges.ts), by society id: 1 once its puzzle opened it, 2 once a member handed you
    * its token and quest step. Missing until the first opens. */
   lodges: opt(rec(int(0, 2), 64)),
@@ -255,6 +259,7 @@ export const Journey = obj({
   guides: opt(arr(str(40), 100, { drop: true })),
 });
 export type Journey = Of<typeof Journey>;
+export type Tool = (typeof TOOLS)[number];
 
 export const SAVE_KEY = "mythic-masters.journey";
 
