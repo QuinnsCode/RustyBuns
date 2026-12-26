@@ -13,9 +13,11 @@ const SKIN = /* glsl */ `
 uniform float uT, uLoad, uFell, uDeep; uniform vec3 uR; uniform vec4 uHit[${MOST}]; uniform vec2 uWhen[${MOST}];
 /* A place pushed in for a while and let go: it gives, comes back too far, and swings itself still. */
 float give(float a, float hold){ if (a < 0.) return 0.; float held = 1. - exp(-min(a, hold) * 1.5); if (a < hold) return held * (1. + .09 * sin(a * 5.)); a -= hold; return held * exp(-a * .5) * cos(a * 2.3); }
+/* Rings running out from the place for as long as it is pressed, like water under a hose, and dying away after. */
+float rings(float a, float hold, float far){ float here = a - far / (uDeep * 2.6); if (here < 0.) return 0.; return (sin(here * 13.) + .4 * sin(here * 21. + 1.)) * smoothstep(0., .5, here) * exp(-max(0., here - hold) * .8) * exp(-far / (uDeep * 4.2)) * smoothstep(0., uDeep * .5, far); }
 float push(vec3 d){
   float h = 0.; vec3 p = d * uR;
-  for (int i = 0; i < ${MOST}; i++) { float k = uHit[i].w; if (k <= 0.) continue; float far = length(p - uHit[i].xyz * uR); h += k * uDeep * give(uT - uWhen[i].x - far / (uDeep * 1.9), uWhen[i].y) * exp(-far / (uDeep * 3.1)); }
+  for (int i = 0; i < ${MOST}; i++) { float k = uHit[i].w; if (k <= 0.) continue; float far = length(p - uHit[i].xyz * uR); k /= 1. + k * 1.3; h += k * uDeep * give(uT - uWhen[i].x - far / (uDeep * 1.9), uWhen[i].y) * exp(-far / (uDeep * 3.1)); h += k * uDeep * .15 * rings(uT - uWhen[i].x, uWhen[i].y, far); }
   if (uFell > 0.) h += uDeep * .3 * sin(d.x * 5. + d.y * 2. - uFell * 2.2) * (1. - exp(-uFell * 2.)) + uFell * uDeep * .5;
   return h + uLoad * uDeep * .16 * sin(d.x * 3.4 + uT * 1.9) * sin(d.z * 2.6 - uT * 1.3);
 }
@@ -26,7 +28,7 @@ void main(){
   vec3 d = normalize(position), p = out3(d), rest = normalize(d / uR);
   float stirred = 0., touch = 0.;
   for (int i = 0; i < ${MOST}; i++) { float k = uHit[i].w; if (k <= 0.) continue; float age = uT - uWhen[i].x, far = length(d * uR - uHit[i].xyz * uR), here = age - far / (uDeep * 1.9); if (here < 0.) continue;
-    float after = max(0., here - uWhen[i].y); stirred += min(1., k) * smoothstep(0., .5, here) * exp(-after * .55) * exp(-far * far / (uDeep * uDeep * 9.)); touch += min(1.2, k) * smoothstep(0., .1, age) * exp(-max(0., age - uWhen[i].y) * 2.6) * exp(-far * far / (uDeep * uDeep * .5)); }
+    float after = max(0., here - uWhen[i].y); stirred += min(1., k) * smoothstep(0., .5, here) * exp(-after * .55) * exp(-far * far / (uDeep * uDeep * 20.)); touch += min(1.2, k) * smoothstep(0., .45, here) * exp(-max(0., age - uWhen[i].y) * 2.6) * exp(-far * far / (uDeep * uDeep * .5)); }
   float side = exp(-pow((d.z * uTuned.y + 1. - uTuned.x * .5) * 2.2, 2.)) * step(uTuned.x, 6.);
   vShown = clamp(stirred + side * .1, 0., 1.); vTouch = touch;
   if (uFell > 0.) { vShown = max(vShown * .6, .26 * smoothstep(.0, .3, uFell)) * exp(-uFell * 1.1); vTouch *= exp(-uFell * 3.); }
@@ -47,11 +49,11 @@ void main(){
   vec3 eye = normalize(vEye); bool front = vIn > .5 || dot(normalize(vRest), eye) > 0.;
   vec3 bent = n - normalize(vRest); float tilt = length(bent), seen = vShown * smoothstep(0., 12., deep - vZ);
   float rim = pow(1. - abs(dot(n, eye)), 2.6), sun = pow(max(0., dot(n, normalize(normalize((viewMatrix * vec4(uSun, 0.)).xyz) + eye))), 22.);
-  vec3 cool = mix(vec3(.3, .55, 1.), vec3(1., .5, .22), uLoad * .6);
-  vec3 col = cool * seen * (rim * .3 * seen + smoothstep(.02, .5, tilt) * .16 + .012) + vec3(.8, .9, 1.) * sun * seen * smoothstep(.02, .3, tilt) * .16 + mix(cool, vec3(1.), .45) * vTouch * vTouch * .5;
+  vec3 cool = mix(vec3(.25, .55, 1.), vec3(1., .5, .22), uLoad * .35);
+  vec3 col = cool * seen * (rim * .3 * seen + smoothstep(.02, .5, tilt) * .12 + .012) + vec3(.8, .9, 1.) * sun * seen * smoothstep(.02, .3, tilt) * .5 + mix(cool, vec3(1.), .45) * vTouch * vTouch * .5;
   float a = 0.;
   /* What is behind it, seen through a bent pane. */
-  if (front) { vec2 off = bent.xy * .075 * seen; vec2 to = uv + off; if (behind(to) < vZ) to = uv; a = smoothstep(.0, .1, tilt * seen); col += min(texture2D(uSolid, to).rgb, vec3(30.)) * a; }
+  if (front) { vec2 off = bent.xy * .075 * seen; vec2 to = uv + off; if (behind(to) < vZ) to = uv; a = smoothstep(.0, .1, tilt * seen); col += min(texture2D(uSolid, to).rgb, vec3(4.)) * a; }
   else col *= .55;
   gl_FragColor = vec4(col, a);
 }`;
@@ -74,7 +76,7 @@ export class Shield {
     this.mesh.visible = root.visible && fell < 5;
     this.mesh.position.copy(root.position); this.mesh.quaternion.copy(root.quaternion);
     const on = strikes.filter((k) => k.at <= t && t - k.at - (k.hold ?? 0) < 9).slice(-MOST), u = this.mesh.material.uniforms;
-    this.hits.forEach((h, i) => { const k = on[i]; h.set(...(k?.where ?? [0, 0, 0]), k?.size ?? 0); this.when[i]!.set(k?.at ?? 1e9, k?.hold ?? 0); });
+    this.hits.forEach((h, i) => { const k = on[i]; h.set(...(k?.now?.(t) ?? k?.where ?? [0, 0, 0]), k?.size ?? 0); this.when[i]!.set(k?.at ?? 1e9, k?.hold ?? 0); });
     u["uLoad"]!.value = load; u["uFell"]!.value = Math.max(0, fell); u["uTuned"]!.value.set(tuned ? t - tuned.at : 1e9, tuned?.to ?? 1);
   }
 }

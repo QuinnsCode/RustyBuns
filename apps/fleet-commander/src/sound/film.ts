@@ -6,8 +6,10 @@
 // very little left.
 import type { Compiled } from "@rustybuns/util/lab/shotlist";
 import type { Vec } from "../cinema/fx.ts";
-import { along, craftOf, diesAt, poseOf, powerOf, present, type Mark, type Staging, type Tip, type Volley } from "../cinema/staging.ts";
+import { along, craftOf, diesAt, poseOf, powerOf, present, shotsOf, type Mark, type Staging, type Tip, type Volley } from "../cinema/staging.ts";
 import { RATE } from "../cinema/bake.ts";
+import { heightOf, beamOf, lengthOf } from "../cinema/hull.ts";
+import { arrives } from "../cinema/missiles.ts";
 import { strikesOf } from "../cinema/hazards.ts";
 import { departures } from "../cinema/launch.ts";
 import { jumpsAt, rankAt } from "../cinema/ranks.ts";
@@ -41,13 +43,15 @@ export function filmSound(c: Compiled, staging: Staging | undefined, /** A set p
     const rx = -(to.z - from.z), rz = to.x - from.x;
     return { near: 1 / (1 + (d / REACH) ** 1.6), pan: Math.max(-0.8, Math.min(0.8, ((dx * rx + dz * rz) / (d * Math.hypot(rx, rz) || 1)) * 0.9)) };
   };
+  /** Is the lens in the wheelhouse then? (The picture asks the same of it: stage.ts.) */
+  const within = (at: number): boolean => { const helm = staging?.actors.find((a) => a.id === "flagship"), w = c.world(at); if (!helm || !staging?.bridge?.some((b) => w >= b.from && w < b.to)) return false; const p = poseOf(helm, w), { from } = c.reel.at(Math.min(seconds, at)); return Math.abs(from.z - p.z) < 14 && from.x > p.x && from.x < p.x + 95; };
   /** Far off, but seen through a long lens: heard as if it were as near as it looks. */
-  const seen = (kind: Kind, w: number, where: Vec, size = 1) => { if (w < 0 || w > end) return; const at = sceneAt(w), { from, at: to } = c.reel.at(Math.min(seconds, at)), dx = where[0] - from.x, dy = where[1] - from.y, dz = where[2] - from.z, d = Math.hypot(dx, dy, dz), k = ((dx * (to.x - from.x) + dy * (to.y - from.y) + dz * (to.z - from.z)) / (d * Math.hypot(to.x - from.x, to.y - from.y, to.z - from.z) || 1)); cues.push({ kind, at, near: Math.min(1, size * (k > 0.8 ? 0.62 : 0.2) / (1 + d / 9000)), pan: hear(at, where).pan }); };
+  const seen = (kind: Kind, w: number, where: Vec, size = 1) => { if (w < 0 || w > end) return; const at = sceneAt(w), { from, at: to } = c.reel.at(Math.min(seconds, at)), dx = where[0] - from.x, dy = where[1] - from.y, dz = where[2] - from.z, d = Math.hypot(dx, dy, dz), k = ((dx * (to.x - from.x) + dy * (to.y - from.y) + dz * (to.z - from.z)) / (d * Math.hypot(to.x - from.x, to.y - from.y, to.z - from.z) || 1)); cues.push({ kind, at, near: Math.min(1, size * (k > 0.8 ? 0.62 : 0.2) / (1 + d / 9000)), pan: hear(at, where).pan, within: within(at) }); };
   /** A sound out in the world, at a second of the world. */
   const out = (kind: Kind, w: number, where: Vec, size = 1) => {
     if (w < 0 || w > end) return;
     const at = sceneAt(w), h = hear(at, where);
-    cues.push({ kind, at, near: Math.min(1, h.near * size), pan: h.pan });
+    cues.push({ kind, at, near: Math.min(1, h.near * size), pan: h.pan, within: within(at) });
   };
   /** A sound of the score: in the room, at a second of the scene. */
   const score = (kind: Kind, at: number, near = 1) => { if (at >= 0 && at < seconds) cues.push({ kind, at, near, pan: 0 }); };
@@ -56,7 +60,7 @@ export function filmSound(c: Compiled, staging: Staging | undefined, /** A set p
   const blows: number[] = [], sudden = new Set<number>(), leads = new Map<number, number>();
   if (staging) {
     const actors = new Map(staging.actors.map((a) => [a.id, a]));
-    const spot = (m: Mark, w: number): Vec => { if (!("on" in m)) return m; const a = actors.get(m.on); if (!a) return [0, 0, 0]; const p = poseOf(a, w); return [p.x, p.y, p.z]; };
+    const spot = (m: Mark, w: number): Vec => { if (!("on" in m)) return m; const a = actors.get(m.on); if (!a) return [0, 0, 0]; const p = poseOf(a, w), [l, u, s] = m.where ?? [0, 0, 0], h = [(l * lengthOf(a.kind)) / 2, (u * heightOf(a.kind)) / 2, (s * beamOf(a.kind)) / 2] as const; return [p.x + h[0] * Math.cos(p.yaw) + h[2] * Math.sin(p.yaw), p.y + h[1], p.z - h[0] * Math.sin(p.yaw) + h[2] * Math.cos(p.yaw)]; };
     for (const a of staging.actors) {
       const at = (w: number) => spot({ on: a.id }, w);
       if (a.comes !== undefined) out("jump", a.comes, at(a.comes), 1.6);
@@ -76,12 +80,17 @@ export function filmSound(c: Compiled, staging: Staging | undefined, /** A set p
     }
     const gap = (v: Volley, t: number) => { const p = spot(v.from, t), q = spot(v.to, t); return Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]); };
     for (const v of staging.volleys ?? []) {
-      if (v.gun === "phase") { seen("phase", v.start, spot(v.to, v.start)); if (v.start < ("on" in v.to ? actors.get(v.to.on)?.shield?.until ?? -1 : -1)) seen("give", v.start, spot(v.to, v.start), 1.3); continue; }
+      if (v.gun === "phase") {
+        // Held: the gun hums where it is, and what it is held on groans, for as long as it is.
+        const up = "on" in v.to ? actors.get(v.to.on)?.shield?.until ?? -1 : -1;
+        for (let t = v.start; t < v.end - 0.5; t += 3.4) { out("phase", t, spot(v.from, t), 1.2); if (t < up) seen("give", t, spot(v.to, t), 1.3); }
+        continue;
+      }
       // A rod is there almost as it is thrown; a missile is heard leaving, and again when it arrives, by what it carries.
-      if (v.gun === "ballista") { for (let t = v.start; t < Math.min(v.end, end); t += v.every) { seen("rail", t, spot(v.from, t), 1.3); if (!v.miss) out("hull", t + gap(v, t) / (v.fast ?? RATE.ballista), spot(v.to, t), 1.6); } continue; }
+      if (v.gun === "ballista") { for (const t of shotsOf(v)) { seen("rail", t, spot(v.from, t), 1.3); const then = t + gap(v, t) / (v.fast ?? RATE.ballista); if (!v.miss) seen("hull", then, spot(v.to, then), 1.6); } continue; }
       if (v.gun === "missile") {
-        const tip = v.tip ?? "breach", every = Math.max(v.every, 0.4);
-        for (let t = v.start; t < Math.min(v.end, end); t += every) { out("launch", t, spot(v.from, t)); const then = t + gap(v, t) / Math.max(RATE.missile, gap(v, t) / 11); if (!v.miss) out("on" in v.to && then < (actors.get(v.to.on)?.shield?.until ?? -1) ? "give" : LANDS[tip], then, spot(v.to, then), tip === "nova" ? 1.8 : 1.2); }
+        const tip = v.tip ?? "breach";
+        for (const t of shotsOf(v)) { out("launch", t, spot(v.from, t)); const then = t + arrives(gap(v, t)); if (!v.miss) out("on" in v.to && then < (actors.get(v.to.on)?.shield?.until ?? -1) ? "give" : LANDS[tip], then, spot(v.to, then), tip === "nova" ? 1.8 : 1.2); }
         continue;
       }
       if (v.gun === "heat") { out("heat", v.start, spot(v.from, v.start), 1.1); continue; }

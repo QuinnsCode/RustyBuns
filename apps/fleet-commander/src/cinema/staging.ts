@@ -29,6 +29,8 @@ export interface Actor {
   burns?: readonly { from: number; to: number; push: number }[];
   /** It turns on its thrusters: yaw, pitch and roll added, from `at`, taking `over` seconds. */
   turns?: readonly { at: number; over: number; by: Vec }[];
+  /** Blows that set the whole hull rocking: when, and how far over (radians). */
+  jolts?: readonly { at: number; by: number }[];
   /** Yaw, pitch and roll in radians: yaw 0 puts the nose along +x, a quarter turn along -z. */
   turn?: Vec; spin?: Vec;
   /** It comes out of hyperspace at this second, or goes into it. */
@@ -36,7 +38,7 @@ export interface Actor {
   /** Its drives, 0 (cold) to 1, and the second its power fails. */
   drive?: number; dark?: number;
   /** It goes in on edge: rolled up like a blade between these seconds, so what is ahead of it sees next to nothing. */
-  edge?: { from: number; to: number };
+  edge?: { from: number; to: number; /** How far over she lies, in radians (1.5: right up on edge). */ tilt?: number; /** Seconds one roll takes (9). A big hull wants twenty and more: she starts and stops so softly that nobody sees when. */ over?: number };
   /** The second its weapons are brought round, quietly, to where they will be wanted, and its bays opened. */
   ready?: number;
   /** It breaks: the second, and where along it (-1 stern, 1 nose). `apart`: how hard the pieces are thrown. */
@@ -53,8 +55,9 @@ export type Mark = Vec | { on: string; where?: Vec };
 /** Three kinds of heavy weapon, each with its own work. `phase`: a beam held on its mark from `start` to `end`; it drains
  *  a shield, and only warms plate. `ballista`: a long iron rod thrown so hard it goes in one side of a ship and out of the
  *  other; a shield stops it dead, so it is for when the shield is down. `heat`, its slow cousin, melts and splits rock.
- *  `missile`: it steers, and its `tip` says what it is for. */
-export const GUNS = ["bolt", "pdc", "flak", "torp", "lance", "heat", "phase", "ballista", "missile"] as const;
+ *  `missile`: it steers, and its `tip` says what it is for.
+ *  `boom`: a knot of pressure out of one very long gun (boom.ts). It shakes a shield to bits, and then what is under it. */
+export const GUNS = ["bolt", "pdc", "flak", "torp", "lance", "heat", "phase", "ballista", "missile", "boom"] as const;
 /** What a missile has on its nose: it breaches a plate, shorts out what it lands on, bursts into many, sticks and burns, or is a sun for a moment. */
 export type Tip = "breach" | "ion" | "cluster" | "thermite" | "nova";
 export interface Volley {
@@ -67,8 +70,6 @@ export interface Volley {
   size?: number;
   /** How fast its rounds go, battle units a second, when the range is too long for their usual. */
   fast?: number;
-  /** A beam that starts this far off its mark and is walked onto it: at these ranges a hair at the gun is a mile at the other end. */
-  stray?: number;
   /** They go past instead of striking. */
   miss?: boolean;
   /** A missile's nose (a breaching charge if left out), and the share of them shot down on the way. */
@@ -78,17 +79,16 @@ export interface Volley {
 export interface Flight { id: string; side: Side; role: Role; count: number; /** They keep station in arrowheads and break out of them in pairs (flock.ts). */ flock?: boolean;
   /** Its drives are out between these seconds: it coasts, dark. */
   quiet?: readonly { from: number; to: number }[]; path: readonly (readonly [t: number, x: number, y: number, z: number])[]; spread: Vec; lost?: { count: number; from: number; to: number } }
-/** Seconds a stray beam takes to be walked onto its mark. */
-export const WALK = 2.2;
-/** How far off its mark a beam still is, and which way. */
-export function strays(v: Volley, t: number): Vec | null {
-  const left = v.stray ? 1 - smooth((t - v.start - 0.25) / WALK) : 0;
-  return left > 0.004 ? [v.stray! * left * 0.35, v.stray! * left * (0.8 + 0.2 * Math.sin(t * 2.6)), -v.stray! * left * 0.6] : null;
+/** The second each round of a volley is let go: never quite even. The picture and the sound both ask here, so they can't disagree. */
+export function shotsOf(v: Volley): number[] {
+  const out: number[] = [];
+  for (let t = v.start, n = 0; t < v.end; n++) { out.push(t); t += v.every * (0.6 + 0.8 * chance(v.start * 7.31 + n, 71)); }
+  return out;
 }
 export interface Blast { at: number; where: Mark; size: number; kind?: "hit" | "kill" | "nuke" | "pop" }
 
 export interface Sky { deep: string; dust: string; glow: string; /** Which way the sun is. */ sun: Vec; sunTint: string; sunSize?: number; fill?: number; /** How bright the stars are (1). */ stars?: number }
-export interface World3 { at: Vec; r: number; land: string; sea: string; air: string; seed: number; burning?: number; /** How far it moves a second: a sun coming up behind it. */ drift?: Vec; /** Its ring, lying flat: from its middle, and its colour. */ ring?: { inner: number; outer: number; tint: string } }
+export interface World3 { at: Vec; r: number; land: string; sea: string; air: string; seed: number; burning?: number; /** How bright the sun is in its seas (1). */ shine?: number; /** How far it moves a second: a sun coming up behind it. */ drift?: Vec; /** Its ring, lying flat: from its middle, and its colour. */ ring?: { inner: number; outer: number; tint: string } }
 export interface Staging {
   sky: Sky;
   world?: World3;
@@ -116,7 +116,7 @@ export interface Staging {
   /** Fleets too far and too many to be actors. */
   ranks?: readonly Rank[];
   /** We are inside a planet's ring: a sheet of dust lying at this height, about so thick. */
-  dust?: { y: number; thick: number; tint: string };
+  dust?: { y: number; thick: number; tint: string; /** How much of what is behind the sheet it hides, 0 to 1, close by. */ cover?: number; /** Blown open: where (x and z), how wide, from which second. */ holes?: readonly { at: readonly [x: number, z: number]; r: number; from: number }[] };
   /** The rocks are ice. */
   ice?: boolean;
   /** What is out there to be feared (hazards.ts). */
@@ -141,12 +141,15 @@ export interface Stood { who?: string; wears?: string; side: number; ahead: numb
 export interface Bridge { from: number; to: number; tall: number | readonly [number, number]; side: number | readonly [number, number]; ahead?: number; who?: string; wears?: string; others?: readonly Stood[]; alarm?: number }
 /** One hull many times over. `lamps`: when they light, one by one; `out`: a share of them die; `leaves`: they jump, one after the next; `drive`: when their drives light, `wave` seconds later for each unit further along. */
 export interface Rank { id: string; kind: ShipKind; at: readonly Vec[]; yaw: number; vel?: Vec; lamps?: { from: number; over: number; /** Bigger lamps than its own. */ k?: number }; out?: { from: number; over: number; share: number }; leaves?: { from: number; over: number }; drive?: { from: number; k: number; wave: number } }
-export interface Rock { at: Vec; r: number; seed: number; /** Shells that land on it: when, and which way from its middle. */ shelled?: readonly { at: number; way: Vec }[]; /** The second it comes apart. */ gone?: number }
+export interface Rock { at: Vec; r: number; seed: number; /** Shells that land on it: when, and which way from its middle. */ shelled?: readonly { at: number; way: Vec }[]; /** The second it comes apart. */ gone?: number; /** Times as hard as its pieces are thrown (1: they part and drift). */ hard?: number }
 /** A push on a shield: when, where (a direction from its middle, each axis over its own reach), how hard (about 1), and for how long. */
-export interface Strike { at: number; where: Vec; size: number; hold?: number }
+export interface Strike { at: number; where: Vec; size: number; hold?: number; /** Where it is now, for a beam that is held on her while she moves. */ now?: (t: number) => Vec }
 
 /** From 0 to 1 with no jolt at either end. */
 export const smooth = (u: number) => { const k = Math.min(1, Math.max(0, u)); return k * k * k * (k * (k * 6 - 15) + 10); };
+/** How far round a roll is. A slow one gathers way, glides at one even speed, and loses it as softly. */
+const rolled = (k: number, slow?: number) => { const u = Math.min(1, Math.max(0, k)); if (!slow) return smooth(u);
+  const soft = 0.35, eased = (v: number) => soft * (v ** 3 - v ** 4 / 2); return (u < soft ? eased(u / soft) : u > 1 - soft ? 1 - soft - eased((1 - u) / soft) : u - soft / 2) / (1 - soft); };
 /** Which way a ship that isn't flown along points, its thrusters' turns in. */
 const facing = (a: Actor, t: number): Vec => { const r: [number, number, number] = [...(a.turn ?? [0, 0, 0])]; for (const w of a.turns ?? []) { const k = smooth((t - w.at) / w.over); for (const n of [0, 1, 2] as const) r[n] += w.by[n] * k; } return r; };
 /** How far its burns have taken it off its first line: half the push by the seconds squared, and what it kept after. */
@@ -171,8 +174,11 @@ export function shareOf(p: NonNullable<Actor["power"]>, t: number): Omit<Share, 
   return { shield: mix("shield"), drive: mix("drive"), guns: mix("guns") };
 }
 
+/** Knocked about: it rings like a bell, and settles. */
+const rung = (a: Actor, t: number): number => { let k = 0; for (const j of a.jolts ?? []) { const on = t - j.at; if (on > 0) k += j.by * Math.exp(-on * 0.9) * Math.sin(on * 5.2); } return k; };
 export type Pose = { x: number; y: number; z: number; yaw: number; pitch: number; roll: number };
-export function poseOf(a: Actor, t: number): Pose {
+export function poseOf(a: Actor, t: number): Pose { const p = steady(a, t); if (a.jolts) { const k = rung(a, t); p.roll += k; p.pitch += k * 0.3; } return p; }
+function steady(a: Actor, t: number): Pose {
   if (a.path) {
     // Without power it keeps the way it was pointing, and tumbles.
     const { path } = a, on = Math.min(t, a.trips ?? a.dark ?? (a.breaks?.at ?? Infinity) - 0.4), [x, y, z] = along(path, t), s = a.spin ?? [0, 0, 0], loose = t - on;
@@ -180,7 +186,7 @@ export function poseOf(a: Actor, t: number): Pose {
       const at = (w: number) => { const k = a.heavy!, own = a.steers ?? path, p = along(own, w - 1), q = along(own, w), r = along(own, w + 1), n = [0, 1, 2].map((i) => (r[i]! - p[i]!) / 2 + (r[i]! - 2 * q[i]! + p[i]!) * k); return { yaw: Math.atan2(-n[2]!, n[0]!), pitch: Math.atan2(n[1]!, Math.hypot(n[0]!, n[2]!)) }; };
       // Thrust turns it; with none, it keeps the turn it had.
       const now = at(on), was = at(on - 0.5), k = loose * 2, u = a.swing ? Math.min(1, Math.max(0, (t - a.swing.from) / (a.swing.to - a.swing.from))) : 0;
-      return { x, y, z, yaw: now.yaw + (now.yaw - was.yaw) * k + s[0] * loose + (a.swing?.yaw ?? 0) * u * u * (3 - 2 * u), pitch: now.pitch + (now.pitch - was.pitch) * k + s[1] * loose, roll: s[2] * loose + (a.edge ? 1.5 * smooth((t - a.edge.from) / 9) * (1 - smooth((t - a.edge.to) / 9)) : 0) };
+      return { x, y, z, yaw: now.yaw + (now.yaw - was.yaw) * k + s[0] * loose + (a.swing?.yaw ?? 0) * u * u * (3 - 2 * u), pitch: now.pitch + (now.pitch - was.pitch) * k + s[1] * loose, roll: s[2] * loose + (a.edge ? (a.edge.tilt ?? 1.5) * rolled((t - a.edge.from) / (a.edge.over ?? 9), a.edge.over) * (1 - rolled((t - a.edge.to) / (a.edge.over ?? 9), a.edge.over)) : 0) };
     }
     const way = (w: number) => { const p = along(path, w - 0.4), q = along(path, w + 0.4), dx = q[0] - p[0], dy = q[1] - p[1], dz = q[2] - p[2]; return { yaw: Math.atan2(-dz, dx), pitch: Math.atan2(dy, Math.hypot(dx, dz)) }; };
     const { yaw, pitch } = way(on), swing = way(on + 0.5).yaw - way(on - 0.5).yaw, turn = Math.atan2(Math.sin(swing), Math.cos(swing));
@@ -264,3 +270,27 @@ export function craftOf(f: Flight, i: number, t: number): [number, number, numbe
 }
 /** The second craft `i` of a flight dies (never: Infinity). */
 export const diesAt = (f: Flight, i: number) => (f.lost && i < f.lost.count ? f.lost.from + chance(i, 6) * (f.lost.to - f.lost.from) : Infinity);
+
+/** Somewhere no rock may be: along these points, so far out from the line to the rock's nearest side. */
+export interface Lane { along: readonly Vec[]; r: number }
+/** An asteroid belt between two corners. Not evenly sown: rocks lie in shoals, with a lot of small ones round each big one, and past
+ *  the corners the rest of the belt goes on as far as anyone can see. The lanes stay open: hulls, guns and lenses go down them. */
+export function belt(o: { from: Vec; to: Vec; seed: number; /** How thick it is sown (1). */ many?: number; lanes: readonly Lane[] }): Rock[] {
+  const out: Rock[] = [], many = o.many ?? 1, size = [0, 1, 2].map((n) => o.to[n]! - o.from[n]!), roll = (i: number, k: number) => chance(o.seed * 131 + i, k);
+  const legs = o.lanes.flatMap((l) => l.along.slice(0, Math.max(1, l.along.length - 1)).map((a, i) => ({ a, b: l.along[i + 1] ?? a, r: l.r })));
+  const clear = (p: Vec, r: number) => legs.every(({ a, b, r: wide }) => {
+    const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]] as const, long = d[0] ** 2 + d[1] ** 2 + d[2] ** 2, k = long ? Math.min(1, Math.max(0, ((p[0] - a[0]) * d[0] + (p[1] - a[1]) * d[1] + (p[2] - a[2]) * d[2]) / long)) : 0;
+    return Math.hypot(p[0] - a[0] - d[0] * k, p[1] - a[1] - d[1] * k, p[2] - a[2] - d[2] * k) > wide + r * 1.25;
+  });
+  const shoals = Array.from({ length: 46 }, (_, i): Vec => [o.from[0] + roll(i, 1) * size[0]!, o.from[1] + roll(i, 2) * size[1]!, o.from[2] + roll(i, 3) * size[2]!]);
+  // How many, from what size to what size, and how much the small end is favoured.
+  for (const [n, [count, small, big, lean]] of ([[70, 26, 74, 1.6], [900, 5, 24, 1.7], [2600, 0.9, 5, 1.5]] as const).entries()) for (let i = 0; i < count * many; i++) {
+    const id = n * 5000 + i, r = small + roll(id, 4) ** lean * (big - small), s = shoals[Math.floor(roll(id, 5) * shoals.length)]!, near = roll(id, 6) < 0.6, wide = 0.05 + roll(id, 7) * 0.16;
+    const at = [0, 1, 2].map((k) => (near ? s[k]! + (roll(id, 8 + k) + roll(id, 11 + k) - 1) * size[k]! * wide * 1.6 : o.from[k]! + roll(id, 8 + k) * size[k]!)), p: Vec = [at[0]!, at[1]!, at[2]!];
+    if (clear(p, r)) out.push({ at: p, r, seed: id });
+  }
+  // The rest of it, far off: a band round us, thin from where we are.
+  const mid = [0, 1, 2].map((k) => (o.from[k]! + o.to[k]!) / 2), reach = Math.max(...size) * 0.6;
+  for (let i = 0; i < 700 * many; i++) { const a = roll(i, 21) * Math.PI * 2, d = reach * (1.15 + roll(i, 22) * 3.2); out.push({ at: [mid[0]! + Math.cos(a) * d, mid[1]! + (roll(i, 23) + roll(i, 24) - 1) * size[1]! * (0.7 + d / reach * 0.5), mid[2]! + Math.sin(a) * d], r: 9 + roll(i, 25) ** 3 * 80, seed: i }); }
+  return out;
+}

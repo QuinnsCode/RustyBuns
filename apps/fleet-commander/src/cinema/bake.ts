@@ -9,7 +9,8 @@ import { fly, lands, trail, type Missile } from "./missiles.ts";
 import { jumpsAt, rankAt } from "./ranks.ts";
 import { standsOff } from "./shield.ts";
 import { WORKS, lanceMouth } from "./mounts.ts";
-import { WALK, along, chance, craftOf, diesAt, poseOf, velOf as goes, type Actor, type Blast, type Mark, type Staging, type Strike, type Volley } from "./staging.ts";
+import type { Boom } from "./boom.ts";
+import { along, chance, craftOf, diesAt, poseOf, shotsOf, velOf as goes, type Actor, type Blast, type Mark, type Staging, type Strike, type Volley } from "./staging.ts";
 
 /** Fire by side: the navy's white-blue, the Liberation's orange. */
 export const TINT: Record<Side, { bolt: number; pdc: number; plume: number; plate: number }> = {
@@ -119,7 +120,7 @@ export function jump(f: Fire, d: Dice, at: Vec, nose: Vec, t: number, long: numb
   f.lamp({ at, born: t, life: 0.8, peak: 4, reach: long, tint: 0xbcd8ff });
 }
 
-export const RATE = { bolt: 620, pdc: 520, flak: 620, torp: 150, lance: 2400, heat: 620, phase: 1e6, ballista: 1250, missile: 235 } as const;
+export const RATE = { bolt: 620, pdc: 520, flak: 620, torp: 150, lance: 2400, heat: 620, phase: 1e6, ballista: 1250, missile: 235, boom: 950 } as const;
 /** One round on its way: where from, at what, when. Answers the second it gets there. */
 export function round(f: Fire, d: Dice, gun: Volley["gun"], side: Side, from: Vec, to: Vec, t: number, vel: Vec = [0, 0, 0], big = 1, fast?: number): number {
   const dir: Vec = [to[0] - from[0], to[1] - from[1], to[2] - from[2]], far = len(dir) || 1, n: Vec = [dir[0] / far, dir[1] / far, dir[2] / far], v = fast ?? RATE[gun], life = far / v, c = TINT[side];
@@ -138,6 +139,12 @@ export function round(f: Fire, d: Dice, gun: Volley["gun"], side: Side, from: Ve
     f.puff({ at: add(from, n, 8), vel, born: t, life: 0.3, from: 10 * big, to: 26 * big, kind: "flash", heat: 0.9, tint: 0xffb070, seed: d.next() });
     for (let i = 0; i < 7; i++) f.puff({ at: add(from, n, 6 + i * 7), vel: add(vel, n, 34 - i * 4), born: t + 0.03, life: d.span(1.6, 3.4), from: 5, to: d.span(16, 30), kind: "vent", heat: 0.6, tint: 0xd8c8b8, seed: d.next() });
     f.lamp({ at: add(from, n, 16), vel, born: t, life: 0.7, peak: 2.6, reach: 70, tint: 0xffa050 });
+  } else if (gun === "boom") {
+    // The shot itself is only bent light (boom.ts). What the gun throws after it: a ring of frost off the bell, and a thump of light.
+    f.puff({ at: add(from, n, 3), vel, born: t, life: 0.22, from: 6 * big, to: 20 * big, kind: "flash", heat: 0.8, tint: 0xffd2a0, seed: d.next() });
+    f.streak({ at: from, vel: add([0, 0, 0], n, v), born: t, life, len: 16 * big, width: 1.1 * big, tint: 0xffc890, glow: 7 });
+    for (let i = 0; i < 26; i++) { const w = d.way(), k = w[0] * n[0] + w[1] * n[1] + w[2] * n[2], side1 = add(w, n, -k); f.puff({ at: add(from, n, d.span(0, 8)), vel: add(add(vel, side1, d.span(16, 44)), n, d.span(2, 22)), born: t + d.span(0, 0.08), life: d.span(1.4, 3.6), from: 2, to: d.span(9, 20) * big, kind: "vent", heat: 0.7, tint: 0xd6e4f2, seed: d.next() }); }
+    f.lamp({ at: add(from, n, 10), vel, born: t, life: 0.5, peak: 3, reach: 70, tint: 0xffc890 });
   } else if (gun === "ballista") {
     // An iron rod down a pair of rails: a white crack along the barrel, the gun's gas thrown out to both sides, and the rod itself glowing from the rubbing.
     f.streak({ at: from, vel: add([0, 0, 0], n, v), born: t, life, len: 30 * big, width: 0.55 * big, tint: side === "navy" ? 0xdfeaff : 0xffd8b0, glow: 15 });
@@ -182,8 +189,8 @@ export function meets(a: Actor, half: Vec, from: Vec, where: Vec, t: number): { 
 }
 
 /** Every round, hit and death of a staging, laid down once: what struck each shield, and the missiles that will be flying. */
-export function bake(f: Fire, s: Staging, hulls: ReadonlyMap<string, HullModel>, half: (id: string) => Vec): { struck: ReadonlyMap<string, readonly Strike[]>; missiles: readonly Missile[] } {
-  const missiles: Missile[] = [];
+export function bake(f: Fire, s: Staging, hulls: ReadonlyMap<string, HullModel>, half: (id: string) => Vec): { struck: ReadonlyMap<string, readonly Strike[]>; missiles: readonly Missile[]; booms: readonly Boom[] } {
+  const missiles: Missile[] = [], booms: Boom[] = [];
   f.clear();
   const struck = new Map(s.actors.filter((a) => a.shield).map((a): [string, Strike[]] => [a.id, []]));
   const shielded = (m: Mark, t: number) => "on" in m && t < (by.get(m.on)?.shield?.until ?? -Infinity);
@@ -237,8 +244,8 @@ export function bake(f: Fire, s: Staging, hulls: ReadonlyMap<string, HullModel>,
     if (v.gun === "phase") {
       const d = dice(50 + i), a = "on" in v.to ? by.get(v.to.on) : undefined, up = a?.shield?.until ?? -Infinity, w = "on" in v.to ? v.to.where ?? [0, 0, 0] : [0, 0, 0] as const;
       if (!a) return;
-      const on0 = v.start + (v.stray ? WALK * 0.75 : 0), m = on0 < up ? meets(a, half(a.id), mouth(v, on0, 1).at, w, on0) : null, till = Math.min(v.end, up);
-      if (m) struck.get(a.id)?.push({ at: on0, where: m.way, size: 1.25 * (v.size ?? 1), hold: till - on0 });
+      const on0 = v.start, m = on0 < up ? meets(a, half(a.id), mouth(v, on0, 1).at, w, on0) : null, till = Math.min(v.end, up);
+      if (m) struck.get(a.id)?.push({ at: on0, where: m.way, size: 1.25 * (v.size ?? 1), hold: till - on0, now: (t) => meets(a, half(a.id), mouth(v, Math.min(t, till), 1).at, w, Math.min(t, till))?.way ?? m.way });
       for (let t = on0; t < v.end; t += 0.14) {
         const on = t < up ? meets(a, half(a.id), mouth(v, t, 1).at, w, t)?.at : undefined, p = on ?? at(v.to, t), vel = goes(a, t);
         f.lamp({ at: p, vel, born: t, life: 0.4, peak: on ? 0.7 : 1.7, reach: 40, tint: 0x9cc8ff });
@@ -249,7 +256,7 @@ export function bake(f: Fire, s: Staging, hulls: ReadonlyMap<string, HullModel>,
     }
     const d = dice(50 + i), sp: Vec = typeof v.spread === "number" ? [v.spread, v.spread * 0.5, v.spread] : v.spread ?? [6, 4, 6];
     let shot = 0;
-    for (let t = v.start; t < v.end; t += v.every * d.span(0.6, 1.4)) {
+    for (const t of shotsOf(v)) {
       const { at: from, off: out } = mouth(v, t, shot++);
       if (v.gun === "flak") { const c = at(v.to, t), p: Vec = [c[0] + d.span(-1, 1) * sp[0], c[1] + d.span(-1, 1) * sp[1], c[2] + d.span(-1, 1) * sp[2]], hits = round(f, d, "flak", v.side, from, p, t); flak(f, d, p, hits, d.span(4, 9)); continue; }
       // Aim where it will be; point defence walks its stream.
@@ -268,9 +275,12 @@ export function bake(f: Fire, s: Staging, hulls: ReadonlyMap<string, HullModel>,
       if (shielded(v.to, then) && "on" in v.to) {
         // The shield has it: it sinks in, and nothing gets through.
         const w = v.to.where ?? [0, 0, 0], a = by.get(v.to.on)!, m = meets(a, half(v.to.on), from, [w[0] + d.span(-0.3, 0.3), w[1], w[2] + d.span(-0.3, 0.3)], then);
-        if (m) { struck.get(v.to.on)?.push({ at: then, where: m.way, size: 0.3 + big * 0.2, hold: 0.3 }); f.lamp({ at: m.at, vel: goes(a, then), born: then, life: 0.9, peak: 0.5 * big, reach: 34, tint: 0x9cc8ff }); }
+        if (v.gun === "boom") booms.push({ from, to: m?.at ?? end, born: t, ends: then, size: big, held: !!m });
+        if (m && v.gun === "boom") for (let k = 1; k < 5; k++) struck.get(v.to.on)?.push({ at: then + k * 0.26, where: m.way, size: big * (1.5 - k * 0.22), hold: 0.2 });
+        if (m) { struck.get(v.to.on)?.push({ at: then, where: m.way, size: v.gun === "boom" ? 1.5 * big : 0.3 + big * 0.2, hold: v.gun === "boom" ? 0.9 : 0.3 }); f.lamp({ at: m.at, vel: goes(a, then), born: then, life: 0.9, peak: 0.5 * big, reach: 34, tint: 0x9cc8ff }); }
         continue;
       }
+      if (v.gun === "boom") booms.push({ from, to: end, born: t, ends: then, size: big });
       if (v.gun === "heat" && !("on" in v.to)) {
         // Into rock: a white pool, and the rock it has melted thrown back the way it came, in a cone.
         const up = add([0, 0, 0], add(from, to, -1), 1 / (len(add(from, to, -1)) || 1));
@@ -291,13 +301,21 @@ export function bake(f: Fire, s: Staging, hulls: ReadonlyMap<string, HullModel>,
       }
       if (m) { const spot = m.way.at(-1)!, w = "on" in v.to ? v.to.where ?? [0, 0, 0] : [0, 0, 0] as const; lands(f, d, m, spot, (s) => ("on" in v.to ? at({ on: v.to.on, where: w }, s) : spot), velOf(v.to, then), plate, add([0, 0, 0], back, 1 / n)); }
       else if (v.gun === "bolt") hit(f, d, to, velOf(v.to, then), then, d.span(3, 5.5) * big, plate, add([0, 0, 0], back, 1 / n));
+      else if (v.gun === "boom") {
+        // No shield left: it goes through her like a shout through a tin roof. Plates jump off all along her, lamps burst, air follows.
+        const vel = velOf(v.to, then), w = "on" in v.to ? v.to.where ?? [0, 0, 0] : [0, 0, 0] as const, on = add([0, 0, 0], back, -1 / n);
+        for (let i = 0; i < 13; i++) { const off = (i - 6) / 13, late = then + Math.abs(off) * 0.9, p = "on" in v.to ? at({ on: v.to.on, where: [Math.max(-0.9, Math.min(0.9, w[0] + off * 1.5)), d.span(-0.1, 0.5), w[2] * d.span(0.3, 1)] }, late) : to; plates(f, d, p, add(vel, on, 14), late, 9, 40, 3.4 * big, plate, add([0, 0, 0], on, -1)); sparks(f, d, p, vel, late, 10, 40, 6); f.puff({ at: p, vel: add(vel, d.way(), 9), born: late, life: d.span(1.4, 3), from: 3, to: d.span(12, 26), kind: i % 3 ? "vent" : "fire", heat: 0.9, seed: d.next() }); }
+        hit(f, d, to, vel, then, 11 * big, plate, add([0, 0, 0], on, -1));
+        if ("on" in v.to) for (const off of [0, -0.3, 0.32]) hulls.get(v.to.on)?.wound([Math.max(-0.9, Math.min(0.9, w[0] + off)), w[1], w[2]], ((off ? 9 : 17) * big) / (hulls.get(v.to.on)?.unit ?? 1), then + Math.abs(off));
+        continue;
+      }
       else if (v.gun === "ballista") {
         // In one side, through whatever was there, and out of the other a moment later with a piece of the ship behind it.
         const on = add([0, 0, 0], back, -1 / n), vel = velOf(v.to, then), who = "on" in v.to ? by.get(v.to.on) : undefined, w = "on" in v.to ? v.to.where ?? [0, 0, 0] : [0, 0, 0] as const, hole = who ? through(who, half(who.id), on, [w[0] + d.span(-0.1, 0.1), w[1], w[2] + d.span(-0.1, 0.1)], then) : { in: w, out: w };
         const face = (i: number, s: number): Vec => (who ? at({ on: who.id, where: i % 2 ? hole.out : hole.in }, s) : add(to, on, i % 2 ? 10 : 0)), near = face(0, then), far = face(1, then + 0.05);
         hit(f, d, near, vel, then, d.span(6, 8) * big, plate, add([0, 0, 0], on, -1));
-        // The rod itself, red hot, still going.
-        f.streak({ at: far, vel: add(vel, on, 700), born: then + 0.05, life: 1.6, len: 26 * big, width: 0.5 * big, tint: 0xff9a50, glow: 11 });
+        // The rod itself, still going, in the colour it came in.
+        f.streak({ at: far, vel: add(vel, on, 700), born: then + 0.05, life: 1.6, len: 26 * big, width: 0.5 * big, tint: v.side === "navy" ? 0xdfeaff : 0xffd8b0, glow: 11 });
         for (let i = 0; i < 70; i++) f.streak({ at: far, vel: add(vel, add(on, d.way(), 0.4), d.span(30, 260)), born: then + 0.05 + d.span(0, 0.16), life: d.span(0.7, 2.6), len: d.span(3, 15), width: d.span(0.15, 0.42) * big, tint: 0xffc890, glow: d.span(4, 13), drag: 0.9 });
         plates(f, d, far, add(vel, on, 34), then + 0.06, 16, 26, 3.2 * big, plate, on);
         f.puff({ at: far, vel, born: then + 0.05, life: 0.25, from: 6 * big, to: 17 * big, kind: "flash", heat: 1, tint: 0xffe2b8, seed: d.next() });
@@ -314,9 +332,9 @@ export function bake(f: Fire, s: Staging, hulls: ReadonlyMap<string, HullModel>,
   // A rock coming apart: ground rock squeezed out of the cracks, more each time a piece lets go, and grit the sun catches.
   s.rocks?.forEach((r, i) => {
     if (r.gone === undefined) return;
-    const d = dice(8000 + i), t = r.gone, tint = s.ice ? 0xc4dcf0 : 0xb09a80;
-    for (let n = 0; n < 110; n++) { const w = d.way(), late = n % 3 ? d.span(0, 1.4) : d.span(1.5, 9); f.puff({ at: add(r.at, w, r.r * d.span(0.25, 0.95)), vel: add([0, 0, 0], w, d.span(1.5, 11)), born: t + late, life: d.span(9, 24), from: r.r * d.span(0.03, 0.1), to: r.r * d.span(0.2, 0.62), kind: "dust", heat: d.span(0.4, 0.85), tint, seed: d.next() }); }
-    for (let n = 0; n < 420; n++) { const w = d.way(), z = r.r * d.span(0.002, 0.009); f.shard({ at: add(r.at, w, r.r * d.span(0.3, 0.9)), vel: add([0, 0, 0], w, 4 + 46 * d.next() ** 2.4), born: t + d.span(0, 1) ** 2 * 7, life: 80, size: [z * 1.4, z, z], spin: d.span(-1, 1), heat: 0, seed: d.next(), tint: 0xa89a8c }); }
+    const d = dice(8000 + i), hard = (r.hard ?? 1) ** 0.6, t = r.gone, tint = s.ice ? 0xc4dcf0 : 0xb09a80;
+    for (let n = 0; n < 110; n++) { const w = d.way(), late = n % 3 ? d.span(0, 1.4) : d.span(1.5, 9); f.puff({ at: add(r.at, w, r.r * d.span(0.25, 0.95)), vel: add([0, 0, 0], w, d.span(1.5, 11) * hard), born: t + late, life: d.span(9, 24), from: r.r * d.span(0.03, 0.1), to: r.r * d.span(0.2, 0.62), kind: "dust", heat: d.span(0.4, 0.85), tint, seed: d.next() }); }
+    for (let n = 0; n < 420; n++) { const w = d.way(), z = r.r * d.span(0.002, 0.009); f.shard({ at: add(r.at, w, r.r * d.span(0.3, 0.9)), vel: add([0, 0, 0], w, (4 + 46 * d.next() ** 2.4) * hard), born: t + d.span(0, 1) ** 2 * 7, life: 80, size: [z * 1.4, z, z], spin: d.span(-1, 1), heat: 0, seed: d.next(), tint: 0xa89a8c }); }
   });
   s.ranks?.forEach((r, k) => r.leaves && r.at.forEach((_, i) => {
     const d = dice(6000 + k * 500 + i), t = jumpsAt(r, i), p = rankAt(r, i, t), n: Vec = [Math.cos(r.yaw), 0, -Math.sin(r.yaw)];
@@ -337,7 +355,7 @@ export function bake(f: Fire, s: Staging, hulls: ReadonlyMap<string, HullModel>,
   for (const a of s.actors) for (const k of a.shield ? s.touches?.filter((k) => k.on === a.id) ?? [] : []) struck.get(a.id)?.push(k);
   for (const h of hulls.values()) for (const m of h.mounts?.all ?? []) m.shots.sort((a, b) => a - b);
   for (const l of struck.values()) l.sort((a, b) => a.at - b.at);
-  return { struck, missiles };
+  return { struck, missiles, booms };
 }
 function strikeAt(f: Fire, d: Dice, b: Blast, at: Vec, vel: Vec) {
   if (b.kind === "pop") pop(f, d, at, vel, b.at, b.size);

@@ -10,6 +10,7 @@ import type { SceneShot } from "@rustybuns/util/director";
 import type { Role, ShipKind, Side } from "../names.ts";
 import { craftGeometry } from "../view/craft.ts";
 import { CRAFT_SIZE } from "../view/launch-gear.ts";
+import { Booms, type Boom } from "./boom.ts";
 import { bake, meets, placeOn, TINT } from "./bake.ts";
 import { Dangers } from "./hazards.ts";
 import { Dust } from "./dust.ts";
@@ -23,7 +24,7 @@ import { Breaking, Field } from "./rocks.ts";
 import { Shield } from "./shield.ts";
 import { Ranks } from "./ranks.ts";
 import { Watcher } from "./watcher.ts";
-import { along, burnOf, chance, diesAt, poseOf, present, powerOf, strays, swung, type Pose, type Sky, type Staging, type Strike, type World3 } from "./staging.ts";
+import { along, burnOf, chance, diesAt, poseOf, present, powerOf, swung, type Pose, type Sky, type Staging, type Strike, type World3 } from "./staging.ts";
 
 /** A ship as it is this frame. `broke`: the second it came apart, along `cuts`. */
 export type ShipNow = Pose & { id: string; kind: ShipKind; power: number; drive: number; broke: number; cuts: readonly number[]; apart: number; /** How hard its thrusters are swinging its nose: yaw, pitch. */ swing?: readonly [number, number] };
@@ -64,13 +65,13 @@ void main(){ vec3 d = normalize(vDir);
   gl_FragColor = vec4(c, 1.); }`;
 
 const WORLD = /* glsl */ `
-varying vec3 vN, vP; uniform vec3 uSun, uLand, uSea, uAir, uEye; uniform float uSeed, uT, uBurning;
+varying vec3 vN, vP; uniform vec3 uSun, uLand, uSea, uAir, uEye; uniform float uSeed, uT, uBurning, uShine;
 ${NOISE}
 void main(){ vec3 n = normalize(vN), v = normalize(uEye - vP); vec3 q = n * 2.4 + uSeed;
   float land = smoothstep(.47, .53, fbm(q) * .7 + fbm(q * 4.) * .3), h = fbm(q * 9.);
   float cloud = smoothstep(.5, .78, fbm(q * vec3(2., 3.4, 2.) + vec3(uT * .002, 0., fbm(q * 3.) * 1.4))), day = dot(n, uSun), lit = smoothstep(-.06, .28, day);
   vec3 ground = mix(uSea * (.7 + h * .4), uLand * (.4 + h * 1.1), land); vec3 half_ = normalize(uSun + v);
-  vec3 c = ground * lit * 1.15 + vec3(1., .85, .6) * pow(max(0., dot(n, half_)), 90.) * (1. - land) * (1. - cloud) * lit * 1.4;
+  vec3 c = ground * lit * 1.15 + vec3(1., .85, .6) * pow(max(0., dot(n, half_)), 90.) * (1. - land) * (1. - cloud) * lit * 1.4 * uShine;
   c = mix(c, vec3(.95, .97, 1.) * lit * .95, cloud * .85);
   c += vec3(1., .42, .12) * smoothstep(.02, -.12, day) * land * step(.63, fbm(q * 24.)) * (1. - cloud) * .35;
   float fires = smoothstep(.6, .8, fbm(q * 6. + 9.)) * smoothstep(.4, .9, fbm(q * 40. + uT * .03)); c += burn(fires) * uBurning * .5;
@@ -78,10 +79,12 @@ void main(){ vec3 n = normalize(vN), v = normalize(uEye - vP); vec3 q = n * 2.4 
   gl_FragColor = vec4(c, 1.); }`;
 
 /** An ice ring from inside it: bands by how far out, nothing close by, where the ice itself is drawn. */
-const RING = /* glsl */ `varying vec3 vP; varying float vR; uniform vec3 uTint, uEye; uniform vec2 uEnds;
+const RING = /* glsl */ `varying vec3 vP; varying float vR; uniform vec3 uTint, uEye, uHoles[4]; uniform vec2 uEnds; uniform float uCover;
 ${NOISE}
 void main(){ float k = (vR - uEnds.x) / (uEnds.y - uEnds.x), band = fbm(vec3(k * 60., 1., 2.)) * .7 + fbm(vec3(k * 420., 5., 2.)) * .5, near = length(vP - uEye);
-  float a = smoothstep(0., .02, k) * smoothstep(1., .97, k) * smoothstep(.3, .75, band) * (smoothstep(900., 5200., near) * .75 + smoothstep(40., 900., near) * .2), dust = .6 + .5 * fbm(vP * .002); gl_FragColor = vec4(uTint * (.35 + band * .75) * dust, a); }`;
+  float a = smoothstep(0., .02, k) * smoothstep(1., .97, k) * smoothstep(.3, .75, band) * (smoothstep(900., 5200., near) * .75 + smoothstep(40., 900., near) * .2), dust = .6 + .5 * fbm(vP * .002); a = max(a, uCover * smoothstep(20., 90., near) * (1. - smoothstep(7000., 16000., near)) * (.86 + .14 * fbm(vP * .02)));
+  float rag = fbm(vP * .016); for (int i = 0; i < 4; i++) if (uHoles[i].z > 1.) a *= smoothstep(.72, 1.1, length(vP.xz - uHoles[i].xy) / uHoles[i].z + (rag - .5) * .7);
+  gl_FragColor = vec4(uTint * (.35 + band * .75) * dust, a); }`;
 
 export class WarStage {
   readonly fire = new Fire();
@@ -122,11 +125,13 @@ export class WarStage {
   private watcher: Watcher | null = null;
   private shields = new Map<string, Shield>();
   /** This frame's beams, laid with its other lines of light. */
-  private beams: { at: Vec; back: Vec; k: number }[] = [];
+  private beams: { at: Vec; back: Vec; k: number; wide: number }[] = [];
   /** How fast the camera is crossing the battle, and which way. */
   private rush: Vec = [0, 0, 0];
   private shafts: { at: Vec; back: Vec; wide: number; tint: string; glow: number }[] = [];
   private dangers: Dangers | null = null;
+  private booms: readonly Boom[] = [];
+  private waves: Booms | null = null;
   private struck: ReadonlyMap<string, readonly Strike[]> = new Map();
   private staged: { id: string; s: Staging } | null = null;
   private dummy = new THREE.Object3D();
@@ -161,7 +166,7 @@ export class WarStage {
     this.disc = new THREE.Mesh(new THREE.CircleGeometry(1, 48), new THREE.MeshBasicMaterial({ depthWrite: false }));
     this.disc.renderOrder = -1;
     this.far.add(dots, this.disc);
-    this.planet = new THREE.Mesh(new THREE.SphereGeometry(1, 96, 64), new THREE.ShaderMaterial({ uniforms: { uSun: { value: new THREE.Vector3() }, uLand: { value: new THREE.Color() }, uSea: { value: new THREE.Color() }, uAir: { value: new THREE.Color() }, uEye: { value: new THREE.Vector3() }, uSeed: { value: 0 }, uT: { value: 0 }, uBurning: { value: 0 } }, vertexShader: "varying vec3 vN, vP; void main(){ vN = normalize(mat3(modelMatrix) * normal); vec4 w = modelMatrix * vec4(position, 1.); vP = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }", fragmentShader: WORLD }));
+    this.planet = new THREE.Mesh(new THREE.SphereGeometry(1, 96, 64), new THREE.ShaderMaterial({ uniforms: { uSun: { value: new THREE.Vector3() }, uLand: { value: new THREE.Color() }, uSea: { value: new THREE.Color() }, uAir: { value: new THREE.Color() }, uEye: { value: new THREE.Vector3() }, uSeed: { value: 0 }, uT: { value: 0 }, uBurning: { value: 0 }, uShine: { value: 1 } }, vertexShader: "varying vec3 vN, vP; void main(){ vN = normalize(mat3(modelMatrix) * normal); vec4 w = modelMatrix * vec4(position, 1.); vP = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }", fragmentShader: WORLD }));
     this.planet.visible = false; this.scene.add(this.planet);
     this.mixer = new THREE.ShaderMaterial({ uniforms: { uSolid: { value: this.solid.texture }, uFire: { value: this.over.texture } }, vertexShader: FULL, fragmentShader: MIX, depthTest: false, depthWrite: false });
     this.grade = new THREE.ShaderMaterial({ uniforms: { uMain: { value: this.mixed.texture }, uT: { value: 0 }, uExpose: { value: 1 }, uGrain: { value: 0.05 }, uBleach: { value: 0 }, uDark: { value: new THREE.Color() }, uLight: { value: new THREE.Color(1, 1, 1) }, uSize: { value: this.size }, uFlare: { value: 0 }, uSunAt: { value: new THREE.Vector3() } }, vertexShader: FULL, fragmentShader: GRADE, depthTest: false, depthWrite: false });
@@ -191,7 +196,7 @@ export class WarStage {
     for (const w of this.shields.values()) { this.fire.scene.remove(w.mesh); w.mesh.material.dispose(); }
     this.shields.clear();
     if (this.dangers) { this.scene.remove(this.dangers.solid); this.dangers.dispose(); this.dangers = null; }
-    this.missiles = [];
+    this.missiles = []; this.booms = [];
     if (this.watcher) this.watcher.root.visible = false; this.fire.clear(); this.staged = null;
   }
 
@@ -217,7 +222,7 @@ export class WarStage {
     await Promise.all([...s.actors.map((a) => this.hull(a.id, a.kind).load()), ...this.ranks.map((r) => r.load())]);
     for (const a of s.actors) this.hulls.get(a.id)?.cut(a.breaks?.cuts ?? []);
     const kinds = new Map(s.actors.map((a) => [a.id, a.kind]));
-    ({ struck: this.struck, missiles: this.missiles } = bake(this.fire, s, this.hulls, (who) => this.half(kinds.get(who) ?? "destroyer")));
+    ({ struck: this.struck, missiles: this.missiles, booms: this.booms } = bake(this.fire, s, this.hulls, (who) => this.half(kinds.get(who) ?? "destroyer")));
     this.strew(s.rocks ?? [], s.ice);
     if (s.dust) { this.dust = new Dust(s.dust, s.world?.at ?? [0, 0, 0]); this.scene.add(this.dust.group); }
     if (s.hazards) { this.dangers = new Dangers(s.hazards, this.fire, this.cube.texture); this.scene.add(this.dangers.solid); this.dangers.lay(); }
@@ -246,11 +251,11 @@ export class WarStage {
       if (v.gun !== "phase" || t < v.start || t > v.end + 0.35 || !a || !g || !("on" in v.to) || !("on" in v.from)) continue;
       const w = v.to.where ?? [0, 0, 0], o = v.from.where ?? [0, 0, 0], k = Math.min(1, (t - v.start) / 0.3) * Math.min(1, (v.end + 0.35 - t) / 0.35) * (0.96 + 0.04 * Math.sin(t * 11)), h = this.half(a.kind), hg = this.half(g.kind), size = (x: Vec) => ({ len: 0, unit: 1, half: x });
       const gun = this.hulls.get(g.id), seat = gun?.mounts?.seat(v, o, () => new THREE.Vector3(1, 0, 0)), own = seat && [0, 1, 2].map((n): Vec => { const p = gun!.mounts!.mouth(seat, t, n); return [(p.x * gun!.unit) / hg[0], (p.y * gun!.unit) / hg[1], (p.z * gun!.unit) / hg[2]]; });
-      const mid = placeOn(g, size(hg), own?.[1] ?? o, t), on = (t < (a.shield?.until ?? -Infinity) ? meets(a, h, mid, w, t)?.at : undefined) ?? placeOn(a, size(h), w, t), off = strays(v, t);
-      // Off its mark it goes on past, into the dark.
-      const past = (i: 0 | 1 | 2) => mid[i] + (on[i] + off![i] - mid[i]) * 1.6, at: Vec = off ? [past(0), past(1), past(2)] : on;
-      // Three of them, a little apart, that meet on the mark.
-      for (const spot of own ?? ([[0, -0.16], [0.1, 0], [0, 0.16]] as const).map(([y, z]): Vec => [o[0], o[1] + y, o[2] + z])) { const from = placeOn(g, size(hg), spot, t); this.beams.push({ at, back: [from[0] - at[0], from[1] - at[1], from[2] - at[2]], k }); }
+      const mid = placeOn(g, size(hg), own?.[1] ?? o, t), on = (t < (a.shield?.until ?? -Infinity) ? meets(a, h, mid, w, t)?.at : undefined) ?? placeOn(a, size(h), w, t);
+      // Each lens throws a short line to one point just ahead of the gun, and from there it is one beam, the same from wherever it is seen.
+      const run: Vec = [on[0] - mid[0], on[1] - mid[1], on[2] - mid[2]], far = Math.hypot(...run) || 1, ahead = Math.min(far * 0.3, 60 * (gun?.unit ?? 0.12) * (seat?.size ?? 1)), meet: Vec = [mid[0] + (run[0] / far) * ahead, mid[1] + (run[1] / far) * ahead, mid[2] + (run[2] / far) * ahead];
+      for (const spot of own ?? [o]) { const from = placeOn(g, size(hg), spot, t); this.beams.push({ at: meet, back: [from[0] - meet[0], from[1] - meet[1], from[2] - meet[2]], k, wide: 0.45 }); }
+      this.beams.push({ at: on, back: [meet[0] - on[0], meet[1] - on[1], meet[2] - on[2]], k, wide: v.size ?? 1 });
     }
     for (const l of s.lights ?? []) {
       const a = s.actors.find((x) => x.id === l.on), first = l.path[0]![0], last = l.path.at(-1)![0], k = Math.min(1, (t - first) / 1.2, (last - t) / 1.2);
@@ -267,7 +272,7 @@ export class WarStage {
     this.fit(w, h);
     this.dress(air, t);
     this.fire.frame();
-    for (const b of this.beams) { this.fire.trail(b.at, b.back, 9, 0x3f7cff, 0.5 * b.k); this.fire.trail(b.at, b.back, 1.5, 0xa8d0ff, 7 * b.k); }
+    for (const b of this.beams) { this.fire.trail(b.at, b.back, 3.6 * b.wide, 0x3f7cff, 1.1 * b.k); this.fire.trail(b.at, b.back, 1.1 * b.wide, 0xa8d0ff, 8 * b.k); }
     this.beams = [];
     for (const l of this.shafts) this.fire.trail(l.at, l.back, l.wide, l.tint, l.glow);
     this.shafts = [];
@@ -293,6 +298,8 @@ export class WarStage {
     this.fly(crafts); this.dangers?.lines(t);
     if (this.missiles.length && !this.rounds) { this.rounds = new Missiles(); this.scene.add(this.rounds.mesh); }
     this.rounds?.at(this.staged ? this.missiles : [], t, this.fire);
+    if (this.booms.length && !this.waves) { this.waves = new Booms(this.fire.shared); this.fire.scene.add(this.waves.mesh); }
+    this.waves?.at(this.staged ? this.booms : [], t);
     this.aim(shot, air.hand, t, w / Math.max(1, h));
     this.streak();
     // In the wheelhouse only while the lens is: over her own keel line. A cut outside in the middle of a speech has no glass round it.
@@ -425,7 +432,7 @@ export class WarStage {
     g["uExpose"]!.value = grade?.exposure ?? 1; g["uGrain"]!.value = grade?.grain ?? 0.055; g["uBleach"]!.value = grade?.bleach ?? 0.12;
     g["uDark"]!.value.set(grade?.dark ?? "#2a4a6a"); g["uLight"]!.value.set(grade?.light ?? "#fff4e4"); g["uT"]!.value = t % 100;
     this.planet.material.uniforms["uT"]!.value = t;
-    if (world) { const m = world.drift ?? [0, 0, 0]; this.planet.position.set(world.at[0] + m[0] * t, world.at[1] + m[1] * t, world.at[2] + m[2] * t); this.ring?.position.copy(this.planet.position); }
+    if (world) { const m = world.drift ?? [0, 0, 0]; this.planet.position.set(world.at[0] + m[0] * t, world.at[1] + m[1] * t, world.at[2] + m[2] * t); this.ring?.position.copy(this.planet.position); if (this.ring) this.ring.material.uniforms["uCover"]!.value = this.staged?.s.dust?.cover ?? 0; this.staged?.s.dust?.holes?.forEach((h, i) => { this.ring?.material.uniforms["uHoles"]!.value[i]?.set(...h.at, h.r * (1 - Math.exp(-Math.max(0, t - h.from) / 1.6))); }); }
     if (key === this.skyKey) return;
     this.skyKey = key;
     const sun = new THREE.Vector3(...sky.sun).normalize(), u = this.sky.uniforms, tint = new THREE.Color(sky.sunTint);
@@ -445,13 +452,13 @@ export class WarStage {
     if (this.ring) { this.scene.remove(this.ring); this.ring.geometry.dispose(); this.ring.material.dispose(); this.ring = null; }
     if (world?.ring) {
       const { inner, outer, tint } = world.ring;
-      this.ring = new THREE.Mesh(new THREE.RingGeometry(inner, outer, 256, 1), new THREE.ShaderMaterial({ side: THREE.DoubleSide, transparent: true, depthWrite: false, uniforms: { uTint: { value: new THREE.Color(tint) }, uEnds: { value: new THREE.Vector2(inner, outer) }, uEye: this.planet.material.uniforms["uEye"]! }, vertexShader: "varying vec3 vP; varying float vR; void main(){ vR = length(position.xy); vec4 w = modelMatrix * vec4(position, 1.); vP = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }", fragmentShader: RING }));
+      this.ring = new THREE.Mesh(new THREE.RingGeometry(inner, outer, 256, 1), new THREE.ShaderMaterial({ side: THREE.DoubleSide, transparent: true, depthWrite: false, uniforms: { uTint: { value: new THREE.Color(tint) }, uEnds: { value: new THREE.Vector2(inner, outer) }, uEye: this.planet.material.uniforms["uEye"]!, uCover: { value: 0 }, uHoles: { value: Array.from({ length: 4 }, () => new THREE.Vector3()) } }, vertexShader: "varying vec3 vP; varying float vR; void main(){ vR = length(position.xy); vec4 w = modelMatrix * vec4(position, 1.); vP = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }", fragmentShader: RING }));
       this.ring.rotation.x = -Math.PI / 2; this.ring.position.set(...world.at); this.ring.frustumCulled = false; this.scene.add(this.ring);
     }
     if (world) {
       const p = this.planet.material.uniforms;
       this.planet.position.set(...world.at); this.planet.scale.setScalar(world.r);
-      p["uSun"]!.value.copy(sun); p["uLand"]!.value.set(world.land); p["uSea"]!.value.set(world.sea); p["uAir"]!.value.set(world.air); p["uSeed"]!.value = world.seed; p["uBurning"]!.value = world.burning ?? 0;
+      p["uSun"]!.value.copy(sun); p["uLand"]!.value.set(world.land); p["uSea"]!.value.set(world.sea); p["uAir"]!.value.set(world.air); p["uSeed"]!.value = world.seed; p["uBurning"]!.value = world.burning ?? 0; p["uShine"]!.value = world.shine ?? 1;
     }
   }
 
