@@ -102,8 +102,8 @@ type Rgb = readonly [number, number, number];
 const LOOKS: Readonly<Record<string, EyeLook>> = {
   // cocky: an ox's wide pupil in amber, lids half down, one brow up
   hodag: { inner: [1, 0.62, 0.08], outer: [0.75, 0.2, 0.01], white: [0.95, 0.85, 0.62], iris: 0.82, pupil: [0.5, 0.4], slit: 0, upper: 0.5, lower: 0.62, slant: -0.22, cock: 0.16, size: 1.0, sink: 0.15, lid: [1, 1, 1], socket: [0.35, 0.35, 0.35], wet: 0.1 },
-  // weepy: big brown eyes, the inner corners lifted, brimming
-  squonk: { inner: [0.5, 0.24, 0.08], outer: [0.13, 0.05, 0.02], white: [0.93, 0.86, 0.8], iris: 0.98, pupil: [0.6, 0.6], slit: 0, upper: 0.62, lower: 0.72, slant: 0.42, cock: 0, size: 1.3, sink: 0.12, lid: [0.85, 0.68, 0.66], socket: [0.75, 0.45, 0.42], wet: 1 },
+  // shy: big brown eyes, open, the inner corners a little lifted, damp
+  squonk: { inner: [0.5, 0.24, 0.08], outer: [0.13, 0.05, 0.02], white: [0.93, 0.86, 0.8], iris: 0.98, pupil: [0.6, 0.6], slit: 0, upper: 0.84, lower: 0.9, slant: 0.22, cock: 0, size: 1.3, sink: 0.12, lid: [0.85, 0.68, 0.66], socket: [0.84, 0.65, 0.62], wet: 0.5 },
   // grumpy: an ape's small hazel eyes under a heavy lid that drops to the nose
   agropelter: { inner: [0.72, 0.36, 0.08], outer: [0.24, 0.08, 0.02], white: [0.95, 0.86, 0.72], iris: 0.7, pupil: [0.42, 0.42], slit: 0, upper: 0.5, lower: 0.5, slant: -0.42, cock: 0, size: 1.15, sink: 0.1, lid: [0.55, 0.62, 0.6], socket: [0.42, 0.3, 0.28], wet: 0.1 },
   // startled: a hare's dark eye, all iris, wide open in a pale ring

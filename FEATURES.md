@@ -1103,7 +1103,7 @@ A game's cutscenes are director scenes. `?scene=<name>&t=<seconds>` holds any fr
 
 ### The first five beasts have real skin, fur and eyes
 
-In Mythic Masters, the five starter beasts wear the skin of the animal they are most like: ox, toad, ape, hare and gecko. Their eyes are wet, with eyelids that show a mood. The hodag is cocky and the squonk is near tears. They blink, look at the other fighter, and shut their eyes tight when a blow hurts.
+In Mythic Masters, the five starter beasts wear the skin of the animal they are most like: ox, toad, ape, hare and gecko. Their eyes are wet, with eyelids that show a mood. The hodag is cocky and the squonk is shy. They blink, look at the other fighter, and shut their eyes tight when a blow hurts.
 
 <details><summary>More</summary>
 
