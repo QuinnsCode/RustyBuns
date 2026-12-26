@@ -15,6 +15,8 @@ const FRONT = 3000, CHANNEL = 3450, BACK = 3960;
 type Way = NonNullable<Actor["path"]>;
 /** Gap to gap, stopping to shoot; and out into the open when the ice comes down. */
 const SLY: Way = [[-10, -180, 30, CHANNEL], [22, 250, 30, CHANNEL], [36, 480, 30, CHANNEL], [43, 530, 30, CHANNEL], [52, 1060, 30, CHANNEL], [58, 1110, 30, CHANNEL], [65.5, 1560, 30, CHANNEL], [76, 1640, 30, CHANNEL], [80, 1970, 30, CHANNEL], [85, 2020, 30, CHANNEL], [96, 2420, 30, CHANNEL], [RUNS, 2460, 30, CHANNEL], [127, 2580, 34, 3270], [135, 2790, 44, 2820], [145, 3220, 60, 2420], [160, 4000, 86, 2050], [200, 6400, 120, 1200]];
+/** Where her nose is: along the channel, however she stops and starts, and one long turn out of it. */
+const NOSE: Way = [[-10, 0, 0, 0], [100, 1100, 0, 0], [112, 1220, 0, -6], [121, 1300, 3, -36], [130, 1362, 8, -100], [142, 1444, 16, -188], [160, 1592, 32, -290], [200, 1950, 74, -470]];
 /** The mountains. In front: between them are the gaps she shoots through. */
 const wall = (x: number, r: number, seed: number, z = FRONT): Rock => ({ at: [x, (chance(seed, 3) - 0.4) * 90, z + (chance(seed, 4) - 0.5) * 120], r, seed });
 const HIDES = [wall(1673, 118, 12), wall(2130, 205, 6), wall(2510, 185, 23), wall(2875, 170, 9)];
@@ -64,7 +66,7 @@ export const byrne: Staging = {
       power: { cores: 1, plan: [{ at: -10, shield: 0.25, drive: 0.45, guns: 0.1 }, { at: 56, shield: 1, drive: 0, guns: 0 }, { at: BARE, shield: 0, drive: 0.6, guns: 0.4 }] } },
     { id: "flagship", kind: "dreadnought", at: [LINE.flagship, 135, 0], vel: [GO, 0, 0], drive: 0.5, ready: 108, ...lost },
     { id: "vigil", kind: "destroyer", at: [LINE.vigil, 105, 0], vel: [GO, 0, 0], drive: 0.5, ...lost },
-    { id: "eel", kind: "cruiser", at: [0, 0, 0], path: SLY, heavy: 1.5, shield: { until: DOWN, failing: 12 }, armor: THIN, spin: [0.01, 0.01, 0.03], dark: GONE + 0.4, breaks: { at: GONE, cuts: [-0.25, 0.2], apart: 0.35, lead: 3, how: "burn" },
+    { id: "eel", kind: "cruiser", at: [0, 0, 0], path: SLY, steers: NOSE, heavy: 1.5, shield: { until: DOWN, failing: 12 }, armor: THIN, spin: [0.01, 0.01, 0.03], dark: GONE + 0.4, breaks: { at: GONE, cuts: [-0.25, 0.2], apart: 0.35, lead: 3, how: "burn" },
       power: { cores: 1, plan: [{ at: -10, shield: 0, drive: 0.25, guns: 0.7 }, { at: RUNS - 1.5, shield: 0.4, drive: 0.6, guns: 0 }, { at: DOWN, shield: 0, drive: 1, guns: 0 }] } },
     // Another of them, further on, who has not fired yet.
     { id: "other", kind: "cruiser", at: [6100, 40, CHANNEL - 60], vel: [0, 0, 0], drive: 0.03, ready: 146, power: { cores: 1, plan: [{ at: -10, shield: 0, drive: 0.03, guns: 0.97 }] } },
