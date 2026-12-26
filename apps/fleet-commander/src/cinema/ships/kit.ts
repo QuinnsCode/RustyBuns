@@ -40,7 +40,7 @@ class Slot {
   n = 0; faces = 0;
   pos = new Float32Array(3 << 12); nor = new Int8Array(4 << 12); uv = new Float32Array(2 << 12); size = new Uint16Array(4 << 12); tone = new Uint8Array(4 << 12); idx = new Uint32Array(6 << 10);
   room(corners: number, tris: number) {
-    if ((this.n + corners) * 3 > this.pos.length) { const grow = <T extends Float32Array | Int8Array | Uint16Array | Uint8Array>(a: T, b: T): T => { b.set(a as never); return b; }; const k = this.pos.length / 3 * 2; this.pos = grow(this.pos, new Float32Array(k * 3)); this.nor = grow(this.nor, new Int8Array(k * 4)); this.uv = grow(this.uv, new Float32Array(k * 2)); this.size = grow(this.size, new Uint16Array(k * 4)); this.tone = grow(this.tone, new Uint8Array(k * 4)); }
+    if ((this.n + corners) * 3 > this.pos.length) { const grow = <T extends { set(from: ArrayLike<number>): void }>(a: ArrayLike<number>, b: T): T => { b.set(a); return b; }; const k = this.pos.length / 3 * 2; this.pos = grow(this.pos, new Float32Array(k * 3)); this.nor = grow(this.nor, new Int8Array(k * 4)); this.uv = grow(this.uv, new Float32Array(k * 2)); this.size = grow(this.size, new Uint16Array(k * 4)); this.tone = grow(this.tone, new Uint8Array(k * 4)); }
     if ((this.faces + tris) * 3 > this.idx.length) { const b = new Uint32Array(this.idx.length * 2); b.set(this.idx); this.idx = b; }
   }
 }
