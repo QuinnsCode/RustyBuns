@@ -183,6 +183,19 @@ test("a pipeline PR's dry drop builds one app per build path, never a tests-only
   };
   expect(dropSample(apps)).toEqual(["plain", "custom", "native"]);
   expect(dropSample({ plain: {} })).toEqual(["plain"]);
+  expect(dropSample(apps, new Set(["native-2", "tests-only"]))).toEqual(["plain", "custom", "native-2"]); // the row the PR edited, not another
+});
+
+// #8418: fm-daw's browser journeys took the desktop builds on GitHub's Macs past their 45 minutes. The builds act as if
+// they had no Chrome, so each test that needs one skips itself; the web lanes still run every file, Chrome and all.
+test("fm-daw's desktop builds run its tests with no Chrome, and its web lanes run every test file with one", async () => {
+  const ci = async (...args: string[]) => (await Bun.$`bun ${import.meta.dir}/ci-apps.ts ${args}`.text()).trim().split("\n");
+  const builds: { target: string; test: string }[] = JSON.parse((await ci("drop", "fm-daw"))[0]!.slice("build=".length)).include;
+  expect(builds.map((b) => b.target).sort()).toEqual(["darwin-arm64", "darwin-x64", "linux-arm64", "linux-x64", "windows-arm64", "windows-x64"]);
+  for (const b of builds) expect(b.test).toStartWith("CHROME=none bun test test");
+  const lanes = await ci("lanes", "fm-daw");
+  expect(lanes.filter((l) => l.includes("CHROME="))).toEqual([]);
+  expect(lanes.flatMap((l) => l.match(/\.\/test\/\S+/g) ?? []).sort()).toEqual(testFiles("bun test test", join(import.meta.dir, "../apps/fm-daw")).map((f) => `./${f}`).sort());
 });
 
 // #5509: a lane checks out its own app, plus any app whose code it runs, and none of the other ~900 MB.

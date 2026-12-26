@@ -64,15 +64,17 @@ export function catalogue(parts: readonly PartT[]): string {
   return out.join("\n");
 }
 
+/** Whether the doc says what the entries do. A Windows checkout gives it CRLF line ends, which don't count. */
+export const upToDate = (doc: string, parts: readonly PartT[]) => doc.replaceAll("\r\n", "\n") === catalogue(parts);
+
 if (import.meta.main) {
   help(import.meta.path);
-  const text = catalogue(loadParts());
+  const parts = loadParts();
   if (process.argv.includes("--check")) {
-    const now = readFileSync(DOC, "utf8");
-    if (now !== text) { console.error("docs/PARTS.md is out of date: run bun scripts/parts.ts"); process.exit(1); }
+    if (!upToDate(readFileSync(DOC, "utf8"), parts)) { console.error("docs/PARTS.md is out of date: run bun scripts/parts.ts"); process.exit(1); }
     console.log("parts: ok");
   } else {
-    writeFileSync(DOC, text);
+    writeFileSync(DOC, catalogue(parts));
     console.log(`parts: wrote docs/PARTS.md`);
   }
 }
