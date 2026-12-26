@@ -66,7 +66,7 @@ export function* recording(b: Beast, id: string, c: Clip, old = false): Generato
 }
 
 /** The numbers beside the picture: what an eye calls "skating", "popping" and "a foot that never stands". */
-export function measure(t: Take, b: Beast) {
+export function measure(t: Take) {
   const tall = t.pair[0].tall, H = t.me.hips;
   const went = H.slice(1).reduce((a, v, i) => a + Math.hypot(v.x - H[i]!.x, v.z - H[i]!.z), 0);
   const slid = t.me.feet.reduce((a, f) => a + f.slid.reduce((x, y) => x + y, 0), 0) / (t.me.feet.length || 1);

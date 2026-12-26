@@ -33,7 +33,7 @@ import { loadGlb } from "@rustybuns/rig/model";
 import { feetOf, feetPaired, wingsOf, type BeastRig } from "../src/beasts.ts";
 import { SHEET_WHO } from "../src/roster.ts";
 import { judge, OUT, shoot } from "./beast-loop.ts";
-import { Drawing, rigid, sheetBones } from "./sheet-bones.ts";
+import { Drawing, rigid, sheetBones, skinReach } from "./sheet-bones.ts";
 import { help } from "../../../scripts/help.ts";
 import { queued } from "../../../scripts/blender-queue.ts";
 
@@ -148,7 +148,7 @@ async function rig(id: string, feet: number, expectWings?: number, knobs?: Retur
   const found = drawn ? drawn.feet : feetOf(r, tips, height);
   const wings = wingsOf(r, tips.filter((t) => !found.includes(t)), height, extent, expectWings);
   // timings are wall-clock: zeroed in the file, so a rebuild of an unchanged beast is byte for byte the same
-  const sidecar: BeastRig = { ...rigToWire(r), timings: { voxelize: 0, distance: 0, skeleton: 0, weights: 0 }, tips, feet: found, wings, height: +height.toFixed(4), extent: +extent.toFixed(4), ...(drawn ? { names: drawn.names } : {}) };
+  const sidecar: BeastRig = { ...rigToWire(r), timings: { voxelize: 0, distance: 0, skeleton: 0, weights: 0 }, tips, feet: found, wings, height: +height.toFixed(4), extent: +extent.toFixed(4), ...(drawn ? { names: drawn.names, skin: skinReach(model.positions) } : {}) };
   await Bun.write(join(APP, "public", "models", `${id}.rig.json`), JSON.stringify(sidecar));
   const paired = feetPaired(r, found, extent);
   return { joints: r.parents.length, tips: tips.length, feet: found.length, paired, wings: wings.length, ms, ok: found.length === feet && paired && (expectWings === undefined || wings.length === expectWings), tris: model.triangles };

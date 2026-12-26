@@ -84,7 +84,7 @@ function side() {
 function reads() {
   const ul = $("#read"); ul.replaceChildren();
   if (!take || !beast) return;
-  const n = measure(take, beast);
+  const n = measure(take);
   const row = (k: string, v: string, bad = false) => { const li = document.createElement("li"), b = document.createElement("b"); b.textContent = v; if (bad) b.className = "bad"; li.append(k, b); ul.append(li); };
   row("Body moves", `${n.went.toFixed(2)} m`);
   row("Feet slide", n.slide === null ? `${(n.slid * 100).toFixed(0)} cm` : `${(n.slide * 100).toFixed(0)}% of that`, n.slide !== null && n.slide > 0.08);
@@ -212,7 +212,7 @@ renderer.setAnimationLoop((now) => {
 /** For an agent at the page: every move's numbers, a strip of frames, and what the owner said. */
 const studio = {
   calls: () => calls,
-  numbers: () => { if (!beast) return []; const b = beast, back = clip, out = shown().map((c) => { take = shoot(b, c); const n = measure(take, b); return { id: c.id, move: take.move, states: [...new Set(take.state)], went: +n.went.toFixed(2), slid: +n.slid.toFixed(2), slide: n.slide === null ? null : +n.slide.toFixed(2), jolt: Math.round(n.jolt), down: n.down.map((d) => +d.toFixed(2)) }; }); choose(back); return out; },
+  numbers: () => { if (!beast) return []; const b = beast, back = clip, out = shown().map((c) => { take = shoot(b, c); const n = measure(take); return { id: c.id, move: take.move, states: [...new Set(take.state)], went: +n.went.toFixed(2), slid: +n.slid.toFixed(2), slide: n.slide === null ? null : +n.slide.toFixed(2), jolt: Math.round(n.jolt), down: n.down.map((d) => +d.toFixed(2)) }; }); choose(back); return out; },
   strip: (n = 8, w = 300, h = 220, from = 0, to = take!.frames - 1) => {
     const out = document.createElement("canvas"); out.width = w * Math.min(n, 4); out.height = h * Math.ceil(n / 4);
     const g = out.getContext("2d")!; playing = false; pressed();

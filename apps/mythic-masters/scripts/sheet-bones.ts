@@ -66,3 +66,11 @@ export function rigid(model: Model, r: RigResult) {
     }
   }
 }
+
+/** How far the skin itself goes: forward, along and across. A sheet's skeleton stops inside the snout and the toes, so its
+ * joints would measure the body short (frames.ts `drawn`). */
+export function skinReach(p: ArrayLike<number>): [number, number, number] {
+  let front = 0, long = 0, wide = 0;
+  for (let i = 0; i < p.length; i += 3) { front = Math.max(front, p[i]!); long = Math.max(long, Math.abs(p[i]!)); wide = Math.max(wide, Math.abs(p[i + 2]!)); }
+  return [+front.toFixed(4), +long.toFixed(4), +wide.toFixed(4)];
+}

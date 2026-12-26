@@ -44,6 +44,8 @@ export const BeastRig = obj({
   fitTo: opt(arr(num(-1e4, 1e4), 6, { min: 6 })), from: opt(str(32)),
   /** Each joint's name, on a rig taken from the beast's sheet (scripts/sheet-bones.ts): `head`, `jaw`, `l_elbow`. */
   names: opt(arr(str(40), 1024)),
+  /** On such a rig, how far the skin goes forward, along and across: its joints stop inside the snout and the toes. */
+  skin: opt(arr(num(0, 2), 3, { min: 3 })),
 });
 export type BeastRig = Of<typeof BeastRig>;
 

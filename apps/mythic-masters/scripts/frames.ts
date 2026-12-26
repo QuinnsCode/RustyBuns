@@ -40,8 +40,8 @@ export function drawn(c: Creature) {
   const b = fitBox(c), k = Math.min(b.height / rig.height, (b.radius * 4) / rig.extent), J = f32(rig.joints), height = rig.height * k;
   const span = (axis: 0 | 2) => { let far = 0; for (let j = axis; j < J.length; j += 3) far = Math.max(far, Math.abs(J[j]!)); return far * k; };
   // Its rest pose hangs its arms: a body that stands up strikes from an arm's length out, not from its chest.
-  const front = Math.max(0.4 * height, ...rig.tips.map((t) => J[t * 3]! * k));
-  return { height, half: (rig.extent / 2) * k, front, long: span(0), wide: span(2) };
+  const front = Math.max(0.4 * height, rig.skin ? rig.skin[0]! * k : Math.max(...rig.tips.map((t) => J[t * 3]! * k)));
+  return { height, half: (rig.extent / 2) * k, front, long: rig.skin ? rig.skin[1]! * k : span(0), wide: rig.skin ? rig.skin[2]! * k : span(2) };
 }
 /** What src/shape.json holds for a creature (roster.ts `shapes`): the drawn body as a fight reads it. A long body is
  * still one round box, as big around as the drawn one is long by wide. */

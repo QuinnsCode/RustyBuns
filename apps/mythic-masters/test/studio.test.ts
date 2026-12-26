@@ -18,15 +18,20 @@ async function beast(id: string): Promise<Beast> {
   return jointed({ sheet, model: await loadGlb(await Bun.file(join(MODELS, `${id}.glb`)).arrayBuffer(), id), rig: rigFromWire({ ...sheet, grid: { ...sheet.grid, dims: three(sheet.grid.dims), origin: three(sheet.grid.origin) } }) });
 }
 
-test("the hodag walks, trots, runs, backs off, circles and swings on mirrored legs that hold the ground", async () => {
-  const b = await beast("hodag"), names = b.sheet.names ?? [], J = b.rig.joints, who = ROSTER.find((c) => c.id === "hodag")!;
+const hodag = beast("hodag");
+test("the hodag's left side is its right side's mirror, with a head and a jaw of its own", async () => {
+  const b = await hodag, names = b.sheet.names ?? [], J = b.rig.joints;
   expect(names).toEqual(expect.arrayContaining(["hip", "chest", "neck", "head", "jaw", "l_ffoot", "r_ffoot"]));
   names.forEach((n, j) => {
     if (!n.startsWith("l_")) return;
     const r = names.indexOf(`r_${n.slice(2)}`);
     for (const [k, side] of [1, 1, -1].entries()) expect(J[r * 3 + k]! * side).toBeCloseTo(J[j * 3 + k]!, 2);
   });
-  for (const id of ["walk", "trot", "run", "back", "circle", "light", "heavy", "charged"]) {
+});
+
+for (const ids of [["walk", "trot"], ["run", "back"], ["circle", "light"], ["heavy", "charged"]]) test(`the hodag's feet hold the ground: ${ids.join(", ")}`, async () => {
+  const b = await hodag, who = ROSTER.find((c) => c.id === "hodag")!;
+  for (const id of ids) {
     const clip = CLIPS.find((c) => c.id === id)!, m = newMatch(who, who);
     place(m, clip);
     const p = new Puppet(b, body(who), who.archetype);
@@ -50,7 +55,7 @@ test("the hodag walks, trots, runs, backs off, circles and swings on mirrored le
 });
 
 test("the hodag's launcher leaves the ground and its feet go with it, and its tail never goes through the floor", async () => {
-  const b = await beast("hodag"), who = ROSTER.find((c) => c.id === "hodag")!;
+  const b = await hodag, who = ROSTER.find((c) => c.id === "hodag")!;
   for (const id of ["launcher", "beam", "heavy", "run"]) {
     const clip = CLIPS.find((c) => c.id === id)!, m = newMatch(who, who);
     place(m, clip);
