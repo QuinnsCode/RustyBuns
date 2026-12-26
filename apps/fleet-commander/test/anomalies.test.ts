@@ -165,6 +165,15 @@ test("a fleet that never launches wins nothing, whatever road the anomalies send
   }
 });
 
+// Seeds 20 and 28 burned the base seconds before she could jump; in 25 a thermal layer hid the flagship until its guns
+// were on her (#8449).
+for (const [seed, temper] of [...TEMPERS.map((t) => [20, t] as const), ...TEMPERS.map((t) => [28, t] as const), [25, "zealot"] as const])
+  test(`a fleet that never launches lets her jump: seed ${seed}, ${temper}`, () => {
+    const w = battle({ seed, kind: "assault", strength: 2, temper, ground: quickGround(seed) });
+    while (!w.outcome) { autoCommander(w, "torpedo-run", "never"); step(w, brains); }
+    expect([w.outcome, w.ships.some((s) => s.core?.jumped)]).toEqual(["loss", true]);
+  });
+
 test("a seed lays two or three different kinds, every kind and every find turns up, and it plays the same twice", () => {
   const kinds = new Set<string>(), finds = new Set<string>();
   for (let seed = 1; seed <= 60; seed++) for (const g of [quickGround(seed), armadaGround(seed)]) {
