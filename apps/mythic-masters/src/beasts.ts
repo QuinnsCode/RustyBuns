@@ -874,6 +874,8 @@ const BOWS = 0.3;
 const QUICK = { up: 0.55, down: 0.8 } as const;
 /** How far round (radians) an arm may go in a blow. */
 const ARM_ROUND = 2.8;
+/** The four-legged kinds that strike with a paw. */
+const PAWS: ReadonlySet<string> = new Set(["feline", "heavy"]);
 /** The most a folded leg holds its hip up over where the pose has it, of its height. */
 const HOLD_UP = 0.3;
 /** How a beast dodges (hop.ts), by its kind of body. */
@@ -973,6 +975,10 @@ export class Puppet {
   private held = 0;
   private readonly headParts = new Set<number>();
   private readonly arms: ArmSwing;
+  /** A cat or a bear jabs with a front paw, the other one each time. */
+  private readonly paws = new ArmSwing([{ side: -1, long: 1 }, { side: 1, long: 1 }]);
+  private readonly swipes: boolean;
+  private pawing: Foot | null = null;
   /** The flesh on its limbs (muscle.ts). */
   readonly muscles: Muscles;
   private readonly gq = new THREE.Quaternion();
@@ -1172,6 +1178,7 @@ export class Puppet {
     this.plain = { ...PLAIN, roll: this.gait.roll, bend: this.gait.shoulder }; this.leg = { ...this.plain };
     this.legs = legsOf(model.name, sheet.feet.length, this.plain);
     this.idle = idleOf(model.name);
+    this.swipes = KNEES.on && PAWS.has(quadOf(model.name) ?? "");
     this.hopWay = hopOf(model.name, sheet.feet.length);
     this.strike = strikeOf(model.name);
     this.hit = hitOf(model.name);
@@ -1704,6 +1711,7 @@ export class Puppet {
     this.walk = walking; this.sway = sway;
     // an upright one with arms hits with them; one with a throw of its own (the agropelter) keeps it
     if (KNEES.on && this.feet.length === 2 && !this.gait.hose) this.arms.step(dt, pose && !blow ? pose.slot : null, wind, mk);
+    if (this.swipes) this.paws.step(dt, pose && !blow && pose.slot === "light" ? "light" : null, wind, mk);
     this.throwWind = this.gait.hose ? wind : 0; this.throwK = this.gait.hose ? mk : 0;
     if (stunK) roll += Math.sin(tick * 1.7) * 0.07 * stunK;
     // landing: the harder the fall, the deeper the squash, springing back up
@@ -2017,7 +2025,11 @@ export class Puppet {
         this.onLand(ft.to); ft.ahead = 0;
         ft.t = 0;
       }
+      const swiping = this.paws.on > 0.06 ? this.feet.find((ft) => ft.fold && ft.place % 2 && Math.sign(ft.home.z - this.rest.z) === this.paws.side) ?? null : null;
+      if (this.pawing && this.pawing !== swiping) { const ft = this.pawing; ft.from.copy(ft.planted); this.homeWorld(ft, ft.to).y = f.pos.y; ft.swing = 0.12; ft.t = 0; ft.ahead = 0; }
+      this.pawing = swiping;
       for (const ft of this.feet) {
+        if (ft === swiping) { this.swipe(ft); continue; }
         if (ft.t < 1) {
           ft.t = Math.min(1, ft.t + dt / ft.swing);
           // the body turns or slows while the foot is up: it goes on being aimed at where it will be wanted
@@ -2312,6 +2324,16 @@ export class Puppet {
     }
   }
 
+  /** The paw's way through a swipe: drawn up and out beside the shoulder, round wide, and across in front of the chest. */
+  private swipe(ft: Foot) {
+    const { on, k } = this.paws, side = Math.sign(ft.home.z - this.rest.z) || 1, r = ft.reach, goal = this.tmp, home = this.tmp2;
+    goal.set(ft.hip.x + r * (-0.1 + 1.05 * k), ft.hip.y + r * (-0.4 + 0.35 * k), ft.hip.z + side * r * (0.45 - 0.7 * k + 0.35 * Math.sin(Math.PI * k)));
+    this.homeWorld(ft, home).applyMatrix4(this.inv);
+    goal.lerp(home, 1 - Math.min(1, on * 1.15));
+    ft.t = 0.5; ft.ahead = 0; ft.short = false;
+    this.ik.moveGoal(ft.tip, goal.x, goal.y, goal.z);
+    ft.planted.copy(goal).applyMatrix4(this.inner.matrixWorld);
+  }
   /** Where a foot digs in to stop the body: ahead of home the way it is going, by how fast. */
   private skid(ft: Foot, f: Fighter, out: THREE.Vector3) {
     return this.homeWorld(ft, out).add(this.tmp.set(f.vel.x, 0, f.vel.z).multiplyScalar(HOP.skid).clampLength(0, HOP.ahead * this.tall));
