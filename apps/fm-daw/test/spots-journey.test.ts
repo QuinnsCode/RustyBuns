@@ -27,7 +27,8 @@ test.skipIf(!hasChrome).each(["no-preference", "reduce"])("you land at a spot wi
   expect(await page<number>(`document.querySelectorAll("#menu [data-lesson]").length`)).toBe(0);
   const desk = await page<Spot>("qstudio.spot()");
 
-  await page(`document.querySelector('#menu [data-spot="design"]').click()`);
+  // no frame has run since the click, so the view isn't there yet, glide or cut, and the page must not say it is
+  expect(await page<boolean>(`(document.querySelector('#menu [data-spot="design"]').click(), qstudio.spot().flying)`)).toBe(true);
   await until("the view at the CAD bench", `qstudio.spot().at === "design" && !qstudio.spot().flying`);
   expect(await words()).toEqual(["The CAD bench", "Open the bench"]);
   const bench = await page<Spot>("qstudio.spot()");

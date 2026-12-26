@@ -539,7 +539,10 @@ function play() {
 let spot: SpotId = landAt(location.search);
 /** Where the view was when it last set off, and when: it glides from there to wherever it should be now. */
 let flight: { from: Pose; t0: number } | null = null, seen: Pose | null = null;
-function fly() { flight = seen && !reducedMotion() ? { from: seen, t0: performance.now() } : null; }
+function fly() {
+  flight = seen && !reducedMotion() ? { from: seen, t0: performance.now() } : null;
+  if (!flight) seen = null; // a cut: nothing is in view until the next frame draws it
+}
 function toSpot(id: SpotId) { fly(); spot = id; keepSpot(id); lessonShown(); }
 // ---- touch (../studio/touch.ts, as the jam room has it): the stick walks, a drag on the room looks, a tap uses what is
 // in the middle of the view (F, or a click, on the keys) ----
@@ -721,7 +724,7 @@ const harness = {
   /** What the chalkboard over the rack says: its title, each line (done, next or neither) and the line under them. */
   board: () => board.words(),
   /** The spot the start card is at, after going to `id` when one is given; what the view looks at, and whether it is on its way. */
-  spot: (id?: SpotId) => { if (id) toSpot(id); return { at: spot, card: phase === "menu" && !lessons.state(), flying: !!flight, view: seen }; },
+  spot: (id?: SpotId) => { if (id) toSpot(id); return { at: spot, card: phase === "menu" && !lessons.state(), flying: !!flight || !seen, view: seen }; },
   /** Into the room, without asking for the mouse. */
   start: () => { phase = "play"; menu(); },
   /** On a touch screen, what the touch controls show (../studio/touch.ts state()); null with a mouse. */

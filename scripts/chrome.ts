@@ -1,6 +1,6 @@
 // Headless Chrome over CDP, and an app's Vite dev server, for scripts and end-to-end tests that drive a page
 // (scripts/phone-smoke.ts, apps/alien-disc-golf/test/round.test.ts). Needs nothing installed beyond Chrome
-// (CHROME=/path overrides where it looks).
+// (CHROME=/path overrides where it looks, CHROME=none finds none).
 import { existsSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -58,14 +58,15 @@ export class Cdp {
   close = () => this.ws.close();
 }
 
+/** Where Chrome is, or undefined: this machine has none, or CHROME=none says to act as if it had none (a desktop build, ci-apps.ts `noBrowser`). */
 export function chromePath(): string | undefined {
+  if (process.env.CHROME === "none") return;
   return [process.env.CHROME, "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", "/usr/bin/google-chrome", "/usr/bin/chromium", "/usr/bin/chromium-browser"].find((p) => p && existsSync(p));
 }
 
-/** Software GL draws a three.js world at ~1 fps (Mythic Masters' intro never ended), so a Mac uses its GPU through Metal; anywhere else, or with CHROME_GL=software, SwiftShader.
- *  GitHub's Intel Macs have no GPU Chrome can use (it makes no WebGL context at all, #8418), so SwiftShader there too. */
+/** Software GL draws a three.js world at ~1 fps (Mythic Masters' intro never ended), so a Mac uses its GPU through Metal; anywhere else, or with CHROME_GL=software, SwiftShader. */
 export function glFlags(): string[] {
-  const software = process.platform !== "darwin" || process.env.CHROME_GL === "software" || (!!process.env.GITHUB_ACTIONS && process.arch === "x64");
+  const software = process.platform !== "darwin" || process.env.CHROME_GL === "software";
   return software ? ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] : ["--use-angle=metal", "--enable-gpu"];
 }
 
