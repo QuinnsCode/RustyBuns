@@ -36,9 +36,16 @@ const phaseOf = (f: Fighter) => { if (f.state !== "attack" || !f.act) return nul
 /** Plays the clip once, start to end, and keeps it. The caller puts `pair`'s groups in a scene, and disposes of them.
  * `old`: feet that don't hold the ground and no swings of their own, as before #8288 (with `KNEES.on` false, its legs too). */
 export function record(b: Beast, id: string, c: Clip, old = false): Take {
+  const g = recording(b, id, c, old);
+  for (;;) { const r = g.next(); if (r.done) return r.value; }
+}
+/** The same, handing back after each body made and each frame played, so a page can record while it draws. */
+export function* recording(b: Beast, id: string, c: Clip, old = false): Generator<Take["pair"][number][], Take> {
   const who = ROSTER.find((x) => x.id === id)!, m = newMatch(who, who);
   place(m, c);
-  const made = m.f.map(() => new Puppet(b, body(who), who.archetype, who.fields)), two: [Puppet, Puppet] = [made[0]!, made[1]!];
+  const puppet = () => new Puppet(b, body(who), who.archetype, who.fields), first = puppet();
+  yield [first];
+  const two: [Puppet, Puppet] = [first, puppet()];
   for (const p of two) { p.footing = old ? null : RING; if (old) p.blows = {}; if (c.draft?.legs) p.legs = { ...p.legs, ...c.draft.legs }; if (c.draft?.blows) p.blows = { ...p.blows, ...c.draft.blows }; }
   const out: Take = { clip: c, frames: c.length, pair: two, me: track(two[0], b, c.length), foe: track(two[1], b, c.length), phase: [], state: [], move: null };
   const lead = c.lead ?? 0;
@@ -49,7 +56,7 @@ export function record(b: Beast, id: string, c: Clip, old = false): Take {
     p.update(f, 1 / 60, m.tick, foe.pos, foe.b.radius);
   });
   for (let t = -lead; t < c.length; t++) {
-    play(m, c, t); draw();
+    play(m, c, t); draw(); yield two;
     if (t < 0) continue;
     keep(out.me, two[0], b, t); keep(out.foe, two[1], b, t);
     out.phase.push(phaseOf(m.f[0])); out.state.push(m.f[0].onGround || m.f[0].state !== "free" ? m.f[0].state : m.f[0].flying ? "flying" : "in the air");

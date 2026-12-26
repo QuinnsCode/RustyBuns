@@ -4,17 +4,17 @@
 // `?move=heavy` or `?beast=hodag`, `?legs=old` for the motion before #8288. No effects, camera work or hit pause here.
 // One canvas behind the page draws every tile on screen; a tile off screen gives its two bodies back.
 import * as THREE from "three";
-import { KNEES, loadBeast } from "../src/beasts.ts";
+import { KEPT, KNEES, loadBeast } from "../src/beasts.ts";
 import { Flags } from "../src/flags.ts";
 import { STARTERS } from "../src/journey.ts";
 import { body, ROSTER } from "../src/roster.ts";
 import { newMatch } from "../src/sim.ts";
 import { CLIPS, type Clip } from "./studio-clips.ts";
-import { pose, record, type Take } from "./studio-take.ts";
+import { pose, recording, type Take } from "./studio-take.ts";
 
 const $ = <T extends HTMLElement>(q: string) => document.querySelector<T>(q)!;
 const url = new URL(location.href), old = url.searchParams.get("legs") === "old";
-KNEES.on = !old;
+KNEES.on = !old; KEPT.most = 48;
 const clips = CLIPS.filter((c) => !c.draft);
 /** The starters first: they are what a new player sees. */
 const beasts = [...ROSTER].sort((a, b) => rank(a.id) - rank(b.id) || a.name.localeCompare(b.name));
@@ -47,9 +47,21 @@ async function fill() {
     t.busy = false;
     if (!b) { t.failed = true; t.el.querySelector(".name span")!.textContent = "no model"; continue; }
     if (!t.seen || !tiles.includes(t)) continue;
-    const take = record(b, t.id, t.clip, old);
+    const g = recording(b, t.id, t.clip, old);
+    let take: Take | null = null, from = performance.now();
+    for (;;) {
+      const r = g.next();
+      if (r.done) { take = r.value; break; }
+      if (performance.now() - from < 7) continue;
+      await new Promise(requestAnimationFrame); from = performance.now();
+      if (!t.seen || !tiles.includes(t)) { for (const p of r.value) p.dispose(); break; }
+    }
+    if (!take) continue;
     // the other body is a pale ghost: the eye goes to the one being judged
     for (const m of take.pair[1].materials) { m.transparent = true; m.opacity = 0.25; m.depthWrite = false; }
+    // its shaders are made while the other tiles play on: a first draw that has to wait for them stops the page for a second
+    for (const p of take.pair) await renderer.compileAsync(p.group, camera, scene);
+    if (!t.seen || !tiles.includes(t)) { for (const p of take.pair) p.dispose(); continue; }
     for (const p of take.pair) { p.group.visible = false; scene.add(p.group); }
     t.take = take;
     await new Promise(requestAnimationFrame);

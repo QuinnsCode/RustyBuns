@@ -266,6 +266,8 @@ const WEIGHT: Record<Move["slot"], number> = { light: 0.25, heavy: 1, launcher: 
 export interface Beast { model: Model; rig: RigResult; sheet: BeastRig; knees?: readonly number[] }
 /** How many beasts stay loaded: 70-odd species at ~0.3 MB each would hold 20 MB on a phone, so a long walk lets the oldest go. */
 export const BEAST_CAP = 12;
+/** How many stay loaded now: a page that draws more at once than a match does (scripts/matrix.ts) raises it, or it would lose textures it is still drawing. */
+export const KEPT = { most: BEAST_CAP };
 // A Map keeps insertion order, so the first key is the beast used longest ago: a hit moves its key to the end.
 const cache = new Map<string, Promise<Beast | null>>();
 const settled = new Set<string>(); // ids whose load finished; a load in flight is never evicted
@@ -386,7 +388,7 @@ export function loadBeast(id: string, bust = "", detail: Detail = 0): Promise<Be
     if (cache.get(key) !== p) return; // forgotten or reloaded while it loaded
     settled.add(key);
     for (const old of cache.keys()) {
-      if (cache.size <= BEAST_CAP) break;
+      if (cache.size <= KEPT.most) break;
       if (old !== key && settled.has(old)) drop(old);
     }
   });
