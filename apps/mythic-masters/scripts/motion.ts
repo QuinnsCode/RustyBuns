@@ -96,7 +96,7 @@ const f2 = (x: number) => x.toFixed(2).padStart(5);
 const line = (r: Row) => `${r.id.padEnd(20)} ${r.clip.padEnd(12)} into ${f2(r.into)} under ${f2(r.under)} slide ${f2(r.slide)} pop ${f2(r.pop)}  ${r.where || "-"}@${r.at}  low ${r.low || "-"}  ${r.joint}`;
 /** One or more of each kind of body: four feet of every kind, two, wings, none, six, and a many-headed one. */
 const KINDS = ["hodag", "black-shuck", "wampus-cat", "tatzelwurm", "jackalope", "agropelter", "yeti", "squonk", "thunderbird", "roc", "hydra", "hoop-snake", "mothman", "kelpie", "boitata", "nue"];
-const CORE = ["idle", "walk", "run", "back", "circle", "stop", "turn", "dash", "sidestep", "jump", "light", "heavy", "beam", "struck"];
+const CORE = ["idle", "walk", "run", "back", "circle", "stop", "turn", "dash", "backstep", "sidestep", "jump", "light", "heavy", "beam", "struck"];
 export const IDS = readdirSync(MODELS).filter((f) => f.endsWith(".rig.json")).map((f) => f.slice(0, -9)).filter((id) => ROSTER.some((r) => r.id === id));
 
 if (import.meta.main) {

@@ -30,6 +30,7 @@ import type { Motion } from "./moves.ts";
 import { FX_TIME, fieldLook, type FieldLook } from "./effects.ts";
 import type { Field } from "./fields.ts";
 import { jointed } from "./knees.ts";
+import { HOP, type Hop, hopAt, type HopKind, HOPS, type HopWay } from "./hop.ts";
 import { bend, type Fold, foldOf } from "./leg.ts";
 import { Clear, solidFor } from "./solid.ts";
 import { bellies, MUSCLE_VERT, Muscles, muscleVertPars } from "./muscle.ts";
@@ -854,6 +855,8 @@ function legsOf(id: string, feet: number, plain: Legs): Paces | null {
   const quad = quadOf(id);
   return feet === 4 ? quad ? QUAD_LEGS[quad] : null : feet === 2 ? twoLegs(plain) : null;
 }
+/** How a beast dodges (hop.ts), by its kind of body. */
+const hopOf = (id: string, feet: number): HopWay => HOPS[(bounds(id) ? "hare" : leglessOf(id) || !feet ? "legless" : quadOf(id) ?? (wingedOf(id) ? "winged" : feet === 2 ? "biped" : "plain")) satisfies HopKind];
 /** How fast (per second) the legs take up a pace's ways and leave them. */
 const LEGS_EASE = 6;
 /** A rubber-hose arm: how much looser its spring is (times the archetype's), how much further than a bone it may swing,
@@ -1142,6 +1145,7 @@ export class Puppet {
     this.plain = { ...PLAIN, roll: this.gait.roll, bend: this.gait.shoulder }; this.leg = { ...this.plain };
     this.legs = legsOf(model.name, sheet.feet.length, this.plain);
     this.idle = idleOf(model.name);
+    this.hopWay = hopOf(model.name, sheet.feet.length);
     this.strike = strikeOf(model.name);
     this.hit = hitOf(model.name);
     this.bound = bounds(model.name);
@@ -1499,7 +1503,7 @@ export class Puppet {
     }
   }
   /** Which feet stand on the ground now, in `feetWorld`'s order: not one mid-step, however low it swings. */
-  feetDown() { return this.feet.map((ft) => ft.t >= 1); }
+  feetDown() { return this.feet.map((ft) => this.airT <= 0 && !this.skidding && ft.t >= 1); }
   private homeWorld(ft: Foot, out: THREE.Vector3) { out.copy(ft.home); if (ft.place % 2) out.x -= this.braced * this.beast.sheet.height; return this.onLand(out.multiplyScalar(this.scale).applyMatrix4(this.group.matrixWorld)); }
   /** Put a spot in the world on the ground there (in the ring, at the body's own height, as it is). */
   private onLand(at: THREE.Vector3) { if (this.footing) at.y = this.footing.at(at.x, at.z); return at; }
@@ -1581,7 +1585,10 @@ export class Puppet {
     dip += this.spent * (0.14 + 0.03 * Math.sin(tick * 0.35)); pitch -= this.spent * 0.3;
     // overbalanced by a perfect dodge or thrown back by a perfect guard: it reels, sagging, until it has its feet again
     if (f.open > 0) { const k = Math.min(1, f.open / 12); dip += 0.13 * k; pitch -= 0.28 * k; roll += Math.sin(tick * 0.45) * 0.26 * k; }
-    if (f.state === "dash") { pitch -= 0.22; dip += 0.05; }
+    // a dodge: the hop its kind of body makes, the way it goes
+    const hop = this.stepHop(f, dt, grounded, speed);
+    if (hop) { pitch += hop.pitch; roll += hop.roll; twist += hop.yaw; dip += hop.dip; }
+    else if (f.state === "dash") { pitch -= 0.22; dip += 0.05; }
     // the ledge: hanging, the body stands up nose-high under the lip and sways; leaving, it comes up from where it
     // hung (the sim has already put it on the ring), a climb leaning over the lip, a roll tumbling in, a swing-up rearing
     const hanging = f.state === "ledge";
@@ -1658,6 +1665,7 @@ export class Puppet {
         dip -= Math.max(0, -w) * C.lift * crawling;
       }
     }
+    if (hop) this.stretch += hop.stretch;
     this.walk = walking; this.sway = sway;
     this.throwWind = this.gait.hose ? wind : 0; this.throwK = this.gait.hose ? mk : 0;
     if (stunK) roll += Math.sin(tick * 1.7) * 0.07 * stunK;
@@ -1792,6 +1800,7 @@ export class Puppet {
       if (look && f.t <= swingOf(f).startup) this.over = Math.min(RISE, Math.max(0, look.y - f.pos.y - f.b.height * 0.7));
       lift = Math.max(blow.leap * h * s, this.over) * leapAt(f);
     }
+    if (hop) lift = Math.max(lift, hop.lift * h * s);
     g.position.y += lift;
     this.airT = lift > 0.01 * h * s && KNEES.on ? this.airT + dt : 0;
     if (this.kb > 0.001) g.position.addScaledVector(this.kbDir, this.kb);
@@ -1827,16 +1836,21 @@ export class Puppet {
     } else if (grounded && this.airT > 0) {
       // leaping: each foot pushes from where it stood until its leg is straight, trails, then draws up under the body for the
       // time in the air; coming down it reaches for the ground under home, so the body lands onto its feet
-      const up = smooth(Math.min(1, lift / (0.3 * h * s)));
+      const up = smooth(Math.min(1, lift / ((hop ? Math.max(0.02, this.hopWay.high * 0.7) : 0.3) * h * s)));
       this.reel = this.stepped = false;
       for (const ft of this.feet) {
-        const front = ft.home.x > this.rest.x, [from, over] = front ? LEAP.front : LEAP.hind, tucked = smooth(clamp01((this.airT - from) / over));
+        const front = ft.home.x > this.rest.x, D = hop ? this.hopDir : null;
+        // hopping, the feet on the side it goes to draw up first and the far ones push
+        const pushes = D ? D.x * (front ? 1 : -1) + D.y * Math.sign(ft.home.z - this.rest.z) < 0 : !front;
+        const [from, over] = D ? (pushes ? [0.05, 0.09] : [0, 0.08]) : front ? LEAP.front : LEAP.hind, tucked = smooth(clamp01((this.airT - from) / over));
         ft.t = 1; ft.ahead = 0; ft.short = false;
-        ft.planted.lerp(this.homeWorld(ft, this.tmp2), tucked);
+        // it comes down with its feet out ahead of the way it slides
+        if (D) this.skid(ft, f, this.tmp2); else this.homeWorld(ft, this.tmp2);
+        ft.planted.lerp(this.tmp2, tucked);
         this.tmp.copy(ft.planted).applyMatrix4(this.inv).sub(ft.hip);
         const most = ft.reach * 0.96;
         // off the ground a hind leg is left stretched out behind, the way it pushed
-        if (!front) this.tmp.lerp(this.tmp2.set(-0.7 * most, -0.7 * most, this.tmp.z), up);
+        if (pushes) this.tmp.lerp(D ? this.tmp2.set(-0.55 * most * D.x, -0.75 * most, this.tmp.z - 0.45 * most * D.y) : this.tmp2.set(-0.7 * most, -0.7 * most, this.tmp.z), up);
         if (this.tmp.length() > most) this.tmp.setLength(most);
         this.tmp.add(ft.hip);
         this.tmp2.set(ft.hip.x + (front ? 0.05 : 0.02) * h, ft.hip.y - ft.reach * 0.45, ft.hip.z + (ft.home.z - ft.hip.z) * 0.8);
@@ -1873,7 +1887,11 @@ export class Puppet {
       this.stepped = loosed;
       const reeling = this.stagger > 0.12 || this.kb > 0.05;
       const swinging = this.feet.filter((ft) => ft.t < 1).length;
-      const due = this.feet.filter((ft) => ft.t >= 1)
+      // down from a hop it is still going fast: the feet dig in ahead of it and skid until it has slowed
+      const digging = !!hop && this.hopT >= HOP.long && speed > HOP.stops * h * s;
+      if (digging) for (const ft of this.feet) { ft.t = 1; ft.ahead = 0; ft.short = false; ft.planted.lerp(this.skid(ft, f, this.tmp2), 1 - Math.exp(-30 * dt)); }
+      this.skidding = digging;
+      const due = digging ? [] : this.feet.filter((ft) => ft.t >= 1)
         .map((ft) => ({ ft, d: ft.planted.distanceTo(this.homeWorld(ft, this.tmp)) }))
         .filter(({ ft, d }) => ft.short || (this.braced && ft.place % 2 && d > 0.02 * h * s) || d > this.stride(speed) * (reeling ? 0.45 : this.footing && speed < CLOCK_MIN ? SQUARE : 1)).sort((a, b) => b.d - a.d);
       let budget = (this.braced ? 1 : Math.max(1, Math.floor(this.feet.length / 2))) - swinging;
@@ -1881,7 +1899,7 @@ export class Puppet {
       // moving, the feet keep time (#7224): the cycle runs with the ground covered, one cycle a foot's step, and each foot
       // lifts as the cycle passes its place in the pace's pattern. Slow, turning on the spot or reeling, they step when
       // left behind, as before; on the clock too, a foot left far behind (a sharp turn) steps anyway.
-      const clock = speed > CLOCK_MIN && !reeling;
+      const clock = speed > CLOCK_MIN && !reeling && !digging;
       const lift = new Set<Foot>();
       if (clock) {
         const tall = h * s, pace = speed / tall;
@@ -2255,6 +2273,31 @@ export class Puppet {
       }
     }
   }
+
+  /** Where a foot digs in to stop the body: ahead of home the way it is going, by how fast. */
+  private skid(ft: Foot, f: Fighter, out: THREE.Vector3) {
+    return this.homeWorld(ft, out).add(this.tmp.set(f.vel.x, 0, f.vel.z).multiplyScalar(HOP.skid).clampLength(0, HOP.ahead * this.tall));
+  }
+  private skidding = false;
+  /** The dodge it is in, if any: which way it goes in its own frame, and how far through. */
+  private stepHop(f: Fighter, dt: number, grounded: boolean, speed: number): Hop | null {
+    const dashing = f.state === "dash" && grounded;
+    if (dashing && !this.dashed && speed > 0.1) {
+      const c = Math.cos(f.yaw), n = Math.sin(f.yaw);
+      this.hopDir.set((f.vel.x * c + f.vel.z * n) / speed, (f.vel.z * c - f.vel.x * n) / speed);
+      this.hopT = 0;
+    }
+    this.dashed = dashing;
+    if (this.hopT < 0) return null;
+    this.hopT += dt * 60;
+    // over when it has settled, or when something else has the body: a swing, a blow, a jump
+    if (this.hopT > HOP.long + HOP.settle || !grounded || (f.state !== "dash" && f.state !== "free")) { this.hopT = -1; return null; }
+    return hopAt(this.hopWay, this.hopT, this.hopDir.x, this.hopDir.y);
+  }
+  private readonly hopWay: HopWay;
+  private readonly hopDir = new THREE.Vector2();
+  private hopT = -1;
+  private dashed = false;
 
   /** The loose cards and spikes trail their bones (loose.ts): each bone's spring reads where the bone is in the world now. */
   private swayLoose(dt: number) {

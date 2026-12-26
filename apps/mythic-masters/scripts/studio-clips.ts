@@ -36,6 +36,7 @@ export const CLIPS: Clip[] = [
   { id: "stop", name: "Start and stop", group: "On its feet", length: 120, gap: 14, set: (f) => { f.pos.x = -8; }, keys: (t) => (t > 10 && t < 60 ? { mx: 1 } : {}) },
   { id: "turn", name: "Turn about", group: "On its feet", length: 110, lead: 20, gap: 5, foeKeys: () => ({}), set: (f) => { f.yaw = Math.PI; } },
   { id: "dash", name: "Dash in", group: "On its feet", length: 60, gap: 14, set: (f) => { f.pos.x = -6; }, keys: (t) => ({ ...tap("dash")(t), ...(t >= 5 && t < 20 ? { mx: 1 } : {}) }) },
+  { id: "backstep", name: "Dash back", group: "On its feet", length: 60, gap: 4, keys: (t) => ({ ...tap("dash")(t), ...(t >= 5 && t < 20 ? { mx: -1 } : {}) }) },
   { id: "sidestep", name: "Dash aside", group: "On its feet", length: 60, keys: (t) => ({ ...tap("dash")(t), ...(t >= 5 && t < 20 ? { mz: 1 } : {}) }) },
   { id: "guard", name: "Guard", group: "On its feet", length: 80, keys: (t) => ({ guard: t > 10 && t < 60 }) },
 
