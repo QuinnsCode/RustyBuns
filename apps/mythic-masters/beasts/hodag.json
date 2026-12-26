@@ -5,6 +5,8 @@
   "archetype": "tank",
   "feet": 4,
   "budget": 7000,
+  "rig": { "from": "sheet" },
+  "bridge": true,
   "root": "belly",
   "material": "hide",
   "palette": {

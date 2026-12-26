@@ -92,6 +92,7 @@ bun scripts/party.ts           # the edge for walking together and duels on :879
 bun scripts/edge.ts            # the same edge under workerd (`wrangler dev`); MM_EDGE=workerd runs test/together.test.ts against it
 bun scripts/cost.ts            # six bots walk one region for a minute: messages, bytes and the price per player-hour
 bun scripts/factions.ts        # check the factions' words against docs/FACTIONS.md (one of office, institute, lamplighters, weave for one file; --behind 3 lists the creatures a team may hold by region 3)
+bun run dev   # then /scripts/studio.html?id=hodag: the animation studio. Every move a creature has, played by the real sim, to scrub, slow down and see from any side with its bones; it measures foot slide and jolts, and keeps your Keep or Change and note on each
 bun scripts/bench.ts oni jackalope:1.2   # side-on bench: each beast's walk, heavy strike and a blow taken (--fly adds a second on the wing; a legless crawl is drawn from above), ten frames on a metre grid, PNG strips in .cache/bench to put beside a Muybridge plate before a gait PR (#7352)
 bun scripts/bench.ts oni hodag --world     # the same bench as the open world walks them: a stroll, a run and a hill (#8226), ten frames over one whole stride as a motion plate shows one; a snake and a strolling lizard are drawn from above (#8254)
 bun scripts/walk-smooth.ts [id ...]        # how smoothly each beast walks the world, in numbers: jerk of hips, head and feet, foot slide, turning speed (--json out.json, --against before.json, --part 1/3); test/walk-smooth.test.ts holds the limits
@@ -168,6 +169,7 @@ More optional fields (the full list is at the top of `blender/beast.py`):
   `bridge: true` mends a trunk the skin modifier tears where a fat node meets several links; without it,
   put a node halfway along the link yourself.
 - `paint` gives nodes' flesh another material (legs, a horn grown from nodes); `stripes` bands a chain's back.
+- `"rig": { "from": "sheet" }` takes the skeleton from the sheet's own `nodes` and `links` (`scripts/sheet-bones.ts`): named bones, mirrored sides, a real neck, head and jaw, and hard parts that never bend. The hodag is the first; without it the voxel rigger guesses one from the mesh.
 - `offset` and `scale` move and size the whole beast. `wings` is how many wings it has: the rig keeps only
   that many of the high, wide tips (long hair and outer heads look like wings too) and the row checks it.
 - A palette entry's 6th value is glow. It keeps its colour in the GLB and in the game, where a hit's flash
