@@ -12,7 +12,7 @@
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import * as THREE from "three";
-import { arr, check, num, obj, str } from "@rustybuns/util/guard";
+import { arr, check, num, obj, opt, str } from "@rustybuns/util/guard";
 import { rigFromWire } from "@rustybuns/rig";
 import { loadGlb } from "@rustybuns/rig/model";
 import { BeastRig, type Beast } from "../src/beasts.ts";
@@ -23,8 +23,8 @@ import { CLIPS } from "./studio-clips.ts";
 import { bonesOf, measure, pose, record } from "./studio-take.ts";
 
 const MODELS = join(import.meta.dir, "../public/models");
-const Row = obj({ id: str(60), clip: str(40), into: num(0, 99), where: str(80, { min: 0 }), at: num(0, 9999), under: num(-99, 99), slide: num(0, 999), pop: num(0, 99), joint: str(60, { min: 0 }) });
-type Row = { id: string; clip: string; into: number; where: string; at: number; under: number; slide: number; pop: number; joint: string };
+const Row = obj({ id: str(60), clip: str(40), into: num(0, 99), where: str(80, { min: 0 }), at: num(0, 9999), under: num(-99, 99), low: opt(str(60, { min: 0 })), slide: num(0, 999), pop: num(0, 99), joint: str(60, { min: 0 }) });
+type Row = { id: string; clip: string; into: number; where: string; at: number; under: number; low?: string; slide: number; pop: number; joint: string };
 
 export async function beast(id: string): Promise<Beast> {
   const sheet = check(BeastRig, JSON.parse(readFileSync(join(MODELS, `${id}.rig.json`), "utf8")));
@@ -61,7 +61,7 @@ export function lab(b: Beast, id: string, clips = CLIPS): Row[] {
     if (clip.draft && clip.draft.id !== id) continue;
     const m0 = ROSTER.find((x) => x.id === id); if (!m0) continue;
     const take = record(b, id, clip, false, true), me = take.pair[0], bones = bonesOf(me), grounded = clip.group !== "At the ledge";
-    const row: Row = { id, clip: clip.id, into: 0, where: "", at: 0, under: 0, slide: 0, pop: 0, joint: "" };
+    const row: Row = { id, clip: clip.id, into: 0, where: "", at: 0, under: 0, low: "", slide: 0, pop: 0, joint: "" };
     const last: THREE.Quaternion[] = bones.map(() => new THREE.Quaternion()), pace: number[] = bones.map(() => 0), turnWas = bones.map(() => new THREE.Vector3());
     for (let i = 0; i < take.frames; i++) {
       pose(take.me, i); me.group.updateMatrixWorld(true);
@@ -82,7 +82,7 @@ export function lab(b: Beast, id: string, clips = CLIPS): Row[] {
           const rod = solid.rods[r]!, d = rod.r - near(p.x, p.y, p.z, P, P, rod.j * 3, rod.to * 3)[0] - was;
           if (d / h > row.into) { row.into = d / h; row.at = i; row.where = `${solid.names[solid.part[own[v]!]!]} in ${solid.names[rod.part]}`; }
         }
-        if (grounded) { q.copy(p).applyMatrix4(inner.matrixWorld); if (Math.hypot(q.x, q.z) < 15.5) row.under = Math.max(row.under, -q.y / me.tall); }
+        if (grounded) { q.copy(p).applyMatrix4(inner.matrixWorld); if (Math.hypot(q.x, q.z) < 15.5 && -q.y / me.tall > row.under) { row.under = -q.y / me.tall; row.low = `${solid.names[solid.part[own[v]!]!]}@${i}`; } }
       });
     }
     row.slide = measure(take).slide ?? 0;
@@ -93,7 +93,7 @@ export function lab(b: Beast, id: string, clips = CLIPS): Row[] {
 }
 
 const f2 = (x: number) => x.toFixed(2).padStart(5);
-const line = (r: Row) => `${r.id.padEnd(20)} ${r.clip.padEnd(12)} into ${f2(r.into)} under ${f2(r.under)} slide ${f2(r.slide)} pop ${f2(r.pop)}  ${r.where || "-"}@${r.at}  ${r.joint}`;
+const line = (r: Row) => `${r.id.padEnd(20)} ${r.clip.padEnd(12)} into ${f2(r.into)} under ${f2(r.under)} slide ${f2(r.slide)} pop ${f2(r.pop)}  ${r.where || "-"}@${r.at}  low ${r.low || "-"}  ${r.joint}`;
 /** One or more of each kind of body: four feet of every kind, two, wings, none, six, and a many-headed one. */
 const KINDS = ["hodag", "black-shuck", "wampus-cat", "tatzelwurm", "jackalope", "agropelter", "yeti", "squonk", "thunderbird", "roc", "hydra", "hoop-snake", "mothman", "kelpie", "boitata", "nue"];
 const CORE = ["idle", "walk", "run", "back", "circle", "stop", "turn", "dash", "sidestep", "jump", "light", "heavy", "beam", "struck"];

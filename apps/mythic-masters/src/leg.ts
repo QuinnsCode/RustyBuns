@@ -4,7 +4,9 @@
 import * as THREE from "three";
 
 /** One leg: its joints hip down (`bones`), each bone's way to the next at rest, and at each knee the axis it bends about, how far it is bent at rest and its hardest bend. */
-export interface Fold { bones: number[]; way: THREE.Vector3[]; axis: THREE.Vector3[]; bent: number[] }
+export interface Fold { bones: number[]; way: THREE.Vector3[]; axis: THREE.Vector3[]; bent: number[];
+  /** The straightest and the tightest it folds: past either, more fold no longer means nearer. */
+  most: [number, number] }
 const MOST = 2.5;
 /** How far out to the side, or in under the body, a hip that swings fore and aft may carry its leg (radians). */
 const OUT = 1.1;
@@ -20,7 +22,9 @@ export function foldOf(chain: readonly number[], last: number, at: (j: number) =
     const flat = Math.atan2(a.x * b.y - a.y * b.x, a.x * b.x + a.y * b.y), ought = (front ? 1 : -1) * (i % 2 ? 1 : -1), way0 = Math.abs(flat) > 0.3 ? Math.sign(flat) : ought;
     axis.push(new THREE.Vector3(0, 0, way0)); bent.push(flat * way0);
   }
-  return { bones: [...chain], way, axis, bent };
+  const f: Fold = { bones: [...chain], way, axis, bent, most: [0, 0] };
+  for (const [k, by] of [[0, -0.05], [1, 0.05]] as const) for (let t = 0, d = reachAt(f, 0); Math.abs(t) < MOST; t += by) { const e = reachAt(f, t + by); if (k ? e >= d : e <= d) break; d = e; f.most[k] = t + by; }
+  return f;
 }
 
 const end = new THREE.Vector3(), turn = new THREE.Quaternion(), step = new THREE.Quaternion(), v = new THREE.Vector3(), aim = new THREE.Vector3();
@@ -36,7 +40,7 @@ function reachAt(f: Fold, t: number) {
 export function bend(f: Fold, goal: THREE.Vector3, turns: (joint: number) => THREE.Quaternion) {
   const far = goal.length();
   if (f.axis.length) {
-    let lo = -MOST, hi = MOST;   // straight, folded
+    let [lo, hi] = f.most;
     for (let n = 0; n < 16; n++) { const t = (lo + hi) / 2; if (reachAt(f, t) > far) lo = t; else hi = t; }
     const t = (lo + hi) / 2;
     reachAt(f, t);

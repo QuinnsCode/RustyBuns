@@ -31,6 +31,7 @@ import { FX_TIME, fieldLook, type FieldLook } from "./effects.ts";
 import type { Field } from "./fields.ts";
 import { jointed } from "./knees.ts";
 import { bend, type Fold, foldOf } from "./leg.ts";
+import { Clear, solidFor } from "./solid.ts";
 import { ARENA, HANG, held, poise, RISE, swingOf, type Fighter } from "./sim.ts";
 import { tellOf } from "./tells.ts";
 
@@ -539,6 +540,8 @@ interface Foot { tip: number; home: THREE.Vector3; planted: THREE.Vector3; from:
   chain: number[];
   /** How the leg bends (leg.ts); null for one with no joint of its own. */
   fold: Fold | null;
+  /** How far its knee is swung out to the side now, to clear the body (radians). */
+  splay: number;
   /** A leg with no joint of its own (the rig hangs its ankle straight off the body): from the top of the leg to its toe, at rest,
    *  and from the joint the rig hangs it on up to there. In the open world it swings from there in one piece, as an elephant's does (#8254); null for a leg that bends. */
   peg: THREE.Vector3 | null; top: THREE.Vector3;
@@ -891,6 +894,8 @@ const PACE_HOLD = 0.08;
 const FOLLOW = { walk: 40, fly: 90 } as const;
 /** An ankle this far (of the height) off the ground is a hock: its beast stands on its toes. */
 const HOCK = 0.07;
+/** A knee with the body against it swings out: how far at most (radians), how much of the leg's length its knee stands off the line from hip to foot, and how fast (per second). */
+const SPLAY = { most: 0.7, arm: 0.25, rate: 18 } as const;
 /** How far a foot off the ground hangs toe down from its ankle (radians). */
 const DANGLE = 0.45;
 /** How far (of the height) a leg's last bone may stretch to keep its foot down. */
@@ -930,6 +935,10 @@ export class Puppet {
   private readonly wingBones: { tip: number; joints: number[]; out: number[]; side: number; v: number; y: number | null; long: number }[];
   private wingsHeld = false;
   private anklesHeld = false;
+  /** What keeps its legs out of its body and the body off the floor (solid.ts), and how far (model units) the floor holds it up now. */
+  private readonly clear: Clear;
+  private held = 0;
+  private readonly headParts = new Set<number>();
   private readonly gq = new THREE.Quaternion();
   private readonly fq = [new THREE.Quaternion(), new THREE.Quaternion(), new THREE.Quaternion()] as const;
   private readonly fv = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()] as const;
@@ -1240,6 +1249,7 @@ export class Puppet {
     const rests = head.map((tip) => new THREE.Vector3(...this.ik.worldPosition(tip)));
     const mid = rests.reduce((a, v) => a + v.z, 0) / (rests.length || 1);
     this.head = head.map((tip, i) => ({ tip, rest: rests[i]!, side: rests[i]!.z < mid ? -1 : 1 }));
+    const solid = solidFor(beast); for (const t of head) this.headParts.add(solid.part[t]!);
     this.front = Math.max(...sheet.tips.map((t) => this.ik.worldPosition(t)[0]));
     this.tail = tail === null ? null : { tip: tail, rest: new THREE.Vector3(...this.ik.worldPosition(tail)), lag: new THREE.Vector3() };
     if (tail !== null && !fields.includes("spirit")) this.tailLine = tailLineOf(beast, tail, [...sheet.feet, ...sheet.wings, ...head]).map((l) => ({ ...l, way: new THREE.Quaternion() }));
@@ -1302,8 +1312,9 @@ export class Puppet {
       // a leg that bends is as long as its own bones, from its own hip: what it hangs from belongs to the back
       const fold = chain.length ? foldOf(chain, ankle < 0 ? tip : ankle, joint, sheet.feet.length === 4 && x > midX) : null;
       if (fold) { hip.copy(joint(chain[0]!)); reach = fold.way.reduce((a, w) => a + w.length(), heel.length()); }
-      return { tip, home, planted: new THREE.Vector3(), from: new THREE.Vector3(), to: new THREE.Vector3(), t: 1, swing: SWING, hip, reach, fore: 0, aft: 0, ankle, heel, place: 0, ahead: 0, short: false, roll: 0, back: heel.x > 0 ? 1 : -1, nose: ankle < 0 ? 0 : noseOf(tip, ankle, heel.x > 0 ? -1 : 1), chain, peg, top: socket, fold, spot: new THREE.Vector3(), plain: { x, z, fore: 0, aft: 0 } };
+      return { tip, home, planted: new THREE.Vector3(), from: new THREE.Vector3(), to: new THREE.Vector3(), t: 1, swing: SWING, hip, reach, fore: 0, aft: 0, ankle, heel, place: 0, ahead: 0, short: false, roll: 0, back: heel.x > 0 ? 1 : -1, nose: ankle < 0 ? 0 : noseOf(tip, ankle, heel.x > 0 ? -1 : 1), chain, peg, top: socket, fold, splay: 0, spot: new THREE.Vector3(), plain: { x, z, fore: 0, aft: 0 } };
     });
+    this.clear = new Clear(solidFor(beast), rig.parents, rig.joints, this.feet.filter((ft) => ft.fold).map((ft) => [...ft.chain, ft.ankle < 0 ? ft.tip : ft.ankle]));
     // each foot's place in the footfall: the front pair is the two furthest forward (some rigs stand the front feet behind
     // the root), the side is which way off the middle it stands
     const midZ = this.feet.reduce((a, ft) => a + ft.home.z, 0) / (this.feet.length || 1);
@@ -2185,7 +2196,7 @@ export class Puppet {
     this.give += (giveTo - this.give) * (1 - Math.exp(-GIVE.rate * dt));
     if (this.give < 1e-4) this.give = 0;
     if (this.footing) this.settle(dt, f.flying, rx, ry, rz);
-    if (this.footing) this.closeLegs(level);
+    if (this.footing) { this.offFloor(this.footing, dt, hanging || up < -0.2 || !over); this.closeLegs(level, dt); }
     else if (this.anklesHeld) this.levelFeet();
     this.flexWings(grounded);
     this.tuck += ((f.flying && !hanging ? 1 : 0) - this.tuck) * (1 - Math.exp(-5 * dt));
@@ -2371,7 +2382,7 @@ export class Puppet {
   }
 
   /** Bend each leg so its foot is exactly on its spot (leg.ts), flat on the ground when it stands on it (`level`), in the model's space. */
-  private closeLegs(level: boolean) {
+  private closeLegs(level: boolean, dt: number) {
     const [ground, at, inv] = this.fq, [end, y, spot] = this.fv, h = this.beast.sheet.height, bones = this.bones, parents = this.ik.parents;
     this.inner.getWorldQuaternion(ground).invert().multiply(this.gq);
     for (const ft of this.feet) {
@@ -2386,10 +2397,15 @@ export class Puppet {
       if (goal) spot.fromArray(goal);
       // off the ground a foot hangs from its ankle, the toe a little down
       if (!level && ft.ankle >= 0) spot.add(this.tmp4.copy(ft.heel).applyAxisAngle(ACROSS, ft.back * DANGLE));
+      const side = Math.sign(ft.home.z - this.rest.z) || 1, C = this.clear;
+      // a foot on its way through the air goes round the body, not through it
+      if (ft.fold && (!level || ft.t < 1)) for (let n = 0; n < 2; n++) if (C.push(last, spot, side, level, this.tmp4)) spot.add(this.tmp4);
+      if (!level) spot.addScaledVector(this.up, Math.max(0, this.floor + 0.02 * h - spot.dot(this.up)));
       at.copy(baseQ);
       end.copy(bones[ft.fold ? ft.chain[0]! : last]!.position).applyQuaternion(baseQ).add(base);
       if (ft.fold) {
         bend(ft.fold, y.copy(spot).sub(end).applyQuaternion(inv.copy(baseQ).invert()), (j) => bones[j]!.quaternion);
+        this.splay(ft, ft.fold, end, baseQ, side, dt);
         ft.fold.way.forEach((w, i) => { at.multiply(bones[ft.chain[i]!]!.quaternion); end.add(this.tmp4.copy(w).applyQuaternion(at)); });
       }
       y.copy(spot).sub(end);
@@ -2405,6 +2421,50 @@ export class Puppet {
       bones[ft.tip]!.position.copy(ft.heel).negate(); bones[ft.tip]!.quaternion.identity();
     }
   }
+  /** Swing the knee out about the line from hip to foot, until the body has room beside it: the foot stays where it is. */
+  private splay(ft: Foot, fold: Fold, hip: THREE.Vector3, baseQ: THREE.Quaternion, side: number, dt: number) {
+    if (fold.way.length < 2) return;
+    const [at, step, line, off, push] = this.sv, q = this.sq, first = this.bones[ft.chain[0]!]!.quaternion;
+    q.copy(baseQ); at.copy(hip); line.set(0, 0, 0);
+    fold.way.forEach((w, i) => { q.multiply(this.bones[ft.chain[i]!]!.quaternion); line.add(step.copy(w).applyQuaternion(q)); });
+    const long = line.length();
+    if (long < 1e-6) return;
+    line.divideScalar(long);
+    q.copy(baseQ);
+    let most = 0, way = 1;
+    for (let i = 0; i < fold.way.length - 1; i++) {
+      q.multiply(this.bones[ft.chain[i]!]!.quaternion); at.add(step.copy(fold.way[i]!).applyQuaternion(q));
+      const deep = this.clear.push(ft.chain[i + 1]!, at, side, true, push);
+      off.copy(at).sub(hip).addScaledVector(line, -off.dot(line));
+      if (deep > most) { most = deep; way = step.copy(line).cross(off).z * side < 0 ? -1 : 1; }
+    }
+    const want = way * Math.min(SPLAY.most, most / (SPLAY.arm * ft.reach));
+    ft.splay += (want - ft.splay) * (1 - Math.exp(-SPLAY.rate * dt));
+    if (Math.abs(ft.splay) < 1e-3) return;
+    // about that line, seen from the bone the hip hangs on
+    first.premultiply(this.sq2.setFromAxisAngle(line.applyQuaternion(q.copy(baseQ).invert()), ft.splay));
+  }
+  private readonly sv = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()] as const;
+  private readonly sq = new THREE.Quaternion();
+  private readonly sq2 = new THREE.Quaternion();
+
+  /** The floor holds the body up: folded over a blow or squashed by a landing, its chest and chin rest on it rather than go through. */
+  private offFloor(F: Footing, dt: number, none: boolean) {
+    const C = this.clear, root = this.bones[0]!, at = this.group.position;
+    C.place(this.bones);
+    this.floor = -Infinity;
+    if (none) { this.held = 0; return; }
+    // up, and how high the floor is, in the model's own space
+    const up = this.up.set(0, 1, 0).transformDirection(this.inv);
+    this.floor = this.sv[1].set(at.x, F.at(at.x, at.z), at.z).applyMatrix4(this.inv).dot(up);
+    const crawls = !this.feet.length, deep = Math.max(0, this.floor - C.lowest(up, (p) => !crawls && p > 0 && !this.headParts.has(p)));
+    this.held += (deep - this.held) * (1 - Math.exp(-(deep > this.held ? 40 : 10) * dt));
+    if (this.held < 1e-4) return;
+    root.position.addScaledVector(up, this.held);
+    C.place(this.bones);
+  }
+  private floor = -Infinity;
+  private readonly up = new THREE.Vector3();
   /** Keep a peg leg's goal for `swingPeg` and rest the solver's own under the body. False for a leg that bends. */
   private pegged(ft: Foot, rx: number, ry: number) {
     if (!this.footing || !ft.peg) return false;

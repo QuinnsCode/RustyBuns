@@ -1,7 +1,8 @@
 // A beast's body as round-ended rods, one along each bone and as thick as the skin on it, with which part of the body each
 // belongs to (the trunk, one leg, one wing, a head, the tail). The game keeps a limb out of the body with them (beasts.ts), and
 // the motion lab (scripts/motion.ts) measures with them how far one part sinks into another.
-import type { BeastRig } from "./beasts.ts";
+import * as THREE from "three";
+import type { Beast, BeastRig } from "./beasts.ts";
 
 type V3 = ArrayLike<number>;
 /** A rod from joint `j` to joint `to` (the bone `j` turns), `r` thick at each end, in the model's own units. */
@@ -66,4 +67,70 @@ export function solidOf(joints: V3, parents: ArrayLike<number>, sheet: Pick<Beas
   // the middle of how far its skin stands off it: spikes and a mane don't make a body thick
   rods.forEach((r, i) => { const a = far[i]!.sort((p, q) => p - q); r.r = a.length > 7 ? a[Math.floor(a.length * 0.4)]! : 0; });
   return { rods, part, names, root };
+}
+
+const kept = new WeakMap<Beast, Solid>();
+/** A beast's rods, worked out once and shared by every body made of it. */
+export function solidFor(b: Beast): Solid {
+  let s = kept.get(b);
+  if (!s) {
+    const count = b.rig.skinIndex.length / 4, position = new Float32Array(count * 3);
+    for (const { geometry, start, count: n } of b.model.parts) { const at = geometry.getAttribute("position"); for (let i = 0; i < n; i++) { position[(start + i) * 3] = at.getX(i); position[(start + i) * 3 + 1] = at.getY(i); position[(start + i) * 3 + 2] = at.getZ(i); } }
+    kept.set(b, s = solidOf(b.rig.joints, b.rig.parents, b.sheet, { position, skinIndex: b.rig.skinIndex, skinWeight: b.rig.skinWeight, count }));
+  }
+  return s;
+}
+
+/** Keeps a leg out of the rest of its body. Holds where every joint is now (`place`), and for each joint of each leg how near it
+ * may come to each rod that isn't its own: as near as the two are thick, or as near as it was built. */
+export class Clear {
+  readonly at: Float64Array;
+  private readonly turns: THREE.Quaternion[];
+  private readonly q = new THREE.Quaternion(); private readonly v = new THREE.Vector3();
+  private readonly room = new Map<number, Float32Array>();
+  constructor(readonly solid: Solid, private readonly parents: ArrayLike<number>, joints: V3, legs: readonly (readonly number[])[]) {
+    this.at = new Float64Array(parents.length * 3);
+    this.turns = Array.from({ length: parents.length }, () => new THREE.Quaternion());
+    for (const leg of legs) {
+      const part = solid.part[leg[leg.length - 1]!]!, thick = Math.max(...solid.rods.filter((r) => r.part === part).map((r) => r.r), 0) * 0.6, root = solid.root[leg[leg.length - 1]!]!;
+      for (const j of leg.slice(1)) this.room.set(j, Float32Array.from(solid.rods, (r) => {
+        // the rods it hangs between are its own shoulder: they always touch
+        if (r.part === part || r.r <= 0 || r.j === root || r.to === root) return 0;
+        return Math.min(r.r + thick, near(joints[j * 3]!, joints[j * 3 + 1]!, joints[j * 3 + 2]!, joints, joints, r.j * 3, r.to * 3)[0]);
+      }));
+    }
+  }
+  /** Reads where the bones are, in the model's own space. */
+  place(bones: readonly THREE.Bone[]) {
+    const at = this.at, v = this.v;
+    for (let j = 0; j < bones.length; j++) {
+      const p = this.parents[j]!, b = bones[j]!, q = this.turns[j]!;
+      if (p < 0) { b.position.toArray(at, j * 3); q.copy(b.quaternion); continue; }
+      v.copy(b.position).applyQuaternion(this.turns[p]!); at[j * 3] = at[p * 3]! + v.x; at[j * 3 + 1] = at[p * 3 + 1]! + v.y; at[j * 3 + 2] = at[p * 3 + 2]! + v.z;
+      q.copy(this.turns[p]!).multiply(b.quaternion);
+    }
+  }
+  /** How far leg joint `j`, at `p`, has to move to be clear of the body: the push into `out`, its length back. `side`: the way out. */
+  push(j: number, p: THREE.Vector3, side: number, level: boolean, out: THREE.Vector3): number {
+    const room = this.room.get(j), at = this.at, { rods } = this.solid;
+    let worst = 0;
+    out.set(0, 0, 0);
+    if (!room) return 0;
+    for (let i = 0; i < rods.length; i++) {
+      const need = room[i]!; if (!need) continue;
+      const r = rods[i]!, [d, t] = near(p.x, p.y, p.z, at, at, r.j * 3, r.to * 3);
+      if (need - d <= worst) continue;
+      worst = need - d;
+      out.set(p.x - at[r.j * 3]! - (at[r.to * 3]! - at[r.j * 3]!) * t, p.y - at[r.j * 3 + 1]! - (at[r.to * 3 + 1]! - at[r.j * 3 + 1]!) * t, p.z - at[r.j * 3 + 2]! - (at[r.to * 3 + 2]! - at[r.j * 3 + 2]!) * t).divideScalar(Math.max(d, 1e-6));
+      out.z += side * 0.8; if (level || out.y > 0) out.y = 0;   // out from under it, never up into it
+      out.normalize().multiplyScalar(worst);
+    }
+    return worst;
+  }
+  /** The lowest the body itself reaches (not its legs or its tail), under `up`: a way that is up, in the model's space, and how high a point is along it. */
+  lowest(up: THREE.Vector3, skip: (part: number) => boolean) {
+    let low = Infinity;
+    for (const r of this.solid.rods) if (r.r > 0 && !skip(r.part)) for (const j of [r.j, r.to]) low = Math.min(low, this.at[j * 3]! * up.x + this.at[j * 3 + 1]! * up.y + this.at[j * 3 + 2]! * up.z - r.r);
+    return low;
+  }
 }
