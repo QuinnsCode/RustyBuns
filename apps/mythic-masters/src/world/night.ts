@@ -137,14 +137,16 @@ export function lantern(s: number): number {
 }
 
 /** Metres from (x, z) to the nearest safe ground at `t`: a lit path's line or a house's ring; 0 when you're on it. */
-export function toSafety(nt: Night, x: number, z: number, t = 0): number {
-  let best = Infinity;
-  for (const h of nt.houses) best = Math.min(best, Math.hypot(h.x - x, h.z - z) - HOUSE_R);
+export const toSafety = (nt: Night, x: number, z: number, t = 0): number => safest(nt, x, z, t).d;
+/** The nearest safe ground: how far its edge is (`d`), and its middle, a point on the path's line or the house. */
+export function safest(nt: Night, x: number, z: number, t = 0): { d: number; x: number; z: number } {
+  let best = Infinity, at = { x, z };
+  for (const h of nt.houses) { const d = Math.hypot(h.x - x, h.z - z) - HOUSE_R; if (d < best) { best = d; at = { x: h.x, z: h.z }; } }
   for (const p of nt.paths) for (let i = 1; i < p.pts.length; i++) {
-    const [d, u] = segDist(p.pts[i - 1]!, p.pts[i]!, x, z);
-    if (d - PATH_HALF < best && glow(nt, p, lerp(p.at[i - 1]!, p.at[i]!, u), t) > 0) best = d - PATH_HALF;
+    const a = p.pts[i - 1]!, b = p.pts[i]!, [d, u] = segDist(a, b, x, z);
+    if (d - PATH_HALF < best && glow(nt, p, lerp(p.at[i - 1]!, p.at[i]!, u), t) > 0) { best = d - PATH_HALF; at = { x: lerp(a[0], b[0], u), z: lerp(a[1], b[1], u) }; }
   }
-  return Math.max(0, best);
+  return { d: Math.max(0, best), ...at };
 }
 function segDist([ax, az]: [number, number], [bx, bz]: [number, number], x: number, z: number): [number, number] {
   const dx = bx - ax, dz = bz - az, L = dx * dx + dz * dz, t = L ? clamp(((x - ax) * dx + (z - az) * dz) / L, 0, 1) : 0;

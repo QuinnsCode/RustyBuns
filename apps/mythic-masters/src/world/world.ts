@@ -455,15 +455,17 @@ export const canTravel = (t: Travel) => !can || can.has(t);
 
 export const PACE_MAX = 20;  // m/s: no beast carries you faster than the ground streams in (a near patch every 3 s)
 const GLIDE_SLOPE = -0.08;   // the ground falling this steeply ahead (metres down per metre on) and a flier glides
+const PADDLE = 1.6;          // the canoe's pace over walking's or running's: as fast as a friend's page believes (src/net/party.ts RUN_MPS)
 const STEEP = 0.8;           // the ground climbing more steeply than this ahead and you scramble up it on your hands
-export type Gait = "walk" | "wade" | "swim" | "glide" | "climb";
+export type Gait = "walk" | "wade" | "swim" | "glide" | "climb" | "paddle";
 /**
  * How fast you cross the ground, and how: `v` is the pace on dry level ground (walking or running), `depth` the water over the ground where you
  * stand (above WADE_DEPTH is a wade at under half pace, or a swim with a swimmer along), `slope` the ground's fall ahead
  * (negative is downhill: a flier glides it half as fast again; a cliff is a slow scramble up, never a wall, so nobody is
- * shut in anywhere). Never past PACE_MAX.
+ * shut in anywhere). `boat` is the canoe under you (tools.ts): water becomes a road. Never past PACE_MAX.
  */
-export function pace(v: number, depth: number, slope: number): { v: number; gait: Gait } {
+export function pace(v: number, depth: number, slope: number, boat = false): { v: number; gait: Gait } {
+  if (boat) return { v: Math.min(PACE_MAX, v * PADDLE), gait: "paddle" };
   const wet = depth > WADE_DEPTH, gait: Gait = wet ? (can?.has("swimmer") ? "swim" : "wade") : slope < GLIDE_SLOPE && can?.has("flier") ? "glide" : slope > STEEP ? "climb" : "walk";
   const k = gait === "wade" ? 0.45 : gait === "swim" ? 1.25 : gait === "glide" ? 1.5 : gait === "climb" ? Math.max(0.12, 0.45 * STEEP / slope) : 1;
   return { v: Math.min(PACE_MAX, v * k), gait };

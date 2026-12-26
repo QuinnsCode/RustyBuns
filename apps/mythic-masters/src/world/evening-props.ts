@@ -22,12 +22,10 @@ function bog(k: Kit, red: boolean) {
 }
 function canoe(k: Kit) {
   // upside down, the way it rides: two sheer ends, ribs and a yoke
-  const n = 14;
-  for (let i = 0; i < n; i++) {
-    const t = (i + 0.5) / n * 2 - 1, w = Math.pow(1 - t * t, 0.6) * 0.44 + 0.03, h = 0.34 + t * t * 0.12;
-    const g = new THREE.CylinderGeometry(1, 1, 5 / n + 0.02, 14, 1, true, 0, Math.PI);
-    k.add(g, i % 2 ? 0xa8482e : 0xb0502f, [0, 0, t * 2.5], [Math.PI / 2, 0, Math.PI / 2], [h, 1, w]);
-  }
+  const n = 14, hull = new THREE.PlaneGeometry(1, 1, 12, 28), at = hull.getAttribute("position");
+  // one skin from rim to rim: across it a half round, along it narrow at both ends
+  for (let i = 0; i < at.count; i++) { const a = (at.getX(i) + 0.5) * Math.PI, t = at.getY(i) * 2; at.setXYZ(i, Math.cos(a) * (Math.pow(Math.max(0, 1 - t * t), 0.6) * 0.44 + 0.03), Math.sin(a) * (0.34 + t * t * 0.12), t * 2.5); }
+  k.add(hull, 0xac4c2e, [0, 0, 0]);
   for (const s of [-1, 1]) for (let i = 0; i < n; i++) { const w = (q: number) => Math.pow(Math.max(0, 1 - q * q), 0.6) * 0.44 + 0.03, a = i / n * 2 - 1, b = (i + 1) / n * 2 - 1; k.limb([s * w(a), 0, a * 2.5], [s * w(b), 0, b * 2.5], 0.028, PALE); }
   for (const z of [-1.3, 0, 1.3]) k.box(0.8, 0.05, 0.12, PALE, [0, 0.02, z]);
 }

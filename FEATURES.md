@@ -2064,6 +2064,16 @@ The Electrical engineering path reaches the gear you play, with five lessons: wh
 
 </details>
 
+### Tools of the road
+
+In Mythic Masters, you now carry two tools that change where you can go. Wren's lamp lights itself after dark. It shows marks on the ground that point back to the lit paths, and the wild ones keep back a little. The canoe is yours after you carry it over the portage. Walk into a lake or a slow river, and you paddle across it.
+
+<details><summary>More</summary>
+
+You do not press a key to use a tool, and thus it works the same on a keyboard, a phone and a gamepad. Wren gives you the lamp after the first quest of the Lamplighters. If your saved journey already has the quest or the portage behind it, you get the tool the next time you walk. The words are in `content/tools.json`. Agents read `mythicMasters.world.state().tools`.
+
+</details>
+
 ### Evenings beside the trail
 
 In Mythic Masters, five small stories now wait beside the trail, and each one takes about five minutes. You watch for odd lights from a fire tower. You flood a cranberry bog. You settle a feud, rebuild a wooden hodag for a fair, and carry a canoe on your head. Each story leaves something behind that stays on your map.

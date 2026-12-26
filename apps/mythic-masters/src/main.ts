@@ -841,6 +841,7 @@ const world = worldView(scene, camera, {
   released: () => journey?.released ?? [],
   rumours: () => (journey?.factions?.met ?? []).flatMap((f) => FACTION[f].rumours),
   lodges: { log: () => journey, saved: () => saveJourney() },
+  tools: { log: () => journey, saved: () => saveJourney() },
   locks: { log: () => journey, saved: () => saveJourney(), loud: () => (paused ? 0 : volumeOf(controls.get(), "sfx", "wild")) },
   firstNight: () => { if (!journey || journey.nights) return false; journey.nights = 1; saveJourney(); return true; },
   arrived: (g, fresh) => {
