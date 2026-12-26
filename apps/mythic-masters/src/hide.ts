@@ -88,10 +88,29 @@ export function hideDetail(s: Surface) {
 }
 
 /** Skin as it is on a real animal, over a baked hide's own colours: which beast wears which. */
-export type RealSkin = "ox" | "toad" | "ape" | "gecko";
-const REAL: Readonly<Record<string, RealSkin>> = { hodag: "ox", jackalope: "ape", squonk: "toad", agropelter: "ape", tatzelwurm: "gecko" };
-export const realSkin = (beast: string, part: string): RealSkin | null =>
-  /^(hide|skin|fur|hand|frill|crest)$/.test(part) ? REAL[beast.replace(/\.(lod\d|glb).*$/, "")] ?? null : null;
+export type RealSkin = "ox" | "toad" | "ape" | "gecko" | "snake" | "croc" | "sleek" | "wrinkle" | "pelt" | "feather" | "web";
+/** Each by the animal its legend builds it on. The ones left out aren't animals (a robe, a suit, stone, bark, a glow). */
+const WEARS: Partial<Record<RealSkin, string>> = {
+  ox: "hodag ushi-oni",
+  toad: "squonk loveland-frogman kappa olgoi-khorkhoi",
+  gecko: "tatzelwurm dover-demon lizard-man chupacabra",
+  snake: "hydra imugi lambton-worm qilin hoop-snake boitata ninki-nanka red-dragon zmey",
+  croc: "afanc emela-ntouka mokele-mbembe tarasque",
+  sleek: "nessie champ bunyip camahueto kongamato ropen",
+  wrinkle: "grootslang gryla oni dokkaebi curupira hidebehind snallygaster jersey-devil",
+  pelt: "kelpie minotaur tikbalang nian manticore",
+  feather: "roc",
+  ape: "jackalope agropelter beast-of-bray-road tanuki sphinx black-shuck ahuizotl yeti chimera raiju mothman yule-cat teakettler gevaudan cadejo puca wolpertinger ozark-howler rougarou splintercat mapinguari lobizon kallikantzaros nue krampus sasabonsam sasquatch drop-bear wampus-cat fur-bearing-trout kyubi",
+};
+const REAL = new Map(Object.keys(WEARS).filter(isReal).flatMap((k) => (WEARS[k] ?? "").split(" ").map((id): [string, RealSkin] => [id, k])));
+function isReal(k: string): k is RealSkin { return k in WEARS; }
+/** The skin a beast's part wears, or null for its painted one. Bare wings and webs are skin stretched thin over veins, whatever the body has. */
+export function realSkin(beast: string, part: string): RealSkin | null {
+  const own = REAL.get(beast.replace(/\.(lod\d|glb).*$/, "")) ?? null;
+  if (own === "wrinkle" && part === "inner") return own;
+  if (/^(hide|skin|fur|hand|frill|crest|scale|feather|ear)$/.test(part)) return own;
+  return own && own !== "feather" && /^(wing|hindwing|web|fin)$/.test(part) ? "web" : null;
+}
 
 /** `h` is the height at `p` (the model 1 tall), `tall` how far it stands (of the height), `dry` and `damp` the roughness of
  * its low and high ground. Damp skin glints on each bump: one smooth highlight over the body reads as a balloon. */
@@ -102,6 +121,20 @@ const REALS: Record<RealSkin, { tall: number; dry: number; damp: number; dark: n
   toad: { tall: 0.01, dry: 0.6, damp: 0.2, dark: 0.4, freq: 60, h: "float a = hdCell( p * 16.0 ), b = hdCell( p * 34.0 + 5.0 ), big = step( 0.45, hdNoise( p * 7.0 + 2.0 ) ); float f = abs( 2.0 * hdNoise( p * vec3( 8.0, 15.0, 8.0 ) ) - 1.0 ); h = 0.3 * smoothstep( 0.0, 0.25, f ) + 0.45 * big * ( 1.0 - smoothstep( 0.1, 0.42, a ) ) + 0.3 * ( 1.0 - smoothstep( 0.1, 0.45, b ) ) + 0.08 * hdNoise( p * 60.0 );" },
   // an ape's bare face and palms: fine creases, dull
   ape: { tall: 0.0006, dry: 0.85, damp: 0.6, dark: 0.1, freq: 90, h: "float w = abs( 2.0 * hdNoise( p * vec3( 30.0, 80.0, 30.0 ) ) - 1.0 ), v = abs( 2.0 * hdNoise( p * 90.0 + 9.0 ) - 1.0 ); h = 0.65 * smoothstep( 0.0, 0.3, w ) + 0.35 * smoothstep( 0.0, 0.35, v );" },
+  // scales in rows, longer than they are wide, each with a ridge down it
+  snake: { tall: 0.006, dry: 0.55, damp: 0.2, dark: 0.45, freq: 46, h: "vec3 q = p * vec3( 26.0, 44.0, 44.0 ); float a = hdCell( q ); h = 0.8 * sqrt( 1.0 - smoothstep( 0.02, 0.66, a ) ) + 0.2 * hdNoise( q * vec3( 0.6, 2.4, 2.4 ) );" },
+  // broad plates with deep seams, pitted
+  croc: { tall: 0.011, dry: 0.9, damp: 0.62, dark: 0.5, freq: 34, h: "float a = hdCell( p * vec3( 15.0, 21.0, 21.0 ) + 0.5 * hdNoise( p * 9.0 ) ); h = 0.85 * ( 1.0 - smoothstep( 0.3, 0.62, a ) ) + 0.15 * hdNoise( p * 70.0 );" },
+  // a seal's or a whale's: smooth and wet, long faint folds, a few scars
+  sleek: { tall: 0.0032, dry: 0.66, damp: 0.34, dark: 0.34, freq: 40, h: "float f = abs( 2.0 * hdNoise( p * vec3( 5.0, 13.0, 9.0 ) ) - 1.0 ), n = hdNoise( p * 40.0 ), b = hdNoise( p * 6.0 + 4.0 ), c = hdCell( p * 52.0 ); h = 0.35 * smoothstep( 0.0, 0.22, f ) + 0.2 * n + 0.3 * smoothstep( 0.3, 0.7, b ) + 0.15 * ( 1.0 - smoothstep( 0.1, 0.5, c ) );" },
+  // an elephant's or an old man's: a net of deep creases, dry
+  wrinkle: { tall: 0.0032, dry: 0.95, damp: 0.72, dark: 0.3, freq: 90, h: "float a = abs( 2.0 * hdNoise( p * vec3( 26.0, 62.0, 26.0 ) ) - 1.0 ), b = abs( 2.0 * hdNoise( p * vec3( 70.0, 34.0, 70.0 ) + 7.0 ) - 1.0 ); h = 0.55 * smoothstep( 0.0, 0.34, a ) + 0.45 * smoothstep( 0.0, 0.34, b );" },
+  // a horse's or a bull's: short hair lying back along the body, with a sheen where it catches
+  pelt: { tall: 0.0045, dry: 0.85, damp: 0.5, dark: 0.42, freq: 80, h: "float a = hdNoise( p * vec3( 12.0, 64.0, 64.0 ) ), b = hdNoise( p * vec3( 5.0, 11.0, 11.0 ) + 3.0 ); h = 0.6 * a + 0.4 * b;" },
+  // feathers lying over one another, each with its barbs
+  feather: { tall: 0.009, dry: 0.8, damp: 0.5, dark: 0.45, freq: 60, h: "vec3 q = p * vec3( 9.0, 19.0, 19.0 ); float a = hdCell( q ), b = hdNoise( p * vec3( 22.0, 110.0, 110.0 ) ); h = ( 1.0 - smoothstep( 0.1, 0.6, a ) ) * 0.75 + b * 0.25;" },
+  // skin stretched thin: branching veins stand out, the rest is fine creases
+  web: { tall: 0.003, dry: 0.7, damp: 0.36, dark: 0.34, freq: 34, h: "float v = abs( 2.0 * hdNoise( p * vec3( 7.0, 7.0, 10.0 ) ) - 1.0 ), c = abs( 2.0 * hdNoise( p * 34.0 + 5.0 ) - 1.0 ); h = 0.7 * ( 1.0 - smoothstep( 0.0, 0.16, v ) ) + 0.3 * smoothstep( 0.0, 0.4, c );" },
   // round pebbles packed close with a bigger one here and there, a little sticky
   gecko: { tall: 0.007, dry: 0.6, damp: 0.16, dark: 0.5, freq: 62, h: "float a = hdCell( p * 62.0 ), b = hdCell( p * 21.0 + 3.0 ); h = 0.6 * sqrt( 1.0 - smoothstep( 0.0, 0.62, a ) ) + 0.5 * ( 1.0 - smoothstep( 0.08, 0.36, b ) );" },
 };

@@ -17,7 +17,7 @@ import { ACTIONS, actionOf, keymap, KEY, moveKeys, PRESETS } from "./binds.ts";
 import { clamp, esc } from "@rustybuns/util";
 import { field as arg, check, obj, oneOf, str } from "@rustybuns/util/guard";
 import { buildArena, crowdOf, floorOf, gradeOf, OUTSIDE, SKINS, tickArena, type Skin } from "./arena.ts";
-import { beastSources, forgetBeast, loadBeast, Puppet } from "./beasts.ts";
+import { beastSources, forgetBeast, loadBeast, Puppet, RING } from "./beasts.ts";
 import { DETAILS, useBaked, type Detail } from "./baked.ts";
 import { bot, type Bot } from "./bot.ts";
 import { DEFAULT_FEEL, FEELS, temper } from "./opener.ts";
@@ -520,6 +520,7 @@ function wearBeast(f: Fighter, g: THREE.Group, i: number) {
     const other = m?.f[1 - i];
     p.wearTile(f.c.fields, other ? pipOf(f.c.fields, other.c.fields) : 0);
     if (i === 1 && shroudFoe) p.materials.forEach(darken);
+    p.footing = RING;
     p.onStep = (at, speed) => moveFx.step(at, speed, f.b.radius);
     for (const o of g.children) o.visible = false;
     scene.add(p.group);
