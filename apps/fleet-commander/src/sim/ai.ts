@@ -78,7 +78,7 @@ function reckon(w: World, s: Ship, fl: Ship) {
   const at = lastSeen.get(s);
   if (!at) return undefined;
   const d = Math.max(1, dm.hypot(s.x - at.x, s.z - at.z)), k = Math.max(0, Math.min(hullSpeed(w, fl) * (w.t - at.t), d - gunRange(w, fl))) / d;
-  return { kind: fl.kind, reach: fl.reach, x: at.x + (s.x - at.x) * k, z: at.z + (s.z - at.z) * k };
+  return { ...fl, x: at.x + (s.x - at.x) * k, z: at.z + (s.z - at.z) * k };
 }
 
 /** Whether a spooling quarry has to leave now to be at its lane exit when the drive is full, with `DASH` to spare. */
