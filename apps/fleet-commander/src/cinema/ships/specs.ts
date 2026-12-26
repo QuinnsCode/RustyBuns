@@ -59,10 +59,10 @@ export function specOf(size: Hull, load: Load): FilmSpec {
   const outward = (z: number) => Math.round(Math.abs(z) / PITCH - (l.n % 2 ? 0 : 0.5));
   const bays = l.z.map((z): FilmBay => ({ x: X(l.front(z) - 594), z: z * k, from: X(l.stern(z)), to: X(l.front(z)), wide: 2 * HW * k, full: load === "full" || (load === "part" && (l.n === 5 ? outward(z) !== 1 : outward(z) === 1)) }));
   const nozzle = (x: number, z: number, r: number): FilmNozzle => ({ x: x - r * BELL, y: 0, z, r: r * 0.95, high: r * 0.95, wide: r * 0.95, round: true });
-  // Out from the pod's ring at the head of the nearest bay that ends behind the gun; to the ones on the quarters, back along the outside of the outermost, from where the deck is first wide enough for it.
+  // Out from the pod's ring at the head of the nearest bay that ends behind the gun, and round the citadel if it stands in the way; to the ones on the quarters, back along the outside of the outermost, from where the deck is first wide enough for it.
   const feed = (works: Works, x: number, z: number): XZ[] => {
     if (works === "guard" || works === "horn") return [];
-    const head = (b: number): XZ => [l.front(b) + 60, b], b = l.z.filter((v) => v >= 0 && l.front(v) + 60 < x).sort((p, q) => Math.abs(p - z) - Math.abs(q - z))[0], path: XZ[] = b === undefined ? [[l.front(l.far) - 330, l.cheek + 30], [Math.max(x + 110, Math.min(l.front(l.far) - 400, x + 200)), l.cheek + 30], [x + 80, z]] : [head(b), [Math.max(l.front(b) + 60, x - 150), b], [x - 110, z]];
+    const head = (b: number): XZ => [l.front(b) + 60, b], b = l.z.filter((v) => v >= 0 && l.front(v) + 60 < x).sort((p, q) => Math.abs(p - z) - Math.abs(q - z))[0], wide = x > l.front(l.n % 2 ? 0 : PITCH / 2) + 600 ? Math.max(z, 176) : z, path: XZ[] = b === undefined ? [[l.front(l.far) - 330, l.cheek + 30], [Math.max(x + 110, Math.min(l.front(l.far) - 400, x + 200)), l.cheek + 30], [x + 80, z]] : [head(b), [l.front(b) + 60, wide], [x - (wide === z ? 110 : 170), wide], [x - 110, z]];
     return path.map(([px, pz]) => [X(px), pz * k]);
   };
   return {

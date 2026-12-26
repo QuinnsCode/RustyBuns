@@ -8,7 +8,9 @@ import { flockOf } from "./flock.ts";
 import { fly, lands, trail, type Missile } from "./missiles.ts";
 import { jumpsAt, rankAt } from "./ranks.ts";
 import { standsOff } from "./shield.ts";
-import { WORKS, lanceMouth } from "./mounts.ts";
+import { fine } from "./fine.ts";
+import { ENDS, WORKS, lanceMouth } from "./mounts.ts";
+import { blast, steam } from "./ships/firing.ts";
 import type { Boom } from "./boom.ts";
 import { along, chance, craftOf, diesAt, poseOf, shotsOf, velOf as goes, type Actor, type Blast, type Mark, type Staging, type Strike, type Volley } from "./staging.ts";
 
@@ -136,9 +138,9 @@ export function round(f: Fire, d: Dice, gun: Volley["gun"], side: Side, from: Ve
     // A slug as hot as it can be thrown: slow, heavy, orange, with the gun's own gas rolling off after it.
     f.streak({ at: from, vel: add([0, 0, 0], n, v), born: t, life, len: 46, width: 2.2 * big, tint: 0xff8a3c, glow: 16 });
     f.streak({ at: from, vel: add([0, 0, 0], n, v), born: t, life, len: 9, width: 3.4 * big, tint: 0xffd9a8, glow: 22 });
-    f.puff({ at: add(from, n, 8), vel, born: t, life: 0.3, from: 10 * big, to: 26 * big, kind: "flash", heat: 0.9, tint: 0xffb070, seed: d.next() });
+    f.puff({ at: add(from, n, 8), vel, born: t, life: 0.3, from: (fine ? 5 : 10) * big, to: (fine ? 13 : 26) * big, kind: "flash", heat: fine ? 0.45 : 0.9, tint: 0xffb070, seed: d.next() });
     for (let i = 0; i < 7; i++) f.puff({ at: add(from, n, 6 + i * 7), vel: add(vel, n, 34 - i * 4), born: t + 0.03, life: d.span(1.6, 3.4), from: 5, to: d.span(16, 30), kind: "vent", heat: 0.6, tint: 0xd8c8b8, seed: d.next() });
-    f.lamp({ at: add(from, n, 16), vel, born: t, life: 0.7, peak: 2.6, reach: 70, tint: 0xffa050 });
+    f.lamp({ at: add(from, n, 16), vel, born: t, life: 0.7, peak: fine ? 1.1 : 2.6, reach: fine ? 50 : 70, tint: 0xffa050 });
   } else if (gun === "boom") {
     // The shot itself is only bent light (boom.ts). What the gun throws after it: a ring of frost off the bell, and a thump of light.
     f.puff({ at: add(from, n, 3), vel, born: t, life: 0.22, from: 6 * big, to: 20 * big, kind: "flash", heat: 0.8, tint: 0xffd2a0, seed: d.next() });
@@ -255,6 +257,9 @@ export function bake(f: Fire, s: Staging, hulls: ReadonlyMap<string, HullModel>,
     if (v.gun === "phase") {
       const d = dice(50 + i), a = "on" in v.to ? by.get(v.to.on) : undefined, up = a?.shield?.until ?? -Infinity, w = "on" in v.to ? v.to.where ?? [0, 0, 0] : [0, 0, 0] as const;
       if (!a) return;
+      // Off a film gun's lenses as it lights, and again while it burns: space shoved out of the way, and bent.
+      const gun = fine && "on" in v.from ? hulls.get(v.from.on) : undefined;
+      if (gun?.mounts?.all.some((m) => m.film)) for (let t = v.start; t < v.end; t += 0.7) { const o = mouth(v, t, 1).at, run = add(at(v.to, t), o, -1); booms.push({ from: o, to: add(o, run, 26 / (len(run) || 1)), born: t, ends: t + 0.4, size: gun.unit * (t === v.start ? 1.5 : 0.8), held: true }); }
       const on0 = v.start, m = on0 < up ? meets(a, half(a.id), mouth(v, on0, 1).at, w, on0) : null, till = Math.min(v.end, up);
       if (m) struck.get(a.id)?.push({ at: on0, where: m.way, size: 1.25 * (v.size ?? 1), hold: till - on0, now: (t) => meets(a, half(a.id), mouth(v, Math.min(t, till), 1).at, w, Math.min(t, till))?.way ?? m.way });
       for (let t = on0; t < v.end; t += 0.14) {
@@ -365,8 +370,26 @@ export function bake(f: Fire, s: Staging, hulls: ReadonlyMap<string, HullModel>,
   });
   for (const a of s.actors) for (const k of a.shield ? s.touches?.filter((k) => k.on === a.id) ?? [] : []) struck.get(a.id)?.push(k);
   for (const h of hulls.values()) for (const m of h.mounts?.all ?? []) m.shots.sort((a, b) => a - b);
+  for (const [i, [id, h]] of [...hulls].entries()) { const a = by.get(id); if (a) breath(f, a, h, half(id), i); }
   for (const l of struck.values()) l.sort((a, b) => a.at - b.at);
   return { struck, missiles, booms };
+}
+/** A film gun's own gas: the charge bursting out of a cannon, and every gun blowing off its over-pressure after a shot. */
+function breath(f: Fire, a: Actor, h: HullModel, half: Vec, which: number) {
+  const own = { len: h.len, unit: h.unit, half }, mounts = h.mounts;
+  if (mounts) for (const [i, m] of mounts.all.entries()) {
+    if (!m.film) continue;
+    const u = h.unit * m.size, spot = (p: THREE.Vector3, t: number) => placeOn(a, own, [(p.x * h.unit) / half[0], (p.y * h.unit) / half[1], (p.z * h.unit) / half[2]], t);
+    const aimed = (on: "arms" | "head", at: Vec, way: Vec, t: number) => { const p = mounts.part(m, t, on, at), v = mounts.part(m, t, on, way, true).normalize(), s = spot(p, t), run = add(spot(p.addScaledVector(v, 100), t), s, -1); return { at: s, way: add([0, 0, 0], run, 1 / (len(run) || 1)) }; };
+    let last = -Infinity;
+    for (const [n, t0] of (m.works === "phase" ? m.jobs.flatMap((j) => [j.start, j.end]) : m.shots).entries()) {
+      const seed = which * 977 + i * 31 + n;
+      for (const [e, [x, y, z]] of ENDS[m.works].entries()) for (const b of blast(m.works, seed + e * 7)) { const s = aimed("arms", [x - b.back, y, z], b.way, t0); f.puff({ at: s.at, vel: add(goes(a, t0), s.way, b.speed * u), born: t0 + b.wait, life: b.life, from: b.from * u, to: b.to * u, kind: "fire", heat: b.heat, seed: chance(seed + e, b.back + 50) }); }
+      if (t0 - last < 0.9) continue;
+      last = t0;
+      for (const [k, w] of steam(m.works, seed).entries()) { const t = t0 + w.wait; if (t > (a.breaks?.at ?? Infinity)) continue; const s = aimed(w.on, w.at, w.way, t); f.puff({ at: s.at, vel: add(goes(a, t), s.way, w.speed * u), born: t, life: w.life, from: w.from * u, to: w.to * u, kind: "vent", heat: 5 * w.thick, tint: 0xe8e4dc, seed: chance(seed, k) }); }
+    }
+  }
 }
 function strikeAt(f: Fire, d: Dice, b: Blast, at: Vec, vel: Vec) {
   if (b.kind === "pop") pop(f, d, at, vel, b.at, b.size);

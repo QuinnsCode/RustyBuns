@@ -39,8 +39,8 @@ function build(kind: ShipKind, size: Hull, spec: FilmSpec): FilmShip {
     for (const b of spec.bays) if (b.full) { const p = one.clone(); p.position.set(b.x, 0, b.z); g.add(p); }
     return g;
   };
-  // Past a ship and a half away, in the battle's units, a bevel is less than a pixel.
-  const model = new THREE.LOD(); model.addLevel(level(2), 0); model.addLevel(level(1), SHEETS[kind].gameLength * 1.6);
+  // Told from her middle, so her near end can be half a ship closer: by here a bevel anywhere on her is less than a pixel.
+  const model = new THREE.LOD(); model.addLevel(level(2), 0); model.addLevel(level(1), SHEETS[kind].gameLength * 1.15);
   return { ...spec, model, deck: plain(size, spec), dress(copy, skin) {
     const of = coats(skin, "navy");
     copy.traverse((o) => { if (!(o instanceof THREE.Mesh)) return; const c = o.name as "solid" | Lit; o.material = of(c); o.castShadow = c === "solid"; o.receiveShadow = c === "solid" || c === "sign"; });

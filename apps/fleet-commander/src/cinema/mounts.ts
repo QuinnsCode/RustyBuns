@@ -7,7 +7,8 @@ import type { ShipKind } from "../names.ts";
 import { SHEETS } from "../view/sheets.ts";
 import { V, beam, loft, merge, rod } from "../view/piece.ts";
 import type { Fire, Vec } from "./fx.ts";
-import { fineSpec } from "./fine.ts";
+import { type FineGuns, fineSpec } from "./fine.ts";
+import { charge, recoil } from "./ships/firing.ts";
 import type { FilmSpec } from "./ships/specs.ts";
 import { TIPS } from "./missiles.ts";
 import { chance, smooth, type Tip, type Volley } from "./staging.ts";
@@ -40,6 +41,8 @@ export type Mount = {
   /** Its power's way out from the middle of the ship. */
   feed: THREE.Vector3[];
   root: THREE.Group; head: THREE.Group; arms: THREE.Group; doors: THREE.Object3D[];
+  /** On a film ship: how full its barrel is, and what runs back when it fires (nothing: all of it does). */
+  film: { lit: { value: number }; slide: THREE.Object3D | null } | null;
 };
 
 const PAINT = { navy: { hull: 0x77838f, dark: 0x232930, trim: 0x9aa6b2 }, rim: { hull: 0x6e4a34, dark: 0x26201c, trim: 0xa87a3c } } as const;
@@ -51,7 +54,7 @@ const both = (f: (s: 1 | -1) => Part[]): Part[] => [...f(1), ...f(-1)];
 
 /** How far up the hinge is, and where the barrels end, in metres of a full-size mount. */
 const HINGE: { readonly [W in Works]: number } = { phase: 52, rail: 58, heavy: 50, bay: 0, guard: 20, box: 46, horn: 78 };
-const ENDS: { readonly [W in Works]: readonly Vec[] } = {
+export const ENDS: { readonly [W in Works]: readonly Vec[] } = {
   phase: [[176, 0, -30], [184, 12, 0], [176, 0, 30]], rail: [[352, 0, 0]], heavy: [[226, 0, -24], [226, 0, 24]], guard: [[58, 4, -5], [58, 4, 5], [58, -4, -5], [58, -4, 5]], box: [[92, 14, -24], [92, 14, 24], [92, -14, -24], [92, -14, 24]],
   horn: [[1010, 0, 0]],
   bay: Array.from({ length: 8 }, (_, i): Vec => [(i % 4) * 38 - 57, 0, i < 4 ? -21 : 21]),
@@ -114,8 +117,8 @@ export class Mounts {
   private seated = new Map<Volley, Mount>();
   /** When they are all brought round, and to where. */
   ready: { at: number; way: (t: number) => THREE.Vector3 } | null = null;
-  constructor(readonly kind: ShipKind, hull: THREE.Object3D, metal?: THREE.Material | null, own?: FilmSpec["guns"]) {
-    const solid = solidIn(metal ?? STEEL);
+  constructor(readonly kind: ShipKind, hull: THREE.Object3D, guns?: FineGuns | null, own?: FilmSpec["guns"]) {
+    const solid = solidIn(guns?.metal ?? STEEL), made = own && guns ? guns : null;
     const fit = own ? { size: own.size, seats: own.seats.map((s) => ({ ...s, feed: s.feed as readonly (readonly [number, number])[] | undefined })) } : FITS[kind] && { size: FITS[kind].size, seats: FITS[kind].seats.map(([works, x, z, belly]) => ({ works, x, z, belly: !!belly, feed: undefined })) }, side = SHEETS[kind].side, tall = SHEETS[kind].height * 2, ray = new THREE.Raycaster();
     if (!fit) return;
     hull.updateMatrixWorld(true);
@@ -129,19 +132,37 @@ export class Mounts {
       const y = up * Math.max(...feet.map((v) => v * up)), root = new THREE.Group(), head = new THREE.Group(), arms = new THREE.Group(), b = BUILDS[works], doors: THREE.Object3D[] = [];
       root.position.set(x, y, z); root.rotation.x = belly ? Math.PI : 0; root.scale.setScalar(k);
       const sunk = Math.max(0, ...feet.map((v) => Math.abs(v - y))) / k;
+      const skin = made?.skin() ?? null, lay = skin && solidIn(skin.material);
+      let slide: THREE.Object3D | null = null;
+      if (made && lay) {
+        const g = made.gun(works, k), under = sunk > 2 ? made.plinth(works, k, sunk) : null;
+        root.add(lay(g.foot), head);
+        if (under) root.add(lay(under));
+        if (g.head) head.add(lay(g.head));
+        if (g.arms) { arms.position.y = HINGE[works]; arms.add(lay(g.arms)); head.add(arms); }
+        if (g.slide) arms.add((slide = lay(g.slide)));
+        if (g.leaf) for (const s of [1, -1] as const) { const leaf = lay(g.leaf), hinge = new THREE.Group(); hinge.position.set(0, 18, s * 60); hinge.rotation.y = s > 0 ? 0 : Math.PI; hinge.add(leaf); root.add(hinge); doors.push(leaf); }
+      } else {
       root.add(solid(once(`${side}-${works}-foot`, () => painted(b.foot, side))), head);
       if (sunk > 6) root.add(solid(painted([[works === "bay" ? box(0, -sunk / 2 - 4, 0, 226, sunk + 10, 138) : drum((works === "guard" ? 24 : 78) * 1.04, sunk + 8, -sunk - 6), "hull"]], side)));
       if (b.head.length) head.add(solid(once(`${side}-${works}-head`, () => painted(b.head, side))));
       if (b.arms.length) { arms.position.y = HINGE[works]; arms.add(solid(once(`${side}-${works}-arms`, () => painted(b.arms, side)))); head.add(arms); }
       if (works === "bay") for (const s of [1, -1] as const) { const leaf = solid(once(`${side}-leaf`, () => painted(LEAF, side))), hinge = new THREE.Group(); hinge.position.set(0, 18, s * 60); hinge.rotation.y = s > 0 ? 0 : Math.PI; hinge.add(leaf); root.add(hinge); doors.push(leaf); }
+      }
       // Power: from the reactors, amidships and aft, out along the deck to it, and a bank beside it that holds the next shot.
       const feed: THREE.Vector3[] = [], from = V(-SHEETS[kind].length * 0.12, 0, Math.sign(z) * Math.min(Math.abs(z), 70 * k));
       if (runs ? runs.length : works !== "guard" && works !== "horn") {
         for (const [px, pz] of runs?.map(([a, b]) => [a, b * (Math.sign(z) || 1)] as const) ?? ([[from.x, from.z], [x - 130 * k, from.z], [x - 130 * k, z], [x - 66 * k, z]] as const)) { const last = feed.at(-1), steps = last ? Math.max(1, Math.round(Math.hypot(px - last.x, pz - last.z) / (110 * k))) : 1; for (let i = 1; i <= steps; i++) { const qx = last ? last.x + ((px - last.x) * i) / steps : px, qz = last ? last.z + ((pz - last.z) * i) / steps : pz, dy = deck(qx, qz, up); if (dy !== null) feed.push(V(qx, dy + up * 7 * k, qz)); } }
+        if (made && lay) {
+          const line = made.trunk(feed.map((p) => [p.x, p.y - up * 7 * k, p.z] as const), k, up);
+          if (line) this.deck.add(lay(line));
+          for (const s of [1, -1]) { const bx = x - 118 * k, bz = z + s * 48 * k, by = deck(bx, bz, up); if (by !== null) { const m = lay(made.bank(k)); m.position.set(bx, by, bz); m.rotation.x = up < 0 ? Math.PI : 0; m.scale.setScalar(k); this.deck.add(m); } }
+        } else {
         feed.slice(1).forEach((p, i) => { const q = feed[i]!; if (p.distanceTo(q) > 4 && Math.abs(p.y - q.y) < 70 * k) { trunks.push([beam(q, p, 19 * k, 14 * k), "dark"]); trunks.push([beam(q.clone().lerp(p, 0.42).add(V(0, up * 3 * k, 0)), q.clone().lerp(p, 0.58).add(V(0, up * 3 * k, 0)), 27 * k, 17 * k), "trim"]); } });
         for (const s of [1, -1]) { const bx = x - 118 * k, bz = z + s * 48 * k, by = deck(bx, bz, up); if (by !== null) { trunks.push([box(bx, by + up * 11 * k, bz, 62 * k, 28 * k, 40 * k), "hull"]); for (let i = 0; i < 5; i++) trunks.push([box(bx + (i - 2) * 11 * k, by + up * 27 * k, bz, 4 * k, 12 * k, 36 * k), "trim"]); } }
+        }
       }
-      this.all.push({ works, at: V(x, y, z), up, size: k, jobs: [], shots: [], tip: "breach", feed, root, head, arms, doors });
+      this.all.push({ works, at: V(x, y, z), up, size: k, jobs: [], shots: [], tip: "breach", feed, root, head, arms, doors, film: skin && { lit: skin.charge, slide } });
     }
     if (trunks.length) this.deck.add(solid(painted(trunks, side)));
   }
@@ -184,13 +205,32 @@ export class Mounts {
     return p.multiplyScalar(m.size).add(m.at);
   }
 
+  /** A place on one of its parts, in the hull's frame, metres. `way`: `at` is a direction, not a place. */
+  part(m: Mount, t: number, on: "arms" | "head", at: Vec, way = false): THREE.Vector3 {
+    const p = V(...at), { yaw, pitch } = this.points(m, t);
+    if (on === "arms") { p.applyEuler(new THREE.Euler(0, 0, pitch)); if (!way) p.y += HINGE[m.works]; }
+    p.applyAxisAngle(V(0, 1, 0), yaw);
+    if (m.up < 0) p.set(p.x, -p.y, -p.z);
+    return way ? p : p.multiplyScalar(m.size).add(m.at);
+  }
+  /** A film gun at second `t`: its barrel filling before a shot and dying back after, and the whole of it thrown back. */
+  private fires(m: Mount, film: NonNullable<Mount["film"]>, t: number, live: boolean, yaw: number, pitch: number) {
+    const beamed = m.works === "phase", job = beamed ? m.jobs.findLast((j) => j.start <= t) : undefined;
+    const next = beamed ? m.jobs.find((j) => j.start > t)?.start : m.shots.find((s) => s > t), was = beamed ? job && Math.min(t, job.end) : m.shots.findLast((s) => s <= t), fired = beamed ? job?.start : was;
+    film.lit.value = live ? Math.max(next === undefined ? 0 : charge(m.works, next - t), was === undefined ? 0 : charge(m.works, was - t - 1e-6)) : 0;
+    const kick = recoil(m.works, fired === undefined ? -1 : t - fired), body = film.slide ? 0.16 * kick.back : 0;
+    m.head.rotation.y = yaw; m.arms.rotation.z = pitch + kick.rear;
+    m.head.position.set(-Math.cos(yaw) * body, 0, Math.sin(yaw) * body);
+    (film.slide ?? m.arms).position.x = -kick.back * (film.slide ? 1 : Math.cos(pitch));
+  }
   /** Everything swung to where it is at second `t`, and its power on its way to it. `place`: from the hull's frame to the world's. */
   at(t: number, fire: Fire, place: (p: THREE.Vector3) => THREE.Vector3, unit: number, live: boolean) {
     for (const m of this.all) {
       if (m.works === "horn") m.root.visible = m.jobs.length > 0;
       if (m.works === "bay") { let open = 0; const from = this.ready?.at ?? Infinity; for (const j of m.jobs) open = Math.max(open, t < j.start ? smooth((t - from) / 5) : 0, smooth((t - j.start + OPENS + 0.4) / OPENS) * (1 - smooth((t - j.end - 1.6) / OPENS))); for (const d of m.doors) d.rotation.x = open * 1.9; if (live && open > 0.1) this.glow(m, t, fire, place, unit, open); continue; }
       const { yaw, pitch } = this.points(m, t), back = this.kick(m, t);
-      m.head.rotation.y = yaw; m.arms.rotation.z = pitch; m.arms.position.x = -(m.works === "horn" ? 120 : m.works === "rail" ? 46 : m.works === "heavy" ? 26 : 0) * back * Math.cos(pitch);
+      if (m.film) this.fires(m, m.film, t, live, yaw, pitch);
+      else { m.head.rotation.y = yaw; m.arms.rotation.z = pitch; m.arms.position.x = -(m.works === "horn" ? 120 : m.works === "rail" ? 46 : m.works === "heavy" ? 26 : 0) * back * Math.cos(pitch); }
       if (live && this.ready && m.works !== "guard" && t > this.ready.at && t < this.ready.at + 14) this.flow(m, t, fire, place, m.size * unit, 0x4f8ad0, 0.4 * smooth((t - this.ready.at) / 3) * (1 - smooth((t - this.ready.at - 10) / 4)));
       if (live && m.works !== "guard" && m.jobs.length) this.charge(m, t, fire, place, unit);
     }
@@ -211,6 +251,7 @@ export class Mounts {
     if (wait > lead) return;
     const full = wait < 0 ? 1 : 1 - wait / lead, tint = beamed ? 0x6fb0ff : m.works === "rail" ? 0xbfe0ff : 0xffa860, w = m.size * unit;
     this.flow(m, t, fire, place, w, tint, full);
+    if (m.film) return;
     if (beamed) for (let n = 0; n < 3; n++) { const p = place(this.mouth(m, t, n)); fire.trail([p.x, p.y, p.z], [0.01, 0, 0], (16 + 26 * full) * w, tint, 3 * full ** 2); fire.trail([p.x, p.y, p.z], [0.01, 0, 0], 11 * w, 0xffffff, 7 * full ** 2); }
     else if (m.works === "rail" || m.works === "horn") { const tip = this.mouth(m, t), root = this.mouth(m, t).sub(m.at).multiplyScalar(0.14).add(m.at); for (let i = 0; i < 8; i++) { const on = Math.min(1, Math.max(0, full * 9 - i)); if (on) { const p = place(root.clone().lerp(tip, 0.1 + i * 0.12)); fire.trail([p.x, p.y, p.z], [0.01, 0, 0], 30 * w, tint, 1.5 * on); } } }
   }
