@@ -6,6 +6,7 @@ import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { HULLS, type Hull, LOADS, type Load, SCALE, SMALL, type Side, type Small, bays, fit, hull, pod, sized } from "./designs.ts";
 import { craftGeometry, craftMaterial } from "../src/view/craft.ts";
 import { Kit } from "./kit.ts";
+import { liner } from "./liner.ts";
 import { Camera, type Shot, coat, signs } from "./paint.ts";
 
 const canvas = document.getElementById("stage") as HTMLCanvasElement, camera = new Camera(canvas);
@@ -18,7 +19,7 @@ function built(kind: string, draw: (k: Kit) => void, key: string): THREE.Object3
   let g = cut.get(kind + key);
   if (!g) {
     g = new THREE.Group(); const k = new Kit(41); draw(k);
-    for (const [c, geo] of k.geometry()) { const m = new THREE.Mesh(geo, c === "sign" ? signs() : coat(c)), lit = ["sign", "port", "lamp", "drive", "bay", "blind"].includes(c); m.castShadow = !lit; m.receiveShadow = !lit; g.add(m); }
+    for (const [c, geo] of k.geometry()) { const m = new THREE.Mesh(geo, c === "sign" ? signs() : coat(c)), lit = ["sign", "port", "lamp", "drive", "bay", "blind", "window", "pool", "glass"].includes(c); m.castShadow = !lit; m.receiveShadow = !lit; g.add(m); }
     cut.set(kind + key, g);
   }
   return g.clone();
@@ -30,6 +31,13 @@ async function ship(name: string): Promise<THREE.Group> {
   if (name.startsWith("today-")) {
     const near = (await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(`/ships/${name.slice(6)}.glb`)).scene.getObjectByName("near")!;
     near.traverse((o) => { if (o instanceof THREE.Mesh) o.castShadow = o.receiveShadow = true; }); g.add(near);
+  } else if (name === "liner") {
+    g.add(built("liner", liner, name));
+    for (const x of [-360, -145, 70]) { const w = new THREE.PointLight(0xffe0b0, 2.2e3, 200, 1.6); w.position.set(x, 262, 0); g.add(w); }
+    const l = new THREE.PointLight(0x9fc8ff, 1.5e4, 420, 1.7); l.position.set(-1290, 0, 0); g.add(l);
+  } else if (name === "lineup") {
+    // The two carriers and the liner side by side, all at one scale.
+    for (const [n, x, z] of [["destroyer-part", -150, -2350], ["command-part", 0, 0], ["liner", -350, 1720]] as const) { const one = (await ship(n)).clone(); one.position.set(x, 0, z); g.add(one); }
   } else {
     // "super-part": a hull and the pods in it. "escort": one pod and what is clamped to it. "pod-apart": the pod by itself.
     const load = (x: number, y: number, z: number, open: readonly Side[] = [], apart = false) => {

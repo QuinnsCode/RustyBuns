@@ -4,7 +4,7 @@
 import * as THREE from "three";
 
 export type P = readonly [x: number, y: number, z: number];
-export type Coat = "armour" | "dark" | "band" | "metal" | "radiator" | "burn" | "port" | "blind" | "lamp" | "drive" | "bay" | "sign";
+export type Coat = "armour" | "dark" | "band" | "metal" | "radiator" | "burn" | "port" | "blind" | "lamp" | "drive" | "bay" | "sign" | "cream" | "brass" | "teak" | "leaf" | "window" | "pool" | "glass";
 type Slot = { pos: number[]; nor: number[]; uv: number[]; rect: number[]; tone: number[] };
 
 const sub = (a: P, b: P): P => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];

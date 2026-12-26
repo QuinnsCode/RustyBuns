@@ -37,21 +37,27 @@ const SURFACE = /* glsl */ `
     return h;
   }`;
 
-type Look = { color: number; rough: number; metal: number; wear: number; grime: number; bare?: number };
+type Look = { color: number; rough: number; metal: number; wear: number; grime: number; /** How dark the gap round each plate is. */ seam?: number };
 const LOOKS: { readonly [C in Coat]?: Look } = {
   armour: { color: 0x707c8b, rough: 0.52, metal: 0.24, wear: 1, grime: 1 },
   band: { color: 0x141f39, rough: 0.5, metal: 0.18, wear: 1.15, grime: 0.8 },
   dark: { color: 0x33373c, rough: 0.6, metal: 0.55, wear: 0.4, grime: 1 },
   metal: { color: 0x8a8580, rough: 0.38, metal: 0.95, wear: 0.2, grime: 0.8 },
   radiator: { color: 0x17181a, rough: 0.78, metal: 0.1, wear: 0.25, grime: 0.5 },
+  // The civilian's: new paint, polished trim, planked decks, a garden.
+  cream: { color: 0xa8a294, rough: 0.4, metal: 0.04, wear: 0, grime: 0.04, seam: 0 },
+  brass: { color: 0xb8893f, rough: 0.3, metal: 0.95, wear: 0, grime: 0.2, seam: 0 },
+  teak: { color: 0x5f3f2a, rough: 0.7, metal: 0, wear: 0, grime: 0.2, seam: 0 },
+  leaf: { color: 0x33602a, rough: 0.9, metal: 0, wear: 0, grime: 0.2, seam: 0 },
   burn: { color: 0x6b625a, rough: 0.42, metal: 0.9, wear: 0, grime: 0.6 },
 };
-const GLOW: { readonly [C in Coat]?: [number, number] } = { port: [0xffd9a0, 5], lamp: [0xe8f1ff, 14], drive: [0x9fc8ff, 9], bay: [0xffe2b8, 2.2] };
+const GLOW: { readonly [C in Coat]?: [number, number] } = { port: [0xffd9a0, 5], lamp: [0xe8f1ff, 14], drive: [0x9fc8ff, 9], bay: [0xffe2b8, 2.2], window: [0xffdba6, 3.4], pool: [0x49c4dc, 1.1] };
 
 /** One coat's material. `wake`: how far aft the drive heat is felt from (x, metres). */
 export function coat(c: Coat): THREE.Material {
   const glow = GLOW[c];
-  if (glow) return glowing(new THREE.Color(glow[0]).multiplyScalar(glow[1]), c === "port");
+  if (glow) return glowing(new THREE.Color(glow[0]).multiplyScalar(glow[1]), c === "port" ? 1 : c === "window" ? 0.4 : 0);
+  if (c === "glass") return new THREE.MeshStandardMaterial({ color: 0xbfd8e6, roughness: 0.08, metalness: 0.1, transparent: true, opacity: 0.16, depthWrite: false });
   if (c === "blind") return new THREE.MeshStandardMaterial({ color: 0x07090c, roughness: 0.18, metalness: 0.4 });
   const l = LOOKS[c]!, m = new THREE.MeshStandardMaterial({ color: l.color, roughness: l.rough, metalness: l.metal, side: THREE.FrontSide, shadowSide: THREE.DoubleSide });
   m.onBeforeCompile = (sh) => {
@@ -71,7 +77,7 @@ export function coat(c: Coat): THREE.Material {
         float across = abs(normalize(cross(dFdx(vHull), dFdy(vHull))).y) > .6 ? vHull.z : vHull.y;
         float streak = n2(vec2(vHull.x * .012, across * .23)) * n2(vec2(vHull.x * .05 + 9., across * .7 + 4.));
         float dirt = ${l.grime.toFixed(2)} * clamp(smoothstep(.38, .75, big) * .5 + smoothstep(.3, .65, streak) * .24 + smoothstep(.55, .75, mid) * .3, 0., 1.);
-        float seam = smoothstep(3., 0., edge) * .22;
+        float seam = smoothstep(3., 0., edge) * ${(l.seam ?? 0.22).toFixed(2)};
         vec3 paint = diffuseColor.rgb * (.93 + vTone.x * .13) * (.95 + panel * .09) * (.93 + fine * .14);
         /* A few plates are replacements, in primer or an older coat. */
         paint = mix(paint, vec3(.24, .2, .165) * (.8 + vTone.x * .5), step(.982, vTone.y) * ${c === "armour" ? ".55" : "0."});
@@ -81,7 +87,7 @@ export function coat(c: Coat): THREE.Material {
         diffuseColor.rgb *= (1. - line * .6) * (1. - dirt * .52) * (1. - seam * (1. - worn));
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.034, .035, .038), dirt * .3);
         /* Pits: old hits, a dark star round a bright nick. */
-        float pit = 0., nick = 0.; { vec2 g = vM / 34. + vTone.x * 31., i = floor(g); if (h1(i) > .8) { vec2 o = (fract(g) - .5 - (vec2(h1(i + 3.), h1(i + 5.)) - .5) * .5) * 34.; float R = .6 + 3.2 * pow(h1(i + 9.), 4.), d = length(o) / R; float a = atan(o.y, o.x);
+        float pit = 0., nick = 0.; { vec2 g = vM / 34. + vTone.x * 31., i = floor(g); if (h1(i) > ${l.seam === 0 ? "2." : ".8"}) { vec2 o = (fract(g) - .5 - (vec2(h1(i + 3.), h1(i + 5.)) - .5) * .5) * 34.; float R = .6 + 3.2 * pow(h1(i + 9.), 4.), d = length(o) / R; float a = atan(o.y, o.x);
           pit = smoothstep(3.4 + n2(vec2(a * 5., i.x)) * 3., .7, d); nick = smoothstep(.75, .45, d); } }
         diffuseColor.rgb = mix(diffuseColor.rgb * (1. - pit * .65), vec3(.5, .48, .46), nick * .8);
         /* Heat: soot, then straw, violet and blue temper on what paint is left. */
@@ -116,11 +122,11 @@ export function signs(): THREE.Material {
 }
 
 /** Something lit. Ports differ one from the next: some warm, some cool, some nearly out. */
-function glowing(c: THREE.Color, vary: boolean): THREE.Material {
+function glowing(c: THREE.Color, vary: number): THREE.Material {
   return new THREE.ShaderMaterial({
     uniforms: { c: { value: c } }, side: THREE.DoubleSide,
     vertexShader: "attribute vec3 aTone; varying vec3 vT; void main(){ vT = aTone; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }",
-    fragmentShader: `uniform vec3 c; varying vec3 vT; void main(){ vec3 k = c; ${vary ? "k *= .12 + 1.2 * vT.x * vT.x; k = mix(k, dot(k, vec3(.33)) * vec3(.85, .97, 1.12), step(.86, vT.y));" : ""} gl_FragColor = vec4(k, 1.); }`,
+    fragmentShader: `uniform vec3 c; varying vec3 vT; void main(){ vec3 k = c; ${vary ? "vec3 all = k; k *= .12 + 1.2 * vT.x * vT.x; k = mix(k, dot(k, vec3(.33)) * vec3(.85, .97, 1.12), step(.86, vT.y));" + (vary < 1 ? `k = mix(all * .62, k, ${vary});` : "") : ""} gl_FragColor = vec4(k, 1.); }`,
   });
 }
 
