@@ -89,6 +89,11 @@ export function truss(k: Kit, x0: number, x1: number, y: number, h: number, w: n
   for (let b = 0; b <= bays; b++) { const x = x0 + ((x1 - x0) * b) / bays, n = x + (x1 - x0) / bays; for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; k.tube("dark", c(x, i), c(x, j), t, t, 8); if (b < bays) k.tube("metal", c(x, b % 2 ? i : j), c(n, b % 2 ? j : i), t * 0.7, t * 0.7, 8); } }
 }
 
+/** A hard-chined rib: half widths and heights of its deck, its chine and its keel, about `z`. `rake`: how much further forward each metre up is.
+ *  A hull skinned over these has six faces: 0 deck, 1 and 2 the port side above and below the chine, 3 keel, 4 and 5 the starboard side below and above. */
+export const chined = (x: number, [tw, yt, cw, yc, bw, yb]: readonly [number, number, number, number, number, number], z = 0, rake = 0): P[] =>
+  [[x + rake * yt, yt, z + tw], [x + rake * yt, yt, z - tw], [x + rake * yc, yc, z - cw], [x + rake * yb, yb, z - bw], [x + rake * yb, yb, z + bw], [x + rake * yc, yc, z + cw]];
+
 /** A square armoured beam from `a` to `b`. */
 export function beam(k: Kit, a: P, b: P, w: number, h: number, coat: "armour" | "dark" = "armour") {
   const d: P = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], l = Math.hypot(...d), u: P = [d[0] / l, d[1] / l, d[2] / l], side: P = Math.abs(u[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0], dot = side[0] * u[0] + side[1] * u[1] + side[2] * u[2];

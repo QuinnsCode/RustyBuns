@@ -1,9 +1,9 @@
-// The study's page: `window.study.still(ship, view, opts)` lights a ship ("super-racer", "pod", "pod-apart", "today-dreadnought") as the films do and takes a still of it;
+// The study's page: `window.study.still(ship, view, opts)` lights a ship ("super-part", "escort", "pod-apart", "today-dreadnought") as the films do and takes a still of it;
 // `study.black(ship, view)` is its silhouette. Nothing in the game loads this.
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
-import { CARRIERS, type Carrier, SHAPES, type Shape, frame, places, pod } from "./designs.ts";
+import { HULLS, type Hull, LOADS, type Load, SCALE, SMALL, type Side, type Small, bays, fit, hull, pod, sized } from "./designs.ts";
 import { craftGeometry, craftMaterial } from "../src/view/craft.ts";
 import { Kit } from "./kit.ts";
 import { Camera, type Shot, coat, signs } from "./paint.ts";
@@ -30,16 +30,20 @@ async function ship(name: string): Promise<THREE.Group> {
   if (name.startsWith("today-")) {
     const near = (await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(`/ships/${name.slice(6)}.glb`)).scene.getObjectByName("near")!;
     near.traverse((o) => { if (o instanceof THREE.Mesh) o.castShadow = o.receiveShadow = true; }); g.add(near);
-  } else if (name.startsWith("pod")) { g.add(built("pod", (k) => pod(k, [], name === "pod-apart"), name)); }
-  else {
-    // "super-racer": six pods, all the same pod, and the frame that holds them.
-    const [size, shape] = name.split("-") as [Carrier, Shape], n = CARRIERS[size];
-    g.add(built("frame", (k) => frame(k, n, shape), name));
-    for (const p of places(n, shape)) {
-      const one = built("pod", (k) => pod(k, p.open), `pod-${p.open.join("-")}`); one.position.set(p.x, p.y, p.z); one.rotation.y = p.yaw; g.add(one);
-      const l = new THREE.PointLight(0x9fc8ff, 5e4, 700, 1.7); l.position.set(p.x - 780, p.y, p.z); g.add(l);
+  } else {
+    // "super-part": a hull and the pods in it. "escort": one pod and what is clamped to it. "pod-apart": the pod by itself.
+    const load = (x: number, y: number, z: number, open: readonly Side[] = [], apart = false) => {
+      const one = built("pod", (k) => sized(k, () => pod(k, open, apart)), `${open.join("-")}${apart}`); one.position.set(x, y, z); g.add(one); if (apart) return;
+      const l = new THREE.PointLight(0x9fc8ff, 3e4, 520, 1.7); l.position.set(x - 780 * SCALE, y, z); g.add(l);
       // Work lamps in every open hangar.
-      for (const s of p.open) { const w = new THREE.PointLight(0xffdcae, 1.1e4, 480, 1.6), side = s === "starboard" ? 1 : s === "port" ? -1 : 0, up = s === "up" ? 1 : s === "down" ? -1 : 0; w.position.set(p.x + 273, p.y + up * 112 - (side ? -14 : 0), p.z + side * 138); g.add(w); }
+      for (const s of open) { const w = new THREE.PointLight(0xffdcae, 7e3, 380, 1.6), side = s === "starboard" ? 1 : s === "port" ? -1 : 0, up = s === "up" ? 1 : s === "down" ? -1 : 0; w.position.set(x + 273 * SCALE, y + (up * 112 - (side ? -14 : 0)) * SCALE, z + side * 138 * SCALE); g.add(w); }
+    };
+    const [kind, how, flying] = name.split("-") as [string, Load | "apart", string | undefined];
+    if (kind === "pod") load(0, 0, 0, [], how === "apart");
+    else if (SMALL.includes(kind as Small)) { g.add(built("fit", (k) => fit(k, kind as Small), kind)); load(0, 0, 0, kind === "support" ? ["starboard", "port"] : []); }
+    else {
+      g.add(built("hull", (k) => hull(k, kind as Hull), kind));
+      for (const b of bays(kind as Hull, how as Load)) if (b.full) load(b.x, b.y, b.z, flying ? ["up", "down"] : []); else { const w = new THREE.PointLight(0xffdcae, 9e3, 700, 1.5); w.position.set(b.x + 60, 30, b.z); g.add(w); }
     }
   }
   ships.set(name, g); return g;
@@ -67,6 +71,6 @@ async function black(name: string, view: "side" | "top" | "front", w = 1600, h =
   canvas.width = w; canvas.height = h; const url = gl.domElement.toDataURL("image/png"); gl.dispose(); gl.forceContextLoss(); return url;
 }
 
-const study = { still, black, png: () => canvas.toDataURL("image/png"), ships: Object.keys(CARRIERS).flatMap((c) => SHAPES.map((s) => `${c}-${s}`)) };
+const study = { still, black, png: () => canvas.toDataURL("image/png"), ships: [...Object.keys(HULLS).flatMap((h) => LOADS.map((l) => `${h}-${l}`)), ...SMALL] };
 declare global { interface Window { study: typeof study } }
 window.study = study;
