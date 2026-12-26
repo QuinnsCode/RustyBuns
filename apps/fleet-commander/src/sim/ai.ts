@@ -69,6 +69,18 @@ function launchNow(w: World, s: Ship, focus: Ship): "all" | "fighters" | "none" 
 /** How far, in the gun range of the ship hunting it, a spooling quarry keeps off. */
 const KEEP = 1.25;
 
+/** Where each quarry last saw their flagship. */
+const lastSeen = new WeakMap<Ship, { x: number; z: number; t: number }>();
+/** Where a quarry takes their flagship to be: where she sees it, or, once something hides it, straight at her from where
+ *  she last did at full way. No nearer than its guns reach: from there it would have fired and shown itself (#8449). */
+function reckon(w: World, s: Ship, fl: Ship) {
+  if (sees(w, s.side, fl.id)) { lastSeen.set(s, { x: fl.x, z: fl.z, t: w.t }); return fl; }
+  const at = lastSeen.get(s);
+  if (!at) return undefined;
+  const d = Math.max(1, dm.hypot(s.x - at.x, s.z - at.z)), k = Math.max(0, Math.min(hullSpeed(w, fl) * (w.t - at.t), d - gunRange(w, fl))) / d;
+  return { ...fl, x: at.x + (s.x - at.x) * k, z: at.z + (s.z - at.z) * k };
+}
+
 /** Whether a spooling quarry has to leave now to be at its lane exit when the drive is full, with `DASH` to spare. */
 const DASH = 1.4;
 function dash(w: World, s: Ship) {
@@ -143,10 +155,14 @@ export function captain(w: World, s: Ship) {
   if (run) { /* On her way out already. */ }
   else if (ground) s.order = { k: "move", x: ground.x, z: ground.z };
   else if (quarry) {
-    // Off whichever hull she can see is nearest to having her in reach, not only the one she is after.
-    const slack = (o: Ship) => dm.hypot(s.x - o.x, s.z - o.z) - gunRange(w, o) * KEEP;
-    let hunter = focus;
+    // Off whichever hull is nearest to having her in reach, not only the one she is after: those she can see, and the
+    // flagship where she reckons it is.
+    type Hunter = Pick<Ship, "kind" | "reach" | "x" | "z">;
+    const slack = (o: Hunter) => dm.hypot(s.x - o.x, s.z - o.z) - gunRange(w, o) * KEEP;
+    let hunter: Hunter = focus;
     for (const o of w.ships) if (!o.dead && o.side === foeSide && seen(o) && slack(o) < slack(hunter)) hunter = o;
+    const stalker = head && reckon(w, s, head);
+    if (stalker && slack(stalker) < slack(hunter)) hunter = stalker;
     const keep = gunRange(w, hunter) * KEEP, d = Math.max(1, dm.hypot(s.x - hunter.x, s.z - hunter.z));
     s.order = d < keep ? { k: "move", x: hunter.x + ((s.x - hunter.x) / d) * keep * 1.2, z: hunter.z + ((s.z - hunter.z) / d) * keep * 1.2 } : { k: "hold" };
   }
