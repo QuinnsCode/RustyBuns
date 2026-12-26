@@ -9,8 +9,8 @@ import { hullOf } from "../view/hull-glb.ts";
 import { bare, bells, type Nozzle } from "./nozzles.ts";
 import { NOISE, type Vec } from "./fx.ts";
 import { Mounts } from "./mounts.ts";
-import { filmShip, type FilmShip } from "./ships/index.ts";
-import { filmSpec } from "./ships/specs.ts";
+import { fineMetal, fineShip, fineSpec } from "./fine.ts";
+import type { FilmShip } from "./ships/index.ts";
 
 /** Wounds one hull carries at once; a new one past that takes the oldest's place. */
 export const WOUNDS = 28;
@@ -18,7 +18,7 @@ export const WOUNDS = 28;
 export const lengthOf = (kind: ShipKind) => SHEETS[kind].gameLength;
 export const unitOf = (kind: ShipKind) => SHEETS[kind].gameLength / SHEETS[kind].length;
 /** How big a hull is in metres: the film ship's own size when the kind has one. */
-const sizeOf = (kind: ShipKind): { length: number; height: number; beam: number } => filmSpec(kind)?.size ?? SHEETS[kind];
+const sizeOf = (kind: ShipKind): { length: number; height: number; beam: number } => fineSpec(kind)?.size ?? SHEETS[kind];
 export const beamOf = (kind: ShipKind) => sizeOf(kind).beam * unitOf(kind);
 export const heightOf = (kind: ShipKind) => sizeOf(kind).height * unitOf(kind);
 export const sideOf = (kind: ShipKind): Side => SHEETS[kind].side;
@@ -168,11 +168,11 @@ export class HullModel {
   /** The hull's near model, its Blender one or the sheet-built one when there is none. */
   async load(): Promise<void> {
     if (this.level) return;
-    const film = await filmShip(this.kind);
+    const [film, metal] = await Promise.all([fineShip(this.kind), fineMetal(this.side)]);
     if (film) {
       const deck = film.deck.geometry.index ? film.deck.geometry.toNonIndexed() : film.deck.geometry, p = deck.getAttribute("position"), at = (i: number) => new THREE.Vector3().fromBufferAttribute(p, i);
       for (let i = 0; i < p.count; i += 3) this.faces.push(new THREE.Triangle(at(i), at(i + 1), at(i + 2)));
-      this.film = film; this.level = film.model; this.nozzles = [...film.nozzles]; this.mounts = new Mounts(this.kind, film.deck, film.guns);
+      this.film = film; this.level = film.model; this.nozzles = [...film.nozzles]; this.mounts = new Mounts(this.kind, film.deck, metal, film.guns);
       this.cut([]);
       return;
     }
@@ -183,7 +183,7 @@ export class HullModel {
     const { level, nozzles } = bare(near, this.len);
     if (nozzles.length) level.add(bells(nozzles, new THREE.Color(this.side === "navy" ? 0x9fd4ff : 0xff8a30)));
     this.level = level; this.nozzles = nozzles;
-    this.mounts = new Mounts(this.kind, level);
+    this.mounts = new Mounts(this.kind, level, metal);
     this.cut([]);
   }
 
