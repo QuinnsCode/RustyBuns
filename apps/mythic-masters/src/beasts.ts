@@ -30,6 +30,7 @@ import type { Motion } from "./moves.ts";
 import { FX_TIME, fieldLook, type FieldLook } from "./effects.ts";
 import type { Field } from "./fields.ts";
 import { jointed } from "./knees.ts";
+import { bend, type Fold, foldOf } from "./leg.ts";
 import { ARENA, HANG, held, poise, RISE, swingOf, type Fighter } from "./sim.ts";
 import { tellOf } from "./tells.ts";
 
@@ -536,6 +537,8 @@ interface Foot { tip: number; home: THREE.Vector3; planted: THREE.Vector3; from:
   back: number; nose: number;
   /** The leg's joints, hip down, that turn for this foot alone: what `closeLegs` bends to put it exactly on its spot. */
   chain: number[];
+  /** How the leg bends (leg.ts); null for one with no joint of its own. */
+  fold: Fold | null;
   /** A leg with no joint of its own (the rig hangs its ankle straight off the body): from the top of the leg to its toe, at rest,
    *  and from the joint the rig hangs it on up to there. In the open world it swings from there in one piece, as an elephant's does (#8254); null for a leg that bends. */
   peg: THREE.Vector3 | null; top: THREE.Vector3;
@@ -886,6 +889,10 @@ const PACE_HOLD = 0.08;
 /** How fast (per second, twice over) the joints follow the solver in the open world: enough to still its shiver, not to
  *  dull a stride, or a wing's faster beat. */
 const FOLLOW = { walk: 40, fly: 90 } as const;
+/** An ankle this far (of the height) off the ground is a hock: its beast stands on its toes. */
+const HOCK = 0.07;
+/** How far a foot off the ground hangs toe down from its ankle (radians). */
+const DANGLE = 0.45;
 /** How far (of the height) a leg's last bone may stretch to keep its foot down. */
 const GIVES = 0.08;
 /** A leg that swings in one piece (`Foot.peg`): how far to each side of upright (radians), as an elephant's in Muybridge's
@@ -925,7 +932,7 @@ export class Puppet {
   private anklesHeld = false;
   private readonly gq = new THREE.Quaternion();
   private readonly fq = [new THREE.Quaternion(), new THREE.Quaternion(), new THREE.Quaternion()] as const;
-  private readonly fv = [new THREE.Vector3(), new THREE.Vector3()] as const;
+  private readonly fv = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()] as const;
   /** The head's tips, each with its rest and which way a shake swings it (`side`, +1 or -1). */
   private readonly head: { tip: number; rest: THREE.Vector3; side: number }[];
   private readonly tail: { tip: number; rest: THREE.Vector3; lag: THREE.Vector3 } | null;
@@ -1271,6 +1278,7 @@ export class Puppet {
       }
       return Math.min(far, 0.12 * sheet.height);
     };
+    const midX = sheet.feet.reduce((a, f) => a + rig.joints[f * 3]!, 0) / (sheet.feet.length || 1);
     this.feet = sheet.feet.map((tip) => {
       const [x, , z] = this.ik.worldPosition(tip);
       const home = new THREE.Vector3(x, 0, z);
@@ -1283,13 +1291,18 @@ export class Puppet {
       const hip = new THREE.Vector3(rig.joints[top * 3]!, rig.joints[top * 3 + 1]!, rig.joints[top * 3 + 2]!);
       // an ankle worth holding: a leg joint with a knee above it, on this foot alone
       const a = rig.parents[tip]!, knee = a >= 0 ? rig.parents[a]! : -1;
-      const ankle = legJoints.has(a) && legJoints.has(knee) && sheet.feet.filter((o) => rig.parents[o] === a).length === 1 ? a : -1;
+      const held = legJoints.has(a) && legJoints.has(knee) && sheet.feet.filter((o) => rig.parents[o] === a).length === 1 ? a : -1;
+      // a hock well up off the ground (a cat's, a horse's, a bird's) isn't a heel: the shank below it bends with the leg, on its toes
+      const ankle = held >= 0 && rig.joints[a * 3 + 1]! - rig.joints[tip * 3 + 1]! > HOCK * sheet.height ? -1 : held;
       const chain: number[] = [];
       for (let j = rig.parents[ankle < 0 ? tip : ankle]!; j > 0 && !others(tip).has(j); j = rig.parents[j]!) chain.unshift(j);
       const heel = ankle < 0 ? new THREE.Vector3() : new THREE.Vector3(rig.joints[a * 3]! - x, rig.joints[a * 3 + 1]! - rig.joints[tip * 3 + 1]!, rig.joints[a * 3 + 2]! - z);
       const on = rig.parents[ankle < 0 ? tip : ankle]!, joint = (j: number) => new THREE.Vector3().fromArray(rig.joints, j * 3);
       const peg = chain.length || on < 0 ? null : joint(tip).sub(hip).setX(0), socket = on < 0 ? hip.clone() : hip.clone().setX(x).sub(joint(on));
-      return { tip, home, planted: new THREE.Vector3(), from: new THREE.Vector3(), to: new THREE.Vector3(), t: 1, swing: SWING, hip, reach, fore: 0, aft: 0, ankle, heel, place: 0, ahead: 0, short: false, roll: 0, back: heel.x > 0 ? 1 : -1, nose: ankle < 0 ? 0 : noseOf(tip, ankle, heel.x > 0 ? -1 : 1), chain, peg, top: socket, spot: new THREE.Vector3(), plain: { x, z, fore: 0, aft: 0 } };
+      // a leg that bends is as long as its own bones, from its own hip: what it hangs from belongs to the back
+      const fold = chain.length ? foldOf(chain, ankle < 0 ? tip : ankle, joint, sheet.feet.length === 4 && x > midX) : null;
+      if (fold) { hip.copy(joint(chain[0]!)); reach = fold.way.reduce((a, w) => a + w.length(), heel.length()); }
+      return { tip, home, planted: new THREE.Vector3(), from: new THREE.Vector3(), to: new THREE.Vector3(), t: 1, swing: SWING, hip, reach, fore: 0, aft: 0, ankle, heel, place: 0, ahead: 0, short: false, roll: 0, back: heel.x > 0 ? 1 : -1, nose: ankle < 0 ? 0 : noseOf(tip, ankle, heel.x > 0 ? -1 : 1), chain, peg, top: socket, fold, spot: new THREE.Vector3(), plain: { x, z, fore: 0, aft: 0 } };
     });
     // each foot's place in the footfall: the front pair is the two furthest forward (some rigs stand the front feet behind
     // the root), the side is which way off the middle it stands
@@ -1315,6 +1328,11 @@ export class Puppet {
    * rest: halving the gap between a spot the solver reaches and one it can't (#7222). */
   private holds(ft: Foot, dir: 1 | -1): number {
     const h = this.beast.sheet.height;
+    if (ft.fold) {
+      // its ankle over the flat foot, the hips down by as much as its gait lets them
+      const long = 0.97 * (ft.reach - ft.heel.length()), up = ft.hip.y - ft.heel.y - this.gait.sink * h, wide = ft.home.z + ft.heel.z - ft.hip.z;
+      return Math.max(0, Math.sqrt(Math.max(0, long * long - up * up - wide * wide)) - dir * (ft.home.x + ft.heel.x - ft.hip.x));
+    }
     let lo = 0, hi = 0.8 * h;
     for (let i = 0; i < 7; i++) {
       const d = (lo + hi) / 2, x = ft.home.x + dir * d;
@@ -2167,7 +2185,7 @@ export class Puppet {
     this.give += (giveTo - this.give) * (1 - Math.exp(-GIVE.rate * dt));
     if (this.give < 1e-4) this.give = 0;
     if (this.footing) this.settle(dt, f.flying, rx, ry, rz);
-    if (this.footing && this.anklesHeld) this.closeLegs();
+    if (this.footing) this.closeLegs(level);
     else if (this.anklesHeld) this.levelFeet();
     this.flexWings(grounded);
     this.tuck += ((f.flying && !hanging ? 1 : 0) - this.tuck) * (1 - Math.exp(-5 * dt));
@@ -2352,49 +2370,38 @@ export class Puppet {
     this.bones[0]!.position.set(this.rest.x + rx, this.rest.y + ry, this.rest.z + rz);
   }
 
-  /** Bend each leg the little the solver left over, so its foot is exactly on its spot and flat on the ground: a damped
-   *  least-squares step or three over the leg's own joints, in the model's space. */
-  private closeLegs() {
-    const [ground, at, inv] = this.fq, [end, y] = this.fv, h = this.beast.sheet.height, bones = this.bones, parents = this.ik.parents;
+  /** Bend each leg so its foot is exactly on its spot (leg.ts), flat on the ground when it stands on it (`level`), in the model's space. */
+  private closeLegs(level: boolean) {
+    const [ground, at, inv] = this.fq, [end, y, spot] = this.fv, h = this.beast.sheet.height, bones = this.bones, parents = this.ik.parents;
     this.inner.getWorldQuaternion(ground).invert().multiply(this.gq);
     for (const ft of this.feet) {
-      const last = ft.ankle < 0 ? ft.tip : ft.ankle, goal = ft.peg ? ft.spot.toArray() : this.ik.goalPosition(last);
-      if (!goal) continue;
+      const last = ft.ankle < 0 ? ft.tip : ft.ankle, goal = ft.peg ? null : this.ik.goalPosition(level ? last : ft.tip);
+      if (level ? !goal && !ft.peg : !goal || !ft.fold) continue;
       // where the leg hangs from: down the body from the root
       const over: number[] = [];
       for (let j = parents[ft.chain[0] ?? last]!; j >= 0; j = parents[j]!) over.unshift(j);
       const base = this.tmp.set(0, 0, 0), baseQ = this.q.identity();
       for (const j of over) { base.add(this.tmp2.copy(bones[j]!.position).applyQuaternion(baseQ)); baseQ.multiply(bones[j]!.quaternion); }
       if (ft.peg) { this.swingPeg(ft, ft.peg, last, base, baseQ, ground); continue; }
-      for (let step = 0; step < 4; step++) {
-        const pos = this.legAt;
-        end.copy(base); at.copy(baseQ);
-        ft.chain.forEach((j, i) => { end.add(this.tmp2.copy(bones[j]!.position).applyQuaternion(at)); (pos[i] ??= new THREE.Vector3()).copy(end); at.multiply(bones[j]!.quaternion); });
-        end.add(this.tmp2.copy(bones[last]!.position).applyQuaternion(at));
-        y.set(goal[0], goal[1], goal[2]).sub(end);
-        if (step === 3 || !ft.chain.length || y.length() < 2e-4 * h) break;
-        if (y.length() > 0.15 * h) y.setLength(0.15 * h);
-        let xx = 1e-3 * h * h, yy = xx, zz = xx, xy = 0, xz = 0, yz = 0;
-        for (let i = 0; i < ft.chain.length; i++) {
-          const v = this.tmp2.copy(end).sub(pos[i]!), l = v.lengthSq();
-          xx += l - v.x * v.x; yy += l - v.y * v.y; zz += l - v.z * v.z; xy -= v.x * v.y; xz -= v.x * v.z; yz -= v.y * v.z;
-        }
-        y.applyMatrix3(this.m3.set(xx, xy, xz, xy, yy, yz, xz, yz, zz).invert());
-        // each joint turns by its arm crossed with the pull, seen from its parent
-        at.copy(baseQ);
-        ft.chain.forEach((j, i) => {
-          const turn = this.tmp2.copy(end).sub(pos[i]!).cross(y), angle = turn.length(), bone = bones[j]!.quaternion;
-          inv.copy(at).invert(); at.multiply(bone);
-          if (angle > 1e-6) bone.premultiply(this.qw.setFromAxisAngle(turn.divideScalar(angle).applyQuaternion(inv), angle));
-        });
+      if (goal) spot.fromArray(goal);
+      // off the ground a foot hangs from its ankle, the toe a little down
+      if (!level && ft.ankle >= 0) spot.add(this.tmp4.copy(ft.heel).applyAxisAngle(ACROSS, ft.back * DANGLE));
+      at.copy(baseQ);
+      end.copy(bones[ft.fold ? ft.chain[0]! : last]!.position).applyQuaternion(baseQ).add(base);
+      if (ft.fold) {
+        bend(ft.fold, y.copy(spot).sub(end).applyQuaternion(inv.copy(baseQ).invert()), (j) => bones[j]!.quaternion);
+        ft.fold.way.forEach((w, i) => { at.multiply(bones[ft.chain[i]!]!.quaternion); end.add(this.tmp4.copy(w).applyQuaternion(at)); });
       }
+      y.copy(spot).sub(end);
       // what the joints can't give (a rig whose leg has one, or none of its own) the last bone does, up to `GIVES`
       ft.short ||= ft.t >= 1 && y.length() > GIVES * h;
       if (y.length() > GIVES * h) y.setLength(GIVES * h);
+      if (ft.fold) bones[last]!.position.copy(ft.fold.way[ft.fold.way.length - 1]!);
       bones[last]!.position.add(y.applyQuaternion(inv.copy(at).invert()));
-      if (ft.ankle < 0) continue;
+      if (ft.ankle < 0) { if (level) bones[ft.tip]!.quaternion.copy(at.invert()).multiply(ground); continue; }
       // the foot lies as the ground does, tipped by its swing; the toe hangs off it as built
-      bones[ft.ankle]!.quaternion.copy(at.invert()).multiply(ground).multiply(inv.setFromAxisAngle(ACROSS, ft.roll));
+      at.invert(); if (level) at.multiply(ground);
+      bones[ft.ankle]!.quaternion.copy(at).multiply(inv.setFromAxisAngle(ACROSS, level ? ft.roll : ft.back * DANGLE));
       bones[ft.tip]!.position.copy(ft.heel).negate(); bones[ft.tip]!.quaternion.identity();
     }
   }
@@ -2423,7 +2430,6 @@ export class Puppet {
     bone.quaternion.copy(back).multiply(turn);
     this.bones[ft.tip]!.position.copy(ft.heel).negate(); this.bones[ft.tip]!.quaternion.identity();
   }
-  private readonly legAt: THREE.Vector3[] = [];
 
   /** A held foot's two goals fix where its ankle and toe are but not its roll about the line between them, so the solver
    *  left feet on their edge (thin slivers from the side). Turn each foot bone back to its rest roll, sole down: the
@@ -2460,7 +2466,7 @@ export class Puppet {
 
   /** Where each foot is right now, in the world. */
   feetWorld(): THREE.Vector3[] {
-    return this.feet.map((ft) => new THREE.Vector3(...this.ik.worldPosition(ft.tip)).applyMatrix4(this.inner.matrixWorld));
+    return this.feet.map((ft) => { this.bones[ft.tip]!.updateWorldMatrix(true, false); return new THREE.Vector3().setFromMatrixPosition(this.bones[ft.tip]!.matrixWorld); });
   }
 
   /** Where the head's tips (horns, ears, snout) are right now, in the world. */

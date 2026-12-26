@@ -35,12 +35,12 @@ const phaseOf = (f: Fighter) => { if (f.state !== "attack" || !f.act) return nul
 
 /** Plays the clip once, start to end, and keeps it. The caller puts `pair`'s groups in a scene, and disposes of them.
  * `old`: feet that don't hold the ground and no swings of their own, as before #8288 (with `KNEES.on` false, its legs too). */
-export function record(b: Beast, id: string, c: Clip, old = false): Take {
-  const g = recording(b, id, c, old);
+export function record(b: Beast, id: string, c: Clip, old = false, solo = false): Take {
+  const g = recording(b, id, c, old, solo);
   for (;;) { const r = g.next(); if (r.done) return r.value; }
 }
 /** The same, handing back after each body made and each frame played, so a page can record while it draws. */
-export function* recording(b: Beast, id: string, c: Clip, old = false): Generator<Take["pair"][number][], Take> {
+export function* recording(b: Beast, id: string, c: Clip, old = false, solo = false): Generator<Take["pair"][number][], Take> {
   const who = ROSTER.find((x) => x.id === id)!, m = newMatch(who, who);
   place(m, c);
   const puppet = () => new Puppet(b, body(who), who.archetype, who.fields), first = puppet();
@@ -50,7 +50,9 @@ export function* recording(b: Beast, id: string, c: Clip, old = false): Generato
   const out: Take = { clip: c, frames: c.length, pair: two, me: track(two[0], b, c.length), foe: track(two[1], b, c.length), phase: [], state: [], move: null };
   const lead = c.lead ?? 0;
   // main.ts's draw(): each body squares up as the gap opens, and looks at its foe
+  // `solo`: only the first is posed, for a measurement that never looks at the other
   const draw = () => two.forEach((p, i) => {
+    if (solo && i) return;
     const f = m.f[i]!, foe = m.f[foeOf(m, i)]!;
     p.square = clamp((Math.hypot(foe.pos.x - f.pos.x, foe.pos.z - f.pos.z) - f.b.radius - foe.b.radius - 0.8) / 1.2, 0, 1);
     p.update(f, 1 / 60, m.tick, foe.pos, foe.b.radius);
@@ -58,7 +60,7 @@ export function* recording(b: Beast, id: string, c: Clip, old = false): Generato
   for (let t = -lead; t < c.length; t++) {
     play(m, c, t); draw(); yield two;
     if (t < 0) continue;
-    keep(out.me, two[0], b, t); keep(out.foe, two[1], b, t);
+    keep(out.me, two[0], b, t); if (!solo) keep(out.foe, two[1], b, t);
     out.phase.push(phaseOf(m.f[0])); out.state.push(m.f[0].onGround || m.f[0].state !== "free" ? m.f[0].state : m.f[0].flying ? "flying" : "in the air");
     out.move ??= m.f[0].act?.move.name ?? null;
   }
