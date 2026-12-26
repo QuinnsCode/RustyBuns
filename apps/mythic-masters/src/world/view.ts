@@ -42,7 +42,7 @@ import type { Ambient } from "./ambience.ts";
 import { fireSpot, inWalls, ISLE_N, isleLair, islePlaces, LAIR_R, marked, poiById, shelterAt, SHELTER_R, type Shelter } from "./poi.ts";
 import { darkSounds, glow as lampGlow, lantern, LANTERN_OUT, lightsNear, nightOf, safePaths, safest, stalk, type Light, type Night } from "./night.ts";
 import { floats, handed, has, LAMP_MEET_R, TOOLBOX } from "./tools.ts";
-import { handLamp, KNEEL, toolsView } from "./tools-view.ts";
+import { handLamp, toolsView } from "./tools-view.ts";
 import { HUNTS, isleHunts, stageOf, waiting } from "./hunts.ts";
 import { beside, DOORSTEP, line as townLine, onLot, outside, roomAt, roomNames, step as townStep, toWorld, TOWNS, type Town } from "./towns.ts";
 import { buildTown } from "./town-view.ts";
@@ -168,7 +168,7 @@ export interface WorldHooks {
    *  loud its sounds are (0 to 1). Beaten, `arena` starts the fight behind it. */
   locks?: { log(): Journey | null; saved(): void; loud(): number };
   /** The tools of the road (tools.ts): the journey that keeps which you have, `saved` once you are handed one. */
-  tools?: { log(): Journey | null; saved(): void };
+  tools?: { log(): Journey | null; saved(): void; /** Puts a new light in the world without holding a frame up. */ light(l: THREE.Light, to: THREE.Object3D): void };
   /** The boat to pack p's island: the director's `crossing` or `leaving` lines as it sails (`then` swaps the view once
    *  they're done), or its `arrival` lines once you are off it. Without this hook the boat sails at once. */
   ferry?(p: Pack, lines: "crossing" | "arrival" | "leaving", then?: () => void): void;
@@ -817,7 +817,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
     return !(lip && Math.hypot(lip.x - me.x, lip.z - me.z) < 2.4) && youY - footY(x, z) > 1.3;
   };
   // --- the tools of the road (tools.ts): handed over, then used without a key ---------------------------------------
-  const kitView = toolsView(group, (x, z) => groundY(x, z), (x, z) => waterLevel(x, z) > groundY(x, z));
+  const kitView = toolsView(group, (x, z) => groundY(x, z), (x, z) => waterLevel(x, z) > groundY(x, z), (l, to) => { if (hooks.tools) hooks.tools.light(l, to); else to.add(l); });
   let afloat = false, markSaid = false;
   const holds = (t: Parameters<typeof has>[1]) => has(hooks.tools?.log() ?? null, t);
   /** Deep, slow water is under you and the canoe is yours; never on planks or on the high road, where you have a height of your own. */
@@ -2385,8 +2385,8 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
       if (toastUntil && performance.now() > toastUntil) { toastEl.hidden = true; toastUntil = 0; }
       const y = standAt(dt);
       atTop(dt, open);
-      if (bearer) { bearer.sunk = afloat ? KNEEL : 0; bearer.update(me.x, y, me.z, facing); }
       carry(dt, y);
+      if (bearer) { bearer.sit(kitView.seat()); bearer.update(me.x, y, me.z, facing); }
       // the line behind you is fixed by where you first stood: read off your heading, it would swing round with your first step
       if (!crumbs.length) crumbs.push({ x: me.x, z: me.z, yaw: facing });
       followers.forEach((f, i) => {

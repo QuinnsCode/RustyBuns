@@ -28,6 +28,7 @@ function canoe(k: Kit) {
   k.add(hull, 0xac4c2e, [0, 0, 0]);
   for (const s of [-1, 1]) for (let i = 0; i < n; i++) { const w = (q: number) => Math.pow(Math.max(0, 1 - q * q), 0.6) * 0.44 + 0.03, a = i / n * 2 - 1, b = (i + 1) / n * 2 - 1; k.limb([s * w(a), 0, a * 2.5], [s * w(b), 0, b * 2.5], 0.028, PALE); }
   for (const z of [-1.3, 0, 1.3]) k.box(0.8, 0.05, 0.12, PALE, [0, 0.02, z]);
+  for (const z of [-2.49, 2.49]) k.box(0.08, 0.46, 0.05, 0xac4c2e, [0, 0.23, z]); // the stems, closing each end
 }
 function hodag(k: Kit, done: boolean) {
   const skin = done ? GREEN : WOOD, y = 0.75;

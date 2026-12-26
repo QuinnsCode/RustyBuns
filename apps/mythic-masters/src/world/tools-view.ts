@@ -4,13 +4,15 @@ import * as THREE from "three";
 import { clamp } from "@rustybuns/util";
 import { Eased, wrap } from "./ease.ts";
 import { eveningProp } from "./evening-props.ts";
+import type { Seat } from "./paddler.ts";
 import { kit, type Kit } from "./road-view.ts";
 import { LAMP_R, marksTo, type Mark } from "./tools.ts";
 
 const WARM = 0xffa845, MARKS = 24;
-/** Kneeling in the canoe: this far down through its floor (metres), and its rim this far over the water. */
-export const KNEEL = 0.42;
-const RIM = 0.42;
+/** The canoe's rim is this far over the water (metres), and its boards this far under the rim: dry. */
+const RIM = 0.3, BOARDS = 0.24;
+/** The paddle's grip is this far up it, and a hand's hold on the shaft this far under the grip. */
+const GRIP = 0.62;
 
 /** A lantern's light to look at: a warm bead with a glow round it, unfogged and drawn through the brush, so it shows from far off in the dark. */
 export function handLamp() {
@@ -41,9 +43,9 @@ export interface ToolsNow {
   lamp: boolean; /** 0 day, 1 night. */ night: number; /** The nearest lit ground, off the lit paths after dark. */ way: { x: number; z: number } | null;
   afloat: boolean;
 }
-/** `ground` is the drawn height at (x, z), `wet` whether water covers it. */
-export function toolsView(parent: THREE.Object3D, ground: (x: number, z: number) => number, wet: (x: number, z: number) => boolean) {
-  let hand: (ReturnType<typeof handLamp> & { light: THREE.PointLight }) | null = null, boat: { root: THREE.Group; paddle: THREE.Object3D } | null = null, marks: THREE.InstancedMesh | null = null;
+/** `ground` is the drawn height at (x, z), `wet` whether water covers it. `light` puts the lamp's light in the world. */
+export function toolsView(parent: THREE.Object3D, ground: (x: number, z: number) => number, wet: (x: number, z: number) => boolean, light: (l: THREE.Light, to: THREE.Object3D) => void) {
+  let hand: (ReturnType<typeof handLamp> & { light: THREE.PointLight }) | null = null, boat: { root: THREE.Group; paddle: THREE.Object3D; seat: Seat } | null = null, marks: THREE.InstancedMesh | null = null;
   let laid: Mark[] = [], laidAt = { x: NaN, z: NaN }, to = { x: NaN, z: NaN }, ink = 0, shown = 0, t = 0, stroke = 0, again = 0;
   const turn = new Eased(), m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1), col = new THREE.Color();
 
@@ -83,10 +85,10 @@ export function toolsView(parent: THREE.Object3D, ground: (x: number, z: number)
       const on = s.lamp ? clamp((s.night - 0.25) / 0.35, 0, 1) : 0;
       if (s.lamp && !hand) {
         // made once and kept lit at nothing by day: adding a light makes every material here compile again
-        const light = new THREE.PointLight(WARM, 0, 26, 1.2);
-        hand = { ...handLamp(), light };
+        const glow = new THREE.PointLight(WARM, 0, 26, 1.2);
+        hand = { ...handLamp(), light: glow };
         hand.group.add(built((k) => { for (const y of [-0.15, 0.15]) k.tube(0.1, 0.12, 0.04, 0x4a3a20, [0, y, 0]); for (const a of [0, 1, 2]) k.limb([Math.cos(a * 2.1) * 0.1, -0.15, Math.sin(a * 2.1) * 0.1], [Math.cos(a * 2.1) * 0.1, 0.15, Math.sin(a * 2.1) * 0.1], 0.009, 0x4a3a20); k.ring(0.08, 0.01, 0x4a3a20, [0, 0.24, 0]); }));
-        parent.add(hand.group, light);
+        parent.add(hand.group); light(glow, parent);
         marks = new THREE.InstancedMesh(mark(), new THREE.MeshBasicMaterial({ transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, toneMapped: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), MARKS);
         marks.frustumCulled = false; parent.add(marks);
       }
@@ -94,7 +96,7 @@ export function toolsView(parent: THREE.Object3D, ground: (x: number, z: number)
       const fx = Math.cos(turn.x), fz = Math.sin(turn.x), sway = Math.sin(t * 2.2) * 0.03;
       if (hand) {
         // in the hand without the Book; on the bow in the canoe
-        const [f, side, up] = s.afloat ? [2.1, 0, RIM + 0.45] : [0.28, -0.42, 1.02];
+        const [f, side, up] = s.afloat ? [2.1, 0, RIM + 0.42] : [0.28, -0.42, 1.02];
         hand.group.visible = on > 0.01;
         hand.group.position.set(s.x + fx * f - fz * side, s.y + up + sway, s.z + fz * f + fx * side);
         hand.dim(on);
@@ -106,9 +108,15 @@ export function toolsView(parent: THREE.Object3D, ground: (x: number, z: number)
       if (s.afloat && !boat) {
         const root = new THREE.Group(), hull = built((k) => eveningProp(k, "canoe")), paddle = new THREE.Group();
         hull.rotation.z = Math.PI; // the portage's canoe, the right way up
-        const blade = built((k) => { k.limb([0, -0.75, 0], [0, 0.6, 0], 0.022, 0x9a7448); k.box(0.17, 0.5, 0.03, 0xc8a878, [0, -0.95, 0]); k.box(0.2, 0.04, 0.05, 0x9a7448, [0, 0.62, 0]); });
-        hull.castShadow = true; paddle.add(blade); root.add(hull, paddle); parent.add(root);
-        boat = { root, paddle };
+        const blade = built((k) => { k.limb([0, -0.45, 0], [0, 0.6, 0], 0.022, 0x9a7448); k.box(0.17, 0.46, 0.03, 0xc8a878, [0, -0.66, 0]); k.box(0.16, 0.04, 0.05, 0x9a7448, [0, GRIP, 0]); });
+        // boards to kneel on, a crook on the bow for the lamp, and the Book put down where you can see it
+        const inside = built((k) => {
+          for (let i = -8; i <= 8; i++) { const t = i / 10, w = (Math.pow(1 - t * t, 0.6) * 0.44 + 0.03) * Math.sqrt(1 - Math.pow(BOARDS / (0.34 + t * t * 0.12), 2)); k.box(w * 1.66, 0.03, 0.235, i % 2 ? 0xb08a58 : 0x9c7848, [0, -BOARDS, t * 2.5]); }
+          k.limb([0, 0, 2.38], [0, 0.6, 2.3], 0.018, 0x4a3a20); k.limb([0, 0.6, 2.3], [0, 0.66, 2.1], 0.018, 0x4a3a20);
+          k.box(0.24, 0.02, 0.3, 0x3a1410, [0.02, -0.21, 0.85], [0, 0.3, 0]); k.box(0.22, 0.05, 0.28, 0xe8d8b0, [0.02, -0.18, 0.85], [0, 0.3, 0]); k.box(0.24, 0.02, 0.3, 0x3a1410, [0.02, -0.145, 0.85], [0, 0.3, 0]);
+        });
+        hull.castShadow = true; paddle.add(blade); root.add(hull, inside, paddle); parent.add(root);
+        boat = { root, paddle, seat: { boat: root, low: new THREE.Vector3(), top: new THREE.Vector3(), reach: 0 } };
       }
       if (!boat) return;
       boat.root.visible = s.afloat;
@@ -116,10 +124,17 @@ export function toolsView(parent: THREE.Object3D, ground: (x: number, z: number)
       stroke += dt * (s.speed > 0.1 ? 2.4 + s.speed * 0.35 : 0);
       boat.root.position.set(s.x, s.y + RIM + sway * 0.6, s.z);
       boat.root.rotation.set(0, Math.PI / 2 - turn.x, Math.sin(t * 1.7) * 0.02 + Math.sin(stroke) * 0.03, "YXZ");
-      // dug in ahead, drawn back, lifted clear and forward again
-      boat.paddle.position.set(0.5, 0.42 + Math.max(0, Math.cos(stroke)) * 0.22, 0.35 + Math.sin(stroke) * 0.32);
-      boat.paddle.rotation.set(-0.55 * Math.sin(stroke), 0, 0.28);
+      // dug in ahead, drawn back, lifted clear and forward again: the hands go round, and the paddle lies between them
+      const { low, top } = boat.seat, reach = (boat.seat.reach = Math.cos(stroke)), up = Math.max(0, -Math.sin(stroke));
+      low.set(0.5 + up * 0.05, 0.1 + up * 0.18, 0.34 + reach * 0.16); top.set(0.18 - up * 0.06, 0.5 + up * 0.04, 0.4 + reach * 0.06);
+      v.subVectors(top, low).normalize(); // up the shaft
+      const wide = new THREE.Vector3(0, 0, 1).addScaledVector(v, -v.z).normalize();
+      boat.paddle.quaternion.setFromRotationMatrix(m.makeBasis(new THREE.Vector3().crossVectors(v, wide), v, wide));
+      boat.paddle.position.copy(top).addScaledVector(v, -GRIP);
+      boat.root.updateWorldMatrix(true, true);
     },
+    /** Where you kneel, while you are in the canoe. */
+    seat: () => (boat?.root.visible ? boat.seat : null),
     /** Marks lit now, whether the lamp is, and whether you are in the canoe. */
     state: () => ({ lit: !!hand?.group.visible, marks: shown, afloat: !!boat?.root.visible }),
   };

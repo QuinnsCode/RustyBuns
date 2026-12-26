@@ -18,6 +18,7 @@ import { clamp } from "@rustybuns/util";
 import { hum, PALETTE } from "./hues.ts";
 import { gltfOf } from "../baked.ts";
 import { Eased, wrap } from "./ease.ts";
+import { KNELT, Paddler, type Seat } from "./paddler.ts";
 
 /** The figure is this tall (metres), hair to sole: a name tag sits a little over it. */
 export const HEIGHT = 1.96;
@@ -243,6 +244,15 @@ class Trail {
  *  sharing its geometry and materials. Null when it can't load (no page, no file): the figure is then not drawn. */
 export const MODEL = "models/bearer.glb";
 type Model = { scene: THREE.Object3D; clips: THREE.AnimationClip[] };
+/** The glowing part of the model is the eyes and the Book's pages: the eyes alone, for when the Book is put down. */
+let eyes: THREE.BufferGeometry | null = null;
+function eyesOf(g: THREE.BufferGeometry) {
+  if (eyes) return eyes;
+  const p = g.getAttribute("position"), i = g.index, keep: number[] = [];
+  for (let k = 0; k < (i?.count ?? 0); k += 3) { const t = [0, 1, 2].map((n) => i!.getX(k + n)); if (t.every((v) => p.getY(v) > 1.4)) keep.push(...t); }
+  eyes = g.clone(); eyes.setIndex(keep);
+  return eyes;
+}
 let modelP: Promise<Model | null> | null = null;
 export function bearerModel(): Promise<Model | null> {
   return modelP ??= gltfOf(MODEL).then((g) => {
@@ -269,6 +279,8 @@ const STILL = 0.4, RUNNING = 3.2;
 const LOOK_AFTER = 7;
 /** The model faces +z; the figure's yaw 0 is +x. */
 const FACE = Math.PI / 2;
+/** From a boat's heading (+z) to a figure's (+x). */
+const ABEAM = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -FACE);
 
 /** One figure's clips, cross-faded by its speed. */
 export class Gaits {
@@ -334,8 +346,20 @@ export class Bearer {
   private worn: number;
   private readonly turn = new Eased();
   private readonly lift = new Eased();
-  /** In a boat (tools-view.ts), this far down in it: no steps, no prints, no ground of theirs. 0 is on their feet. */
-  sunk = 0;
+  private fig: THREE.Object3D | null = null;
+  private paddler: Paddler | null = null;
+  /** The model's parts that change when the Book is put down: its cover, and the glow of its pages. */
+  private readonly book: { cover?: THREE.Mesh; glow?: THREE.Mesh; whole?: THREE.BufferGeometry } = {};
+  private seat: Seat | null = null;
+  /** Knelt in a boat (tools-view.ts), paddling: no steps, no prints, no ground of theirs, and the Book is put down. Null is on their feet. */
+  sit(s: Seat | null) {
+    if (!s === !this.seat && (!s || this.fig?.position.y)) return;
+    this.seat = s;
+    this.fig?.position.set(s ? KNELT.z : 0, s ? KNELT.y : 0, 0); // the figure's forward is the body's +x
+    const { cover, glow, whole } = this.book;
+    if (cover) cover.visible = !s;
+    if (glow && whole) glow.geometry = s ? eyesOf(whole) : whole;
+  }
 
   /** `ground(x, z)` is the height to stand and lay the disc on; `colour` is one of the 64 (world/hues.ts), or null for a
    *  figure who isn't a player (Gary). */
@@ -345,6 +369,8 @@ export class Bearer {
       const fig = cloneRig(m.scene);
       fig.rotation.y = FACE;
       this.body.add(fig);
+      this.fig = fig; this.paddler = Paddler.of(fig);
+      fig.traverse((o) => { if (!(o instanceof THREE.Mesh) || Array.isArray(o.material)) return; if (o.material.name === "cover") this.book.cover = o; if (o.material.name === "glow") { this.book.glow = o; this.book.whole = o.geometry; } });
       this.gaits = new Gaits(fig, m.clips);
     });
     const plane = new THREE.PlaneGeometry(PATCH, PATCH, SEGS, SEGS);
@@ -377,21 +403,28 @@ export class Bearer {
    *  ground again every step, and whenever the ground under it changes (the patch round you rebuilt after a trip, a piece
    *  rising), so it never floats over the ground or sinks under it; and a print is left every stride (`now` in ms ages them). */
   update(x: number, y: number, z: number, yaw: number, now = performance.now()) {
-    if (!this.sunk) this.trail.update(x, z, yaw, now);
-    this.patch.visible = !this.sunk;
+    const seat = this.seat;
+    if (!seat) this.trail.update(x, z, yaw, now);
+    this.patch.visible = !seat;
     TIME.value = now / 1000;
     const moved = Number.isNaN(this.last.x) ? 0 : Math.hypot(x - this.last.x, z - this.last.z);
     this.last = { x, z };
     const dt = Number.isNaN(this.then) ? 0 : Math.min(0.1, (now - this.then) / 1000);
     this.then = now;
     // a jump (travel, a new region) is not a sprint
-    this.gaits?.update(moved < 2 && !this.sunk ? moved : 0, dt);
+    this.paddler?.free();
+    this.gaits?.update(moved < 2 && !seat ? moved : 0, dt);
     // the figure comes round to a new heading and rides over the ground's facets, quickly enough that a key still feels like one
     if (moved < 2 && dt > 0) { this.turn.to(this.turn.x + wrap(yaw - this.turn.x), TURN, dt); this.lift.to(y, LIFT, dt); }
     else { this.turn.put(yaw); this.lift.put(y); }
-    this.body.position.set(x, this.lift.x - this.sunk, z);
-    this.body.rotation.y = -this.turn.x;
-    if (this.sunk) return;
+    this.body.position.set(x, this.lift.x, z);
+    this.body.rotation.set(0, -this.turn.x, 0);
+    if (seat) {
+      // the boat's own place, turn and roll, so nothing of them comes through its side
+      this.body.position.copy(seat.boat.position); this.body.quaternion.copy(seat.boat.quaternion).multiply(ABEAM);
+      this.paddler?.pose(seat);
+      return;
+    }
     if (Math.hypot(x - this.laid.x, z - this.laid.z) < 0.1 && Math.abs(y - this.laid.y) < 0.02) return;
     this.laid = { x, y, z };
     const p = this.pos;
