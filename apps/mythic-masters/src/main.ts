@@ -3215,7 +3215,7 @@ function frame(now: number) {
   if (!m) cosmic.stop();
   if (!world.shown) { rivals.hide(); road.hide(); }
   if (world.shown && !paused && !journalOpen && !talking && !sheet && !camp) {
-    stepRivals(now); stepRoad(now); evenings.step(now);
+    if (!world.revealing) { stepRivals(now); stepRoad(now); evenings.step(now); } // a page stops the world, and would leave the camera up there
     pollPad();
     const still = director.holding, turn = held || still ? 0 : padAim.sx * 1.8 * dt + lookTurn;
     lookTurn = 0;

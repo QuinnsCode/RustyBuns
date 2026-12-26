@@ -2189,6 +2189,8 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
     },
     // A fight keeps you on the island (its view put away until show); the boat, travel or a reset take you off it.
     hide() { dropTown(); dropCave(); dropLodge(); dropLock(); if (isle) isle.view.group.visible = false; group.visible = false; hud.hidden = true; scene.environmentIntensity = ROOM; },
+    /** A region is rising out of the mist, or about to: the camera is up over it, not with you. */
+    get revealing() { return shot !== null || toReveal.length > 0; },
     get shown() { return group.visible || inside !== null || city !== null || down !== null || delve !== null || lodge !== null || isle !== null; },
     /** Walks into town `id` (a sighting board's place id) as its door does; false if you are in one already. */
     enterTown,
