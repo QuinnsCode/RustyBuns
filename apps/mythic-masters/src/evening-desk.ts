@@ -30,7 +30,7 @@ export function eveningDesk(scene: THREE.Scene, groundY: (x: number, z: number) 
   let at = -1e9, things: RoadThing[] = [], open: Call[] = [];
   const again = () => { at = -1e9; };
   /** A step may have ended: kept, drawn at once, and the Book has its word when that was the last. */
-  function moved(j: Journey, e: Evening) { d.saved(); again(); if (over(j, e)) d.murmur(e.book); }
+  function moved(j: Journey, e: Evening) { d.saved(); again(); if (over(j, e)) { d.murmur(e.book); reached.add(`${e.id}/after`); } } // what they say from then on is for when you come back
 
   function face({ e, spot }: Call): boolean {
     const j = d.journey();

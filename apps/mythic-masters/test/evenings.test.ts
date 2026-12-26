@@ -79,6 +79,12 @@ test.skipIf(!chromePath())("carry the canoe up the portage: walk past a spruce, 
       expect(await tab.eval<number>(`(() => { const h = mythicMasters.world.highroad(3); return Math.hypot(h.camera[0] - h.x, h.camera[2] - h.z); })()`)).toBeLessThan(40);
     };
     const press = (what: string) => tab.eval(`document.querySelector(${JSON.stringify(`#factionTalk ${what}`)}).click()`);
+    // the grower thanks you, and what he says from then on waits until you come back
+    const bog = eveningOf("flood-the-bog")!, spots = bog.steps.flatMap((s) => s.spots), grower = spotAt(bog, spots.at(-1)!)!;
+    await tab.eval(`mythicMasters.journey.clearTo(1, 5); mythicMasters.journey.state().evenings = ${JSON.stringify({ [bog.id]: spots.slice(0, -1).map((s) => s.id) })}; mythicMasters.world.teleport(${grower.x}, ${grower.z})`);
+    await waitFor(tab, "the grower's thanks", `${sheet}.includes("A wolf man?")`, 30_000, sheet);
+    await press("[data-go]");
+    expect(await tab.eval<string>(`(async () => { for (let i = 0; i < 20; i++) await new Promise(requestAnimationFrame); return document.querySelector("#factionTalk").innerText; })()`)).toBe("");
     await walk("job", "a thousand lakes"); await press('[data-r="yes"]'); await press("[data-go]");
     await walk("two", "You have gone past one"); await press("[data-go]");
     await walk("one", "as high as a house"); await press("[data-go]");
