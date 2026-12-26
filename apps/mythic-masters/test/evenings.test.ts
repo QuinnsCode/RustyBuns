@@ -83,8 +83,15 @@ test.skipIf(!chromePath())("carry the canoe up the portage: walk past a spruce, 
     const bog = eveningOf("flood-the-bog")!, spots = bog.steps.flatMap((s) => s.spots), grower = spotAt(bog, spots.at(-1)!)!;
     await tab.eval(`mythicMasters.journey.clearTo(1, 5); mythicMasters.journey.state().evenings = ${JSON.stringify({ [bog.id]: spots.slice(0, -1).map((s) => s.id) })}; mythicMasters.world.teleport(${grower.x}, ${grower.z})`);
     await waitFor(tab, "the grower's thanks", `${sheet}.includes("A wolf man?")`, 30_000, sheet);
-    await press("[data-go]");
-    expect(await tab.eval<string>(`(async () => { for (let i = 0; i < 20; i++) await new Promise(requestAnimationFrame); return document.querySelector("#factionTalk").innerText; })()`)).toBe("");
+    const next = async () => { await press("[data-go]"); return tab.eval<string>(`(async () => { for (let i = 0; i < 20; i++) await new Promise(requestAnimationFrame); return document.querySelector("#factionTalk").innerText; })()`); };
+    expect(await next()).toBe("");
+    // sit down and wait for dark, once, and it is dark
+    const watch = eveningOf("fire-tower-watch")!, cab = spotAt(watch, watch.steps[1]!.spots[0]!)!;
+    await tab.eval(`(() => { const j = mythicMasters.journey.state(); j.factions = { met: [], flags: [], by: {}, marks: [], ...j.factions, done: [${JSON.stringify(watch.needs)}] }; j.evenings = { [${JSON.stringify(watch.id)}]: ["job"] }; mythicMasters.world.teleport(${cab.x}, ${cab.z}); })()`);
+    await waitFor(tab, "the tower by day", `${sheet}.includes("It is still light")`, 30_000, sheet);
+    await press('[data-r="wait"]');
+    expect(await next()).toContain("one hundred and one steps");
+    await press("[data-go]"); await tab.eval("mythicMasters.world.setHour(11)");
     await walk("job", "a thousand lakes"); await press('[data-r="yes"]'); await press("[data-go]");
     await walk("two", "You have gone past one"); await press("[data-go]");
     await walk("one", "as high as a house"); await press("[data-go]");

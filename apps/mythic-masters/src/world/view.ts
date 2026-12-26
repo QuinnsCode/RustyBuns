@@ -2506,7 +2506,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
       return true;
     },
     /** Sits out the hours until `hour` comes round (alone only: a party's clock is the room's). */
-    waitFor(hour: number) { dayOff += ((((hour - hourAt(tod())) % 24) + 24) % 24 / 24) * DAY; },
+    waitFor(hour: number) { dayOff += ((((hour - hourAt(tod())) % 24) + 24) % 24 / 24) * DAY; L = daylight(tod()); }, // the light too: a story asks if it is dark before the next update
     /** Sets the hour of the day (0 to 24), for an agent's screenshot of dusk or the fireflies. */
     setHour(h: number) { dayOff = ((h - DAWN_HOUR) / 24) * DAY - clock; },
     /** While on, walking into a wild one starts no fight (they still roam): for a measured walk, scripts/walk-budget.ts. */
