@@ -15,7 +15,8 @@ test.skipIf(!hasChrome).each(["no-preference", "reduce"])("you land at a spot wi
   const tab = await openTab(chrome.cdp, { w: 1280, h: 800 });
   await tab.call("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: motion }] });
   await noDraws(tab);
-  await tab.call("Page.addScriptToEvaluateOnNewDocument", { source: `localStorage.setItem("qollab-studio:quality", "low")` });
+  // a first visit: the spot the other case left kept is cleared once, on this tab's first page
+  await tab.call("Page.addScriptToEvaluateOnNewDocument", { source: `if (!sessionStorage.getItem("fresh")) { localStorage.clear(); sessionStorage.setItem("fresh", "1"); } localStorage.setItem("qollab-studio:quality", "low")` });
   const page = <T>(expr: string) => tab.eval<T>(`(async () => (${expr}))()`);
   const until = (what: string, expr: string) => waitFor(tab, what, expr, 60_000, undefined, 100);
   const words = () => page<string[]>(`[...document.querySelectorAll("#menu h1, #menu #play")].map((e) => e.textContent.trim())`);
