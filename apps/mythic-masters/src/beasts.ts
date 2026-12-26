@@ -23,6 +23,7 @@ import { drawnEyes, EYE_PART, eyeLookFor, eyeMaterial, type EyeUniforms, eyeUnif
 import { Secondary } from "./secondary.ts";
 import { CARD_COLOR, CARD_FACE, CARD_FRAG_PARS, CARD_LIGHT, CARD_NORMAL, CARD_VERT, CARD_VERT_PARS, LOOSE_PARS, LooseLag, looseVert, cardParts, looseParts, reachOf, rootOf, soundNormals, tipOf } from "./loose.ts";
 import { BARE, type Coat, coatFor, coatMesh, coatUniforms, type CoatUniforms, FUR_COLOR, FUR_FRAG_PARS, FUR_VERT, FUR_VERT_PARS, lengths, ROOT_COLOR, ROOT_FRAG_PARS, ROOT_VERT, ROOT_VERT_PARS } from "./fur.ts";
+import { seat } from "./seat.ts";
 import { smoothNormals } from "./smooth.ts";
 import { hideDetail, realDetail, type RealSkin, realSkin, surfaceFor, surfaceOf, type Surface } from "./hide.ts";
 import type { Archetype, Body, Move } from "./roster.ts";
@@ -259,6 +260,7 @@ async function fetchBeast(id: string, base: string, q = "", loader?: GLTFLoader)
   if (!glb.ok || !sheet) return null;
   const model = await loadGlb(await glb.arrayBuffer(), id, undefined, { loader, fitTo: sheet.fitTo });
   smoothNormals(model.parts.map((p) => p.geometry));
+  if (!eyeLookFor(id)) seat(model);   // the ones with eyes of their own (eyes.ts) are placed there
   const three = (a: number[]): [number, number, number] => [a[0]!, a[1]!, a[2]!];
   const rig = rigFromWire({ ...sheet, grid: { ...sheet.grid, dims: three(sheet.grid.dims), origin: three(sheet.grid.origin) } });
   return { model, rig, sheet };
