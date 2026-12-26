@@ -1,9 +1,9 @@
-// The study's page: `window.study.still(ship, view, opts)` lights a design as the films do and takes a still of it;
+// The study's page: `window.study.still(ship, view, opts)` lights a ship ("super-racer", "pod", "pod-apart", "today-dreadnought") as the films do and takes a still of it;
 // `study.black(ship, view)` is its silhouette. Nothing in the game loads this.
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
-import { DESIGNS, type Design } from "./designs.ts";
+import { CARRIERS, type Carrier, SHAPES, type Shape, frame, places, pod } from "./designs.ts";
 import { craftGeometry, craftMaterial } from "../src/view/craft.ts";
 import { Kit } from "./kit.ts";
 import { Camera, type Shot, coat, signs } from "./paint.ts";
@@ -12,26 +12,44 @@ const canvas = document.getElementById("stage") as HTMLCanvasElement, camera = n
 const v = (a: readonly number[]) => new THREE.Vector3(a[0], a[1], a[2]);
 const ships = new Map<string, THREE.Group>();
 
+const cut = new Map<string, THREE.Group>();
+/** What `draw` builds, as meshes; built once for each `key`, copied after that. */
+function built(kind: string, draw: (k: Kit) => void, key: string): THREE.Object3D {
+  let g = cut.get(kind + key);
+  if (!g) {
+    g = new THREE.Group(); const k = new Kit(41); draw(k);
+    for (const [c, geo] of k.geometry()) { const m = new THREE.Mesh(geo, c === "sign" ? signs() : coat(c)), lit = ["sign", "port", "lamp", "drive", "bay", "blind"].includes(c); m.castShadow = !lit; m.receiveShadow = !lit; g.add(m); }
+    cut.set(kind + key, g);
+  }
+  return g.clone();
+}
+
 async function ship(name: string): Promise<THREE.Group> {
   const had = ships.get(name); if (had) return had;
   const g = new THREE.Group();
   if (name.startsWith("today-")) {
     const near = (await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(`/ships/${name.slice(6)}.glb`)).scene.getObjectByName("near")!;
     near.traverse((o) => { if (o instanceof THREE.Mesh) o.castShadow = o.receiveShadow = true; }); g.add(near);
-  } else {
-    const k = new Kit(41); DESIGNS[name as Design](k);
-    for (const [c, geo] of k.geometry()) { const m = new THREE.Mesh(geo, c === "sign" ? signs() : coat(c)), lit = ["sign", "port", "lamp", "drive", "bay", "blind"].includes(c); m.castShadow = !lit; m.receiveShadow = !lit; g.add(m); }
-    const box = new THREE.Box3().setFromObject(g), aft = box.min.x;
-    for (const z of [260, -260]) { const l = new THREE.PointLight(0x9fc8ff, 9e4, 900, 1.7); l.position.set(aft - 90, 0, z); g.add(l); }
+  } else if (name.startsWith("pod")) { g.add(built("pod", (k) => pod(k, [], name === "pod-apart"), name)); }
+  else {
+    // "super-racer": six pods, all the same pod, and the frame that holds them.
+    const [size, shape] = name.split("-") as [Carrier, Shape], n = CARRIERS[size];
+    g.add(built("frame", (k) => frame(k, n, shape), name));
+    for (const p of places(n, shape)) {
+      const one = built("pod", (k) => pod(k, p.open), `pod-${p.open.join("-")}`); one.position.set(p.x, p.y, p.z); one.rotation.y = p.yaw; g.add(one);
+      const l = new THREE.PointLight(0x9fc8ff, 5e4, 700, 1.7); l.position.set(p.x - 780, p.y, p.z); g.add(l);
+      // Work lamps in every open hangar.
+      for (const s of p.open) { const w = new THREE.PointLight(0xffdcae, 1.1e4, 480, 1.6), side = s === "starboard" ? 1 : s === "port" ? -1 : 0, up = s === "up" ? 1 : s === "down" ? -1 : 0; w.position.set(p.x + 273, p.y + up * 112 - (side ? -14 : 0), p.z + side * 138); g.add(w); }
+    }
   }
   ships.set(name, g); return g;
 }
 
-export type Ask = Partial<Omit<Shot, "from" | "at" | "sun" | "fill" | "focus">> & { from: number[]; at: number[]; sun?: number[]; fill?: number[]; focus?: number[]; w?: number; h?: number; scale?: number; /** Dart interceptors for scale: where, and which way each heads (yaw). */ darts?: number[][] };
+export type Ask = Partial<Omit<Shot, "from" | "at" | "sun" | "fill" | "focus">> & { from: number[]; at: number[]; sun?: number[]; fill?: number[]; focus?: number[]; w?: number; h?: number; scale?: number; /** Dart interceptors for scale: where, and which way each heads (yaw), and its roll. */ darts?: number[][] };
 
 async function still(name: string, a: Ask) {
   const g = await ship(name), scene = new THREE.Scene(), { from, at, sun = [0.5, 0.62, 0.75], fill = [-0.2, -0.5, 0.85], focus = [0, 0, 0], w = 1920, h = 1080, darts = [], ...rest } = a;
-  scene.add(g); for (const [x, y, z, yaw = 0] of darts) { const mat = craftMaterial("navy"); mat.color.setScalar(0.42); mat.emissive.setScalar(0); const m = new THREE.Mesh(craftGeometry("interceptor", "navy"), mat); m.scale.setScalar(19 / 17); m.position.set(x!, y!, z!); m.rotation.set(0.25, yaw, 0); m.castShadow = m.receiveShadow = true; scene.add(m); }
+  scene.add(g); for (const [x, y, z, yaw = 0, roll = 0.25] of darts) { const mat = craftMaterial("navy"); mat.color.setScalar(0.42); mat.emissive.setScalar(0); const m = new THREE.Mesh(craftGeometry("interceptor", "navy"), mat); m.scale.setScalar(19 / 17); m.position.set(x!, y!, z!); m.rotation.set(roll, yaw, 0); m.castShadow = m.receiveShadow = true; scene.add(m); }
   const t0 = performance.now();
   await camera.take(scene, { fov: 28, reach: 2150, frames: 96, ...rest, from: v(from), at: v(at), sun: v(sun), fill: v(fill), focus: v(focus) }, w, h);
   let tris = 0; g.traverse((o) => { if (o instanceof THREE.Mesh) tris += (o.geometry.index ?? o.geometry.getAttribute("position")).count / 3; });
@@ -49,6 +67,6 @@ async function black(name: string, view: "side" | "top" | "front", w = 1600, h =
   canvas.width = w; canvas.height = h; const url = gl.domElement.toDataURL("image/png"); gl.dispose(); gl.forceContextLoss(); return url;
 }
 
-const study = { still, black, png: () => canvas.toDataURL("image/png"), ships: Object.keys(DESIGNS) };
+const study = { still, black, png: () => canvas.toDataURL("image/png"), ships: Object.keys(CARRIERS).flatMap((c) => SHAPES.map((s) => `${c}-${s}`)) };
 declare global { interface Window { study: typeof study } }
 window.study = study;

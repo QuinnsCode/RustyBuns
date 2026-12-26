@@ -1,5 +1,4 @@
-// What all three designs carry, whatever their shape: the navy's own drives, guns, radiators, hangars and bridge.
-import * as THREE from "three";
+// What the navy bolts to a hull, whatever its shape: the navy's own drives, guns, radiators, hangars and bridge.
 import { type Kit, type P, type Quad, on, sub4 } from "./kit.ts";
 
 /** An eight-cornered rib: `w` across and `h` tall about (x, y, z), its corners cut by `cw` across and `ch` down. Stern-to-nose skins go round it from the top, starboard first. */
@@ -60,7 +59,7 @@ export function lance(k: Kit, from: number, to: number, y: number, z: number, r:
 /** A hangar's mouth in a face: a lit bay behind a heavy lip, deck lines and a rack of craft-sized shapes inside. */
 export function hangar(k: Kit, q: Quad, deep: number) {
   const f = k.frame(q), back = q.map((p): P => [p[0] - f.n[0] * deep, p[1] - f.n[1] * deep, p[2] - f.n[2] * deep]) as unknown as Quad;
-  k.works(back, 0.8, deep * 0.12, "dark"); for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; k.works([q[j]!, q[i]!, back[i]!, back[j]!], 0.6, deep * 0.06); }
+  k.works(back, 0.8, deep * 0.12, "dark"); for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; k.plates([q[j]!, q[i]!, back[i]!, back[j]!], { size: [60, 13], thick: [0.3, 0.7], gap: 0.2, bevel: 0.15, coat: "dark", open: 0 }); }
   const n = Math.max(3, Math.round(f.w / 55)); for (let i = 0; i < n; i++) k.quad("bay", sub4(q, (i + 0.15) / n, (i + 0.85) / n, 0.93, 0.965).map((p): P => [p[0] - f.n[0] * deep * 0.3, p[1] - f.n[1] * deep * 0.3, p[2] - f.n[2] * deep * 0.3]) as unknown as Quad);
   const lip = Math.max(5, f.h * 0.07); for (let i = 0; i < 4; i++) { const j = (i + 1) % 4, a = q[i]!, b = q[j]!; k.tube("armour", a, b, lip * 0.6, lip * 0.6, 4); } k.quad("bay", sub4(q, 0.02, 0.98, 0.02, 0.035));
 }
@@ -89,12 +88,6 @@ export function truss(k: Kit, x0: number, x1: number, y: number, h: number, w: n
   for (let i = 0; i < 4; i++) k.tube("dark", c(x0, i), c(x1, i), t * 1.5, t * 1.5, 8);
   for (let b = 0; b <= bays; b++) { const x = x0 + ((x1 - x0) * b) / bays, n = x + (x1 - x0) / bays; for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; k.tube("dark", c(x, i), c(x, j), t, t, 8); if (b < bays) k.tube("metal", c(x, b % 2 ? i : j), c(n, b % 2 ? j : i), t * 0.7, t * 0.7, 8); } }
 }
-export const turn = (x: number, y: number, z: number) => new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(x, y, z));
-
-/** A hard-chined rib: half widths and heights of its deck, its chine and its keel, about `z`. `rake`: how much further forward each metre up is.
- *  A hull skinned over these has six faces: 0 deck, 1 and 2 the port side above and below the chine, 3 keel, 4 and 5 the starboard side below and above. */
-export const chined = (x: number, [tw, yt, cw, yc, bw, yb]: readonly [number, number, number, number, number, number], z = 0, rake = 0): P[] =>
-  [[x + rake * yt, yt, z + tw], [x + rake * yt, yt, z - tw], [x + rake * yc, yc, z - cw], [x + rake * yb, yb, z - bw], [x + rake * yb, yb, z + bw], [x + rake * yc, yc, z + cw]];
 
 /** A square armoured beam from `a` to `b`. */
 export function beam(k: Kit, a: P, b: P, w: number, h: number, coat: "armour" | "dark" = "armour") {

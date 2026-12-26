@@ -56,7 +56,7 @@ export function coat(c: Coat): THREE.Material {
   const l = LOOKS[c]!, m = new THREE.MeshStandardMaterial({ color: l.color, roughness: l.rough, metalness: l.metal, side: THREE.FrontSide, shadowSide: THREE.DoubleSide });
   m.onBeforeCompile = (sh) => {
     sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute vec4 aRect; attribute vec3 aTone; varying vec4 vRect; varying vec3 vTone; varying vec3 vHull; varying vec2 vM;")
-      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvRect = aRect; vTone = aTone; vHull = position; vM = uv;");
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvRect = aRect; vTone = aTone; /* Dirt falls differently on each pod, though the pods are one pod. */ vHull = position + modelMatrix[3].xyz * vec3(3.7, 2.3, 1.9); vM = uv;");
     sh.fragmentShader = sh.fragmentShader.replace("#include <common>", `#include <common>\n${SURFACE}`)
       .replace("#include <color_fragment>", /* glsl */ `#include <color_fragment>
         float px = max(length(dFdx(vM)), length(dFdy(vM)));
@@ -120,7 +120,7 @@ function glowing(c: THREE.Color, vary: boolean): THREE.Material {
   return new THREE.ShaderMaterial({
     uniforms: { c: { value: c } }, side: THREE.DoubleSide,
     vertexShader: "attribute vec3 aTone; varying vec3 vT; void main(){ vT = aTone; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }",
-    fragmentShader: `uniform vec3 c; varying vec3 vT; void main(){ vec3 k = c; ${vary ? "k *= .12 + 1.2 * vT.x * vT.x; k = mix(k, k.bgr * vec3(.9, 1., 1.), step(.86, vT.y));" : ""} gl_FragColor = vec4(k, 1.); }`,
+    fragmentShader: `uniform vec3 c; varying vec3 vT; void main(){ vec3 k = c; ${vary ? "k *= .12 + 1.2 * vT.x * vT.x; k = mix(k, dot(k, vec3(.33)) * vec3(.85, .97, 1.12), step(.86, vT.y));" : ""} gl_FragColor = vec4(k, 1.); }`,
   });
 }
 
