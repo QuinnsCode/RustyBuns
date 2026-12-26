@@ -5,6 +5,7 @@ import { chromePath, launchChrome, load, openTab, startVite, waitFor } from "./c
 import { clearSection, loadJourney, newJourney } from "../src/journey.ts";
 import { HUNTS } from "../src/world/hunts.ts";
 import { TALK_R } from "../src/world/posts.ts";
+import { bandAt } from "../src/world/trail.ts";
 import { come, EVENINGS, eveningGoal, eveningOf, foughtAt, over, readEvenings, ready, reply, spotAt, standing, stepOf } from "../src/world/evenings.ts";
 
 setDefaultTimeout(180_000); // slow: vite serves the game cold, then the world builds in headless Chrome
@@ -22,6 +23,7 @@ test("every evening can be found, played to its end, and leaves something standi
     for (const step of e.steps) for (const s of step.spots) {
       const at = spotAt(e, s);
       expect([id, s.id, !!at]).toEqual([id, s.id, true]);
+      expect([id, s.id, bandAt(at!.x, at!.z) <= e.k + 1]).toEqual([id, s.id, true]); // on ground its section opens, not behind the next curtain
       for (const o of step.spots) if (o !== s) expect(Math.hypot(at!.x - spotAt(e, o)!.x, at!.z - spotAt(e, o)!.z)).toBeGreaterThan(TALK_R * 2);
       const got = come(j, e, s, true);
       if (got.how === "ask") expect(reply(j, e, s, s.replies!.find((r) => !r.wrong)!.id)?.right).toBe(true);

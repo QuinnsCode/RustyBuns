@@ -250,7 +250,7 @@
         { "id": "three", "on": "s3", "who": "The third spruce", "says": ["This one is still warm. Bits of it are still coming down. You stand very still under your canoe, and you try to look like a canoe."] }
       ] },
       { "id": "cat", "goal": "Get the canoe to the landing. Do not run.", "carry": "canoe", "spots": [
-        { "id": "beast", "at": { "along": 0.82, "off": 8 }, "prop": "prints", "who": "The splintercat", "says": [
+        { "id": "beast", "at": { "along": 0.84, "off": 8 }, "prop": "prints", "who": "The splintercat", "says": [
           "A splintercat. It breaks trees with its face to look for bees and raccoons. It has never found out about ladders. Its head always hurts, and it is always cross.",
           "It looks at the canoe on your head. The canoe is made of wood. It takes a few steps back, to get a good run at you."
         ], "fight": { "id": "splintercat", "up": 1, "title": "The Headache", "won": "It sits down hard. Then it leans its head on the cool side of the canoe, and for one minute nothing hurts. You let it. Then it goes, quite softly, for a cat like that.", "lost": "It goes to sit in a tree. In it, not on it. It will come out when you come back." } }
