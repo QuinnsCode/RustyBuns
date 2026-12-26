@@ -874,6 +874,12 @@ const BOWS = 0.3;
 const QUICK = { up: 0.55, down: 0.8 } as const;
 /** How far round (radians) an arm may go in a blow. */
 const ARM_ROUND = 2.8;
+/** The most of its cycle a walking foot is off the ground, however short the leg: past that it steps quicker. */
+const WALK_AIR = 0.35;
+/** But no quicker than this much of its usual step, or a short leg patters. */
+const WALK_QUICK = 0.75;
+/** A run on two feet: the most of its cycle each foot is off the ground, how much more flat out, and from how much of its top speed. */
+const TWO_RUN = { air: 0.47, skim: 0.13, from: 0.65 } as const;
 /** The four-legged kinds that strike with a paw. */
 const PAWS: ReadonlySet<string> = new Set(["feline", "heavy"]);
 /** The most a folded leg holds its hip up over where the pose has it, of its height. */
@@ -1974,7 +1980,10 @@ export class Puppet {
         // the body to help. Ahead, the leg must reach the ankle of a flat foot; behind, the foot rolls onto its toe
         const room = (q: Foot) => { if (this.footing && q.peg) { const d = Math.min(q.hip.y * Math.tan(PEG.swing), PEG.gives * 0.8 * h); return { fore: d, aft: d }; } const at = flat(q) / 2 / s, lead = Math.sqrt(Math.max(0, (most(q) * (q.reach - q.heel.length())) ** 2 - (q.hip.y - low - q.heel.y) ** 2)); return this.footing ? { fore: Math.max(0, Math.min(q.fore, q.hip.x + lead - q.home.x - q.heel.x)), aft: Math.max(0, Math.min(q.aft, q.home.x - q.hip.x + at)) } : q; };
         const hold = (q: Foot) => { const { fore, aft } = room(q); return Math.min(flat(q), HOLD_USE * (fore + aft) * s); };
-        const quick = this.footing ? speed * Math.max(STRIDE_TIME.least, Math.min(STRIDE_TIME.most, STRIDE_TIME.tall * Math.sqrt(tall))) : 0, fly = this.footing ? STRIDE_TIME.air : AIR_MAX;
+        // on two feet one is always down until it nears its top speed, and even flat out it only skims: past that it steps quicker
+        const two = this.feet.length === 2 && !hop, walks = this.footing && this.paced === "walk", skims = walks ? WALK_AIR : two ? TWO_RUN.air + TWO_RUN.skim * smooth(clamp01((speed / Math.max(1, f.b.topSpeed) - TWO_RUN.from) / (1 - TWO_RUN.from))) : 1;
+        const beat = this.footing ? speed * Math.max(STRIDE_TIME.least, Math.min(STRIDE_TIME.most, STRIDE_TIME.tall * Math.sqrt(tall))) : 0, fly = Math.min(skims, this.footing ? STRIDE_TIME.air : AIR_MAX);
+        const quick = two || walks ? Math.min(beat, Math.max(walks ? WALK_QUICK * beat : 0, Math.min(...this.feet.map(hold)) / (1 - skims))) : beat;
         // walking or trotting there, a short leg shortens the stride rather than hang in the air: an elephant's feet are
         // down about 0.7 of the time and a dog's 0.65 (Muybridge's plates 733 and 704), and never all off at once (#8254)
         const airy = this.footing && (this.paced === "walk" || this.paced === "trot") ? air : AIR_MAX;
@@ -1988,6 +1997,8 @@ export class Puppet {
         // Only one left behind is late (#8277)
         const late = (q: Foot) => q.short && (!this.footing || this.homeWorld(q, this.tmp).sub(q.planted).dot(f.vel) > 0);
         const short = this.feet.some(late);
+        // and the beat starts again from there, or it passes while they are up and they stand through the next one
+        if (hop && short) this.cycle = 0;
         for (const ft of this.feet) {
           const o = four ? ff.at[ft.place]! : hop ? 0 : ft.place === 0 || ft.place === -1 ? 0 : 0.5;
           if (passed(o) || late(ft) || (hop && short)) this.waiting.add(ft);
