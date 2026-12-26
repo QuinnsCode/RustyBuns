@@ -11,7 +11,7 @@ import type { Role, ShipKind, Side } from "../names.ts";
 import { craftGeometry } from "../view/craft.ts";
 import { CRAFT_SIZE } from "../view/launch-gear.ts";
 import { Booms, type Boom } from "./boom.ts";
-import { bake, meets, placeOn, TINT } from "./bake.ts";
+import { bake, landed, meets, placeOn, TINT } from "./bake.ts";
 import { Dangers } from "./hazards.ts";
 import { Dust } from "./dust.ts";
 import { Fire, NOISE, type Vec } from "./fx.ts";
@@ -214,13 +214,15 @@ export class WarStage {
   }
 
   /** Stages a film: its hulls in, its fire laid down. */
-  async load(id: string, s: Staging) {
+  async load(id: string, film: Staging) {
+    let s = film;
     if (this.staged?.id === id) return;
     this.clear();
     this.ranks = (s.ranks ?? []).map((r) => new Ranks(r));
     for (const r of this.ranks) this.scene.add(r.group);
     await Promise.all([...s.actors.map((a) => this.hull(a.id, a.kind).load()), ...this.ranks.map((r) => r.load())]);
     for (const a of s.actors) this.hulls.get(a.id)?.cut(a.breaks?.cuts ?? []);
+    s = landed(s, this.hulls);
     const kinds = new Map(s.actors.map((a) => [a.id, a.kind]));
     ({ struck: this.struck, missiles: this.missiles, booms: this.booms } = bake(this.fire, s, this.hulls, (who) => this.half(kinds.get(who) ?? "destroyer")));
     this.strew(s.rocks ?? [], s.ice);

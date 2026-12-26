@@ -189,6 +189,17 @@ export function meets(a: Actor, half: Vec, from: Vec, where: Vec, t: number): { 
 }
 
 /** Every round, hit and death of a staging, laid down once: what struck each shield, and the missiles that will be flying. */
+/** The film with every shot aimed at plate: where it meets the ship it is meant for, coming from where it comes from. */
+export function landed(s: Staging, hulls: ReadonlyMap<string, HullModel>): Staging {
+  const by = new Map(s.actors.map((a) => [a.id, a]));
+  return !s.volleys ? s : { ...s, volleys: s.volleys.map((v) => {
+    const a = "on" in v.to ? by.get(v.to.on) : undefined, h = a && hulls.get(a.id), g = "on" in v.from ? by.get(v.from.on) : undefined;
+    if (!a || !h || !("on" in v.to) || !v.to.where) return v;
+    const p = poseOf(a, v.start), q = g ? poseOf(g, v.start) : "on" in v.from ? p : { x: v.from[0], y: v.from[1], z: v.from[2] };
+    const way = new THREE.Vector3(q.x - p.x, q.y - p.y, q.z - p.z).applyQuaternion(new THREE.Quaternion().setFromEuler(new THREE.Euler(p.roll, p.yaw, p.pitch, "YZX")).invert());
+    return { ...v, to: { ...v.to, where: h.land(v.to.where, way) } };
+  }) };
+}
 export function bake(f: Fire, s: Staging, hulls: ReadonlyMap<string, HullModel>, half: (id: string) => Vec): { struck: ReadonlyMap<string, readonly Strike[]>; missiles: readonly Missile[]; booms: readonly Boom[] } {
   const missiles: Missile[] = [], booms: Boom[] = [];
   f.clear();
@@ -311,7 +322,7 @@ export function bake(f: Fire, s: Staging, hulls: ReadonlyMap<string, HullModel>,
       }
       else if (v.gun === "ballista") {
         // In one side, through whatever was there, and out of the other a moment later with a piece of the ship behind it.
-        const on = add([0, 0, 0], back, -1 / n), vel = velOf(v.to, then), who = "on" in v.to ? by.get(v.to.on) : undefined, w = "on" in v.to ? v.to.where ?? [0, 0, 0] : [0, 0, 0] as const, hole = who ? through(who, half(who.id), on, [w[0] + d.span(-0.1, 0.1), w[1], w[2] + d.span(-0.1, 0.1)], then) : { in: w, out: w };
+        const on = add([0, 0, 0], back, -1 / n), vel = velOf(v.to, then), who = "on" in v.to ? by.get(v.to.on) : undefined, w = "on" in v.to ? v.to.where ?? [0, 0, 0] : [0, 0, 0] as const, box = who ? through(who, half(who.id), on, [w[0] + d.span(-0.1, 0.1), w[1], w[2] + d.span(-0.1, 0.1)], then) : { in: w, out: w }, plated = who && hulls.get(who.id), hole = plated ? { in: plated.land(box.in), out: plated.land(box.out) } : box;
         const face = (i: number, s: number): Vec => (who ? at({ on: who.id, where: i % 2 ? hole.out : hole.in }, s) : add(to, on, i % 2 ? 10 : 0)), near = face(0, then), far = face(1, then + 0.05);
         hit(f, d, near, vel, then, d.span(6, 8) * big, plate, add([0, 0, 0], on, -1));
         // The rod itself, still going, in the colour it came in.
