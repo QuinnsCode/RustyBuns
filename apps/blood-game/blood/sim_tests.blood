@@ -1,0 +1,25 @@
+namespace buoys;
+
+test "a new night: five dark buoys, and no rock on a buoy" {
+    for seed in 0..40u32 {
+        let w = World.new(seed)
+        assert w.rocks_n >= 10
+        for i in 0..w.rocks_n.to_u64() {
+            for b in w.buoys { assert dist(w.rocks[i].x, w.rocks[i].y, b.x, b.y) >= w.rocks[i].r + 5.0 }
+        }
+    }
+}
+
+test "hands off, the night ends at dawn" {
+    let w = World.new(3)
+    for _t in 0..6000 { w.step(0, 0.0, 0.0) }
+    assert w.phase == DAWNED && w.tick == DAWN
+}
+
+test "waiting beside a buoy lights it" {
+    let w = World.new(5)
+    w.x = w.buoys[2].x
+    w.y = w.buoys[2].y
+    for _t in 0..60 { w.step(2, w.buoys[2].x, w.buoys[2].y) }
+    assert w.lit == 1 && w.buoys[2].glow == 1.0
+}

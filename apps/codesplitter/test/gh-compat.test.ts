@@ -2,6 +2,7 @@ import { expect, setDefaultTimeout, test } from "bun:test";
 import { Octokit } from "@octokit/rest";
 import { local as boot } from "./app-kit.ts";
 import { watchGithub } from "../src/checks.ts";
+import { stillClock } from "./still-clock.ts";
 
 setDefaultTimeout(30_000);
 
@@ -155,7 +156,7 @@ test("an external run waiting in the queue is never a bring-your-own runner's to
   expect(await (await call("ryan", `/api/repos/ryan/lab/checks/${queued.id}`)).json()).toMatchObject({ runner: "external", status: "queued", runner_label: "jenkins" });   // the CI token's, not box-a
 });
 
-test("each CI token counts against the ci rate limit, from the internet", async () => {
+test("each CI token counts against the ci rate limit, from the internet", stillClock(async () => {
   const { call, send, made } = await app();
   await call.env.DB.prepare("INSERT INTO limit_rules (name, max, window_s, enabled, on_fail) VALUES ('ci', 2, 3600, 1, 'reject')").run();
   const report = (token: string, ip = "203.0.113.7") => call(null, `${GH}/statuses/${SHA}`, { method: "POST", headers: { authorization: `token ${token}`, "cf-connecting-ip": ip }, body: JSON.stringify({ state: "pending" }) });
@@ -169,7 +170,7 @@ test("each CI token counts against the ci rate limit, from the internet", async 
   const other = await (await send("ryan", "/api/repos/ryan/lab/checks/tokens", { label: "circle" })).json() as { token: string };
   expect((await report(other.token)).status).toBe(201);
   expect((await call(null, `${GH}/statuses/${SHA}`, { method: "POST", headers: { authorization: `token ${made.token}` }, body: JSON.stringify({ state: "success" }) })).status).toBe(201);
-});
+}));
 
 test("CI tokens are MCP tools", async () => {
   const { call } = await app();

@@ -7,5 +7,6 @@ import { rustybuns } from "./.rustybuns/vite";
 export default defineConfig({
   plugins: [rustybuns()],
   esbuild: { jsx: "automatic" },
-  build: { target: "esnext", sourcemap: true },
+  // Libraries in their own file: after a deploy, a returning visitor downloads only the app code that changed.
+  build: { target: "esnext", sourcemap: true, rolldownOptions: { output: { codeSplitting: { groups: [{ name: "vendor", test: /node_modules/ }] } } } },
 });

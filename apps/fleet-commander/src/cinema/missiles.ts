@@ -15,13 +15,13 @@ export type Missile = { born: number; ends: number; side: Side; tip: Tip; way: r
 /** One flown from `from` at whatever `goal` says is there, its side of the hull `out`. */
 export function fly(from: Vec, vel: Vec, out: Vec, goal: (t: number) => Vec, born: number, side: Side, tip: Tip, d: Dice, lost: boolean): Missile {
   const way: Vec[] = [from], wind = d.span(3.2, 5.2) * (d.next() < 0.5 ? -1 : 1), wide = d.span(9, 24), phase = d.next() * 6.28, dies = lost ? d.span(0.45, 0.85) : 2;
-  let at = from, v = add(vel, add(out, d.way(), 0.25), 25), first = 0;
+  let at = from, v = add(vel, add(out, d.way(), 0.25), 25), first = 0, fast = FAST;
   for (let i = 1; i < 260; i++) {
-    const t = i * STEP, there = goal(born + t + Math.hypot(...add(goal(born + t), at, -1)) / FAST), to = add(there, at, -1), far = Math.hypot(...to);
-    first ||= far;
+    const t = i * STEP, there = goal(born + t + Math.hypot(...add(goal(born + t), at, -1)) / fast), to = add(there, at, -1), far = Math.hypot(...to);
+    if (!first) { first = far; fast = Math.max(FAST, far / 11); }
     if (t > COLD) {
       const aim = unit(to), side1 = unit([aim[2], 0, -aim[0]]), side2: Vec = [aim[1] * side1[2] - aim[2] * side1[1], aim[2] * side1[0] - aim[0] * side1[2], aim[0] * side1[1] - aim[1] * side1[0]], loose = Math.min(1, far / 260) * wide, a = wind * t + phase;
-      const want = add(add(add(vel, aim, Math.min(FAST, 40 + (t - COLD) * PULL * 1.7)), side1, Math.cos(a) * loose * 2.2), side2, Math.sin(a) * loose * 2.2), push = add(want, v, -1), hard = Math.hypot(...push), most = PULL * 1.9 * STEP * (far < 130 ? 3 : 1);
+      const want = add(add(add(vel, aim, Math.min(fast, 40 + (t - COLD) * PULL * 1.7 * (fast / FAST))), side1, Math.cos(a) * loose * 2.2), side2, Math.sin(a) * loose * 2.2), push = add(want, v, -1), hard = Math.hypot(...push), most = PULL * 1.9 * STEP * (far < 130 ? 3 : 1) * (fast / FAST);
       v = add(v, push, Math.min(1, most / (hard || 1)));
     }
     const next = add(at, v, STEP), closing = add(goal(born + t), at, -1);

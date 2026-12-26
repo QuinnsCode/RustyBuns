@@ -1,5 +1,5 @@
 // The front door's Learn landing reaches "How it works" (#7429), walked in headless Chrome over CDP at phone width:
-// open the level select, Enter Learn's landing, and under the course sit the three paths (physics, EE, the boards) and
+// open the level select, Enter Learn's landing, and under the course sit the four paths (physics, EE, the boards, mixing) and
 // the Explore track, in the ladder's order; clicking Solid-state physics, as a person does, opens its first lesson.
 import { expect, setDefaultTimeout, test } from "bun:test";
 import { load, openTab } from "../../../scripts/chrome.ts";
@@ -24,7 +24,7 @@ test.skipIf(!hasChrome)("the door's Learn landing opens a How it works path on i
     await until("the paths on Learn's landing", "qmenu.state().landing === 'learn' && !!document.querySelector('#menu a[data-path]')");
     const groups = await page<{ say: string; paths: string[] }[]>(`[...document.querySelectorAll("#menu .group")].map((g) => ({
       say: g.querySelector("h3").textContent, paths: [...g.querySelectorAll("a[data-path]")].map((a) => a.dataset.path) })).filter((g) => g.paths.length)`);
-    expect(groups[0]).toEqual({ say: "How it works", paths: ["physics", "ee", "boards"] });
+    expect(groups[0]).toEqual({ say: "How it works", paths: ["physics", "ee", "boards", "mix"] });
     expect(groups[1]?.say).toBe("Explore");
     expect(groups[1]?.paths).toContain("explore-physics");
     expect(await page<number>("document.documentElement.scrollWidth")).toBeLessThanOrEqual(360);

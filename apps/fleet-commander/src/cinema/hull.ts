@@ -7,6 +7,7 @@ import { SHEETS } from "../view/sheets.ts";
 import { sheetModel } from "../view/ships.ts";
 import { hullOf } from "../view/hull-glb.ts";
 import { NOISE, type Vec } from "./fx.ts";
+import { Mounts } from "./mounts.ts";
 
 /** Wounds one hull carries at once; a new one past that takes the oldest's place. */
 export const WOUNDS = 28;
@@ -26,6 +27,8 @@ type Uniforms = {
   /** When it broke (far in the future: it hasn't). */
   uBroke: { value: number };
   uPower: { value: number };
+  /** How hard its drives burn: cold, their mouths are dark. */
+  uDrive: { value: number };
   uWound: { value: THREE.Vector4[] };
   uWoundAt: { value: number[] };
   uLen: { value: number };
@@ -33,7 +36,7 @@ type Uniforms = {
 };
 
 const HEAD = /* glsl */ `
-uniform float uT, uBroke, uPower, uLen; uniform vec2 uKeep; uniform vec4 uWound[${WOUNDS}]; uniform float uWoundAt[${WOUNDS}]; uniform vec3 uWindow;
+uniform float uT, uBroke, uPower, uDrive, uLen; uniform vec2 uKeep; uniform vec4 uWound[${WOUNDS}]; uniform float uWoundAt[${WOUNDS}]; uniform vec3 uWindow;
 varying vec3 vHull;
 ${NOISE}
 float torn(vec3 p){ vec3 q = floor(p * 46. / uLen); return (fbm(p * 11. / uLen) - .5) * uLen * .2 + (h13(q) - .5) * uLen * .045 + (vnoise(p * 130. / uLen) - .5) * uLen * .02; }
@@ -113,9 +116,9 @@ function lamp(src: THREE.Material & { color?: THREE.Color }, u: Uniforms, drive:
       .replace("#include <project_vertex>", "#include <project_vertex>\nvHull = (uToHull * modelMatrix * vec4(transformed, 1.)).xyz;");
     sh.fragmentShader = sh.fragmentShader.replace("#include <common>", `#include <common>\n${HEAD}`)
       .replace("#include <clipping_planes_fragment>", "#include <clipping_planes_fragment>\nif (uBroke < 1e8 && inside(vHull) < 0.) discard;")
-      .replace("#include <color_fragment>", "#include <color_fragment>\ndiffuseColor.rgb *= max(.015, uPower * (uPower > .99 ? 1. : step(.45, fract(sin(floor(uT * 15.)) * 43758.5))));");
+      .replace("#include <color_fragment>", `#include <color_fragment>\ndiffuseColor.rgb *= ${drive ? "max(.004, uDrive) * " : ""}max(.015, uPower * (uPower > .17 ? 1. : mix(.35, 1., step(.45, fract(sin(floor(uT * 7.)) * 43758.5)))));`);
   };
-  m.customProgramCacheKey = () => "war-hull-lamp";
+  m.customProgramCacheKey = () => (drive ? "war-hull-drive" : "war-hull-lamp");
   return m;
 }
 
@@ -146,6 +149,8 @@ export class HullModel {
   readonly unit: number;
   readonly len: number;
   nozzles: Nozzle[] = [];
+  /** Her weapons, once she is loaded. */
+  mounts: Mounts | null = null;
   /** Its pieces: one until it breaks, then one for each part of its length. */
   private pieces: { group: THREE.Group; u: Uniforms; mid: number }[] = [];
   private level: THREE.Object3D | null = null;
@@ -168,6 +173,7 @@ export class HullModel {
     if (!near) return;
     this.level = near;
     this.nozzles = nozzlesOf(near, this.len);
+    this.mounts = new Mounts(this.kind, near);
     this.cut([]);
   }
 
@@ -176,11 +182,13 @@ export class HullModel {
     const key = at.join(), half = this.len / 2;
     if (!this.level || (this.pieces.length && key === this.cuts)) return;
     this.cuts = key;
+    for (const m of this.mounts?.all ?? []) m.root.removeFromParent();
+    this.mounts?.deck.removeFromParent();
     for (const p of this.pieces) { this.root.remove(p.group); p.group.traverse((o) => { if (o instanceof THREE.Mesh && o.material instanceof THREE.Material) o.material.dispose(); }); }
     const ends = [-1e5, ...[...at].sort((a, b) => a - b).map((f) => f * half), 1e5];
     this.pieces = ends.slice(1).map((hi, i) => {
       const lo = ends[i] ?? -1e5;
-      const u: Uniforms = { uT: { value: 0 }, uToHull: { value: new THREE.Matrix4() }, uKeep: { value: new THREE.Vector2(lo, hi) }, uBroke: { value: 1e9 }, uPower: { value: 1 }, uWound: { value: this.wounds }, uWoundAt: { value: this.woundAt }, uLen: { value: this.len }, uWindow: { value: new THREE.Color(this.side === "navy" ? 0xffe2b4 : 0xffb060) } };
+      const u: Uniforms = { uT: { value: 0 }, uToHull: { value: new THREE.Matrix4() }, uKeep: { value: new THREE.Vector2(lo, hi) }, uBroke: { value: 1e9 }, uPower: { value: 1 }, uDrive: { value: 1 }, uWound: { value: this.wounds }, uWoundAt: { value: this.woundAt }, uLen: { value: this.len }, uWindow: { value: new THREE.Color(this.side === "navy" ? 0xffe2b4 : 0xffb060) } };
       const group = new THREE.Group(), model = this.level!.clone(true), depth = shade(u);
       const made = new Map<THREE.Material, THREE.Material>();
       model.traverse((o) => {
@@ -196,6 +204,14 @@ export class HullModel {
     });
   }
 
+  /** Every weapon on the piece of her it is bolted to: whole, she is drawn as one. */
+  private bolt(broke: boolean) {
+    if (!this.mounts) return;
+    const ends = this.cuts.split(",").filter(Boolean).map((f) => (Number(f) * this.len) / 2).sort((a, b) => a - b), on = (x: number) => this.pieces[broke ? ends.filter((e) => x > e).length : 0]!.group;
+    for (const m of this.mounts.all) { const g = on(m.at.x); if (m.root.parent !== g) g.add(m.root); }
+    const whole = this.pieces[0]!.group; if (this.mounts.deck.parent !== whole) whole.add(this.mounts.deck); this.mounts.deck.visible = !broke;
+  }
+
   /** Every wound gone. */
   heal() { for (let i = 0; i < WOUNDS; i++) { this.wounds[i]!.set(0, 0, 0, 0); this.woundAt[i] = 1e9; } this.woundN = 0; }
   /** A hit at hull fractions (length, height, beam: -1 to 1), `size` metres across, from second `born`. */
@@ -206,12 +222,13 @@ export class HullModel {
   }
 
   /** As it is at second `t`: its pieces drifting apart since it broke, its lights at `power`. */
-  at(t: number, power: number, brokeAt: number, apart = 1) {
+  at(t: number, power: number, brokeAt: number, apart = 1, drive = 1) {
     const age = Math.max(0, t - brokeAt) * 3.4, broke = this.pieces.length > 1 && t >= brokeAt;
+    if (this.pieces.length) this.bolt(broke);
     this.pieces.forEach((p, i) => {
       const u = p.u;
       p.group.visible = broke || i === 0 || this.pieces.length === 1;
-      u.uT.value = t; u.uPower.value = broke ? 0 : power;
+      u.uT.value = t; u.uPower.value = broke ? 0 : power; u.uDrive.value = broke ? 0 : Math.min(1, drive * 2.4);
       u.uBroke.value = broke ? brokeAt : 1e9;
       p.group.position.set(0, 0, 0); p.group.rotation.set(0, 0, 0);
       if (broke) {

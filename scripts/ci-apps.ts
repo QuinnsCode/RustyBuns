@@ -33,7 +33,7 @@ type App = {
   smoke?: string;       // build the host's binary and check it runs, on every Mac and Linux runner, when the app changes
   boot?: boolean;       // borg tier 1: build the dev host and boot it on the local twins (scripts/boot.ts)
   bootOn?: string[];    // build the release binary on these targets' own runners and boot it (boot.ts --bin), when the app changes
-  with?: string[];      // other apps whose code this one runs: a change to them tests this one too
+  with?: string[];      // other apps whose code this one runs: a change to them tests this one too, and its lane installs them
   slow?: { when: RegExp; run: string }; // a longer check its first lane runs after the tests, only when a PR changes a file `when` matches or this row
 };
 
@@ -59,6 +59,7 @@ export const APPS: Record<string, App> = {
   "copy-desk":         { test: "bun test test", drop: false },
   "agentworld":        { test: "bun test test", drop: false },
   "starter-game":      { test: "bun test test", drop: false },
+  "blood-game":        { test: "bun test test", drop: false },
   "fleet-commander":   { test: "bun test test", drop: false },
   "stage":             { test: "bun test test", drop: false, with: ["fleet-commander"] },
   "load-in":           { test: "bun test test", drop: false },
@@ -217,7 +218,9 @@ export async function scriptLanes(changed = new Set<string>(), only?: Set<string
   const lanes = laneCommands(SCRIPTS.test, files, SCRIPTS.shards, (f) => changed.has(f));
   return { include: lanes.map(({ test }, i, all) => ({ test, shard: `${i + 1}/${all.length}` })) };
 }
-const filters = (apps: string[]) => apps.map((n) => `--filter ./${appDir(n)}`).join(" ");
+/** What a lane installs: its own apps and the apps whose code they run (`with`), or that code's packages are missing. */
+export const filters = (apps: string[]) =>
+  [...new Set(apps.flatMap((n) => [n, ...(APPS[n]!.with ?? [])]))].map((n) => `--filter ./${appDir(n)}`).join(" ");
 
 const [cmd, arg = "", base = ""] = import.meta.main ? process.argv.slice(2) : [];
 
@@ -440,12 +443,13 @@ const changedFiles = async (base: string) => (await Bun.$`git diff --name-only -
 
 // Editing one app's row in APPS should only rerun that app. Returns the apps whose rows changed,
 // or "all" when any other line of this file did.
-async function rowChanges(base: string): Promise<Set<string> | "all"> {
-  const diff = await Bun.$`git diff -U0 ${base}...HEAD -- scripts/ci-apps.ts`.text();
+const rowChanges = async (base: string) => rowsIn(await Bun.$`git diff -U0 ${base}...HEAD -- scripts/ci-apps.ts`.text());
+/** The apps whose rows a `git diff -U0` of this file changes, or "all". A row may end in a // comment. */
+export function rowsIn(diff: string): Set<string> | "all" {
   const apps = new Set<string>();
   for (const line of diff.split("\n")) {
     if (!/^[+-](?![+-])/.test(line) || /^[+-]\s*$/.test(line)) continue;
-    const row = line.match(/^[+-]\s*"([\w-]+)":\s*\{.*\},?\s*$/);
+    const row = line.match(/^[+-]\s*"([\w-]+)":\s*\{.*\},?\s*(?:\/\/.*)?$/);
     if (!row) return "all";
     if (APPS[row[1]!]) apps.add(row[1]!);
   }

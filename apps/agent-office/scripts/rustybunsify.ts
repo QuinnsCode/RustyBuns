@@ -31,6 +31,7 @@ import { endedClicks, endedManager } from "./ended.ts";
 import { installFirst } from "./install-first.ts";
 import { lastPromptBin, lastPromptHooks, lastPromptPersist, lastPromptTasks } from "./lastprompt.ts";
 import { conductorBin, conductorClicks, conductorFloor, conductorHooks, conductorLeave, conductorManager, conductorPersist, conductorQueue, conductorRow, conductorSocket } from "./conductor.ts";
+import { seatClaude, seatFloor, seatQueue } from "./seat.ts";
 import { screenTerminal } from "./screen.ts";
 import { clonedCheckout, plainCheckout, slowCheckout, startFromDefault } from "./checkout.ts";
 import { PINNED, REPO, releaseTarball } from "./release.ts";
@@ -79,7 +80,7 @@ let shared: Promise<Map<string, string>> | undefined;
 const stamp = path.join(office, ".rustybuns");
 // what a prepared ./office was built with: one string for the check and the write, so a restart skips the prepare (#3385)
 // a new patch in prepare() needs a new word here, or a restart skips it
-const STAMP = `${tag} ${skin} lucide live clock mem pulls checks triage vale podcast codesplitter connect hosts hooktokens env ticks power board guard asks brawl ester dexter reload external box builder askfirst setup storage install sweep fable52 modules reattach ended checkout pool breaker toldwhilebooting cowcheckout conductor cpu conductorhere nosuspend`;
+const STAMP = `${tag} ${skin} lucide live clock mem pulls checks triage vale podcast codesplitter connect hosts hooktokens env ticks power board guard asks brawl ester dexter reload external box builder askfirst setup storage install sweep fable52 modules reattach ended checkout pool breaker toldwhilebooting cowcheckout conductor cpu conductorhere nosuspend seat`;
 if (existsSync(stamp) && readFileSync(stamp, "utf8").trim() === STAMP && !process.argv.includes("--fresh")) {
   console.log(`🥐 Agent Office ${tag} already Rusty Buns-ified in ./office`);
   // the skin is ours and changes far more often than the release, so it's rebuilt every start
@@ -315,6 +316,9 @@ async function prepare(tag: string) {
     ["workers/manager.js", conductorManager], ["workers/persist.js", conductorPersist], ["ws/handlers/workers.js", conductorClicks]] as const)
     writeFileSync(path.join(srv, rel), change(readFileSync(path.join(srv, rel), "utf8")));
   writeFileSync(bin, conductorBin(readFileSync(bin, "utf8")));
+  // 12g. the queue keeps a worker seated while it has unpushed work, a background task or a PR still owed (#8441, live/seat.ts)
+  for (const [rel, change] of [["queue.js", seatQueue], ["floor.js", seatFloor], ["providers/claude.js", seatClaude]] as const)
+    writeFileSync(path.join(srv, rel), change(readFileSync(path.join(srv, rel), "utf8")));
   {
     // #6906: who may elect one on the shared password: the office's own computer
     const [up, conn] = [path.join(srv, "ws/upgrade.js"), path.join(srv, "ws/connection.js")];
@@ -458,7 +462,7 @@ async function buildSkin(dir: string) {
 
 // next to the server code they hook into, rebuilt every start like the skin
 async function buildLive() {
-  for (const [entry, out] of [["live/github.ts", "rb-live.js"], ["live/mem.ts", "rb-mem.js"], ["live/storage.ts", "rb-storage.js"], ["live/breaker.ts", "rb-breaker.js"], ["live/hosts.ts", "rb-hosts.js"], ["live/env.ts", "rb-env.js"], ["live/install.ts", "rb-install.js"], ["../../scripts/cow-clone.ts", "rb-clone.js"], ["live/sweep.ts", "rb-sweep.js"], ["live/reaper.ts", "rb-reaper.js"], ["live/floorguard.ts", "rb-floorguard.js"], ["live/ended.ts", "rb-ended.js"], ["live/conductor.ts", "rb-conductor.js"], ["live/screen.ts", "rb-screen.js"], ["checks/server.ts", "rb-checks.js"], ["external/server.ts", "rb-external.js"], ["triage/server.ts", "rb-triage.js"], ["live/issue-copy.ts", "rb-issue-copy.js"],
+  for (const [entry, out] of [["live/github.ts", "rb-live.js"], ["live/mem.ts", "rb-mem.js"], ["live/storage.ts", "rb-storage.js"], ["live/breaker.ts", "rb-breaker.js"], ["live/hosts.ts", "rb-hosts.js"], ["live/env.ts", "rb-env.js"], ["live/install.ts", "rb-install.js"], ["../../scripts/cow-clone.ts", "rb-clone.js"], ["live/sweep.ts", "rb-sweep.js"], ["live/reaper.ts", "rb-reaper.js"], ["live/floorguard.ts", "rb-floorguard.js"], ["live/ended.ts", "rb-ended.js"], ["live/conductor.ts", "rb-conductor.js"], ["live/seat.ts", "rb-seat.js"], ["live/screen.ts", "rb-screen.js"], ["checks/server.ts", "rb-checks.js"], ["external/server.ts", "rb-external.js"], ["triage/server.ts", "rb-triage.js"], ["live/issue-copy.ts", "rb-issue-copy.js"],
     ["codesplitter/server.ts", "rb-codesplitter.js"], ["podcast/feed.ts", "rb-podcast.js"], ["sandbox/server.ts", "rb-box.js"], ["askfirst/server.ts", "rb-askfirst.js"], ["connect/github.ts", "rb-connect.js"], ["builder/server.ts", "rb-builder.js"], ["live/brawl.ts", "rb-brawl.js"], ["train/server.ts", "rb-train.js"],
     // beside bin/office-workers.js, the workers' MCP server
     ["triage/mcp.ts", "../../../bin/rb-triage.js"]]) {
