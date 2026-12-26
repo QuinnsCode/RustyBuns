@@ -31,6 +31,7 @@ import type { Motion } from "./moves.ts";
 import { FX_TIME, fieldLook, type FieldLook } from "./effects.ts";
 import type { Field } from "./fields.ts";
 import { jointed } from "./knees.ts";
+import { ArmSwing } from "./arms.ts";
 import { HOP, type Hop, hopAt, type HopKind, HOPS, type HopWay } from "./hop.ts";
 import { bend, type Fold, foldOf } from "./leg.ts";
 import { Clear, solidFor } from "./solid.ts";
@@ -871,6 +872,8 @@ function untwist(q: THREE.Quaternion) {
 const BOWS = 0.3;
 /** The most a leg joint turns in a frame, radians: in the air, and with its foot down. */
 const QUICK = { up: 0.55, down: 0.8 } as const;
+/** How far round (radians) an arm may go in a blow. */
+const ARM_ROUND = 2.8;
 /** The most a folded leg holds its hip up over where the pose has it, of its height. */
 const HOLD_UP = 0.3;
 /** How a beast dodges (hop.ts), by its kind of body. */
@@ -969,6 +972,7 @@ export class Puppet {
   private readonly clear: Clear;
   private held = 0;
   private readonly headParts = new Set<number>();
+  private readonly arms: ArmSwing;
   /** The flesh on its limbs (muscle.ts). */
   readonly muscles: Muscles;
   private readonly gq = new THREE.Quaternion();
@@ -1306,6 +1310,11 @@ export class Puppet {
     // an arm: a limb hung from the upper body (over a third of the height up; the rigs put the root joint at the chest on
     // some flyers), off the centreline (a second tail or a fin hangs from lower down or the middle)
     this.armSide = this.limbs.map((l) => rig.joints[l.top * 3 + 1]! > 0.35 * sheet.height && Math.abs(rig.joints[l.top * 3 + 2]!) > 0.02 * sheet.height ? Math.sign(rig.joints[l.top * 3 + 2]!) : 0);
+    this.arms = new ArmSwing(this.limbs.map((l, i) => {
+      const J = rig.joints, h = sheet.height, y = J[l.top * 3 + 1]! / h, long = Math.hypot(J[l.tip * 3]! - J[l.top * 3]!, J[l.tip * 3 + 1]! - J[l.top * 3 + 1]!, J[l.tip * 3 + 2]! - J[l.top * 3 + 2]!) / h;
+      // it hangs from a shoulder and doesn't reach past the crown: a horn does
+      return { side: this.armSide[i]!, long: y > 0.4 && y < 0.8 && J[l.tip * 3 + 1]! < 0.95 * h && !head.some((t) => t === rig.parents[l.top] || rig.parents[t] === rig.parents[l.top]) ? long : 0 };
+    }));
     this.sec = new Secondary(archetype, head.length, rig.parents.length, this.limbs.length);
     this.hose = this.limbs.map((l) => { const c: number[] = []; for (let j = rig.parents[l.tip]!; j > l.top && j >= 0; j = rig.parents[j]!) c.unshift(j); return c; });
     // the throwing arm: the longest arm chain, the one that runs on into what it holds (the agropelter's branch)
@@ -1693,6 +1702,8 @@ export class Puppet {
     }
     if (hop) this.stretch += hop.stretch;
     this.walk = walking; this.sway = sway;
+    // an upright one with arms hits with them; one with a throw of its own (the agropelter) keeps it
+    if (KNEES.on && this.feet.length === 2 && !this.gait.hose) this.arms.step(dt, pose && !blow ? pose.slot : null, wind, mk);
     this.throwWind = this.gait.hose ? wind : 0; this.throwK = this.gait.hose ? mk : 0;
     if (stunK) roll += Math.sin(tick * 1.7) * 0.07 * stunK;
     // landing: the harder the fall, the deeper the squash, springing back up
@@ -2398,13 +2409,20 @@ export class Puppet {
         this.trail.set(T.back[0] + (T.through[0] - T.back[0]) * k, T.back[1] + (T.through[1] - T.back[1]) * k, side * (T.back[2] + (T.through[2] - T.back[2]) * k));
         to.lerp(this.trail.normalize().multiplyScalar(len), thr);
       }
-      const angle = Math.min(LIMB_SWING * (1 + HOSE.swing * hose) + tk * FLY_TUCK.reach + pull * Math.PI / 2 + thr * THROW.swing, tip.angleTo(to));
+      const hits = this.arms.of(i), thrown = this.arms.k;
+      if (hits > 1e-3) {
+        const { back, through } = this.arms.blow, len = to.length(), at = (n: 0 | 1 | 2) => back[n] + (through[n] - back[n]) * thrown;
+        to.lerp(this.trail.set(at(0), at(1), side * at(2)).normalize().multiplyScalar(len), hits);
+      }
+      const angle = Math.min(hits * ARM_ROUND + LIMB_SWING * (1 + HOSE.swing * hose) + tk * FLY_TUCK.reach + pull * Math.PI / 2 + thr * THROW.swing, tip.angleTo(to));
       if (angle < 1e-4) return;
       // turn about the axis between them, seen from inside the top bone
       top.crossVectors(tip, to).normalize();
       this.m.fromArray(this.ik.matrixWorld(l.top) as number[]);
       top.applyQuaternion(this.qw.setFromRotationMatrix(this.m).invert());
       this.bones[l.top]!.quaternion.multiply(this.q.setFromAxisAngle(top, angle));
+      // drawn back the elbow folds, and it whips straight as the blow goes out
+      if (hits > 1e-3 && this.hose[i]!.length) { const j = this.hose[i]![0]!; this.trail.copy(top).applyQuaternion(this.qw.invert()); this.m.fromArray(this.ik.matrixWorld(j) as number[]); this.bones[j]!.quaternion.multiply(this.q.setFromAxisAngle(top.copy(this.trail).applyQuaternion(this.qw.setFromRotationMatrix(this.m).invert()), Math.min(angle, 1.4) * 0.6 * hits * (1 - thrown))); }
       if (hose < 1e-3) return;
       // a rubber hose: each bone below takes part of the swing again about the same axis (which the turns above leave
       // where it is), so the arm bends along its length behind the shoulder, the hand trailing furthest
