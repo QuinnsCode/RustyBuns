@@ -56,7 +56,7 @@ test.skipIf(!chromePath())("tell the Captain about the cooks, beat the head cook
     await load(chrome.cdp, tab, new URL("/?world=1&a=hodag&draw=0&quality=low", vite.url).href, 3000);
     await waitFor(tab, "the world", "!!mythicMasters.world.state()", 60_000);
     await tab.eval(`mythicMasters.journey.begin(["hodag", "squonk", "agropelter"]); mythicMasters.journey.clearTo(1, 5); mythicMasters.director.skip(); mythicMasters.world.peace(true)`);
-    const sheet = "(mythicMasters.director.skip(), mythicMasters.ladder.state().sheet)", click = (at: string) => tab.eval(`document.querySelector("#factionTalk ${at}").click()`);
+    const sheet = "(mythicMasters.director.skip(), mythicMasters.ladder.state().sheet)", click = (at: string) => tab.eval(`document.querySelector(${JSON.stringify(`#factionTalk ${at}`)}).click()`);
     const walk = (id: string) => { const c = leaderSpot(id)!; return tab.eval(`mythicMasters.world.teleport(${c.x + 1.5}, ${c.z})`); };
     await walk("level");
     await waitFor(tab, "the Captain", `${sheet}?.who.includes("Captain Horace Level")`, 30_000, sheet);
