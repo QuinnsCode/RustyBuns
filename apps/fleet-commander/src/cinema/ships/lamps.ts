@@ -45,13 +45,13 @@ const PARTS: { readonly [K in LampSeat["kind"]]: Parts } = {
 
 /** How a lamp throws: half its spread (radians), how bright its shaft is, how fast that thins out, and its colour. */
 export const THROW: { readonly [K in LampSeat["kind"]]: { spread: number; shaft: number; thin: number; tint: number; lights: number; /** How far each turns out from the rest, so that four of them make four pools and not one. */ fan: number } } = {
-  beam: { spread: 0.011, shaft: 0.5, thin: 0.7, tint: 0xffc07a, lights: 5, fan: 0 }, bowl: { spread: 0.24, shaft: 0.13, thin: 6, tint: 0xcfe1ff, lights: 0.55, fan: 0.17 },
+  beam: { spread: 0.011, shaft: 0.2, thin: 0.7, tint: 0xffc07a, lights: 5, fan: 0 }, bowl: { spread: 0.24, shaft: 0.06, thin: 6, tint: 0xcfe1ff, lights: 0.55, fan: 0.17 },
 };
-const SHAFT_VERT = `uniform float uLen, uTan, uR; varying float vD; varying vec3 vN, vP;
-void main() { vD = position.x; float r = uR + uTan * uLen * vD; vec3 p = vec3(uLen * vD, position.yz * r); vec4 q = modelViewMatrix * vec4(p, 1.0); vN = normalMatrix * normalize(vec3(-uTan, position.yz)); vP = q.xyz; gl_Position = projectionMatrix * q; }`;
-// Thickest where the eye looks through its middle, nothing at its edge, so it has no outline.
-const SHAFT_FRAG = `uniform vec3 uTint; uniform float uK, uThin, uEnd; varying float vD; varying vec3 vN, vP;
-void main() { float f = abs(dot(normalize(vN), normalize(vP))), end = 1.0 - uEnd * smoothstep(0.55, 1.0, vD); gl_FragColor = vec4(uTint * uK * (pow(f, 2.4) + 1.6 * pow(f, 26.0)) * end / (1.0 + uThin * vD * (1.0 + uThin * vD)), 1.0); }`;
+const SHAFT_VERT = `uniform float uLen, uTan, uR; varying float vD; varying vec3 vN, vP, vA;
+void main() { vD = position.x; float r = uR + uTan * uLen * vD; vec3 p = vec3(uLen * vD, position.yz * r); vec4 q = modelViewMatrix * vec4(p, 1.0); vN = normalMatrix * normalize(vec3(-uTan, position.yz)); vP = q.xyz; vA = normalize(normalMatrix * vec3(1.0, 0.0, 0.0)); gl_Position = projectionMatrix * q; }`;
+// Thickest where the eye looks through its middle, nothing at its edge, so it has no outline. Looked along and not across, there is more of it in the way, so it is brighter.
+const SHAFT_FRAG = `uniform vec3 uTint; uniform float uK, uThin, uEnd; varying float vD; varying vec3 vN, vP, vA;
+void main() { vec3 eye = normalize(vP); float along = max(length(cross(eye, normalize(vA))), 0.04), f = min(1.0, abs(dot(normalize(vN), eye)) / along), end = 1.0 - uEnd * smoothstep(0.55, 1.0, vD); gl_FragColor = vec4(uTint * uK * (pow(f, 2.4) + 1.6 * pow(f, 26.0)) * min(2.0, 1.0 / along) * end / (1.0 + uThin * vD * (1.0 + uThin * vD)), 1.0); }`;
 const cone = () => { const n = 48, m = 24, at: number[] = [], ix: number[] = []; for (let j = 0; j <= m; j++) for (let i = 0; i <= n; i++) { const a = (i / n) * Math.PI * 2; at.push((j / m) ** 2, Math.cos(a), Math.sin(a)); if (i < n && j < m) { const o = j * (n + 1) + i; ix.push(o, o + 1, o + n + 1, o + 1, o + n + 2, o + n + 1); } } const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(at, 3)); g.setIndex(ix); return g; };
 
 const made = new Map<string, { foot: THREE.BufferGeometry; head: THREE.BufferGeometry; arms: THREE.BufferGeometry }>();
