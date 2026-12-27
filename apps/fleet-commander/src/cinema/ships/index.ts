@@ -8,6 +8,7 @@ import * as THREE from "three";
 import type { Side } from "../../names.ts";
 import { SHEETS } from "../../view/sheets.ts";
 import { graft, runt } from "./graft.ts";
+import { hive } from "./hive.ts";
 import { type Coat, Kit, type Lit, SOLID } from "./kit.ts";
 import { canopied } from "./canopy.ts";
 import { sniper } from "./sniper.ts";
@@ -46,7 +47,7 @@ function build(kind: FilmKind, draw: Lines, spec: FilmSpec): FilmShip {
     return g;
   };
   // Told from her middle, so her near end can be half a ship closer: by here a bevel anywhere on her is less than a pixel.
-  const model = new THREE.LOD(); model.addLevel(level(2), 0); model.addLevel(level(1), SHEETS[kind === "sniper" ? "cruiser" : kind].gameLength * 1.15);
+  const model = new THREE.LOD(); model.addLevel(level(2), 0); model.addLevel(level(1), SHEETS[kind === "sniper" ? "cruiser" : kind === "hive" ? "carrier" : kind].gameLength * 1.15);
   return { ...spec, model, deck: plain(draw, spec), dress(copy, skin) {
     const of = coats(skin, draw.side, burns);
     copy.traverse((o) => { if (!(o instanceof THREE.Mesh)) return; const c = o.name as "solid" | Lit; o.material = of(c); o.castShadow = c === "solid"; o.receiveShadow = c === "solid" || c === "sign" || c === "mark"; });
@@ -54,7 +55,7 @@ function build(kind: FilmKind, draw: Lines, spec: FilmSpec): FilmShip {
 }
 
 function linesOf(kind: FilmKind): Lines | null {
-  if (kind === "sniper") return { side: "rim", hull: sniper };
+  if (kind === "sniper" || kind === "hive") return { side: "rim", hull: kind === "hive" ? hive : sniper };
   if (kind === "cruiser" || kind === "corvette") return { side: "rim", hull: kind === "cruiser" ? graft : runt };
   const wedge = wedgeOf(kind); return wedge ? { side: "navy", hull: (k) => canopied(k, wedge) } : null;
 }

@@ -11,7 +11,7 @@ export const fine = new URLSearchParams(globalThis.location?.search ?? "").get("
 /** The hull a film's ship wears: her kind's own, or another she is dressed in (`Actor.wears`). */
 export const wornBy = (a: Pick<Actor, "kind" | "wears">): FilmKind => a.wears ?? a.kind;
 /** The game's kind behind a hull: how long she is, and what she wears without the film ships. */
-export const gameKind = (kind: FilmKind): ShipKind => (kind === "sniper" ? "cruiser" : kind);
+export const gameKind = (kind: FilmKind): ShipKind => (kind === "sniper" ? "cruiser" : kind === "hive" ? "carrier" : kind);
 /** The film ship's numbers for a kind, when the page wears them and there is one. */
 export const fineSpec = (kind: FilmKind): FilmSpec | null => (fine ? filmSpec(kind) : null);
 /** The film ship itself, fetched and built the first time a scene shows one. */

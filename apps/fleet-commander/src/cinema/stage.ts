@@ -233,6 +233,21 @@ export class WarStage {
     if (s.dust) { this.dust = new Dust(s.dust, s.world?.at ?? [0, 0, 0]); this.scene.add(this.dust.group); }
     if (s.hazards) { this.dangers = new Dangers(s.hazards, this.fire, this.cube.texture); this.scene.add(this.dangers.solid); this.dangers.lay(); }
     this.staged = { id, s };
+    await this.kindle(s);
+  }
+  /** A surface's shader is built for so many lights at once, and building one stops the film. So every number of searchlights
+   *  this film has lit together is tried now, before it starts. */
+  private async kindle(s: Staging) {
+    const lamps = s.actors.map((a) => ({ all: this.hulls.get(a.id)?.lamps?.lights ?? [], on: [...(a.seeks ?? []), ...(s.lights ?? []).filter((l) => l.on === a.id).map((l) => ({ from: l.path[0]![0], to: l.path.at(-1)![0] }))], broke: a.breaks?.at ?? Infinity })).filter((l) => l.all.length);
+    const count = (t: number) => lamps.reduce((n, l) => n + (t < l.broke && l.on.some((o) => t > o.from && t < o.to) ? l.all.length : 0), 0), turns = lamps.flatMap((l) => [l.broke, ...l.on.flatMap((o) => [o.from, o.to])]).filter(Number.isFinite);
+    const lights = lamps.flatMap((l) => l.all), seen = [...this.hulls.values()].map((h) => [h.root, h.root.visible] as const), was = this.renderer.getRenderTarget();
+    for (const [root] of seen) root.visible = true;
+    this.renderer.setRenderTarget(this.solid);
+    const built = [...new Set([0, ...turns.map((t) => count(t + 0.01))])].map((n) => { lights.forEach((l, i) => { l.visible = i < n; }); return this.renderer.compileAsync(this.scene, this.camera); });
+    this.renderer.setRenderTarget(was);
+    for (const l of lights) l.visible = false;
+    for (const [root, on] of seen) root.visible = on;
+    await Promise.all(built);
   }
 
   /** The staged film at its world's second `t`. */
@@ -465,7 +480,7 @@ export class WarStage {
     this.skyKey = key;
     const sun = new THREE.Vector3(...sky.sun).normalize(), u = this.sky.uniforms, tint = new THREE.Color(sky.sunTint);
     u["uDeep"]!.value.set(sky.deep); u["uDust"]!.value.set(sky.dust); u["uGlow"]!.value.set(sky.glow); u["uSun"]!.value.copy(sun); u["uSunTint"]!.value.copy(tint);
-    this.fire.shared.uSun.value.copy(sun);
+    this.fire.shared.uSun.value.copy(sun); this.fire.shared.uSunTint.value.copy(tint);
     this.sun.color.copy(tint); this.edge.position.set(-sun.x, 0.35, -sun.z); this.fill.intensity = sky.fill ?? 0.16;
     const size = (sky.sunSize ?? 1) * 420;
     this.disc.position.copy(sun).multiplyScalar(38_000); this.disc.scale.setScalar(size); this.disc.material.color.copy(tint).multiplyScalar(40);

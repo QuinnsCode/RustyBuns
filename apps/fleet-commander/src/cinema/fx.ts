@@ -72,8 +72,8 @@ export { NOISE };
 
 /** What every effect's shader reads: the second, the lens, and the hulls' depth so gas fades into a hull instead of
  *  being cut by it. */
-export type Shared = { uT: { value: number }; /** No smoke nearer than this: there is a room round the camera. */ uRoom: { value: number }; uDepth: { value: THREE.Texture | null }; /** The solid things as drawn, for what bends the light of them. */ uSolid: { value: THREE.Texture | null }; uNear: { value: number }; uFar: { value: number }; uSize: { value: THREE.Vector2 }; uSun: { value: THREE.Vector3 } };
-export const shared = (): Shared => ({ uT: { value: 0 }, uDepth: { value: null }, uSolid: { value: null }, uNear: { value: 1 }, uFar: { value: 1e5 }, uSize: { value: new THREE.Vector2(1, 1) }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uRoom: { value: 0 } });
+export type Shared = { uT: { value: number }; /** No smoke nearer than this: there is a room round the camera. */ uRoom: { value: number }; uDepth: { value: THREE.Texture | null }; /** The solid things as drawn, for what bends the light of them. */ uSolid: { value: THREE.Texture | null }; uNear: { value: number }; uFar: { value: number }; uSize: { value: THREE.Vector2 }; uSun: { value: THREE.Vector3 }; uSunTint: { value: THREE.Color } };
+export const shared = (): Shared => ({ uT: { value: 0 }, uDepth: { value: null }, uSolid: { value: null }, uNear: { value: 1 }, uFar: { value: 1e5 }, uSize: { value: new THREE.Vector2(1, 1) }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uSunTint: { value: new THREE.Color(1, 1, 1) }, uRoom: { value: 0 } });
 
 const DEPTH = /* glsl */ `
 uniform sampler2D uDepth; uniform float uNear, uFar, uRoom; uniform vec2 uSize;
@@ -196,7 +196,7 @@ void main(){
   gl_Position = projectionMatrix * mv;
 }`;
 const PUFF_FRAG = /* glsl */ `
-varying vec2 vP; varying float vK, vSeed, vKind, vHeat, vZ, vR, vAge; varying vec3 vTint, vSun;
+varying vec2 vP; varying float vK, vSeed, vKind, vHeat, vZ, vR, vAge; varying vec3 vTint, vSun; uniform vec3 uSunTint;
 ${NOISE}${DEPTH}
 void main(){
   float r = length(vP); if (r > 1.) discard;
@@ -236,7 +236,10 @@ void main(){
   } else {
     float n = fbm(vec3(vP * 2.1 + vAge * .3, vSeed * 71.));
     float body = smoothstep(.35, 1., (1. - r) + (n - .5) * 1.1);
-    a = body * (1. - vK) * smoothstep(0., .08, vK) * .3; col = vec3(.5, .56, .62) * vTint * a * .55 * vHeat;
+    a = body * (1. - vK) * smoothstep(0., .08, vK) * .3;
+    // Lit by this sun and no other: bright on the side of it, dim and the colour of the sky away from it, and aglow with it behind.
+    vec3 nrm = normalize(vec3(vP + (n - .5) * 1.1, sqrt(max(0., 1. - r * r)) + .1)); float lit = max(0., dot(nrm, vSun) * .7 + .3) + pow(max(0., -vSun.z), 3.) * (1. - body) * .5;
+    col = (vec3(.5, .56, .62) * .24 + uSunTint * lit * .72) * vTint * a * .55 * vHeat;
   }
   gl_FragColor = vec4(col, a) * soft * close;
 }`;

@@ -85,6 +85,8 @@ function heated(hits: readonly { at: number; where: THREE.Vector3 }[], size: num
 }
 
 type Part = { mesh: THREE.Mesh; mid: THREE.Vector3; /** The big lump it is part of, and when it lets go of that. */ lump: Lump | null; from: number; go: THREE.Vector3; about: THREE.Vector3; turn: number };
+/** How sharp a broken piece's edges are: 8 is a pebble, 30 a splinter. */
+const ROUND = 12;
 type Lump = { at: THREE.Vector3; go: THREE.Vector3; about: THREE.Vector3; turn: number };
 
 /** A rock that heavy shells take apart, the way rock goes. Each shell digs a crater and throws what was in it back out.
@@ -132,7 +134,7 @@ export class Breaking {
     const lumps = seeds.map((at, i): Lump => ({ at, go: at.clone().normalize().multiplyScalar((5 + roll(i, 41) * 4) / thrown).addScaledVector(shot, (1 + roll(i, 42) * 2) / thrown), about: new THREE.Vector3(roll(i, 43) - 0.5, roll(i, 44) - 0.5, roll(i, 45) - 0.5).normalize(), turn: (0.02 + roll(i, 46) * 0.045) * (i % 2 ? -1 : 1) }));
     /** The cracks are bent, and every piece bends the same way at the same place, so they still fit. */
     const bend = (v: THREE.Vector3) => { const f = (k: number, o: number, a: number) => (lump(v.x * k + o, v.y * k + o * 1.7, v.z * k + o * 2.3) - 0.5) * a, x = f(2.2, 3, 0.2) + f(8, 5, 0.05), y = f(2.2, 13, 0.2) + f(8, 15, 0.05), z = f(2.2, 23, 0.2) + f(8, 25, 0.05); v.x += x; v.y += y; v.z += z; };
-    const ball = [15, 8].map((n) => mergeVertices(new THREE.IcosahedronGeometry(1, n).deleteAttribute("normal").deleteAttribute("uv"), 1e-5)), v = new THREE.Vector3(), c = new THREE.Color();
+    const ball = [22, 8].map((n) => mergeVertices(new THREE.IcosahedronGeometry(1, n).deleteAttribute("normal").deleteAttribute("uv"), 1e-5)), v = new THREE.Vector3(), c = new THREE.Color();
     mids.forEach((mid, i) => {
       const { d: off, h: hit } = nearest(mid), geo = ball[off < 0.5 ? 1 : 0]!.clone(), at = geo.getAttribute("position"), tint = new Float32Array(at.count * 3), others = mids.flatMap((m) => { if (m === mid || m.distanceTo(mid) >= 1.6) return []; const q = m.clone().sub(mid); return [{ q, half: q.lengthSq() / 2 }]; });
       let size = 0;
@@ -140,18 +142,21 @@ export class Breaking {
       const most = Math.min(...others.map((o) => Math.sqrt(o.half / 2))) * 2.3;
       for (let n = 0; n < at.count; n++) {
         v.fromBufferAttribute(at, n);
-        let far = 2.4, raw = true;
-        for (const o of others) { const along = v.dot(o.q); if (along > 1e-4 && o.half / along < far) { far = o.half / along; raw = false; } }
+        let far = 2.4, raw = true, near = 0;
+        for (const o of others) { const along = v.dot(o.q); if (along <= 1e-4) continue; const to = o.half / along; near += to ** -ROUND; if (to < far) { far = to; raw = false; } }
         if (reach(mid.x + v.x * far, mid.y + v.y * far, mid.z + v.z * far) < 1) {
           let lo = 0, hi = far; for (let k = 0; k < 11; k++) { const m = (lo + hi) / 2; if (reach(mid.x + v.x * m, mid.y + v.y * m, mid.z + v.z * m) > 1) lo = m; else hi = m; }
-          far = lo; raw = true;
+          far = lo; raw = true; near += lo ** -ROUND;
         }
+        // Where two faces meet, the edge is knocked off: the nearer they are to level there, the more of it.
+        const worn = Math.min(1, near ** (-1 / ROUND) / far);
         if (far > most) { far = most + (far - most) * 0.4; raw = false; }
         size += far; v.multiplyScalar(far).add(mid); bend(v);
         const k = reach(v.x, v.y, v.z);
         if (raw || k < 1) v.multiplyScalar(k);
+        v.lerp(mid, 1 - worn);
         at.setXYZ(n, v.x, v.y, v.z);
-        (raw ? c.setHSL(0.06 + chance(shape, 5) * 0.03, 0.12, 0.2 + chance(shape, 6) * 0.06) : c.setHSL(0.07, 0.07, 0.115 + lump(v.x * 5, v.y * 5, v.z * 5) * 0.09)).toArray(tint, n * 3);
+        (raw ? c.setHSL(0.06 + chance(shape, 5) * 0.03, 0.12, 0.2 + chance(shape, 6) * 0.06) : c.setHSL(0.07, 0.07, (ice ? 0.2 : 0.115) + lump(v.x * 5, v.y * 5, v.z * 5) * 0.09)).toArray(tint, n * 3);
       }
       size /= at.count;
       geo.setAttribute("color", new THREE.BufferAttribute(tint, 3));

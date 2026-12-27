@@ -17,7 +17,7 @@ export type LampSeat = { kind: "beam" | "bowl"; x: number; y: number; z: number;
 /** How far above its foot a lamp tilts, for a glass of radius 10. */
 export const tiltOf = { beam: 15, bowl: 10.6 } as const;
 /** What the films can put on the stage: every kind the game has, and ships only the films know. */
-export type FilmKind = ShipKind | "sniper";
+export type FilmKind = ShipKind | "sniper" | /** The Hive carrier, new: not `carrier` until the owner has said so, or the films would be wearing it. */ "hive";
 export type FilmSpec = {
   size: { length: number; height: number; beam: number };
   /** How big her guns are, as `mounts.ts` counts it, and where they sit. */ guns: { size: number; seats: readonly FilmSeat[] };
@@ -85,7 +85,7 @@ export function specOf(size: Hull, load: Load): FilmSpec {
 /** The Liberation's two, both a graft: a tanker's drum behind, a freighter's bow in front, a bare truss between. Neither half lines up with the other, so most of their guns stand alone. */
 const bells = (at: readonly (readonly [x: number, y: number, z: number, r: number])[]): FilmNozzle[] => at.map(([x, y, z, r]) => ({ x: x - r * BELL, y, z, r: r * 0.95, high: r * 0.95, wide: r * 0.95, round: true }));
 const seat = (works: Works, x: number, z: number, size: number, belly = false): FilmSeat => ({ works, x, z, belly, feed: [], size, alone: true });
-export const DRIVES = { cruiser: [[-478, 0, 93, 54], [-478, 0, -25, 54]], corvette: [[-209, 0, 13, 34]], sniper: [[-466, -108, 0, 64], [-492, -30, 158, 42], [-492, -30, -158, 42]] } as const;
+export const DRIVES = { cruiser: [[-478, 0, 93, 54], [-478, 0, -25, 54]], corvette: [[-209, 0, 13, 34]], sniper: [[-466, -108, 0, 64], [-492, -30, 158, 42], [-492, -30, -158, 42]], hive: [[-530, 0, 74, 70], [-530, 0, -74, 70], [-584, 0, 262, 44], [-584, 0, -262, 44]] } as const;
 /** All theirs but a sniper's boosters are the navy's, cut out of wrecks. Nobody finds many, so a ship has one or two, and each is overfed. */
 const taken = (all: FilmNozzle[], n = all.length): FilmNozzle[] => all.map((b, i) => (i < n ? { ...b, forced: true } : b));
 const GRAFTS: { readonly [K in FilmKind]?: FilmSpec } = {
@@ -93,6 +93,11 @@ const GRAFTS: { readonly [K in FilmKind]?: FilmSpec } = {
   sniper: {
     size: { length: 1180, height: 400, beam: 440 }, nozzles: taken(bells(DRIVES.sniper), 1), bays: [], bridge: [292, -104, -70], lance: [[592, 40, 0]], lamps: [{ kind: "beam", x: 196, y: 112, z: 0, up: 1, r: 30 }],
     guns: { size: 0.4, seats: [{ ...seat("horn", 592 - 1010 * 0.86, 0, 0.86), fixed: 40 - 78 * 0.86 }, seat("guard", -240, 158, 0.6), seat("guard", -240, -158, 0.6), seat("guard", -100, 0, 0.6, true)] },
+  },
+  hive: {
+    size: { length: 1360, height: 330, beam: 700 }, nozzles: taken(bells(DRIVES.hive), 2), bays: [], bridge: [570, 100, -8], lance: [], lamps: [{ kind: "beam", x: 392, y: 34, z: 172, up: 1, r: 36 }],
+    guns: { size: 0.5, seats: [seat("heavy", 120, 0, 0.58), seat("rail", -166, 0, 0.55), seat("bay", 330, 0, 0.42), seat("heavy", 120, 0, 0.5, true), seat("box", -166, 0, 0.5, true),
+      ...([1, -1] as const).flatMap((s) => [seat("slag", -350, s * 228, 0.62), seat("slag", 60, s * 228, 0.62), seat("guard", 230, s * 228, 0.62), seat("guard", -130, s * 228, 0.62), seat("slag", -140, s * 228, 0.62, true), seat("guard", 200, s * 228, 0.62, true)]), seat("guard", 486, 84, 0.62), seat("guard", 486, -66, 0.62)] },
   },
   cruiser: {
     size: { length: 1180, height: 270, beam: 300 }, nozzles: taken(bells(DRIVES.cruiser)), bays: [], bridge: [470, 87, -12], lance: [], lamps: [{ kind: "beam", x: 196, y: 40, z: 118, up: 1, r: 28 }],
