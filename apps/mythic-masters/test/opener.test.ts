@@ -2,7 +2,9 @@
 // round, and each opening does what it says: a read comes in, a guard covers up, a flying knee leaps in and swings.
 import { expect, test } from "bun:test";
 import { bot, type Bot } from "../src/bot.ts";
-import { FEEL, FEELS, opening, REACT, temper, type Opening } from "../src/opener.ts";
+import { atLevel, sections, START_LEVEL, STARTERS } from "../src/journey.ts";
+import { closeIn, FEEL, FEELS, goEasy, KIND, opening, REACT, temper, type Opening } from "../src/opener.ts";
+import { REGIONS } from "../src/regions.ts";
 import { creature } from "../src/roster.ts";
 import { IDLE, newMatch, step, type Match } from "../src/sim.ts";
 
@@ -77,3 +79,24 @@ test("with no feel given, the bots fight like feel b", () => {
   };
   expect(fight()).toBe(fight("b"));
 });
+
+// Someone new runs at the foe and mashes one button. Before the first fights eased off, that won 1 in 50 of them.
+test("a masher wins most of their first fight with any of the five, and the kindness is gone after three keepers", () => {
+  const first = sections(REGIONS[0]!)[0]!, foe = atLevel(creature(first.keeper), first.level, true), rounds = 16;
+  const wins = STARTERS.map((id) => {
+    let won = 0;
+    for (let seed = 1; seed <= rounds; seed++) {
+      const m = newMatch(atLevel(creature(id), START_LEVEL), foe), hand = closeIn(), b = goEasy(temper(bot(1, seed), 1, seed), 1, seed, KIND[0]);
+      while (!m.over) {
+        const me = m.f[0], o = m.f[1], dx = o.pos.x - me.pos.x, dz = o.pos.z - me.pos.z, d = Math.hypot(dx, dz) || 1;
+        step(m, [hand(m, { ...IDLE, mx: dx / d, mz: dz / d, light: m.tick % 30 < 15 }), b(m)]);
+      }
+      if (m.winner === 0) won++;
+    }
+    return won / rounds;
+  });
+  expect(Math.min(...wins)).toBeGreaterThan(0.4);
+  expect(wins.reduce((a, b) => a + b) / wins.length).toBeGreaterThan(0.7);
+  const plain: Bot = () => IDLE;
+  expect(goEasy(plain, 1, 1, 0)).toBe(plain);
+}, 60_000);

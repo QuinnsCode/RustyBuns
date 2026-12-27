@@ -104,6 +104,12 @@ test.skipIf(!chromePath())("a new game from the title to the world on the arrows
     await sees("the first goal", SHOWN("#worldHud .where .next"));
     const goal = await text("#worldHud .where .next");
     expect(goal).toContain("keeper");
+    // Up is the road: held from where you set out, it takes you toward the first keeper, not off into the scrub.
+    const toKeeper = () => tab.eval<number>("(() => { const s = mythicMasters.world.state(), k = mythicMasters.world.trails().find((t) => t.n === s.region).stones[0]; return Math.hypot(k.x - s.x, k.z - s.z); })()");
+    const far = await toKeeper();
+    await tab.call("Input.dispatchKeyEvent", { type: "keyDown", key: "ArrowUp", code: "ArrowUp", windowsVirtualKeyCode: 38 });
+    await sees("20 m nearer the keeper", `(() => { const s = mythicMasters.world.state(), k = mythicMasters.world.trails().find((t) => t.n === s.region).stones[0]; return Math.hypot(k.x - s.x, k.z - s.z) < ${far - 20}; })()`);
+    await tab.call("Input.dispatchKeyEvent", { type: "keyUp", key: "ArrowUp", code: "ArrowUp", windowsVirtualKeyCode: 38 });
     await tab.eval("mythicMasters.journey.clearTo(1, 0)");
     await sees("the next goal", `(document.querySelector("#worldHud .where .next")?.textContent ?? "") !== ${JSON.stringify(goal)}`);
   } finally {
