@@ -1,7 +1,7 @@
 // Caves (#7564): one per playable region, in place of a landmark (poi.ts kind "cave"). Walk into its mouth on the open
 // ground and you go down into a layout with real ground under you: 3 to 6 chambers joined by tunnels, the floor rising
-// and falling between them. A narrow squeeze, a pool you wade through, a ledge you drop off into the deepest chamber and
-// a long slope that climbs back out of it. The region's wild ones wait at the bottom, a level or two up, beside a cache.
+// and falling between them. A narrow squeeze, a pool you wade through, a low passage out onto a ledge over the great room
+// (the deepest chamber, three times as tall as any other), and a long slope that climbs back out of it. The region's wild ones wait at the bottom, a level or two up, beside a cache.
 // The layout comes from the region's number, so it is the same every visit.
 // Like a town (towns.ts): local metres, the mouth at the origin, the open ground toward +z, the cave running off to -z,
 // stood at its place and turned to face `yaw`. Unlike a town the floor has a height: you climb at most STEP in a step
@@ -22,7 +22,7 @@ export const WADE = 0.3;    // water deeper than this over the floor slows you t
 /** A point with the floor's height there. */
 export interface P3 { x: number; z: number; y: number }
 /** A round chamber: its middle, radius, floor height and the roof over it; maybe a pool in its middle. */
-export interface Chamber { x: number; z: number; r: number; y: number; roof: number; pool?: { r: number; depth: number } }
+export interface Chamber { x: number; z: number; r: number; y: number; roof: number; pool?: { r: number; depth: number }; /** The great room: vast, its walls well back from the floor you walk. */ great?: true }
 /** A tunnel along a line of points, its floor running straight from each point's height to the next.
  *  `drop`: a ledge out over a lower chamber. `slope`: the long way back up. `squeeze`: narrow and low. */
 export interface Tunnel { pts: P3[]; w: number; h: number; kind: "mouth" | "way" | "squeeze" | "drop" | "slope" }
@@ -34,18 +34,18 @@ export interface Theme {
   fog: { color: number; near: number; far: number };
   /** Lamps hung from timbers, or a glow from the rock itself (`glow`), or daylight down a hole in the roof (`sky`). */
   light: "lamps" | "glow" | "sky";
-  props: ("timbers" | "rails" | "carts" | "boulders" | "skylight" | "wreck" | "roots" | "formations" | "fence")[];
+  props: ("timbers" | "rails" | "carts" | "wreck" | "roots" | "fence")[];
 }
 export const THEMES: Record<number, Theme> = {
-  1: { name: "The old bog-iron mine", rock: 0x6a4a34, floor: 0x5a3a26, water: 0x8a3a1a, lamp: 0xffa04a, fog: { color: 0x1c140e, near: 8, far: 34 }, light: "lamps", props: ["timbers"] },
-  2: { name: "The played-out coal seam", rock: 0x2a2826, floor: 0x1e1c1a, water: 0x2a3438, lamp: 0xffc070, fog: { color: 0x0e0e10, near: 7, far: 30 }, light: "lamps", props: ["timbers", "rails", "carts"] },
-  3: { name: "The talus cave", rock: 0x8a8884, floor: 0x6a6864, water: 0x3a5a6a, lamp: 0xcfe4ff, fog: { color: 0x141820, near: 9, far: 36 }, light: "glow", props: ["boulders"] },
-  4: { name: "The lava tube", rock: 0x2e2a2a, floor: 0x3a3230, water: 0x2a4a4a, lamp: 0xd8f0c8, fog: { color: 0x182018, near: 10, far: 40 }, light: "sky", props: ["skylight"] },
-  5: { name: "The sea cave and the wreck", rock: 0xb8ae98, floor: 0x9a8e78, water: 0x2a6a7a, lamp: 0x8ad8e8, fog: { color: 0x0e1c22, near: 9, far: 38 }, light: "glow", props: ["wreck"] },
-  6: { name: "The slot canyon mine", rock: 0xb8643a, floor: 0x9a5434, water: 0x5a6a5a, lamp: 0xffb060, fog: { color: 0x24140c, near: 10, far: 42 }, light: "sky", props: ["timbers", "rails"] },
-  7: { name: "The drowned sinkhole", rock: 0x4a4a34, floor: 0x3a3a26, water: 0x3a4a2a, lamp: 0xb8f070, fog: { color: 0x10160c, near: 6, far: 28 }, light: "glow", props: ["roots"] },
-  8: { name: "The show cave", rock: 0xa89a84, floor: 0x8a7a64, water: 0x4a7a8a, lamp: 0xfff0d0, fog: { color: 0x1a1612, near: 10, far: 40 }, light: "lamps", props: ["formations", "fence"] },
-  9: { name: "The springs under the dry lake", rock: 0x4a3430, floor: 0x5a4a40, water: 0x1f8a86, lamp: 0x7ae0d0, fog: { color: 0x0c1a1c, near: 8, far: 34 }, light: "glow", props: ["boulders", "roots"] },
+  1: { name: "The old bog-iron mine", rock: 0x6a4a34, floor: 0x5a3a26, water: 0x8a3a1a, lamp: 0xffa04a, fog: { color: 0x0d0a0a, near: 12, far: 54 }, light: "lamps", props: ["timbers"] },
+  2: { name: "The played-out coal seam", rock: 0x2a2826, floor: 0x1e1c1a, water: 0x2a3438, lamp: 0xffc070, fog: { color: 0x07080a, near: 11, far: 50 }, light: "lamps", props: ["timbers", "rails", "carts"] },
+  3: { name: "The talus cave", rock: 0x8a8884, floor: 0x6a6864, water: 0x3a5a6a, lamp: 0xcfe4ff, fog: { color: 0x0c1118, near: 13, far: 58 }, light: "glow", props: [] },
+  4: { name: "The lava tube", rock: 0x2e2a2a, floor: 0x3a3230, water: 0x2a4a4a, lamp: 0xd8f0c8, fog: { color: 0x0a1012, near: 13, far: 58 }, light: "sky", props: [] },
+  5: { name: "The sea cave and the wreck", rock: 0xb8ae98, floor: 0x9a8e78, water: 0x2a6a7a, lamp: 0x8ad8e8, fog: { color: 0x081318, near: 13, far: 60 }, light: "glow", props: ["wreck"] },
+  6: { name: "The slot canyon mine", rock: 0xa87852, floor: 0x86604a, water: 0x5a6a5a, lamp: 0xffc48a, fog: { color: 0x0c0a10, near: 16, far: 78 }, light: "sky", props: ["timbers", "rails"] },
+  7: { name: "The drowned sinkhole", rock: 0x4a4a34, floor: 0x3a3a26, water: 0x3a4a2a, lamp: 0xb8f070, fog: { color: 0x070d0a, near: 11, far: 50 }, light: "glow", props: ["roots"] },
+  8: { name: "The show cave", rock: 0xa89a84, floor: 0x8a7a64, water: 0x4a7a8a, lamp: 0xfff0d0, fog: { color: 0x0b0b10, near: 15, far: 66 }, light: "lamps", props: ["fence"] },
+  9: { name: "The springs under the dry lake", rock: 0x4a3430, floor: 0x5a4a40, water: 0x1f8a86, lamp: 0x7ae0d0, fog: { color: 0x080f12, near: 13, far: 58 }, light: "glow", props: ["roots"] },
 };
 
 /** Rock with rooms and tunnels in it: all that walking and drawing the inside needs (a lair's dungeon is one too, locks.ts). */
@@ -79,13 +79,13 @@ function layout(n: number, p: Poi): Cave | null {
   const rnd = mulberry32(n * 4241 + 11), count = 3 + Math.floor(rnd() * 4);
   const chambers: Chamber[] = [{ x: 0, z: -10, r: 5, y: -1.6, roof: 5 }];
   for (let i = 1; i < count; i++) {
-    const prev = chambers[i - 1]!, r = 4 + rnd() * 2.5, side = i % 2 ? 1 : -1;
-    const deepest = i === count - 1;
+    const prev = chambers[i - 1]!, deepest = i === count - 1, u = rnd(), r = deepest ? (n === 6 ? 11 : 8.5 + u * 1.5) : 4 + u * 2.5, side = i % 2 ? 1 : -1;
     chambers.push({
-      x: prev.x + side * (3 + rnd() * 5), z: prev.z - (prev.r + r + 3 + rnd() * 4), r,
+      x: prev.x + side * (3 + rnd() * 5), z: prev.z - (prev.r + r + (deepest ? r * 0.5 + 3 : 3) + rnd() * 4), r,
       // each chamber a little lower than the last; the deepest one a ledge's drop below it
-      y: prev.y - (deepest ? 2.4 + rnd() * 1.0 : 0.5 + rnd() * 1.1),
-      roof: deepest ? 7 + rnd() * 2 : 4.5 + rnd() * 2,
+      y: prev.y - (deepest ? 3.4 + rnd() * 1.0 : 0.5 + rnd() * 1.1),
+      roof: deepest ? (n === 6 ? 24 : 14.5 + rnd() * 3) : 3.8 + rnd() * 1.2,
+      ...(deepest && { great: true as const }),
     });
   }
   const first = chambers[0]!;
@@ -94,9 +94,9 @@ function layout(n: number, p: Poi): Cave | null {
   for (let i = 1; i < count; i++) {
     const a = chambers[i - 1]!, b = chambers[i]!, from = toward(a, b.x, b.z, a.r - 1);
     if (i === count - 1) {
-      // the ledge: level with the chamber above, out past the deepest chamber's rim, then nothing under you
+      // the ledge: a low way level with the chamber above, out past the great room's rim, then nothing under you
       const ledge = toward(b, a.x, a.z, b.r - 1.4);
-      tunnels.push({ kind: "drop", w: 2.6, h: 3, pts: [from, { ...ledge, y: a.y }] });
+      tunnels.push({ kind: "drop", w: 2.6, h: 2.3, pts: [from, { ...ledge, y: a.y }] });
       // and the long way back up: out of the deepest chamber's side, round, and into the one above from its far side
       const mx = (a.x + b.x) / 2, mz = (a.z + b.z) / 2, d = Math.hypot(b.x - a.x, b.z - a.z), off = Math.max(a.r, b.r) + 5;
       const side = a.x >= b.x ? -1 : 1, nx = ((b.z - a.z) / d) * side, nz = (-(b.x - a.x) / d) * side;

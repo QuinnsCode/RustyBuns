@@ -337,7 +337,7 @@ export function buildLock(l: Lock, loudness: () => number) {
       const u = felt / 2.6, over = u < 1 ? Math.sin(u * Math.PI) : 0;
       shadow.material.opacity = over * 0.75; shadow.visible = over > 0;
       if (over) { const x = feltIn.x + (u * 2 - 1) * feltIn.r * 0.8, z = feltIn.z + (u * 2 - 1) * feltIn.r * 0.5; shadow.position.set(x, chamberFloor(feltIn, x, z) + 0.12, z); shadow.scale.set(3.2, 1, 1.5 + Math.sin(u * 14) * 0.5); }
-      rock.tick(time, over * 0.75);
+      rock.tick(time, over * 0.75, r.at);
     },
     dispose() { rock.dispose(); },
   };
