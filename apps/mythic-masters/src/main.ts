@@ -113,6 +113,7 @@ import { approach as approachFaction, arrived as arrivedFactions, back as backAg
 import { postSpot, stageSpot, walkedUp } from "./world/posts.ts";
 import { answer, CREW_K, crewFought, crewSpot, crewTeam, giveInk, hail, MEETINGS, meetingsIn, OPINION, showIn, type Meeting, type Show } from "./road.ts";
 import { roadView, type RoadThing } from "./world/road-view.ts";
+import { dueled, ladderPage, leaderOf, leadersIn, meetLeader, rungOf, teamOf, tellLeader, type Side } from "./ladder.ts";
 import { COAT_CSS, rivalsView, type Figure } from "./world/rivals-view.ts";
 import { FACTIONS, type FactionId } from "./factions/model.ts";
 import { bandOf, pressure, reading, trendOf } from "./factions/read.ts";
@@ -603,7 +604,7 @@ drawPicker(); // after the journey is loaded: the book's ribbons are its line-up
 // A "rival" is a faction's team (src/factions/engine.ts): its creatures come at you one after another, and none of them can be bound.
 interface Trip { region: Region; kind: "keeper" | "wild" | "mythic" | "deadly" | "rival"; k: number; foe: Foe; slot: number; out: Set<number>; ink: number; foeHp: number | null; known: "new" | "met" | "known"; friendsHp: number; rival?: Rival }
 /** A faction's fight: a quest step's (`stage`) or a post's, its team, and which of them is up. */
-interface Rival { faction?: FactionId; stage?: string; post?: Manned; /** The Second Opinion's show in this region (src/road.ts). */ crew?: number; /** An evening's spot (src/world/evenings.ts), "story/spot". */ evening?: string; team: FactionFoe[]; i: number }
+interface Rival { faction?: FactionId; stage?: string; post?: Manned; /** The Second Opinion's show in this region (src/road.ts). */ crew?: number; /** An evening's spot (src/world/evenings.ts), "story/spot". */ evening?: string; /** A leader on the rival ladder (src/ladder.ts), by id. */ leader?: string; team: FactionFoe[]; i: number }
 let trip: Trip | null = null;
 /** The Book's word on the fight's level gap: shown for GAP_SHOW ms once the HUD is up after the intro (src/gap.ts). */
 let weighed: { line: string; at: number | null; n: number } | null = null;
@@ -1247,7 +1248,7 @@ function jumpToStage(id: string) {
 let facing: Scene | null = null;
 /** The sheet over the world while someone of a faction has the floor: who, what they have said so far, your replies (a
  * quest step's question), the team waiting when a fight is on offer, and whose fight that is. */
-let sheet: { who: string; said: string[]; replies: { id: string; say: string }[]; team: FactionFoe[] | null; rival: Pick<Rival, "faction" | "stage" | "post" | "crew" | "evening">; n: number; k: number;
+let sheet: { who: string; said: string[]; replies: { id: string; say: string }[]; team: FactionFoe[] | null; rival: Pick<Rival, "faction" | "stage" | "post" | "crew" | "evening" | "leader">; n: number; k: number;
   /** A chance meeting's answer (src/road.ts): what comes of reply `id`. Yours alone, party or not. */ take?: (id: string) => string[] } | null = null;
 const factionEl = Object.assign(document.createElement("div"), { id: "factionTalk", className: "booktalk" });
 factionEl.hidden = true;
@@ -1291,6 +1292,20 @@ function facePost(p: Manned): boolean {
   drawSheet();
   return true;
 }
+/** A leader on the rival ladder has the floor (src/ladder.ts): fight them, or tell them something about the other side. */
+function faceLeader(s: Side): boolean {
+  if (!journey || sheet) return false;
+  const j = journey, r = rungOf(s.id)!, m = meetLeader(j, s);
+  keys.clear();
+  sheet = { who: `${s.leader}, ${s.group}`, said: m.said, replies: m.replies, team: null, rival: { leader: s.id }, n: r.n, k: r.k, take: (id) => {
+    if (id === "fight") { if (sheet) sheet.team = teamOf(j, s); return ["Right, then."]; }
+    const got = tellLeader(j, s);
+    saveJourney();
+    return spoken(got);
+  } };
+  drawSheet();
+  return true;
+}
 /** Answer the step's question with reply `id`: what they say back, and their team if that starts the fight. This page's
  * click (held in a party until the host answers), or the host's answer arriving; the host's own goes out to the party. */
 function answerSheet(id: string, fromHost = false): string | null {
@@ -1320,6 +1335,12 @@ function rivalSays(r: Rival, won: boolean): string {
   if (!journey) return "";
   if (r.crew !== undefined) { const said = crewFought(journey, r.crew, won); saveJourney(); return `<b>${esc(OPINION.name)}.</b> ${esc(said)}`; }
   if (r.evening) { const said = foughtAt(journey, r.evening, won); saveJourney(); evenings.again(); return esc(said); }
+  const side = r.leader ? leaderOf(r.leader) : undefined;
+  if (side) {
+    const said = dueled(journey, side, won); saveJourney(); figuresAt = -1e9;
+    if (won) murmur(rungOf(side.id)!.book);
+    return `<b>${esc(side.leader)}.</b> ${esc(said)}${won ? ` <s class="rust">${esc(side.group)}</s>` : ""}`;
+  }
   if (!r.faction) return "";
   const ctx = factionCtx(), said = r.stage ? foughtFaction(journey, r.faction, r.stage, won, ctx) : r.post ? postFought(journey, r.post, won, ctx) : "";
   return `<b>${esc(FACTION[r.faction].short)}.</b> ${esc(said || "They say nothing.")}`;
@@ -1360,7 +1381,7 @@ campEl.addEventListener("click", (e) => { if ((e.target as Element).closest("[da
 // when you sit at the fire, not when you walk up).
 const rivals = rivalsView(scene, (x, z) => world.groundAt(x, z), camera, $("#worldHud"));
 const rivalsReached = new Set<string>();
-let figures: (Figure & { stage?: FactionId; post?: Manned })[] = [], figuresAt = -1e9;
+let figures: (Figure & { stage?: FactionId; post?: Manned; leader?: Side })[] = [], figuresAt = -1e9;
 function stepRivals(now: number) {
   if (!journey) { rivals.hide(); return; }
   const p = world.pose(), j = journey;
@@ -1372,12 +1393,14 @@ function stepRivals(now: number) {
     figures = [
       ...waits.filter((w) => w.stage.n === p.region).flatMap((w) => { const at = stageSpot(w.faction, w.stage.n, w.stage.k); return at ? [{ id: `stage:${w.faction}`, faction: w.faction, quest: true, stage: w.faction, name: who(w.faction, w.stage.who), sub: `${FACTION[w.faction].short} · ${w.stage.title}`, ...at }] : []; }),
       ...postsIn(j, p.region, ctx).flatMap((post) => { const at = postSpot(post.id); return at ? [{ id: post.id, faction: post.faction, resting: post.resting, post, name: post.rank.title, sub: FACTION[post.faction].short, ...at }] : []; }),
+      ...leadersIn(j, p.region).map(({ side, at }) => ({ id: `leader:${side.id}`, faction: side.wear, quest: true, leader: side, name: side.leader, sub: side.group, ...at })),
       ...BELIEVERS.groups.filter((g) => g.n === p.region).flatMap((g) => campers(g).map((c, i) => ({ ...c, faction: g.id, ...(i === 0 && { name: g.name, sub: g.camp === g.name ? "Believers" : g.camp }) }))),
     ];
     // the map marks every step waiting behind you, wherever it is, and the posts of the region you are in
     world.pins([
       ...waits.flatMap((w) => { const at = stageSpot(w.faction, w.stage.n, w.stage.k); return at ? [{ ...at, colour: COAT_CSS[w.faction], quest: true }] : []; }),
       ...figures.filter((f) => f.post).map((f) => ({ x: f.x, z: f.z, colour: COAT_CSS[f.faction], dim: f.resting })),
+      ...figures.filter((f) => f.leader).map((f) => ({ x: f.x, z: f.z, colour: COAT_CSS[f.faction], quest: true })),
       ...evenings.pins(),
       ...legend.pins(), // a legend on its way, or up
       // after the convention, every believer's hint at once: a gold ring on the stone of the section they point at
@@ -1387,7 +1410,7 @@ function stepRivals(now: number) {
   rivals.update(figures, now / 1000, p);
   if (sheet || talking || director.beat || world.hunted) return;
   const up = walkedUp(p, figures, rivalsReached)[0];
-  if (up?.stage) faceStage(up.stage); else if (up?.post) facePost(up.post);
+  if (up?.stage) faceStage(up.stage); else if (up?.post) facePost(up.post); else if (up?.leader) faceLeader(up.leader);
 }
 
 // Who you meet on the road (src/road.ts): the Second Opinion's show in this region, and a chance meeting in some sections.
@@ -1819,8 +1842,8 @@ function drawJournal(edit = true) {
       + (l.next ? `<p class="unwritten">${mark("quest")}Next: ${esc(l.next.title)}, at ${esc(l.next.where)}.</p>` : `<p class="unwritten">Their quest is closed.</p>`);
     const [l, r] = halves(book, (x) => 2 + x.done.length);
     body.innerHTML = spread(`<h2>${mark("met")}Behind you · ${book.length} of ${FACTIONS.length} met</h2>`
-      + (book.length ? "" : `<p class="dim">Nobody has stepped out of the trees yet. Clear a few sections and look behind you.</p>`) + l.map(side).join(""),
-      r.map(side).join("") + (book.length && book.length < FACTIONS.length ? `<p class="unwalked">${FACTIONS.length - book.length === 1 ? "One more has" : "Two more have"} not shown themselves yet.</p>` : "") + societyTokens(tokensOf(j)) + `<i class="vignette rest" aria-hidden="true">${emblem("factions")}</i>`);
+      + (book.length ? "" : `<p class="dim">Nobody has stepped out of the trees yet. Clear a few sections and look behind you.</p>${ladderPage(j)}`) + l.map(side).join(""),
+      r.map(side).join("") + (book.length && book.length < FACTIONS.length ? `<p class="unwalked">${FACTIONS.length - book.length === 1 ? "One more has" : "Two more have"} not shown themselves yet.</p>` : "") + (book.length ? ladderPage(j) : "") + societyTokens(tokensOf(j)) + `<i class="vignette rest" aria-hidden="true">${emblem("factions")}</i>`);
   } else {
     const reel = (p: Poi) => { const t = tapeOf(p); return `<li><b>${esc(t.title)}</b> ${esc(t.lines.join(" "))}</li>`; };
     /** The titans you lived through in region n: too big to bind, so a page is all the Book gets. */
@@ -3597,6 +3620,14 @@ Object.assign(window, {
         return onRoad.length;
       },
       fought: (n: number, won: boolean) => { const said = journey ? crewFought(journey, n, won) : ""; sheet = null; drawSheet(); saveJourney(); return said; },
+    },
+    /** The rival ladder (src/ladder.ts): `ladder.state()` who stands here and what is kept, `ladder.face(id)` gives one the floor, `ladder.reply("fight" | "tell")` answers, `ladder.fight()` takes it, `ladder.fought(id, won)` ends a duel. */
+    ladder: {
+      state: () => journey && { here: figures.filter((f) => f.leader).map((f) => ({ id: f.leader!.id, x: f.x, z: f.z })), kept: journey.ladder ?? {}, sheet: sheet && { who: sheet.who, said: sheet.said, replies: sheet.replies, team: sheet.team } },
+      face: (id: string) => { const s = leaderOf(id); return !!s && faceLeader(s); },
+      reply: (id: string) => answerSheet(id),
+      fight: () => fightSheet(),
+      fought: (id: string, won: boolean) => { const s = leaderOf(id), said = journey && s ? rivalSays({ leader: id, team: [], i: 0 }, won) : ""; sheet = null; drawSheet(); return said; },
     },
     /** The evenings (src/evening-desk.ts): `state()` each story, its step and its open spots; `face("portage/two")` walks up to one, `reply(id)` answers, `where(id)` its ground. */
     evenings: { state: evenings.state, face: evenings.face, where: evenings.where, reply: (id: string) => answerSheet(id) },
