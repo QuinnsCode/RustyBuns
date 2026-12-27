@@ -144,7 +144,9 @@ test.skipIf(!chromePath())("a new game: win the first fight, the crew arrives, o
     // the first fight, won
     await tab.eval(`mythicMasters.journey.fight("wild", 0)`);
     await waitFor(tab, "the fight", "(mythicMasters.director.skip(), !!mythicMasters.journey.trip())", 30_000);
-    await waitFor(tab, "the win", `(mythicMasters.director.skip(), mythicMasters.fall(1), !document.querySelector("#result").hidden && !!document.querySelector("#back"))`, 60_000);
+    await tab.eval("mythicMasters.fall(1)"); // once: each call lifts it back above the lip
+    await waitFor(tab, "the win", `(mythicMasters.director.skip(), mythicMasters.book.close(), !document.querySelector("#result").hidden && !!document.querySelector("#back"))`, 90_000, "mythicMasters.state()?.fighters?.map((f) => f.hp)");
+    expect(await tab.eval<number>("mythicMasters.state().winner")).toBe(0);
     await tab.eval(`document.querySelector("#back").click()`);
     await waitFor(tab, "the bus", `${here}.includes("crew:1")`, 30_000, here);
     // the page: all five kinds, and a tap that starts the hunt
