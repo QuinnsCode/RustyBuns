@@ -7,10 +7,10 @@
 import * as THREE from "three";
 import type { ShipKind, Side } from "../../names.ts";
 import { SHEETS } from "../../view/sheets.ts";
-import { hull, pod } from "./carriers.ts";
 import { graft, runt } from "./graft.ts";
 import { type Coat, Kit, type Lit, SOLID } from "./kit.ts";
-import { type FilmSpec, HULL_OF, filmSpec } from "./specs.ts";
+import { canopied } from "./canopy.ts";
+import { type FilmSpec, filmSpec, wedgeOf } from "./specs.ts";
 import { type Skin, coats, scorches } from "./surface.ts";
 
 export type FilmShip = FilmSpec & { model: THREE.Object3D; deck: THREE.Mesh; dress: (copy: THREE.Object3D, skin: Skin) => void };
@@ -54,7 +54,7 @@ function build(kind: ShipKind, draw: Lines, spec: FilmSpec): FilmShip {
 
 function linesOf(kind: ShipKind): Lines | null {
   if (kind === "cruiser" || kind === "corvette") return { side: "rim", hull: kind === "cruiser" ? graft : runt };
-  const size = HULL_OF[kind]; return size ? { side: "navy", hull: (k) => hull(k, size), pod: (k) => pod(k, size) } : null;
+  const wedge = wedgeOf(kind); return wedge ? { side: "navy", hull: (k) => canopied(k, wedge) } : null;
 }
 
 const built = new Map<ShipKind, Promise<FilmShip | null>>();
