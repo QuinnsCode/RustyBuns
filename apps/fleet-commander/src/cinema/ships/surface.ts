@@ -13,9 +13,9 @@
 // paint, and the deck is burnt where it has been burnt: ahead of the cannon, round the plasma guns, along what feeds them.
 import * as THREE from "three";
 import type { Side } from "../../names.ts";
-import { NOISE } from "../../view/hazard-glsl.ts";
 import { ENDS } from "./guns.ts";
 import { type Lit, SOLID, type Solid } from "./kit.ts";
+import { TEAR } from "../tear.ts";
 import type { FilmSpec } from "./specs.ts";
 
 /** Wounds one hull carries at once: as many as the stage hands over. */
@@ -163,15 +163,11 @@ const RIM: { readonly [C in Solid]: Look } = {
   primer: { color: 0x641512, rough: 0.36, metal: 0, wear: 0.7, grime: 0.5, rust: 0.42, wax: 1 }, haze: { color: 0x5d6873, rough: 0.56, metal: 0, wear: 0.95, grime: 0.6, rust: 0.78 }, olive: { color: 0x5a6152, rough: 0.58, metal: 0, wear: 0.95, grime: 0.6, rust: 0.8 },
 };
 
-/** The torn end of a piece, word for word as the stage's own hulls and shadows have it (`cinema/hull.ts`). */
+/** The torn end of a piece, and what has been done to her. */
 const TORN = /* glsl */ `
 uniform float uT, uBroke, uPower, uDrive, uLen; uniform vec2 uKeep; uniform vec4 uWound[${WOUNDS}]; uniform float uWoundAt[${WOUNDS}]; uniform vec3 uWindow;
 varying vec3 vHull;
-${NOISE}
-float torn(vec3 p){ vec3 q = floor(p * 46. / uLen); return (fbm(p * 11. / uLen) - .5) * uLen * .2 + (h13(q) - .5) * uLen * .045 + (vnoise(p * 130. / uLen) - .5) * uLen * .02; }
-/* Metres inside the piece's nearer torn end (negative: torn away). */
-float inside(vec3 p){ float x = p.x + torn(vec3(p.x * .5, p.yz)); return min(x - uKeep.x, uKeep.y - x); }
-/* Soot round each wound, and the metal in it still hot. */
+${TEAR}/* Soot round each wound, and the metal in it still hot. */
 void hurt(out float soot, out float hot, out float hole){ soot = 0.; hot = 0.; hole = 0.;
   for (int i = 0; i < ${WOUNDS}; i++) { float age = uT - uWoundAt[i]; if (age < 0. || uWound[i].w <= 0.) continue;
     float R = uWound[i].w * min(1., .35 + age * 4.), d = length(vHull - uWound[i].xyz) / R; if (d > 2.) continue; d += (fbm(vHull * 14. / uWound[i].w) - .5) * .9;

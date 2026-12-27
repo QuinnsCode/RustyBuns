@@ -60,7 +60,7 @@ export type Flame = { long: number; root: number; open: number; tint: number; gl
 /** The flame behind a drive with a mouth `r` across, pushing at `k` (0 to 1) at second `t`; null when it is a plain one, and burns the way its side's always have.
  *  A stolen drive burns two at once: short and blue round the outside, which is the navy's own fire, and through the
  *  middle of it, twice as long, the raw orange of what the Liberation squirts in. It is fed by hand, so it surges. */
-export function flames(n: { r: number; forced?: true }, r: number, k: number, t: number): readonly Flame[] | null {
+export function flames(n: { r: number; forced?: true | undefined }, r: number, k: number, t: number): readonly Flame[] | null {
   if (!n.forced) return null;
   const surge = 0.94 + 0.04 * Math.sin(t * 7.3) + 0.03 * Math.sin(t * 17.9 + 1.3), j = k * surge;
   return [{ long: r * (2 + 8 * k), root: r * 1.12, open: 2 + 0.5 * k, tint: 0x2a86ff, glow: 0.8 * k }, { long: r * (3 + 34 * j), root: r * 0.42, open: 2.2 + 1.2 * k, tint: 0xff8418, glow: 3.6 * j }];
