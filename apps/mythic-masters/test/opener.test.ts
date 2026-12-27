@@ -3,7 +3,7 @@
 import { expect, test } from "bun:test";
 import { bot, type Bot } from "../src/bot.ts";
 import { atLevel, sections, START_LEVEL, STARTERS } from "../src/journey.ts";
-import { closeIn, FEEL, FEELS, goEasy, KIND, opening, REACT, temper, type Opening } from "../src/opener.ts";
+import { closeIn, FEEL, FEELS, goEasy, KIND, kindnessOf, opening, REACT, temper, type Opening } from "../src/opener.ts";
 import { REGIONS } from "../src/regions.ts";
 import { creature } from "../src/roster.ts";
 import { IDLE, newMatch, step, type Match } from "../src/sim.ts";
@@ -99,4 +99,11 @@ test("a masher wins most of their first fight with any of the five, and the kind
   expect(wins.reduce((a, b) => a + b) / wins.length).toBeGreaterThan(0.7);
   const plain: Bot = () => IDLE;
   expect(goEasy(plain, 1, 1, 0)).toBe(plain);
+});
+
+test("only a keeper or a wild one on the first road holds back: a lair's hunt never does", () => {
+  const road = { region: 1, kind: "keeper" };
+  expect([0, 1, 2, 3].map((beaten) => kindnessOf(road, beaten))).toEqual([...KIND, 0]);
+  expect(kindnessOf({ region: 1, kind: "wild" }, 0)).toBe(KIND[0]);
+  for (const t of [{ region: 1, kind: "wild", hunt: "rougarou" }, { region: 1, kind: "wild", caught: true }, { region: 1, kind: "rival" }, { region: 1, kind: "mythic" }, { region: 2, kind: "keeper" }]) expect(kindnessOf(t, 0)).toBe(0);
 });

@@ -71,6 +71,10 @@ export function temper(inner: Bot, side: 0 | 1, seed: number, plan?: Opening, fe
 /** How much a foe holds back (0 to 1) while you learn, by the keepers you have beaten in the first region: the first three
  *  fights ease off, and from then on nobody is kind. scripts/first-fights.ts measures what it does. */
 export const KIND = [1, 0.85, 0.65] as const;
+/** How far this fight's foe holds back: only a keeper or an ordinary wild one on the first region's road, less with each
+ *  keeper `beaten` there. A lair's hunt, the night's stalker, a rival and a mythic are as hard as they ever were. */
+export const kindnessOf = (t: { region: number; kind: string; hunt?: unknown; caught?: unknown }, beaten: number): number =>
+  t.region === 1 && (t.kind === "keeper" || t.kind === "wild") && !t.hunt && !t.caught ? KIND[beaten] ?? 0 : 0;
 /** Ticks a kind foe's mind is made up for: stand off, or come on. */
 const MIND = 36;
 /** The share of its pace it walks at while it stands off. */

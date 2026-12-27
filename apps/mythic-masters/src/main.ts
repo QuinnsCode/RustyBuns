@@ -20,7 +20,7 @@ import { buildArena, crowdOf, floorOf, gradeOf, OUTSIDE, SKINS, tickArena, type 
 import { beastSources, forgetBeast, loadBeast, Puppet } from "./beasts.ts";
 import { DETAILS, useBaked, type Detail } from "./baked.ts";
 import { bot, type Bot } from "./bot.ts";
-import { closeIn, DEFAULT_FEEL, FEELS, goEasy, KIND, temper } from "./opener.ts";
+import { closeIn, DEFAULT_FEEL, FEELS, goEasy, kindnessOf, temper } from "./opener.ts";
 import { DEFAULT_GAP, GAP_TAKES, gapLine, gapTag } from "./gap.ts";
 import { frontier, cryptidLines, next as nextStep, recap, usesOf } from "./next.ts";
 import { DEFAULT_INK, INK_TAKES, inkFirst, inkLine, type InkSay } from "./ink.ts";
@@ -607,8 +607,7 @@ interface Rival { faction?: FactionId; stage?: string; post?: Manned; /** The Se
 let trip: Trip | null = null;
 /** The Book's word on the fight's level gap: shown for GAP_SHOW ms once the HUD is up after the intro (src/gap.ts). */
 let weighed: { line: string; at: number | null; n: number } | null = null;
-/** How far the foe holds back: only in the first region, less with each keeper you have beaten there. */
-const kindness = () => (trip && journey && trip.region.n === 1 && trip.kind !== "mythic" && trip.kind !== "deadly" ? KIND[journey.cleared[1] ?? 0] ?? 0 : 0);
+const kindness = () => (trip && journey ? kindnessOf({ region: trip.region.n, kind: trip.kind, hunt: trip.foe.hunt, caught: trip.foe.caught }, journey.cleared[1] ?? 0) : 0);
 let yourHand: ReturnType<typeof closeIn> | null = null;
 const bindable = (t: Trip | null) => !!t && t.kind !== "deadly" && t.kind !== "rival";
 /** A faction's creature as the fight names it: what its holder calls it, then what it is ("Asset 14, Wampus Cat"). */
