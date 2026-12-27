@@ -16,14 +16,17 @@ const HITS = 10;
 export interface Hit { x: number; z: number; r: number; push: number }
 /** The foam on the sea round a titan: a broken ring where each coil or fin goes in, and the two arms of its wake behind. */
 export function wake(length: number, width: number) {
-  const uniforms = { uTime: { value: 0 }, uGone: { value: 0 }, uBow: { value: new THREE.Vector4() }, uHit: { value: Array.from({ length: HITS }, () => new THREE.Vector4()) }, uSize: { value: new THREE.Vector2(length / 2, width / 2) } };
+  const uniforms = { uTime: { value: 0 }, uGone: { value: 0 }, uBow: { value: new THREE.Vector4() }, uHit: { value: Array.from({ length: HITS }, () => new THREE.Vector4()) }, uSize: { value: new THREE.Vector2(length / 2, width / 2) }, /** The sea heaped up (or sucked down) by what is under it: where, how wide, how high. */ uSwell: { value: new THREE.Vector4(0, 0, 1, 0) } };
   const material = new THREE.MeshLambertMaterial({ color: 0xeef6f8, transparent: true, depthWrite: false });
   material.customProgramCacheKey = () => "titan-wake";
   material.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, uniforms);
-    s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying vec2 vAt;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvAt = position.xz;");
+    s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying vec2 vAt; varying float vHeap; uniform vec4 uSwell;")
+      .replace("#include <beginnormal_vertex>", `vec2 from_ = ( position.xz - uSwell.xy ) / uSwell.z; float heap = uSwell.w * exp( - dot( from_, from_ ) );
+vec3 objectNormal = normalize( vec3( 2.0 * heap * from_.x / uSwell.z, 1.0, 2.0 * heap * from_.y / uSwell.z ) );`)
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvAt = position.xz; vHeap = heap; transformed.y += heap;");
     s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>
-varying vec2 vAt; uniform float uTime, uGone; uniform vec4 uBow, uHit[ ${HITS} ]; uniform vec2 uSize;\n${NOISE}`)
+varying vec2 vAt; varying float vHeap; uniform float uTime, uGone; uniform vec4 uBow, uHit[ ${HITS} ]; uniform vec2 uSize;\n${NOISE}`)
       .replace("#include <color_fragment>", `#include <color_fragment>
 { float w = 0.0; vec2 here = vec2( vAt.x + uGone, vAt.y ); float px = length( fwidth( vAt ) );
   float n = tFbm( vec3( here, uTime * 0.12 ), 0.09, px ), fine = tFbm( vec3( here * 1.0, uTime * 0.3 + 9.0 ), 0.6, px );
@@ -33,20 +36,24 @@ varying vec2 vAt; uniform float uTime, uGone; uniform vec4 uBow, uHit[ ${HITS} ]
     float to = ( off - h.z * 0.8 - back * 0.24 ) / ( h.z * 0.3 + max( back, 0.0 ) * 0.05 ), arm = back > 0.0 ? exp( - to * to ) * exp( - back / ( h.z * 13.0 ) ) : 0.0;
     float churn = back > 0.0 ? ( 1.0 - smoothstep( h.z * 0.5, h.z * 1.1, off ) ) * exp( - back / ( h.z * 8.0 ) ) * 0.75 : 0.0;
     w = max( w, max( ring, max( arm * 0.8, churn ) ) * h.w ); }
-  float lace = smoothstep( 1.0 - w, 1.32 - w, 0.62 * n + 0.55 * fine );
+  // broken water is a net: thick where it is beaten, torn into holes as it lies
+  float cell = tFbm( vec3( here * 1.0 + 40.0, uTime * 0.2 ), 0.42, px ), net = 1.0 - smoothstep( 0.02, 0.2, abs( cell - 0.5 ) ), froth = tNoise( vec3( here * 2.6, uTime * 0.8 ) );
+  float lace = smoothstep( 1.0 - w, 1.32 - w, 0.62 * n + 0.55 * fine ) * mix( 0.42 + 0.58 * net, 1.0, smoothstep( 0.75, 0.95, w ) * ( 0.55 + 0.45 * froth ) );
   vec2 e = 1.0 - smoothstep( uSize * 0.7, uSize, abs( vAt ) );
   // the bow wave's two arms, whole from the shoulders back: broken water along their crests, never a gap
   float aft = uBow.x - vAt.x, wing = abs( vAt.y - uBow.y * exp( - max( aft, 0.0 ) / 30.0 ) ) - uBow.z - aft * 0.34 + ( n - 0.5 ) * 9.0, thick = 0.9 + max( aft, 0.0 ) * 0.045;
   float vee = uBow.w * smoothstep( -1.0, 5.0, aft ) * exp( - max( aft, 0.0 ) / 42.0 ) * exp( - wing * wing / ( thick * thick * ( wing > 0.0 ? 0.35 : 2.4 ) ) );
   lace = max( lace, vee * ( 0.5 + 0.7 * smoothstep( 0.3, 0.65, n ) + 0.25 * fine ) );
   // it brings its own deep: dark water spreads under it wherever it goes, so it never swims in what you could wade
-  float pit = length( vAt / ( uSize * vec2( 0.66, 0.6 ) ) ) + ( n - 0.5 ) * 0.5, abyss = 0.8 * ( 1.0 - smoothstep( 0.45, 1.0, pit ) ), white = min( lace, 1.0 ) * 0.92 * e.x * e.y;
-  diffuseColor.a = white + abyss * ( 1.0 - white ); diffuseColor.rgb = mix( vec3( 0.012, 0.07, 0.1 ) * ( 0.8 + 0.9 * n ), diffuseColor.rgb, white / max( diffuseColor.a, 0.001 ) ); if ( diffuseColor.a < 0.01 ) discard; }`);
+  float pit = length( vAt / ( uSize * vec2( 0.66, 0.6 ) ) ) + ( n - 0.5 ) * 0.5, abyss = max( 0.8 * ( 1.0 - smoothstep( 0.45, 1.0, pit ) ), smoothstep( 0.15, 0.9, abs( vHeap ) ) * 0.97 ), white = min( lace, 1.0 ) * 0.92 * e.x * e.y;
+  diffuseColor.a = white + abyss * ( 1.0 - white ); diffuseColor.rgb = mix( vec3( 0.012, 0.07, 0.1 ) * ( 0.8 + 0.9 * n ), mix( vec3( 0.36, 0.6, 0.72 ), vec3( 0.84, 0.95, 1.06 ), clamp( 0.25 + 0.5 * net + 0.45 * fine + 0.25 * froth, 0.0, 1.0 ) ), white / max( diffuseColor.a, 0.001 ) ); if ( diffuseColor.a < 0.01 ) discard; }`);
   };
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(length, width).rotateX(-Math.PI / 2), material);
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(length, width, 56, 36).rotateX(-Math.PI / 2), material);
   mesh.position.y = 0.4; mesh.frustumCulled = false; mesh.renderOrder = 2; mesh.name = "wake";
   return {
     mesh,
+    /** Heaps the sea `high` m over (x, z), about `wide` m across; below nought it is a hole. */
+    swell(x: number, z: number, wide: number, high: number) { uniforms.uSwell.value.set(x, z, wide, high); },
     /** `bow`: where its shoulders part the water, and how hard: the V of its wake runs back from there. */
     update(dt: number, speed: number, hits: readonly Hit[], bow?: Hit) {
       if (bow) uniforms.uBow.value.set(bow.x, bow.z, bow.r, bow.push); else uniforms.uBow.value.w = 0;
@@ -88,7 +95,7 @@ gl_FragDepth = log2( max( vFragDepth - vWide * ( 0.5 * ( 1.0 - dot( vUvc, vUvc )
 #endif`)
       // Thrown water is brighter than the haze behind it whatever the hour: fogged like a hill, it read as smoke.
       .replace("#include <fog_fragment>", `#ifdef USE_FOG
-if ( vLook.z > 0.5 ) gl_FragColor.rgb = max( gl_FragColor.rgb, fogColor * ( 0.5 + 0.8 * diffuseColor.r ) );
+if ( vLook.z > 0.5 ) { float day = dot( fogColor, vec3( 0.3, 0.5, 0.2 ) ); vec3 grey = mix( fogColor, vec3( day ), 0.75 ), own = mix( gl_FragColor.rgb, vec3( dot( gl_FragColor.rgb, vec3( 0.3, 0.5, 0.2 ) ) ), 0.6 ); gl_FragColor.rgb = max( own, grey * ( 0.45 + 0.85 * diffuseColor.r ) ); }
 else {
 #include <fog_fragment>
 }
