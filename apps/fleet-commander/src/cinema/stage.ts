@@ -257,7 +257,9 @@ export class WarStage {
       // Each lens throws a short line to one point just ahead of the gun, and from there it is one beam, the same from wherever it is seen.
       const run: Vec = [on[0] - mid[0], on[1] - mid[1], on[2] - mid[2]], far = Math.hypot(...run) || 1, ahead = Math.min(far * 0.3, 60 * (gun?.unit ?? 0.12) * (seat?.size ?? 1)), meet: Vec = [mid[0] + (run[0] / far) * ahead, mid[1] + (run[1] / far) * ahead, mid[2] + (run[2] / far) * ahead];
       for (const spot of own ?? [o]) { const from = placeOn(g, size(hg), spot, t); this.beams.push({ at: meet, back: [from[0] - meet[0], from[1] - meet[1], from[2] - meet[2]], k, wide: 0.45 }); }
-      this.beams.push({ at: on, back: [meet[0] - on[0], meet[1] - on[1], meet[2] - on[2]], k, wide: v.size ?? 1 });
+      // A trail fades toward its back, so a beam is two of them, one from each end: as bright at the gun as on the mark.
+      const back: Vec = [meet[0] - on[0], meet[1] - on[1], meet[2] - on[2]];
+      this.beams.push({ at: on, back, k, wide: v.size ?? 1 }, { at: meet, back: [-back[0], -back[1], -back[2]], k, wide: v.size ?? 1 });
     }
     for (const l of s.lights ?? []) {
       const a = s.actors.find((x) => x.id === l.on), first = l.path[0]![0], last = l.path.at(-1)![0], k = Math.min(1, (t - first) / 1.2, (last - t) / 1.2);

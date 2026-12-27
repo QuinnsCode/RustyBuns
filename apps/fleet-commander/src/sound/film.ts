@@ -93,6 +93,11 @@ export function filmSound(c: Compiled, staging: Staging | undefined, /** A set p
         for (const t of shotsOf(v)) { out("launch", t, spot(v.from, t)); const then = t + arrives(gap(v, t)); if (!v.miss) out("on" in v.to && then < (actors.get(v.to.on)?.shield?.until ?? -1) ? "give" : LANDS[tip], then, spot(v.to, then), tip === "nova" ? 1.8 : 1.2); }
         continue;
       }
+      // The shockwave gun is heard going, and again when it arrives: a shield wallows in it, bare plate takes the whole of it.
+      if (v.gun === "boom") {
+        for (const t of shotsOf(v)) { out("boom", t, spot(v.from, t), 1.4); const then = t + gap(v, t) / (v.fast ?? RATE.boom), up = "on" in v.to && then < (actors.get(v.to.on)?.shield?.until ?? -1); if (!v.miss) { seen("boom", then, spot(v.to, then), 1.5); seen(up ? "give" : "hull", then + 0.05, spot(v.to, then), 1.6); } }
+        continue;
+      }
       if (v.gun === "heat") { out("heat", v.start, spot(v.from, v.start), 1.1); continue; }
       const kind: Kind = v.gun === "pdc" || v.gun === "flak" ? "pdc" : v.gun === "torp" ? "launch" : v.gun === "lance" ? "rake" : v.side === "navy" ? "bolt.navy" : "bolt.rim";
       const every = Math.max(v.every, kind === "pdc" ? 0.45 : APART);
