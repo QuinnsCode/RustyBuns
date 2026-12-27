@@ -28,5 +28,5 @@ test("the way in passes every sight and every lamp, and the way back leads out",
 });
 
 test("everyone and every beast stands on ground you can stand on", () => {
-  for (const p of [...LAMPS, ...Object.values(PEOPLE), ...WILDS]) expect(floorAt(p.x, p.z, ground(p.x, p.z))).toBeDefined();
+  for (const p of [...LAMPS, ...Object.values(PEOPLE), ...WILDS]) expect(floorAt(p.x, p.z, ground(p.x, p.z))).toBeCloseTo(ground(p.x, p.z), 5);
 });

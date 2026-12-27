@@ -5,7 +5,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { mulberry32 } from "@rustybuns/util";
 import { creature } from "../roster.ts";
-import { along, BRIDGE, deck, GEODE, ground, HALL, HOLE, LAMPS, lumps, outward, PASSAGE, PASSAGE_W, PEOPLE, PILLARS, RAMP, RIVER, RIVER_W, type Spot3, sunAt, TRAIL, VILLAGE, WATER, WILDS, type Who } from "./inner.ts";
+import { along, BRIDGE, deck, GEODE, ground, HALL, HOLE, LAMPS, lumps, outward, PASSAGE, PASSAGE_W, PEOPLE, PILLARS, RAMP, RIVER, RIVER_W, type Spot3, sunAt, TRAIL, WATER, WILDS, type Who } from "./inner.ts";
 import { type Grown, grown, PLANT_BUDGET, plantBudget } from "./flora.ts";
 import { lit, uniforms } from "./inner-light.ts";
 import { folkInto } from "./people.ts";
@@ -143,7 +143,8 @@ const NEAR_PLANTS = 34;
 const BONES: ReadonlySet<string> = new Set(["sky", "rock", "ground"]);
 type Put = (p: THREE.Vector3, turn: THREE.Quaternion, size: THREE.Vector3) => void;
 
-export function buildInner(shroud: (id: string) => boolean) {
+/** `met`: the beasts you have met, who are not there any more. */
+export function buildInner(shroud: (id: string) => boolean, met: ReadonlySet<string>) {
   const group = new THREE.Group(), u = uniforms(), rnd = mulberry32(8482), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), junk: { dispose(): void }[] = [], up = V(0, 1, 0);
   group.name = "inner world";
   const add = (g: THREE.BufferGeometry, m: THREE.Material, name: string) => { const o = new THREE.Mesh(g, m); o.name = name; o.frustumCulled = false; group.add(o); junk.push(g, m); return o; };
@@ -308,7 +309,7 @@ void main() {
   const hemi = new THREE.HemisphereLight(0xa8c4c0, 0x3a3420, 1), sun = new THREE.DirectionalLight(0xfff0d0, 0), near = new THREE.PointLight(0xffb060, 12, 16, 1.6);
   group.add(hemi, sun, sun.target, near);
   const WHO: readonly Who[] = ["burr", "granny", "delve"], standing = WHO.map((who) => { const at = PEOPLE[who], [role, seed, look] = DRESS[who]; return { at, spot: V(at.x, ground(at.x, at.z), at.z), body: folkInto(group, role, seed, look) }; });
-  const wild = WILDS.map((w) => { const c = creature(w.id); return { w, y: ground(w.x, w.z), b: new Walker3d(c, group, c.archetype === "flyer", shroud(w.id)) }; });
+  const wild = WILDS.filter((w) => !met.has(w.id)).map((w) => { const c = creature(w.id); return { w, y: ground(w.x, w.z), b: new Walker3d(c, group, c.archetype === "flyer", shroud(w.id)) }; });
   const woken = new Set<number>(), lamps = u.uLamps.value, others = jars.slice(LAMPS.length), glows = [-0.2, 0.2].map((a) => wall(a, 14).add(V(0, 0, 12)));
   let clock = 0;
 

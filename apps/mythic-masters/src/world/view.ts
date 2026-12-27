@@ -64,7 +64,7 @@ import { BAND, bandAt, WORLD, newTrek, onTrailDen, trailhead, trailWilds, TRAILS
 import { buildIsland, islandFrom, type World } from "./world.ts";
 import { atSlip, isleGround, isleSlip, onDock, portSlip, REARM_R } from "./ferry.ts";
 import { isleView, portView } from "./isle-view.ts";
-import type { InnerWalk } from "./inner-walk.ts";
+import type { InnerLog, InnerWalk } from "./inner-walk.ts";
 import { WORDS as INNER } from "./inner.ts";
 import { lairLook, PACKS, type Pack } from "../packs.ts";
 import type { CaseHooks } from "../case-desk.ts";
@@ -1514,7 +1514,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
   }
   // --- the world under the world (inner.ts, #8482): behind the rope at the back of region 8's cave, once its tape is found.
   // Its code comes when you first go in.
-  let below: InnerWalk | null = null, goingUnder = false;
+  let below: InnerWalk | null = null, goingUnder = false, innerVisits: InnerLog | null = null; // innerVisits: what your visits left behind
   /** Goes under the rope. False if you are somewhere it can't be reached from (a debug handle may call it from the open). */
   function enterInner(): boolean {
     if (below || goingUnder || inside || city || delve || lodge || isle || !(group.visible || down)) return false;
@@ -1523,13 +1523,13 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
       goingUnder = false;
       if (below || !(group.visible || down)) return;
       const g = REGIONS[7]!, mouth = caveOf(8);
-      if (!down && mouth) { me.x = mouth.door.x; me.z = mouth.door.z; }
+      if (!down && mouth) { me.x = mouth.door.x; me.z = mouth.door.z; me.region = g.n; }
       dropCave();
       below = m.walkInner({
         scene, camera, you: bearer?.id ?? null, colour, shroud: shrouded, hour: () => hourAt(tod()),
         say: (line) => toast(esc(line), readMs(line)), met: (id, level) => hooks.wild(g, { id, level }), leave: leaveInner,
         thanked: () => { const said = hooks.places?.reach({ id: "8:inner", n: 8, kind: "tape", name: INNER.tape.title, x: me.x, z: me.z, k: 0, play: INNER.tape }, true); if (said) toast(`${icon("clapperboard")}${esc(said)}`); },
-      });
+      }, innerVisits ??= m.innerLog());
       group.visible = false; roadEl.hidden = true; hud.classList.add("delving"); scene.background = new THREE.Color(0x05080a); scene.fog = new THREE.FogExp2(0x16262a, 0.0042); scene.environmentIntensity = ROOM * 0.12; yaw = 0; snap = true;
     });
     return true;
@@ -1538,7 +1538,8 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
   /** Back out past the rope: into the show cave's mouth on the open ground. */
   function leaveInner() {
     dropInner(); toast(esc(INNER.leave), readMs(INNER.leave));
-    const c = caveOf(8), out = c && caveToWorld(c, { x: 0, z: 3 });
+    const c = caveOf(8), out = c && caveToWorld(c, { x: 0, z: 3 }), p = c && poiById(c.id);
+    if (p) places.stand(p); // the cave doesn't take you in again until you have walked off and come back
     if (out) { me.x = out.x; me.z = out.z; facing = Math.atan2(Math.cos(c.yaw), Math.sin(c.yaw)); yaw = Math.PI - c.yaw; }
   }
   /** The rope stands at the back of the show cave's last chamber. */
@@ -2221,6 +2222,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
       scene.background = new THREE.Color(0xa8c8e8); scene.fog = new THREE.Fog(0xa8c8e8, 700, 9000);
       camera.far = 40000; camera.updateProjectionMatrix();
       group.visible = true; hud.hidden = false; snap = true;
+      if (innerVisits?.back) enterInner(); // a fight down there ends down there
       // The first time in, everything is already where it stands; after that, a piece that opened rises.
       refresh(shownOnce); shownOnce = true; look(); drawWhere(); arrive(regionN(me.region));
       if (isle) onIsle(isle); // back from the island's lair: still on the island
@@ -2529,7 +2531,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
      * (`giant`), the lookouts, lakes, arches and waterfalls, and how high the form stands under you. */
     landform: (n = me.region) => { const g = GIANTS.get(n), at = (p: { x: number; z: number }) => ({ x: Math.round(p.x), z: Math.round(p.z) }); return { n, name: FORMS[n]?.name, rise: +(w.land?.rise(me.x, me.z) ?? 0).toFixed(1), giant: g && at(g), lookouts: LOOKOUTS.filter((l) => l.n === n).map((l) => ({ id: l.id, ...at(l) })), lakes: LAKES.filter((l) => regionAt(l.x, l.z)?.n === n).map((l) => ({ ...at(l), r: Math.round(l.r) })), arches: ARCHES.filter((a) => regionAt(a.x, a.z)?.n === n).map(at), falls: fallsOf(n).slice(0, 5).map((p) => ({ ...at(p), drop: Math.round(p.drop) })) }; },
     trails: () => [...TRAILS.values()].map((t) => ({ n: t.n, stones: t.stones.map((p) => ({ x: +p.x.toFixed(1), z: +p.z.toFixed(1) })) })),
-    reset() { beaten.clear(); save(); seen = newSeen(); saveSeen(); visited.clear(); saveVisited(); arrived.n = 0; toReveal = []; shot = null; calm.clear(); life.reset(); trailLife.reset(); titans.clear(); grounds.reset(); props.reset(); under.reset(); dayOff = 0; travel(1); refresh(); },
+    reset() { innerVisits = null; beaten.clear(); save(); seen = newSeen(); saveSeen(); visited.clear(); saveVisited(); arrived.n = 0; toReveal = []; shot = null; calm.clear(); life.reset(); trailLife.reset(); titans.clear(); grounds.reset(); props.reset(); under.reset(); dayOff = 0; travel(1); refresh(); },
     /** Shows or hides one drawn layer, for an agent telling them apart: "near", "mid", "far" (the ground patches), "nearWater", "midWater", "land", "plants", "precip", "sky", "sea", "volcano" (the Valley of Mexico's two). */
     layer(name: string, on: boolean) {
       const o: Record<string, THREE.Object3D | null> = { relief: relief.mesh, near: near.mesh, mid: mid.mesh, far: far.mesh, nearWater: near.water, midWater: mid.water, land, plants: plants.group, precip, sky, sea, volcano };
