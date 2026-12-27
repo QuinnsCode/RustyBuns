@@ -75,9 +75,9 @@ function body(): { geometry: THREE.BufferGeometry; trees: Tree[]; chimney: V3 } 
   const shore = spots.reduce((a, p) => (Math.hypot(p[0] - pond[0], p[2] - pond[1]) < Math.hypot(a[0] - pond[0], a[2] - pond[1]) ? p : a), spots[0]!);
   clay.ball([shore[0], shore[1] - 0.05, shore[2]], [6.5, 0.45, 4.2], { color: 0x7fb0c4, rough: 0.06, kind: 5 }, 4, 18, on(BODY));
   // the lower jaw, the wet nose, the tongue
-  skinned(clay, blend([cone([60, 49, 0], [75, 39, 0], 5, 3.4, 1.1), ellipsoid([75.8, 38.6, 0], [3.4, 2.5, 4.4])], 2), [50, 28, -12], [84, 56, 12], 1.5, () => TUFT, () => on(JAW));
+  skinned(clay, blend([cone([57, 51.5, 0], [74, 40.3, 0], 5.6, 2.9, 1.25), ellipsoid([75.6, 39.9, 0], [3, 2.1, 4.6])], 3), [50, 28, -12], [84, 56, 12], 1.5, () => TUFT, () => on(JAW));
   clay.ball([71, 42.2, 0], [7.5, 1.5, 3.6], { color: 0x6d4650, rough: 0.35, kind: 1 }, 6, 10, on(JAW));
-  clay.ball([70, 45.2, 0], [8.4, 3, 5.2], { color: 0x1d0d11, rough: 0.5, kind: 1 }, 6, 12, on(HEAD));
+  clay.ball([67.5, 46, 0], [9.5, 4.2, 5.4], { color: 0x1d0d11, rough: 0.5, kind: 1 }, 6, 12, on(HEAD));
   clay.ball([82.0, 44.3, 0], [2.5, 3.3, 5.6], { color: 0x22262e, rough: 0.34, kind: 3 }, 12, 22, on(HEAD));
   for (const s of S) {
     clay.ball([83.9, 45, 3.2 * s], [0.75, 1.1, 1.35], { color: 0x030304, rough: 0.7, kind: 3 }, 6, 10, on(HEAD));
@@ -91,8 +91,8 @@ function body(): { geometry: THREE.BufferGeometry; trees: Tree[]; chimney: V3 } 
     tube(clay, [[0, 58.5, 66.5, 5 * s, 4.6], [0.2, 57.5, 67, 15 * s, 4.2], [0.45, 59.5, 68, 27 * s, 3.4], [0.72, 66.5, 74, 35.5 * s, 2.3], [0.9, 72.5, 83, 36 * s, 1.15], [1, 74.5, 88.5, 34 * s, 0.2]], 26, 12, HORN, on(HEAD));
     // the ear, a long furry leaf hung out sideways
     for (const front of [true, false]) clay.grid(8, 6, (u, v) => {
-      const w = Math.sin(Math.PI * u ** 0.65) * 3.3, a = (v - 0.5) * 2, dish = 1 - a * a;
-      return [55.5 + a * w + (front ? 0.5 : -0.4) * dish * (1 - u), 61.5 - u * 8 - u * u * 3 + (front ? -0.9 : 0.4) * dish, s * (9.5 + u * 14)];
+      const w = Math.sin(Math.PI * u ** 0.65) * 4.1, a = (v - 0.5) * 2, dish = 1 - a * a;
+      return [55.5 + a * w + (front ? -0.5 : -2.3) * dish * (1 - u * 0.6), 61.5 - u * 8 - u * u * 3 + (front ? -0.6 : 1.3) * dish, s * (9.5 + u * 14)];
     }, front ? { color: 0x6f5a62, rough: 0.9, kind: 1 } : TUFT, on(EARS + (s > 0 ? 1 : 0)), (s > 0) === front);
   }
   LEG.forEach(({ ankle: [ax, , az] }, i) => { // a cloven hoof
@@ -106,7 +106,7 @@ function body(): { geometry: THREE.BufferGeometry; trees: Tree[]; chimney: V3 } 
   tube(clay, [[0, -51, 68, 0, 3.0], [0.15, -55.5, 63, 0, 2.4], [0.5, -58, 45, 0, 1.6], [0.72, -58, 33, 0, 1.7], [0.86, -58.5, 25, 0, 4.0], [1, -59, 14, 0, 0.3]], 26, 10, TUFT, (u) => on(TAIL + (u < 0.3 ? 0 : u < 0.62 ? 1 : 2)));
   // boulders on the hill, icicles under the belly
   for (let i = 0; i < 26; i++) { const p = spots[Math.floor(rnd() * spots.length)]!, r = 0.8 + rnd() ** 2 * 2.2; if (off(p) > 6) clay.ball(p, [r * 1.2, r, r], { color: 0x8a8a92, rough: 0.9, kind: 4 }, 4, 7, on(BODY)); }
-  for (let tries = 0, made = 0; tries < 4000 && made < 26; tries++) {
+  for (let tries = 0, made = 0; tries < 4000 && made < 7; tries++) {
       const k = (from + Math.floor(rnd() * (to - from))) * 3, x = clay.pos[k]!, y = clay.pos[k + 1]!, z = clay.pos[k + 2]!;
       if (y > 36.5 || y < 31 || Math.abs(x) > 24) continue;
       made++; clay.spike([x, y + 0.4, z], [0, -1, 0], 2 + rnd() * 5, 0.34 + rnd() * 0.3, { color: 0xcfe9f5, rough: 0.1, kind: 5 }, { sides: 5, rig: on(BODY) });
@@ -132,7 +132,8 @@ function body(): { geometry: THREE.BufferGeometry; trees: Tree[]; chimney: V3 } 
 /** A lock of hair's vertices all hang off one vertex of the hide: `root` for each vertex from `from` on. */
 interface Locks { from: number; root: number[] }
 /** The winter coat: hair in long locks where a shaggy ox wears it. Thick on the brow, the cheeks, the throat, the belly and
- *  the backs of the legs, thin on the flanks. Each is a bent leaf with a ridge down it, so it has a lit side and a dark one. */
+ *  the backs of the legs, thin on the flanks. Each is a thin bent strip, and the ones that
+ *  start near each other lean the same way, so they hang in clumps and not in a comb. */
 function shag(clay: Clay, n: THREE.BufferAttribute | THREE.InterleavedBufferAttribute, from: number, to: number, rnd: () => number): Locks {
   const root: number[] = [], start = clay.count;
   const p = new THREE.Vector3(), nn = new THREE.Vector3(), across = new THREE.Vector3(), q = new THREE.Vector3(), dark = new THREE.Color(), tip = new THREE.Color();
@@ -141,28 +142,29 @@ function shag(clay: Clay, n: THREE.BufferAttribute | THREE.InterleavedBufferAttr
     const foot = p.y < 13.5, leg = !foot && p.y < 36 && Math.abs(p.x) > 24 && p.x < 44, brow = p.x > 55 && p.x < 67 && p.y > 64.5, face = p.x > 57 && !brow, throat = p.x > 26 && p.y < 48 && !leg, belly = !leg && p.y < 44;
     if (made < FORELOCK && !brow) continue;
     if (p.y < 8.5 || (nn.y > 0.72 && !brow)) continue; // nothing hangs off a level back
+    if (!brow && p.y > 45 && Math.abs(nn.z) > 0.55) continue; // on the flanks a lock lies flush with the hide and the two flicker through each other: the coat there is drawn
     const want = foot ? 1 : face ? 0 : leg && nn.x > -0.2 ? 0 : brow ? 1 : throat ? 0.95 : belly ? 0.9 : leg ? 0.3 : p.x > 8 ? 0.55 : 0.3;
     if (rnd() > want) continue;
-    const long = (foot ? 3.4 : brow ? 7 : throat ? 9 : belly ? 8.5 : leg ? 4.6 : 6) * (0.6 + rnd() * 0.75), wide = long * (0.13 + rnd() * 0.09) + 0.25;
+    const long = (foot ? 3.4 : brow ? 7 : throat ? 9 : belly ? 8.5 : leg ? 4.6 : 6) * (0.35 + rnd() * rnd() * 1.25), thin = brow || belly || throat || foot, wide = thin ? 0.3 + long * (0.05 + rnd() * 0.06) : 0.3 + long * (0.13 + rnd() * 0.1);
     across.set(-nn.z, 0, nn.x); if (across.lengthSq() < 1e-4) across.set(1, 0, 0); across.normalize();
     // it leaves the hide the way the hair lies, back and down, and then only its weight counts
-    const fall = brow ? 0.62 : 1, back = brow ? 1.75 : foot ? 0 : -0.3 - rnd() * 0.25, stray = (rnd() - 0.5) * 0.5, at = clay.count, SEG = 3;
+    const fall = brow ? 0.62 : 1, back = brow ? 1.75 : foot ? 0 : -0.3 - rnd() * 0.25, clump = Math.sin(p.x * 0.9 + p.y * 0.37) + Math.sin(p.x * 0.41 - p.y * 0.8 + 2), stray = clump * 0.24 + (rnd() - 0.5) * 0.25, at = clay.count, SEG = 3;
     const shade = 0.75 + rnd() * 0.5; dark.setHex(HIDE.color).multiplyScalar(0.62 * shade); tip.setHex(HIDE.color).multiplyScalar(1.12 * shade);
     for (let k = 0; k < SEG; k++) {
       const t = k / SEG, w = wide * (1 - t * 0.45) * (0.75 + t * 0.5), c = dark.clone().lerp(tip, t).getHex();
       q.copy(p).addScaledVector(nn, -0.25 + Math.sin(t * 2) * (brow ? 0.2 : 0.12) * long); q.x += (back * t + stray * t * t) * long * 0.5; q.y -= fall * long * t ** 1.15;
-      for (const e of [-1, 0, 1]) clay.vertex([q.x + across.x * w * e + (e ? 0 : nn.x * w * 0.7), q.y + (e ? 0 : 0.1), q.z + across.z * w * e + (e ? 0 : nn.z * w * 0.7)], { ...HIDE, color: c });
+      for (const e of [-1, 1]) clay.vertex([q.x + across.x * w * e, q.y, q.z + across.z * w * e], { ...HIDE, color: c });
     }
     q.copy(p).addScaledVector(nn, 0.1 * long); q.x += (back + stray) * long * 0.5; q.y -= fall * long;
     clay.vertex([q.x, q.y, q.z], { ...HIDE, color: tip.getHex() });
-    for (let k = 0; k < SEG - 1; k++) for (const e of [0, 1]) { const a = at + k * 3 + e; clay.tri(a, a + 3, a + 1); clay.tri(a + 1, a + 3, a + 4); }
-    const last = at + (SEG - 1) * 3; for (const e of [0, 1]) clay.tri(last + e, at + SEG * 3, last + e + 1);
+    for (let k = 0; k < SEG - 1; k++) { const a = at + k * 2; clay.tri(a, a + 2, a + 1); clay.tri(a + 1, a + 2, a + 3); }
+    clay.tri(at + SEG * 2 - 2, at + SEG * 2, at + SEG * 2 - 1);
     for (let k = at; k < clay.count; k++) root.push(i);
     made++;
   }
   return { from: start, root };
 }
-const LOCKS = 1600, FORELOCK = 110;
+const LOCKS = 2600, FORELOCK = 260;
 /** The locks take most of their light from the hide they lie on, or the coat would glitter like scales. */
 function comb(g: THREE.BufferGeometry, l: Locks) {
   const n = g.getAttribute("normal"), a = new THREE.Vector3(), b = new THREE.Vector3();
@@ -224,13 +226,14 @@ const PELT = `
   if ( kind > 1.5 ) { float g = tFbm( p, 0.5, px ), ring = 0.5 + 0.5 * sin( abs( p.z ) * 4.6 + p.y * 1.6 + g * 7.0 ); col *= ( 0.5 + 0.12 * ring * smoothstep( 32.0, 12.0, abs( p.z ) ) + 0.75 * g ) * mix( 0.55, 1.0, smoothstep( 8.0, 17.0, abs( p.z ) ) ); col = mix( col, vec3( 0.035, 0.03, 0.03 ), smoothstep( 71.0, 85.0, p.y ) * 0.92 ); h = ring * 0.06 + g * 0.16; col = mix( col, vec3( 0.88, 0.93, 0.98 ), smoothstep( 0.6, 0.85, n.y + 0.5 * ( g - 0.5 ) ) ); return; }
   if ( kind > 0.5 ) { col *= 0.8 + 0.4 * tFbm( p, 0.8, px ); return; }
   // the coat: hair in locks that hang, strands in the locks, hairs in the strands; dark in the partings, frosted at the ends
-  float big = tFbm( p, 0.045, px ); vec3 hang = vec3( p.x + ( big - 0.5 ) * 5.0, p.y * 0.13, p.z + ( big - 0.5 ) * 5.0 );
+  float big = tFbm( p, 0.045, px ); // it lies back along the ribs, one steady slope: a slope that changes from place to place draws the coat in contour lines
+  vec3 hang = vec3( p.x + p.y * 0.3 + ( big - 0.5 ) * 7.0, p.y * 0.15, p.z + ( big - 0.5 ) * 7.0 );
   float face = smoothstep( 58.0, 66.0, p.x ), shank = smoothstep( 27.0, 19.0, p.y ), sleek = max( face, shank * 0.8 );
   float lock = mix( tFbm( hang, 0.62, px ), tFbm( p * vec3( 1.0, 0.4, 1.0 ), 1.1, px ), sleek ), strand = tNoise( hang * vec3( 4.6, 2.2, 4.6 ) ) * ( 1.0 - smoothstep( 0.08, 0.22, px ) ), hair = tNoise( hang * vec3( 19.0, 6.0, 19.0 ) ) * ( 1.0 - smoothstep( 0.02, 0.06, px ) );
-  float part_ = smoothstep( 0.3, 0.62, lock );
-  col *= mix( 0.42, 1.18, part_ ) * ( 0.84 + 0.32 * strand ) * ( 0.9 + 0.2 * hair ) * ( 0.72 + 0.56 * big );
+  float part_ = smoothstep( 0.22, 0.72, lock );
+  col *= mix( 0.5, 1.12, part_ ) * ( 0.84 + 0.32 * strand ) * ( 0.9 + 0.2 * hair ) * ( 0.72 + 0.56 * big );
   // a roan: grey hairs through the blue on the ribs and shoulders, near black on the shanks, the belly, the neck's crest and round the eyes
-  col = mix( col, vec3( dot( col, vec3( 0.3, 0.5, 0.2 ) ) ) * vec3( 1.05, 1.12, 1.2 ), 0.12 + 0.4 * smoothstep( 0.45, 0.75, big ) );
+  col = mix( col, vec3( dot( col, vec3( 0.3, 0.5, 0.2 ) ) ) * vec3( 1.05, 1.12, 1.2 ), 0.14 + 0.16 * smoothstep( 0.35, 0.85, big ) );
   col = mix( col, vec3( 0.022, 0.034, 0.055 ) * ( 0.7 + 0.8 * lock ), 0.72 * smoothstep( 34.0, 14.0, p.y ) + 0.4 * smoothstep( 0.0, -0.8, n.y ) );
   col = mix( col, vec3( 0.02, 0.03, 0.05 ), 0.6 * ( 1.0 - smoothstep( 2.0, 6.0, length( ( p.xy - vec2( 67.0, 58.4 ) ) * vec2( 0.8, 1.0 ) ) ) ) * step( 5.0, abs( p.z ) ) );
   // mud and ice, balled in the hair low down
@@ -243,7 +246,7 @@ const PELT = `
   float flat_ = n.y + ( big - 0.5 ) * 0.7 + ( lock - 0.5 ) * 0.35, hill = smoothstep( 0.32, 0.5, flat_ ) * smoothstep( 62.0, 68.0, p.y ) * ( 1.0 - smoothstep( 40.0, 50.0, p.x ) );
   float ground = tFbm( p, 0.35, px ); vec3 earth = mix( vec3( 0.13, 0.17, 0.07 ), vec3( 0.24, 0.17, 0.1 ), smoothstep( 0.42, 0.6, ground ) ) * ( 0.7 + 0.6 * tFbm( p + 9.0, 1.6, px ) );
   col = mix( col, earth, hill ); h = mix( h, ground * 0.8, hill );
-  float snow = max( hill * smoothstep( 0.5, 0.62, flat_ + ( ground - 0.5 ) * 0.9 ), smoothstep( 0.86, 1.1, flat_ ) * 0.85 ); snow = max( snow, smoothstep( 12.0, 7.5, p.y + ( lock - 0.5 ) * 9.0 ) * 0.2 );
+  float snow = max( hill * smoothstep( 0.5, 0.62, flat_ + ( ground - 0.5 ) * 0.9 ), smoothstep( 0.86, 1.1, flat_ ) * 0.85 * smoothstep( 0.45, 0.7, n.y ) ); snow = max( snow, smoothstep( 12.0, 7.5, p.y + ( lock - 0.5 ) * 9.0 ) * 0.2 );
   col = mix( col, vec3( 0.84, 0.9, 0.97 ) * ( 0.9 + 0.12 * ground ), snow ); h = mix( h, ground * 0.35, snow ); rough = mix( rough, 0.6, snow );`;
 
 /** Its shape takes a moment to work out, and two can be up at once (the one in the world and the one in its film): made once. */
@@ -263,7 +266,7 @@ export function blueOx(): Titan {
   /** A hoof lands: the body drops onto it, the pines whip, snow and dust go up in a ring. */
   const land = (i: number, x: number, z: number, high: number) => {
     const hard = clamp(high, 0.2, 1), l = LEG[i]!;
-    vy -= 10 * hard; vn -= 0.26 * hard; shiver = Math.max(shiver, 0.22 * hard);
+    vy -= 14 * hard; vn -= 0.34 * hard; shiver = Math.max(shiver, 0.22 * hard);
     for (let k = 0; k < 16; k++) { const g = r() * 6.28, s = 7 + r() * 9; puff.throwUp([x + Math.cos(g) * 5, 1 + r() * 2, z + Math.sin(g) * 5], [Math.cos(g) * s, 1.5 + r() * 4, Math.sin(g) * s], { life: 3 + r() * 2.5, from: 2, to: 8 + r() * 6, fall: 1.2, drag: 0.9, alpha: 0.6 }); }
     // and what was lying on its back comes off that side
     for (let k = 0; k < 7; k++) puff.throwUp([l.hip[0] + (r() - 0.5) * 26, 70 - r() * 10, l.side * (15 + r() * 5)], [0, -1, l.side * (1 + r() * 2)], { life: 3.4, from: 1, to: 4 + r() * 3, fall: 6, drag: 0.3, alpha: 0.5 });
@@ -322,8 +325,8 @@ export function blueOx(): Titan {
       feet.forEach((f, i) => { const l = LEG[i]!; reach = Math.max(reach, Math.abs(f.x - l.ankle[0]) * (1 - f.up)); tip += f.up * l.fore; rock += f.up * l.side; });
       lean = ease(lean, rock, dt, 0.5); turn = ease(turn, clamp(s.turn * 3, -0.35, 0.35), dt, 1.5);
       const breathing = Math.sin(time * 0.7), sink = Math.min(reach, 26) ** 2 * 0.0065, drop = (front + back) / 2;
-      qb.setFromEuler(E.set(-lean * 0.055, 0, Math.atan2(back - front, 68) + tip * 0.024 + vy * 0.0022));
-      pose(BODY, a.set(0, 50 - drop - sink + dy + breathing * 0.35, -lean * 3), qb);
+      qb.setFromEuler(E.set(-lean * 0.08, 0, Math.atan2(back - front, 68) + tip * 0.024 + vy * 0.0022));
+      pose(BODY, a.set(0, 50 - drop - sink + dy + breathing * 0.35, -lean * 4), qb);
       bones[BODY]!.scale.set(1, 1, 1 + 0.018 * breathing);
       // the head hangs from the neck and arrives late
       gape = ease(gape, clamp(s.jaw, 0, 1), dt, 0.25);
@@ -331,7 +334,7 @@ export function blueOx(): Titan {
       const low = drop / 30, call = gape * 0.42;
       child(NECK, BODY, turn * 0.2, -turn * 0.6, nod + call - low * 0.42 + Math.sin(time * 0.5) * 0.025);
       child(HEAD, NECK, 0, -turn * 0.7 + Math.sin(time * 0.31) * 0.06, nod * 0.7 + call * 0.5 + low * 0.3 - 0.05);
-      child(JAW, HEAD, 0, 0, -gape * 0.2 - Math.max(0, Math.sin(time * 1.1)) * 0.03 * (1 - gape));
+      child(JAW, HEAD, 0, 0, -gape * 0.12 - Math.max(0, Math.sin(time * 1.1)) * 0.03 * (1 - gape));
       for (const k of [0, 1]) child(EARS + k, HEAD, (k ? -1 : 1) * (nod * 1.5 + Math.max(0, Math.sin(time * 0.9 + k * 2.4) - 0.93) * 3 * Math.sin(time * 22) - 0.1), 0, 0);
       for (let k = 0; k < 3; k++) child(TAIL + k, k ? TAIL + k - 1 : BODY, Math.sin(time * 0.62 - k * 0.9) * (0.1 + k * 0.05) + lean * 0.05, 0, low * (k ? -0.1 : 0.5));
       // the legs: hip to hoof, the knee bending forward in front and the hock back behind
