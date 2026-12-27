@@ -56,7 +56,7 @@ const rod = (lands: number, x: number, on: "flagship" | "vigil" = "flagship"): V
 const lost = { shield: { until: 1e4 } };
 
 export const byrne: Staging = {
-  sky: { deep: "#04070c", dust: "#1d2c3a", glow: "#0d1c28", sun: [-0.78, 0.36, -0.3], sunTint: "#e6f2ff", sunSize: 0.9, fill: 0.26 },
+  sky: { deep: "#04070c", dust: "#1d2c3a", glow: "#0d1c28", sun: [-0.78, 0.36, -0.3], sunTint: "#e6f2ff", sunSize: 0.9, fill: 0.4 },
   world: { at: [7000, 0, 21000], r: 8300, land: "#4a5c6a", sea: "#2c4458", air: "#6f9cc4", seed: 8.1, shine: 0.12, ring: { inner: 10600, outer: 36000, tint: "#64798a" } },
   grade: { exposure: 1.1, dark: "#1f3a52", light: "#f0f6ff", bleach: 0.24 }, hand: 0.08, ice: true, rocks: ICE, dust: { y: 0, thick: 20, tint: "#b9d2e4", cover: 0.26 },
   actors: [
