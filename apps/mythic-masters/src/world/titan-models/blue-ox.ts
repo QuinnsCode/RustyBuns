@@ -12,9 +12,12 @@ const HEIGHT = 90, STRIDE = 40, LIFT = 6.5;
 const BODY = 0, NECK = 1, HEAD = 2, JAW = 3, EARS = 4, TAIL = 6, LEGS = 9;
 const JOINT: V3[] = [[0, 50, 0], [38, 60, 0], [58, 58, 0], [61, 46, 0], [56, 62, -10], [56, 62, 10], [-53, 66, 0], [-57, 52, 0], [-58, 38, 0]];
 const LEG = ([[1, -1], [1, 1], [-1, -1], [-1, 1]] as const).map(([fore, side]) => fore > 0
-  ? { fore, side, hip: [34, 62, 12 * side] as V3, knee: [36, 25, 13 * side] as V3, ankle: [34, 10, 13 * side] as V3 }
+  ? { fore, side, hip: [36, 62, 12 * side] as V3, knee: [35, 25, 13 * side] as V3, ankle: [34, 10, 13 * side] as V3 }
   : { fore, side, hip: [-30, 62, 12 * side] as V3, knee: [-39.5, 25, 13 * side] as V3, ankle: [-34, 10, 13 * side] as V3 });
 for (const l of LEG) JOINT.push(l.hip, l.knee, l.ankle);
+// A front leg has an elbow too, up against the ribs: it gives, so that the knee under it can stay straight while it holds the ox up.
+const ELBOWS = JOINT.length;
+for (const side of [-1, 1]) JOINT.push([31, 43, 12.6 * side]);
 const on = (bone: number): Rig => [bone + 1, 0, 0, 0]; // held by one bone; 0 is worked out from where the vertex is
 
 const HIDE: Paint = { color: 0x5079a0, rough: 0.92, kind: 0 }, TUFT: Paint = { ...HIDE, kind: 6 };
@@ -36,7 +39,7 @@ interface Tree { x: number; y: number; z: number; tall: number }
 function body(): { geometry: THREE.BufferGeometry; trees: Tree[]; chimney: V3 } {
   const clay = new Clay(), rnd = mulberry32(90), S = [1, -1] as const;
   const legs = LEG.map(({ fore, side: s }) => fore > 0
-    ? blend([ellipsoid([31, 52, 12 * s], [10.5, 20, 7.5], 0.12), cone([34, 44, 13 * s], [36, 27, 13 * s], 8.4, 4.7), ellipsoid([36.8, 25, 13 * s], [4.7, 5, 4.7]), cone([36, 23, 13 * s], [34.6, 12, 13 * s], 3.7, 3.6), ellipsoid([34, 10.5, 13 * s], [4.6, 3.6, 4.6]), cone([34, 9, 13 * s], [34.6, 6, 13 * s], 4.2, 5.4)], 2.3)
+    ? blend([ellipsoid([32, 53, 12 * s], [12, 20, 8.5], 0.12), ellipsoid([25, 43.5, 12.8 * s], [4.6, 4.2, 4]), cone([32.5, 43, 13 * s], [35, 28, 13 * s], 10.4, 6.3), ellipsoid([36.2, 25.2, 13 * s], [6.3, 5.4, 6.5]), ellipsoid([30.4, 25.6, 13 * s], [2.6, 3, 3.2]), cone([35, 22, 13 * s], [34.3, 13, 13 * s], 5.1, 4.9), ellipsoid([33.6, 11, 13 * s], [5.8, 4, 5.9]), ...S.map((toe) => cone([34, 10.5, 13 * s + toe], [34.4, 6.4, 13 * s + 3.4 * toe], 4.9, 4.1))], 1.9)
     : blend([ellipsoid([-33, 53, 11 * s], [14.5, 20, 8.5], -0.18), cone([-31, 42, 13 * s], [-38.5, 28, 13 * s], 9.2, 4.6), ellipsoid([-40.4, 26.5, 13 * s], [4.6, 5.6, 4]), cone([-39.6, 25, 13 * s], [-35, 12, 13 * s], 3.9, 3.7), ellipsoid([-34.4, 10.5, 13 * s], [4.7, 3.6, 4.6]), cone([-34.4, 9, 13 * s], [-33.8, 6, 13 * s], 4.2, 5.4)], 2.3));
   const trunk = blend([
     // chest, ribs, a belly that hangs, the rump falling away behind
@@ -95,13 +98,14 @@ function body(): { geometry: THREE.BufferGeometry; trees: Tree[]; chimney: V3 } 
     skinned(clay, (x, y, z) => { const c = cup(x, y, z), past = (Math.abs((z * s - 15.5) / 7.5) - 1) * 7.5; return Math.max((Math.hypot(c.across, c.out / c.thick) - 1) * c.thick, past); },
       [47, 44, s > 0 ? 7 : -24], [64, 68, s > 0 ? 24 : -7], 0.95, (p) => { const c = cup(p[0], p[1], p[2]); return c.out > 0.1 && Math.abs(c.across) < 0.62 && c.u > 0.12 ? { color: 0x5a4650, rough: 0.95, kind: 1 } : TUFT; }, () => on(EARS + (s > 0 ? 1 : 0)));
   }
-  LEG.forEach(({ ankle: [ax, , az] }, i) => { // a cloven hoof
+  LEG.forEach(({ ankle: [ax, , az], fore }, i) => { // a cloven hoof, the front pair broader: they carry the hump and the head
+    const big = fore > 0 ? 1.17 : 1;
     for (const s of S) clay.grid(5, 12, (u, v) => {
-      const a = v * Math.PI * 2, down = Math.min(u / 0.8, 1), r = u === 1 ? 0 : lerp(3.5, 5.7, down), z = Math.sin(a) * r * 0.62;
-      return [ax + Math.cos(a) * r * 1.08 + 0.2 + u * 1.9, 6.4 - down * 6.4, az + s * 3.0 + (s * z < 0 ? z * 0.78 : z)];
+      const a = v * Math.PI * 2, down = Math.min(u / 0.8, 1), r = u === 1 ? 0 : lerp(3.5, 5.7, down) * big, z = Math.sin(a) * r * 0.62;
+      return [ax + Math.cos(a) * r * 1.08 + 0.2 + u * 1.9, 6.4 - down * 6.4, az + s * 3.0 * big + (s * z < 0 ? z * 0.78 : z)];
     }, HOOF, on(LEGS + i * 3 + 2), true);
     // the dewclaws, high on the back of the foot
-    for (const s of S) clay.ball([ax - 4.4, 9.6, az + s * 2.1], [1.1, 1.5, 0.95], HOOF, 5, 8, on(LEGS + i * 3 + 2));
+    for (const s of S) clay.ball([ax - 4.4 * (fore > 0 ? 1.3 : 1), 9.6, az + s * 2.1 * big], [1.1, 1.5, 0.95], HOOF, 5, 8, on(LEGS + i * 3 + 2));
   });
   tube(clay, [[0, -51, 68, 0, 3.0], [0.15, -55.5, 63, 0, 2.4], [0.5, -58, 45, 0, 1.6], [0.72, -58, 33, 0, 1.7], [0.86, -58.5, 25, 0, 4.0], [1, -59, 14, 0, 0.3]], 26, 10, TUFT, (u) => on(TAIL + (u < 0.3 ? 0 : u < 0.62 ? 1 : 2)));
   // boulders on the hill, icicles under the belly
@@ -164,7 +168,7 @@ function shag(clay: Clay, n: THREE.BufferAttribute | THREE.InterleavedBufferAttr
   }
   return { from: start, root };
 }
-const LOCKS = 2940, FORELOCK = 330;
+const LOCKS = 2700, FORELOCK = 330;
 /** The locks take most of their light from the hide they lie on, or the coat would glitter like scales. */
 function comb(g: THREE.BufferGeometry, l: Locks) {
   const n = g.getAttribute("normal"), a = new THREE.Vector3(), b = new THREE.Vector3();
@@ -179,13 +183,16 @@ function weigh(g: THREE.BufferGeometry, locks: Locks) {
     if (given > 0) to.push([given - 1, 1]);
     else {
       const l = (x > 0 ? 0 : 2) + (z > 0 ? 1 : 0), leg = LEG[l]!, at = LEGS + l * 3, mid = (leg.hip[0] + leg.knee[0]) / 2;
-      const pull = ramp(60, 37, y) * ramp(2, 9, Math.abs(z)) * (1 - ramp(12, 21, Math.abs(x - mid)) * ramp(24, 32, y)), low = ramp(30, 20.5, y), foot = ramp(12, 7.5, y);
+      const pull = ramp(60, 37, y) * Math.max(ramp(2.5, 7.5, Math.abs(z)), ramp(26, 22, y)) * (1 - ramp(12, 21, Math.abs(x - mid)) * ramp(24, 32, y)), front = l < 2, low = front ? ramp(27.6, 22.4, y) : ramp(30, 20.5, y), foot = ramp(12, 7.5, y), bend = front ? ramp(51, 36, y) : 0;
+      const limb: [number, number][] = [[at, pull * (1 - bend)], [ELBOWS + l, pull * bend * (1 - low)], [at + 1, pull * (front ? bend : 1) * low * (1 - foot)], [at + 2, pull * low * foot]];
+      if (!front) { limb[0]![1] = pull * (1 - low); limb[1]![1] = 0; }
       // ahead of the shoulder what is left goes to the neck, then the head
       const neck = ramp(35, 53, x), head = ramp(53, 63, x), own = 1 - pull;
-      if (neck > 0 && y > 24) { to.push([BODY, own * (1 - neck)], [NECK, own * neck * (1 - head)], [HEAD, own * neck * head], [at, pull]); to.forEach(([b, v], k) => { idx[i * 4 + k] = b; w[i * 4 + k] = v; }); continue; }
-      to.push([BODY, 1 - pull], [at, pull * (1 - low)], [at + 1, pull * low * (1 - foot)], [at + 2, pull * low * foot]);
+      to.push([BODY, own * (1 - neck)], [NECK, own * neck * (1 - head)], [HEAD, own * neck * head], ...limb);
     }
-    to.forEach(([b, v], k) => { idx[i * 4 + k] = b; w[i * 4 + k] = v; });
+    // the four that hold it most, sharing the whole of it
+    const held = to.filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]).slice(0, 4), sum = held.reduce((a, [, v]) => a + v, 0);
+    held.map(([b, v]) => [b, v / sum] as const).forEach(([b, v], k) => { idx[i * 4 + k] = b; w[i * 4 + k] = v; });
   }
   g.setAttribute("skinIndex", new THREE.BufferAttribute(idx, 4)); g.setAttribute("skinWeight", new THREE.BufferAttribute(w, 4));
 }
@@ -312,6 +319,29 @@ export function blueOx(): Titan {
     if (down) { land(i, g.x, g.z, f.high); f.high = 0; }
   });
 
+  const aimed = (from: number, to: number, start: THREE.Vector3, end: THREE.Vector3) => q.setFromUnitVectors(a.copy(rest[to]!).sub(rest[from]!).normalize(), d.copy(end).sub(start).normalize());
+  /** `p` moved to where a joint goes between it and `to`: `l1` from it, `l2` from `to`, bent toward `way` (1 forward, -1 back). */
+  const joint = (p: THREE.Vector3, to: THREE.Vector3, l1: number, l2: number, way: number) => {
+    const line = to.clone().sub(p), far = Math.max(line.length(), 1e-3), along = (l1 * l1 - l2 * l2 + far * far) / (2 * far);
+    line.divideScalar(far);
+    const pole = new THREE.Vector3(way, 0, 0); pole.addScaledVector(line, -pole.dot(line)).normalize();
+    return p.clone().addScaledVector(line, along).addScaledVector(pole, Math.sqrt(Math.max(l1 * l1 - along * along, 0)));
+  };
+  const span = (from: number, to: number) => rest[from]!.distanceTo(rest[to]!);
+  /** A front leg. Lying down and getting up, it kneels, as cattle do. With weight on it, it is a post: the knee is locked and what slack there is goes into the elbow, behind. Only
+   *  a lifted hoof folds the knee, back and under. A hoof past its reach pulls the shoulder along the ribs, so no bone ever stretches. */
+  const foreleg = (i: number, hip: THREE.Vector3, foot: THREE.Vector3, up: number, fold: number) => {
+    const at = LEGS + i * 3, elbow = ELBOWS + i, arm = span(at, elbow), upper = span(elbow, at + 1), shin = span(at + 1, at + 2);
+    const ahead = ramp(2, 18, foot.x - hip.x), knee = 0.06 + Math.max(up * 1.2 * (1 - 0.55 * ahead), fold * 2.1), longest = Math.sqrt(upper ** 2 + shin ** 2 + 2 * upper * shin * Math.cos(0.06));
+    let far = hip.distanceTo(foot); const past = far - (arm + longest) * 0.998;
+    if (past > 0) { hip.addScaledVector(d.copy(foot).sub(hip).normalize(), past); far -= past; }
+    const post = clamp(Math.sqrt(upper ** 2 + shin ** 2 + 2 * upper * shin * Math.cos(knee)), far - arm * 0.998, Math.min(longest, far + arm * 0.998));
+    const e = joint(hip, foot, arm, post, -1), k = joint(e, foot, upper, shin, 1);
+    pose(at, hip, aimed(at, elbow, hip, e)); pose(elbow, e, aimed(elbow, at + 1, e, k)); pose(at + 1, k, aimed(at + 1, at + 2, k, foot));
+    // the hoof hangs off the shin while it is up, and is flat again before it lands
+    pose(at + 2, foot, q.identity().slerp(bones[at + 1]!.quaternion, clamp(Math.max(up * 0.9 * (1 - 0.6 * ahead), fold), 0, 1)).multiply(qb.setFromEuler(E.set(0, 0, -up * 0.3 * (1 - 0.8 * ahead) - fold * 0.3))));
+  };
+
   return {
     group, length: HEIGHT, mouth: 80,
     update(dt, s) {
@@ -344,7 +374,8 @@ export function blueOx(): Titan {
       feet.forEach((f, i) => {
         const l = LEG[i]!, at = LEGS + i * 3, fold = (l.fore > 0 ? front : back) / 30, hold = bones[BODY]!;
         const hip = rest[at]!.clone().sub(rest[BODY]!).applyQuaternion(hold.quaternion).add(hold.position);
-        const foot = new THREE.Vector3(lerp(f.x, l.ankle[0] + l.fore * 9 + 4, fold), 10 + f.up * LIFT - fold * 4, lerp(f.z, l.ankle[2] + l.side * 5, fold));
+        const foot = new THREE.Vector3(lerp(f.x, l.ankle[0] + (l.fore > 0 ? -9 : -5), fold), 10 + f.up * LIFT - fold * 4, lerp(f.z, l.ankle[2] + l.side * 5, fold));
+        if (l.fore > 0) { foreleg(i, hip, foot, f.up, fold); return; }
         const l1 = rest[at]!.distanceTo(rest[at + 1]!), l2 = rest[at + 1]!.distanceTo(rest[at + 2]!), way = b.copy(foot).sub(hip), far = way.length(), near = Math.min(far, (l1 + l2) * 0.999);
         way.normalize();
         const along = (l1 * l1 - l2 * l2 + near * near) / (2 * near), out = Math.sqrt(Math.max(l1 * l1 - along * along, 0)), pole = c.set(l.fore, 0, 0);
