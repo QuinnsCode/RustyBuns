@@ -17,8 +17,8 @@ function hull(d: number, a: number): V3 {
   const [top, low, wide] = curve(BODY, d) as [number, number, number], c = Math.cos(a), s = Math.sin(a);
   return [NOSE - d, c > 0 ? -low * c : -top * Math.sign(c) * Math.abs(c) ** 0.92, wide * Math.sign(s) * Math.abs(s) ** 0.9];
 }
-const HIDE: Paint = { color: 0x4a5459, rough: 0.55, kind: 0 }, GUM: Paint = { color: 0x8f4a4c, rough: 0.28, kind: 1 }, TOOTH: Paint = { color: 0xf4eedd, rough: 0.25, kind: 2 };
-const THROAT = (deep: number): Paint => ({ color: new THREE.Color(0x6e2f36).lerp(new THREE.Color(0x14060a), deep).getHex(), rough: 0.4, kind: 1 });
+const HIDE: Paint = { color: 0x4a5459, rough: 0.55, kind: 0 }, GUM: Paint = { color: 0x6b3538, rough: 0.22, kind: 1 }, TOOTH: Paint = { color: 0xf4eedd, rough: 0.25, kind: 2 };
+const THROAT = (deep: number): Paint => ({ color: new THREE.Color(0x481d23).lerp(new THREE.Color(0x14060a), deep).getHex(), rough: 0.4, kind: 1 });
 
 /** A fin: its front and back edges as curves from root to tip, a thick front and a thin back. */
 function fin(clay: Clay, front: readonly V3[], back: readonly V3[], thick: number, axis: V3, flap = 0, nu = 14) {
@@ -58,11 +58,13 @@ function body(): THREE.BufferGeometry {
     for (const flip of [true, false]) clay.grid(8, 4, (u, _v) => { const d = M(0.5 + 0.5 * u), p = hull(d, side * lip(d)); return [p[0], p[1], p[2] * (flip ? 0.985 : 0.97)]; }, (u) => THROAT(0.25 + 0.5 * u), (u, v) => [v * (1 - 0.12 * Math.sin(v * Math.PI) * (1 - u)), 0, 0, 0], flip);
     for (let row = 0; row < 3; row++) for (let i = 0; i < 13; i++) {
       if (rnd() < 0.07) continue;
-      const u = (i + 0.5 + row * 0.35 + (rnd() - 0.5) * 0.3) / 13.6, p = upperAt(u, side), size = (1.75 - 1.05 * u) * (0.72 + rnd() * 0.45) * (1 - row * 0.2);
+      const u = (i + 0.5 + row * 0.35 + (rnd() - 0.5) * 0.3) / 13.6, p = upperAt(u, side), size = (1.75 - 1.05 * u) * (0.6 + rnd() * 0.7) * (1 - row * 0.2);
+      // no wider than the room it has: packed at the tip of the snout they ran together into one white slab
+      const next = upperAt(Math.min(1, u + 1 / 13.6), side), room = 0.46 * Math.hypot(next[0] - p[0], next[1] - p[1], next[2] - p[2]);
       const at: V3 = [p[0] - 0.2 - row * 0.55, p[1] + 2.12 + row * 0.15, p[2] * (0.9 - row * 0.08)], out = Math.atan2(p[2], p[0] - (NOSE - 11));
-      tooth(clay, at, size, 0.62 * size, out, -1, 0.12 + row * 0.5, UP);
-      const q = hull(M(0.03 + 0.85 * u * u), side * lip(M(0.03 + 0.85 * u * u))), s2 = (1.35 - 0.75 * u) * (0.72 + rnd() * 0.45) * (1 - row * 0.2);
-      tooth(clay, [q[0] - 0.45 - row * 0.5, q[1] - 0.25, q[2] * (0.86 - row * 0.09)], s2, 0.4 * s2, out, 1, 0.15 + row * 0.35, JAW);
+      tooth(clay, at, Math.min(size, 3.4 * room + 0.5), Math.min(0.62 * size, room), out, -1, 0.12 + row * 0.5, UP);
+      const q = hull(M(0.03 + 0.85 * u * u), side * lip(M(0.03 + 0.85 * u * u))), s2 = (1.35 - 0.75 * u) * (0.6 + rnd() * 0.7) * (1 - row * 0.2);
+      tooth(clay, [q[0] - 0.45 - row * 0.5, q[1] - 0.25, q[2] * (0.86 - row * 0.09)], s2, Math.min(0.4 * s2, 0.9 * room), out, 1, 0.15 + row * 0.35, JAW);
     }
     clay.grid(14, 2, (u, v) => { const p = upperAt(u, side); return [p[0] - 0.25 - 1.0 * v, p[1] - 0.12 - 0.35 * v, p[2] * 0.9 - side * 0.5 * v]; }, GUM, JAW, side > 0);
     // the eye: big, dark, with a ring of pale skin, and a catchlight
@@ -164,13 +166,13 @@ const PELT = `
   // creases round the neck, and a skin of tiny teeth that only shows up close
   h += 0.12 * mid + 0.02 * tFbm( p * vec3( 0.5, 1.6, 1.6 ), 5.0, px );
   float grain = tNoise( p * vec3( 9.0, 22.0, 22.0 ) ) * ( 1.0 - smoothstep( 0.02, 0.05, px ) ); h += grain * 0.012; col *= 0.95 + 0.1 * grain;
-  rough = mix( 0.42, 0.38, belly ) + 0.12 * mid;`;
+  rough = 0.22 + 0.2 * mid + 0.1 * belly;`;
 
 const BREACH = 9; // seconds from the first swell to the last of the splash
 
 export function megalodon(): Titan {
   const group = new THREE.Group(), skin = titanSkin({ pelt: PELT, helpers: HELPERS, length: LENGTH, sea: true });
-  const mesh = new THREE.Mesh(body(), skin.material), foam = wake(260, 150), spray = clouds(230, 60), birds = gulls(22, [-6, 26, 0], [34, 11, 34], 61), mouth = new THREE.Object3D();
+  const mesh = new THREE.Mesh(body(), skin.material), foam = wake(260, 150), spray = clouds(460, 60), birds = gulls(22, [-6, 26, 0], [34, 11, 34], 61), mouth = new THREE.Object3D();
   mesh.name = "megalodon"; mesh.frustumCulled = false; mouth.name = "mouth";
   group.add(mesh, foam.mesh, spray.mesh, birds.mesh, mouth); group.name = "titan megalodon";
   const spine = new Spine(skin, NOSE, 57), u = skin.uniforms;
@@ -225,9 +227,9 @@ export function megalodon(): Titan {
       spine.point(NOSE - 10, P);
       foam.swell(P.x, P.z, 19, up ? 7.5 * ramp(0.1, 1.35, rise) * (1 - ramp(1.5, 2.6, rise)) : s.phase === "hunt" ? 1.5 * ramp(4, 14, v) : 0);
       const r = spray.rnd;
-      if (up && ((rise > 1 && rise < 3.8) || (rise > 5.6 && rise < 7.6))) for (splash += dt * 34; splash > 1; splash--) {
-        const h = hits[Math.floor(r() * hits.length)], a = r() * 6.28, k = 5 + r() * 9;
-        if (h) spray.throwUp([h.x + Math.cos(a) * h.r, 0.5, h.z + Math.sin(a) * h.r * 1.5], [Math.cos(a) * k + v, 9 + r() * 14, Math.sin(a) * k], { life: 2.6 + r() * 1.6, from: 1.5, to: 7 + r() * 5, fall: 9.8, drag: 0.25, alpha: 0.9, wet: true });
+      if (up && ((rise > 1 && rise < 3.8) || (rise > 5.6 && rise < 7.6))) for (splash += dt * 80; splash > 1; splash--) {
+        const h = hits[Math.floor(r() * hits.length)], a = r() * 6.28, k = 4 + r() * 12;
+        if (h) spray.throwUp([h.x + Math.cos(a) * h.r, 0.5, h.z + Math.sin(a) * h.r * 1.5], [Math.cos(a) * k + v, 9 + r() * 14, Math.sin(a) * k], { life: 1.8 + r() * 1.6, from: 1, to: 2.4 + r() * 2.6, fall: 9.8, drag: 0.05, alpha: 1, wet: true });
       } else if (hits.length && v > 3) {
         // the bow wave: water shouldered up and aside where the back meets the sea
         if (s.phase === "hunt" && r() < dt * v * 0.9) { const side = r() < 0.5 ? 1 : -1; spine.point(NOSE - 9 - r() * 5, P); spray.throwUp([P.x, 0.2, P.z + side * 7.5], [v * 0.5, 2 + r() * 2.4, side * (5 + r() * 3)], { life: 1.7 + r() * 0.6, from: 0.8, to: 2.8 + r() * 1.2, fall: 7, drag: 0.4, alpha: 0.95, wet: true }); }
@@ -237,17 +239,20 @@ export function megalodon(): Titan {
       } }
       // sixty metres of it comes out, and goes back in: a column, a ring thrown outward, and sheets that fall for seconds after
       const out = rise > 1.25 && before <= 1.25, back = rise > 5.7 && before <= 5.7;
-      if (up && (out || back)) { spine.point(NOSE - 14, P); white[out ? 0 : 1] = { x: P.x, z: P.z, age: 0 }; for (let k = 0; k < (out ? 52 : 96); k++) {
-        const a = r() * 6.28, tall = k < (out ? 26 : 52), side = k % 2 ? 1 : -1; spine.point(NOSE - 4 - r() * 22, P);
-        if (tall) spray.throwUp([P.x + (r() - 0.5) * 8, 0, P.z + side * (6 + r() * 3)], [v * 0.7 + (r() - 0.5) * 6, (out ? 12 : 19) + r() * 14, side * (4 + r() * 8)], { life: 4.4 + r() * 1.6, from: out ? 2.2 : 3, to: (out ? 6 : 8.5) + r() * 4, fall: 9.8, drag: 0.08, alpha: 1, wet: k % 5 !== 0 });
-        else spray.throwUp([P.x + Math.cos(a) * 6, 1, P.z + Math.sin(a) * 6], [v * 0.6 + Math.cos(a) * (out ? 19 : 31), 4 + r() * (out ? 5 : 8), Math.sin(a) * (out ? 19 : 31)], { life: 3 + r() * 1.4, from: 2, to: 8 + r() * 5, fall: 7, drag: 0.35, alpha: 0.95, wet: k % 4 !== 0 });
+      if (up && (out || back)) { spine.point(NOSE - 14, P); white[out ? 0 : 1] = { x: P.x, z: P.z, age: 0 }; for (let k = 0; k < (out ? 130 : 250); k++) {
+        // most of it goes up in a crown leaning outward, some is thrown flat; one bit in nine is the mist that hangs after
+        const a = r() * 6.28, high = r(), flat = k % 3 === 0, side = Math.sin(a) < 0 ? -1 : 1, big = out ? 1 : 1.45; spine.point(NOSE - 4 - r() * 22, P);
+        const x = P.x + Math.cos(a) * 5, z = P.z + side * (4 + r() * 4);
+        if (k % 9 === 0) spray.throwUp([x, 3 + r() * 8, z], [v * 0.4 + Math.cos(a) * 3, 5 + r() * 7, Math.sin(a) * 4], { life: 4 + r() * 3, from: 3, to: 9 + r() * 7, fall: 1.6, drag: 0.5, alpha: 0.32 });
+        else if (flat) spray.throwUp([x, 0.6, z], [v * 0.6 + Math.cos(a) * (14 + r() * 12) * big, (3 + r() * 6) * big, Math.sin(a) * (14 + r() * 12) * big], { life: 1.7 + r() * 1.1, from: 1.2, to: 3 + r() * 2.5, fall: 9.8, drag: 0.12, alpha: 1, wet: true });
+        else spray.throwUp([x, 0, z], [v * 0.7 + Math.cos(a) * (3 + 7 * high), (8 + 17 * (1 - high * 0.55) * (0.6 + r() * 0.5)) * big, side * (2 + 9 * high)], { life: (2.6 + r() * 1.6) * (out ? 1 : 1.25), from: 1.2, to: 2.8 + r() * 3 * big, fall: 9.8, drag: 0.04, alpha: 1, wet: true });
       } }
       before = rise;
       // water still pouring off it in the air
-      if (up && rise > 1.6 && rise < 6.6) for (pour += dt * 60; pour > 1; pour--) {
+      if (up && rise > 1.6 && rise < 6.6) for (pour += dt * 95; pour > 1; pour--) {
         // off the belly in sheets, and in strings off the tips of its two great fins
         const fin = r() < 0.35, side = r() < 0.5 ? 1 : -1, d = fin ? 21 + r() * 4 : 8 + r() * 40; spine.point(NOSE - d, P);
-        if (P.y > 1) spray.throwUp([P.x - (fin ? 4 : 0), P.y - (fin ? 6 + r() * 5 : 5.5), P.z + side * (fin ? 9 + r() * 6 : r() * 4)], [v * 0.75, -2 - r() * 3, side * r() * 1.5], { life: 1.7 + r() * 0.8, from: fin ? 0.7 : 1.5, to: fin ? 2.6 : 4.4, fall: 9.8, alpha: 1, wet: true });
+        if (P.y > 1) spray.throwUp([P.x - (fin ? 4 : 0), P.y - (fin ? 6 + r() * 5 : 5.5), P.z + side * (fin ? 9 + r() * 6 : r() * 4)], [v * 0.75, -2 - r() * 3, side * r() * 1.5], { life: 1.7 + r() * 0.8, from: fin ? 0.6 : 1.3, to: fin ? 1.6 : 2.9, fall: 9.8, alpha: 1, wet: true });
       }
       spray.update(dt, v, s.turn); birds.update(dt);
       birds.mesh.visible = s.phase !== "leave";

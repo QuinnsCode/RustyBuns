@@ -66,28 +66,32 @@ varying vec2 vAt; varying float vHeap; uniform float uTime, uGone; uniform vec4 
 interface Bit { x: number; y: number; z: number; vx: number; vy: number; vz: number; age: number; life: number; from: number; to: number; fall: number; drag: number; alpha: number; wet: number }
 /** Soft round clouds that grow, drift and fade: snow, dust, breath; or, `wet`, thrown water, torn into drops and strings. `throwUp` starts one. */
 export function clouds(max: number, seed: number, color = 0xf2f7fa) {
-  const g = new THREE.InstancedBufferGeometry(), at = new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4), look = new THREE.InstancedBufferAttribute(new Float32Array(max * 3), 3), rnd = mulberry32(seed);
+  const g = new THREE.InstancedBufferGeometry(), at = new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4), look = new THREE.InstancedBufferAttribute(new Float32Array(max * 3), 3), fly = new THREE.InstancedBufferAttribute(new Float32Array(max * 3), 3), rnd = mulberry32(seed);
   g.setAttribute("position", new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3));
   g.setAttribute("normal", new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], 3));
   g.setIndex([0, 1, 2, 0, 2, 3]);
-  g.setAttribute("aAt", at); g.setAttribute("aLook", look); g.instanceCount = 0;
+  g.setAttribute("aAt", at); g.setAttribute("aLook", look); g.setAttribute("aFly", fly); g.instanceCount = 0; fly.setUsage(THREE.DynamicDrawUsage);
   at.setUsage(THREE.DynamicDrawUsage); look.setUsage(THREE.DynamicDrawUsage);
   const material = new THREE.MeshLambertMaterial({ color, emissive: 0x8fa0ac, emissiveIntensity: 0.15, transparent: true, depthWrite: false });
   material.customProgramCacheKey = () => "titan-clouds";
   material.onBeforeCompile = (s) => {
-    s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute vec4 aAt; attribute vec3 aLook; varying vec2 vUvc; varying vec3 vLook; varying float vOver, vWide;")
-      .replace("#include <project_vertex>", "vUvc = position.xy; vLook = aLook; vWide = aAt.w; vOver = aAt.y / aAt.w + position.y; vec4 mvPosition = modelViewMatrix * vec4( aAt.xyz, 1.0 ); mvPosition.xy += position.xy * aAt.w; gl_Position = projectionMatrix * mvPosition;");
+    s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute vec4 aAt; attribute vec3 aLook, aFly; varying vec2 vUvc; varying vec3 vLook; varying float vOver, vWide;")
+      .replace("#include <project_vertex>", "vUvc = position.xy; vLook = aLook; vWide = aAt.w; vOver = aAt.y / aAt.w + position.y; vec4 mvPosition = modelViewMatrix * vec4( aAt.xyz, 1.0 ); \n// thrown water is drawn out along its own flight, so a splash is all streaks and arcs\nvec2 way = ( modelViewMatrix * vec4( aFly, 0.0 ) ).xy; float rush = length( way ), wet_ = step( 0.5, aLook.z ); way = rush > 0.5 ? way / rush : vec2( 0.0, 1.0 );\nmvPosition.xy += mix( position.xy * aAt.w, ( way * position.y * ( 1.0 + min( rush * 0.055, 0.95 ) ) + vec2( way.y, - way.x ) * position.x * 0.86 ) * aAt.w, wet_ ); gl_Position = projectionMatrix * mvPosition;");
     s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>\nvarying vec2 vUvc; varying vec3 vLook; varying float vOver, vWide;\n${NOISE}`)
       .replace("#include <color_fragment>", `#include <color_fragment>
 float puff = tFbm( vec3( vUvc * 1.3, vLook.y ), 1.5, 0.0 ), edge = 1.0 - smoothstep( 0.15, 1.0, length( vUvc ) + ( puff - 0.5 ) * 1.1 );
 diffuseColor.rgb *= 0.72 + 0.5 * puff + 0.1 * vUvc.y; diffuseColor.a = edge * vLook.x * ( 0.55 + 0.8 * puff ) * smoothstep( -0.05, 0.55, vOver ); if ( vLook.z > 0.5 ) { // water: strings and drops with sky between them, thinning toward the rim
-  // streaks that hang from where they were thrown, beads between them, a denser white heart and a rim you see the sea through
-  vec2 fall = vec2( vUvc.x * 7.0 + 1.6 * tNoise( vec3( vUvc * 2.0, vLook.y ) ), vUvc.y * 1.9 );
-  float lump = tFbm( vec3( vUvc * 1.7, vLook.y ), 1.2, 0.0 ), streak = tFbm( vec3( fall, vLook.y + 3.0 ), 1.0, 0.0 ), bead = tNoise( vec3( vUvc * vec2( 13.0, 7.0 ), vLook.y ) ), body = 1.0 - length( vUvc * vec2( 1.15, 1.0 ) );
-  float mass = 0.4 * lump + 0.55 * streak + 0.1 * bead + 0.66 * body - 0.6, thick = smoothstep( 0.0, 0.42, mass );
-  float lit = clamp( 0.5 + 0.55 * vUvc.y + 1.1 * ( lump - 0.5 ) + 0.5 * ( streak - 0.5 ), 0.0, 1.0 );
-  diffuseColor.rgb = mix( vec3( 0.66, 0.76, 0.8 ), vec3( 1.0, 1.0, 0.99 ), lit * ( 0.45 + 0.55 * thick ) );
-  diffuseColor.a = ( 0.92 * thick + 0.4 * smoothstep( 0.0, 0.05, mass ) * smoothstep( 0.5, 0.75, bead ) ) * smoothstep( 0.0, 0.2, body ) * min( vLook.x * 1.2, 1.0 ) * smoothstep( 0.3, 0.75, vOver ); }
+  // a burst is hundreds of soft, thin veils: where they lie over each other it is white water, and at its edge you see through them to single drops
+  float age = vLook.z - 1.0, far_ = length( vUvc ), ragged = tFbm( vec3( vUvc * vec2( 2.4, 1.5 ), vLook.y ), 1.2, 0.0 );
+  float body_ = 1.0 - smoothstep( 0.05, 0.95, far_ + 1.5 * ( ragged - 0.5 ) ), rim = 1.0 - smoothstep( 0.6, 1.0, far_ );
+  float torn = smoothstep( mix( 0.3, 0.52, age ), mix( 0.62, 0.74, age ), tFbm( vec3( vUvc.x * 6.0, vUvc.y * 2.6, vLook.y + 9.0 ), 1.0, 0.0 ) );
+  vec2 grid_ = vUvc * vec2( 9.0, 7.0 ) + vLook.y, cell_ = floor( grid_ ), in_ = fract( grid_ ) - 0.5; float luck = tHash( vec3( cell_, floor( vLook.y ) ) ), luck2 = tHash( vec3( cell_ + 7.0, floor( vLook.y ) ) );
+  float bead = ( 1.0 - smoothstep( 0.03, 0.09 + 0.12 * luck2 * luck2, length( ( in_ - 0.6 * ( vec2( luck, luck2 ) - 0.5 ) ) * vec2( 1.0, 0.7 ) ) ) ) * step( 0.5, luck ) * rim * smoothstep( 0.02, 0.35, age );
+  float mass = body_ * mix( 0.3, 0.78, torn ) * ( 1.0 - 0.7 * smoothstep( 0.3, 0.85, age ) );
+  // the sun is on the top of every lump of it, and the sea's own blue is in its shade
+  float lit_ = clamp( 0.42 + 0.5 * ( tFbm( vec3( vUvc * 1.6 + vec2( 0.0, 0.35 ), vLook.y ), 1.2, 0.0 ) - ragged ) * 4.0 + 0.3 * smoothstep( 0.0, 5.0, vOver ) + 0.25 * torn, 0.0, 1.0 );
+  diffuseColor.rgb = mix( vec3( 0.34, 0.5, 0.58 ), vec3( 1.0 ), max( lit_, bead ) );
+  diffuseColor.a = max( mass, 0.75 * bead ) * min( vLook.x * 1.2, 1.0 ) * smoothstep( -0.1, 0.35, vOver ); }
 if ( diffuseColor.a < 0.008 ) discard;
 #ifdef USE_LOGARITHMIC_DEPTH_BUFFER
 // a lumpy ball of a depth, not a flat card's: what it meets goes into it raggedly instead of being sliced
@@ -124,9 +128,10 @@ else {
       bits.forEach((b, i) => {
         const t = b.age / b.life;
         at.setXYZW(i, b.x, b.y, b.z, b.from + (b.to - b.from) * Math.sqrt(t));
-        look.setXYZ(i, b.alpha * Math.min(1, t * 8) * (1 - t) ** 1.3, (b.life * 731) % 50, b.wet);
+        look.setXYZ(i, b.alpha * Math.min(1, t * 8) * (1 - t) ** (b.wet ? 0.6 : 1.3), (b.life * 731) % 50, b.wet ? 1 + t : 0);
+        fly.setXYZ(i, b.vx, b.vy, b.vz);
       });
-      g.instanceCount = bits.length; at.needsUpdate = look.needsUpdate = true;
+      g.instanceCount = bits.length; at.needsUpdate = look.needsUpdate = fly.needsUpdate = true;
       mesh.visible = bits.length > 0;
     },
   };
