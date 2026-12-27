@@ -78,6 +78,7 @@ export class Searchlights {
       this.root.add(base); return { seat, base, head, arms, glass: glass.color, shaft: uniforms, light, beam: shaft };
     });
   }
+  get lights(): readonly THREE.SpotLight[] { return this.all.map((o) => o.light); }
   /** Each hung on the piece of the hull it stands on, by how far along her it is; no `on`, and all come back to `root`. */
   bolt(on?: (x: number) => THREE.Object3D) { for (const { seat, base } of this.all) { const to = on?.(seat.x) ?? this.root; if (base.parent !== to) to.add(base); } }
   /** `aim`: what each looks at, in the ship's frame (the last one serves for the rest); none, and it lies where it was. `k`: how brightly they burn, 0 to 1. `reach`: how long a shaft is when what it looks at is nearer than that. */
