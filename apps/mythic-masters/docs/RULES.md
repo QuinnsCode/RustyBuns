@@ -59,6 +59,7 @@ From the code: src/journey.ts nextUp, heal; src/main.ts (the result note); src/w
 - You can meet a region's boss before you reach its lair, in the wild or on a trail's stone. You can fight it there, but you cannot bind it until you have beaten it in its own lair.
 - The Book opens at its middle and you trace the creature's signs, one for each of its fields. A region's boss needs the Book's seal too. Trace 90% of each sign close enough and the creature is bound. No dice are rolled.
 - The weaker the creature is, the further off the line your hand may be, and the longer the ink lasts. A boss forgives less.
+- If you tracked it first, and you meet it inside the ring on your map, its signs are 15% easier to trace. You still have to wear it down as far.
 - You get 3 tries of ink in each fight. Ink runs out slowly while you draw and fast when you stray. If it runs dry, the creature tears free and the try is gone. The fight waits while you draw, except in a co-op fight, where your friends hold it off.
 - You cannot bind a creature that is knocked out. If you knock it out first, it gets away.
 - In a fight the Book says this itself, on its scrap of paper under the bind box: how far to wear the foe down, how many signs it takes, that a knocked-out one can't be bound, when to press, and how a try went. On a journey's first fight with ink, it says what ink is.

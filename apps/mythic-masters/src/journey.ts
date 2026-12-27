@@ -175,11 +175,13 @@ export function shareXp(party: Member[], fighter: Member, foeLevel: number): num
 export const INK = 3; // tries per fight
 /** Health (as a fraction of full) below which a creature can be bound: a wild one when worn down, a mythic when nearly out. */
 export const bindBelow = (mythic: boolean) => (mythic ? 0.3 : 0.45);
+/** How much easier the signs of one you tracked to its ring are (src/world/tracks.ts). It can't be tried any sooner. */
+export const TRACKED = 0.15;
 /** How easy its signs are to trace (src/sigils.ts), or null while it is too strong to bind at all: 0 at `bindBelow`, 1 as
  *  its health goes to nothing. A trace close enough always binds; there are no dice. */
-export function bindEase(hpFrac: number, mythic: boolean): number | null {
+export function bindEase(hpFrac: number, mythic: boolean, tracked = false): number | null {
   const top = bindBelow(mythic);
-  return hpFrac > top ? null : 1 - clamp(hpFrac / top, 0, 1);
+  return hpFrac > top ? null : Math.min(1, 1 - clamp(hpFrac / top, 0, 1) + (tracked ? TRACKED : 0));
 }
 
 // --- the save: your line-up, the journal, what you've seen, how far each trail goes --------------------------------
@@ -199,6 +201,10 @@ export const Journey = obj({
   sights: arr(str(40), 2000, { drop: true }),
   /** Sighting-board contracts (src/world/hunts.ts, by board id): 0 taken, 1-3 signs read, 4 closed. */
   hunts: opt(rec(int(0, 4), 500)),
+  /** The cryptids you are tracking (src/world/tracks.ts), by id: the region, the den and the signs found. */
+  tracks: opt(rec(obj({ n: int(1, 64), den: str(24), s: int(0, 3) }), 100)),
+  /** What you asked the Book to point at (src/quests.ts), by its id. Missing, it points down the road. */
+  follow: opt(str(80)),
   /** The clues heard in each region (src/cases.ts), by region number, in the order heard. Missing on a save from before cases. */
   cases: opt(rec(arr(str(32), 12), 64)),
   /** Nights begun on this journey (src/world/night.ts); missing until the first, which Gary walks with you. */

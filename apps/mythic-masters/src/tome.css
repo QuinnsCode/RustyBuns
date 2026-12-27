@@ -1926,6 +1926,18 @@ body:has(#worldHud:not([hidden])):not(:has(.title:not([hidden]), .select:not([hi
 .happenings time { font: italic 400 16px/1.2 var(--f-hand); color: var(--ink-faded); }
 .happenings .mark { margin: 0; }
 
+/* what we are doing: five kinds, each in its own ink */
+.doing { --story: var(--blood); --rivals: #63305f; --side: #7a5310; --hunt: var(--moss); --catch: #23506e; }
+.k-story { --kind: var(--story); } .k-rivals { --kind: var(--rivals); } .k-side { --kind: var(--side); } .k-hunt { --kind: var(--hunt); } .k-catch { --kind: var(--catch); }
+.doing h3 { display: flex; align-items: center; gap: 8px; margin: 14px 0 2px; font: 600 21px/1.1 var(--f-title); color: var(--kind) !important; }
+.doing h3 .icon { width: 22px; height: 22px; flex: none; }
+.doing ol { list-style: none; margin: 0; padding: 0; } .doing p.dim { margin: 2px 0 4px 30px; font-size: 16px; }
+.paper .doing button { display: block; width: 100%; margin: 0; padding: 7px 10px 8px 30px; border: 1.5px solid transparent; border-radius: 6px; background: none; box-shadow: none; color: var(--ink-b); text-align: left; font: 400 17px/1.32 var(--f-book); white-space: normal; }
+.paper .doing button:hover { background: rgba(60, 40, 20, 0.07); }
+.paper .doing button[aria-pressed="true"] { border-color: var(--kind); background: rgba(255, 245, 220, 0.45); }
+.doing button b { font: 600 18px/1.2 var(--f-title); color: var(--kind); } .doing button .icon { width: 15px; height: 15px; margin-left: 6px; vertical-align: -2px; color: var(--kind); }
+.doing button span { display: block; } .doing button small { display: block; font-size: 15px; line-height: 1.3; color: var(--ink-faded); }
+
 /* the signs, and tracing one */
 .signs { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px 10px; }
 .paper .signs button { display: grid; justify-items: center; gap: 1px; margin: 0; padding: 8px 4px; border: 1.5px solid transparent; border-radius: 6px; background: none; box-shadow: none; color: var(--ink-b); text-align: center; }
