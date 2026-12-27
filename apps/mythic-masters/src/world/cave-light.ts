@@ -68,7 +68,7 @@ export function gather(cave: Cavity, lamps: readonly Lamp[], x: number, y: numbe
   }
   const n = Math.hypot(dirs.x, dirs.y, dirs.z) || 1;
   // by a lamp the eye closes a little: near stone is bright, never burnt out
-  const knee = 1 / (1 + 0.32 * Math.max(r, g, b)); r *= knee; g *= knee; b *= knee;
+  const knee = 1 / (1 + 0.6 * Math.max(r, g, b)); r *= knee; g *= knee; b *= knee;
   let ao = 1;
   for (const e of [0.5, 1.3, 2.6]) ao -= Math.max(0, e + cave.at(x + nx * e, y + ny * e, z + nz * e)) / e * 0.27;
   lit[i] = r; lit[i + 1] = g; lit[i + 2] = b; lit[i + 3] = s;

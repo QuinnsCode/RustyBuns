@@ -34,7 +34,7 @@ export const KITS: Record<number, Kit> = {
   // a hill of fallen granite: boulders on boulders, daylight between them
   3: { ...BARE, rough: 1.5, hole: true, stone: 0x9a9890, band: 0x6a6a68, rocks: 30, boulders: 3.4, layers: 0.1, wet: 0.35 },
   // a smooth black tube the lava ran out of, its last drips set on the roof
-  4: { ...BARE, rough: 0.3, beds: 0.18, hole: true, stone: 0x3c3432, band: 0x6a3a28, roof: 0.3, long: 0.55, rocks: 5, layers: 0.35, wet: 0.45 },
+  4: { ...BARE, rough: 0.3, beds: 0.18, hole: true, stone: 0x7a685c, band: 0x7a4630, roof: 0.3, long: 0.55, rocks: 5, layers: 0.35, wet: 0.45 },
   // pale rock the lake has scooped
   5: { ...BARE, rough: 1.2, beds: 0.3, hole: true, stone: 0xd8d0b8, band: 0x9a9070, roof: 0.07, long: 1.4, domes: 2, curtains: 3, pools: 6, small: 1, hung: 1, rocks: 8, layers: 0.6, flow: 0.3, wet: 0.9 },
   // the grandest: orange canyon rock, then the great room
