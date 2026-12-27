@@ -1,23 +1,25 @@
 // The Liberation's paint: plate cut from other ships and welded on, so no two pieces agree. Oxide primer, old coats, bare
-// rolled steel; rust along every edge, running down from the seams; scorched blue at the welds, soot by the drives.
+// rolled steel; rust along every edge, running down from the seams; scorched blue at the welds, soot by the drives. And in
+// the middle of all that, what the crew is proud of: oxblood panels rubbed with wax, a bone stripe on the biggest, and
+// engine pipes kept polished until the heat turned them blue. She is a wreck to look at and somebody has tuned her.
 import * as THREE from "three";
 import type { Coat } from "./kit.ts";
 import { NOISE, coat } from "./paint.ts";
 
-type Look = { color: number; rough: number; metal: number; /** How much of it is somebody else's plate. */ odd: number; rust: number; /** Buckled between its frames, metres. */ dent: number };
+type Look = { color: number; rough: number; metal: number; /** How much of it is somebody else's plate. */ odd: number; rust: number; /** Waxed, 0 to 1. */ wax?: number; /** Buckled between its frames, metres. */ dent: number };
 const LOOKS: { readonly [C in Coat]?: Look } = {
   // Five dead ships' paint: the yards' own brown, a tanker's bone, red lead, a navy grey, a freighter's green.
-  armour: { color: 0x4b3a31, rough: 0.66, metal: 0.18, odd: 0.05, rust: 0.95, dent: 1 },
-  band: { color: 0x8f8064, rough: 0.6, metal: 0.06, odd: 0.05, rust: 0.95, dent: 1 },
-  primer: { color: 0x63291c, rough: 0.72, metal: 0.05, odd: 0.05, rust: 0.8, dent: 1 },
-  haze: { color: 0x4a545f, rough: 0.58, metal: 0.16, odd: 0.05, rust: 0.9, dent: 1 },
-  olive: { color: 0x494c3a, rough: 0.64, metal: 0.08, odd: 0.05, rust: 0.95, dent: 1 },
+  armour: { color: 0x4b3a31, rough: 0.7, metal: 0, odd: 0.05, rust: 1.15, dent: 1 },
+  band: { color: 0x8f8064, rough: 0.64, metal: 0, odd: 0.05, rust: 1.1, dent: 1 },
+  primer: { color: 0x541210, rough: 0.3, metal: 0, odd: 0, rust: 0.78, dent: 0.7, wax: 1 },
+  haze: { color: 0x4a545f, rough: 0.64, metal: 0, odd: 0.05, rust: 1.1, dent: 1 },
+  olive: { color: 0x494c3a, rough: 0.68, metal: 0, odd: 0.05, rust: 1.1, dent: 1 },
   frame: { color: 0x37302c, rough: 0.62, metal: 0.4, odd: 0.12, rust: 0.9, dent: 0.25 },
   dark: { color: 0x2b2725, rough: 0.7, metal: 0.4, odd: 0, rust: 0.7, dent: 0.3 },
-  metal: { color: 0x7d746a, rough: 0.42, metal: 0.85, odd: 0, rust: 0.5, dent: 0 },
+  metal: { color: 0xa39b90, rough: 0.27, metal: 1, odd: 0, rust: 0.12, dent: 0, wax: 0.8 },
   weld: { color: 0x5b544d, rough: 0.42, metal: 0.8, odd: 0, rust: 0.6, dent: 0 },
   radiator: { color: 0x1d1a18, rough: 0.8, metal: 0.1, odd: 0, rust: 0.5, dent: 0 },
-  burn: { color: 0x3a322c, rough: 0.46, metal: 0.85, odd: 0, rust: 0.3, dent: 0 },
+  burn: { color: 0x7d746b, rough: 0.32, metal: 1, odd: 0, rust: 0.1, dent: 0, wax: 0.6 },
 };
 const GLOW: { readonly [C in Coat]?: [number, number] } = { port: [0xffb45a, 4], lamp: [0xffb765, 11], drive: [0xff7a22, 9], bay: [0xffa04a, 2.4] };
 
@@ -46,9 +48,10 @@ export function rusty(c: Coat): THREE.Material {
         /* Whose plate this was. */
         float who = fract(vTone.y * 7.31 + vTone.x * 3.7); vec3 paint = diffuseColor.rgb;
         if (vTone.y < ${f(l.odd)}) paint = who < .2 ? vec3(.26, .215, .13) : who < .4 ? vec3(.066, .072, .042) : who < .62 ? vec3(.07, .09, .115) : who < .84 ? vec3(.15, .14, .13) : vec3(.125, .024, .012);
-        paint *= .9 + vTone.x * .18; paint = mix(paint, vec3(dot(paint, vec3(.35))) * vec3(1.08, 1., .9), .22 + mid * .3);
+        paint *= .9 + vTone.x * .18; paint = mix(paint, vec3(dot(paint, vec3(.35))) * vec3(1.08, 1., .9), (.22 + mid * .3) * ${f(1 - (l.wax ?? 0) * 0.85)});
+        ${c === "primer" ? "{ float w = vRect.w * .5, o = abs(vRect.y - w) / max(1., vRect.w) + (n2(vec2(vRect.x * .16, 3.)) - .5) * .006; float stripe = smoothstep(.022, .016, abs(o - .06)); paint = mix(paint, vec3(.42, .36, .25), stripe * step(26., vRect.w) * smoothstep(.2, .5, n2(vM * vec2(.5, 2.)) + .3)); }" : ""}
         /* A slap of primer over a repair, brushed on. */
-        float slap = step(.04, ${f(l.odd)}) * smoothstep(.66, .69, f3(vHull * vec3(.03, .045, .03) + 40.) + (n2(vec2(run.x * 1.9, run.y * .25)) - .5) * .09); paint = mix(paint, vec3(.13, .032, .018) * (.8 + fine * .4), slap * .55);
+        float slap = ${l.wax ? "0." : "1."} * step(.04, ${f(l.odd)}) * smoothstep(.66, .69, f3(vHull * vec3(.03, .045, .03) + 40.) + (n2(vec2(run.x * 1.9, run.y * .25)) - .5) * .09); paint = mix(paint, vec3(.13, .032, .018) * (.8 + fine * .4), slap * .55);
         /* Where it has gone: at the edges, in blooms on the flat, and in runs below them. */
         float bloom = f3(vHull * .19 + vTone.y * 20.) * .55 + f3(vHull * .7 + 7.) * .3 + fine * .18;
         float lip = smoothstep(1.6 + px, 0., edge - (bloom - .44) * 6.) * .42;
@@ -66,14 +69,14 @@ export function rusty(c: Coat): THREE.Material {
         if (vRect.z > 0.) { diffuseColor.rgb *= 1. - .6 * smoothstep(.5 + px * .4, .1, edge) * clamp(1.5 - px * .5, .3, 1.);
           vec2 s = vec2(8.4, 5.2) * (.75 + vTone.x * .6), g = vM / s + vTone.xy * 9.; g.x += step(.5, h1(vec2(floor(g.y), 3.))) * .5 + h1(vec2(floor(g.y), 8.)) * .3; vec2 i = floor(g), e = abs(fract(g) - .5); float w = .07 + px * .45;
           float ln = max(smoothstep(w, w * .3, (.5 - e.x) * s.x) * step(.35, h1(i + 2.)), smoothstep(w, w * .3, (.5 - e.y) * s.y) * step(.4, h1(vec2(floor(g.x * .5), i.y)))); float seen = clamp(1.5 - px * 2.6, 0., 1.); diffuseColor.rgb *= 1. - ln * .4 * seen; diffuseColor.rgb *= .96 + .08 * h1(i + 7.); }
-        float soot = clamp(smoothstep(.4, .75, f3(vHull * vec3(.011, .03, .03) + 21.)) * .7 + vTone.z * 1.15 * (.6 + big * .7), 0., 1.);
+        float soot = clamp(smoothstep(.4, .75, f3(vHull * vec3(.011, .03, .03) + 21.)) * .7 + vTone.z * 1.15 * (.6 + big * .7), 0., 1.) * ${f(1 - (l.wax ?? 0) * 0.65)};
         diffuseColor.rgb *= 1. - soot * .72; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.018, .016, .015), soot * .35);
         ${c === "weld" ? "{ float bead = sin(vM.x * 5.5 + fine * 3.); diffuseColor.rgb *= .75 + .35 * bead; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.12, .13, .22), smoothstep(.5, .8, mid) * .5); }" : ""}
-        ${c === "burn" ? "{ float hot = clamp(vTone.z * 1.2 - .1 + (big - .5) * .8, 0., 1.); vec3 temper = mix(vec3(.14, .085, .045), mix(vec3(.075, .042, .034), vec3(.036, .035, .038), smoothstep(.55, .85, hot)), smoothstep(.3, .6, hot)); diffuseColor.rgb = mix(diffuseColor.rgb, temper * (.4 + fine * .6), smoothstep(.1, .5, hot) * .75); }" : ""}
+        ${c === "burn" ? "{ float hot = clamp(vTone.z * 1.2 - .1 + (big - .5) * .8, 0., 1.); vec3 temper = mix(vec3(.36, .25, .13), mix(vec3(.2, .1, .13), vec3(.075, .11, .2), smoothstep(.5, .8, hot)), smoothstep(.25, .55, hot)); diffuseColor.rgb = mix(diffuseColor.rgb, temper * (.4 + fine * .6), smoothstep(.1, .5, hot) * .75); }" : ""}
         /* Old hits: a dark star round a bright nick. */
         { vec2 g = vM / 15. + vTone.x * 31., i = floor(g); if (vRect.z > 0. && h1(i) > .9) { vec2 o = (fract(g) - .5 - (vec2(h1(i + 3.), h1(i + 5.)) - .5) * .5) * 15.; float R = .35 + 1.7 * pow(h1(i + 9.), 3.), d = length(o) / R, a = atan(o.y, o.x); diffuseColor.rgb *= 1. - .7 * smoothstep(3.6 + n2(vec2(a * 5., i.x)) * 3., .7, d); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.2, .17, .15), smoothstep(.75, .4, d) * .5); } }
         float eps = max(.05, px * .75), r0 = relief(vM);`)
-      .replace("#include <roughnessmap_fragment>", `float roughnessFactor = clamp(roughness + (vTone.x - .5) * .2 + rust * .24 + soot * .2 - bare * .25 + (fine - .5) * .24, .26, .97);`)
+      .replace("#include <roughnessmap_fragment>", `float roughnessFactor = clamp(roughness + (vTone.x - .5) * ${f(0.2 - (l.wax ?? 0) * 0.12)} + rust * ${l.wax ? ".5" : ".24"} + soot * .2 - bare * ${l.wax ? ".05" : ".25"} + (fine - .5) * .24, ${l.wax ? ".16" : ".3"}, .97);`)
       .replace("#include <metalnessmap_fragment>", `float metalnessFactor = clamp(mix(metalness, .85, bare) * (1. - rust * .85) * (1. - soot * .5), 0., 1.);`)
       .replace("#include <normal_fragment_maps>", /* glsl */ `
         { vec3 dpx = dFdx(-vViewPosition), dpy = dFdy(-vViewPosition); vec2 dux = dFdx(vM), duy = dFdy(vM); float det = dux.x * duy.y - dux.y * duy.x;
