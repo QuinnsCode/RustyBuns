@@ -45,13 +45,13 @@ const PARTS: { readonly [K in LampSeat["kind"]]: Parts } = {
 
 /** How a lamp throws: half its spread (radians), how bright its shaft is, how fast that thins out, and its colour. */
 export const THROW: { readonly [K in LampSeat["kind"]]: { spread: number; shaft: number; thin: number; tint: number; lights: number; /** How far each turns out from the rest, so that four of them make four pools and not one. */ fan: number } } = {
-  beam: { spread: 0.011, shaft: 0.2, thin: 0.7, tint: 0xffc07a, lights: 5, fan: 0 }, bowl: { spread: 0.24, shaft: 0.06, thin: 6, tint: 0xcfe1ff, lights: 0.55, fan: 0.17 },
+  beam: { spread: 0.011, shaft: 0.2, thin: 0.7, tint: 0xffc07a, lights: 5, fan: 0 }, bowl: { spread: 0.24, shaft: 0.13, thin: 6, tint: 0xcfe1ff, lights: 0.55, fan: 0.17 },
 };
-const SHAFT_VERT = `uniform float uLen, uTan, uR; varying float vD; varying vec3 vN, vP, vA;
-void main() { vD = position.x; float r = uR + uTan * uLen * vD; vec3 p = vec3(uLen * vD, position.yz * r); vec4 q = modelViewMatrix * vec4(p, 1.0); vN = normalMatrix * normalize(vec3(-uTan, position.yz)); vP = q.xyz; vA = normalize(normalMatrix * vec3(1.0, 0.0, 0.0)); gl_Position = projectionMatrix * q; }`;
-// Thickest where the eye looks through its middle, nothing at its edge, so it has no outline. Looked along and not across, there is more of it in the way, so it is brighter.
-const SHAFT_FRAG = `uniform vec3 uTint; uniform float uK, uThin, uEnd; varying float vD; varying vec3 vN, vP, vA;
-void main() { vec3 eye = normalize(vP); float along = max(length(cross(eye, normalize(vA))), 0.04), f = min(1.0, abs(dot(normalize(vN), eye)) / along), end = 1.0 - uEnd * smoothstep(0.55, 1.0, vD); gl_FragColor = vec4(uTint * uK * (pow(f, 2.4) + 1.6 * pow(f, 26.0)) * min(2.0, 1.0 / along) * end / (1.0 + uThin * vD * (1.0 + uThin * vD)), 1.0); }`;
+const SHAFT_VERT = `uniform float uLen, uTan, uR; varying float vD, vR; varying vec3 vN, vP, vA;
+void main() { vD = position.x; float r = uR + uTan * uLen * vD; vR = r * length(modelViewMatrix[0].xyz); vec3 p = vec3(uLen * vD, position.yz * r); vec4 q = modelViewMatrix * vec4(p, 1.0); vN = normalMatrix * normalize(vec3(-uTan, position.yz)); vP = q.xyz; vA = normalize(normalMatrix * vec3(1.0, 0.0, 0.0)); gl_Position = projectionMatrix * q; }`;
+// Thickest where the eye looks through its middle, nothing at its edge, so it has no outline. A narrow one (`uFine`) looked along and not across has more of itself in the way, so it is brighter; and close to the eye it thins away: a lens it crosses is not blinded by the haze next to it.
+const SHAFT_FRAG = `uniform vec3 uTint; uniform float uK, uThin, uEnd, uFine; varying float vD, vR; varying vec3 vN, vP, vA;
+void main() { vec3 eye = normalize(vP); float along = max(length(cross(eye, normalize(vA))), 0.04), face = abs(dot(normalize(vN), eye)), f = mix(face, min(1.0, face / along), uFine), end = (1.0 - uEnd * smoothstep(0.45, 1.0, vD)) * mix(1.0, smoothstep(0.4, 5.0, length(vP) / vR), uFine); gl_FragColor = vec4(uTint * uK * (pow(f, 2.4) + 1.6 * pow(f, 26.0)) * mix(1.0, min(2.0, 1.0 / along), uFine) * end / (1.0 + uThin * vD * (1.0 + uThin * vD)), 1.0); }`;
 const cone = () => { const n = 48, m = 24, at: number[] = [], ix: number[] = []; for (let j = 0; j <= m; j++) for (let i = 0; i <= n; i++) { const a = (i / n) * Math.PI * 2; at.push((j / m) ** 2, Math.cos(a), Math.sin(a)); if (i < n && j < m) { const o = j * (n + 1) + i; ix.push(o, o + 1, o + n + 1, o + 1, o + n + 2, o + n + 1); } } const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(at, 3)); g.setIndex(ix); return g; };
 
 const made = new Map<string, { foot: THREE.BufferGeometry; head: THREE.BufferGeometry; arms: THREE.BufferGeometry }>();
@@ -61,7 +61,7 @@ function partsOf({ kind, r }: LampSeat) {
   made.set(key, one); return one;
 }
 
-type One = { seat: LampSeat; base: THREE.Object3D; head: THREE.Object3D; arms: THREE.Object3D; glass: THREE.Color; shaft: { uK: { value: number }; uLen: { value: number } }; light: THREE.SpotLight };
+type One = { seat: LampSeat; base: THREE.Object3D; head: THREE.Object3D; arms: THREE.Object3D; glass: THREE.Color; shaft: { uK: { value: number }; uLen: { value: number }; uEnd: { value: number } }; light: THREE.SpotLight };
 /** A ship's searchlights, to be hung in her own frame (metres). `at` turns them and lights them, for one frame. */
 export class Searchlights {
   readonly root = new THREE.Group(); private all: readonly One[]; private to = new THREE.Vector3();
@@ -72,7 +72,7 @@ export class Searchlights {
       const base = new THREE.Group(), head = new THREE.Group(), arms = new THREE.Group(), solid = (g: THREE.BufferGeometry) => { const m = new THREE.Mesh(g, metal); m.scale.setScalar(s); m.castShadow = m.receiveShadow = true; return m; };
       base.position.set(seat.x, seat.y, seat.z); base.rotation.x = seat.up > 0 ? 0 : Math.PI; arms.position.set(kind === "bowl" ? -2.6 * s : 0, tiltOf[kind] * s, 0); base.add(solid(geo.foot), head); head.add(solid(geo.head), arms); arms.add(solid(geo.arms));
       const glass = new THREE.MeshBasicMaterial({ color: tint.clone(), toneMapped: false }), disc = new THREE.Mesh(new THREE.CircleGeometry(r * gr, 40).rotateY(Math.PI / 2), glass); disc.position.x = gx * s; arms.add(disc);
-      const uniforms = { uK: { value: 0 }, uLen: { value: 1 }, uTan: { value: Math.tan(t.spread) }, uR: { value: r * gr }, uThin: { value: t.thin }, uEnd: { value: kind === "beam" ? 0 : 1 }, uTint: { value: tint } };
+      const uniforms = { uK: { value: 0 }, uLen: { value: 1 }, uTan: { value: Math.tan(t.spread) }, uR: { value: r * gr }, uThin: { value: t.thin }, uEnd: { value: kind === "beam" ? 0 : 1 }, uFine: { value: kind === "beam" ? 1 : 0 }, uTint: { value: tint } };
       const shaft = new THREE.Mesh(cone(), new THREE.ShaderMaterial({ uniforms, vertexShader: SHAFT_VERT, fragmentShader: SHAFT_FRAG, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide })); shaft.frustumCulled = false; shaft.renderOrder = 3; shaft.position.x = gx * s; shaft.name = "shaft"; arms.add(shaft);
       const light = new THREE.SpotLight(t.tint, 0, 0, t.spread * 1.15, kind === "beam" ? 0.35 : 0.9, 0); light.position.x = gx * s; light.target.position.x = gx * s + 10; arms.add(light, light.target);
       this.root.add(base); return { seat, base, head, arms, glass: glass.color, shaft: uniforms, light };
@@ -84,7 +84,9 @@ export class Searchlights {
   at(k: number, aim: readonly (readonly [number, number, number])[] = [], reach = 0) {
     this.all.forEach((o, i) => {
       const a = aim[Math.min(i, aim.length - 1)], { seat } = o, t = THROW[seat.kind];
-      if (a) { const d = this.to.set(a[0] - seat.x, (a[1] - seat.y) * seat.up - (tiltOf[seat.kind] * seat.r) / 10, (a[2] - seat.z) * seat.up); o.head.rotation.y = Math.atan2(-d.z, d.x) - t.fan * Math.sign(seat.z) * seat.up; o.arms.rotation.z = Math.atan2(d.y, Math.hypot(d.x, d.z)) + t.fan * 0.8; o.shaft.uLen.value = Math.max(reach, d.length()); }
+      if (a) { const d = this.to.set(a[0] - seat.x, (a[1] - seat.y) * seat.up - (tiltOf[seat.kind] * seat.r) / 10, (a[2] - seat.z) * seat.up); o.head.rotation.y = Math.atan2(-d.z, d.x) - t.fan * Math.sign(seat.z) * seat.up; o.arms.rotation.z = Math.atan2(d.y, Math.hypot(d.x, d.z)) + t.fan * 0.8; const far = d.length(); o.shaft.uLen.value = Math.max(reach, far);
+        // One that goes on past what it lights dies away in the dark; one that stops at a hull is still bright there.
+        o.shaft.uEnd.value = seat.kind === "bowl" || reach > far * 1.05 ? 1 : 0; }
       o.glass.set(t.tint).multiplyScalar(0.03 + k * (seat.kind === "beam" ? 7 : 5)); o.shaft.uK.value = t.shaft * k; o.light.intensity = t.lights * k;
     });
   }

@@ -337,7 +337,7 @@ export class WarStage {
       k = Math.min(1, (t - look.from) / 0.5, (look.to - t) / 0.3) * (look.bright ?? 1);
     } else if (sweep) { at = along(sweep.path, t); k = Math.min(1, (t - sweep.path[0]![0]) / 1.2, (sweep.path.at(-1)![0] - t) / 1.2); }
     const p = at && this.canopy.set(...at).applyMatrix4(this.back.copy(m.root.matrixWorld).invert());
-    m.lamps!.at(t < s.broke ? k * s.power : 0, p ? [[p.x, p.y, p.z]] : [], look?.reach);
+    m.lamps!.at(t < s.broke ? k * s.power : 0, p ? [[p.x, p.y, p.z]] : [], sweep && !look && p ? 1.9 * p.length() : look?.reach);
   }
 
   /** The gas behind each drive: a hard bright root in the nozzle and a bell that thins to nothing, as long as it is pushing.

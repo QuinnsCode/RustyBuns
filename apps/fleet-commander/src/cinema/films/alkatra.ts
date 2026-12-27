@@ -55,8 +55,8 @@ export const alkatra: Staging = {
   // The haze we are hidden in: what the burning world has thrown up, still charged.
   dust: { y: -20, thick: 420, tint: "#8a6a50" },
   hazards: { storms: [{ at: [-260, -130, -40], spread: [900, 150, 760], count: 120, size: 250, tint: "#4a2114", bolt: "#ff9a60", seed: 3, calm: 18 }] },
-  // The Gull's lamp: over the rock, across our bow, and away.
-  lights: [{ on: "gull", wide: 84, tint: "#ffd2a0", path: [[32, 1700, 200, 620], [38, 1100, 130, 420], [44, 420, 118, 200], [47.5, 140, 116, 20], [51, 20, 130, -260], [58, 500, 300, -900]] }],
+  // The Gull's lamp: over the rock, across our bow, and away. Lit once she is past the Wren: behind her, it looks like a laser going through her.
+  lights: [{ on: "gull", wide: 84, tint: "#ffd2a0", path: [[42.6, 580, 121, 250], [44, 420, 118, 200], [47.5, 140, 116, 20], [51, 20, 130, -260], [58, 500, 300, -900]] }],
   actors: [
     { id: "flagship", kind: "dreadnought", at: [0, 0, 0], path: stalks([0, 0, 0]), heavy: 1, edge: EDGE, ready: 52, power: { cores: 2, plan: [COLD, { at: 70, shield: 0.55, drive: 0.3, guns: 0.7 }, { at: 146, shield: 0.8, drive: 0.4, guns: 0.2 }] } },
     { id: "vigil", kind: "destroyer", at: [0, 0, 0], path: stalks([-180, -60, 560], [-560, -18, 24]), steers: stalks([0, 0, 0]), heavy: 1, edge: { ...EDGE, to: 9 }, ready: H + 26.4, power: { cores: 2, plan: [COLD, { at: 70, shield: 0.5, drive: 0.35, guns: 0.6 }] } },

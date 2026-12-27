@@ -151,18 +151,18 @@ export function wedge(l: WedgeLines) {
 /** How far a long gun's bore lies above the deck, in half-widths of the gun. */
 export const LIFT = 1.15;
 const mouths = (kind: WedgeKind) => { const w = wedge(WEDGES[kind]), { to, r, z } = w.guns, y = w.deck(to, 0) + r * LIFT; return (z ? [z, -z] : [0]).map((side) => [to, y, side] as const); };
-/** The navy's four floods: two on her back and two under her, let into the plate well forward. */
-const bowls = (kind: WedgeKind, x: number, z: number, r: number): LampSeat[] => { const w = wedge(WEDGES[kind]); return ([1, -1] as const).flatMap((up) => [z, -z].map((side): LampSeat => ({ kind: "bowl", x, y: up > 0 ? w.deck(x, z) : -w.keel(x, z), z: side, up, r }))); };
+/** The navy's four floods, `z` out on her back and under her. They stand level with the forward rail guns and inboard of them: further on, one would be in front of a muzzle. */
+const bowls = (kind: WedgeKind, x: number, [back, belly]: readonly [number, number], r: number): LampSeat[] => { const w = wedge(WEDGES[kind]); return ([1, -1] as const).flatMap((up) => { const z = up > 0 ? back : belly; return [z, -z].map((side): LampSeat => ({ kind: "bowl", x, y: up > 0 ? w.deck(x, z) : -w.keel(x, z), z: side, up, r })); }); };
 const pair = (works: Works, x: number, z: number, size: number, belly = false): FilmSeat => ({ works, x, z, belly, feed: [], size });
 const WEDGE_SPECS: { readonly [K in WedgeKind]: FilmSpec } = {
   dreadnought: {
-    size: { length: 3900, height: 920, beam: 1900 }, nozzles: bells(WEDGES.dreadnought.bells.map(([z, r]) => [WEDGES.dreadnought.stern - 4, 0, z, r] as const)), bays: [], bridge: [-1130, 440, 0], lance: mouths("dreadnought"), lamps: bowls("dreadnought", 1330, 126, 36),
+    size: { length: 3900, height: 920, beam: 1900 }, nozzles: bells(WEDGES.dreadnought.bells.map(([z, r]) => [WEDGES.dreadnought.stern - 4, 0, z, r] as const)), bays: [], bridge: [-1130, 440, 0], lance: mouths("dreadnought"), lamps: bowls("dreadnought", 700, [130, 68], 32),
     guns: { size: 0.9, seats: [pair("rail", 760, 230, 0.85), pair("phase", 420, 322, 0.9), pair("heavy", 60, 400, 0.95), pair("phase", -280, 430, 0.95), pair("heavy", -640, 520, 0.95), pair("heavy", -960, 610, 0.95), pair("phase", -1330, 690, 0.95), pair("bay", -1640, 200, 0.7),
       pair("guard", 1180, 190, 0.75), pair("guard", 600, 368, 0.8), pair("slag", 240, 468, 0.85), pair("guard", -120, 565, 0.8), pair("slag", -470, 655, 0.85), pair("guard", -820, 748, 0.8), pair("slag", -1160, 842, 0.85), pair("guard", -1560, 780, 0.8),
       pair("rail", 760, 150, 0.8, true), pair("phase", 380, 0, 0.9, true), pair("heavy", -420, 420, 0.9, true), pair("box", -1350, 300, 0.8, true), pair("heavy", -1500, 560, 0.9, true), pair("guard", 1100, 90, 0.75, true), pair("slag", 180, 400, 0.85, true), pair("guard", -760, 600, 0.8, true), pair("slag", -1120, 720, 0.85, true)] },
   },
   destroyer: {
-    size: { length: 1600, height: 400, beam: 820 }, nozzles: bells(WEDGES.destroyer.bells.map(([z, r]) => [WEDGES.destroyer.stern - 2, 0, z, r] as const)), bays: [], bridge: [-290, 122, 0], lance: mouths("destroyer"), lamps: bowls("destroyer", 520, 46, 17),
+    size: { length: 1600, height: 400, beam: 820 }, nozzles: bells(WEDGES.destroyer.bells.map(([z, r]) => [WEDGES.destroyer.stern - 2, 0, z, r] as const)), bays: [], bridge: [-290, 122, 0], lance: mouths("destroyer"), lamps: bowls("destroyer", 250, [32, 32], 15),
     guns: { size: 0.45, seats: [pair("rail", 330, 66, 0.42), pair("phase", 150, 104, 0.45), pair("heavy", -40, 140, 0.45), pair("phase", -230, 180, 0.45), pair("heavy", -430, 220, 0.45), pair("bay", -650, 90, 0.36),
       pair("guard", 420, 88, 0.42), pair("slag", 40, 198, 0.45), pair("guard", -130, 245, 0.42), pair("slag", -330, 305, 0.45), pair("guard", -560, 350, 0.42),
       pair("phase", 180, 0, 0.45, true), pair("heavy", -300, 200, 0.45, true), pair("box", -600, 130, 0.36, true), pair("guard", 330, 60, 0.42, true), pair("slag", -60, 180, 0.45, true), pair("guard", -480, 290, 0.42, true)] },
