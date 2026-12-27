@@ -240,16 +240,16 @@ const PELT = `
   col = mix( col, vec3( 0.022, 0.034, 0.055 ) * ( 0.7 + 0.8 * lock ), 0.72 * smoothstep( 34.0, 14.0, p.y ) + 0.4 * smoothstep( 0.0, -0.8, n.y ) );
   col = mix( col, vec3( 0.02, 0.03, 0.05 ), 0.6 * ( 1.0 - smoothstep( 2.0, 6.0, length( ( p.xy - vec2( 67.0, 58.4 ) ) * vec2( 0.8, 1.0 ) ) ) ) * step( 5.0, abs( p.z ) ) );
   // mud and ice, balled in the hair low down
-  float clag = smoothstep( 0.4, 0.8, tFbm( p * vec3( 1.0, 0.35, 1.0 ) + 40.0, 0.8, px ) ) * smoothstep( 30.0, 12.0, p.y ); col = mix( col, vec3( 0.2, 0.21, 0.22 ), clag * 0.5 );
+  float clag = smoothstep( 0.4, 0.8, tFbm( p * vec3( 1.0, 0.35, 1.0 ) + 40.0, 0.8, px ) ) * smoothstep( 30.0, 12.0, p.y ); col = mix( col, vec3( 0.11, 0.12, 0.13 ), clag * 0.4 );
   // a pale ring behind the wet nose, and a star on the brow, worn thin
   float muzzle = smoothstep( 71.5, 77.0, p.x - ( p.y - 44.0 ) * 0.3 ); col = mix( col, mix( vec3( 0.27, 0.3, 0.33 ), vec3( 0.03, 0.035, 0.045 ), smoothstep( 77.0, 81.0, p.x - ( p.y - 44.0 ) * 0.2 ) ) * ( 0.6 + 0.7 * lock ), 0.85 * muzzle );
   col = mix( col, vec3( 0.6, 0.66, 0.7 ), 0.7 * ( 1.0 - smoothstep( 2.0, 3.6, length( vec2( p.z * 1.3, ( p.y - 60.5 ) * 0.7 ) ) + lock * 1.6 ) ) * smoothstep( 66.0, 69.0, p.x ) );
   h = lock * mix( 0.6, 0.12, sleek ) + strand * 0.1 + hair * 0.018;
   // the hill: earth and moss where the back is flat, snow over it, snow blown onto the brow, the flanks and the fetlocks
-  float flat_ = n.y + ( big - 0.5 ) * 0.7 + ( lock - 0.5 ) * 0.35, hill = smoothstep( 0.32, 0.5, flat_ ) * smoothstep( 62.0, 68.0, p.y ) * ( 1.0 - smoothstep( 40.0, 50.0, p.x ) );
+  float flat_ = n.y + ( big - 0.5 ) * 0.7 + ( lock - 0.5 ) * 0.35, hill = smoothstep( 0.3, 0.62, flat_ + ( tFbm( p + 70.0, 0.22, px ) - 0.5 ) * 0.9 ) * smoothstep( 60.0, 69.0, p.y ) * ( 1.0 - smoothstep( 40.0, 50.0, p.x ) );
   float ground = tFbm( p, 0.35, px ); vec3 earth = mix( vec3( 0.13, 0.17, 0.07 ), vec3( 0.24, 0.17, 0.1 ), smoothstep( 0.42, 0.6, ground ) ) * ( 0.7 + 0.6 * tFbm( p + 9.0, 1.6, px ) );
   col = mix( col, earth, hill ); h = mix( h, ground * 0.8, hill );
-  float snow = max( hill * smoothstep( 0.5, 0.62, flat_ + ( ground - 0.5 ) * 0.9 ), smoothstep( 0.86, 1.1, flat_ ) * 0.85 * smoothstep( 0.45, 0.7, n.y ) ); snow = max( snow, smoothstep( 12.0, 7.5, p.y + ( lock - 0.5 ) * 9.0 ) * 0.2 );
+  float snow = max( hill * smoothstep( 0.5, 0.62, flat_ + ( ground - 0.5 ) * 0.9 ), smoothstep( 0.86, 1.1, flat_ ) * 0.85 * smoothstep( 0.45, 0.7, n.y ) ); snow = max( snow, smoothstep( 12.0, 7.5, p.y + ( lock - 0.5 ) * 9.0 ) * 0.05 );
   col = mix( col, vec3( 0.84, 0.9, 0.97 ) * ( 0.9 + 0.12 * ground ), snow ); h = mix( h, ground * 0.35, snow ); rough = mix( rough, 0.6, snow );`;
 
 /** Its shape takes a moment to work out, and two can be up at once (the one in the world and the one in its film): made once. */
