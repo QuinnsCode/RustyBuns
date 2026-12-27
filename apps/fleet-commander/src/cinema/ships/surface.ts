@@ -290,7 +290,7 @@ function solid(u: Skin, side: Side, burns: THREE.Vector4[]): THREE.Material {
 const lit = (u: Skin, own: Record<string, THREE.IUniform>, vertex: string, fragment: string, more: THREE.ShaderMaterialParameters = {}) => new THREE.ShaderMaterial({
   uniforms: { ...u, ...own }, side: THREE.DoubleSide, ...more,
   vertexShader: `attribute vec4 aSize, aTone; uniform mat4 uToHull; varying vec3 vHull; varying vec4 vPlate, vTone; void main(){ vec3 transformed = position; ${TO_HULL} vPlate = vec4(uv, aSize.xy * .01); vTone = aTone; gl_Position = projectionMatrix * modelViewMatrix * vec4(transformed, 1.); ${vertex} }`,
-  fragmentShader: `${TORN}\nvarying vec4 vPlate, vTone; uniform vec3 uFire; void main(){ ${CLIP} vec3 col = vec3(0.); float alpha = 1.; ${fragment} gl_FragColor = vec4(col, alpha); }`,
+  fragmentShader: `${TORN}\nvarying vec4 vPlate, vTone; uniform vec3 uFire, uTheirs; void main(){ ${CLIP} vec3 col = vec3(0.); float alpha = 1.; ${fragment} gl_FragColor = vec4(col, alpha); }`,
 });
 /** A ship's power, 0 to 1, as her lamps show it: only a dying one flickers. */
 const LAMPS = "max(.015, uPower * (uPower > .17 ? 1. : mix(.35, 1., step(.45, fract(sin(floor(uT * 7.)) * 43758.5)))))";
@@ -308,10 +308,12 @@ const LIGHTS: { readonly [L in Lit]: (u: Skin, side: Side) => THREE.Material } =
     { vec4 at = modelViewMatrix * vec4(position, 1.); float r = aSize.x * .01 * length(modelMatrix[0].xyz), least = -at.z / projectionMatrix[1][1] / 540. * .8, wide = max(r, least); at.xy += uv * wide * 1.6; vPlate = vec4(uv * 1.6, r * r / (wide * wide), 0.); gl_Position = projectionMatrix * at; }`,
     /* glsl */ `float d = length(vPlate.xy); alpha = 0.; col = vec3(.9, .96, 1.1) * (smoothstep(1., .55, d) * 6. + smoothstep(1.6, .3, d) * .5) * vPlate.z * smoothstep(.01, .35, vPlate.z) * ${LAMPS};`, { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor }),
   // The light in a drive: hot at the back behind its vanes, and on the walls less toward the lip (tone.w runs from 0 at the back to 1 there). Shut down there is none.
-  throat: (u, side) => lit(u, { uFire: { value: new THREE.Color(side === "navy" ? 0x9fd4ff : 0xff8a30) } }, "", /* glsl */ `
+  throat: (u, side) => lit(u, { uFire: { value: new THREE.Color(side === "navy" ? NAVY_FIRE : RIM_FIRE) }, uTheirs: { value: new THREE.Color(NAVY_FIRE) } }, "", /* glsl */ `
     float burnt = sqrt(uDrive), d = vTone.w, spoke = abs(fract(vPlate.x / 6.283 * .5) - .5); alpha = 0.;
     float back = (.35 + 1.5 * (1. - d) * (1. - d)) * (.93 + .07 * sin(uT * 5. + vHull.z)), wall = pow(max(0., 1. - d), 2.2) * .5 + .012;
-    col = uFire * 7. * burnt * (vTone.z > .5 ? back : wall) * ${LAMPS};`, { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor }),
+    /* A stolen drive (heat .25 on its walls, .75 at its back): the fire it was built for still runs down the walls, and theirs burns in the middle. */
+    float z = vTone.z; bool forced = z > .12 && z < .88; vec3 fire = forced && z < .5 ? uTheirs * vec3(.5, .8, 1.3) : uFire * (forced ? .8 : 1.);
+    col = fire * 7. * burnt * (z > .5 ? back : wall) * ${LAMPS};`, { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor }),
   bay: (u) => lit(u, {}, "", `col = vec3(1.6, 1.32, .98) * ${LAMPS};`),
   sign: (u) => stencil(u, tiles().signs, 0xd4dae0), mark: (u) => stencil(u, (key ??= brushed()), 0x9a907a),
 };
@@ -335,6 +337,8 @@ export function coats(u: Skin, side: Side, burns: THREE.Vector4[]): (made: "soli
 /** What `guns.ts` lays is made of: steel that has been out for years. The navy's has a little rust at the joints, and burns
  *  where plasma has leaked and been patched; the Liberation's is rust with good steel under it. Muzzles are cooked blue. New for each gun, since each has its own `charge`: 0
  *  dark, 1 lit from its breech to its mouth, stage by stage (`firing.ts`). */
+/** What each side's drives burn. */
+const NAVY_FIRE = 0x9fd4ff, RIM_FIRE = 0xff8a30;
 export function gunSkin(side: Side): { material: THREE.MeshStandardMaterial; charge: { value: number } } {
   const navy = side === "navy", m = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide }), charge = { value: 0 }, tint = new THREE.Color(), rgb = (hex: number) => { tint.setHex(hex); return `vec3(${[tint.r, tint.g, tint.b].map((x) => x.toFixed(4)).join(",")})`; };
   const paint: { readonly [C in Solid]: number } = navy ? { armour: 0x5e6262, band: 0x2a3650, dark: 0x2a2b2d, metal: 0x74736f, radiator: 0x1b1a19, burn: 0x7c756c, works: 0x292a2b, frame: 0x2a2b2d, weld: 0x74736f, primer: 0x541210, haze: 0x5e6262, olive: 0x5e6262 } : { armour: 0x5d4a3d, band: 0x596046, dark: 0x2f2621, metal: 0x8f8270, radiator: 0x1b1613, burn: 0x7a6958, works: 0x2f2621, frame: 0x2f2621, weld: 0x8f8270, primer: 0x641512, haze: 0x56616d, olive: 0x596046 };

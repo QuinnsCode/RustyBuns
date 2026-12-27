@@ -9,7 +9,7 @@ export type Works = "phase" | "rail" | "heavy" | "bay" | "box" | "horn" | "guard
 /** A gun's place on solid deck: one to each side unless `z` is 0, on her back or her belly. `feed`: the way its power comes, over solid deck, from the pod's ring at a bay's head to the gun; none for the small ones. */
 export type FilmSeat = { works: Works; x: number; z: number; belly: boolean; feed: readonly XZ[]; /** Its own size, where it isn't the ship's. */ size?: number; /** Only on the side `z` says: for a ship whose sides differ. */ alone?: true };
 /** A drive's mouth: `x` is its lip, where the plume starts. */
-export type FilmNozzle = { x: number; y: number; z: number; r: number; high: number; wide: number; round: true };
+export type FilmNozzle = { x: number; y: number; z: number; r: number; high: number; wide: number; round: true; /** Stolen from the navy and overfed: `flames` in `firing.ts` says how it burns. */ forced?: true };
 /** A bay for a pod: a slot clean through her, open above, below and aft. `x`, `z`: its pod's middle. `from`, `to`: its open end and its head. */
 export type FilmBay = { x: number; z: number; from: number; to: number; wide: number; full: boolean };
 /** A searchlight's place: its foot on the plate, on her back (`up` 1) or under her, and the radius of its glass. `beam`: narrow, and a long way. `bowl`: a flood. */
@@ -85,20 +85,22 @@ export function specOf(size: Hull, load: Load): FilmSpec {
 /** The Liberation's two, both a graft: a tanker's drum behind, a freighter's bow in front, a bare truss between. Neither half lines up with the other, so most of their guns stand alone. */
 const bells = (at: readonly (readonly [x: number, y: number, z: number, r: number])[]): FilmNozzle[] => at.map(([x, y, z, r]) => ({ x: x - r * BELL, y, z, r: r * 0.95, high: r * 0.95, wide: r * 0.95, round: true }));
 const seat = (works: Works, x: number, z: number, size: number, belly = false): FilmSeat => ({ works, x, z, belly, feed: [], size, alone: true });
-export const DRIVES = { cruiser: [[-474, -34, 92, 54], [-474, -34, -24, 54], [-470, 64, 34, 38]], corvette: [[-226, -8, 37, 25], [-226, -8, -13, 25], [-222, 34, 13, 14]], sniper: [[-478, -92, 48, 52], [-478, -92, -48, 52], [-492, -30, 158, 42], [-492, -30, -158, 42]] } as const;
+export const DRIVES = { cruiser: [[-478, 0, 93, 54], [-478, 0, -25, 54]], corvette: [[-209, 0, 13, 34]], sniper: [[-466, -108, 0, 64], [-492, -30, 158, 42], [-492, -30, -158, 42]] } as const;
+/** All theirs but a sniper's boosters are the navy's, cut out of wrecks. Nobody finds many, so a ship has one or two, and each is overfed. */
+const taken = (all: FilmNozzle[], n = all.length): FilmNozzle[] => all.map((b, i) => (i < n ? { ...b, forced: true } : b));
 const GRAFTS: { readonly [K in FilmKind]?: FilmSpec } = {
   // The gun is the ship. `sniper.ts` draws it whole, so it has no seat here: `lance` is its mouth.
   sniper: {
-    size: { length: 1180, height: 400, beam: 440 }, nozzles: bells(DRIVES.sniper), bays: [], bridge: [292, -104, -70], lance: [[592, 40, 0]], lamps: [{ kind: "beam", x: 196, y: 112, z: 0, up: 1, r: 30 }],
+    size: { length: 1180, height: 400, beam: 440 }, nozzles: taken(bells(DRIVES.sniper), 1), bays: [], bridge: [292, -104, -70], lance: [[592, 40, 0]], lamps: [{ kind: "beam", x: 196, y: 112, z: 0, up: 1, r: 30 }],
     guns: { size: 0.4, seats: [seat("guard", -240, 158, 0.6), seat("guard", -240, -158, 0.6), seat("guard", -100, 0, 0.6, true)] },
   },
   cruiser: {
-    size: { length: 1180, height: 270, beam: 300 }, nozzles: bells(DRIVES.cruiser), bays: [], bridge: [470, 87, -12], lance: [], lamps: [{ kind: "beam", x: 196, y: 40, z: 118, up: 1, r: 28 }],
+    size: { length: 1180, height: 270, beam: 300 }, nozzles: taken(bells(DRIVES.cruiser)), bays: [], bridge: [470, 87, -12], lance: [], lamps: [{ kind: "beam", x: 196, y: 40, z: 118, up: 1, r: 28 }],
     guns: { size: 0.5, seats: [seat("horn", 58, 0, 0.5), seat("heavy", 420, -94, 0.28), seat("heavy", 350, -46, 0.28, true), /* Clear of the long gun's barrel overhead when it lies along her. */ seat("bay", 335, 23, 0.22), seat("box", 440, -70, 0.36, true),
-      seat("slag", -300, 34, 0.55), seat("slag", -160, 34, 0.55), seat("slag", -230, 34, 0.6, true), seat("guard", 128, 74, 0.5), seat("guard", -12, -74, 0.5), seat("guard", 480, -98, 0.6), seat("guard", 290, -100, 0.6, true), seat("guard", -350, 34, 0.6, true)] },
+      seat("slag", -300, 34, 0.55), seat("slag", -160, 34, 0.55), seat("slag", -230, 34, 0.6, true), seat("guard", 128, 74, 0.5), seat("guard", -12, -74, 0.5), seat("guard", 480, -98, 0.6), seat("guard", 290, -100, 0.6, true), seat("guard", -310, 34, 0.6, true)] },
   },
   corvette: {
-    size: { length: 540, height: 150, beam: 160 }, nozzles: bells(DRIVES.corvette), bays: [], bridge: [211, 42, -6], lance: [], lamps: [{ kind: "beam", x: 88, y: 14, z: 60, up: 1, r: 15 }],
+    size: { length: 540, height: 150, beam: 160 }, nozzles: taken(bells(DRIVES.corvette)), bays: [], bridge: [211, 42, -6], lance: [], lamps: [{ kind: "beam", x: 88, y: 14, z: 60, up: 1, r: 15 }],
     guns: { size: 0.32, seats: [seat("heavy", 43, 0, 0.32), seat("bay", 150, 8, 0.18), seat("box", 205, -20, 0.24, true), seat("guard", -110, 13, 0.55), seat("guard", 150, -20, 0.55, true)] },
   },
 };

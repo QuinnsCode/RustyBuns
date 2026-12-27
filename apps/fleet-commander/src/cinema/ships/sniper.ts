@@ -2,7 +2,7 @@
 // tanker's drum and two boosters lashed underneath, a crew cab off a dead tug hung on the side, and a searchlight on the
 // barrel for a sight. When it fires, the drives burn to push back. Metres; x to the nose, y up, z to starboard.
 import { type Kit, type P, type Solid, add as V, away, push } from "./kit.ts";
-import { bar, block, edge, ibeam, lamp, mark, pipes, ring, slab, slit, tank, thruster } from "./graft.ts";
+import { bar, block, edge, ibeam, lamp, mark, pipes, ring, slab, slit, stolen, tank, thruster } from "./graft.ts";
 import { hose, loom, muzzle, ram, sleeve } from "./guns.ts";
 import { DRIVES } from "./specs.ts";
 
@@ -26,15 +26,15 @@ function hoop(k: Kit, x: number, y: number, z: number, r: number, w = 9) {
 export function sniper(k: Kit) {
   k.seamless = true;
   // ---- the rocket ----
-  tank(k, [-262, -92, 0], 98, 196, [1, 0, 0], "band", 4); rocket(k, -330, 176, -112, 0, 74, "haze", 40); mark(k, away([[-330, -40, 88], [-210, -40, 88], [-210, -130, 92], [-330, -130, 92]], [-262, -92, 0]), 0.5, 0.42, 74, 8);
+  tank(k, [-206, -92, 0], 98, 140, [1, 0, 0], "band", 3); rocket(k, -330, 176, -112, 0, 74, "haze", 40);
   for (const s of [1, -1] as const) {
     const z = s * 158; rocket(k, -462, s > 0 ? 150 : 96, -30, z, 62, s > 0 ? "band" : "primer", 46); for (const x of [-420, -300, -180, -90]) hoop(k, x, -30, z, 63);
     // Lashed to the drum: struts from hoop to hoop, and to the gun's cradle above.
     for (const x of [-420, -300, -180, -90]) { ibeam(k, [x, -78, s * 90], [x, -46, s * 100], 12, 16, "frame", [1, 0, 0]); bar(k, [x, 0, s * 110], [x, 18, s * 74], 11, 11); }
     pipes(k, [[-450, -84, z * 0.98], [-120, -84, z * 0.98]], 2, 4.5, [0, 0, 1]);
   }
-  for (const [x, y, z, r] of DRIVES.sniper) thruster(k, x, y, z, r, r > 45 ? 26 : 16);
-  k.heat = 0.25; slab(k, away([[-456, -190, -100], [-456, -190, 100], [-456, 4, 100], [-456, 4, -100]], [-300, -92, 0]), 9, { over: 3000 }); k.heat = 0;
+  // One of the navy's great drive pods on the end of the drum, and the boosters' own small bells.
+  DRIVES.sniper.forEach(([x, y, z, r], i) => (i ? thruster(k, x, y, z, r, 16) : stolen(k, x, y, z, r, 92, 124, 150)));
   // ---- the cradle: two long beams under the gun, on saddles over the drum, and a truss out ahead ----
   for (const s of [1, -1]) { ibeam(k, [-452, -30, s * 60], [350, -30, s * 60], 18, 30, "frame"); edge(k, [-440, -14, s * 92], [-60, -14, s * 92]); }
   for (const x of [-430, -330, -230, -130, -40, 60, 160, 260, 340]) ibeam(k, [x, -30, -60], [x, -30, 60], 12, 22, "frame");
