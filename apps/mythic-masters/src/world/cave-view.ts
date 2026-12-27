@@ -147,7 +147,7 @@ export function buildRock(c: Rock, doors = false) {
   }
 
   // --- the lamps you can see: a small flame behind iron, warm and never white, and the air round it
-  const wood = lit(0x8a6238), iron = lit(0x6a625a, { metalness: 0.4, roughness: 0.6 }), fixtures = lamps.filter((l) => l.shown !== "none");
+  const wood = lit(0x6e5238), iron = lit(0x6a625a, { metalness: 0.4, roughness: 0.6 }), fixtures = lamps.filter((l) => l.shown !== "none");
   let flames: THREE.PointsMaterial | null = null;
   if (fixtures.length) {
     add(fixtures.flatMap((l) => { const g = [new THREE.CylinderGeometry(0.1, 0.13, 0.05, 8).translate(l.x, l.y + 0.17, l.z), new THREE.CylinderGeometry(0.12, 0.12, 0.04, 8).translate(l.x, l.y - 0.15, l.z), ...[0, 1, 2, 3].map((k) => new THREE.CylinderGeometry(0.008, 0.008, 0.32, 4).translate(l.x + Math.cos(k * 1.57) * 0.1, l.y, l.z + Math.sin(k * 1.57) * 0.1))];
@@ -174,7 +174,7 @@ export function buildRock(c: Rock, doors = false) {
   // --- the region's props
   const props = new Set(th.props);
   const ways = c.tunnels.filter((t) => t.kind !== "drop");
-  if (props.has("timbers")) add(ways.flatMap((t) => spaced(t, 3).filter(({ p }) => c.chambers.every((h) => Math.hypot(p.x - h.x, p.z - h.z) > h.r)).flatMap(({ p, dir }) => {
+  if (props.has("timbers")) add(ways.filter((t) => t.kind !== "squeeze").flatMap((t) => spaced(t, 3).filter(({ p }) => c.chambers.every((h) => Math.hypot(p.x - h.x, p.z - h.z) > h.r)).flatMap(({ p, dir }) => {
     const sx = Math.cos(dir) * (t.w / 2 - 0.15), sz = -Math.sin(dir) * (t.w / 2 - 0.15), h = t.h - 0.1;
     return [new THREE.BoxGeometry(0.22, h, 0.22).translate(p.x + sx, p.y + h / 2, p.z + sz), new THREE.BoxGeometry(0.22, h, 0.22).translate(p.x - sx, p.y + h / 2, p.z - sz),
       beam({ x: p.x + sx, z: p.z + sz, y: p.y + h }, { x: p.x - sx, z: p.z - sz, y: p.y + h }, 0.25, 0.25)];
@@ -262,13 +262,13 @@ function shaft(m: THREE.MeshBasicMaterial, T: { value: number }): THREE.MeshBasi
 }
 /** A cloud of bats going round and up and out of the hole over (x, z), in one mesh: each flaps and climbs by itself. */
 function batsOut(x: number, y: number, z: number, r: number, roof: number, T: { value: number }): THREE.InstancedMesh {
-  const N = 220, g = new THREE.BufferGeometry(), m = new THREE.MeshBasicMaterial({ color: 0x1c1512, side: THREE.DoubleSide }), rnd = mulberry32(66), seeds = new Float32Array(N * 3).map(() => rnd());
+  const N = 220, g = new THREE.BufferGeometry(), m = new THREE.MeshBasicMaterial({ color: 0x6e5a4c, side: THREE.DoubleSide }), rnd = mulberry32(66), seeds = new Float32Array(N * 3).map(() => rnd());
   g.setAttribute("position", new THREE.Float32BufferAttribute([0, 0, 0.09, 0, 0, -0.07, 0.3, 0, 0.02, 0, 0, 0.09, -0.3, 0, 0.02, 0, 0, -0.07, 0.3, 0, 0.02, 0, 0, -0.07, 0.17, 0, -0.1, -0.3, 0, 0.02, -0.17, 0, -0.1, 0, 0, -0.07], 3)); g.setAttribute("seed", new THREE.InstancedBufferAttribute(seeds, 3));
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uT = T;
     sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute vec3 seed; uniform float uT;").replace("#include <begin_vertex>", `
   float go = fract(seed.x + uT * 0.055), turn = seed.y * 6.283 + uT * (1.1 + 0.5 * seed.z), wide = mix(${(r * 0.95).toFixed(2)}, 0.7, smoothstep(0.1, 0.85, go)) * (0.55 + 0.6 * seed.z);
-  vec3 transformed = position; transformed.y += abs(position.x) * sin(uT * (17.0 + 6.0 * seed.z) + seed.x * 40.0) * 1.1;
+  vec3 transformed = position * 1.5; transformed.y += abs(position.x) * sin(uT * (17.0 + 6.0 * seed.z) + seed.x * 40.0) * 1.1;
   float c = cos(turn), s = sin(turn); transformed = vec3(transformed.x * c - transformed.z * s, transformed.y, transformed.x * s + transformed.z * c);
   transformed += vec3(${x.toFixed(2)} + c * wide, ${(y + 3).toFixed(2)} + go * ${(roof + 1.5).toFixed(2)} + sin(turn * 2.0 + seed.x * 9.0) * 0.5, ${z.toFixed(2)} + s * wide);`);
   };

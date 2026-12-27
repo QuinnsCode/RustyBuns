@@ -1500,7 +1500,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
     if (atCache(c, s.at)) { const p = c.cache.tape, first = !marked(hooks.places?.log() ?? null, p), said = first && hooks.places?.reach(p, true); if (said) { toast(`${icon("clapperboard")}${esc(said)}`); s.room.took(); } else { const told = hooks.cases?.ask(`cave:${c.n}`, dark); if (told) toast(`${icon("clapperboard")}${esc(told)}`, readMs(told)); } }
     if (toastUntil && performance.now() > toastUntil) { toastEl.hidden = true; toastUntil = 0; }
     s.you.update(s.at.x, s.at.y, s.at.z, s.facing);
-    s.room.tick(clock, dt, s.at, L);
+    s.room.tick(clock, dt, s.at, daylight(tod())); // the hour goes on outside: its light, and the bats, come and go by it
     const here = caveToWorld(c, s.at);
     // out on the ledge and down in the great room you look up into it
     const hall = c.chambers.find((h) => h.great), vast = hall ? clamp((hall.r + 5 - Math.hypot(s.at.x - hall.x, s.at.z - hall.z)) / 5, 0, 1) : 0;

@@ -119,10 +119,10 @@ function boulder(seed: number): THREE.BufferGeometry {
   const pos: number[] = [], color: number[] = [];
   for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); for (const c of cuts) { const over = v.dot(c.n) - c.d; if (over > 0) v.addScaledVector(c.n, -over * 0.92); } pos.push(v.x, v.y, v.z); color.push(1, 1, 1); }
   g.dispose();
-  return shaped(pos, color, pos.map((_, i) => i).filter((i) => i < pos.length / 3));
+  return shaped(pos, color, Array.from({ length: pos.length / 3 }, (_, i) => i));
 }
 /** How many of each shape there are to pick from. */
-export const VARIANTS: Record<Shape, number> = { dome: 2, spire: 2, stub: 1, column: 2, cluster: 2, fringe: 1, straws: 1, curtain: 2, rimstone: 1, rock: 1 };
+export const VARIANTS: Record<Shape, number> = { dome: 2, spire: 1, stub: 1, column: 1, cluster: 1, fringe: 1, straws: 1, curtain: 2, rimstone: 1, rock: 1 };
 export function grown(shape: Shape, v: number): THREE.BufferGeometry {
   const s = v * 101 + 7;
   if (shape === "dome") return turned(tiered(s, 10 + v * 2, 24, (u) => (0.52 - 0.17 * u + 0.48 * Math.exp(-u * 9)) * crowned(u, 0.88), 0.055), 24);
@@ -131,7 +131,7 @@ export function grown(shape: Shape, v: number): THREE.BufferGeometry {
   if (shape === "column") return turned(tiered(s + 120, 13 + v * 2, 18, (u) => 0.4 + 0.6 * Math.abs(2 * Math.min(1, u) - 1 + (v ? 0.12 : -0.1)) ** 3.4, 0.055), 18, false);
   if (shape === "cluster") return bunch(s + 160, 9, 5, 5, 0.24);
   if (shape === "fringe") return bunch(s + 200, 13, 4, 3, 0.15);
-  if (shape === "straws") { const rnd = mulberry32(s); return joined(Array.from({ length: 26 }, (_, i) => { const a = rnd() * TAU, d = Math.sqrt(rnd()), r = 0.012, y = 0.15 + rnd() ** 2 * 0.85; return turned([{ y: 0, r: () => r * 1.4, shade: 0.8 }, { y: -y, r: () => r, shade: 1 }], 3).translate(Math.cos(a) * d, 0, Math.sin(a) * d); })); }
+  if (shape === "straws") { const rnd = mulberry32(s); return joined(Array.from({ length: 26 }, () => { const a = rnd() * TAU, d = Math.sqrt(rnd()), r = 0.012, y = 0.15 + rnd() ** 2 * 0.85; return turned([{ y: 0, r: () => r * 1.4, shade: 0.8 }, { y: -y, r: () => r, shade: 1 }], 3).translate(Math.cos(a) * d, 0, Math.sin(a) * d); })); }
   if (shape === "curtain") return curtain(s);
   return shape === "rimstone" ? rimstone(v) : boulder(s);
 }
