@@ -10,7 +10,7 @@ import { SHEETS } from "../../view/sheets.ts";
 import { hull, pod } from "./carriers.ts";
 import { type Coat, Kit, type Lit, SOLID } from "./kit.ts";
 import { type FilmSpec, HULL_OF, type Hull, filmSpec } from "./specs.ts";
-import { type Skin, coats } from "./surface.ts";
+import { type Skin, coats, scorches } from "./surface.ts";
 
 export type FilmShip = FilmSpec & { model: THREE.Object3D; deck: THREE.Mesh; dress: (copy: THREE.Object3D, skin: Skin) => void };
 
@@ -33,6 +33,7 @@ function plain(size: Hull, spec: FilmSpec): THREE.Mesh {
 }
 
 function build(kind: ShipKind, size: Hull, spec: FilmSpec): FilmShip {
+  const burns = scorches(spec);
   const level = (detail: 1 | 2) => {
     const g = new THREE.Group(), one = meshes((k) => pod(k, size), detail); g.add(meshes((k) => hull(k, size), detail));
     // Every pod is the one pod: copies share what it is drawn from.
@@ -42,7 +43,7 @@ function build(kind: ShipKind, size: Hull, spec: FilmSpec): FilmShip {
   // Told from her middle, so her near end can be half a ship closer: by here a bevel anywhere on her is less than a pixel.
   const model = new THREE.LOD(); model.addLevel(level(2), 0); model.addLevel(level(1), SHEETS[kind].gameLength * 1.15);
   return { ...spec, model, deck: plain(size, spec), dress(copy, skin) {
-    const of = coats(skin, "navy");
+    const of = coats(skin, "navy", burns);
     copy.traverse((o) => { if (!(o instanceof THREE.Mesh)) return; const c = o.name as "solid" | Lit; o.material = of(c); o.castShadow = c === "solid"; o.receiveShadow = c === "solid" || c === "sign"; });
   } };
 }
