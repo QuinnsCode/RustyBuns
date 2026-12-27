@@ -17,8 +17,8 @@ const LEG = ([[1, -1], [1, 1], [-1, -1], [-1, 1]] as const).map(([fore, side]) =
 for (const l of LEG) JOINT.push(l.hip, l.knee, l.ankle);
 const on = (bone: number): Rig => [bone + 1, 0, 0, 0]; // held by one bone; 0 is worked out from where the vertex is
 
-const HIDE: Paint = { color: 0x4a86bf, rough: 0.85, kind: 0 }, TUFT: Paint = { ...HIDE, kind: 6 };
-const HORN: Paint = { color: 0xeaddb8, rough: 0.4, kind: 2 }, HOOF: Paint = { color: 0x3d3a42, rough: 0.5, kind: 3 };
+const HIDE: Paint = { color: 0x5079a0, rough: 0.92, kind: 0 }, TUFT: Paint = { ...HIDE, kind: 6 };
+const HORN: Paint = { color: 0xb9a888, rough: 0.55, kind: 2 }, HOOF: Paint = { color: 0x2b282c, rough: 0.5, kind: 3 };
 
 /** A tube along a curve of [t, x, y, z, r] rows. */
 function tube(clay: Clay, rows: readonly (readonly number[])[], nu: number, nv: number, paint: Paint, rig: Rig | ((u: number) => Rig)) {
@@ -36,14 +36,22 @@ interface Tree { x: number; y: number; z: number; tall: number }
 function body(): { geometry: THREE.BufferGeometry; trees: Tree[]; chimney: V3 } {
   const clay = new Clay(), rnd = mulberry32(90), S = [1, -1] as const;
   const legs = LEG.map(({ fore, side: s }) => fore > 0
-    ? blend([ellipsoid([33, 50, 11 * s], [11, 19, 8]), cone([34, 45, 13 * s], [36, 26, 13 * s], 8.6, 5.9), ellipsoid([36.6, 25, 13 * s], [6, 6.4, 6]), cone([36, 24, 13 * s], [34, 10, 13 * s], 5.2, 4.8), cone([33.5, 11, 13 * s], [33.6, 6, 13 * s], 5.2, 7.2)], 5)
-    : blend([ellipsoid([-32, 51, 11 * s], [15, 20, 9]), cone([-31, 44, 13 * s], [-38, 27, 13 * s], 10, 5.9), ellipsoid([-39.5, 26, 13 * s], [5.4, 6, 5.2]), cone([-39, 25, 13 * s], [-34.5, 10, 13 * s], 5.1, 4.8), cone([-34.5, 11, 13 * s], [-34.2, 6, 13 * s], 5.2, 7.2)], 5));
+    ? blend([ellipsoid([31, 52, 12 * s], [10.5, 20, 7.5], 0.12), cone([34, 44, 13 * s], [36, 27, 13 * s], 8.4, 4.7), ellipsoid([36.8, 25, 13 * s], [4.7, 5, 4.7]), cone([36, 23, 13 * s], [34.6, 12, 13 * s], 3.7, 3.6), ellipsoid([34, 10.5, 13 * s], [4.6, 3.6, 4.6]), cone([34, 9, 13 * s], [34.6, 6, 13 * s], 4.2, 5.4)], 3.4)
+    : blend([ellipsoid([-33, 53, 11 * s], [14.5, 20, 8.5], -0.18), cone([-31, 42, 13 * s], [-38.5, 28, 13 * s], 9.2, 4.6), ellipsoid([-40.4, 26.5, 13 * s], [4.6, 5.6, 4]), cone([-39.6, 25, 13 * s], [-35, 12, 13 * s], 3.9, 3.7), ellipsoid([-34.4, 10.5, 13 * s], [4.7, 3.6, 4.6]), cone([-34.4, 9, 13 * s], [-33.8, 6, 13 * s], 4.2, 5.4)], 3.4));
   const trunk = blend([
-    ellipsoid([26, 57, 0], [25, 23, 19]), ellipsoid([-5, 55, 0], [36, 23, 21]), ellipsoid([-35, 58, 0], [19, 20, 18]), ellipsoid([19, 74, 0], [21, 12, 13]), ellipsoid([-22, 72, 3], [16, 8, 11]),
-    cone([32, 63, 0], [57, 58, 0], 17.5, 12.5), ellipsoid([47, 44, 0], [14, 12, 4.5], -0.5),
-    ellipsoid([62, 58, 0], [12, 11.5, 11.2]), cone([65, 54, 0], [77.5, 44, 0], 9.2, 7.4, 1.12), ellipsoid([79.5, 43.5, 0], [4.6, 5.2, 8.2]),
-    ...S.map((s) => ellipsoid([60, 52, 6.5 * s], [8, 7.5, 5])), ...S.map((s) => ellipsoid([68, 62.5, 6.8 * s], [4.4, 2.2, 3.8], -0.3)), ellipsoid([62, 69.5, 0], [8, 4.5, 8.5]),
-  ], 6);
+    // chest, ribs, a belly that hangs, the rump falling away behind
+    ellipsoid([24, 54, 0], [22, 25, 17]), ellipsoid([-4, 54, 0], [34, 21, 20]), ellipsoid([-6, 44, 0], [27, 13, 16.5]), ellipsoid([-36, 59, 0], [18, 17, 14.5]),
+    // the hump over the shoulders, the back dipping behind it, the hip bones and the pin bones that stand out of an old ox
+    ellipsoid([20, 75, 0], [17, 13, 8.5], -0.1), ellipsoid([-14, 71, 0], [24, 6, 9]), ...S.map((s) => ellipsoid([-31, 73, 10.5 * s], [6.5, 4, 3.8], 0.25)), ...S.map((s) => ellipsoid([-51, 66, 5.5 * s], [4.5, 4.5, 3.4])),
+    ...S.map((s) => ellipsoid([25, 63, 12.5 * s], [8, 16, 5.5], 0.25)),
+    // a thick neck, and the dewlap swinging under it down to the brisket
+    cone([32, 63, 0], [56, 60, 0], 17, 11.5, 0.86), ellipsoid([48, 45, 0], [13, 13, 3], -0.55), ellipsoid([35, 33, 0], [13, 8, 5], -0.35),
+    // a long heavy head: skull, a straight face, jaw, muzzle
+    ellipsoid([58.5, 59.5, 0], [9, 9, 9]), cone([64, 57.5, 0], [78, 44.5, 0], 8.2, 5.7, 0.98), ellipsoid([79.6, 43, 0], [4.6, 5, 6.6]),
+    ...S.map((s) => ellipsoid([61.5, 52.5, 6 * s], [7.5, 7, 3.6], -0.4)), ...S.map((s) => ellipsoid([67, 63.2, 7 * s], [4.2, 1.9, 2.9], -0.45)), ellipsoid([58, 67, 0], [5.5, 4, 9]),
+  ], 4.4);
+  /** How far out from the middle the hide is at (x, y): where an eye or a nostril is set. */
+  const side = (x: number, y: number) => { for (let z = 24; z > 0; z -= 0.05) if (trunk(x, y, z) < 0) return z; return 0; };
   const all: Field = (x, y, z) => {
     const d = trunk(x, y, z);
     if (y > 72) return d;
@@ -56,36 +64,45 @@ function body(): { geometry: THREE.BufferGeometry; trees: Tree[]; chimney: V3 } 
   const off = (p: V3) => Math.hypot(p[0] - home[0], p[2] - home[1]);
   for (let i = from; i < to; i++) { const x = clay.pos[i * 3]!, y = clay.pos[i * 3 + 1]!, z = clay.pos[i * 3 + 2]!; if (y > 66 && n.getY(i) > 0.62 && x < 44 && x > -53) spots.push([x, y, z]); }
   g0.dispose();
-  for (let tries = 0; tries < 2600 && trees.length < 165; tries++) {
-    const p = spots[Math.floor(rnd() * spots.length)]!, tall = 5.5 + rnd() ** 1.6 * 9.5;
-    if (off(p) < 8.5 || trees.some((t) => Math.hypot(t.x - p[0], t.y - p[1], t.z - p[2]) < 1.6 + (t.tall + tall) * 0.095)) continue;
-    trees.push({ x: p[0], y: p[1] - 0.7, z: p[2], tall });
+  const stand = (x: number, z: number) => Math.sin(x * 0.19 + 1.3) * Math.cos(z * 0.33 - x * 0.07) + 0.4 * Math.sin(x * 0.47 + z * 0.4);
+  const pond = [-12, 1] as const;
+  for (let tries = 0; tries < 6000 && trees.length < 150; tries++) {
+    const p = spots[Math.floor(rnd() * spots.length)]!, wood = stand(p[0], p[2]);
+    if (wood < -0.25 + rnd() * 0.3 || off(p) < 8.5 || Math.hypot(p[0] - pond[0], p[2] - pond[1]) < 8) continue;
+    const tall = clamp(3 + rnd() ** 1.8 * 11 + wood * 4, 2.4, 17);
+    if (trees.some((t) => Math.hypot(t.x - p[0], t.y - p[1], t.z - p[2]) < 0.9 + (t.tall + tall) * 0.075)) continue;
+    trees.push({ x: p[0], y: p[1] - 0.5, z: p[2], tall });
   }
+  const shore = spots.reduce((a, p) => (Math.hypot(p[0] - pond[0], p[2] - pond[1]) < Math.hypot(a[0] - pond[0], a[2] - pond[1]) ? p : a), spots[0]!);
+  clay.ball([shore[0], shore[1] - 0.05, shore[2]], [6.5, 0.45, 4.2], { color: 0x7fb0c4, rough: 0.06, kind: 5 }, 4, 18, on(BODY));
   // the lower jaw, the wet nose, the tongue
-  skinned(clay, blend([cone([61, 46, 0], [75.5, 37.5, 0], 6.2, 4.6, 1.15), ellipsoid([76.5, 37, 0], [3.8, 3.2, 5])], 2), [50, 28, -12], [84, 56, 12], 1.5, () => TUFT, () => on(JAW));
-  clay.ball([72, 41, 0], [8, 2, 4.4], { color: 0xb4606c, rough: 0.35, kind: 1 }, 6, 10, on(JAW));
-  clay.ball([70, 45.5, 0], [9, 3.4, 6.4], { color: 0x2a0f16, rough: 0.5, kind: 1 }, 6, 12, on(HEAD));
-  clay.ball([82.4, 45.4, 0], [2.6, 3.4, 6.6], { color: 0x2b3346, rough: 0.28, kind: 3 }, 9, 14, on(HEAD));
+  skinned(clay, blend([cone([60, 49, 0], [75, 39, 0], 5, 3.4, 1.1), ellipsoid([75.8, 38.6, 0], [3.4, 2.5, 4.4])], 2), [50, 28, -12], [84, 56, 12], 1.5, () => TUFT, () => on(JAW));
+  clay.ball([71, 42.2, 0], [7.5, 1.5, 3.6], { color: 0x6d4650, rough: 0.35, kind: 1 }, 6, 10, on(JAW));
+  clay.ball([70, 45.2, 0], [8.4, 3, 5.2], { color: 0x1d0d11, rough: 0.5, kind: 1 }, 6, 12, on(HEAD));
+  clay.ball([82.0, 44.3, 0], [2.5, 3.3, 5.6], { color: 0x22262e, rough: 0.34, kind: 3 }, 12, 22, on(HEAD));
   for (const s of S) {
-    clay.ball([84.2, 46, 3.4 * s], [1.1, 1.3, 1.5], { color: 0x07080c, rough: 0.6, kind: 3 }, 6, 10, on(HEAD));
-    // the eye: big and dark and kind, under a heavy lid
-    clay.ball([68.0, 60.1, 10.0 * s], [3.7, 1.7, 2.5], { color: 0x3a6c9e, rough: 0.8, kind: 3 }, 7, 14, on(HEAD));
-    clay.ball([67.6, 57.6, 9.6 * s], [3.7, 3.5, 2.2], { color: 0x2d5680, rough: 0.7, kind: 3 }, 8, 14, on(HEAD));
-    clay.ball([68.3, 57.5, 10.2 * s], [3.0, 2.9, 2.15], { color: 0x1b120e, rough: 0.05, kind: 3 }, 9, 16, on(HEAD));
-    clay.ball([69.9, 58.8, 11.85 * s], [0.62, 0.62, 0.35], { color: 0xffffff, rough: 0.1, glow: 0.7, kind: 3 }, 4, 8, on(HEAD));
-    clay.ball([69.4, 56.5, 12.0 * s], [1.2, 0.9, 0.3], { color: 0x6b3f22, rough: 0.1, glow: 0.12, kind: 3 }, 4, 8, on(HEAD));
-    tube(clay, [[0, 60, 64, 7 * s, 4.4], [0.25, 57.5, 66, 17 * s, 4.0], [0.5, 58, 70.5, 27 * s, 3.3], [0.78, 63, 80, 32.5 * s, 2.0], [1, 69.5, 90, 31 * s, 0.25]], 22, 12, HORN, on(HEAD));
+    clay.ball([83.9, 45, 3.2 * s], [0.75, 1.1, 1.35], { color: 0x030304, rough: 0.7, kind: 3 }, 6, 10, on(HEAD));
+    // the eye: small in all that head, dark and wet, sunk under a heavy lid
+    const ex = 67.2, ey = 58.6, ez = side(ex, ey);
+    clay.ball([ex, ey, (ez - 0.75) * s], [2.1, 1.8, 1.6], { color: 0x1a100b, rough: 0.04, kind: 3 }, 10, 16, on(HEAD));
+    clay.ball([ex - 0.1, ey + 1.35, (ez - 0.75) * s], [3.3, 1.05, 1.75], { ...TUFT, color: 0x2c4258 }, 7, 14, on(HEAD));
+    clay.ball([ex - 0.2, ey - 1.55, (ez - 0.95) * s], [3, 0.7, 1.5], { ...TUFT, color: 0x2c4258 }, 6, 14, on(HEAD));
+    clay.ball([ex + 0.55, ey + 0.35, (ez + 0.66) * s], [0.2, 0.2, 0.14], { color: 0xffffff, rough: 0.1, glow: 0.3, kind: 3 }, 4, 8, on(HEAD));
+    // the horns: out, forward and up, as thick as a house where they leave the skull
+    tube(clay, [[0, 58.5, 66.5, 5 * s, 4.6], [0.2, 57.5, 67, 15 * s, 4.2], [0.45, 59.5, 68, 27 * s, 3.4], [0.72, 66.5, 74, 35.5 * s, 2.3], [0.9, 72.5, 83, 36 * s, 1.15], [1, 74.5, 88.5, 34 * s, 0.2]], 26, 12, HORN, on(HEAD));
     // the ear, a long furry leaf hung out sideways
     for (const front of [true, false]) clay.grid(8, 6, (u, v) => {
-      const w = Math.sin(Math.PI * u ** 0.65) * 3.6, a = (v - 0.5) * 2, dish = 1 - a * a;
-      return [55.5 + a * w + (front ? 0.5 : -0.4) * dish * (1 - u), 61 - u * 5 + (front ? -0.9 : 0.4) * dish, s * (9.5 + u * 14)];
-    }, front ? { color: 0xc79a98, rough: 0.85, kind: 1 } : TUFT, on(EARS + (s > 0 ? 1 : 0)), (s > 0) === front);
+      const w = Math.sin(Math.PI * u ** 0.65) * 3.3, a = (v - 0.5) * 2, dish = 1 - a * a;
+      return [55.5 + a * w + (front ? 0.5 : -0.4) * dish * (1 - u), 61.5 - u * 8 - u * u * 3 + (front ? -0.9 : 0.4) * dish, s * (9.5 + u * 14)];
+    }, front ? { color: 0x6f5a62, rough: 0.9, kind: 1 } : TUFT, on(EARS + (s > 0 ? 1 : 0)), (s > 0) === front);
   }
   LEG.forEach(({ ankle: [ax, , az] }, i) => { // a cloven hoof
     for (const s of S) clay.grid(5, 12, (u, v) => {
-      const a = v * Math.PI * 2, down = Math.min(u / 0.8, 1), r = u === 1 ? 0 : lerp(4.0, 5.7, down), z = Math.sin(a) * r * 0.62;
-      return [ax + Math.cos(a) * r * 1.06 + 0.8 + u * 0.7, 8 - down * 8, az + s * 3.0 + (s * z < 0 ? z * 0.78 : z)];
+      const a = v * Math.PI * 2, down = Math.min(u / 0.8, 1), r = u === 1 ? 0 : lerp(3.5, 5.7, down), z = Math.sin(a) * r * 0.62;
+      return [ax + Math.cos(a) * r * 1.08 + 0.2 + u * 1.9, 6.4 - down * 6.4, az + s * 3.0 + (s * z < 0 ? z * 0.78 : z)];
     }, HOOF, on(LEGS + i * 3 + 2), true);
+    // the dewclaws, high on the back of the foot
+    for (const s of S) clay.ball([ax - 4.4, 9.6, az + s * 2.1], [1.1, 1.5, 0.95], HOOF, 5, 8, on(LEGS + i * 3 + 2));
   });
   tube(clay, [[0, -51, 68, 0, 3.0], [0.15, -55.5, 63, 0, 2.4], [0.5, -58, 45, 0, 1.6], [0.72, -58, 33, 0, 1.7], [0.86, -58.5, 25, 0, 4.0], [1, -59, 14, 0, 0.3]], 26, 10, TUFT, (u) => on(TAIL + (u < 0.3 ? 0 : u < 0.62 ? 1 : 2)));
   // boulders on the hill, icicles under the belly
@@ -106,16 +123,57 @@ function body(): { geometry: THREE.BufferGeometry; trees: Tree[]; chimney: V3 } 
     for (const x of S) put(new THREE.BoxGeometry(0.9, 0.9, 0.1), 1.6 * x, 1.7, 2.12 * s, lit);
     put(new THREE.BoxGeometry(0.95, 1.9, 0.12), 0, 1.0, 2.12 * s, { color: 0x4a2f1f, rough: 0.9, kind: 4 });
   }
-  const geometry = clay.bake();
-  weigh(geometry);
+  const locks = shag(clay, from, to, rnd), geometry = clay.bake();
+  comb(geometry, locks);
+  weigh(geometry, locks);
   return { geometry, trees, chimney: [hx + 1.8, hy + 6.6, hz - 0.1] };
 }
 
+/** A lock of hair's vertices all hang off one vertex of the hide: `root` for each vertex from `from` on. */
+interface Locks { from: number; root: number[] }
+/** The winter coat: hair in long locks where a shaggy ox wears it. Thick on the brow, the cheeks, the throat, the belly and
+ *  the backs of the legs, thin on the flanks. Each is a bent leaf with a ridge down it, so it has a lit side and a dark one. */
+function shag(clay: Clay, from: number, to: number, rnd: () => number): Locks {
+  const bare = clay.bake(), n = bare.getAttribute("normal"), root: number[] = [], start = clay.count;
+  const p = new THREE.Vector3(), nn = new THREE.Vector3(), across = new THREE.Vector3(), q = new THREE.Vector3(), dark = new THREE.Color(), tip = new THREE.Color();
+  for (let tries = 0, made = 0; tries < 40000 && made < LOCKS; tries++) {
+    const i = from + Math.floor(rnd() * (to - from)); p.fromArray(clay.pos, i * 3); nn.fromBufferAttribute(n, i);
+    const foot = p.y < 13.5, leg = !foot && p.y < 36 && Math.abs(p.x) > 24 && p.x < 44, brow = p.x > 55 && p.x < 67 && p.y > 64.5, face = p.x > 57 && !brow, throat = p.x > 26 && p.y < 48 && !leg, belly = !leg && p.y < 44;
+    if (p.y < 8.5 || (nn.y > 0.72 && !brow)) continue; // nothing hangs off a level back
+    const want = foot ? 1 : face ? 0 : leg && nn.x > -0.2 ? 0 : brow ? 1 : throat ? 0.95 : belly ? 0.9 : leg ? 0.3 : p.x > 8 ? 0.55 : 0.3;
+    if (rnd() > want) continue;
+    const long = (foot ? 3.4 : brow ? 5.5 : throat ? 9 : belly ? 8.5 : leg ? 4.6 : 6) * (0.6 + rnd() * 0.75), wide = long * (0.13 + rnd() * 0.09) + 0.25;
+    across.set(-nn.z, 0, nn.x); if (across.lengthSq() < 1e-4) across.set(1, 0, 0); across.normalize();
+    // it leaves the hide the way the hair lies, back and down, and then only its weight counts
+    const back = brow ? 0.7 : foot ? 0 : -0.3 - rnd() * 0.25, stray = (rnd() - 0.5) * 0.5, at = clay.count, SEG = 3;
+    const shade = 0.75 + rnd() * 0.5; dark.setHex(HIDE.color).multiplyScalar(0.62 * shade); tip.setHex(HIDE.color).multiplyScalar(1.12 * shade);
+    for (let k = 0; k < SEG; k++) {
+      const t = k / SEG, w = wide * (1 - t * 0.45) * (0.75 + t * 0.5), c = dark.clone().lerp(tip, t).getHex();
+      q.copy(p).addScaledVector(nn, -0.25 + Math.sin(t * 2) * 0.12 * long); q.x += (back * t + stray * t * t) * long * 0.5; q.y -= long * t ** 1.15;
+      for (const e of [-1, 0, 1]) clay.vertex([q.x + across.x * w * e + (e ? 0 : nn.x * w * 0.7), q.y + (e ? 0 : 0.1), q.z + across.z * w * e + (e ? 0 : nn.z * w * 0.7)], { ...HIDE, color: c });
+    }
+    q.copy(p).addScaledVector(nn, 0.1 * long); q.x += (back + stray) * long * 0.5; q.y -= long;
+    clay.vertex([q.x, q.y, q.z], { ...HIDE, color: tip.getHex() });
+    for (let k = 0; k < SEG - 1; k++) for (const e of [0, 1]) { const a = at + k * 3 + e; clay.tri(a, a + 3, a + 1); clay.tri(a + 1, a + 3, a + 4); }
+    const last = at + (SEG - 1) * 3; for (const e of [0, 1]) clay.tri(last + e, at + SEG * 3, last + e + 1);
+    for (let k = at; k < clay.count; k++) root.push(i);
+    made++;
+  }
+  bare.dispose();
+  return { from: start, root };
+}
+const LOCKS = 1600;
+/** The locks take most of their light from the hide they lie on, or the coat would glitter like scales. */
+function comb(g: THREE.BufferGeometry, l: Locks) {
+  const n = g.getAttribute("normal"), a = new THREE.Vector3(), b = new THREE.Vector3();
+  l.root.forEach((r, k) => { const i = l.from + k; a.fromBufferAttribute(n, i); b.fromBufferAttribute(n, r); if (a.dot(b) < 0) a.negate(); a.lerp(b, 0.62).normalize(); n.setXYZ(i, a.x, a.y, a.z); });
+}
+
 /** Which bones each vertex follows: the one it was given, else by where it is on the ox. */
-function weigh(g: THREE.BufferGeometry) {
+function weigh(g: THREE.BufferGeometry, locks: Locks) {
   const p = g.getAttribute("position"), rig = g.getAttribute("aRig"), idx = new Uint16Array(p.count * 4), w = new Float32Array(p.count * 4);
   for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i), y = p.getY(i), z = p.getZ(i), given = rig.getX(i), to: [number, number][] = [];
+    const r = locks.root[i - locks.from] ?? i, x = p.getX(r), y = p.getY(r), z = p.getZ(r), given = rig.getX(i), to: [number, number][] = [];
     if (given > 0) to.push([given - 1, 1]);
     else {
       const l = (x > 0 ? 0 : 2) + (z > 0 ? 1 : 0), leg = LEG[l]!, at = LEGS + l * 3, mid = (leg.hip[0] + leg.knee[0]) / 2;
@@ -132,9 +190,17 @@ function weigh(g: THREE.BufferGeometry) {
 
 /** Pines, one instanced draw: three snowy skirts on a trunk, bending more toward the tip when a hoof lands. */
 function pines(trees: readonly Tree[], pivot: V3) {
-  const clay = new Clay(), rnd = mulberry32(12), green: Paint = { color: 0x2f5d42 }, snow: Paint = { color: 0xdfeaf2 };
-  clay.spike([0, -0.1, 0], [0, 1, 0], 0.4, 0.035, { color: 0x5a4030 }, { sides: 4, tip: 0.03 });
-  for (const [y, h, r] of [[0.14, 0.42, 0.24], [0.36, 0.36, 0.185], [0.58, 0.42, 0.125]] as const) { clay.spike([0, y, 0], [0, 1, 0], h, r, green, { sides: 7 }); clay.spike([0, y + h * 0.36, 0], [0, 1, 0], h * 0.66, r * 0.68, snow, { sides: 6 }); }
+  const clay = new Clay(), rnd = mulberry32(12);
+  clay.spike([0, -0.1, 0], [0, 1, 0], 1.05, 0.026, { color: 0x4a3a30 }, { sides: 3, tip: 0.004 });
+  const SKIRTS = 6, BOUGHS = 7;
+  for (let k = 0; k < SKIRTS; k++) {
+    const t = k / (SKIRTS - 1), y = lerp(0.3, 0.99, t), r = lerp(0.215, 0.05, t ** 0.85), drop = lerp(0.2, 0.09, t), top = clay.vertex([0, y, 0], { color: 0x9fb3bd }), ring = clay.count;
+    for (let b = 0; b < BOUGHS * 2; b++) { // a bough's tip, then the gap to the next one, further in and higher
+      const out = b % 2 === 0, g = (b / (BOUGHS * 2)) * Math.PI * 2 + k * 1.9, far = r * (out ? 0.8 + rnd() * 0.4 : 0.5);
+      clay.vertex([Math.cos(g) * far, y - drop * (out ? 0.85 + rnd() * 0.3 : 0.62), Math.sin(g) * far], { color: out ? (rnd() < 0.45 ? 0x8fa8ae : 0x3c5a4a) : 0x16281f });
+    }
+    for (let b = 0; b < BOUGHS * 2; b++) clay.tri(top, ring + ((b + 1) % (BOUGHS * 2)), ring + b);
+  }
   const g = clay.bake(); for (const a of ["aMat", "aRig"]) g.deleteAttribute(a);
   const uniforms = { uTime: { value: 0 }, uShake: { value: new THREE.Vector2() } }, material = new THREE.MeshLambertMaterial({ vertexColors: true });
   material.customProgramCacheKey = () => "titan-pines";
@@ -143,8 +209,9 @@ function pines(trees: readonly Tree[], pivot: V3) {
     s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nuniform float uTime; uniform vec2 uShake;")
       .replace("#include <begin_vertex>", "#include <begin_vertex>\nfloat own = instanceMatrix[3].x * 0.7 + instanceMatrix[3].z; transformed.xz += position.y * position.y * ( uShake * ( 0.8 + 0.4 * sin( own ) ) + 0.02 * vec2( sin( uTime * 1.6 + own ), cos( uTime * 1.3 + own ) ) );");
   };
-  const mesh = new THREE.InstancedMesh(g, material, trees.length), m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
-  trees.forEach((t, i) => mesh.setMatrixAt(i, m.compose(new THREE.Vector3(t.x - pivot[0], t.y - pivot[1], t.z - pivot[2]), q.setFromAxisAngle(up, rnd() * 6.28), new THREE.Vector3(t.tall, t.tall, t.tall))));
+  const mesh = new THREE.InstancedMesh(g, material, trees.length), m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), lean = new THREE.Quaternion(), E = new THREE.Euler(), tone = new THREE.Color();
+  trees.forEach((t, i) => mesh.setMatrixAt(i, m.compose(new THREE.Vector3(t.x - pivot[0], t.y - pivot[1], t.z - pivot[2]), q.setFromAxisAngle(up, rnd() * 6.28).multiply(lean.setFromEuler(E.set((rnd() - 0.5) * 0.16, 0, (rnd() - 0.5) * 0.16))), new THREE.Vector3(t.tall * (0.75 + rnd() * 0.5), t.tall, t.tall * (0.75 + rnd() * 0.5)))));
+  trees.forEach((_, i) => mesh.setColorAt(i, tone.setScalar(0.65 + rnd() * 0.6)));
   mesh.frustumCulled = false; mesh.name = "pines";
   return { mesh, uniforms };
 }
@@ -154,22 +221,29 @@ const PELT = `
   if ( kind > 5.5 ) kind = 0.0;
   if ( kind > 4.5 ) { col *= 0.85 + 0.3 * tNoise( p ); return; }
   if ( kind > 3.5 ) { float g = tFbm( p, 0.9, px ); col *= 0.7 + 0.55 * g; col = mix( col, vec3( 0.86, 0.91, 0.97 ), smoothstep( 0.55, 0.8, n.y + 0.4 * ( g - 0.5 ) ) ); h = g * 0.12; return; }
-  if ( kind > 1.5 ) { float g = tFbm( p, 0.5, px ), ring = 0.5 + 0.5 * sin( abs( p.z ) * 3.2 + p.y * 1.1 + g * 3.0 ); col *= 0.72 + 0.22 * ring + 0.2 * g; col = mix( col, vec3( 0.28, 0.24, 0.24 ), smoothstep( 80.0, 90.0, p.y ) * 0.8 ); h = ring * 0.12; col = mix( col, vec3( 0.88, 0.93, 0.98 ), smoothstep( 0.6, 0.85, n.y + 0.5 * ( g - 0.5 ) ) ); return; }
+  if ( kind > 1.5 ) { float g = tFbm( p, 0.5, px ), ring = 0.5 + 0.5 * sin( abs( p.z ) * 4.6 + p.y * 1.6 + g * 7.0 ); col *= ( 0.5 + 0.12 * ring * smoothstep( 32.0, 12.0, abs( p.z ) ) + 0.75 * g ) * mix( 0.55, 1.0, smoothstep( 8.0, 17.0, abs( p.z ) ) ); col = mix( col, vec3( 0.035, 0.03, 0.03 ), smoothstep( 71.0, 85.0, p.y ) * 0.92 ); h = ring * 0.06 + g * 0.16; col = mix( col, vec3( 0.88, 0.93, 0.98 ), smoothstep( 0.6, 0.85, n.y + 0.5 * ( g - 0.5 ) ) ); return; }
   if ( kind > 0.5 ) { col *= 0.8 + 0.4 * tFbm( p, 0.8, px ); return; }
-  // the coat: long hair hanging, in locks, strands inside the locks, hairs inside the strands
-  float big = tFbm( p, 0.05, px ); vec3 hang = vec3( p.x + sin( p.y * 0.35 + big * 9.0 ) * 0.9, p.y * 0.16, p.z + cos( p.y * 0.3 + big * 7.0 ) * 0.9 );
-  float face = smoothstep( 52.0, 60.0, p.x ), lock = tFbm( hang, 0.42, px ), strand = tNoise( hang * vec3( 3.2, 1.6, 3.2 ) ) * ( 1.0 - smoothstep( 0.1, 0.3, px ) ), hair = tNoise( hang * vec3( 15.0, 5.0, 15.0 ) ) * ( 1.0 - smoothstep( 0.02, 0.07, px ) );
-  col *= ( 0.58 + 0.72 * lock ) * ( 0.88 + 0.24 * strand ) * ( 0.92 + 0.16 * hair ) * ( 0.8 + 0.4 * big );
-  col = mix( col, vec3( 0.1, 0.2, 0.36 ), 0.45 * smoothstep( 26.0, 12.0, p.y ) + 0.35 * smoothstep( 0.1, -0.7, n.y ) );
-  // a pale muzzle and a star on the brow
-  float muzzle = smoothstep( 71.0, 76.0, p.x - ( p.y - 44.0 ) * 0.3 ); col = mix( col, vec3( 0.7, 0.78, 0.84 ) * ( 0.8 + 0.3 * lock ), 0.8 * muzzle );
-  col = mix( col, vec3( 0.75, 0.83, 0.9 ), 0.85 * ( 1.0 - smoothstep( 2.6, 3.4, length( vec2( p.z * 1.2, ( p.y - 62.0 ) * 0.8 ) ) + lock ) ) * smoothstep( 66.0, 69.0, p.x ) );
-  h = lock * 0.9 * ( 1.0 - 0.5 * face ) + strand * 0.14 + hair * 0.02;
+  // the coat: hair in locks that hang, strands in the locks, hairs in the strands; dark in the partings, frosted at the ends
+  float big = tFbm( p, 0.045, px ); vec3 hang = vec3( p.x + ( big - 0.5 ) * 5.0, p.y * 0.13, p.z + ( big - 0.5 ) * 5.0 );
+  float face = smoothstep( 58.0, 66.0, p.x ), shank = smoothstep( 27.0, 19.0, p.y ), sleek = max( face, shank * 0.8 );
+  float lock = mix( tFbm( hang, 0.62, px ), tFbm( p * vec3( 1.0, 0.4, 1.0 ), 1.1, px ), sleek ), strand = tNoise( hang * vec3( 4.6, 2.2, 4.6 ) ) * ( 1.0 - smoothstep( 0.08, 0.22, px ) ), hair = tNoise( hang * vec3( 19.0, 6.0, 19.0 ) ) * ( 1.0 - smoothstep( 0.02, 0.06, px ) );
+  float part_ = smoothstep( 0.3, 0.62, lock );
+  col *= mix( 0.42, 1.18, part_ ) * ( 0.84 + 0.32 * strand ) * ( 0.9 + 0.2 * hair ) * ( 0.72 + 0.56 * big );
+  // a roan: grey hairs through the blue on the ribs and shoulders, near black on the shanks, the belly, the neck's crest and round the eyes
+  col = mix( col, vec3( dot( col, vec3( 0.3, 0.5, 0.2 ) ) ) * vec3( 1.05, 1.12, 1.2 ), 0.12 + 0.4 * smoothstep( 0.45, 0.75, big ) );
+  col = mix( col, vec3( 0.022, 0.034, 0.055 ) * ( 0.7 + 0.8 * lock ), 0.72 * smoothstep( 34.0, 14.0, p.y ) + 0.4 * smoothstep( 0.0, -0.8, n.y ) );
+  col = mix( col, vec3( 0.02, 0.03, 0.05 ), 0.6 * ( 1.0 - smoothstep( 2.0, 6.0, length( ( p.xy - vec2( 67.0, 58.4 ) ) * vec2( 0.8, 1.0 ) ) ) ) * step( 5.0, abs( p.z ) ) );
+  // mud and ice, balled in the hair low down
+  float clag = smoothstep( 0.4, 0.8, tFbm( p * vec3( 1.0, 0.35, 1.0 ) + 40.0, 0.8, px ) ) * smoothstep( 30.0, 12.0, p.y ); col = mix( col, vec3( 0.2, 0.21, 0.22 ), clag * 0.5 );
+  // a pale ring behind the wet nose, and a star on the brow, worn thin
+  float muzzle = smoothstep( 71.5, 77.0, p.x - ( p.y - 44.0 ) * 0.3 ); col = mix( col, mix( vec3( 0.27, 0.3, 0.33 ), vec3( 0.03, 0.035, 0.045 ), smoothstep( 77.0, 81.0, p.x - ( p.y - 44.0 ) * 0.2 ) ) * ( 0.6 + 0.7 * lock ), 0.85 * muzzle );
+  col = mix( col, vec3( 0.6, 0.66, 0.7 ), 0.7 * ( 1.0 - smoothstep( 2.0, 3.6, length( vec2( p.z * 1.3, ( p.y - 60.5 ) * 0.7 ) ) + lock * 1.6 ) ) * smoothstep( 66.0, 69.0, p.x ) );
+  h = lock * mix( 0.62, 0.12, sleek ) + strand * 0.1 + hair * 0.018;
   // the hill: earth and moss where the back is flat, snow over it, snow blown onto the brow, the flanks and the fetlocks
   float flat_ = n.y + ( big - 0.5 ) * 0.7 + ( lock - 0.5 ) * 0.35, hill = smoothstep( 0.32, 0.5, flat_ ) * smoothstep( 62.0, 68.0, p.y ) * ( 1.0 - smoothstep( 40.0, 50.0, p.x ) );
   float ground = tFbm( p, 0.35, px ); vec3 earth = mix( vec3( 0.13, 0.17, 0.07 ), vec3( 0.24, 0.17, 0.1 ), smoothstep( 0.42, 0.6, ground ) ) * ( 0.7 + 0.6 * tFbm( p + 9.0, 1.6, px ) );
   col = mix( col, earth, hill ); h = mix( h, ground * 0.8, hill );
-  float snow = max( hill * smoothstep( 0.5, 0.62, flat_ + ( ground - 0.5 ) * 0.9 ), smoothstep( 0.66, 0.82, flat_ ) * 0.95 ); snow = max( snow, smoothstep( 13.0, 7.0, p.y + ( lock - 0.5 ) * 9.0 ) * 0.7 );
+  float snow = max( hill * smoothstep( 0.5, 0.62, flat_ + ( ground - 0.5 ) * 0.9 ), smoothstep( 0.86, 1.1, flat_ ) * 0.85 ); snow = max( snow, smoothstep( 12.0, 7.5, p.y + ( lock - 0.5 ) * 9.0 ) * 0.2 );
   col = mix( col, vec3( 0.84, 0.9, 0.97 ) * ( 0.9 + 0.12 * ground ), snow ); h = mix( h, ground * 0.35, snow ); rough = mix( rough, 0.6, snow );`;
 
 /** Its shape takes a moment to work out, and two can be up at once (the one in the world and the one in its film): made once. */
