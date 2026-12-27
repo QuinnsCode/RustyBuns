@@ -63,7 +63,6 @@ function body(): { geometry: THREE.BufferGeometry; trees: Tree[]; chimney: V3 } 
   const g0 = clay.bake(), n = g0.getAttribute("normal"), spots: V3[] = [], trees: Tree[] = [], home = [-27, 3] as const;
   const off = (p: V3) => Math.hypot(p[0] - home[0], p[2] - home[1]);
   for (let i = from; i < to; i++) { const x = clay.pos[i * 3]!, y = clay.pos[i * 3 + 1]!, z = clay.pos[i * 3 + 2]!; if (y > 66 && n.getY(i) > 0.62 && x < 44 && x > -53) spots.push([x, y, z]); }
-  g0.dispose();
   const stand = (x: number, z: number) => Math.sin(x * 0.19 + 1.3) * Math.cos(z * 0.33 - x * 0.07) + 0.4 * Math.sin(x * 0.47 + z * 0.4);
   const pond = [-12, 1] as const;
   for (let tries = 0; tries < 6000 && trees.length < 150; tries++) {
@@ -123,7 +122,8 @@ function body(): { geometry: THREE.BufferGeometry; trees: Tree[]; chimney: V3 } 
     for (const x of S) put(new THREE.BoxGeometry(0.9, 0.9, 0.1), 1.6 * x, 1.7, 2.12 * s, lit);
     put(new THREE.BoxGeometry(0.95, 1.9, 0.12), 0, 1.0, 2.12 * s, { color: 0x4a2f1f, rough: 0.9, kind: 4 });
   }
-  const locks = shag(clay, from, to, rnd), geometry = clay.bake();
+  const locks = shag(clay, n, from, to, rnd), geometry = clay.bake();
+  g0.dispose();
   comb(geometry, locks);
   weigh(geometry, locks);
   return { geometry, trees, chimney: [hx + 1.8, hy + 6.6, hz - 0.1] };
@@ -133,36 +133,36 @@ function body(): { geometry: THREE.BufferGeometry; trees: Tree[]; chimney: V3 } 
 interface Locks { from: number; root: number[] }
 /** The winter coat: hair in long locks where a shaggy ox wears it. Thick on the brow, the cheeks, the throat, the belly and
  *  the backs of the legs, thin on the flanks. Each is a bent leaf with a ridge down it, so it has a lit side and a dark one. */
-function shag(clay: Clay, from: number, to: number, rnd: () => number): Locks {
-  const bare = clay.bake(), n = bare.getAttribute("normal"), root: number[] = [], start = clay.count;
+function shag(clay: Clay, n: THREE.BufferAttribute | THREE.InterleavedBufferAttribute, from: number, to: number, rnd: () => number): Locks {
+  const root: number[] = [], start = clay.count;
   const p = new THREE.Vector3(), nn = new THREE.Vector3(), across = new THREE.Vector3(), q = new THREE.Vector3(), dark = new THREE.Color(), tip = new THREE.Color();
   for (let tries = 0, made = 0; tries < 40000 && made < LOCKS; tries++) {
     const i = from + Math.floor(rnd() * (to - from)); p.fromArray(clay.pos, i * 3); nn.fromBufferAttribute(n, i);
     const foot = p.y < 13.5, leg = !foot && p.y < 36 && Math.abs(p.x) > 24 && p.x < 44, brow = p.x > 55 && p.x < 67 && p.y > 64.5, face = p.x > 57 && !brow, throat = p.x > 26 && p.y < 48 && !leg, belly = !leg && p.y < 44;
+    if (made < FORELOCK && !brow) continue;
     if (p.y < 8.5 || (nn.y > 0.72 && !brow)) continue; // nothing hangs off a level back
     const want = foot ? 1 : face ? 0 : leg && nn.x > -0.2 ? 0 : brow ? 1 : throat ? 0.95 : belly ? 0.9 : leg ? 0.3 : p.x > 8 ? 0.55 : 0.3;
     if (rnd() > want) continue;
-    const long = (foot ? 3.4 : brow ? 5.5 : throat ? 9 : belly ? 8.5 : leg ? 4.6 : 6) * (0.6 + rnd() * 0.75), wide = long * (0.13 + rnd() * 0.09) + 0.25;
+    const long = (foot ? 3.4 : brow ? 7 : throat ? 9 : belly ? 8.5 : leg ? 4.6 : 6) * (0.6 + rnd() * 0.75), wide = long * (0.13 + rnd() * 0.09) + 0.25;
     across.set(-nn.z, 0, nn.x); if (across.lengthSq() < 1e-4) across.set(1, 0, 0); across.normalize();
     // it leaves the hide the way the hair lies, back and down, and then only its weight counts
-    const back = brow ? 0.7 : foot ? 0 : -0.3 - rnd() * 0.25, stray = (rnd() - 0.5) * 0.5, at = clay.count, SEG = 3;
+    const fall = brow ? 0.62 : 1, back = brow ? 1.75 : foot ? 0 : -0.3 - rnd() * 0.25, stray = (rnd() - 0.5) * 0.5, at = clay.count, SEG = 3;
     const shade = 0.75 + rnd() * 0.5; dark.setHex(HIDE.color).multiplyScalar(0.62 * shade); tip.setHex(HIDE.color).multiplyScalar(1.12 * shade);
     for (let k = 0; k < SEG; k++) {
       const t = k / SEG, w = wide * (1 - t * 0.45) * (0.75 + t * 0.5), c = dark.clone().lerp(tip, t).getHex();
-      q.copy(p).addScaledVector(nn, -0.25 + Math.sin(t * 2) * 0.12 * long); q.x += (back * t + stray * t * t) * long * 0.5; q.y -= long * t ** 1.15;
+      q.copy(p).addScaledVector(nn, -0.25 + Math.sin(t * 2) * (brow ? 0.2 : 0.12) * long); q.x += (back * t + stray * t * t) * long * 0.5; q.y -= fall * long * t ** 1.15;
       for (const e of [-1, 0, 1]) clay.vertex([q.x + across.x * w * e + (e ? 0 : nn.x * w * 0.7), q.y + (e ? 0 : 0.1), q.z + across.z * w * e + (e ? 0 : nn.z * w * 0.7)], { ...HIDE, color: c });
     }
-    q.copy(p).addScaledVector(nn, 0.1 * long); q.x += (back + stray) * long * 0.5; q.y -= long;
+    q.copy(p).addScaledVector(nn, 0.1 * long); q.x += (back + stray) * long * 0.5; q.y -= fall * long;
     clay.vertex([q.x, q.y, q.z], { ...HIDE, color: tip.getHex() });
     for (let k = 0; k < SEG - 1; k++) for (const e of [0, 1]) { const a = at + k * 3 + e; clay.tri(a, a + 3, a + 1); clay.tri(a + 1, a + 3, a + 4); }
     const last = at + (SEG - 1) * 3; for (const e of [0, 1]) clay.tri(last + e, at + SEG * 3, last + e + 1);
     for (let k = at; k < clay.count; k++) root.push(i);
     made++;
   }
-  bare.dispose();
   return { from: start, root };
 }
-const LOCKS = 1600;
+const LOCKS = 1600, FORELOCK = 110;
 /** The locks take most of their light from the hide they lie on, or the coat would glitter like scales. */
 function comb(g: THREE.BufferGeometry, l: Locks) {
   const n = g.getAttribute("normal"), a = new THREE.Vector3(), b = new THREE.Vector3();

@@ -117,7 +117,7 @@ export const ellipsoid = (c: V3, r: V3, tilt = 0): Field => {
   const cs = Math.cos(tilt), sn = Math.sin(tilt); // tilted in the x-y plane, nose up
   return (x, y, z) => {
     const dx = x - c[0], dy = y - c[1], a = (dx * cs + dy * sn) / r[0], b = (dy * cs - dx * sn) / r[1], d = (z - c[2]) / r[2];
-    const k0 = Math.sqrt(a * a + b * b + d * d), k1 = Math.hypot(a / r[0], b / r[1], d / r[2]);
+    const k0 = Math.sqrt(a * a + b * b + d * d), e = a / r[0], f = b / r[1], g = d / r[2], k1 = Math.sqrt(e * e + f * f + g * g); // not hypot: half of a titan's build was that
     return k1 < 1e-9 ? -Math.min(...r) : (k0 * (k0 - 1)) / k1;
   };
 };
@@ -126,7 +126,8 @@ export const cone = (a: V3, b: V3, ra: number, rb: number, flat = 1): Field => {
   const bx = b[0] - a[0], by = b[1] - a[1], bz = b[2] - a[2], l2 = bx * bx + by * by + bz * bz;
   return (x, y, z) => {
     const px = x - a[0], py = y - a[1], pz = z - a[2], t = clamp((px * bx + py * by + pz * bz) / l2, 0, 1);
-    return Math.hypot(px - bx * t, py - by * t, (pz - bz * t) / flat) - (ra + (rb - ra) * t);
+    const e = px - bx * t, f = py - by * t, g = (pz - bz * t) / flat;
+    return Math.sqrt(e * e + f * f + g * g) - (ra + (rb - ra) * t);
   };
 };
 /** The blobs joined into one, blended over `k` metres where they meet. */
