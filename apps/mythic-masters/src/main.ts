@@ -3215,7 +3215,7 @@ function frame(now: number) {
   if (!m) cosmic.stop();
   if (!world.shown) { rivals.hide(); road.hide(); }
   if (world.shown && !paused && !journalOpen && !talking && !sheet && !camp) {
-    stepRivals(now); stepRoad(now); evenings.step(now);
+    if (!world.revealing) { stepRivals(now); stepRoad(now); evenings.step(now); } // a page stops the world, and would leave the camera up there
     pollPad();
     const still = director.holding, turn = held || still ? 0 : padAim.sx * 1.8 * dt + lookTurn;
     lookTurn = 0;
@@ -3226,7 +3226,7 @@ function frame(now: number) {
     world.hue(hue);
     if (online) { const p = world.pose(); online.update(p.region, p.x, p.z, p.yaw, p.lead, now, p.follow, hue); if (online.you) world.seat(online.you); world.friends(friendsNow(online, p.region, now), dt); }
   }
-  else if (m) { const t = director.stage.freeze > 0.5 || staged?.still ? 0 : dt * director.stage.slow; draw(m, t); moveFx.update(t); cosmic.update(m, t); } else if (titans) titans.update(dt); else if (shelf) shelf.update(dt); else if (crowdView) crowdCam(now); else { camera.position.set(Math.cos(now / 4000) * 22, 9, Math.sin(now / 4000) * 22); camera.lookAt(0, 0, 0); }
+  else if (m) { const t = director.stage.freeze > 0.5 || staged?.still ? 0 : dt * director.stage.slow; draw(m, t); moveFx.update(t); cosmic.update(m, t); } else if (titans) titans.update(dt); else if (shelf) shelf.update(dt); else if (crowdView) crowdCam(now); else if (!world.shown) { camera.position.set(Math.cos(now / 4000) * 22, 9, Math.sin(now / 4000) * 22); camera.lookAt(0, 0, 0); }
   frameShot(director.stage.shot);
   cinema(director.stage);
   drown.update(director.stage);

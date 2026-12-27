@@ -50,7 +50,12 @@ export function boardInputs(id: string): string {
       if (existsSync(to)) queue.push(to);
     }
   }
-  const h = createHash("sha256");
-  for (const f of [...seen].sort()) h.update(`${f.slice(APP.length)}\n`).update(readFileSync(f)).update("\n");
+  return hashFiles([...seen].map((f) => [f.slice(APP.length), readFileSync(f, "utf8")]));
+}
+
+/** One hash of source files (their path in the app, their text), the same on every OS: Windows' backslashes and CRLF count as / and LF. */
+export function hashFiles(files: readonly (readonly [path: string, text: string])[]): string {
+  const h = createHash("sha256"), text = new Map(files.map(([p, t]) => [p.replaceAll("\\", "/"), t.replaceAll("\r\n", "\n")]));
+  for (const p of [...text.keys()].sort()) h.update(`${p}\n`).update(text.get(p)!).update("\n");
   return h.digest("hex");
 }
