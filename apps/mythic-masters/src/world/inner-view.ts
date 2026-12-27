@@ -6,7 +6,7 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import { mulberry32 } from "@rustybuns/util";
 import { creature } from "../roster.ts";
 import { along, BRIDGE, deck, GEODE, ground, HALL, HOLE, LAMPS, lumps, outward, PASSAGE, PASSAGE_W, PEOPLE, PILLARS, RAMP, RIVER, RIVER_W, type Spot3, sunAt, TRAIL, VILLAGE, WATER, WILDS, type Who } from "./inner.ts";
-import { type Grown, grown } from "./flora.ts";
+import { type Grown, grown, PLANT_BUDGET, plantBudget } from "./flora.ts";
 import { lit, uniforms } from "./inner-light.ts";
 import { folkInto } from "./people.ts";
 import { crag } from "./stony.ts";
@@ -45,16 +45,19 @@ n = bump( n, big * 2.2 + fine * 0.35 + bed * 0.3 + runs * 0.22 );
 float moss_ = smoothstep( 0.15, 0.75, n.y ) * smoothstep( 130.0, 50.0, distance( p, vec3( HOLE.x, 30.0, HOLE.z ) ) ) * smoothstep( 0.36, 0.6, tFbm( p, 0.5, px ) );
 col = mix( col, vec3( 0.13, 0.2, 0.05 ) * ( 0.6 + 0.9 * fine ), moss_ * ( 1.0 - within( p ) ) );`;
 
+/** The hall's rock at heading `a`, `v` of the way from its foot to the top of its roof: steep walls that lean in, folded into
+ *  flutes. It stands back from the ledge and the way down, and leans in over the lamps. */
+function hallAt(a: number, v: number, o: THREE.Vector3): THREE.Vector3 {
+  const f = v * Math.PI / 2, k = Math.max(0, Math.cos(f)) ** 0.5, s = (Math.cos(a) + 1) * 60, t = (Math.sin(a) + 1) * 60;
+  const flute = ridge(s + v * 5, t, 0.2) * 5 + lumps(s, t + v * 60, 0.07) * 12 + ridge(s * 1.7, t * 1.7 + v * 30, 0.33) * 2, r = 1.02 + 0.13 * smooth(-0.6, 0, Math.sin(a)) - (flute / 118) * (0.35 + 0.65 * k), x = Math.cos(a) * k * r, z = Math.sin(a) * k * r;
+  return o.set(HALL.x + x * HALL.rx, -6 + (HALL.roof + 6) * Math.sin(f) ** 0.86 - (v > 0.55 ? ridge(x * 90 + 200, z * 90 + 200, 0.09) ** 3 * 9 : 0), HALL.z + z * HALL.rz);
+}
+/** Where on the wall height `y` is (0 to 1), under its roof. */
+const upWall = (y: number) => Math.asin(((y + 6) / (HALL.roof + 6)) ** (1 / 0.86)) / (Math.PI / 2);
 function shell(): THREE.BufferGeometry {
   const parts: THREE.BufferGeometry[] = [], heart = V(GEODE.x, GEODE.y + 1.6, GEODE.z);
   const open = (p: THREE.Vector3) => !(p.y > 55 && Math.hypot(p.x - HOLE.x, p.z - HOLE.z) < HOLE.r * (0.94 + 0.1 * Math.sin(Math.atan2(p.z - HOLE.z, p.x - HOLE.x) * 5)));
-  // the hall: steep walls that lean in to a flat-ish roof, folded into flutes, its foot under the ground
-  parts.push(sheet(220, 84, (u, v, o) => {
-    const a = u * TAU, f = v * Math.PI / 2, k = Math.max(0, Math.cos(f)) ** 0.5, s = (Math.cos(a) + 1) * 60, t = (Math.sin(a) + 1) * 60;
-    const flute = ridge(s + v * 5, t, 0.2) * 5 + lumps(s, t + v * 60, 0.07) * 12 + ridge(s * 1.7, t * 1.7 + v * 30, 0.33) * 2, r = 1.02 + 0.13 * smooth(-0.6, 0, Math.sin(a)) - (flute / 118) * (0.35 + 0.65 * k); // it stands back from the ledge and the way down, and leans in over the lamps
-    const x = Math.cos(a) * k * r, z = Math.sin(a) * k * r;
-    o.set(HALL.x + x * HALL.rx, -6 + (HALL.roof + 6) * Math.sin(f) ** 0.86 - (v > 0.55 ? ridge(x * 90 + 200, z * 90 + 200, 0.09) ** 3 * 9 : 0), HALL.z + z * HALL.rz);
-  }, (p) => open(p) && !(p.z > -92 && Math.hypot(p.x, (p.y - 28) * 1.1) < 9), true));
+  parts.push(sheet(220, 84, (u, v, o) => { hallAt(u * TAU, v, o); }, (p) => open(p) && !(p.z > -92 && Math.hypot(p.x, (p.y - 28) * 1.1) < 9), true));
   // the throat of the hole, up to the open
   parts.push(sheet(64, 6, (u, v, o) => { const a = u * TAU, r = HOLE.r * (0.95 + 0.1 * Math.sin(a * 5) + 0.05 * lumps(u * 90, v * 9, 1)) * (1 + v * 0.1); o.set(HOLE.x + Math.cos(a) * r, 82 + v * 34, HOLE.z + Math.sin(a) * r); }, undefined, true));
   // the way in: a tube round the path, wide and low, opening into the geode and out onto the ledge
@@ -121,7 +124,7 @@ if ( vUv.y > 0.7 && length( vec2( ( vUv.x - 0.5 ) * 2.0, ( vUv.y - 0.7 ) / 0.3 )
 glow = vec3( 1.0, 0.52, 0.17 ) * ( 0.75 + 0.6 * vRand ) * ( 0.92 + 0.08 * sin( uTime * ( 2.0 + 3.0 * vRand ) + vRand * 50.0 ) ) * ( 1.25 - 0.6 * length( vUv - vec2( 0.5, 0.35 ) ) ) * ( 1.0 - 0.85 * bar ); col = vec3( 0.0 );`;
 const LAND_GLSL = `
 float a1 = tFbm( p, 0.35, px ), a2 = tFbm( p + 5.0, 2.2, px ), stones = smoothstep( 0.72, 0.78, tNoise( p * 3.7 ) ) * smoothstep( 0.09, 0.03, px ) * smoothstep( 0.45, 0.6, a1 );
-float wet = smoothstep( 0.35, ${WATER.toFixed(1)}, p.y ); col *= ( 0.62 + 0.75 * a2 ) * ( 0.8 + 0.4 * a1 ); col = mix( col, vec3( 0.34, 0.31, 0.27 ) * ( 0.7 + 0.6 * a2 ), stones * 0.7 ); col *= mix( 1.0, 0.45, wet );
+float wet = smoothstep( 0.35, ${WATER.toFixed(1)}, p.y ); col *= ( 0.62 + 0.75 * a2 ) * ( 0.8 + 0.4 * a1 ); col = mix( col, col * 1.5 + 0.02, stones * 0.6 ); col *= mix( 1.0, 0.45, wet );
 float steep = smoothstep( 0.82, 0.6, n.y ); col = mix( col, vec3( 0.36, 0.32, 0.26 ) * ( 0.6 + 0.8 * a1 ), steep );
 n = bump( n, a1 * 0.5 + a2 * 0.13 + stones * 0.09 + steep * 0.5 * tFbm( p * vec3( 1.0, 2.0, 1.0 ), 0.5, px ) );`;
 /** Turns a card to the eye, upright, drifting a little; the third scale is how thick it is. */
@@ -132,9 +135,12 @@ const MIST = `
 vec2 c_ = vUv * 2.0 - 1.0; float f_ = tFbm( vec3( c_ * 1.4 + vRand * 20.0, uTime * 0.02 ), 1.0, 0.0 );
 alpha = ( 1.0 - smoothstep( 0.1, 1.0, length( c_ ) + ( f_ - 0.5 ) * 1.3 ) ) * vC.r * smoothstep( 2.0, 14.0, distance( p, eye ) ); col = vec3( 0.85 ); soft = 1.0; if ( alpha < 0.004 ) discard;`;
 /** Which plant, how many, from how far to how far off the hole's middle, how tall (least, most), and how near the way its full model is drawn. */
-const WOOD: readonly (readonly [Grown, number, number, number, number, number, number])[] = [["kapok", 13, 5, 36, 17, 30, 0], ["cohune-palm", 44, 3, 46, 6, 13, 9], ["heliconia", 190, 0, 56, 1.4, 3, 8], ["elephant-ear", 260, 0, 60, 0.9, 2.2, 8], ["sword-fern", 420, 0, 84, 0.7, 1.5, 0], ["bracken", 420, 10, 100, 0.6, 1.2, 0]];
+const WOOD: readonly (readonly [Grown, number, number, number, number, number, number])[] = [["kapok", 11, 5, 36, 18, 32, 24], ["cohune-palm", 36, 3, 46, 6, 13, 9], ["heliconia", 190, 0, 56, 1.4, 3, 8], ["elephant-ear", 260, 0, 60, 0.9, 2.2, 8], ["sword-fern", 300, 0, 84, 0.7, 1.5, 0], ["bracken", 380, 10, 100, 0.6, 1.2, 0]];
 const DRESS: Record<Who, readonly [role: string, seed: number, look: { coat?: number; lantern?: boolean }]> = { burr: ["kid", 12, { coat: 0x8a7a5a, lantern: true }], granny: ["cook", 71, { coat: 0x6a4a3a, lantern: true }], delve: ["doctor", 33, {}] };
 
+/** Always drawn; the rest of the hall only from where its light can be seen, the geode only from inside. */
+const NEAR_PLANTS = 34;
+const BONES: ReadonlySet<string> = new Set(["sky", "rock", "ground"]);
 type Put = (p: THREE.Vector3, turn: THREE.Quaternion, size: THREE.Vector3) => void;
 
 export function buildInner(shroud: (id: string) => boolean) {
@@ -157,7 +163,7 @@ export function buildInner(shroud: (id: string) => boolean) {
   add(mergeGeometries(stones)!, rock, "stone");
   for (const g of stones) g.dispose();
   // stone that hangs: longer in clusters, none over the hole
-  many(sheet(9, 10, (a, v, o) => { const r = (1 - v) ** 1.4 * (1 + 0.14 * Math.sin(a * TAU * 3) + 0.2 * ridge(v * 9, 1, 1)); o.set(Math.cos(a * TAU) * r, -v, Math.sin(a * TAU) * r); }), lit(u, { skin: ROCK, side: THREE.DoubleSide }), 330, "hanging", (_i, put) => {
+  many(sheet(7, 8, (a, v, o) => { const r = (1 - v) ** 1.4 * (1 + 0.14 * Math.sin(a * TAU * 3) + 0.2 * ridge(v * 9, 1, 1)); o.set(Math.cos(a * TAU) * r, -v, Math.sin(a * TAU) * r); }), lit(u, { skin: ROCK, side: THREE.DoubleSide }), 260, "hanging", (_i, put) => {
     const a = rnd() * TAU, k = Math.sqrt(rnd()) * 0.86, x = HALL.x + Math.cos(a) * HALL.rx * k, z = HALL.z + Math.sin(a) * HALL.rz * k;
     if (Math.hypot(x - HOLE.x, z - HOLE.z) < HOLE.r + 5) return;
     const big = lumps(x, z, 0.05) ** 2, len = 2 + big * 34 * rnd(), top = -6 + (HALL.roof + 6) * Math.sin(Math.acos(Math.min(1, k * k))) ** 0.86;
@@ -195,14 +201,16 @@ export function buildInner(shroud: (id: string) => boolean) {
 
   // --- the lamps' wall: houses cut into the far rock on six shelves, ladders, lit windows, strings of lamps across
   const homes: THREE.BufferGeometry[] = [], shelves: THREE.BufferGeometry[] = [], panes: THREE.Matrix4[] = [], bulbs: number[] = [];
-  const wall = (x: number) => HALL.z - Math.sqrt(Math.max(0, 1 - ((x - HALL.x) / HALL.rx) ** 2)) * HALL.rz + 15;
-  for (let row = 0; row < 6; row++) for (let i = 0; i < 9; i++) {
-    const x = VILLAGE.x + (i - 4) * 9.5 + (row % 2) * 4.5 + (rnd() - 0.5) * 3, y = 1.6 + row * 6.4 + (rnd() - 0.5) * 1.6, z = wall(x) - row * 1.5 + (rnd() - 0.5) * 1.6;
-    if (rnd() < 0.13 + row * 0.05) continue;
-    const w = 3.6 + rnd() * 2.6, h = 3.1 + rnd() * 1.3, turn = (HALL.x - x) * 0.006, put = (g: THREE.BufferGeometry, dy: number, dz: number) => g.translate(0, dy, dz).rotateY(turn).translate(x, y, z);
+  /** The far wall's face at heading `a` off straight ahead and height `y`. */
+  const wall = (a: number, y: number, o = V()) => hallAt(-Math.PI / 2 + a, upWall(y), o), face = V();
+  for (let row = 0; row < 7; row++) for (let i = 0; i < 13; i++) {
+    const a = (i - 6) * 0.062 + (row % 2) * 0.03 + (rnd() - 0.5) * 0.02, y = 2.2 + row * 5.6 + (rnd() - 0.5) * 1.8;
+    if (rnd() < 0.1 + row * 0.045 + Math.abs(i - 6) * 0.035) continue;
+    const { x, z } = wall(a, y + 1.5, face).add(V(0, 0, 1.1));
+    const w = 3.6 + rnd() * 2.6, h = 3.1 + rnd() * 1.3, turn = -a * 1.1, put = (g: THREE.BufferGeometry, dy: number, dz: number) => g.translate(0, dy, dz).rotateY(turn).translate(x, y, z);
     // a round-topped front of lime wash with a deep eave, on a shelf of rock
     homes.push(put(new THREE.CylinderGeometry(w / 2, w / 2 + 0.25, h, 18, 3).scale(1, 1, 0.75), h / 2, 0), put(new THREE.SphereGeometry(w / 2 + 0.35, 18, 8, 0, TAU, 0, Math.PI / 2).scale(1, 0.42, 0.8), h, 0));
-    shelves.push(put(crag(row * 9 + i, 2).scale(w * 0.95, 1.5, 3.6), -1.1, 0.4));
+    shelves.push(put(crag(row * 13 + i, 2).scale(w * 0.95, 1.5, 4.2), -1.1, -0.7));
     for (const [dx, dy, pw, ph] of [[-w * 0.24, h * 0.55, 0.62, 0.8], [w * 0.24, h * 0.55, 0.62, 0.8], [0, 0.95, 0.85, 1.8]] as const) {
       if (rnd() > 0.86) continue;
       const dz = Math.sqrt(Math.max(0, 1 - (dx / (w / 2 + 0.1)) ** 2)) * (w / 2 + 0.2) * 0.76 + 0.08, inside = new THREE.Matrix4().compose(V(dx, dy, dz), new THREE.Quaternion().setFromAxisAngle(up, Math.asin(dx / (w / 2 + 0.2)) * 0.9), V(pw, ph, 1));
@@ -215,9 +223,9 @@ export function buildInner(shroud: (id: string) => boolean) {
   add(merged(shelves), rock, "shelves");
   add(merged(ropes), lit(u, { color: 0x8a7350, skin: "col *= 0.7 + 0.5 * tNoise( p * 9.0 );" }), "ropes");
   many(new THREE.PlaneGeometry(1, 1), lit(u, { side: THREE.DoubleSide, skin: PANE }), panes.length, "windows", (i, put) => { const p = V(), t = new THREE.Quaternion(), s = V(); panes[i]!.decompose(p, t, s); put(p, t, s); });
-  for (let s = 0; s < 7; s++) {
-    const x0 = VILLAGE.x - 34 + rnd() * 22, x1 = x0 + 24 + rnd() * 24, y0 = 9 + rnd() * 24, y1 = 9 + rnd() * 24;
-    for (let i = 1; i < 14; i++) { const t = i / 14, x = x0 + (x1 - x0) * t, sag = Math.sin(t * Math.PI); bulbs.push(x, y0 + (y1 - y0) * t - 7 * sag, wall(x) + 6 + 8 * sag); }
+  for (let s = 0; s < 9; s++) {
+    const a0 = -0.4 + rnd() * 0.3, a1 = a0 + 0.25 + rnd() * 0.3, y0 = 8 + rnd() * 26, y1 = 8 + rnd() * 26;
+    for (let i = 1; i < 16; i++) { const t = i / 16, sag = Math.sin(t * Math.PI), y = y0 + (y1 - y0) * t - 5 * sag; wall(a0 + (a1 - a0) * t, y, face); bulbs.push(face.x, y, face.z + 4 + 9 * sag); }
   }
 
   // --- a tent on the beach, for the size of things, and the road's lamps: the errand's three first
@@ -261,24 +269,39 @@ void main() {
   group.add(birds.mesh); junk.push(birds.mesh.geometry, birds.mesh.material);
 
   // --- the wood under the hole, thinning out to ferns; it comes in once its plants are here
+  const you = V();
   let gone = false;
-  const leaf = (sway: number) => lit(u, { vertexColors: true, side: THREE.DoubleSide, move: `at.x += sin( uTime * 0.9 + vRand * 30.0 + at.y * 0.35 ) * ${sway.toFixed(3)} * position.y; at.z += cos( uTime * 0.7 + vRand * 20.0 ) * ${(sway * 0.6).toFixed(4)} * position.y;`, skin: "soft = 0.55; col *= vec3( 1.25, 1.35, 0.95 ) * ( 0.8 + 0.4 * vRand );" });
+  /** The small plants: all of each kind near you, one in four of the rest (from far off that reads the same). */
+  const small: { mesh: THREE.InstancedMesh; all: Float32Array }[] = [], sown = V(0, 0, 1e6);
+  const sow = () => {
+    sown.copy(you);
+    for (const { mesh, all } of small) {
+      const to = mesh.instanceMatrix.array; let k = 0;
+      for (let i = 0; i < all.length; i += 16) if ((i / 16) % 4 === 0 || Math.hypot(all[i + 12]! - you.x, all[i + 14]! - you.z) < NEAR_PLANTS) { to.set(all.subarray(i, i + 16), k); k += 16; }
+      mesh.count = k / 16; mesh.instanceMatrix.needsUpdate = true;
+    }
+  };
+  const share = Math.min(1, 0.4 + 0.6 * (plantBudget().reach / PLANT_BUDGET.high.reach)); // fewer of them on a phone's settings
+  const leaf = (sway: number) => lit(u, { vertexColors: true, side: THREE.DoubleSide, move: `at.x += sin( uTime * 0.9 + vRand * 30.0 + at.y * 0.35 ) * ${sway.toFixed(3)} * position.y; at.z += cos( uTime * 0.7 + vRand * 20.0 ) * ${(sway * 0.6).toFixed(4)} * position.y;`, skin: "float l1 = tFbm( p * vec3( 1.0, 2.2, 1.0 ), 1.7, px ), l2 = tNoise( p * 0.45 + vRand * 9.0 ); soft = 0.4; col *= vec3( 1.15, 1.2, 0.85 ) * ( 0.75 + 0.35 * vRand ) * ( 0.42 + 1.05 * l1 ) * ( 0.62 + 0.38 * smoothstep( -0.5, 0.6, n.y ) ); col = mix( col, col * vec3( 1.25, 1.02, 0.6 ), smoothstep( 0.45, 0.8, l2 ) * 0.7 ); n = bump( n, l1 * 0.08 );" });
   void grown(WOOD.map((w) => w[0])).then((got) => {
     if (gone) return;
-    for (const [id, n, from, to, low, high, near] of WOOD) {
-      const g = got.get(id), r = mulberry32(id.length * 77 + n), spots: { p: THREE.Vector3; s: number; near: boolean }[] = [];
+    for (const [id, all, from, to, low, high, near] of WOOD) {
+      const n = Math.round(all * share), g = got.get(id), r = mulberry32(id.length * 77 + n), spots: { p: THREE.Vector3; s: number; near: boolean }[] = [];
       if (!g) continue;
       for (let i = 0; i < n * 5 && spots.length < n; i++) {
         const a = r() * TAU, d = from + (to - from) * Math.sqrt(r()), x = HOLE.x + Math.cos(a) * d, z = HOLE.z + Math.sin(a) * d, trod = Math.min(along(TRAIL, x, z).off, along(RAMP, x, z).off - 2), s = low + (high - low) * r() ** 1.5;
-        if (trod < 1.1 + (low > 3 ? 2.6 : s * 0.4) || along(RIVER, x, z).off < RIVER_W / 2 + 7 || outward(x, z) > 0.9 || (low < 3 && lumps(x, z, 0.09) < 0.34) || PILLARS.some((o) => Math.hypot(o.x - x, o.z - z) < o.r + 0.5)) continue;
+        if (trod < 1.2 + (low > 10 ? 3 : s * 0.55) || along(RIVER, x, z).off < RIVER_W / 2 + 7 || outward(x, z) > 0.9 || (low < 3 && lumps(x, z, 0.09) < 0.34) || PILLARS.some((o) => Math.hypot(o.x - x, o.z - z) < o.r + 0.5)) continue;
         if (low > 10 && (spots.some((o) => Math.hypot(o.p.x - x, o.p.z - z) < 9) || (Math.abs(x) < 9 && z > HOLE.z))) continue;
         spots.push({ p: V(x, ground(x, z) - 0.12, z), s, near: trod < near });
       }
       for (const close of [true, false]) {
         const mine = spots.filter((o) => o.near === close);
-        if (mine.length) many((close ? g.near : g.far).clone(), leaf(low > 3 ? 0.006 : 0.03), mine.length, id, (i, put) => { const o = mine[i]!; put(o.p, q.setFromEuler(e.set((r() - 0.5) * 0.16, r() * TAU, (r() - 0.5) * 0.16)), V(o.s, o.s, o.s)); });
+        if (!mine.length) continue;
+        const mesh = many((close ? g.near : g.far).clone(), leaf(low > 3 ? 0.006 : 0.03), mine.length, id, (i, put) => { const o = mine[i]!; put(o.p, q.setFromEuler(e.set((r() - 0.5) * 0.16, r() * TAU, (r() - 0.5) * 0.16)), V(o.s, o.s, o.s)); });
+        if (low < 3) small.push({ mesh, all: Float32Array.from(mesh.instanceMatrix.array) });
       }
     }
+    sow();
   });
 
   // --- who is here. They wear ordinary materials, so ordinary lights stand in for the hall's own on them.
@@ -286,7 +309,7 @@ void main() {
   group.add(hemi, sun, sun.target, near);
   const WHO: readonly Who[] = ["burr", "granny", "delve"], standing = WHO.map((who) => { const at = PEOPLE[who], [role, seed, look] = DRESS[who]; return { at, spot: V(at.x, ground(at.x, at.z), at.z), body: folkInto(group, role, seed, look) }; });
   const wild = WILDS.map((w) => { const c = creature(w.id); return { w, y: ground(w.x, w.z), b: new Walker3d(c, group, c.archetype === "flyer", shroud(w.id)) }; });
-  const woken = new Set<number>(), you = V(), lamps = u.uLamps.value, others = jars.slice(LAMPS.length);
+  const woken = new Set<number>(), lamps = u.uLamps.value, others = jars.slice(LAMPS.length), glows = [-0.2, 0.2].map((a) => wall(a, 14).add(V(0, 0, 12)));
   let clock = 0;
 
   return {
@@ -296,13 +319,15 @@ void main() {
     /** `tall`: the picture's height in pixels, for the size of the flames. */
     tick(dt: number, at: Spot3, camera: THREE.Camera, hour: number, tall: number) {
       clock += dt; u.uTime.value = clock; you.set(at.x, at.y, at.z); tall_.value = tall;
+      if (you.distanceToSquared(sown) > 9) sow();
+      for (const o of group.children) { if (o.name === "amethyst" || o.name === "geode wall") o.visible = at.z > -76; else if (o.name && !BONES.has(o.name)) o.visible = at.z < -44; }
       const s = sunAt(hour), low = 1 - s.y;
       u.uSun.value.set(s.x, s.y, s.z); u.uSunCol.value.setRGB(5.2, 4.7 - low * 1.2, 3.7 - low * 2.2).multiplyScalar(s.up);
       u.uSky.value.setRGB(0.62, 0.8, 0.95).multiplyScalar(0.12 + 0.95 * s.up); u.uAir.value.setRGB(0.2, 0.33, 0.33).multiplyScalar(0.12 + 0.95 * s.up);
       // your own lamp, the errand's three, the wall's two halves, and the two nearest others
       lamps[0]!.set(at.x + 0.3, at.y + 1.5, at.z, at.z > -66 ? 5.5 : 2.2);
       LAMPS.forEach((_, i) => { const p = jars[i]!; lamps[1 + i]!.set(p.x, p.y, p.z, woken.has(i) ? 9 : 0); });
-      lamps[4]!.set(VILLAGE.x - 20, 15, wall(VILLAGE.x - 20) + 9, 90); lamps[5]!.set(VILLAGE.x + 22, 17, wall(VILLAGE.x + 22) + 9, 90);
+      for (const i of [0, 1]) { const p = glows[i]!; lamps[4 + i]!.set(p.x, p.y, p.z, 170); }
       others.sort((a, b) => a.distanceToSquared(you) - b.distanceToSquared(you));
       for (const i of [0, 1]) { const p = others[i]!; lamps[6 + i]!.set(p.x, p.y, p.z, 9); }
       // the same light, roughly, for people and beasts
@@ -315,6 +340,12 @@ void main() {
       }
       for (const w of wild) w.b.update(w.w.x, w.y, w.w.z, Math.atan2(at.z - w.w.z, at.x - w.w.x), dt);
       birds.update(dt);
+    },
+    /** Triangles in the scene now, by what they are. */
+    cost() {
+      const out: Record<string, number> = {};
+      group.traverseVisible((o) => { if (!(o instanceof THREE.Mesh)) return; const g: THREE.BufferGeometry = o.geometry, n = ((g.index ?? g.getAttribute("position")).count / 3) * (o instanceof THREE.InstancedMesh ? o.count : 1), k = o.parent === group ? o.name || "?" : "who"; out[k] = Math.round((out[k] ?? 0) + n); });
+      return out;
     },
     dispose() {
       gone = true;

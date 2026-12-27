@@ -1278,6 +1278,18 @@ Walk out of Agent World's common town and twelve lands we built are always there
 
 </details>
 
+### There is a world under the world in Mythic Masters
+
+At the back of the show cave in region 8 is a rope, with a warm wind behind it. Go under the rope and through a room of purple crystal. You come out on a ledge above a hall so big that a forest grows in it, under a hole in the roof. Across a river, a town is built up the far wall, and its lamps are lit.
+
+<details><summary>More</summary>
+
+Find the show cave's tape first, and then the rope lets you by. Burr waits on the ledge and has a job for you: three of the town's lamps are out. Light them, and Granny Tallow gives you a tape. Three wild beasts live down there. The way back is the way you came, about three and a half minutes each way.
+
+The sun comes through the hole at the true hour. At noon it lights the forest, and at night only the lamps are left.
+
+</details>
+
 ### Mythic Masters opens in a saucer you can look into
 
 Start a new game and you wake up strapped to a chair in a saucer. Two aliens came for someone taller and hairier. They put you back in the woods and leave you a book.

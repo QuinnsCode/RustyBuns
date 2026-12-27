@@ -29,7 +29,7 @@ float within( vec3 p ) { return smoothstep( -72.0, -60.0, p.z ); }
 vec3 lightAt( vec3 p, vec3 n, float soft ) {
   float day = 1.0 - within( p );
   vec3 to = HOLE - p; float d2 = dot( to, to ); vec3 s = to / sqrt( d2 );
-  float sky = 3.14 * HOLE_R * HOLE_R * max( s.y, 0.0 ) / d2 * mix( max( dot( n, s ) * 0.8 + 0.2, 0.0 ), 0.75, soft );
+  float sky = min( 3.14 * HOLE_R * HOLE_R * max( s.y, 0.0 ) / d2, 0.62 ) * mix( max( dot( n, s ) * 0.8 + 0.2, 0.0 ), 0.75, soft );
   vec3 c = uSky * ( sky * 2.3 + 0.035 + 0.05 * max( n.y * 0.5 + 0.5, 0.0 ) ) * day;
   c += uSunCol * sunAt( p ) * mix( max( dot( n, uSun ), 0.0 ), 0.6, soft ) * day;
   // the lit ground lights what is round it

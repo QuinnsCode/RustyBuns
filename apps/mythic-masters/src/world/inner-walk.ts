@@ -80,9 +80,9 @@ export function walkInner(h: InnerHooks) {
     /** Stands you at (x, z), for a screenshot or a test; false where there is nothing to stand on. */
     stand(x: number, z: number): boolean {
       const y = z > -69 ? floorAt(x, z, 0) : floorAt(x, z, ground(x, z)); if (y === undefined) return false;
-      at = { x, y, z }; snap = true; return true;
+      at = { x, y, z }; snap = true; gaze = 0; return true;
     },
-    state: () => ({ x: +at.x.toFixed(2), y: +at.y.toFixed(2), z: +at.z.toFixed(2), lamps: woken.size, heard: [...heard], looking: gaze > 0 }),
+    state: () => ({ x: +at.x.toFixed(2), y: +at.y.toFixed(2), z: +at.z.toFixed(2), lamps: woken.size, heard: [...heard], looking: gaze > 0, cost: room.cost() }),
     dispose() { h.scene.remove(room.group); you.dispose(); room.dispose(); },
   };
 }
