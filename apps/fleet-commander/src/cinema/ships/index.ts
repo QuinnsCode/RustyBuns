@@ -5,11 +5,12 @@
 //   deck    the same ship in a few plain faces: for finding where a gun stands or a shot lands, and for ships far off
 //   dress   puts new materials on a copy of `model`, one set for each piece she is in
 import * as THREE from "three";
-import type { ShipKind } from "../../names.ts";
+import type { ShipKind, Side } from "../../names.ts";
 import { SHEETS } from "../../view/sheets.ts";
 import { hull, pod } from "./carriers.ts";
+import { graft, runt } from "./graft.ts";
 import { type Coat, Kit, type Lit, SOLID } from "./kit.ts";
-import { type FilmSpec, HULL_OF, type Hull, filmSpec } from "./specs.ts";
+import { type FilmSpec, HULL_OF, filmSpec } from "./specs.ts";
 import { type Skin, coats, scorches } from "./surface.ts";
 
 export type FilmShip = FilmSpec & { model: THREE.Object3D; deck: THREE.Mesh; dress: (copy: THREE.Object3D, skin: Skin) => void };
@@ -23,35 +24,43 @@ function meshes(draw: (k: Kit) => void, detail: 1 | 2): THREE.Group {
 
 /** From far off, and to a ray: plain faces in the ship's own colours. */
 const PLAIN: { readonly [C in Coat]?: number } = { armour: 0x838b95, band: 0x1f2b44, dark: 0x3a3e44, metal: 0x7d7a76, radiator: 0x2a2220, burn: 0x574f48, works: 0x34373b };
-function plain(size: Hull, spec: FilmSpec): THREE.Mesh {
-  const k = new Kit(41, 0); hull(k, size); for (const b of spec.bays) if (b.full) k.at(b.x, 0, b.z, () => pod(k, size));
+const PLAIN_RIM: typeof PLAIN = { armour: 0x574437, band: 0x8a7a60, dark: 0x2f2a27, metal: 0x7d746a, burn: 0x574f48, works: 0x3a332d, frame: 0x40342b, weld: 0x4d443c, primer: 0x5a1613, haze: 0x545c64, olive: 0x50523f };
+/** What is drawn of her: the hull, and the one pod that every full bay holds a copy of. */
+type Lines = { side: Side; hull: (k: Kit) => void; pod?: (k: Kit) => void };
+function plain(draw: Lines, spec: FilmSpec): THREE.Mesh {
+  const k = new Kit(41, 0), { pod } = draw, colours = draw.side === "navy" ? PLAIN : PLAIN_RIM; draw.hull(k); if (pod) for (const b of spec.bays) if (b.full) k.at(b.x, 0, b.z, () => pod(k));
   const geo = k.geometry().get("solid")!, coat = geo.getAttribute("aSize"), tint = new Float32Array(coat.count * 3), c = new THREE.Color();
-  for (let i = 0; i < coat.count; i++) c.setHex(PLAIN[SOLID[coat.getZ(i)] ?? "armour"] ?? 0x838b95).toArray(tint, i * 3);
+  for (let i = 0; i < coat.count; i++) c.setHex(colours[SOLID[coat.getZ(i)] ?? "armour"] ?? colours.armour ?? 0x838b95).toArray(tint, i * 3);
   geo.setAttribute("color", new THREE.BufferAttribute(tint, 3)); for (const a of ["aSize", "aTone", "uv"]) geo.deleteAttribute(a);
   const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ name: "far", vertexColors: true, roughness: 0.55, metalness: 0.2 })); m.name = "deck"; m.castShadow = m.receiveShadow = true;
   return m;
 }
 
-function build(kind: ShipKind, size: Hull, spec: FilmSpec): FilmShip {
+function build(kind: ShipKind, draw: Lines, spec: FilmSpec): FilmShip {
   const burns = scorches(spec);
   const level = (detail: 1 | 2) => {
-    const g = new THREE.Group(), one = meshes((k) => pod(k, size), detail); g.add(meshes((k) => hull(k, size), detail));
+    const g = new THREE.Group(), one = draw.pod && meshes(draw.pod, detail); g.add(meshes(draw.hull, detail));
     // Every pod is the one pod: copies share what it is drawn from.
-    for (const b of spec.bays) if (b.full) { const p = one.clone(); p.position.set(b.x, 0, b.z); g.add(p); }
+    if (one) for (const b of spec.bays) if (b.full) { const p = one.clone(); p.position.set(b.x, 0, b.z); g.add(p); }
     return g;
   };
   // Told from her middle, so her near end can be half a ship closer: by here a bevel anywhere on her is less than a pixel.
   const model = new THREE.LOD(); model.addLevel(level(2), 0); model.addLevel(level(1), SHEETS[kind].gameLength * 1.15);
-  return { ...spec, model, deck: plain(size, spec), dress(copy, skin) {
-    const of = coats(skin, "navy", burns);
-    copy.traverse((o) => { if (!(o instanceof THREE.Mesh)) return; const c = o.name as "solid" | Lit; o.material = of(c); o.castShadow = c === "solid"; o.receiveShadow = c === "solid" || c === "sign"; });
+  return { ...spec, model, deck: plain(draw, spec), dress(copy, skin) {
+    const of = coats(skin, draw.side, burns);
+    copy.traverse((o) => { if (!(o instanceof THREE.Mesh)) return; const c = o.name as "solid" | Lit; o.material = of(c); o.castShadow = c === "solid"; o.receiveShadow = c === "solid" || c === "sign" || c === "mark"; });
   } };
+}
+
+function linesOf(kind: ShipKind): Lines | null {
+  if (kind === "cruiser" || kind === "corvette") return { side: "rim", hull: kind === "cruiser" ? graft : runt };
+  const size = HULL_OF[kind]; return size ? { side: "navy", hull: (k) => hull(k, size), pod: (k) => pod(k, size) } : null;
 }
 
 const built = new Map<ShipKind, Promise<FilmShip | null>>();
 /** A kind's film ship, built the first time it is asked for, or null when she has none. Shared: copy `model` before changing it. */
 export function filmShip(kind: ShipKind): Promise<FilmShip | null> {
   let p = built.get(kind);
-  if (!p) { const size = HULL_OF[kind], spec = filmSpec(kind); built.set(kind, (p = Promise.resolve(size && spec ? build(kind, size, spec) : null))); }
+  if (!p) { const draw = linesOf(kind), spec = filmSpec(kind); built.set(kind, (p = Promise.resolve(draw && spec ? build(kind, draw, spec) : null))); }
   return p;
 }

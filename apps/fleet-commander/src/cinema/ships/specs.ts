@@ -4,9 +4,10 @@
 import type { ShipKind } from "../../names.ts";
 
 export type XZ = readonly [x: number, z: number];
-export type Works = "phase" | "rail" | "heavy" | "bay" | "guard" | "box" | "horn";
+/** The last two are what keeps small things off her: `guard` is the close-in gun, for missiles, rockets and what gets through; `slag` throws hot slag wide across the path of a wing of craft. */
+export type Works = "phase" | "rail" | "heavy" | "bay" | "box" | "horn" | "guard" | "slag";
 /** A gun's place on solid deck: one to each side unless `z` is 0, on her back or her belly. `feed`: the way its power comes, over solid deck, from the pod's ring at a bay's head to the gun; none for the small ones. */
-export type FilmSeat = { works: Works; x: number; z: number; belly: boolean; feed: readonly XZ[] };
+export type FilmSeat = { works: Works; x: number; z: number; belly: boolean; feed: readonly XZ[]; /** Its own size, where it isn't the ship's. */ size?: number; /** Only on the side `z` says: for a ship whose sides differ. */ alone?: true };
 /** A drive's mouth: `x` is its lip, where the plume starts. */
 export type FilmNozzle = { x: number; y: number; z: number; r: number; high: number; wide: number; round: true };
 /** A bay for a pod: a slot clean through her, open above, below and aft. `x`, `z`: its pod's middle. `from`, `to`: its open end and its head. */
@@ -48,10 +49,10 @@ export const scaleOf = (size: Hull) => LONG[size] / lines(size).long;
 type Laid = readonly [works: Works, x: number, z: number, belly?: true];
 /** Where the guns go, on the lines before they are scaled. */
 const GUNS: { readonly [H in Hull]: { size: number; at: readonly Laid[] } } = {
-  command: { size: 0.64, at: [["rail", 2830, 92], ["phase", 2250, 246], ["heavy", 1930, 300], ["phase", 1400, 456], ["bay", 1200, 520], ["rail", 420, 712], ["heavy", 130, 748], ["guard", 3130, 62], ["guard", 2540, 236], ["guard", 1720, 440], ["guard", 700, 676], ["guard", -8, 846],
-    ["phase", 2500, 0, true], ["rail", 2720, 0, true], ["heavy", 2300, 236, true], ["bay", 2240, 0, true], ["heavy", 130, 748, true], ["guard", 2560, 200, true], ["guard", 1720, 440, true], ["guard", 700, 676, true], ["box", 2870, 0, true]] },
-  destroyer: { size: 0.3, at: [["rail", 2420, 0], ["phase", 1850, 230], ["heavy", 1480, 314], ["bay", 1240, 356], ["rail", 380, 592], ["heavy", 140, 624], ["guard", 2640, 48], ["guard", 2130, 176], ["guard", 800, 530], ["guard", -8, 730],
-    ["phase", 2100, 0, true], ["rail", 2300, 0, true], ["heavy", 1900, 190, true], ["bay", 1750, 0, true], ["heavy", 140, 624, true], ["guard", 2050, 210, true], ["guard", 800, 530, true], ["box", 2240, 146, true]] },
+  command: { size: 0.64, at: [["rail", 2830, 92], ["phase", 2250, 246], ["heavy", 1930, 300], ["phase", 1400, 456], ["bay", 1200, 520], ["rail", 420, 712], ["heavy", 130, 748], ["guard", 3130, 62], ["guard", 2540, 236], ["guard", 1720, 440], ["guard", 700, 676], ["guard", -8, 846], ["slag", 2690, 190], ["slag", 2130, 318], ["slag", 1570, 480], ["slag", 960, 620], ["slag", 340, 788],
+    ["phase", 2500, 0, true], ["rail", 2720, 0, true], ["heavy", 2300, 236, true], ["bay", 2240, 0, true], ["heavy", 130, 748, true], ["guard", 2560, 200, true], ["guard", 1720, 440, true], ["guard", 700, 676, true], ["slag", 2100, 330, true], ["slag", 1250, 550, true], ["slag", 380, 770, true], ["box", 2870, 0, true]] },
+  destroyer: { size: 0.3, at: [["rail", 2420, 0], ["phase", 1850, 230], ["heavy", 1480, 314], ["bay", 1240, 356], ["rail", 380, 592], ["heavy", 140, 624], ["guard", 2640, 48], ["guard", 2130, 176], ["guard", 800, 530], ["guard", -8, 730], ["slag", 1680, 312], ["slag", 1010, 492], ["slag", 600, 598],
+    ["phase", 2100, 0, true], ["rail", 2300, 0, true], ["heavy", 1900, 190, true], ["bay", 1750, 0, true], ["heavy", 140, 624, true], ["guard", 2050, 210, true], ["guard", 800, 530, true], ["slag", 1500, 360, true], ["slag", 620, 590, true], ["box", 2240, 146, true]] },
 };
 
 export function specOf(size: Hull, load: Load): FilmSpec {
@@ -61,7 +62,7 @@ export function specOf(size: Hull, load: Load): FilmSpec {
   const nozzle = (x: number, z: number, r: number): FilmNozzle => ({ x: x - r * BELL, y: 0, z, r: r * 0.95, high: r * 0.95, wide: r * 0.95, round: true });
   // Out from the pod's ring at the head of the nearest bay that ends behind the gun, and round the citadel if it stands in the way; to the ones on the quarters, back along the outside of the outermost, from where the deck is first wide enough for it.
   const feed = (works: Works, x: number, z: number): XZ[] => {
-    if (works === "guard" || works === "horn") return [];
+    if (works === "guard" || works === "slag" || works === "horn") return [];
     const head = (b: number): XZ => [l.front(b) + 60, b], b = l.z.filter((v) => v >= 0 && l.front(v) + 60 < x).sort((p, q) => Math.abs(p - z) - Math.abs(q - z))[0], wide = x > l.front(l.n % 2 ? 0 : PITCH / 2) + 600 ? Math.max(z, 176) : z, path: XZ[] = b === undefined ? [[l.front(l.far) - 330, l.cheek + 30], [Math.max(x + 110, Math.min(l.front(l.far) - 400, x + 200)), l.cheek + 30], [x + 80, z]] : [head(b), [l.front(b) + 60, wide], [x - (wide === z ? 110 : 170), wide], [x - 110, z]];
     return path.map(([px, pz]) => [X(px), pz * k]);
   };
@@ -74,5 +75,22 @@ export function specOf(size: Hull, load: Load): FilmSpec {
 }
 
 const LOADED: { readonly [H in Hull]: Load } = { command: "part", destroyer: "part" };
+
+/** The Liberation's two, both a graft: a tanker's drum behind, a freighter's bow in front, a bare truss between. Neither half lines up with the other, so most of their guns stand alone. */
+const bells = (at: readonly (readonly [x: number, y: number, z: number, r: number])[]): FilmNozzle[] => at.map(([x, y, z, r]) => ({ x: x - r * BELL, y, z, r: r * 0.95, high: r * 0.95, wide: r * 0.95, round: true }));
+const seat = (works: Works, x: number, z: number, size: number, belly = false): FilmSeat => ({ works, x, z, belly, feed: [], size, alone: true });
+export const DRIVES = { cruiser: [[-474, -34, 92, 54], [-474, -34, -24, 54], [-470, 64, 34, 38]], corvette: [[-226, -8, 37, 25], [-226, -8, -13, 25], [-222, 34, 13, 14]] } as const;
+const GRAFTS: { readonly [K in ShipKind]?: FilmSpec } = {
+  cruiser: {
+    size: { length: 1180, height: 270, beam: 300 }, nozzles: bells(DRIVES.cruiser), bays: [], bridge: [470, 87, -12], lance: [],
+    guns: { size: 0.5, seats: [seat("horn", 58, 0, 0.5), seat("heavy", 420, -94, 0.28), seat("heavy", 350, -46, 0.28, true), seat("bay", 335, 12, 0.36), seat("box", 440, -70, 0.36, true),
+      seat("slag", -300, 34, 0.55), seat("slag", -160, 34, 0.55), seat("slag", -230, 34, 0.6, true), seat("guard", 128, 74, 0.5), seat("guard", -12, -74, 0.5), seat("guard", 480, -98, 0.6), seat("guard", 290, -100, 0.6, true), seat("guard", -350, 34, 0.6, true)] },
+  },
+  corvette: {
+    size: { length: 540, height: 150, beam: 160 }, nozzles: bells(DRIVES.corvette), bays: [], bridge: [211, 42, -6], lance: [],
+    guns: { size: 0.32, seats: [seat("heavy", 43, 0, 0.32), seat("bay", 150, 8, 0.18), seat("box", 205, -20, 0.24, true), seat("guard", -110, 13, 0.55), seat("guard", 150, -20, 0.55, true)] },
+  },
+};
+
 /** A kind's film ship in numbers, or null when she has none and wears the game's hull. */
-export function filmSpec(kind: ShipKind): FilmSpec | null { const h = HULL_OF[kind]; return h ? specOf(h, LOADED[h]) : null; }
+export function filmSpec(kind: ShipKind): FilmSpec | null { const h = HULL_OF[kind]; return h ? specOf(h, LOADED[h]) : (GRAFTS[kind] ?? null); }
