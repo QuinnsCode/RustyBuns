@@ -38,7 +38,8 @@ test("a mid save and a finished one: every line has a place and a reason, no hol
     for (const q of list) expect([q.id, [q.title, q.line, q.where, q.get].every((s) => s && !/[{}]|undefined/.test(s))]).toEqual([q.id, true]);
     expect([name, KINDS.filter((k) => byKind(list, STONE)[k].length)]).toEqual([name, [...KINDS]]);
   }
-  expect(at(mid).story.map((q) => q.id)).toEqual(["story:1:6", "story:case:1"]);
+  // the road leads, even standing on the case's own clue
+  for (const me of [STONE, quests(mid).find((q) => q.id === "story:case:1")!.at ?? STONE]) expect(byKind(quests(mid), me).story.map((q) => q.id)).toEqual(["story:1:6", "story:case:1"]);
   // every region walked: the mythics let go wait at their arenas
   expect(at(end).catch.some((q) => q.id === "catch:jersey-devil" && q.line === WORDS.loose)).toBe(true);
   for (const c of ROSTER) if (!end.party.some((m) => m.id === c.id)) end.journal.push({ id: c.id, level: 9, xp: 0 });

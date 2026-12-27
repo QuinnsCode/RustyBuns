@@ -131,9 +131,11 @@ export function quests(j: Journey, when: When = { now: 0, night: false }): Quest
   return [...out.values()];
 }
 const gap = (q: Quest, me: Pt) => (q.at ? Math.hypot(q.at.x - me.x, q.at.z - me.z) : 0);
-/** By kind, the nearest to `me` first. */
+/** The road's own next step, which leads the Story however near a clue to the case lies: it is where the Book points unless told otherwise. */
+const isRoad = (q: Quest) => q.kind === "story" && !q.id.startsWith("story:case:");
+/** By kind: the road before the case, then the nearest to `me` first. */
 export function byKind(list: readonly Quest[], me: Pt): Record<Kind, Quest[]> {
-  const of = (kind: Kind) => list.filter((q) => q.kind === kind).sort((a, b) => gap(a, me) - gap(b, me));
+  const of = (kind: Kind) => list.filter((q) => q.kind === kind).sort((a, b) => Number(isRoad(b)) - Number(isRoad(a)) || gap(a, me) - gap(b, me));
   return { story: of("story"), rivals: of("rivals"), side: of("side"), hunt: of("hunt"), catch: of("catch") };
 }
 
