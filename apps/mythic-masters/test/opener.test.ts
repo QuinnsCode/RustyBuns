@@ -99,4 +99,4 @@ test("a masher wins most of their first fight with any of the five, and the kind
   expect(wins.reduce((a, b) => a + b) / wins.length).toBeGreaterThan(0.7);
   const plain: Bot = () => IDLE;
   expect(goEasy(plain, 1, 1, 0)).toBe(plain);
-}, 60_000);
+});
