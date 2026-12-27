@@ -167,7 +167,7 @@ export function graft(k: Kit) {
   bracket(k, 196, 40, 118, 34, 56);
 }
 /** What a searchlight is hung on: a plate out beside her, on two arms and a stay from the truss. */
-function bracket(k: Kit, x: number, y: number, z: number, r: number, from: number) {
+export function bracket(k: Kit, x: number, y: number, z: number, r: number, from: number) {
   k.block("frame", x, y - 2, z, r * 2, r * 0.22, r * 1.7, 0.6); for (const s of [1, -1]) bar(k, [x + s * r * 0.7, y - r * 0.2, z + r * 0.6], [x + s * r * 0.7, y - r * 0.2, from - r * 0.3], r * 0.24, r * 0.3); bar(k, [x, y - r * 0.24, z + r * 0.4], [x - r * 0.3, y - r * 1.8, from], r * 0.2, r * 0.24);
 }
 export function runt(k: Kit) {
