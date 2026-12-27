@@ -34,33 +34,33 @@ function base(k: Kit, r: number, h: number, motors = 3) {
   round(motors, (c, s) => { const at: P = [c * r * 1.1, 2, s * r * 1.1]; k.lathe("dark", at, Y, [[0, r * 0.1], [h * 0.5, r * 0.1], [h * 0.54, r * 0.075], [h * 0.86, r * 0.075], [h * 0.92, r * 0.05], [h * 0.92, 0]], 16); k.lathe("metal", at, Y, [[h * 0.2, r * 0.1], [h * 0.2, r * 0.112], [h * 0.28, r * 0.112], [h * 0.28, r * 0.1]], 16); }, 0.5);
 }
 /** A hydraulic ram from `a` to `b`: a dark cylinder, a bright rod, an eye at each end and its hose. */
-function ram(k: Kit, a: P, b: P, r: number, out = 0.42) {
+export function ram(k: Kit, a: P, b: P, r: number, out = 0.42) {
   const m: P = [a[0] + (b[0] - a[0]) * (1 - out), a[1] + (b[1] - a[1]) * (1 - out), a[2] + (b[2] - a[2]) * (1 - out)], d: P = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], l = Math.hypot(...d), n: P = [d[0] / l, d[1] / l, d[2] / l];
   k.tube("dark", a, m, r, r, 16, true); k.tube("metal", add(m, n, -r * 0.7), add(m, n, r * 0.25), r * 1.18, r * 1.18, 16, true); k.tube("metal", m, b, r * 0.52, r * 0.52, 12);
   for (const e of [a, b]) k.tube("dark", [e[0], e[1], e[2] - r * 1.1], [e[0], e[1], e[2] + r * 1.1], r * 0.95, r * 0.95, 14, true);
   hose(k, add(a, [0, 0, 1], r), add(m, [0, 1, 0], r), r * 0.18, l * 0.1);
 }
 /** A hose or a cable from `a` to `b` that hangs by `sag`. */
-function hose(k: Kit, a: P, b: P, r: number, sag: number, coat: Solid = "dark") {
+export function hose(k: Kit, a: P, b: P, r: number, sag: number, coat: Solid = "dark") {
   const n = 7, at = (t: number): P => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - sag * 4 * t * (1 - t), a[2] + (b[2] - a[2]) * t];
   for (let i = 0; i < n; i++) k.tube(coat, at(i / n), at((i + 1) / n), r, r, 7);
   for (const e of [a, b]) k.lathe("metal", [e[0], e[1] - r * 1.4, e[2]], Y, [[0, 0], [0, r * 1.6], [r * 2.8, r * 1.6], [r * 2.8, 0]], 8);
 }
 /** Several cables side by side, no two hanging the same. */
-const loom = (k: Kit, a: P, b: P, r: number, n: number, sag: number) => { for (let i = 0; i < n; i++) { const o = (i - (n - 1) / 2) * r * 2.3; hose(k, [a[0], a[1], a[2] + o], [b[0], b[1], b[2] + o], r * k.span(0.8, 1.1), sag * k.span(0.6, 1.3), i % 3 ? "dark" : "metal"); } };
+export const loom = (k: Kit, a: P, b: P, r: number, n: number, sag: number) => { for (let i = 0; i < n; i++) { const o = (i - (n - 1) / 2) * r * 2.3; hose(k, [a[0], a[1], a[2] + o], [b[0], b[1], b[2] + o], r * k.span(0.8, 1.1), sag * k.span(0.6, 1.3), i % 3 ? "dark" : "metal"); } };
 /** A flat bank of cooling fins standing on (x, y, z). */
-const fins = (k: Kit, x: number, y: number, z: number, l: number, h: number, w: number, n: number) => { k.block("dark", x, y + h * 0.12, z, l, h * 0.24, w, 0.3); for (let i = 0; i < n; i++) k.block("metal", x + ((i + 0.5) / n - 0.5) * l * 0.94, y + h * 0.6, z, (l / n) * 0.3, h * 0.8, w * 0.94); };
+export const fins = (k: Kit, x: number, y: number, z: number, l: number, h: number, w: number, n: number) => { k.block("dark", x, y + h * 0.12, z, l, h * 0.24, w, 0.3); for (let i = 0; i < n; i++) k.block("metal", x + ((i + 0.5) / n - 0.5) * l * 0.94, y + h * 0.6, z, (l / n) * 0.3, h * 0.8, w * 0.94); };
 /** Four bars round a square hole, along x: `o` half its outside, `i` half the hole. */
 const frame = (k: Kit, c: Solid, x: number, l: number, y: number, z: number, o: number, i: number, bevel = 0.4) => { const t = o - i, m = (o + i) / 2; for (const s of [1, -1]) { k.block(c, x, y + s * m, z, l, t, 2 * o, bevel); k.block(c, x, y, z + s * m, l, 2 * i, t, bevel); } };
 /** A slab-sided steel box along x: sections of [x, bottom, top, half width], stern first, every face plated. */
-function shell(k: Kit, z: number, at: readonly (readonly [x: number, y0: number, y1: number, w: number])[], plating = PLATE) {
+export function shell(k: Kit, z: number, at: readonly (readonly [x: number, y0: number, y1: number, w: number])[], plating = PLATE) {
   const ribs = at.map(([x, a, b, w]): P[] => [[x, a, z - w], [x, b, z - w], [x, b, z + w], [x, a, z + w]]);
   for (let i = 0; i + 1 < ribs.length; i++) { const a = ribs[i]!, b = ribs[i + 1]!, c: P = [(at[i]![0] + at[i + 1]![0]) / 2, (at[i]![1] + at[i]![2]) / 2, z]; for (let j = 0; j < 4; j++) k.plates(away([a[j]!, b[j]!, b[(j + 1) % 4]!, a[(j + 1) % 4]!], c), plating); }
   const mid = (a: readonly [number, number, number, number], d: number): P => [a[0] + d, (a[1] + a[2]) / 2, z], first = ribs[0]!, last = ribs[ribs.length - 1]!;
   k.plates(away([first[0]!, first[1]!, first[2]!, first[3]!], mid(at[0]!, 9)), plating); k.plates(away([last[0]!, last[1]!, last[2]!, last[3]!], mid(at[at.length - 1]!, -9)), plating);
 }
 /** A square barrel along x in bolted lengths. `w`: half its width at each end. `fins`: a bank of coolers on each length, `stages`: what shows between them lights up, breech to mouth, as it charges. */
-function sleeve(k: Kit, y: number, z: number, x0: number, x1: number, w0: number, w1: number, n: number, { coat = "armour" as Solid, fins: cool = true, stages = false } = {}) {
+export function sleeve(k: Kit, y: number, z: number, x0: number, x1: number, w0: number, w1: number, n: number, { coat = "armour" as Solid, fins: cool = true, stages = false } = {}) {
   for (let i = 0; i < n; i++) {
     const a = x0 + ((x1 - x0) * i) / n, b = x0 + ((x1 - x0) * (i + 1)) / n, l = b - a, w = w0 + ((w1 - w0) * (i + 0.5)) / n, m = (a + b) / 2, cooked = Math.max(0, i / n - 0.35) * 0.7;
     k.hot(cooked, () => {
@@ -76,7 +76,7 @@ function sleeve(k: Kit, y: number, z: number, x0: number, x1: number, w0: number
   }
 }
 /** Its end: a blunt block, three slots cut through its sides, and the bore. */
-function muzzle(k: Kit, y: number, z: number, x0: number, x1: number, o: number, bore: number, slots = 3) {
+export function muzzle(k: Kit, y: number, z: number, x0: number, x1: number, o: number, bore: number, slots = 3) {
   const l = (x1 - x0) / (slots * 2 + 1);
   for (let i = 0; i <= slots; i++) k.hot(0.45 + (0.5 * i) / slots, () => frame(k, "burn", x0 + l * (i * 2 + 0.5), l * (i === slots ? 1.1 : 1), y, z, o, bore * 1.25, o * 0.05));
   k.hot(0.6, () => { for (const s of [1, -1]) { k.block("burn", (x0 + x1) / 2, y + s * o * 0.86, z, x1 - x0 - l, o * 0.24, o * 1.96, 0.3); k.block("dark", (x0 + x1) / 2, y + s * o * 0.6, z, x1 - x0 - l, o * 0.12, o * 0.5); } });

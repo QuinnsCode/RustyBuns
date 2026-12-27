@@ -5,12 +5,13 @@
 //   deck    the same ship in a few plain faces: for finding where a gun stands or a shot lands, and for ships far off
 //   dress   puts new materials on a copy of `model`, one set for each piece she is in
 import * as THREE from "three";
-import type { ShipKind, Side } from "../../names.ts";
+import type { Side } from "../../names.ts";
 import { SHEETS } from "../../view/sheets.ts";
 import { graft, runt } from "./graft.ts";
 import { type Coat, Kit, type Lit, SOLID } from "./kit.ts";
 import { canopied } from "./canopy.ts";
-import { type FilmSpec, filmSpec, wedgeOf } from "./specs.ts";
+import { sniper } from "./sniper.ts";
+import { type FilmKind, type FilmSpec, filmSpec, wedgeOf } from "./specs.ts";
 import { type Skin, coats, scorches } from "./surface.ts";
 
 export type FilmShip = FilmSpec & { model: THREE.Object3D; deck: THREE.Mesh; dress: (copy: THREE.Object3D, skin: Skin) => void };
@@ -36,7 +37,7 @@ function plain(draw: Lines, spec: FilmSpec): THREE.Mesh {
   return m;
 }
 
-function build(kind: ShipKind, draw: Lines, spec: FilmSpec): FilmShip {
+function build(kind: FilmKind, draw: Lines, spec: FilmSpec): FilmShip {
   const burns = scorches(spec);
   const level = (detail: 1 | 2) => {
     const g = new THREE.Group(), one = draw.pod && meshes(draw.pod, detail); g.add(meshes(draw.hull, detail));
@@ -45,21 +46,22 @@ function build(kind: ShipKind, draw: Lines, spec: FilmSpec): FilmShip {
     return g;
   };
   // Told from her middle, so her near end can be half a ship closer: by here a bevel anywhere on her is less than a pixel.
-  const model = new THREE.LOD(); model.addLevel(level(2), 0); model.addLevel(level(1), SHEETS[kind].gameLength * 1.15);
+  const model = new THREE.LOD(); model.addLevel(level(2), 0); model.addLevel(level(1), SHEETS[kind === "sniper" ? "cruiser" : kind].gameLength * 1.15);
   return { ...spec, model, deck: plain(draw, spec), dress(copy, skin) {
     const of = coats(skin, draw.side, burns);
     copy.traverse((o) => { if (!(o instanceof THREE.Mesh)) return; const c = o.name as "solid" | Lit; o.material = of(c); o.castShadow = c === "solid"; o.receiveShadow = c === "solid" || c === "sign" || c === "mark"; });
   } };
 }
 
-function linesOf(kind: ShipKind): Lines | null {
+function linesOf(kind: FilmKind): Lines | null {
+  if (kind === "sniper") return { side: "rim", hull: sniper };
   if (kind === "cruiser" || kind === "corvette") return { side: "rim", hull: kind === "cruiser" ? graft : runt };
   const wedge = wedgeOf(kind); return wedge ? { side: "navy", hull: (k) => canopied(k, wedge) } : null;
 }
 
-const built = new Map<ShipKind, Promise<FilmShip | null>>();
+const built = new Map<FilmKind, Promise<FilmShip | null>>();
 /** A kind's film ship, built the first time it is asked for, or null when she has none. Shared: copy `model` before changing it. */
-export function filmShip(kind: ShipKind): Promise<FilmShip | null> {
+export function filmShip(kind: FilmKind): Promise<FilmShip | null> {
   let p = built.get(kind);
   if (!p) { const draw = linesOf(kind), spec = filmSpec(kind); built.set(kind, (p = Promise.resolve(draw && spec ? build(kind, draw, spec) : null))); }
   return p;
