@@ -47,8 +47,8 @@ test.skipIf(!chromePath())("light the three lamps under the world, get the tape,
 
     // in again, and up to a wild one: a fight with that beast
     await waitFor(tab, "in again", `(${quiet}, mythicMasters.world.inner.enter(), !!${at})`, 60_000);
-    await tab.eval(`mythicMasters.world.inner.stand(${WILDS[0]!.x}, ${WILDS[0]!.z})`);
-    await waitFor(tab, "the fight", `(${quiet}, mythicMasters.state()?.fighters?.some((f) => f.id === "${WILDS[0]!.id}"))`, 60_000, "mythicMasters.state()?.fighters?.map((f) => f.id)");
+    await stand(WILDS[0]!);
+    await waitFor(tab, "the fight", `(${quiet}, mythicMasters.state()?.fighters?.some((f) => f.id === "wild-${WILDS[0]!.id}"))`, 60_000, "mythicMasters.state()?.fighters?.map((f) => f.id)");
 
     // won: back where you stood down there, with the lamps still lit
     await tab.eval("mythicMasters.fall(1)");
