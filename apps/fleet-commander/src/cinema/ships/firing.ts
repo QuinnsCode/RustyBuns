@@ -21,11 +21,11 @@ export type Wisp = { on: "arms" | "head"; at: P; way: P; wait: number; life: num
 type Vent = { on: "arms" | "head"; at: P; way: P };
 const pair = (on: Vent["on"], [x, y, z]: P, way: P): Vent[] => [{ on, at: [x, y, z], way }, { on, at: [x, y, -z], way: [way[0], way[1], -way[2]] }];
 const VENTS: { readonly [W in Works]: readonly Vent[] } = {
-  heavy: [...pair("head", [-109, 44, 22], [-1, 0.35, 0.2]), ...pair("arms", [58, 14, 24], [0.1, 1, 0.3]), ...pair("arms", [140, 8, 34], [0, 0.4, 1])],
-  rail: [...pair("head", [-60, 50, 48], [-0.3, 0.6, 1]), ...pair("arms", [120, 12, 16], [0, 0.7, 1]), ...pair("arms", [250, 10, 14], [0, 0.7, 1])],
-  phase: [...pair("head", [-104, 56, 25], [-0.8, 0.7, 0.2]), ...pair("arms", [80, 8, 40], [0, 0.6, 1]), { on: "arms", at: [130, 24, 0], way: [0, 1, 0] }],
+  heavy: [...pair("head", [-109, 44, 22], [-1, 0.35, 0.2]), ...pair("arms", [58, 14, 24], [0.1, 1, 0.3]), ...pair("arms", [214, 1, 30], [0, 0.3, 1])],
+  rail: [...pair("head", [-82, 80, 26], [-0.3, 1, 0.4]), ...pair("arms", [120, 12, 16], [0, 0.7, 1]), ...pair("arms", [250, 10, 14], [0, 0.7, 1])],
+  phase: [...pair("head", [-60, 66, 20], [-0.4, 1, 0.2]), ...pair("arms", [-24, 26, 24], [-0.2, 1, 0.5])],
   horn: [...pair("head", [-215, 80, 40], [-1, 0.4, 0.3]), ...pair("arms", [130, 30, 40], [0, 0.6, 1]), ...pair("arms", [420, 20, 32], [0, 0.6, 1]), ...pair("arms", [700, 16, 28], [0, 0.6, 1])],
-  box: pair("arms", [-78, 14, 24], [-1, 0.3, 0.2]), slag: pair("head", [-37, 56, 9], [-0.3, 1, 0.3]), guard: [], bay: [],
+  box: pair("arms", [-78, 14, 24], [-1, 0.3, 0.2]), slag: pair("head", [-32, 47, 7], [-0.3, 1, 0.3]), guard: [], bay: [],
 };
 /** A steady chance, 0 to 1, from three numbers. */
 const roll = (a: number, b: number, c: number) => { const s = Math.sin(a * 127.1 + b * 311.7 + c * 74.7) * 43758.5453; return s - Math.floor(s); };
