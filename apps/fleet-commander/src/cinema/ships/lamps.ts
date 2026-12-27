@@ -61,7 +61,7 @@ function partsOf({ kind, r }: LampSeat) {
   made.set(key, one); return one;
 }
 
-type One = { seat: LampSeat; head: THREE.Object3D; arms: THREE.Object3D; glass: THREE.Color; shaft: { uK: { value: number }; uLen: { value: number } }; light: THREE.SpotLight };
+type One = { seat: LampSeat; base: THREE.Object3D; head: THREE.Object3D; arms: THREE.Object3D; glass: THREE.Color; shaft: { uK: { value: number }; uLen: { value: number } }; light: THREE.SpotLight };
 /** A ship's searchlights, to be hung in her own frame (metres). `at` turns them and lights them, for one frame. */
 export class Searchlights {
   readonly root = new THREE.Group(); private all: readonly One[]; private to = new THREE.Vector3();
@@ -75,9 +75,11 @@ export class Searchlights {
       const uniforms = { uK: { value: 0 }, uLen: { value: 1 }, uTan: { value: Math.tan(t.spread) }, uR: { value: r * gr }, uThin: { value: t.thin }, uEnd: { value: kind === "beam" ? 0 : 1 }, uTint: { value: tint } };
       const shaft = new THREE.Mesh(cone(), new THREE.ShaderMaterial({ uniforms, vertexShader: SHAFT_VERT, fragmentShader: SHAFT_FRAG, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide })); shaft.frustumCulled = false; shaft.renderOrder = 3; shaft.position.x = gx * s; shaft.name = "shaft"; arms.add(shaft);
       const light = new THREE.SpotLight(t.tint, 0, 0, t.spread * 1.15, kind === "beam" ? 0.35 : 0.9, 0); light.position.x = gx * s; light.target.position.x = gx * s + 10; arms.add(light, light.target);
-      this.root.add(base); return { seat, head, arms, glass: glass.color, shaft: uniforms, light };
+      this.root.add(base); return { seat, base, head, arms, glass: glass.color, shaft: uniforms, light };
     });
   }
+  /** Each hung on the piece of the hull it stands on, by how far along her it is; no `on`, and all come back to `root`. */
+  bolt(on?: (x: number) => THREE.Object3D) { for (const { seat, base } of this.all) { const to = on?.(seat.x) ?? this.root; if (base.parent !== to) to.add(base); } }
   /** `aim`: what each looks at, in the ship's frame (the last one serves for the rest); none, and it lies where it was. `k`: how brightly they burn, 0 to 1. `reach`: how long a shaft is when what it looks at is nearer than that. */
   at(k: number, aim: readonly (readonly [number, number, number])[] = [], reach = 0) {
     this.all.forEach((o, i) => {

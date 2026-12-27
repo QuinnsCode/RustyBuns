@@ -7,7 +7,7 @@ export type XZ = readonly [x: number, z: number];
 /** The last two are what keeps small things off her: `guard` is the close-in gun, for missiles, rockets and what gets through; `slag` throws hot slag wide across the path of a wing of craft. */
 export type Works = "phase" | "rail" | "heavy" | "bay" | "box" | "horn" | "guard" | "slag";
 /** A gun's place on solid deck: one to each side unless `z` is 0, on her back or her belly. `feed`: the way its power comes, over solid deck, from the pod's ring at a bay's head to the gun; none for the small ones. */
-export type FilmSeat = { works: Works; x: number; z: number; belly: boolean; feed: readonly XZ[]; /** Its own size, where it isn't the ship's. */ size?: number; /** Only on the side `z` says: for a ship whose sides differ. */ alone?: true };
+export type FilmSeat = { works: Works; x: number; z: number; belly: boolean; feed: readonly XZ[]; /** Its own size, where it isn't the ship's. */ size?: number; /** Only on the side `z` says: for a ship whose sides differ. */ alone?: true; /** Built into the ship, its foot this high: she turns to aim it, and all of it that moves is its barrel, `slung` in `guns.ts`. */ fixed?: number };
 /** A drive's mouth: `x` is its lip, where the plume starts. */
 export type FilmNozzle = { x: number; y: number; z: number; r: number; high: number; wide: number; round: true; /** Stolen from the navy and overfed: `flames` in `firing.ts` says how it burns. */ forced?: true };
 /** A bay for a pod: a slot clean through her, open above, below and aft. `x`, `z`: its pod's middle. `from`, `to`: its open end and its head. */
@@ -89,10 +89,10 @@ export const DRIVES = { cruiser: [[-478, 0, 93, 54], [-478, 0, -25, 54]], corvet
 /** All theirs but a sniper's boosters are the navy's, cut out of wrecks. Nobody finds many, so a ship has one or two, and each is overfed. */
 const taken = (all: FilmNozzle[], n = all.length): FilmNozzle[] => all.map((b, i) => (i < n ? { ...b, forced: true } : b));
 const GRAFTS: { readonly [K in FilmKind]?: FilmSpec } = {
-  // The gun is the ship. `sniper.ts` draws it whole, so it has no seat here: `lance` is its mouth.
+  // The gun is the ship. `sniper.ts` draws what holds it, and its barrel ends at `lance`.
   sniper: {
     size: { length: 1180, height: 400, beam: 440 }, nozzles: taken(bells(DRIVES.sniper), 1), bays: [], bridge: [292, -104, -70], lance: [[592, 40, 0]], lamps: [{ kind: "beam", x: 196, y: 112, z: 0, up: 1, r: 30 }],
-    guns: { size: 0.4, seats: [seat("guard", -240, 158, 0.6), seat("guard", -240, -158, 0.6), seat("guard", -100, 0, 0.6, true)] },
+    guns: { size: 0.4, seats: [{ ...seat("horn", 592 - 1010 * 0.86, 0, 0.86), fixed: 40 - 78 * 0.86 }, seat("guard", -240, 158, 0.6), seat("guard", -240, -158, 0.6), seat("guard", -100, 0, 0.6, true)] },
   },
   cruiser: {
     size: { length: 1180, height: 270, beam: 300 }, nozzles: taken(bells(DRIVES.cruiser)), bays: [], bridge: [470, 87, -12], lance: [], lamps: [{ kind: "beam", x: 196, y: 40, z: 118, up: 1, r: 28 }],

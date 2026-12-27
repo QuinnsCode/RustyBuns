@@ -3,12 +3,11 @@
 // barrel for a sight. When it fires, the drives burn to push back. Metres; x to the nose, y up, z to starboard.
 import { type Kit, type P, type Solid, add as V, away, push } from "./kit.ts";
 import { bar, block, edge, ibeam, lamp, mark, pipes, ring, slab, slit, stolen, tank, thruster } from "./graft.ts";
-import { hose, loom, muzzle, ram, sleeve } from "./guns.ts";
+import { hose, loom, ram } from "./guns.ts";
 import { DRIVES } from "./specs.ts";
 
 /** The gun's line. */
 const GY = 40;
-/** A hoop of plate round a drum lying along x, with a bolted lug where its ends meet. */
 /** A booster lying along x from `x0` to the tip of its nose at `x1`: a rolled tube in lengths, a scorched foot, a painted cone. */
 function rocket(k: Kit, x0: number, x1: number, y: number, z: number, r: number, coat: Solid, step: number) {
   const nose = r * 2.1, end = x1 - nose, n = Math.max(2, Math.round((end - x0) / (step * 1.7)));
@@ -18,6 +17,7 @@ function rocket(k: Kit, x0: number, x1: number, y: number, z: number, r: number,
   // The conduit down its side.
   k.block("dark", (x0 + end) / 2, y + r * 0.72, z + Math.sign(z || 1) * r * 0.72, end - x0 - 40, 8, 8, 1);
 }
+/** A hoop of plate round a drum lying along x, with a bolted lug where its ends meet. */
 function hoop(k: Kit, x: number, y: number, z: number, r: number, w = 9) {
   k.lathe("frame", [x - w / 2, y, z], [1, 0, 0], [[0, r], [0, r + 4], [w, r + 4], [w, r]], 40);
   k.block("metal", x, y + r + 9, z, w * 0.8, 12, 16, 0.6); k.tube("metal", [x, y + r + 6, z - 12], [x, y + r + 6, z + 12], 1.8, 1.8, 8, true);
@@ -51,9 +51,9 @@ export function sniper(k: Kit) {
   for (const s of [1, -1]) slab(k, push(away([[-226, GY - 44, s * 70], [-90, GY - 44, s * 68], [-90, GY + 48, s * 68], [-226, GY + 48, s * 70]], [-160, GY, 0]), 6), 7, { coat: s > 0 ? "primer" : "olive" });
   mark(k, push(away([[-226, GY - 44, 70], [-90, GY - 44, 68], [-90, GY + 48, 68], [-226, GY + 48, 70]], [-160, GY, 0]), 6), 0.5, 0.5, 78, 6);
   for (const x of [-60, 20]) k.block("frame", x, GY, 0, 12, 146, 152, 2);
-  sleeve(k, GY, 0, 40, 486, 50, 38, 9, { coat: "haze", stages: true }); muzzle(k, GY, 0, 478, 590, 62, 25, 4);
-  // Rails under it that it slides on, and shoes.
-  for (const s of [1, -1]) { bar(k, [-40, GY - 62, s * 40], [452, GY - 56, s * 34], 10, 16, "metal"); for (let i = 0; i < 7; i++) k.block("dark", 66 + i * 56, GY - 58, s * 38, 14, 20, 20, 1); }
+  // The coils and the mouth run back into this when it fires, so they are a gun of their own: `slung` in `guns.ts`.
+  // Rails under them that they slide on.
+  for (const s of [1, -1]) bar(k, [-40, GY - 62, s * 40], [452, GY - 56, s * 34], 10, 16, "metal");
   for (const x of [200, 330]) for (const s of [1, -1]) bar(k, [x - 40, -36, s * 54], [x, GY - 60, s * 40], 13, 13);
   // ---- five rounds in a drum, each as long as a corvette's bow, and the arm that swings one in ----
   k.at(-226, GY + 126, 74, () => {

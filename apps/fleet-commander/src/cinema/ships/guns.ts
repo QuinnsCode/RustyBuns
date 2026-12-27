@@ -298,6 +298,18 @@ export function plinth(works: Works, size: number, deep: number): THREE.BufferGe
 /** What holds the next shot, beside the gun: a rack of cells with their coolers, standing at 0. */
 export function bank(size: number): THREE.BufferGeometry { const k = new Kit(17, 2); k.unit = size; k.block("dark", 0, 2, 0, 66, 6, 44, 0.8); for (let i = 0; i < 4; i++) { k.block(i === 2 ? "armour" : "metal", (i - 1.5) * 15.4, 12, 0, 13, 18, 36, 0.9); k.block("dark", (i - 1.5) * 15.4, 22, 0, 4, 4, 30, 0.4); } for (const z of [-19, 19]) k.block("dark", 0, 14, z, 64, 3, 3, 0.4); hose(k, [-30, 14, 20], [30, 14, 20], 1.4, 5); const g = k.geometry().get("solid"); if (!g) throw new Error("an empty bank"); return g; }
 
+/** The barrel of a gun the ship is built round: it never turns, so all there is of it is what runs back. The hull holds
+ *  the rest. Drawn on the ship's own lines, then put in the frame every gun has, for a mount of `size` whose foot is at `foot`. */
+export function slung(size: number, foot: P): THREE.BufferGeometry | null {
+  const k = new Kit(31, 2), y = foot[1] + HINGE.horn * size, end = foot[0] + ENDS.horn[0]![0] * size;
+  sleeve(k, y, 0, end - 552, end - 106, 50, 38, 9, { coat: "haze", stages: true }); muzzle(k, y, 0, end - 114, end - 2, 62, 25, 4);
+  // What it slides in on, and the shoes it rides the rails with.
+  k.tube("metal", [end - 760, y, 0], [end - 552, y, 0], 40, 40, 32, true);
+  for (const s of [1, -1]) for (let i = 0; i < 7; i++) k.block("dark", end - 526 + i * 56, y - 58, s * 38, 14, 20, 20, 1);
+  const g = k.geometry().get("solid"); if (!g) return null;
+  g.translate(-foot[0], -y, -foot[2]).scale(1 / size, 1 / size, 1 / size); return g;
+}
+
 const made = new Map<string, Gun>();
 /** One kind of gun as `size` of the full thing, drawn once: its paint, bolts and wear stay the size they are. */
 export function gun(works: Works, size: number): Gun {
