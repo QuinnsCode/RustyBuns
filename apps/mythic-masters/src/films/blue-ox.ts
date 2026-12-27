@@ -5,6 +5,8 @@
 import * as THREE from "three";
 import { clouds } from "../world/titan-models/extras.ts";
 import { type Phase, titanModel } from "../world/titan-models/index.ts";
+import { farCountry } from "./far.ts";
+import { pourOff } from "./pour.ts";
 import { lantern, water } from "./props.ts";
 import { type Film, group, Kit, lerp, mulberry32, over, type P, post, solid } from "./kit.ts";
 
@@ -21,7 +23,9 @@ const bump = (x: number, z: number, cx: number, cz: number, rx: number, rz: numb
 const land = (x: number, z: number) => {
   const d = Math.hypot(x / LAKE.a, (z - LAKE.z) / LAKE.b), far = over(-z, 215, 330);
   return -5 * (1 - over(d, 0.72, 1.06)) + 12 * far + 0.9 * over(Math.hypot(x, z), 26, 90) * Math.sin(x * 0.045 + 1) * Math.cos(z * 0.05) * (1 - far)
-    + bump(x, z, -215, -430, 95, 90, 58) + bump(x, z, 245, -450, 120, 90, 66) + bump(x, z, -30, -620, 260, 70, 48) + 26 * over(Math.abs(x), 170, 420);
+    + bump(x, z, -215, -430, 95, 90, 58) + bump(x, z, 245, -450, 120, 90, 66) + bump(x, z, -30, -620, 260, 70, 48) + 26 * over(Math.abs(x), 170, 420)
+    // behind the camp it rolls, and all round, past half a kilometre, it climbs to the hills
+    + over(z, 40, 260) * (9 + 13 * Math.sin(x * 0.011 + 2) * Math.cos(z * 0.012) + 7 * Math.sin(x * 0.024 - z * 0.017)) + over(Math.hypot(x, z), 600, 1500) * (105 + 85 * Math.sin(x * 0.0041 + 1) * Math.cos(z * 0.0037 + 0.6));
 };
 
 /** A blob of an outline, for a puddle and the mud round it. */
@@ -48,20 +52,22 @@ function giant(kit: Kit) {
 }
 
 export function set(env: THREE.Texture | null, low: boolean) {
-  const HAZE = 0xd9a988, kit = new Kit({ top: 0x38557f, low: HAZE, fog: [60, 1250], key: SUN, keyColor: 0xffc58a, keyPower: 3.6, fill: 1.15, fillColor: 0x9fb6dd, disc: { at: [108, 62, -320], size: 17, color: 0xfff0cc, glow: 0.85 } }, env, low);
+  const HAZE = 0xd9a988, kit = new Kit({ top: 0x38557f, low: HAZE, fog: [60, 1250], key: SUN, keyColor: 0xffc58a, keyPower: 3.6, fill: 1.15, fillColor: 0x9fb6dd, disc: { at: [432, 218, -1280], size: 68, color: 0xfff0cc, glow: 0.85 } }, env, low);
   const haze = new THREE.Color(HAZE);
   kit.ground("needles", 0x6a5442, land, 1300, 4);
-  kit.ridge(395, 62, 0xb79a98, "hills", 5); kit.ridge(388, 40, 0x9a8792, "trees", 11);
+  kit.ridge(2250, 330, 0xcba294, "hills", 5); kit.ridge(1900, 235, 0xbd9992, "hills", 12);
 
   // --- the woods: white pines, birches, tamaracks gone gold. Nothing stands between the camp and the hills.
   const open = (x: number, z: number) => z < 46 && Math.abs(x - 2) < (z > 12 ? 17 : 6.5 + (24 - z) * 0.3), wet = (x: number, z: number) => land(x, z) < 0.1 && z < -40;
   const stand = (n: number, r: [number, number], h: [number, number], seed: number) => kit.scatter(low ? Math.round(n * 0.5) : n, r, h, seed, (x, z) => !open(x, z) && !wet(x, z) && Math.hypot(x, z - 26) > 6);
   const lean = 0xbfb6a6;
   kit.grow("white-pine", stand(150, [9, 130], [14, 27], 3), land, lean); kit.grow("tamarack", stand(70, [10, 120], [9, 16], 8), land, 0xffd070); kit.grow("paper-birch", stand(60, [9, 90], [9, 15], 15), land, 0xffe0a0);
-  // the hills' own wood, and the far shore's
-  const r = mulberry32(44), far: [number, number, number][] = [];
-  for (let i = 0; i < (low ? 900 : 2200); i++) { const x = r() * 800 - 400, z = -236 - r() * 330, near = Math.hypot((x - BED.x) / 82, (z - BED.z) / 44); if (near > 1 && !wet(x, z)) far.push([x, z, 9 + r() * 12]); }
-  kit.grow("tamarack", far.filter((_, i) => i % 4 === 0), land, 0xd8a860); kit.grow("pine", far.filter((_, i) => i % 4), land, 0x8f8f8a);
+  // the forest, out to the hills. It leaves the bed clear, and the lakes the camps said were its footprints: a hoof each, full of sky
+  const r = mulberry32(44), PRINTS = [[-98, 132, 0.4], [92, 165, 1.1], [-20, 236, 2.4], [-190, 250, 0.2], [190, 330, 1.7], [30, 430, 0.8]] as const;
+  const far = farCountry(kit, land, (x, z) => (z > -215 && open(x, z)) || wet(x, z) || Math.hypot((x - BED.x) / 82, (z - BED.z) / 44) < 1 || PRINTS.some(([a, b]) => Math.hypot(x - a, z - b + 10) < 40), { green: 0x3f5a48, gold: 0x8f7440, earth: 0x4c4638, seed: 44 });
+  const toes = new THREE.Shape(); toes.absellipse(0, -12, 24, 10.4, 0, Math.PI * 2); const toe = new THREE.Shape(); toe.absellipse(0, 12, 24, 10.4, 0, Math.PI * 2);
+  const pond = new THREE.ShapeGeometry([toes, toe], 32).rotateX(-Math.PI / 2), sky = new THREE.MeshBasicMaterial({ color: 0xb8a09c });
+  for (const [x, z, a] of PRINTS) far.add(new THREE.Mesh(pond, sky)).children.at(-1)!.position.set(x, Math.max(...[-9, 0, 9].flatMap((i) => [-9, 0, 9].map((k) => land(x + i * 2, z + k * 2)))) + 0.3, z), far.children.at(-1)!.rotation.y = a;
   kit.grow("sword-fern", kit.scatter(60, [4.5, 22], [0.4, 0.8], 21, (x, z) => !(Math.abs(x) < 4 && z > -3)), land, 0xc89a58); kit.grow("boulder", [...kit.scatter(26, [8, 60], [0.5, 1.6], 25, (x, z) => !open(x, z)), [4.4, -2.1, 0.32], [2.5, -1.8, 0.28], [2.6, -3.4, 0.33], [4.2, -3.5, 0.3]], land, 0x9c958c);
   kit.grow("cattail", kit.scatter(150, [70, 140], [1.4, 2.3], 31, (x, z) => { const h = land(x, z); return z < -40 && h > -1.1 && h < -0.3; }), land, 0xd0b080);
   // fallen leaves, a few of them on the water
@@ -92,6 +98,7 @@ export function set(env: THREE.Texture | null, low: boolean) {
   /** The fire and the kettle at second \`t\`, the ground having jumped \`jolt\` ago (metres of nothing: it swings, the lid hops). */
   const camp = (t: number, since: number) => {
     const k = since < 0 ? 0 : Math.exp(-since * 0.9), hop = since < 0 ? 0 : Math.max(0, Math.sin(since * 11)) * Math.exp(-since * 2.4);
+    far.on();
     kettle.rotation.set(0.05 * Math.sin(t * 1.3) + 0.17 * k * Math.sin(since * 4.1), 0.2, 0.03 * Math.sin(t * 1.7) + 0.13 * k * Math.sin(since * 4.1 + 0.6)); lid.position.y = 0.205 + 0.035 * hop; lid.rotation.z = 0.35 * hop;
     fire.power(0.85 + 0.2 * Math.sin(t * 11) * Math.sin(t * 7.3), 0.5);
     flames.forEach((f, i) => { const u = (t * 1.5 + i / 7) % 1; f.position.set(FIRE[0] + Math.sin(i * 2.4) * 0.09 * (1 - u), 0.14 + u * 0.46, FIRE[2] + Math.cos(i * 2.4) * 0.09 * (1 - u)); f.scale.set(0.24 * (1 - u * 0.7), 0.42 * (1 - u * 0.5), 1); f.material.opacity = 0.75 * Math.sin(u * Math.PI); });
@@ -108,10 +115,7 @@ export function set(env: THREE.Texture | null, low: boolean) {
   const spray = clouds(220, 17), wetAir = kit.prop(spray.mesh), dirt = clouds(120, 23, 0x8a6a50), dust = kit.prop(dirt.mesh);
   let pouring = -1, digging = -1;
 
-  // what runs off a lifted hoof: long threads of it, off the hair and down
-  const threads = kit.prop(new THREE.InstancedMesh(new THREE.CylinderGeometry(0.02, 0.075, 1, 5).translate(0, 0.5, 0), new THREE.MeshBasicMaterial({ color: 0xe8dcd8, transparent: true, opacity: 0.3, depthWrite: false }), 420)); threads.frustumCulled = false;
-  /** Off a hoof at `x, y, z`, `k` (0..1) of it still to come. */
-  const pour = (x: number, y: number, z: number, t: number, k: number) => { if (k <= 0) return; threads.on(); for (let i = 0; i < 420; i++) { const a = i * 2.399, w = 4.6 + 1.7 * ((i * 0.618) % 1), u = (t * 0.95 + i * 0.377) % 1, top = y + 7.5 - 4 * ((i * 0.31) % 1), drop = u * u * 16; o.position.set(x + Math.cos(a) * w * (1 + 0.1 * u), Math.max(LAKE.y, top - drop), z + Math.sin(a) * w); o.rotation.set(0, 0, 0); o.scale.set(1 + u, i / 420 < k && top - drop > LAKE.y ? 0.25 + u * 1.9 : 0, 1 + u); o.updateMatrix(); threads.setMatrixAt(i, o.matrix); } threads.instanceMatrix.needsUpdate = true; };
+  const pour = pourOff({ wide: 7.6, deep: 7.1, low }), fall_ = kit.prop(pour.mesh, () => pour.mesh.material.dispose());
   /** Fog lying between the trees, seen only from over it. */
   const beds = ([[60, 4, 40], [96, 4, -10], [70, 5, -60], [118, 5, 60], [40, 4, 90], [-6, 5, 120], [90, 5, 130], [-50, 4, 60], [150, 6, 20], [30, 4, -70], [-40, 5, 0]] as const).map(([x, y, z], i) => { const b = kit.prop(kit.glow(0xe2c0b0, 1, 0.24)); b.material.blending = THREE.NormalBlending; b.scale.set(90 + (i % 4) * 16, 40 + (i % 3) * 14, 1); return { b, p: [x, y, z] as P }; }), valley = (t: number) => beds.forEach(({ b, p }) => b.on([p[0] + t, p[1] + 13, p[2]]));
   /** The air, shot by shot: clear to `near`, gone by `far`, and what colour it goes. The titan's own coat takes a haze of it early (titan-models/skin.ts), so against the sun it is a darker one. */
@@ -151,7 +155,7 @@ export function set(env: THREE.Texture | null, low: boolean) {
         kit.lit([0, 20, -130], 110); air(60, 900); shore(20 + s); mist(20 + s); ox.play(wades, s);
         const f = wades.feet!(s)[1]!, x = wades.x - f.z, z = wades.z + WADE * s + f.x, y = wades.y + f.up * 6.5, a = spray.rnd;
         if (s < pouring || pouring < 0) for (let i = 0; i < 60; i++) spray.update(0.2, 0, 0); pouring = s;
-        pour(x, y, z, s, over(s, LIFTS[0] + 0.3, 1.5) * (1 - 0.75 * over(s, 2, 3.9)));
+        far.on(); fall_.on(); pour.set([x, y, z], LAKE.y, s, over(s, LIFTS[0] + 0.1, 1.2) * (1 - 0.7 * over(s, 1.7, 3.9)) * (1 - over(s, 3.8, 4)));
         wetAir.on(); if (dt > 0) {
           if (f.up > 0.12 && s < 3.6 && a() < 0.7) { const g = a() * 6.283; spray.throwUp([x + Math.cos(g) * 5.5, -0.5, z + Math.sin(g) * 5.5], [Math.cos(g) * 2, 1.5 + a() * 2, Math.sin(g) * 2], { life: 1.1, from: 0.8, to: 3, fall: 5, drag: 0.4, alpha: 0.28, wet: true }); }
           if (s > 4 && s < 4.3) for (let i = 0; i < 5; i++) { const g = a() * 6.283, v = 10 + a() * 13; spray.throwUp([x + Math.cos(g) * 6.5, -0.4, z + Math.sin(g) * 6.5], [Math.cos(g) * v, 4 + a() ** 2 * 15, Math.sin(g) * v], { life: 1.7, from: 0.8, to: 3 + a() * 3, fall: 13, drag: 0.25, alpha: 0.4, wet: true }); }
@@ -161,7 +165,7 @@ export function set(env: THREE.Texture | null, low: boolean) {
       } },
       // over its back: a wood, a cabin with somebody in, and one lantern, a long way down
       { cam: (u, s) => { const z = strolls.z + 7 * s, k = over(u, 0, 1); return { from: [lerp(-16, -8, k), lerp(108, 116, k), z + lerp(-88, -66, k)], at: [lerp(18, 6, k), lerp(72, 14, over(u, 0.15, 0.95)), lerp(z + 10, 4, over(u, 0.15, 0.95))], fov: lerp(46, 33, over(u, 0.2, 1)), lens: { focus: lerp(95, 170, over(u, 0.3, 0.8)), aperture: 90 } }; }, act: (u, s) => {
-        kit.lit([10, 30, -50], 120); air(50, 620, 0xa98a88); valley(s); shore(25 + s); mist(25 + s); low_(25 + s); camp(25.6 + s, 9); ox.play(strolls, s); you.at([0, 0, 1.6], -Math.PI / 2, "idle", s); lamp.on([0.6, 0, 1.4]); lamp.shine(60, 9);
+        kit.lit([10, 30, -50], 120); air(60, 1250, 0xb8968f); valley(s); shore(25 + s); mist(25 + s); low_(25 + s); camp(25.6 + s, 9); ox.play(strolls, s); you.at([0, 0, 1.6], -Math.PI / 2, "idle", s); lamp.on([0.6, 0, 1.4]); lamp.shine(60, 9);
       } },
       // your own eyes
       { cam: (u, s) => ({ from: [0, 1.72 + jolt(s - DOWN, 0.16) - 0.35 * over(s, DOWN, DOWN + 0.25), 3], at: [lerp(1.5, 2, u), lerp(9, 17, over(s, 0, 2.6)) - 14 * over(s, 3, DOWN + 0.1), lerp(-22, -14, u)], fov: 62, roll: jolt(s - DOWN, 0.05), lens: { focus: 24, aperture: 26 } }), act: (u, s, dt) => {
