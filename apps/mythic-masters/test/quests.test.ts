@@ -4,6 +4,7 @@ import { expect, setDefaultTimeout, test } from "bun:test";
 import { chromePath, launchChrome, load, openTab, startVite, waitFor } from "./chrome-kit.ts";
 import { bind, bindEase, clearSection, loadJourney, newJourney, SECTIONS, TRACKED, TRAIL_REGIONS, wound, type Journey } from "../src/journey.ts";
 import { next } from "../src/next.ts";
+import { questDesk } from "../src/quest-desk.ts";
 import { byKind, follow, followed, KINDS, markOf, openedSince, quests, WORDS } from "../src/quests.ts";
 import { crewFought, crewK, crewSpot } from "../src/road.ts";
 import { ROSTER } from "../src/roster.ts";
@@ -98,6 +99,28 @@ test("tapping a catch makes it a hunt under the same id, and binding it ends the
   expect(followed(loadJourney(JSON.stringify(j))!)!.ring!.r).toBeGreaterThan(100);
   bind(j, "wampus-cat", 3);
   expect(followed(j)).toBeUndefined();
+});
+
+test("somebody in a town who has nothing on the case has seen your beast, once; the case's own clue goes first", () => {
+  const j = fresh(), said: string[] = [];
+  let told: string | null = "a clue to the case";
+  const desk = questDesk({ journey: () => j, pose: () => ({ ...STONE, region: 1 }), when: () => ({ now: 0, night: false }), saved: () => {}, say: (l) => said.push(l) });
+  const hooks = desk.hooks({ ask: () => told, signs: () => [], at: () => null, ring: () => null });
+  desk.follow("catch:wampus-cat");
+  expect(hooks.signs(1, false).length).toBe(1);
+  expect(hooks.ask("town:1:0:0", false)).toBe(told);
+  expect(j.tracks!["wampus-cat"]!.s).toBe(0);
+  told = null;
+  expect(hooks.ask("cave:1", false)).toBeNull();
+  expect(hooks.ask("town:2:0:0", false)).toBeNull(); // the wrong region
+  const line = hooks.ask("town:1:0:0", false);
+  expect(line).toContain("Wampus Cat");
+  expect(line).toContain(WORDS.ringed);
+  expect(j.tracks!["wampus-cat"]!.s).toBe(1);
+  expect(hooks.ask("town:1:0:0", false)).toBeNull();
+  // and its next sign, walked to, brings the ring in
+  const sign = trackOf(j, "wampus-cat")!.sign!;
+  expect(hooks.at(1, sign.x + 5, sign.z, false)).toBe(WORDS.closer);
 });
 
 test("a finish says what it opened, once, and the next stone is left to the Book", () => {
