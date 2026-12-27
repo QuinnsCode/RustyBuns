@@ -9,7 +9,7 @@ import { creature } from "../roster.ts";
 import { Walker3d } from "./walker3d.ts";
 import { bake, caveUniforms, gather, lampsOf, stone, type Lamp } from "./cave-light.ts";
 import { alongTunnel, chamberFloor, OUT_Z, type Cave, type P3, type Rock, type Tunnel } from "./caves.ts";
-import { hollow, HOLE_R, holesOf, skin } from "./cavity.ts";
+import { GRID, hollow, HOLE_R, holesOf, skin } from "./cavity.ts";
 import { formationsOf, grown, KITS, lobe, type Formation } from "./formations.ts";
 import { STONE_GLSL } from "./stony.ts";
 
@@ -83,7 +83,7 @@ export function buildRock(c: Rock, doors = false) {
   }
 
   // --- the ground: a height grid under the whole hollow, and the ledge's top as a sheet of its own over it
-  const [bx, , bz] = cave.from, nx = Math.ceil((cave.size[0] * 0.55) / CELL), nz = Math.ceil((cave.size[2] * 0.55) / CELL) + 1;
+  const [bx, , bz] = cave.from, nx = Math.ceil((cave.size[0] * GRID) / CELL), nz = Math.ceil((cave.size[2] * GRID) / CELL) + 1;
   const ground = stone(mat(th.floor), U, "ground");
   const sheet = (yAt: (x: number, z: number) => number | undefined) => {
     const pos: number[] = [], index: number[] = [], ids = new Int32Array(nx * nz).fill(-1);
@@ -115,17 +115,20 @@ export function buildRock(c: Rock, doors = false) {
     return { list, mesh, attr };
   });
   /** Loose rock is the wall's own colour, not new stone. */
-  function rubble() { const V = { ...U, uStone: { value: new THREE.Color(th.rock).multiplyScalar(1.15) }, uBand: { value: new THREE.Color(th.rock).lerp(new THREE.Color(kit.band), 0.35) } }; return stone(mat(0xffffff, { vertexColors: true }), V, "grown"); }
+  function rubble() { const V = { ...U, uLook: { value: new THREE.Vector4(kit.layers * 0.4, 0, kit.knobs * 0.4, kit.wet * 0.7) } }; return stone(mat(th.rock), V, "rubble"); }
   let shown = "";
   /** Draws what grows in the rooms seen from (x, z). */
   const look = (x: number, z: number) => {
     const here = nearest(x, z), rooms = new Set([here.i]), by = here.d < 0 ? [] : c.tunnels.flatMap((t, i) => (alongTunnel(t, x, z).off < t.w ? ends[i]! : []));
     for (const i of by) rooms.add(i);
-    if (here.d < 0) for (const l of ends) if (l.includes(here.i)) for (const i of l) rooms.add(i);
-    const key = [...rooms].sort().join();
+    const vast = c.chambers[here.i]!.great && here.d < 0, near = [...rooms].some((i) => c.chambers[i]!.great);
+    if (here.d < 0 && !vast) for (const l of ends) if (l.includes(here.i)) for (const i of l) rooms.add(i);
+    // down the low way to the great room you see only what stands in it
+    const drawn = (o: { f: Formation; room: number }) => rooms.has(o.room) && (near || !o.f.hangs || !c.chambers[o.room]!.great);
+    const key = `${[...rooms].sort().join()}${near}`;
     if (key === shown) return;
     shown = key;
-    for (const b of batches) { let n = 0; for (const o of b.list) if (rooms.has(o.room)) { b.mesh.setMatrixAt(n, o.m); b.attr.forEach((a, i) => a.array.set(o.light.subarray(i * 4, i * 4 + 4), n * 4)); n++; } b.mesh.count = n; b.mesh.visible = n > 0; b.mesh.instanceMatrix.needsUpdate = true; for (const a of b.attr) a.needsUpdate = true; }
+    for (const b of batches) { let n = 0; for (const o of b.list) if (drawn(o)) { b.mesh.setMatrixAt(n, o.m); b.attr.forEach((a, i) => a.array.set(o.light.subarray(i * 4, i * 4 + 4), n * 4)); n++; } b.mesh.count = n; b.mesh.visible = n > 0; b.mesh.instanceMatrix.needsUpdate = true; for (const a of b.attr) a.needsUpdate = true; }
   };
   look(0, 0);
 
@@ -158,9 +161,9 @@ export function buildRock(c: Rock, doors = false) {
   const sky = new THREE.MeshBasicMaterial({ color: 0xaebfcc, fog: false, side: THREE.DoubleSide }), holes = doors ? [] : holesOf(c, kit), motes: THREE.Points[] = [];
   const panes = [new THREE.PlaneGeometry(9, 9).translate(0, 3, OUT_Z + 1.5), ...holesOf(c, kit).map((h) => new THREE.CircleGeometry(4.5, 20).rotateX(Math.PI / 2).translate(h.x, h.y + h.roof + 4.6, h.z))];
   const outside = new THREE.Mesh(mergeGeometries(panes), sky); outside.raycast = none; group.add(outside);
-  const beam3 = new THREE.MeshBasicMaterial({ color: 0xcfdcf0, transparent: true, opacity: 0.2, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
+  const beam3 = new THREE.MeshBasicMaterial({ color: 0xcfdcf0, transparent: true, opacity: 0.13, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
   if (holes.length) {
-    const shafts = new THREE.Mesh(mergeGeometries(holes.map((h) => new THREE.CylinderGeometry(HOLE_R * 0.75, HOLE_R * 1.7, h.roof + 2, 28, 1, true).translate(h.x, h.y + (h.roof + 2) / 2, h.z))), shaft(beam3, T)); shafts.raycast = none; shafts.renderOrder = 2; group.add(shafts);
+    const shafts = new THREE.Mesh(mergeGeometries(holes.map((h) => new THREE.CylinderGeometry(HOLE_R * 0.8, HOLE_R * 2, h.roof + 2, 28, 1, true).translate(h.x, h.y + (h.roof + 2) / 2, h.z))), shaft(beam3, T)); shafts.raycast = none; shafts.renderOrder = 2; group.add(shafts);
     const dust = new THREE.PointsMaterial({ map: glowMap(), color: 0xdfe8f6, size: 0.06, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending });
     for (const h of holes) { const at: number[] = []; for (let i = 0; i < 130; i++) { const y = rnd() * h.roof, a = rnd() * 6.283, r = Math.sqrt(rnd()) * HOLE_R * (1.5 - (0.8 * y) / h.roof); at.push(Math.cos(a) * r, y, Math.sin(a) * r); } const o = new THREE.Points(new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(at, 3)), dust); o.position.set(h.x, h.y, h.z); o.raycast = none; group.add(o); motes.push(o); }
   }
@@ -171,7 +174,7 @@ export function buildRock(c: Rock, doors = false) {
   // --- the region's props
   const props = new Set(th.props);
   const ways = c.tunnels.filter((t) => t.kind !== "drop");
-  if (props.has("timbers")) add(ways.flatMap((t) => spaced(t, 3).flatMap(({ p, dir }) => {
+  if (props.has("timbers")) add(ways.flatMap((t) => spaced(t, 3).filter(({ p }) => c.chambers.every((h) => Math.hypot(p.x - h.x, p.z - h.z) > h.r)).flatMap(({ p, dir }) => {
     const sx = Math.cos(dir) * (t.w / 2 - 0.15), sz = -Math.sin(dir) * (t.w / 2 - 0.15), h = t.h - 0.1;
     return [new THREE.BoxGeometry(0.22, h, 0.22).translate(p.x + sx, p.y + h / 2, p.z + sz), new THREE.BoxGeometry(0.22, h, 0.22).translate(p.x - sx, p.y + h / 2, p.z - sz),
       beam({ x: p.x + sx, z: p.z + sz, y: p.y + h }, { x: p.x - sx, z: p.z - sz, y: p.y + h }, 0.25, 0.25)];
@@ -209,12 +212,12 @@ export function buildRock(c: Rock, doors = false) {
       T.value = time;
       const flicker = (1 - dim) * (th.light === "lamps" ? 0.95 + 0.05 * Math.sin(time * 9) * Math.sin(time * 2.3) : 1), dusk = Math.max(0, 1 - Math.abs(when.hour - 18.5) / 2);
       U.uLamp.value = flicker; day.set(0xdfeaff).lerp(new THREE.Color(0xffa060), dusk * 0.7).multiplyScalar(1 - 0.93 * when.night); U.uSun.value.copy(day);
-      sky.color.set(0xaebfcc).multiply(day); beam3.opacity = 0.2 * (1 - 0.9 * when.night); beam3.color.copy(day); if (flames) flames.opacity = 0.32 * flicker;
+      sky.color.set(0xaebfcc).multiply(day); beam3.opacity = 0.13 * (1 - 0.9 * when.night); beam3.color.copy(day); if (flames) flames.opacity = 0.32 * flicker;
       look(at.x, at.z);
       gather(cave, lamps, at.x, at.y + 1.2, at.z, 0, 1, 0, here, from, 0, 1);
       want.setRGB(here[0]! * flicker + day.r * here[3]!, here[1]! * flicker + day.g * here[3]!, here[2]! * flicker + day.b * here[3]!);
       const top = Math.max(want.r, want.g, want.b, 0.05), k = Math.min(1.6, 0.45 + top); now.lerp(want.multiplyScalar(1 / top), 0.12); level += (k - level) * 0.12;
-      mine.color.copy(now); mine.intensity = level * 9; mine.position.set(at.x + from[0]! * 1.6, at.y + 2.5, at.z + from[2]! * 1.6);
+      mine.color.copy(now); mine.intensity = level * 24; mine.position.set(at.x + from[0]! * 1.6, at.y + 2.5, at.z + from[2]! * 1.6);
       const h = c.chambers[nearest(at.x, at.z).i]!; room.color.set(th.lamp); room.position.set(h.x, h.y + (doors ? 3.6 : 4), h.z); room.intensity = (doors ? 34 : 20) * flicker;
       for (const [i, m] of motes.entries()) { m.rotation.y = time * 0.05 * (i % 2 ? -1 : 1); m.position.y = c.chambers[c.chambers.indexOf(holes[i]!)]!.y + Math.sin(time * 0.17 + i) * 0.3; m.visible = when.night < 0.8; }
       if (bats) bats.visible = when.hour > DUSK[0] && when.hour < DUSK[1];
@@ -238,10 +241,10 @@ function water(lamps: readonly Lamp[], U: ReturnType<typeof caveUniforms>, T: { 
       .replace("#include <map_fragment>", `#include <map_fragment>
   vec3 look = normalize(vP - vEye), n = normalize(vec3(0.035 * (sNoise(vec3(vP.xz * 1.8, uT * 0.3)) - 0.5), 1.0, 0.035 * (sNoise(vec3(vP.zx * 1.8 + 9.0, uT * 0.3)) - 0.5))), up = reflect(look, n);
   vec3 k = vec3(vRoom.w, vTop, vRoom.w), a = (vP - vRoom.xyz) / k, b = up / k; float A = dot(b, b), B = dot(a, b), t = (-B + sqrt(max(0.0, B * B - A * (dot(a, a) - 1.0)))) / A;
-  vec3 q = vP + up * t; float drip = 0.35 + 0.95 * sNoise(vec3(q.xz * 1.5, q.y * 0.22)) * sNoise(q * 0.6 + 5.0);
+  vec3 q = vP + up * t; float drip = 0.12 + 1.5 * smoothstep(0.35, 0.8, sNoise(vec3(q.xz * 1.5, q.y * 0.22))) * sNoise(q * 0.6 + 5.0);
   float skim = 0.08 + 0.92 * pow(1.0 - max(0.0, -look.y), 3.0);
   vec3 glint = vec3(0.0); for (int i = 0; i < ${N}; i++) glint += uRgb[i] * mix(vec3(uLamp), uSun, uAt[i].w) * pow(max(0.0, dot(up, normalize(uAt[i].xyz - vP))), 900.0) * 0.4;
-  diffuseColor = vec4(mix(diffuseColor.rgb * lampsAt(vP) * 0.22, uRock * drip * lampsAt(q) * 1.5, min(0.92, 0.18 + skim * 1.5)) + min(glint, vec3(0.7)), mix(0.62, 0.96, skim));`);
+  diffuseColor = vec4(mix(diffuseColor.rgb * lampsAt(vP) * 0.16, (uRock * 0.7 + diffuseColor.rgb * 0.5) * drip * lampsAt(q) * 1.5, min(0.92, 0.18 + skim * 1.5)) + min(glint, vec3(0.7)), mix(0.8, 0.97, skim));`);
   };
   m.customProgramCacheKey = () => "cave-water";
   return m;
@@ -252,7 +255,7 @@ function shaft(m: THREE.MeshBasicMaterial, T: { value: number }): THREE.MeshBasi
     sh.uniforms.uT = T;
     sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vP; varying vec3 vN; varying vec3 vV; varying float vUp;").replace("#include <project_vertex>", "#include <project_vertex>\n  vP = transformed; vUp = uv.y; vN = normalize(normalMatrix * normal); vV = mvPosition.xyz;").replace("void main() {", "void main() {\n#ifndef USE_UV\n#endif");
     sh.fragmentShader = sh.fragmentShader.replace("#include <common>", `#include <common>\nvarying vec3 vP; varying vec3 vN; varying vec3 vV; varying float vUp; uniform float uT;${STONE_GLSL}`)
-      .replace("#include <map_fragment>", "#include <map_fragment>\n  float edge = abs(dot(normalize(vN), normalize(vV))); diffuseColor.a *= edge * edge * (0.25 + 0.75 * vUp) * smoothstep(0.0, 0.12, vUp) * (0.65 + 0.7 * sNoise(vP * vec3(0.7, 0.35, 0.7) + vec3(0.0, uT * 0.12, uT * 0.05)));");
+      .replace("#include <map_fragment>", "#include <map_fragment>\n  float edge = abs(dot(normalize(vN), normalize(vV))); diffuseColor.a *= edge * edge * edge * (0.2 + 0.8 * vUp) * smoothstep(0.0, 0.3, vUp) * (0.65 + 0.7 * sNoise(vP * vec3(0.7, 0.35, 0.7) + vec3(0.0, uT * 0.12, uT * 0.05)));");
   };
   m.customProgramCacheKey = () => "cave-shaft";
   return m;

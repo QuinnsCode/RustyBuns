@@ -15,8 +15,10 @@ const col = new THREE.Color();
 /** Where a cave's light comes from: a lantern in each room, lamps set low behind the giants of the great room so they
  *  stand lit from one side, and the day down a hole in the roof. */
 export function lampsOf(c: Rock, kit: Kit, cave: Cavity, forms: readonly Formation[], doors: boolean): Lamp[] {
-  const out: Lamp[] = [], th = c.theme, dim = th.light === "glow" ? 0.75 : 1;
-  const lamp = (x: number, y: number, z: number, hex: number, power: number, reach: number, chamber: number, shown: Lamp["shown"] = "none", more: Partial<Lamp> = {}) => { col.set(hex); out.push({ x, y, z, r: col.r, g: col.g, b: col.b, power, reach, sky: false, shown, chamber, ...more }); };
+  const out: Lamp[] = [], th = c.theme, rock = new THREE.Color(th.rock), pale = 0.5 * (rock.r + rock.g + rock.b) * 0.667, dim = (th.light === "glow" ? 0.8 : 1) * Math.min(3.2, Math.max(0.9, 0.2 / pale)); // dark rock takes more light to see by
+  // a lamp's colour tints a cave, it does not dye it
+  const white = new THREE.Color(0xfff1e0);
+  const lamp = (x: number, y: number, z: number, hex: number, power: number, reach: number, chamber: number, shown: Lamp["shown"] = "none", more: Partial<Lamp> = {}) => { col.set(hex).lerp(white, th.light === "glow" ? 0.62 : 0.4); out.push({ x, y, z, r: col.r, g: col.g, b: col.b, power, reach, sky: false, shown, chamber, ...more }); };
   const seen = th.light === "lamps";
   c.chambers.forEach((h: Chamber, i) => {
     if (doors) { lamp(h.x, h.y + Math.min(3.7, h.roof - 1.2), h.z, th.lamp, 2.6 * dim, h.r * 3.2, i, seen ? "hung" : "none"); return; }
@@ -31,7 +33,7 @@ export function lampsOf(c: Rock, kit: Kit, cave: Cavity, forms: readonly Formati
     const big = forms.filter((f) => !f.hangs && f.shape !== "rock" && f.shape !== "rimstone" && Math.hypot(f.x - great.x, f.z - great.z) < great.r * 1.7).sort((a, b) => b.h * b.r - a.h * a.r), lit: Formation[] = [];
     for (const f of big) if (lit.length < 4 && lit.every((o) => Math.hypot(o.x - f.x, o.z - f.z) > great.r * 0.75)) lit.push(f);
     const cool = new THREE.Color(th.lamp).lerp(new THREE.Color(0x8ab4e0), 0.6).getHex();
-    lit.forEach((f, i) => { const a = Math.atan2(great.z - f.z, great.x - f.x) + (i % 2 ? 1.05 : -1.05), d = f.r + 1.3, x = f.x + Math.cos(a) * d, z = f.z + Math.sin(a) * d; lamp(x, cave.ground(x, z) + 0.7, z, i === 2 ? cool : th.lamp, (i === 0 ? 4.6 : 3) * dim, great.roof * 1.3, g); });
+    lit.forEach((f, i) => { const a = Math.atan2(great.z - f.z, great.x - f.x) + (i % 2 ? 1.05 : -1.05), d = f.r + 1.3, x = f.x + Math.cos(a) * d, z = f.z + Math.sin(a) * d; lamp(x, cave.ground(x, z) + 0.7, z, i === 2 ? cool : th.lamp, (i === 0 ? 8 : 5) * dim * (seen ? 1.25 : 1), great.roof * 1.3, g); });
     if (!lit.length) for (const a of [0.6, 2.7, 4.6]) { const x = great.x + Math.cos(a) * great.r * 1.1, z = great.z + Math.sin(a) * great.r * 1.1; lamp(x, cave.ground(x, z) + 1.6, z, th.lamp, 3.8 * dim, great.roof * 1.3, g, seen ? "lantern" : "none"); }
   }
   for (const h of holesOf(c, kit)) {
@@ -52,7 +54,7 @@ export function gather(cave: Cavity, lamps: readonly Lamp[], x: number, y: numbe
   for (const l of lamps) {
     const dx = l.x - ox, dy = l.y - oy, dz = l.z - oz, d = Math.hypot(dx, dy, dz);
     if (d > l.reach) continue;
-    let k = (Math.max(0, (dx * nx + dy * ny + dz * nz) / (d || 1)) * (1 - soft) + 0.12 + soft * 0.55) * l.power;
+    let k = (Math.max(0, (dx * nx + dy * ny + dz * nz) / (d || 1)) * (1 - soft) + 0.06 + soft * 0.55) * l.power;
     if (l.down) { const off = Math.hypot(ox - l.x, oz - l.z); k *= Math.max(0, 1 - Math.max(0, off - HOLE_R) / 1.6); if (k < 0.01) continue; }
     else k *= (1 - (d / l.reach) ** 2) / (1 + (d * d) / 6);
     if (k < 0.004) continue;
@@ -88,21 +90,23 @@ export function caveUniforms(kit: Kit) {
 }
 export type CaveUniforms = ReturnType<typeof caveUniforms>;
 
-/** Dresses `mat` to take the baked light: as the cave's `wall`, its `ground`, what `grown` on it (instanced), or anything `plain`. */
-export function stone(mat: THREE.MeshStandardMaterial, U: CaveUniforms, as: "wall" | "ground" | "grown" | "plain"): THREE.MeshStandardMaterial {
-  const grown = as === "grown", rock = as !== "plain";
+/** Dresses `mat` to take the baked light: as the cave's `wall`, its `ground`, what has `grown` on it or fallen (`rubble`), both instanced, or anything `plain`. */
+export function stone(mat: THREE.MeshStandardMaterial, U: CaveUniforms, as: "wall" | "ground" | "grown" | "rubble" | "plain"): THREE.MeshStandardMaterial {
+  const grown = as === "grown", many = grown || as === "rubble", rock = as !== "plain";
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, U);
     sh.vertexShader = sh.vertexShader.replace("#include <common>", `#include <common>
   varying vec3 vStone; varying vec4 vLit; varying vec4 vFrom;
-  ${grown ? "attribute vec4 iLo; attribute vec4 iHi; attribute vec4 iFrom;" : "attribute vec4 aLit; attribute vec4 aDir;"}`)
+  ${many ? "attribute vec4 iLo; attribute vec4 iHi; attribute vec4 iFrom;" : "attribute vec4 aLit; attribute vec4 aDir;"}`)
       .replace("#include <project_vertex>", `#include <project_vertex>
-  ${grown ? "vStone = (instanceMatrix * vec4(transformed, 1.0)).xyz; vLit = mix(iLo, iHi, clamp(abs(position.y), 0.0, 1.0)); vFrom = vec4((modelViewMatrix * vec4(iFrom.xyz, 0.0)).xyz, iFrom.w);"
+  ${many ? "vStone = (instanceMatrix * vec4(transformed, 1.0)).xyz; vLit = mix(iLo, iHi, clamp(abs(position.y), 0.0, 1.0)); vFrom = vec4((modelViewMatrix * vec4(iFrom.xyz, 0.0)).xyz, iFrom.w);"
     : "vStone = transformed; vLit = aLit; vFrom = vec4((modelViewMatrix * vec4(aDir.xyz, 0.0)).xyz, aDir.w);"}`);
     sh.fragmentShader = sh.fragmentShader.replace("#include <common>", `#include <common>
   varying vec3 vStone; varying vec4 vLit; varying vec4 vFrom;
   uniform float uLamp; uniform vec3 uSun; uniform vec3 uStone; uniform vec3 uBand; uniform vec4 uLook;
-  ${STONE_GLSL}`)
+  ${STONE_GLSL}
+  // the noise's own grid is turned off square, so it never shows in a flat floor
+  const mat3 ASKEW = mat3(0.36, 0.48, -0.8, -0.8, 0.6, 0.0, 0.48, 0.64, 0.6);`)
       .replace("#include <map_fragment>", `#include <map_fragment>
   float cWet = 0.0, cHigh = 0.0;
   ${!rock ? "" : grown ? `
@@ -113,7 +117,8 @@ export function stone(mat: THREE.MeshStandardMaterial, U: CaveUniforms, as: "wal
   cHigh = 0.05 * cRun + 0.018 * cGrit + uLook.z * 0.02 * smoothstep(0.4, 0.7, sNoise(vStone * 9.0));
   cWet = uLook.w * (0.35 + 0.65 * smoothstep(0.35, 0.65, cBig));`
   : `
-  float cH = sHigh(vStone), cBig = sNoise(vStone * 0.31 + 7.0), cFine = sNoise(vStone * 6.5);
+  ${as === "ground" ? "vec3 cAt = ASKEW * vStone; float cH = 0.5 * sNoise(cAt * 1.9) + 0.3 * sNoise(cAt * 4.7 + 3.0) + 0.2 * sNoise(cAt * 12.0);" : "float cH = 0.5 * sHigh(ASKEW * vStone * 1.3) + 0.5 * sHigh(vStone);"}
+  float cBig = sNoise(vStone * 0.31 + 7.0), cFine = 0.65 * sNoise(ASKEW * vStone * 7.5) + 0.35 * sNoise(vStone * 17.0);
   float cBed = smoothstep(0.2, 0.8, sNoise(vec3(vStone.x * 0.1, vStone.y * ${as === "ground" ? "0.7" : "1.9"} + 2.4 * cBig + 0.5 * cH, vStone.z * 0.1)));
   diffuseColor.rgb = mix(diffuseColor.rgb, uBand, cBed * uLook.x * 0.55) * (0.78 + 0.3 * cH) * mix(0.86, 1.12, cBig);
   // stone run down the wall in sheets, thickest where the roof drips
@@ -121,9 +126,9 @@ export function stone(mat: THREE.MeshStandardMaterial, U: CaveUniforms, as: "wal
   float cFlow = uLook.y * smoothstep(0.44, 0.78, cRun * 0.75 + cBig * 0.3${as === "ground" ? " - 0.1" : ""});
   diffuseColor.rgb = mix(diffuseColor.rgb, mix(uStone, uBand, 0.35 * cThin) * (0.55 + 0.5 * cThin), cFlow);
   // knobs grow in patches, close together
-  float cKnob = uLook.z * smoothstep(0.38, 0.6, sNoise(vStone * 0.5 + 40.0)) * smoothstep(0.35, 0.72, cFine) * (1.0 - 0.6 * cFlow);
-  diffuseColor.rgb = mix(diffuseColor.rgb, uStone * 0.85, cKnob * 0.5) * (1.0 - 0.3 * uLook.z * (1.0 - cFine) * (1.0 - cFlow));
-  cHigh = ${as === "ground" ? "0.05" : "0.1"} * cH * (1.0 - 0.7 * cFlow) + 0.1 * cKnob + 0.07 * cFlow * cThin;
+  float cKnob = uLook.z * ${as === "ground" ? "0.2 * " : ""}smoothstep(0.38, 0.6, sNoise(vStone * 0.5 + 40.0)) * smoothstep(0.25, 0.95, cFine) * (1.0 - 0.6 * cFlow);
+  diffuseColor.rgb = mix(diffuseColor.rgb, uStone * 0.85, cKnob * 0.5) * (1.0 - 0.2 * uLook.z * (1.0 - cFine) * (1.0 - cFlow));
+  cHigh = ${as === "ground" ? "0.045" : "0.1"} * cH * (1.0 - 0.7 * cFlow) + 0.1 * cKnob + 0.07 * cFlow * cThin;
   cWet = uLook.w * max(smoothstep(0.45, 0.8, sNoise(vStone * 0.28 + 19.0)), cFlow * 0.8);
   diffuseColor.rgb *= 1.0 - 0.22 * cWet * (1.0 - cFlow);`}`)
       .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\n  roughnessFactor = mix(roughnessFactor, 0.3, cWet);")

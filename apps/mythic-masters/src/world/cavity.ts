@@ -5,7 +5,7 @@
 import { alongTunnel, chamberFloor, OUT_Z, type Chamber, type Rock, type Tunnel } from "./caves.ts";
 
 /** Metres between the field's samples. */
-export const GRID = 0.55;
+export const GRID = 0.62;
 /** How a region's rock is cut. */
 export interface Cut {
   /** How far the walls wander, metres. */

@@ -19,10 +19,12 @@ export interface Kit extends Cut {
   domes: number; columns: number; curtains: number; pools: number;
   /** Round each ordinary room: stalagmites, curtains; and loose rocks in every room. */
   small: number; hung: number; rocks: number;
+  /** How big the great room's loose rocks are, metres across from the middle. */
+  boulders: number;
   /** How the rock's face looks, 0 to 1: layers of colour, stone run down it, knobs all over it, how wet it is. */
   layers: number; flow: number; knobs: number; wet: number;
 }
-const BARE: Kit = { rough: 0.8, beds: 0, slot: 1, hole: false, stone: 0xd8c8a8, band: 0xa07a50, roof: 0, straws: 0, long: 1, domes: 0, columns: 0, curtains: 0, pools: 0, small: 0, hung: 0, rocks: 0, layers: 0.4, flow: 0, knobs: 0, wet: 0.5 };
+const BARE: Kit = { rough: 0.8, beds: 0, slot: 1, hole: false, stone: 0xd8c8a8, band: 0xa07a50, roof: 0, straws: 0, long: 1, domes: 0, columns: 0, curtains: 0, pools: 0, small: 0, hung: 0, rocks: 0, boulders: 1.5, layers: 0.4, flow: 0, knobs: 0, wet: 0.5 };
 /** Region by region. A bog-iron mine is not a show cave: only 6 and 8 have the lot. */
 export const KITS: Record<number, Kit> = {
   // rust runs down everything; short ochre drips where the bog comes through
@@ -30,7 +32,7 @@ export const KITS: Record<number, Kit> = {
   // black shining seams between grey beds, broken square; nothing has had time to grow
   2: { ...BARE, rough: 0.45, beds: 0.7, stone: 0x77756f, band: 0x3a3a3c, straws: 0.05, rocks: 9, layers: 1, flow: 0.05, wet: 0.75 },
   // a hill of fallen granite: boulders on boulders, daylight between them
-  3: { ...BARE, rough: 1.5, hole: true, stone: 0x9a9890, band: 0x6a6a68, rocks: 22, layers: 0.1, wet: 0.35 },
+  3: { ...BARE, rough: 1.5, hole: true, stone: 0x9a9890, band: 0x6a6a68, rocks: 30, boulders: 3.4, layers: 0.1, wet: 0.35 },
   // a smooth black tube the lava ran out of, its last drips set on the roof
   4: { ...BARE, rough: 0.3, beds: 0.18, hole: true, stone: 0x3c3432, band: 0x6a3a28, roof: 0.3, long: 0.55, rocks: 5, layers: 0.35, wet: 0.45 },
   // pale rock the lake has scooped
@@ -110,7 +112,7 @@ function curtain(seed: number, cols = 34, rows = 5): THREE.BufferGeometry {
 export const lobe = (a: number, v: number) => 0.84 + 0.1 * Math.sin(a * 3 + v * 2.1) + 0.06 * Math.sin(a * 7 + v * 4.7);
 function rimstone(v: number): THREE.BufferGeometry {
   const lobes = (k: number, w: number) => (a: number) => lobe(a, v) * k + 0.02 * Math.sin(a * 23 + v) * w;
-  return turned([{ y: -0.9, r: lobes(1.35, 1), shade: 0.5 }, { y: 0.3, r: lobes(1.17, 2), shade: 0.8 }, { y: 0.86, r: lobes(1.08, 1), shade: 1 }, { y: 1, r: lobes(1.03, 0), shade: 1 }, { y: 0.92, r: lobes(0.98, 0), shade: 0.95 }, { y: 0.2, r: lobes(0.94, 0), shade: 0.5 }].map((g) => g as Ring), 40, false);
+  return turned([{ y: -2.2, r: lobes(1.8, 1), shade: 0.6 }, { y: 0.1, r: lobes(1.32, 2), shade: 0.8 }, { y: 0.86, r: lobes(1.08, 1), shade: 1 }, { y: 1, r: lobes(1.03, 0), shade: 1 }, { y: 0.92, r: lobes(0.98, 0), shade: 0.95 }, { y: 0.2, r: lobes(0.94, 0), shade: 0.5 }].map((g) => g as Ring), 40, false);
 }
 function boulder(seed: number): THREE.BufferGeometry {
   const g = new THREE.IcosahedronGeometry(1, 2), p = g.getAttribute("position"), rnd = mulberry32(seed), cuts = Array.from({ length: 9 }, () => ({ n: new THREE.Vector3(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5).normalize(), d: 0.62 + rnd() * 0.25 })), v = new THREE.Vector3();
@@ -127,8 +129,8 @@ export function grown(shape: Shape, v: number): THREE.BufferGeometry {
   if (shape === "spire") return turned(tiered(s + 40, 8 + v * 2, 18, (u) => (0.5 - 0.3 * u + 0.5 * Math.exp(-u * 11)) * crowned(u, 0.93), 0.06), 18);
   if (shape === "stub") return turned(tiered(s + 80, 4, 12, (u) => (0.62 - 0.1 * u + 0.38 * Math.exp(-u * 6)) * crowned(u, 0.6), 0.07), 12);
   if (shape === "column") return turned(tiered(s + 120, 13 + v * 2, 18, (u) => 0.4 + 0.6 * Math.abs(2 * Math.min(1, u) - 1 + (v ? 0.12 : -0.1)) ** 3.4, 0.055), 18, false);
-  if (shape === "cluster") return bunch(s + 160, 9, 6, 6, 0.24);
-  if (shape === "fringe") return bunch(s + 200, 13, 4, 4, 0.15);
+  if (shape === "cluster") return bunch(s + 160, 9, 5, 5, 0.24);
+  if (shape === "fringe") return bunch(s + 200, 13, 4, 3, 0.15);
   if (shape === "straws") { const rnd = mulberry32(s); return joined(Array.from({ length: 26 }, (_, i) => { const a = rnd() * TAU, d = Math.sqrt(rnd()), r = 0.012, y = 0.15 + rnd() ** 2 * 0.85; return turned([{ y: 0, r: () => r * 1.4, shade: 0.8 }, { y: -y, r: () => r, shade: 1 }], 3).translate(Math.cos(a) * d, 0, Math.sin(a) * d); })); }
   if (shape === "curtain") return curtain(s);
   return shape === "rimstone" ? rimstone(v) : boulder(s);
@@ -180,13 +182,15 @@ export function formationsOf(c: Rock, kit: Kit, cave: Cavity, doors = false): Fo
     if (big) {
       // the giants first, then their twins and the drip each grew from, then what fills in round them
       for (let i = 0; i < kit.columns; i++) stand(h, "column", 0.9 + rnd() * 0.5, 99);
-      for (let i = 0; i < kit.domes; i++) { const giant = i < 3, f = stand(h, giant ? "dome" : i % 2 ? "spire" : "dome", giant ? 1.7 + rnd() * 0.5 : 0.7 + rnd() * 0.6, giant ? h.roof * (0.42 + rnd() * 0.2) : 2 + rnd() * h.roof * 0.22); if (f) hang("cluster", f.x, f.z, f.r * 0.7, kit.long * (0.6 + rnd() * 0.6)); }
+      for (let i = 0; i < kit.domes; i++) { const giant = i < 3, f = stand(h, giant ? "dome" : i % 2 ? "spire" : "dome", giant ? 2 + rnd() * 0.7 : 0.8 + rnd() * 0.6, giant ? h.roof * (0.5 + rnd() * 0.25) : 2 + rnd() * h.roof * 0.22); if (f) hang("cluster", f.x, f.z, f.r * 0.7, kit.long * (0.6 + rnd() * 0.6)); }
       for (let i = 0; i < kit.domes; i++) stand(h, "stub", 0.3 + rnd() * 0.35, 0.5 + rnd() * 0.9, 0.55);
     }
     for (let i = 0; i < (big ? 0 : kit.small); i++) { const f = stand(h, i % 3 === 2 ? "stub" : "spire", doors ? 0.3 + rnd() * 0.15 : 0.38 + rnd() * 0.3, 0.8 + rnd() * h.roof * 0.38); if (f) hang("cluster", f.x, f.z, f.r, kit.long * (0.3 + rnd() * 0.5)); }
-    for (let i = 0; i < Math.ceil(kit.rocks * (big ? 1 : doors ? 0.25 : 0.45)); i++) { const r = (big ? 0.6 + rnd() * 1.5 : doors ? 0.35 + rnd() * 0.25 : 0.45 + rnd() * 0.6), at = bank(h, r, 0.5); if (at) out.push({ shape: "rock", v: 0, ...at, y: cave.ground(at.x, at.z) + r * 0.15, r, h: r * (0.7 + rnd() * 0.5), yaw: rnd() * TAU, hangs: false }); }
+    for (let i = 0; i < Math.ceil(kit.rocks * (big ? 1 : doors ? 0.25 : 0.45)); i++) { const r = (big ? kit.boulders * (0.35 + rnd() * 0.9) : doors ? 0.35 + rnd() * 0.25 : 0.45 + rnd() * 0.6), at = bank(h, r, 0.5); if (at) out.push({ shape: "rock", v: 0, ...at, y: cave.ground(at.x, at.z) + r * 0.15, r, h: r * (0.7 + rnd() * 0.5), yaw: rnd() * TAU, hangs: false }); }
+    // a cave that is a rock-fall has more of it jammed in its roof
+    for (let i = 0; i < (big && kit.rocks > 20 ? 16 : 0); i++) { const a = rnd() * TAU, d = h.r * (0.35 + rnd()), x = h.x + Math.cos(a) * d, z = h.z + Math.sin(a) * d, r = 1.2 + rnd() * 1.8; if (d > HOLE_R + r + 0.5) out.push({ shape: "rock", v: 0, x, y: cave.roof(x, z, h.y + 3), z, r, h: r * 0.8, yaw: rnd() * TAU, hangs: true }); }
     // pools step down the bank, each a little under the last
-    for (let i = 0; i < (big ? kit.pools : 0); i++) { const r = 0.7 + rnd() * 0.8, at = bank(h, r * 1.15, 0.8); if (at) out.push({ shape: "rimstone", v: 0, ...at, y: cave.ground(at.x, at.z) + 0.05, r, h: 0.3, yaw: rnd() * TAU, hangs: false }); }
+    for (let i = 0; i < (big ? kit.pools : 0); i++) { const r = 0.7 + rnd() * 0.8, at = bank(h, r * 1.15, 0.8); if (at) out.push({ shape: "rimstone", v: 0, ...at, y: cave.ground(at.x, at.z) + 0.04, r, h: 0.2, yaw: rnd() * TAU, hangs: false }); }
     // curtains hang along the wall, where the roof slopes to it
     for (let i = 0; i < (big ? kit.curtains : doors ? 0 : kit.hung); i++) { const a = rnd() * TAU, d = h.r + bankOf(h, doors) * (0.35 + rnd() * 0.4), x = h.x + Math.cos(a) * d, z = h.z + Math.sin(a) * d; hang("curtain", x, z, big ? 1.3 + rnd() * 1.6 : 0.8 + rnd() * 0.4, big ? h.roof * (0.25 + rnd() * 0.3) : 1.6, -a + Math.PI / 2 + (rnd() - 0.5) * 0.6); }
     // the roof, thick in some places and bare in others, longest toward the walls
