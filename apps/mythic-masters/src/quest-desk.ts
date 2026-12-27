@@ -12,7 +12,7 @@ import { found, SIGN_R, SIGNS, trackedTo, trackOf, type Track } from "./world/tr
 
 export const KIND_ICON: Record<Kind, string> = { story: "book-open", rivals: "swords", side: "message-circle", hunt: "binoculars", catch: "paw-print" };
 /** Lines a kind prints before it says how many more there are. */
-const SHOWN = 3;
+const SHOWN = 2;
 /** Seconds on your feet before the Book says what a finish opened: the fight's own notes come first. */
 const SETTLE = 4;
 
@@ -39,11 +39,11 @@ export function questDesk(d: QuestDesk) {
   const again = () => { goal.at = -1e9; };
   /** The hunts under way in region n. Any of them can be read on the way past, followed or not. */
   const tracks = (j: Journey, n: number): Track[] => Object.entries(j.tracks ?? {}).flatMap(([id, t]) => (t.n === n ? trackOf(j, id) ?? [] : []));
-  /** One more sign: kept, and the Book remarks on the ring. */
-  function more(j: Journey, id: string) {
+  /** One more sign, kept: what the Book says of the ring. */
+  function more(j: Journey, id: string): string {
     const s = found(j, id);
     d.saved(); again();
-    d.say(s === 1 ? WORDS.ringed : s < SIGNS ? WORDS.closer : WORDS.found);
+    return s === 1 ? WORDS.ringed : s < SIGNS ? WORDS.closer : WORDS.found;
   }
   return {
     goal: goalNow,
@@ -56,15 +56,14 @@ export function questDesk(d: QuestDesk) {
         if (told || !j || place.startsWith("cave:")) return told;
         const t = tracks(j, n).filter((q) => q.s === 0).sort((a) => (j.follow === `catch:${a.id}` ? -1 : 0))[0];
         if (!t) return null;
-        more(j, t.id);
-        return fill(WORDS.asked, { name: creature(t.id).name, section: sections(REGIONS[n - 1]!)[t.den.k]!.name, clue: wordsOf(t.id).clue });
+        return `${fill(WORDS.asked, { name: creature(t.id).name, section: sections(REGIONS[n - 1]!)[t.den.k]!.name, clue: wordsOf(t.id).clue })} ${more(j, t.id)}`;
       },
       signs(n, dark) { const j = d.journey(); return [...cases.signs(n, dark), ...(j ? tracks(j, n).flatMap((t) => t.sign ?? []) : [])]; },
       at(n, x, z, dark) {
         const told = cases.at(n, x, z, dark), j = d.journey(), t = !told && j ? tracks(j, n).find((q) => q.sign && Math.hypot(q.sign.x - x, q.sign.z - z) < SIGN_R) : undefined;
         if (!j || !t) return told;
-        more(j, t.id);
-        return wordsOf(t.id).clue;
+        // the first sign says what to look for; the next ones only bring the ring in
+        return t.s === 0 ? `${wordsOf(t.id).clue} ${more(j, t.id)}` : more(j, t.id);
       },
     }),
     /** A tap on the page: point at it, or stop. */
@@ -92,11 +91,11 @@ export function questDesk(d: QuestDesk) {
     },
     /** The page: five kinds, the nearest of each first, a tap to follow. `scrawl` is the Book's hand. */
     page(j: Journey, line: string, scrawl: (s: string) => string): string {
-      const me = d.pose(), by = byKind(quests(j, d.when()), me), on = goalNow()?.id;
-      const row = (q: Quest) => `<li><button type="button" data-follow="${esc(q.id)}" aria-pressed="${q.id === on}"><b>${esc(q.title)}</b>${q.id === on ? icon("navigation") : ""}<span>${esc(q.line)}</span><small>${esc(q.where)}${q.at ? ` · ${metres(Math.hypot(q.at.x - me.x, q.at.z - me.z))}` : ""}<br>${esc(fill(WORDS.get, { get: q.get }))}</small></button></li>`;
+      const me = d.pose(), by = byKind(quests(j, d.when()), me), on = goalNow()?.id, here = `, ${REGIONS[me.region - 1]?.name}`; // the region you stand in goes without saying
+      const row = (q: Quest) => `<li><button type="button" data-follow="${esc(q.id)}" aria-pressed="${q.id === on}"><b>${esc(q.title)}</b>${q.id === on ? icon("navigation") : ""}<span>${esc(q.line)}</span><small>${esc(q.where.replace(here, ""))}${q.at ? ` · ${metres(Math.hypot(q.at.x - me.x, q.at.z - me.z))}` : ""}. ${esc(fill(WORDS.get, { get: q.get }))}</small></button></li>`;
       const kind = (k: Kind) => {
         const all = by[k], w = WORDS.kinds[k], top = [...all.filter((q) => q.id === on), ...all.filter((q) => q.id !== on)].slice(0, SHOWN);
-        return `<section class="k-${k}"><h3>${icon(KIND_ICON[k])}${esc(w.name)}</h3>${top.length ? `<ol>${top.map(row).join("")}</ol>` : `<p class="dim">${esc(w.none)}</p>`}${all.length > top.length ? `<p class="dim">${esc(fill(WORDS.more, { n: all.length - top.length }))}</p>` : ""}</section>`;
+        return `<section class="k-${k}"><h3>${icon(KIND_ICON[k])}${esc(w.name)}</h3>${top.length ? `<ol>${top.map(row).join("")}</ol>` : `<p class="dim">${esc(k === "catch" && by.hunt.some((q) => q.id.startsWith("catch:")) ? WORDS.chasing : w.none)}</p>`}${all.length > top.length ? `<p class="dim">${esc(fill(WORDS.more, { n: all.length - top.length }))}</p>` : ""}</section>`;
       };
       return `<div class="owed"><p class="now">${scrawl(line)}</p></div><p class="dim">${esc(on ? WORDS.leave : WORDS.follow)}</p><div class="doing">${KINDS.map(kind).join("")}</div>`;
     },

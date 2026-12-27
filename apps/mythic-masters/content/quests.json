@@ -6,6 +6,7 @@
     "hunt": { "name": "Hunt", "none": "We are not tracking anything. Tap something under Catch and we will be." },
     "catch": { "name": "Catch", "none": "I hold everything that lives here. It is very noisy in me." }
   },
+  "chasing": "Nothing else lives here that I want. We are already after it.",
   "more": "and {n} more, further off",
   "follow": "Tap one and I will point at it.",
   "leave": "Tap it again and we go back to the road.",

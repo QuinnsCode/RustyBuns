@@ -32,7 +32,7 @@ export type Kind = (typeof KINDS)[number];
 const S = str(200, { min: 1 }), Named = obj({ name: str(20, { min: 1 }), none: S });
 export const WORDS = obj({
   kinds: obj({ story: Named, rivals: Named, side: Named, hunt: Named, catch: Named }),
-  more: S, follow: S, leave: S, get: S, road: S,
+  chasing: S, more: S, follow: S, leave: S, get: S, road: S,
   gets: obj({ keeper: S, mythic: S, case: S, gate: S, tidy: S, crew: S, faction: S, evening: S, eveningInk: S, lodge: S, letter: S, board: S, track: S, catch: S, loose: S }),
   caseTitle: S, crew: S, faction: S, lodge: S, lodgeOpen: S, letters: S, letterFirst: S, letter: S, boardNew: S, boardSigns: S, boardLair: S, loose: S,
   clue: S, hours: obj({ any: S, night: S }), ground: rec(S, 32), sky: obj({ misty: S, wet: S, cold: S, dry: S }), field: S,

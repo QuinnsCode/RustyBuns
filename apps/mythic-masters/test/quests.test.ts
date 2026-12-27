@@ -156,11 +156,13 @@ test.skipIf(!chromePath())("a new game: win the first fight, the crew arrives, o
     expect(await tab.eval<string>(`${page}.querySelector(".k-rivals").textContent`)).toContain("The Second Opinion");
     await tab.eval(`${page}.querySelector('[data-follow="catch:wampus-cat"]').click()`);
     await waitFor(tab, "it under Hunt", `${page}.querySelector('.k-hunt [data-follow="catch:wampus-cat"]')?.getAttribute("aria-pressed") === "true"`, 10_000);
+    expect(await tab.eval<string>(`${page}.querySelector(".k-catch").textContent`)).toContain(WORDS.chasing); // not "I hold everything"
     await tab.eval("mythicMasters.journey.journal(false)");
     // walk to the sign: the second clue, and the ring
     const hunt = "mythicMasters.doing.state().tracks[0]";
     expect(await tab.eval(`${hunt}.ring ?? null`)).toBeNull();
     await stand(await tab.eval<{ x: number; z: number }>(`${hunt}.sign`));
     await waitFor(tab, "the ring", `(mythicMasters.director.skip(), mythicMasters.doing.state().follow?.ring?.r > 100)`, 30_000, hunt);
+    await waitFor(tab, "the Book saying it drew one", `document.querySelector("#worldHud").textContent.includes(${JSON.stringify(WORDS.ringed)})`, 10_000, `document.querySelector("#worldHud").textContent`);
   } finally { chrome.stop(); vite.stop(); }
 });
