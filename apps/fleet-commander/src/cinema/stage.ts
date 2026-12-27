@@ -327,14 +327,17 @@ export class WarStage {
     this.render();
   }
 
-  /** Her searchlights this frame: on what the film has her look for, or along the way her light is told to go. */
+  /** Her searchlights this frame: on what the film has her look for, or along the way her light is told to go. Told to look
+   *  for the next thing before she is done with this one, she stays on this one to the last, then swings over still lit. */
   private search(m: HullModel, s: ShipNow, t: number) {
-    const film = this.staged?.s, look = film?.actors.find((a) => a.id === s.id)?.seeks?.find((l) => t >= l.from && t <= l.to), sweep = film?.lights?.find((l) => l.on === s.id && t >= l.path[0]![0] && t <= l.path.at(-1)![0]);
+    const film = this.staged?.s, [look, next] = film?.actors.find((a) => a.id === s.id)?.seeks?.filter((l) => t >= l.from && t <= l.to) ?? [], sweep = film?.lights?.find((l) => l.on === s.id && t >= l.path[0]![0] && t <= l.path.at(-1)![0]);
     let at: Vec | null = null, k = 0;
     if (look) {
-      const { at: mark } = look, on = "on" in mark ? film?.actors.find((a) => a.id === mark.on) : undefined;
-      at = "on" in mark ? on ? placeOn(on, { len: 0, unit: 1, half: this.half(wornBy(on)) }, mark.where ?? [0, 0, 0], t) : null : mark;
-      k = Math.min(1, (t - look.from) / 0.5, (look.to - t) / 0.3) * (look.bright ?? 1);
+      type Look = typeof look;
+      const mark = ({ at }: Look): Vec | null => { const on = "on" in at ? film?.actors.find((a) => a.id === at.on) : undefined; return "on" in at ? on ? placeOn(on, { len: 0, unit: 1, half: this.half(wornBy(on)) }, at.where ?? [0, 0, 0], t) : null : at; };
+      const lit = (l: Look) => Math.min(1, (t - l.from) / 0.5, (l.to - t) / 0.3) * (l.bright ?? 1), over = next ? 1 - Math.min(1, (look.to - t) / 0.3) : 0, a = mark(look), b = next && over ? mark(next) : null;
+      at = a && b ? [a[0] + (b[0] - a[0]) * over, a[1] + (b[1] - a[1]) * over, a[2] + (b[2] - a[2]) * over] : a;
+      k = next ? Math.max(lit(look), lit(next)) : lit(look);
     } else if (sweep) { at = along(sweep.path, t); k = Math.min(1, (t - sweep.path[0]![0]) / 1.2, (sweep.path.at(-1)![0] - t) / 1.2); }
     const p = at && this.canopy.set(...at).applyMatrix4(this.back.copy(m.root.matrixWorld).invert());
     m.lamps!.at(t < s.broke ? k * s.power : 0, p ? [[p.x, p.y, p.z]] : [], sweep && !look && p ? 1.9 * p.length() : look?.reach);
