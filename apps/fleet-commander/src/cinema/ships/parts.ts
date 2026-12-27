@@ -11,9 +11,9 @@ export const rib = (x: number, y: number, z: number, w: number, h: number, cw = 
  *  A hull skinned over these has six faces: 0 deck, 1 and 2 the port side above and below the chine, 3 keel, 4 and 5 the starboard side below and above. */
 export const chined = (x: number, [tw, yt, cw, yc, bw, yb]: readonly [number, number, number, number, number, number]): P[] => [[x, yt, tw], [x, yt, -tw], [x, yc, -cw], [x, yb, -bw], [x, yb, bw], [x, yc, cw]];
 
-/** A drive. A thrust cone and its struts, a ring of turbopumps, feed lines, and a bell: hoops outside, cooling tubes, burnt
+/** `forced`: one of the navy's that the Liberation feeds more fuel than it was made for, so it burns two colours. A drive. A thrust cone and its struts, a ring of turbopumps, feed lines, and a bell: hoops outside, cooling tubes, burnt
  *  metal, and inside it what the surface lights when it burns. Its mouth looks aft (-x), its lip `BELL` radii behind `x`. */
-export function drive(k: Kit, x: number, y: number, z: number, r: number, small = false) {
+export function drive(k: Kit, x: number, y: number, z: number, r: number, small = false, forced = false) {
   const l = r * BELL, seg = small ? 24 : 72, round = (a: number, q: number, at: number): P => [at, y + Math.cos(a) * q, z + Math.sin(a) * q];
   k.hot(0.3, () => {
     k.lathe("dark", [x + l * 0.42, y, z], [-1, 0, 0], [[0, r * 0.82], [l * 0.1, r * 0.8], [l * 0.12, r * 0.66], [l * 0.34, r * 0.5], [l * 0.42, r * 0.46]], small ? 16 : 36, { ao: [0.5, 0.6, 0.5, 0.6, 0.5] });
@@ -30,8 +30,8 @@ export function drive(k: Kit, x: number, y: number, z: number, r: number, small 
   });
   const skin = bell.map(([p, q]) => [p, q * 0.965] as const), deep = bell.map(([p]) => 0.25 + (0.75 * p) / l);
   k.hot(0.9, () => { k.lathe("burn", o, aft, skin, seg, { inside: true, ao: deep }); k.lathe("metal", o, aft, [[l, r * 0.965], [l * 1.008, r * 0.98], [l, r]], seg); k.lathe("burn", o, aft, [[l * 0.07, 0], [l * 0.05, r * 0.42]], seg / 2, { inside: true, ao: [0.4, 0.3] }); });
-  k.hot(0, () => k.lathe("throat", o, aft, bell.map(([p, q]) => [p, q * 0.95] as const), seg, { inside: true, ao: bell.map(([p]) => p / l) }));
-  k.hot(1, () => k.lathe("throat", o, aft, [[l * 0.085, 0], [l * 0.08, r * 0.2], [l * 0.075, r * 0.41]], seg / 2, { inside: true, ao: [0, 0.3, 0.9] }));
+  k.hot(forced ? 0.25 : 0, () => k.lathe("throat", o, aft, bell.map(([p, q]) => [p, q * 0.95] as const), seg, { inside: true, ao: bell.map(([p]) => p / l) }));
+  k.hot(forced ? 0.75 : 1, () => k.lathe("throat", o, aft, [[l * 0.085, 0], [l * 0.08, r * 0.2], [l * 0.075, r * 0.41]], seg / 2, { inside: true, ao: [0, 0.3, 0.9] }));
 }
 
 /** A radiator on a face: long panels in a frame, heat pipes between, hottest along the side where `v` is 0. */

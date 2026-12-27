@@ -2,26 +2,28 @@
 // windows, and damage. A wound scorches and glows where it was hit and cools with time; a hull that breaks is drawn
 // once per piece, each piece keeping its part of the length with a torn, white-hot edge and a burning inside.
 import * as THREE from "three";
-import type { ShipKind, Side } from "../names.ts";
+import type { Side } from "../names.ts";
 import { SHEETS } from "../view/sheets.ts";
 import { sheetModel } from "../view/ships.ts";
 import { hullOf } from "../view/hull-glb.ts";
 import { bare, bells, type Nozzle } from "./nozzles.ts";
-import { NOISE, type Vec } from "./fx.ts";
+import type { Vec } from "./fx.ts";
 import { Mounts } from "./mounts.ts";
-import { fineGuns, fineShip, fineSpec } from "./fine.ts";
+import { type FineLamps, fineGuns, fineLamps, fineShip, fineSpec, gameKind } from "./fine.ts";
 import type { FilmShip } from "./ships/index.ts";
+import type { FilmKind } from "./ships/specs.ts";
+import { TEAR } from "./tear.ts";
 
 /** Wounds one hull carries at once; a new one past that takes the oldest's place. */
 export const WOUNDS = 28;
 /** Battle units a hull is long, and how much of a metre one is. */
-export const lengthOf = (kind: ShipKind) => SHEETS[kind].gameLength;
-export const unitOf = (kind: ShipKind) => SHEETS[kind].gameLength / SHEETS[kind].length;
+export const lengthOf = (kind: FilmKind) => SHEETS[gameKind(kind)].gameLength;
+export const unitOf = (kind: FilmKind) => SHEETS[gameKind(kind)].gameLength / SHEETS[gameKind(kind)].length;
 /** How big a hull is in metres: the film ship's own size when the kind has one. */
-const sizeOf = (kind: ShipKind): { length: number; height: number; beam: number } => fineSpec(kind)?.size ?? SHEETS[kind];
-export const beamOf = (kind: ShipKind) => sizeOf(kind).beam * unitOf(kind);
-export const heightOf = (kind: ShipKind) => sizeOf(kind).height * unitOf(kind);
-export const sideOf = (kind: ShipKind): Side => SHEETS[kind].side;
+const sizeOf = (kind: FilmKind): { length: number; height: number; beam: number } => fineSpec(kind)?.size ?? SHEETS[gameKind(kind)];
+export const beamOf = (kind: FilmKind) => sizeOf(kind).beam * unitOf(kind);
+export const heightOf = (kind: FilmKind) => sizeOf(kind).height * unitOf(kind);
+export const sideOf = (kind: FilmKind): Side => SHEETS[gameKind(kind)].side;
 
 type Uniforms = {
   uT: { value: number };
@@ -43,11 +45,7 @@ type Uniforms = {
 const HEAD = /* glsl */ `
 uniform float uT, uBroke, uPower, uDrive, uLen; uniform vec2 uKeep; uniform vec4 uWound[${WOUNDS}]; uniform float uWoundAt[${WOUNDS}]; uniform vec3 uWindow;
 varying vec3 vHull;
-${NOISE}
-float torn(vec3 p){ vec3 q = floor(p * 46. / uLen); return (fbm(p * 11. / uLen) - .5) * uLen * .2 + (h13(q) - .5) * uLen * .045 + (vnoise(p * 130. / uLen) - .5) * uLen * .02; }
-/* Metres inside the piece's nearer torn end (negative: torn away). */
-float inside(vec3 p){ float x = p.x + torn(vec3(p.x * .5, p.yz)); return min(x - uKeep.x, uKeep.y - x); }
-`;
+${TEAR}`;
 
 function skin(src: THREE.MeshStandardMaterial, u: Uniforms): THREE.MeshStandardMaterial {
   const m = src.clone(), dark = /dark|iron/.test(src.name), painted = /accent|trim/.test(src.name);
@@ -153,6 +151,8 @@ export class HullModel {
   private pieces: { group: THREE.Group; u: Uniforms; mid: number }[] = [];
   private level: THREE.Object3D | null = null;
   private film: FilmShip | null = null;
+  /** Her searchlights, when she is a film ship that has some. */
+  lamps: FineLamps | null = null;
   /** The film ship's plain faces, three corners each, in hull metres: what a shot can land on. */
   private faces: THREE.Triangle[] = [];
   private wounds = Array.from({ length: WOUNDS }, () => new THREE.Vector4());
@@ -160,8 +160,8 @@ export class HullModel {
   private woundN = 0;
   private cuts = "";
 
-  constructor(readonly kind: ShipKind) {
-    this.side = sideOf(kind); this.unit = unitOf(kind); this.len = SHEETS[kind].length;
+  constructor(readonly kind: FilmKind) {
+    this.side = sideOf(kind); this.unit = unitOf(kind); this.len = SHEETS[gameKind(kind)].length;
     this.root.scale.setScalar(this.unit);
   }
 
@@ -173,12 +173,13 @@ export class HullModel {
       const deck = film.deck.geometry.index ? film.deck.geometry.toNonIndexed() : film.deck.geometry, p = deck.getAttribute("position"), at = (i: number) => new THREE.Vector3().fromBufferAttribute(p, i);
       for (let i = 0; i < p.count; i += 3) this.faces.push(new THREE.Triangle(at(i), at(i + 1), at(i + 2)));
       this.film = film; this.level = film.model; this.nozzles = [...film.nozzles]; this.mounts = new Mounts(this.kind, film.deck, guns, film.guns);
+      if (film.lamps?.length) { this.lamps = await fineLamps(film.lamps, this.side); this.root.add(this.lamps.root); }
       this.cut([]);
       return;
     }
-    const hull = await hullOf(this.kind);
+    const hull = await hullOf(gameKind(this.kind));
     let near: THREE.Object3D | undefined = hull?.near;
-    if (!near) { const lod = sheetModel(this.kind).children[0]; near = lod instanceof THREE.LOD ? lod.levels[0]?.object : undefined; }
+    if (!near) { const lod = sheetModel(gameKind(this.kind)).children[0]; near = lod instanceof THREE.LOD ? lod.levels[0]?.object : undefined; }
     if (!near) return;
     const { level, nozzles } = bare(near, this.len);
     if (nozzles.length) level.add(bells(nozzles, new THREE.Color(this.side === "navy" ? 0x9fd4ff : 0xff8a30)));
@@ -221,6 +222,7 @@ export class HullModel {
     if (!this.mounts) return;
     const ends = this.cuts.split(",").filter(Boolean).map((f) => (Number(f) * this.len) / 2).sort((a, b) => a - b), on = (x: number) => this.pieces[broke ? ends.filter((e) => x > e).length : 0]!.group;
     for (const m of this.mounts.all) { const g = on(m.at.x); if (m.root.parent !== g) g.add(m.root); }
+    this.lamps?.bolt(broke ? on : undefined);
     const whole = this.pieces[0]!.group; if (this.mounts.deck.parent !== whole) whole.add(this.mounts.deck); this.mounts.deck.visible = !broke;
   }
 

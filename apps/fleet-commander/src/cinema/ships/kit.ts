@@ -206,6 +206,12 @@ export class Kit {
     halve(0, 1, 0, 1, 0);
   }
 
+  /** `plates` on a face that may be twisted: laid in pieces small enough that each is all but flat, or the backing shows through them. */
+  lay(q: Quad, o: Plating) {
+    const off = Math.abs(dot(sub(q[2], q[0]), unit(cross(sub(q[1], q[0]), sub(q[3], q[0]))))), cells = Math.min(200, Math.ceil((off * this.unit) / 0.8)); if (cells < 2) return this.plates(q, o);
+    const l = len(sub(q[1], q[0])) + len(sub(q[2], q[3])), h = len(sub(q[3], q[0])) + len(sub(q[2], q[1])), nu = Math.min(cells, Math.max(1, Math.round(Math.sqrt((cells * l) / h)))), nv = Math.ceil(cells / nu);
+    for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) this.plates(sub4(q, i / nu, (i + 1) / nu, j / nv, (j + 1) / nv), o);
+  }
   /** A slab of armour standing `h` proud of a face, its sides sloped by `slope`: a second skin over the first. */
   slab(q: Quad, h: number, slope: number, o: Plating) {
     const f = this.frame(q), su = Math.min(0.3, slope / f.w), sv = Math.min(0.35, slope / f.h), top = each(sub4(q, su, 1 - su, sv, 1 - sv), (p) => add(p, f.n, h)), side = { ...o, size: [o.size[0], h * this.unit * 1.4] as const, thick: [0.6, 1.4] as const, open: 0, bevel: 0.3, cut: 0 };

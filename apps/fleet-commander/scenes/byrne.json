@@ -9,10 +9,10 @@
     { "shot": "dolly", "seconds": 11, "from": { "on": "flagship", "offset": [ -420, 190, -520 ] }, "to": { "on": "flagship", "offset": [ -360, 180, -480 ] }, "look": { "on": "flagship", "offset": [ 620, -20, 900 ] }, "lens": [ 50, 46 ] },
     { "shot": "dolly", "seconds": 31.09, "from": { "on": "flagship", "offset": [ 70, 118, 8 ] }, "to": { "on": "flagship", "offset": [ 70, 118, 8 ] }, "look": { "on": "anselm", "offset": [ 240, 0, 210 ] }, "lens": [ 38, 35 ], "slow": 0.4181 },
     { "shot": "dolly", "seconds": 10, "from": { "on": "eel", "offset": [ -250, 74, 190 ] }, "to": { "on": "eel", "offset": [ -215, 66, 170 ] }, "look": { "on": "eel", "offset": [ 60, 4, -30 ] }, "lens": [ 46, 42 ] },
-    { "shot": "dolly", "seconds": 8, "from": { "on": "eel", "offset": [ -74, 40, 62 ] }, "to": { "on": "eel", "offset": [ -66, 36, 56 ] }, "look": { "on": "eel", "offset": [ 16, 12, -80 ] }, "lens": [ 48, 44 ] },
+    { "shot": "dolly", "seconds": 8, "from": { "on": "eel", "offset": [ -58, 34, 134 ] }, "to": { "on": "eel", "offset": [ -52, 32, 124 ] }, "look": { "on": "eel", "offset": [ -34, 14, -110 ] }, "lens": [ 32, 29 ] },
     { "shot": "dolly", "seconds": 8, "from": { "on": "anselm", "offset": [ 150, 50, -190 ] }, "to": { "on": "anselm", "offset": [ 140, 48, -180 ] }, "look": { "on": "anselm", "offset": [ -10, -8, 60 ] }, "lens": [ 50, 46 ] },
     { "shot": "dolly", "seconds": 21.3, "from": { "on": "flagship", "offset": [ 70, 118, 8 ] }, "to": { "on": "flagship", "offset": [ 70, 118, 8 ] }, "look": { "on": "anselm", "offset": [ 60, -10, 120 ] }, "lens": [ 34, 31 ], "slow": 0.5634 },
-    { "shot": "dolly", "seconds": 10, "from": { "on": "eel", "offset": [ -130, 46, 120 ] }, "to": { "on": "eel", "offset": [ -120, 42, 110 ] }, "look": { "on": "eel", "offset": [ 40, 6, -300 ] }, "lens": [ 44, 40 ] },
+    { "shot": "dolly", "seconds": 10, "from": { "on": "eel", "offset": [ -70, 40, 196 ] }, "to": { "on": "eel", "offset": [ -64, 38, 182 ] }, "look": { "on": "eel", "offset": [ -58, 10, -300 ] }, "lens": [ 29, 26 ] },
     { "shot": "dolly", "seconds": 22.36, "from": { "on": "anselm", "offset": [ -250, 120, 400 ] }, "to": { "on": "anselm", "offset": [ -225, 112, 385 ] }, "look": { "on": "anselm", "offset": [ 10, 0, 0 ] }, "lens": [ 44, 41 ], "slow": 0.4472 },
     { "shot": "dolly", "seconds": 8, "from": { "on": "anselm", "offset": [ 250, 60, 300 ] }, "to": { "on": "anselm", "offset": [ 265, 66, 315 ] }, "look": { "on": "anselm", "offset": [ 0, 0, 0 ] }, "lens": [ 44, 47 ] },
     { "shot": "dolly", "seconds": 31.72, "from": { "on": "flagship", "offset": [ 70, 118, 8 ] }, "to": { "on": "flagship", "offset": [ 70, 118, 8 ] }, "look": { "on": "anselm", "offset": [ 80, -30, 90 ] }, "lens": [ 31, 26 ], "slow": 0.6305 },
@@ -22,7 +22,7 @@
     { "shot": "dolly", "seconds": 10.93, "from": { "on": "eel", "offset": [ -150, 60, -190 ] }, "to": { "on": "eel", "offset": [ -160, 64, -200 ] }, "look": { "on": "eel", "offset": [ 10, 0, 0 ] }, "lens": [ 46, 48 ], "slow": 0.8234 },
     { "shot": "dolly", "seconds": 11, "from": { "on": "eel", "offset": [ 170, 70, -210 ] }, "to": { "on": "eel", "offset": [ 190, 78, -235 ] }, "look": { "on": "eel", "offset": [ 0, 0, 0 ] }, "lens": [ 44, 48 ] },
     { "shot": "dolly", "seconds": 10, "from": { "on": "flagship", "offset": [ 70, 118, 8 ] }, "to": { "on": "flagship", "offset": [ 70, 118, 8 ] }, "look": { "on": "eel", "offset": [ 0, 10, 0 ] }, "lens": [ 28, 25 ] },
-    { "shot": "dolly", "seconds": 10, "from": { "on": "other", "offset": [ -190, 60, 150 ] }, "to": { "on": "other", "offset": [ -150, 48, 120 ] }, "look": { "on": "other", "offset": [ 60, 10, -160 ] }, "lens": [ 46, 40 ] }
+    { "shot": "dolly", "seconds": 10, "from": { "on": "other", "offset": [ 60, 52, 190 ] }, "to": { "on": "other", "offset": [ 40, 44, 160 ] }, "look": { "on": "other", "offset": [ -90, 4, -60 ] }, "lens": [ 40, 36 ] }
   ],
   "events": [
     { "at": 0, "card": { "text": "Byrne", "sub": "Along the ice", "kind": "chapter" }, "seconds": 3.4 },

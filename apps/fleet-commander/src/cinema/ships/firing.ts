@@ -21,11 +21,11 @@ export type Wisp = { on: "arms" | "head"; at: P; way: P; wait: number; life: num
 type Vent = { on: "arms" | "head"; at: P; way: P };
 const pair = (on: Vent["on"], [x, y, z]: P, way: P): Vent[] => [{ on, at: [x, y, z], way }, { on, at: [x, y, -z], way: [way[0], way[1], -way[2]] }];
 const VENTS: { readonly [W in Works]: readonly Vent[] } = {
-  heavy: [...pair("head", [-109, 44, 22], [-1, 0.35, 0.2]), ...pair("arms", [58, 14, 24], [0.1, 1, 0.3]), ...pair("arms", [140, 8, 34], [0, 0.4, 1])],
-  rail: [...pair("head", [-60, 50, 48], [-0.3, 0.6, 1]), ...pair("arms", [120, 12, 16], [0, 0.7, 1]), ...pair("arms", [250, 10, 14], [0, 0.7, 1])],
-  phase: [...pair("head", [-104, 56, 25], [-0.8, 0.7, 0.2]), ...pair("arms", [80, 8, 40], [0, 0.6, 1]), { on: "arms", at: [130, 24, 0], way: [0, 1, 0] }],
+  heavy: [...pair("head", [-109, 44, 22], [-1, 0.35, 0.2]), ...pair("arms", [58, 14, 24], [0.1, 1, 0.3]), ...pair("arms", [214, 1, 30], [0, 0.3, 1])],
+  rail: [...pair("head", [-82, 80, 26], [-0.3, 1, 0.4]), ...pair("arms", [120, 12, 16], [0, 0.7, 1]), ...pair("arms", [250, 10, 14], [0, 0.7, 1])],
+  phase: [...pair("head", [-60, 66, 20], [-0.4, 1, 0.2]), ...pair("arms", [-24, 26, 24], [-0.2, 1, 0.5])],
   horn: [...pair("head", [-215, 80, 40], [-1, 0.4, 0.3]), ...pair("arms", [130, 30, 40], [0, 0.6, 1]), ...pair("arms", [420, 20, 32], [0, 0.6, 1]), ...pair("arms", [700, 16, 28], [0, 0.6, 1])],
-  box: pair("arms", [-78, 14, 24], [-1, 0.3, 0.2]), slag: pair("head", [-37, 56, 9], [-0.3, 1, 0.3]), guard: [], bay: [],
+  box: pair("arms", [-78, 14, 24], [-1, 0.3, 0.2]), slag: pair("head", [-32, 47, 7], [-0.3, 1, 0.3]), guard: [], bay: [],
 };
 /** A steady chance, 0 to 1, from three numbers. */
 const roll = (a: number, b: number, c: number) => { const s = Math.sin(a * 127.1 + b * 311.7 + c * 74.7) * 43758.5453; return s - Math.floor(s); };
@@ -53,4 +53,15 @@ export function blast(works: Works, seed: number): Burst[] {
   if (works !== "heavy" && works !== "horn" && works !== "slag") return [];
   const big = works === "horn" ? 2.4 : works === "slag" ? 0.45 : 1, one = (back: number, way: P, n: number, to: number, speed: number, heat: number): Burst => ({ back: back * big, way, wait: 0.012 * n, life: 0.45 + 0.6 * roll(seed, n, 3), from: 9 * big, to: to * big * (0.8 + 0.4 * roll(seed, n, 5)), speed: speed * big, heat });
   return [...[0, 1, 2, 3].map((n) => one(-6 - n * 16, [1, (roll(seed, n, 1) - 0.5) * 0.3, (roll(seed, n, 2) - 0.5) * 0.3], n, 46 - n * 6, 150 - n * 26, 0.95)), ...[1, -1].flatMap((s) => [0, 1].map((n) => one(8 + n * 12, [-0.25, 0.1, s], n + 4, 32, 130, 0.85)))];
+}
+
+/** One cone of a drive's flame, from its lip straight back: how long, how wide at its root, how far it opens by its end, its colour and how bright. */
+export type Flame = { long: number; root: number; open: number; tint: number; glow: number };
+/** The flame behind a drive with a mouth `r` across, pushing at `k` (0 to 1) at second `t`; null when it is a plain one, and burns the way its side's always have.
+ *  A stolen drive burns two at once: short and blue round the outside, which is the navy's own fire, and through the
+ *  middle of it, twice as long, the raw orange of what the Liberation squirts in. It is fed by hand, so it surges. */
+export function flames(n: { r: number; forced?: true | undefined }, r: number, k: number, t: number): readonly Flame[] | null {
+  if (!n.forced) return null;
+  const surge = 0.94 + 0.04 * Math.sin(t * 7.3) + 0.03 * Math.sin(t * 17.9 + 1.3), j = k * surge;
+  return [{ long: r * (2 + 8 * k), root: r * 1.12, open: 2 + 0.5 * k, tint: 0x2a86ff, glow: 0.8 * k }, { long: r * (3 + 34 * j), root: r * 0.42, open: 2.2 + 1.2 * k, tint: 0xff8418, glow: 3.6 * j }];
 }

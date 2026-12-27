@@ -7,17 +7,24 @@ export type XZ = readonly [x: number, z: number];
 /** The last two are what keeps small things off her: `guard` is the close-in gun, for missiles, rockets and what gets through; `slag` throws hot slag wide across the path of a wing of craft. */
 export type Works = "phase" | "rail" | "heavy" | "bay" | "box" | "horn" | "guard" | "slag";
 /** A gun's place on solid deck: one to each side unless `z` is 0, on her back or her belly. `feed`: the way its power comes, over solid deck, from the pod's ring at a bay's head to the gun; none for the small ones. */
-export type FilmSeat = { works: Works; x: number; z: number; belly: boolean; feed: readonly XZ[]; /** Its own size, where it isn't the ship's. */ size?: number; /** Only on the side `z` says: for a ship whose sides differ. */ alone?: true };
+export type FilmSeat = { works: Works; x: number; z: number; belly: boolean; feed: readonly XZ[]; /** Its own size, where it isn't the ship's. */ size?: number; /** Only on the side `z` says: for a ship whose sides differ. */ alone?: true; /** Built into the ship, its foot this high: she turns to aim it, and all of it that moves is its barrel, `slung` in `guns.ts`. */ fixed?: number };
 /** A drive's mouth: `x` is its lip, where the plume starts. */
-export type FilmNozzle = { x: number; y: number; z: number; r: number; high: number; wide: number; round: true };
+export type FilmNozzle = { x: number; y: number; z: number; r: number; high: number; wide: number; round: true; /** Stolen from the navy and overfed: `flames` in `firing.ts` says how it burns. */ forced?: true };
 /** A bay for a pod: a slot clean through her, open above, below and aft. `x`, `z`: its pod's middle. `from`, `to`: its open end and its head. */
 export type FilmBay = { x: number; z: number; from: number; to: number; wide: number; full: boolean };
+/** A searchlight's place: its foot on the plate, on her back (`up` 1) or under her, and the radius of its glass. `beam`: narrow, and a long way. `bowl`: a flood. */
+export type LampSeat = { kind: "beam" | "bowl"; x: number; y: number; z: number; up: 1 | -1; r: number };
+/** How far above its foot a lamp tilts, for a glass of radius 10. */
+export const tiltOf = { beam: 15, bowl: 10.6 } as const;
+/** What the films can put on the stage: every kind the game has, and ships only the films know. */
+export type FilmKind = ShipKind | "sniper";
 export type FilmSpec = {
   size: { length: number; height: number; beam: number };
   /** How big her guns are, as `mounts.ts` counts it, and where they sit. */ guns: { size: number; seats: readonly FilmSeat[] };
   nozzles: readonly FilmNozzle[]; bays: readonly FilmBay[];
   /** The middle of the bridge window. */ bridge: readonly [number, number, number];
   /** The end of the gun she is built round. */ lance: readonly (readonly [number, number, number])[];
+  lamps?: readonly LampSeat[];
 };
 
 export const HULLS = { destroyer: 4, command: 5 } as const;
@@ -74,23 +81,95 @@ export function specOf(size: Hull, load: Load): FilmSpec {
   };
 }
 
-const LOADED: { readonly [H in Hull]: Load } = { command: "part", destroyer: "part" };
 
 /** The Liberation's two, both a graft: a tanker's drum behind, a freighter's bow in front, a bare truss between. Neither half lines up with the other, so most of their guns stand alone. */
 const bells = (at: readonly (readonly [x: number, y: number, z: number, r: number])[]): FilmNozzle[] => at.map(([x, y, z, r]) => ({ x: x - r * BELL, y, z, r: r * 0.95, high: r * 0.95, wide: r * 0.95, round: true }));
 const seat = (works: Works, x: number, z: number, size: number, belly = false): FilmSeat => ({ works, x, z, belly, feed: [], size, alone: true });
-export const DRIVES = { cruiser: [[-474, -34, 92, 54], [-474, -34, -24, 54], [-470, 64, 34, 38]], corvette: [[-226, -8, 37, 25], [-226, -8, -13, 25], [-222, 34, 13, 14]] } as const;
-const GRAFTS: { readonly [K in ShipKind]?: FilmSpec } = {
+export const DRIVES = { cruiser: [[-478, 0, 93, 54], [-478, 0, -25, 54]], corvette: [[-209, 0, 13, 34]], sniper: [[-466, -108, 0, 64], [-492, -30, 158, 42], [-492, -30, -158, 42]] } as const;
+/** All theirs but a sniper's boosters are the navy's, cut out of wrecks. Nobody finds many, so a ship has one or two, and each is overfed. */
+const taken = (all: FilmNozzle[], n = all.length): FilmNozzle[] => all.map((b, i) => (i < n ? { ...b, forced: true } : b));
+const GRAFTS: { readonly [K in FilmKind]?: FilmSpec } = {
+  // The gun is the ship. `sniper.ts` draws what holds it, and its barrel ends at `lance`.
+  sniper: {
+    size: { length: 1180, height: 400, beam: 440 }, nozzles: taken(bells(DRIVES.sniper), 1), bays: [], bridge: [292, -104, -70], lance: [[592, 40, 0]], lamps: [{ kind: "beam", x: 196, y: 112, z: 0, up: 1, r: 30 }],
+    guns: { size: 0.4, seats: [{ ...seat("horn", 592 - 1010 * 0.86, 0, 0.86), fixed: 40 - 78 * 0.86 }, seat("guard", -240, 158, 0.6), seat("guard", -240, -158, 0.6), seat("guard", -100, 0, 0.6, true)] },
+  },
   cruiser: {
-    size: { length: 1180, height: 270, beam: 300 }, nozzles: bells(DRIVES.cruiser), bays: [], bridge: [470, 87, -12], lance: [],
+    size: { length: 1180, height: 270, beam: 300 }, nozzles: taken(bells(DRIVES.cruiser)), bays: [], bridge: [470, 87, -12], lance: [], lamps: [{ kind: "beam", x: 196, y: 40, z: 118, up: 1, r: 28 }],
     guns: { size: 0.5, seats: [seat("horn", 58, 0, 0.5), seat("heavy", 420, -94, 0.28), seat("heavy", 350, -46, 0.28, true), /* Clear of the long gun's barrel overhead when it lies along her. */ seat("bay", 335, 23, 0.22), seat("box", 440, -70, 0.36, true),
-      seat("slag", -300, 34, 0.55), seat("slag", -160, 34, 0.55), seat("slag", -230, 34, 0.6, true), seat("guard", 128, 74, 0.5), seat("guard", -12, -74, 0.5), seat("guard", 480, -98, 0.6), seat("guard", 290, -100, 0.6, true), seat("guard", -350, 34, 0.6, true)] },
+      seat("slag", -300, 34, 0.55), seat("slag", -160, 34, 0.55), seat("slag", -230, 34, 0.6, true), seat("guard", 128, 74, 0.5), seat("guard", -12, -74, 0.5), seat("guard", 480, -98, 0.6), seat("guard", 290, -100, 0.6, true), seat("guard", -310, 34, 0.6, true)] },
   },
   corvette: {
-    size: { length: 540, height: 150, beam: 160 }, nozzles: bells(DRIVES.corvette), bays: [], bridge: [211, 42, -6], lance: [],
+    size: { length: 540, height: 150, beam: 160 }, nozzles: taken(bells(DRIVES.corvette)), bays: [], bridge: [211, 42, -6], lance: [], lamps: [{ kind: "beam", x: 88, y: 14, z: 60, up: 1, r: 15 }],
     guns: { size: 0.32, seats: [seat("heavy", 43, 0, 0.32), seat("bay", 150, 8, 0.18), seat("box", 205, -20, 0.24, true), seat("guard", -110, 13, 0.55), seat("guard", 150, -20, 0.55, true)] },
   },
 };
 
+// ---- the navy's two wedges (canopy.ts) ----
+export type WedgeKind = "dreadnought" | "destroyer";
+type Pod = "power" | "crew" | "supply" | "arms";
+type WedgeLines = {
+  /** The size of her fittings: 1 on the flagship. */ s: number;
+  /** Half her outline, stern corner to nose: the plan she has always had. */ plan: readonly XZ[];
+  /** Half the gap between the canopies aft, and at the nose; where the roof peaks and the gap starts to close. */ open: number; shut: number; peak: number;
+  /** A panel's thickness at her spine, and how far the canopy climbs from its edge to her middle, above and below. */ thick: number; roof: number; keel: number;
+  /** How far each joint between panels runs forward from her edge to her middle. */ sweep: number;
+  /** Where the beams cross her, stern to nose, and the joints between panels out from the middle, as shares of her half beam. */ stations: readonly number[]; rows: readonly number[];
+  /** What is parked between one beam and the next. */ cargo: readonly (Pod | null)[];
+  /** The engine block: its back and front, half its width, and its bells. */ stern: number; block: number; wide: number; bells: readonly (readonly [z: number, r: number])[];
+  guns: { from: number; to: number; r: number; z: number }; hangar: { from: number; to: number; wide: number }; drum: { x: number; r: number; bore: number; holes: readonly (readonly [n: number, far: number])[] };
+};
+export const WEDGES: { readonly [K in WedgeKind]: WedgeLines } = {
+  dreadnought: {
+    s: 1, plan: [[-1850, 700], [-1350, 950], [-300, 661], [900, 330], [1950, 0]], open: 82, shut: 7, peak: -300, thick: 27, roof: 128, keel: 74, sweep: 170,
+    stations: [-1850, -1350, -1000, -650, -300, 100, 500, 900, 1300, 1950], rows: [0, 0.36, 0.7, 1], cargo: [null, "power", "power", "crew", "crew", "supply", "supply", "arms", null],
+    stern: -1790, block: -1400, wide: 620, bells: [[-400, 66], [-200, 72], [0, 72], [200, 72], [400, 66]],
+    guns: { from: -300, to: 1660, r: 25, z: 50 }, hangar: { from: -320, to: -1150, wide: 300 }, drum: { x: -60, r: 192, bore: 32, holes: [[1, 0], [6, 74], [12, 150]] },
+  },
+  destroyer: {
+    s: 0.45, plan: [[-760, 300], [-540, 410], [800, 0]], open: 37, shut: 4, peak: -200, thick: 12, roof: 58, keel: 33, sweep: 76,
+    stations: [-760, -540, -370, -200, -30, 140, 310, 480, 800], rows: [0, 0.4, 0.72, 1], cargo: [null, "power", "crew", "crew", "supply", "supply", "arms", null],
+    stern: -735, block: -560, wide: 262, bells: [[-160, 29], [-54, 32], [54, 32], [160, 29]],
+    guns: { from: -225, to: 700, r: 13, z: 0 }, hangar: { from: -250, to: -480, wide: 120 }, drum: { x: -120, r: 116, bore: 32, holes: [[1, 0], [6, 74]] },
+  },
+};
+export type Wedge = ReturnType<typeof wedge>;
+/** A wedge's lines as surfaces: how wide she is, how far the canopies stand off her middle plane, and where her deck and keel lie. */
+export function wedge(l: WedgeLines) {
+  const nose = l.plan.at(-1)![0], fall = (x: number) => Math.min(1, Math.max(0, (nose - x) / (nose - l.peak)));
+  const half = (x: number) => { for (let i = 0; i + 1 < l.plan.length; i++) { const [a, p] = l.plan[i]!, [b, q] = l.plan[i + 1]!; if (x <= b || i + 2 === l.plan.length) return Math.max(0, p + ((Math.max(x, l.plan[0]![0]) - a) / (b - a)) * (q - p)); } return 0; };
+  const gap = (x: number) => l.shut + (l.open - l.shut) * fall(x);
+  /** From her middle plane out to the inside of a canopy, `t` of the way from her spine to her edge. */
+  const under = (x: number, t: number, up: 1 | -1) => gap(x) + (up > 0 ? l.roof : l.keel) * fall(x) * (1 - t);
+  const share = (x: number, z: number) => { const h = half(x); return h ? Math.min(1, Math.abs(z) / h) : 1; };
+  /** A panel's thickness: full at her spine, thin as a blade at her edge and her nose. */
+  const skin = (x: number, t: number) => l.thick * (1 - 0.66 * t) * (0.4 + 0.6 * fall(x));
+  /** Where joint `i` crosses the line `t` of the way out: the inside of the canopy, or its weather side. */
+  const on = (i: number, t: number, up: 1 | -1, out: 0 | 1): readonly [number, number, number] => { const e = l.stations[i]!, last = l.stations.length - 1, x = e + (i && i < last ? l.sweep * (1 - t) : 0), z = half(e) * t, s = i === last ? t : share(x, z); return [x, up * (under(x, s, up) + out * skin(x, s)), z]; };
+  return { ...l, half, gap, under, skin, on, /** How tall a pod is: clear of both canopies at the edge. */ tall: l.open * 1.5, deck: (x: number, z: number) => under(x, share(x, z), 1) + skin(x, share(x, z)), keel: (x: number, z: number) => under(x, share(x, z), -1) + skin(x, share(x, z)) };
+}
+/** How far a long gun's bore lies above the deck, in half-widths of the gun. */
+export const LIFT = 1.15;
+const mouths = (kind: WedgeKind) => { const w = wedge(WEDGES[kind]), { to, r, z } = w.guns, y = w.deck(to, 0) + r * LIFT; return (z ? [z, -z] : [0]).map((side) => [to, y, side] as const); };
+/** The navy's four floods: two on her back and two under her, let into the plate well forward. */
+const bowls = (kind: WedgeKind, x: number, z: number, r: number): LampSeat[] => { const w = wedge(WEDGES[kind]); return ([1, -1] as const).flatMap((up) => [z, -z].map((side): LampSeat => ({ kind: "bowl", x, y: up > 0 ? w.deck(x, z) : -w.keel(x, z), z: side, up, r }))); };
+const pair = (works: Works, x: number, z: number, size: number, belly = false): FilmSeat => ({ works, x, z, belly, feed: [], size });
+const WEDGE_SPECS: { readonly [K in WedgeKind]: FilmSpec } = {
+  dreadnought: {
+    size: { length: 3900, height: 920, beam: 1900 }, nozzles: bells(WEDGES.dreadnought.bells.map(([z, r]) => [WEDGES.dreadnought.stern - 4, 0, z, r] as const)), bays: [], bridge: [-1130, 440, 0], lance: mouths("dreadnought"), lamps: bowls("dreadnought", 1330, 126, 36),
+    guns: { size: 0.9, seats: [pair("rail", 760, 230, 0.85), pair("phase", 420, 322, 0.9), pair("heavy", 60, 400, 0.95), pair("phase", -280, 430, 0.95), pair("heavy", -640, 520, 0.95), pair("heavy", -960, 610, 0.95), pair("phase", -1330, 690, 0.95), pair("bay", -1640, 200, 0.7),
+      pair("guard", 1180, 190, 0.75), pair("guard", 600, 368, 0.8), pair("slag", 240, 468, 0.85), pair("guard", -120, 565, 0.8), pair("slag", -470, 655, 0.85), pair("guard", -820, 748, 0.8), pair("slag", -1160, 842, 0.85), pair("guard", -1560, 780, 0.8),
+      pair("rail", 760, 150, 0.8, true), pair("phase", 380, 0, 0.9, true), pair("heavy", -420, 420, 0.9, true), pair("box", -1350, 300, 0.8, true), pair("heavy", -1500, 560, 0.9, true), pair("guard", 1100, 90, 0.75, true), pair("slag", 180, 400, 0.85, true), pair("guard", -760, 600, 0.8, true), pair("slag", -1120, 720, 0.85, true)] },
+  },
+  destroyer: {
+    size: { length: 1600, height: 400, beam: 820 }, nozzles: bells(WEDGES.destroyer.bells.map(([z, r]) => [WEDGES.destroyer.stern - 2, 0, z, r] as const)), bays: [], bridge: [-290, 122, 0], lance: mouths("destroyer"), lamps: bowls("destroyer", 520, 46, 17),
+    guns: { size: 0.45, seats: [pair("rail", 330, 66, 0.42), pair("phase", 150, 104, 0.45), pair("heavy", -40, 140, 0.45), pair("phase", -230, 180, 0.45), pair("heavy", -430, 220, 0.45), pair("bay", -650, 90, 0.36),
+      pair("guard", 420, 88, 0.42), pair("slag", 40, 198, 0.45), pair("guard", -130, 245, 0.42), pair("slag", -330, 305, 0.45), pair("guard", -560, 350, 0.42),
+      pair("phase", 180, 0, 0.45, true), pair("heavy", -300, 200, 0.45, true), pair("box", -600, 130, 0.36, true), pair("guard", 330, 60, 0.42, true), pair("slag", -60, 180, 0.45, true), pair("guard", -480, 290, 0.42, true)] },
+  },
+};
+const isWedge = (kind: FilmKind): kind is WedgeKind => kind === "dreadnought" || kind === "destroyer";
+export const wedgeOf = (kind: FilmKind): WedgeKind | null => (isWedge(kind) ? kind : null);
+
 /** A kind's film ship in numbers, or null when she has none and wears the game's hull. */
-export function filmSpec(kind: ShipKind): FilmSpec | null { const h = HULL_OF[kind]; return h ? specOf(h, LOADED[h]) : (GRAFTS[kind] ?? null); }
+export function filmSpec(kind: FilmKind): FilmSpec | null { return isWedge(kind) ? WEDGE_SPECS[kind] : (GRAFTS[kind] ?? null); }

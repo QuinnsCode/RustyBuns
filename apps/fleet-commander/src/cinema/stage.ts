@@ -7,11 +7,14 @@
 import * as THREE from "three";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
 import type { SceneShot } from "@rustybuns/util/director";
-import type { Role, ShipKind, Side } from "../names.ts";
+import type { Role, Side } from "../names.ts";
 import { craftGeometry } from "../view/craft.ts";
 import { CRAFT_SIZE } from "../view/launch-gear.ts";
 import { Booms, type Boom } from "./boom.ts";
 import { bake, landed, meets, placeOn, TINT } from "./bake.ts";
+import { flames } from "./ships/firing.ts";
+import type { FilmKind } from "./ships/specs.ts";
+import { wornBy } from "./fine.ts";
 import { Dangers } from "./hazards.ts";
 import { Dust } from "./dust.ts";
 import { Fire, NOISE, type Vec } from "./fx.ts";
@@ -27,7 +30,7 @@ import { Watcher } from "./watcher.ts";
 import { along, burnOf, chance, diesAt, poseOf, present, powerOf, swung, type Pose, type Sky, type Staging, type Strike, type World3 } from "./staging.ts";
 
 /** A ship as it is this frame. `broke`: the second it came apart, along `cuts`. */
-export type ShipNow = Pose & { id: string; kind: ShipKind; power: number; drive: number; broke: number; cuts: readonly number[]; apart: number; /** How hard its thrusters are swinging its nose: yaw, pitch. */ swing?: readonly [number, number] };
+export type ShipNow = Pose & { id: string; kind: FilmKind; power: number; drive: number; broke: number; cuts: readonly number[]; apart: number; /** How hard its thrusters are swinging its nose: yaw, pitch. */ swing?: readonly [number, number] };
 export type CraftNow = { side: Side; role: Role; x: number; y: number; z: number; /** The way it is going, and its bank. */ dx: number; dy: number; dz: number; bank: number; /** Which way it points, when that isn't just the way it is going, and its drive, 0 to 1. */ set?: Omit<Flown, "at"> };
 export type Air = { sky: Sky; world?: World3 | undefined; grade?: Staging["grade"]; hand: number };
 
@@ -124,6 +127,7 @@ export class WarStage {
   private ring: THREE.Mesh<THREE.RingGeometry, THREE.ShaderMaterial> | null = null;
   private watcher: Watcher | null = null;
   private shields = new Map<string, Shield>();
+  private back = new THREE.Matrix4();
   /** This frame's beams, laid with its other lines of light. */
   private beams: { at: Vec; back: Vec; k: number; wide: number }[] = [];
   /** How fast the camera is crossing the battle, and which way. */
@@ -174,14 +178,14 @@ export class WarStage {
   }
 
   /** A ship's model, built the first time it is asked for. */
-  hull(id: string, kind: ShipKind): HullModel {
+  hull(id: string, kind: FilmKind): HullModel {
     let h = this.hulls.get(id);
     if (h && h.kind !== kind) { this.scene.remove(h.root); h = undefined; }
     if (!h) { h = new HullModel(kind); h.root.visible = false; this.hulls.set(id, h); this.scene.add(h.root); }
     return h;
   }
   /** Half a ship's length, height and beam, in battle units. */
-  half(kind: ShipKind): Vec { return [lengthOf(kind) / 2, heightOf(kind) / 2, beamOf(kind) / 2]; }
+  half(kind: FilmKind): Vec { return [lengthOf(kind) / 2, heightOf(kind) / 2, beamOf(kind) / 2]; }
 
   /** Every ship gone, and every spark: before another film or another battle. */
   clear() {
@@ -220,10 +224,10 @@ export class WarStage {
     this.clear();
     this.ranks = (s.ranks ?? []).map((r) => new Ranks(r));
     for (const r of this.ranks) this.scene.add(r.group);
-    await Promise.all([...s.actors.map((a) => this.hull(a.id, a.kind).load()), ...this.ranks.map((r) => r.load())]);
+    await Promise.all([...s.actors.map((a) => this.hull(a.id, wornBy(a)).load()), ...this.ranks.map((r) => r.load())]);
     for (const a of s.actors) this.hulls.get(a.id)?.cut(a.breaks?.cuts ?? []);
     s = landed(s, this.hulls);
-    const kinds = new Map(s.actors.map((a) => [a.id, a.kind]));
+    const kinds = new Map(s.actors.map((a) => [a.id, wornBy(a)]));
     ({ struck: this.struck, missiles: this.missiles, booms: this.booms } = bake(this.fire, s, this.hulls, (who) => this.half(kinds.get(who) ?? "destroyer")));
     this.strew(s.rocks ?? [], s.ice);
     if (s.dust) { this.dust = new Dust(s.dust, s.world?.at ?? [0, 0, 0]); this.scene.add(this.dust.group); }
@@ -236,7 +240,7 @@ export class WarStage {
     const s = this.staged?.s;
     if (!s) return;
     this.rush = shot && was ? [(shot.from.x - was.shot.from.x) / was.ago, (shot.from.y - was.shot.from.y) / was.ago, (shot.from.z - was.shot.from.z) / was.ago] : [0, 0, 0];
-    const ships = s.actors.flatMap((a): ShipNow[] => (present(a, t) ? [{ id: a.id, kind: a.kind, ...poseOf(a, t), power: powerOf(a, t).lights, drive: burnOf(a, t), swing: swung(a, t), broke: a.breaks?.at ?? Infinity, cuts: a.breaks?.cuts ?? [], apart: a.breaks?.apart ?? 1 }] : []));
+    const ships = s.actors.flatMap((a): ShipNow[] => (present(a, t) ? [{ id: a.id, kind: wornBy(a), ...poseOf(a, t), power: powerOf(a, t).lights, drive: burnOf(a, t), swing: swung(a, t), broke: a.breaks?.at ?? Infinity, cuts: a.breaks?.cuts ?? [], apart: a.breaks?.apart ?? 1 }] : []));
     const crafts = (s.flights ?? []).flatMap((f) => Array.from({ length: f.count }, (_, i): CraftNow | null => {
       if (t >= diesAt(f, i) || t < (f.path[0]?.[0] ?? 0)) return null;
       const c = flightOf(f, i, t);
@@ -251,7 +255,7 @@ export class WarStage {
     for (const v of s.volleys ?? []) {
       const a = "on" in v.to ? s.actors.find((x) => "on" in v.to && x.id === v.to.on) : undefined, g = "on" in v.from ? s.actors.find((x) => "on" in v.from && x.id === v.from.on) : undefined;
       if (v.gun !== "phase" || t < v.start || t > v.end + 0.35 || !a || !g || !("on" in v.to) || !("on" in v.from)) continue;
-      const w = v.to.where ?? [0, 0, 0], o = v.from.where ?? [0, 0, 0], k = Math.min(1, (t - v.start) / 0.3) * Math.min(1, (v.end + 0.35 - t) / 0.35) * (0.96 + 0.04 * Math.sin(t * 11)), h = this.half(a.kind), hg = this.half(g.kind), size = (x: Vec) => ({ len: 0, unit: 1, half: x });
+      const w = v.to.where ?? [0, 0, 0], o = v.from.where ?? [0, 0, 0], k = Math.min(1, (t - v.start) / 0.3) * Math.min(1, (v.end + 0.35 - t) / 0.35) * (0.96 + 0.04 * Math.sin(t * 11)), h = this.half(wornBy(a)), hg = this.half(wornBy(g)), size = (x: Vec) => ({ len: 0, unit: 1, half: x });
       const gun = this.hulls.get(g.id), seat = gun?.mounts?.seat(v, o, () => new THREE.Vector3(1, 0, 0)), own = seat && [0, 1, 2].map((n): Vec => { const p = gun!.mounts!.mouth(seat, t, n); return [(p.x * gun!.unit) / hg[0], (p.y * gun!.unit) / hg[1], (p.z * gun!.unit) / hg[2]]; });
       const mid = placeOn(g, size(hg), own?.[1] ?? o, t), on = (t < (a.shield?.until ?? -Infinity) ? meets(a, h, mid, w, t)?.at : undefined) ?? placeOn(a, size(h), w, t);
       // Each lens throws a short line to one point just ahead of the gun, and from there it is one beam, the same from wherever it is seen.
@@ -263,7 +267,8 @@ export class WarStage {
     }
     for (const l of s.lights ?? []) {
       const a = s.actors.find((x) => x.id === l.on), first = l.path[0]![0], last = l.path.at(-1)![0], k = Math.min(1, (t - first) / 1.2, (last - t) / 1.2);
-      if (!a || k <= 0) continue;
+      // A ship with a lamp of her own turns that (`search`).
+      if (!a || k <= 0 || this.hulls.get(l.on)?.lamps) continue;
       const p = poseOf(a, t), m = along(l.path, t), back: Vec = [p.x - m[0], p.y - m[1], p.z - m[2]];
       // A shaft that thins toward the lamp, and the lamp itself.
       for (const [share, wide, glow] of [[1, 1, 0.05], [1, 0.5, 0.07], [1, 0.16, 0.12]] as const) this.shafts.push({ at: m, back: [back[0] * share, back[1] * share, back[2] * share], wide: l.wide * wide, tint: l.tint, glow: glow * k });
@@ -289,6 +294,7 @@ export class WarStage {
       m.root.position.set(s.x, s.y, s.z); m.root.rotation.set(s.roll, s.yaw, s.pitch, "YZX");
       m.root.updateMatrixWorld(true);
       m.at(t, s.power, s.broke, s.apart, s.drive);
+      if (m.lamps) this.search(m, s, t);
       m.mounts?.at(t, this.fire, (p) => p.multiplyScalar(m.unit).applyQuaternion(this.turn.copy(m.root.quaternion)).add(m.root.position), m.unit, t < s.broke);
       if (s.drive > 0.04 && t < s.broke) this.plumes(m, s, t);
     }
@@ -296,7 +302,7 @@ export class WarStage {
       const h = this.hulls.get(a.id);
       if (!a.shield || !h) continue;
       let w = this.shields.get(a.id);
-      if (!w) { w = new Shield(this.fire.shared, this.half(a.kind)); this.shields.set(a.id, w); this.fire.scene.add(w.mesh); }
+      if (!w) { w = new Shield(this.fire.shared, this.half(wornBy(a))); this.shields.set(a.id, w); this.fire.scene.add(w.mesh); }
       w.at(h.root, this.struck.get(a.id) ?? [], t, Math.min(1, Math.max(0, 1 - (a.shield.until - t) / (a.shield.failing ?? 5))), t - a.shield.until, a.shield.tuned?.findLast((k) => k.at <= t));
     }
     this.fly(crafts); this.dangers?.lines(t);
@@ -321,6 +327,19 @@ export class WarStage {
     this.render();
   }
 
+  /** Her searchlights this frame: on what the film has her look for, or along the way her light is told to go. */
+  private search(m: HullModel, s: ShipNow, t: number) {
+    const film = this.staged?.s, look = film?.actors.find((a) => a.id === s.id)?.seeks?.find((l) => t >= l.from && t <= l.to), sweep = film?.lights?.find((l) => l.on === s.id && t >= l.path[0]![0] && t <= l.path.at(-1)![0]);
+    let at: Vec | null = null, k = 0;
+    if (look) {
+      const { at: mark } = look, on = "on" in mark ? film?.actors.find((a) => a.id === mark.on) : undefined;
+      at = "on" in mark ? on ? placeOn(on, { len: 0, unit: 1, half: this.half(wornBy(on)) }, mark.where ?? [0, 0, 0], t) : null : mark;
+      k = Math.min(1, (t - look.from) / 0.5, (look.to - t) / 0.3) * (look.bright ?? 1);
+    } else if (sweep) { at = along(sweep.path, t); k = Math.min(1, (t - sweep.path[0]![0]) / 1.2, (sweep.path.at(-1)![0] - t) / 1.2); }
+    const p = at && this.canopy.set(...at).applyMatrix4(this.back.copy(m.root.matrixWorld).invert());
+    m.lamps!.at(t < s.broke ? k * s.power : 0, p ? [[p.x, p.y, p.z]] : [], look?.reach);
+  }
+
   /** The gas behind each drive: a hard bright root in the nozzle and a bell that thins to nothing, as long as it is pushing.
    *  Coasting, only the nozzle glows. And the thrusters that swing the nose: the bow's on one side, the stern's on the other. */
   private plumes(m: HullModel, s: ShipNow, t: number) {
@@ -328,6 +347,8 @@ export class WarStage {
     m.nozzles.forEach((n, i) => {
       p.set(n.x, n.y, n.z).applyMatrix4(m.root.matrixWorld);
       const r = n.r * m.unit, k = s.drive * (0.97 + 0.03 * Math.sin(t * 9 + i * 2.1)), at: Vec = [p.x + nose.x * r * 0.6, p.y + nose.y * r * 0.6, p.z + nose.z * r * 0.6];
+      const own = flames(n, r, k, t + i * 1.7);
+      if (own) { for (const o of own) this.fire.jet(at, [-nose.x, -nose.y, -nose.z], o.long, o.root, o.tint, o.glow, o.open); return; }
       this.fire.jet(at, [-nose.x, -nose.y, -nose.z], r * (3 + 26 * k), r, c, 3.4 * k, 3 + 2.4 * k);
       this.fire.trail(at, [-nose.x * r * 0.4, -nose.y * r * 0.4, -nose.z * r * 0.4], r * 0.95, c, 0.5 + 2.2 * k);
     });

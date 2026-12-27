@@ -8,6 +8,10 @@ import type { Launch, Patrol } from "./launch.ts";
 
 export interface Actor {
   id: string; kind: ShipKind;
+  /** The film hull she is dressed in when it is not her kind's own. */
+  wears?: "sniper";
+  /** Her searchlights: lit from one second to another, looking at a place or a ship. `reach`: how far a shaft shows past what is nearer. `bright`: how much of their full light, 0 to 1. */
+  seeks?: readonly { from: number; to: number; at: Mark; reach?: number; bright?: number }[];
   at: Vec; vel?: Vec;
   /** Flown instead of `at` and `vel`: timed points it goes through, nose first, leaning into its turns. */
   path?: Flight["path"];

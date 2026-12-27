@@ -8,8 +8,8 @@ import { flockOf } from "./flock.ts";
 import { fly, lands, trail, type Missile } from "./missiles.ts";
 import { jumpsAt, rankAt } from "./ranks.ts";
 import { standsOff } from "./shield.ts";
-import { fine } from "./fine.ts";
-import { ENDS, WORKS, lanceMouth } from "./mounts.ts";
+import { fine, wornBy } from "./fine.ts";
+import { WORKS, lanceMouth } from "./mounts.ts";
 import { blast, steam } from "./ships/firing.ts";
 import type { Boom } from "./boom.ts";
 import { along, chance, craftOf, diesAt, poseOf, shotsOf, velOf as goes, type Actor, type Blast, type Mark, type Staging, type Strike, type Volley } from "./staging.ts";
@@ -222,7 +222,7 @@ export function bake(f: Fire, s: Staging, hulls: ReadonlyMap<string, HullModel>,
     // From a fleet too many to name: each round is one of the ships nearest there, off her bow.
     if (!("on" in v.from)) { const o = v.from, all = (crowd.get(v) ?? crowd.set(v, fleets.flatMap((r) => r.at.map((_, i) => ({ r, i, far: len(add(rankAt(r, i, v.start), o, -1)) }))).filter((c) => c.far < 1400).sort((x, y) => x.far - y.far).slice(0, 5)).get(v))!, c = all[n % (all.length || 1)]; return { at: c ? add(rankAt(c.r, c.i, t), [Math.cos(c.r.yaw), 0.1, -Math.sin(c.r.yaw)], 50) : o, off: null }; }
     if (!a || !h) return { at: at(v.from, t), off: null };
-    const m = WORKS[v.gun] ? h.mounts?.seat(v, v.from.where ?? [0, 0, 0], wayTo(a, v.to)) : null, own = m ? h.mounts!.mouth(m, t, n) : v.gun === "lance" ? new THREE.Vector3(...lanceMouth(a.kind, n)) : null;
+    const m = WORKS[v.gun] ? h.mounts?.seat(v, v.from.where ?? [0, 0, 0], wayTo(a, v.to)) : null, own = m ? h.mounts!.mouth(m, t, n) : v.gun === "lance" ? new THREE.Vector3(...lanceMouth(wornBy(a), n)) : null;
     if (!own) return { at: at(v.from, t), off: null };
     if (m && v.gun !== "phase") m.shots.push(t);
     const s: Vec = [(own.x * h.unit) / half(a.id)[0], (own.y * h.unit) / half(a.id)[1], (own.z * h.unit) / half(a.id)[2]], on = at({ on: a.id, where: s }, t), out = m ? at({ on: a.id, where: [s[0], s[1] + m.up, s[2]] }, t) : null;
@@ -252,7 +252,7 @@ export function bake(f: Fire, s: Staging, hulls: ReadonlyMap<string, HullModel>,
   for (const h of hulls.values()) for (const m of h.mounts?.all ?? []) m.shots = [];
   for (const a of s.actors) { const m = hulls.get(a.id)?.mounts, first = a.ready === undefined ? undefined : s.volleys?.find((v) => "on" in v.from && v.from.on === a.id); if (m && first && a.ready !== undefined) m.ready = { at: a.ready, way: wayTo(a, first.to) }; }
   // What a searchlight falls on is lit by it.
-  s.lights?.forEach((l) => { for (let t = l.path[0]![0]; t < l.path.at(-1)![0]; t += 0.12) f.lamp({ at: along(l.path, t), born: t, life: 0.24, peak: 1.5, reach: l.wide * 1.6, tint: l.tint }); });
+  s.lights?.forEach((l) => { if (!hulls.get(l.on)?.lamps) for (let t = l.path[0]![0]; t < l.path.at(-1)![0]; t += 0.12) f.lamp({ at: along(l.path, t), born: t, life: 0.24, peak: 1.5, reach: l.wide * 1.6, tint: l.tint }); });
   s.volleys?.forEach((v, i) => {
     if (v.gun === "phase") {
       const d = dice(50 + i), a = "on" in v.to ? by.get(v.to.on) : undefined, up = a?.shield?.until ?? -Infinity, w = "on" in v.to ? v.to.where ?? [0, 0, 0] : [0, 0, 0] as const;
@@ -384,7 +384,7 @@ function breath(f: Fire, a: Actor, h: HullModel, half: Vec, which: number) {
     let last = -Infinity;
     for (const [n, t0] of (m.works === "phase" ? m.jobs.flatMap((j) => [j.start, j.end]) : m.shots).entries()) {
       const seed = which * 977 + i * 31 + n;
-      for (const [e, [x, y, z]] of ENDS[m.works].entries()) for (const b of blast(m.works, seed + e * 7)) { const s = aimed("arms", [x - b.back, y, z], b.way, t0); f.puff({ at: s.at, vel: add(goes(a, t0), s.way, b.speed * u), born: t0 + b.wait, life: b.life, from: b.from * u, to: b.to * u, kind: "fire", heat: b.heat, seed: chance(seed + e, b.back + 50) }); }
+      for (const [e, [x, y, z]] of mounts.ends[m.works].entries()) for (const b of blast(m.works, seed + e * 7)) { const s = aimed("arms", [x - b.back, y, z], b.way, t0); f.puff({ at: s.at, vel: add(goes(a, t0), s.way, b.speed * u), born: t0 + b.wait, life: b.life, from: b.from * u, to: b.to * u, kind: "fire", heat: b.heat, seed: chance(seed + e, b.back + 50) }); }
       if (t0 - last < 0.9) continue;
       last = t0;
       for (const [k, w] of steam(m.works, seed).entries()) { const t = t0 + w.wait; if (t > (a.breaks?.at ?? Infinity)) continue; const s = aimed(w.on, w.at, w.way, t); f.puff({ at: s.at, vel: add(goes(a, t), s.way, w.speed * u), born: t, life: w.life, from: w.from * u, to: w.to * u, kind: "vent", heat: 5 * w.thick, tint: 0xe8e4dc, seed: chance(seed, k) }); }

@@ -4,7 +4,7 @@
 import * as THREE from "three";
 
 /** A drive's mouth in hull metres: where the plume starts, how far it reaches up and across, and the larger of the two. */
-export type Nozzle = { x: number; y: number; z: number; r: number; high: number; wide: number; round: boolean };
+export type Nozzle = { x: number; y: number; z: number; r: number; high: number; wide: number; round: boolean; /** A stolen drive, overfed: `flames` in `ships/firing.ts` says how it burns. */ forced?: true };
 
 type Lump = { mesh: THREE.Mesh; tris: number[]; lo: THREE.Vector3; hi: THREE.Vector3; taper: number };
 

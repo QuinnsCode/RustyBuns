@@ -1,10 +1,10 @@
-// The guns, for a close lens. Yard work: flat plate, cut, stacked and bolted, because flat plate is what a yard at war has.
-// The bore is round; what is round it is a square sleeve in short lengths, finned, since with no air a gun can only
-// glow its heat away or blow it off as gas. Its end is a blunt block slotted at the sides, so the blast goes sideways and
-// not back over the deck. Only the ring it turns on is round. Each is in parts on the same frame, hinge and barrel ends
-// as the stage's own mounts (`cinema/mounts.ts`), so they drop in: `foot` is bolted to the deck, `head` turns on it,
-// `arms` tilt about the hinge, and `slide` is what runs back through the arms when it fires (`firing.ts` says how far).
-// Metres of a full-size mount: x the way it points, y up.
+// The guns, for a close lens, each shaped by the job it does. A cannon is a long thin tube with its loading gear under
+// armour. A rail gun is a box that holds two bars together. A laser is a telescope in a fork, with no barrel at all. A
+// close-in gun is a bundle of thin barrels that carries its own radar and its own drum. Yard work: what holds pressure
+// is turned and round, and the rest is flat plate, cut and bolted, because flat plate is what a yard at war has. No
+// mouth is ever wider than its barrel needs. Each is in parts on the same frame, hinge and barrel ends (`ENDS`):
+// `foot` is bolted to the deck, `head` turns on it, `arms` tilt about the hinge, and `slide` is what runs back through
+// the arms when it fires (`firing.ts` says how far). Metres of a full-size mount: x the way it points, y up.
 import * as THREE from "three";
 import { Kit, type P, type Plating, type Quad, type Solid, add, away } from "./kit.ts";
 import type { Works } from "./specs.ts";
@@ -12,10 +12,13 @@ import type { Works } from "./specs.ts";
 /** How far up the hinge is, and where the barrels end. */
 export const HINGE: { readonly [W in Works]: number } = { phase: 52, rail: 58, heavy: 50, bay: 0, guard: 20, slag: 34, box: 46, horn: 78 };
 export const ENDS: { readonly [W in Works]: readonly P[] } = {
-  phase: [[176, 0, -30], [184, 12, 0], [176, 0, 30]], rail: [[352, 0, 0]], heavy: [[226, 0, -24], [226, 0, 24]], guard: [[58, 4, -5], [58, 4, 5], [58, -4, -5], [58, -4, 5]], slag: [[86, 0, -15], [86, 0, 15]], box: [[92, 14, -24], [92, 14, 24], [92, -14, -24], [92, -14, 24]], horn: [[1010, 0, 0]],
+  phase: [[54, -10, -19], [54, 14, 0], [54, -10, 19]], rail: [[352, 0, 0]], heavy: [[226, 0, -24], [226, 0, 24]], guard: [[58, 4, -5], [58, 4, 5], [58, -4, -5], [58, -4, 5]], slag: [[86, 0, -15], [86, 0, 15]], box: [[92, 14, -24], [92, 14, 24], [92, -14, -24], [92, -14, 24]], horn: [[1010, 0, 0]],
   bay: Array.from({ length: 8 }, (_, i): P => [(i % 4) * 38 - 57, 0, i < 4 ? -21 : 21]),
 };
 export type Gun = { foot: THREE.BufferGeometry; head: THREE.BufferGeometry | null; arms: THREE.BufferGeometry | null; slide: THREE.BufferGeometry | null; /** One leaf of a bay's doors, its hinge along the outside edge. */ leaf: THREE.BufferGeometry | null };
+
+/** Half as wide as the ring each turns on. The house above it is always wider. */
+const FOOT: { readonly [W in Works]: number } = { phase: 48, rail: 54, heavy: 46, guard: 14, slag: 24, box: 42, horn: 102, bay: 0 };
 
 const AX: P = [1, 0, 0], Y: P = [0, 1, 0];
 const PLATE: Plating = { size: [34, 24], thick: [0.6, 1.4], gap: 0.25, bevel: 0.25, open: 0, cut: 0.3 };
@@ -31,33 +34,33 @@ function base(k: Kit, r: number, h: number, motors = 3) {
   round(motors, (c, s) => { const at: P = [c * r * 1.1, 2, s * r * 1.1]; k.lathe("dark", at, Y, [[0, r * 0.1], [h * 0.5, r * 0.1], [h * 0.54, r * 0.075], [h * 0.86, r * 0.075], [h * 0.92, r * 0.05], [h * 0.92, 0]], 16); k.lathe("metal", at, Y, [[h * 0.2, r * 0.1], [h * 0.2, r * 0.112], [h * 0.28, r * 0.112], [h * 0.28, r * 0.1]], 16); }, 0.5);
 }
 /** A hydraulic ram from `a` to `b`: a dark cylinder, a bright rod, an eye at each end and its hose. */
-function ram(k: Kit, a: P, b: P, r: number, out = 0.42) {
+export function ram(k: Kit, a: P, b: P, r: number, out = 0.42) {
   const m: P = [a[0] + (b[0] - a[0]) * (1 - out), a[1] + (b[1] - a[1]) * (1 - out), a[2] + (b[2] - a[2]) * (1 - out)], d: P = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], l = Math.hypot(...d), n: P = [d[0] / l, d[1] / l, d[2] / l];
   k.tube("dark", a, m, r, r, 16, true); k.tube("metal", add(m, n, -r * 0.7), add(m, n, r * 0.25), r * 1.18, r * 1.18, 16, true); k.tube("metal", m, b, r * 0.52, r * 0.52, 12);
   for (const e of [a, b]) k.tube("dark", [e[0], e[1], e[2] - r * 1.1], [e[0], e[1], e[2] + r * 1.1], r * 0.95, r * 0.95, 14, true);
   hose(k, add(a, [0, 0, 1], r), add(m, [0, 1, 0], r), r * 0.18, l * 0.1);
 }
 /** A hose or a cable from `a` to `b` that hangs by `sag`. */
-function hose(k: Kit, a: P, b: P, r: number, sag: number, coat: Solid = "dark") {
+export function hose(k: Kit, a: P, b: P, r: number, sag: number, coat: Solid = "dark") {
   const n = 7, at = (t: number): P => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - sag * 4 * t * (1 - t), a[2] + (b[2] - a[2]) * t];
   for (let i = 0; i < n; i++) k.tube(coat, at(i / n), at((i + 1) / n), r, r, 7);
   for (const e of [a, b]) k.lathe("metal", [e[0], e[1] - r * 1.4, e[2]], Y, [[0, 0], [0, r * 1.6], [r * 2.8, r * 1.6], [r * 2.8, 0]], 8);
 }
 /** Several cables side by side, no two hanging the same. */
-const loom = (k: Kit, a: P, b: P, r: number, n: number, sag: number) => { for (let i = 0; i < n; i++) { const o = (i - (n - 1) / 2) * r * 2.3; hose(k, [a[0], a[1], a[2] + o], [b[0], b[1], b[2] + o], r * k.span(0.8, 1.1), sag * k.span(0.6, 1.3), i % 3 ? "dark" : "metal"); } };
+export const loom = (k: Kit, a: P, b: P, r: number, n: number, sag: number) => { for (let i = 0; i < n; i++) { const o = (i - (n - 1) / 2) * r * 2.3; hose(k, [a[0], a[1], a[2] + o], [b[0], b[1], b[2] + o], r * k.span(0.8, 1.1), sag * k.span(0.6, 1.3), i % 3 ? "dark" : "metal"); } };
 /** A flat bank of cooling fins standing on (x, y, z). */
-const fins = (k: Kit, x: number, y: number, z: number, l: number, h: number, w: number, n: number) => { k.block("dark", x, y + h * 0.12, z, l, h * 0.24, w, 0.3); for (let i = 0; i < n; i++) k.block("metal", x + ((i + 0.5) / n - 0.5) * l * 0.94, y + h * 0.6, z, (l / n) * 0.3, h * 0.8, w * 0.94); };
+export const fins = (k: Kit, x: number, y: number, z: number, l: number, h: number, w: number, n: number) => { k.block("dark", x, y + h * 0.12, z, l, h * 0.24, w, 0.3); for (let i = 0; i < n; i++) k.block("metal", x + ((i + 0.5) / n - 0.5) * l * 0.94, y + h * 0.6, z, (l / n) * 0.3, h * 0.8, w * 0.94); };
 /** Four bars round a square hole, along x: `o` half its outside, `i` half the hole. */
 const frame = (k: Kit, c: Solid, x: number, l: number, y: number, z: number, o: number, i: number, bevel = 0.4) => { const t = o - i, m = (o + i) / 2; for (const s of [1, -1]) { k.block(c, x, y + s * m, z, l, t, 2 * o, bevel); k.block(c, x, y, z + s * m, l, 2 * i, t, bevel); } };
 /** A slab-sided steel box along x: sections of [x, bottom, top, half width], stern first, every face plated. */
-function shell(k: Kit, z: number, at: readonly (readonly [x: number, y0: number, y1: number, w: number])[], plating = PLATE) {
+export function shell(k: Kit, z: number, at: readonly (readonly [x: number, y0: number, y1: number, w: number])[], plating = PLATE) {
   const ribs = at.map(([x, a, b, w]): P[] => [[x, a, z - w], [x, b, z - w], [x, b, z + w], [x, a, z + w]]);
   for (let i = 0; i + 1 < ribs.length; i++) { const a = ribs[i]!, b = ribs[i + 1]!, c: P = [(at[i]![0] + at[i + 1]![0]) / 2, (at[i]![1] + at[i]![2]) / 2, z]; for (let j = 0; j < 4; j++) k.plates(away([a[j]!, b[j]!, b[(j + 1) % 4]!, a[(j + 1) % 4]!], c), plating); }
   const mid = (a: readonly [number, number, number, number], d: number): P => [a[0] + d, (a[1] + a[2]) / 2, z], first = ribs[0]!, last = ribs[ribs.length - 1]!;
   k.plates(away([first[0]!, first[1]!, first[2]!, first[3]!], mid(at[0]!, 9)), plating); k.plates(away([last[0]!, last[1]!, last[2]!, last[3]!], mid(at[at.length - 1]!, -9)), plating);
 }
 /** A square barrel along x in bolted lengths. `w`: half its width at each end. `fins`: a bank of coolers on each length, `stages`: what shows between them lights up, breech to mouth, as it charges. */
-function sleeve(k: Kit, y: number, z: number, x0: number, x1: number, w0: number, w1: number, n: number, { coat = "armour" as Solid, fins: cool = true, stages = false } = {}) {
+export function sleeve(k: Kit, y: number, z: number, x0: number, x1: number, w0: number, w1: number, n: number, { coat = "armour" as Solid, fins: cool = true, stages = false } = {}) {
   for (let i = 0; i < n; i++) {
     const a = x0 + ((x1 - x0) * i) / n, b = x0 + ((x1 - x0) * (i + 1)) / n, l = b - a, w = w0 + ((w1 - w0) * (i + 0.5)) / n, m = (a + b) / 2, cooked = Math.max(0, i / n - 0.35) * 0.7;
     k.hot(cooked, () => {
@@ -73,12 +76,30 @@ function sleeve(k: Kit, y: number, z: number, x0: number, x1: number, w0: number
   }
 }
 /** Its end: a blunt block, three slots cut through its sides, and the bore. */
-function muzzle(k: Kit, y: number, z: number, x0: number, x1: number, o: number, bore: number, slots = 3) {
+export function muzzle(k: Kit, y: number, z: number, x0: number, x1: number, o: number, bore: number, slots = 3) {
   const l = (x1 - x0) / (slots * 2 + 1);
   for (let i = 0; i <= slots; i++) k.hot(0.45 + (0.5 * i) / slots, () => frame(k, "burn", x0 + l * (i * 2 + 0.5), l * (i === slots ? 1.1 : 1), y, z, o, bore * 1.25, o * 0.05));
   k.hot(0.6, () => { for (const s of [1, -1]) { k.block("burn", (x0 + x1) / 2, y + s * o * 0.86, z, x1 - x0 - l, o * 0.24, o * 1.96, 0.3); k.block("dark", (x0 + x1) / 2, y + s * o * 0.6, z, x1 - x0 - l, o * 0.12, o * 0.5); } });
   k.hot(0.8, () => k.lathe("burn", [x0, y, z], AX, [[0, bore * 1.36], [x1 - x0 - l * 0.25, bore * 1.36], [x1 - x0 - l * 0.25, bore * 1.08]], 24));
   k.lathe("dark", [x1 - bore * 5, y, z], AX, [[0, bore], [bore * 5, bore * 1.25]], 20, { inside: true, ao: [0.03, 0.5] });
+}
+/** A turned barrel along x: thick where the charge burns, down a step at `step`, then a long taper to a slotted brake hardly wider than itself. */
+function barrel(k: Kit, y: number, z: number, x0: number, x1: number, r0: number, r1: number, bore: number, { step, brake }: { step: number; brake: number }) {
+  const neck = x1 - brake, mid = r1 + (r0 - r1) * 0.55, o = r1 * 1.24, slots = 3, l = brake / (slots * 2 + 1);
+  k.lathe("armour", [x0, y, z], AX, [[0, r0], [step - x0 - 3, r0 * 0.97], [step - x0, mid]], 32); k.lathe("metal", [step - 5, y, z], AX, [[0, r0 * 0.98], [0, r0 * 1.05], [2, r0 * 1.05], [2, r0 * 0.98]], 32);
+  k.lathe("armour", [step, y, z], AX, [[0, mid], [(neck - step) * 0.62, r1 + (mid - r1) * 0.38]], 32); k.hot(0.45, () => k.lathe("burn", [step + (neck - step) * 0.62, y, z], AX, [[0, r1 + (mid - r1) * 0.38], [(neck - step) * 0.38, r1]], 32));
+  k.hot(0.7, () => { k.lathe("dark", [neck, y, z], AX, [[0, r1 * 0.8], [brake - l, r1 * 0.8]], 24); for (let i = 0; i <= slots; i++) k.lathe("burn", [neck + i * 2 * l, y, z], AX, [[0, r1 * 0.7], [0, o * 0.96], [l * 0.2, o], [l * 0.8, o], [l, o * 0.96], [l, i === slots ? bore : r1 * 0.7]], 28); for (const s of [1, -1]) k.block("burn", neck + brake / 2, y + s * o * 0.8, z, brake - l, o * 0.3, o * 0.9, 0.1); });
+  k.lathe("dark", [x1 - bore * 6, y, z], AX, [[0, bore], [bore * 6, bore]], 20, { inside: true, ao: [0.02, 0.4] });
+}
+/** A gun house along x, stern first: sections of [x, floor, belt, roof, and half as wide at each of the three], every face plated and both ends shut. */
+function house(k: Kit, at: readonly (readonly [x: number, y0: number, y1: number, y2: number, w0: number, w1: number, w2: number])[]) {
+  const ribs = at.map(([x, a, b, c, p, q, r]): P[] => [[x, a, -p], [x, b, -q], [x, c, -r], [x, c, r], [x, b, q], [x, a, p]]), core = (i: number): P => [at[i]![0], at[i]![2], 0];
+  for (let i = 0; i + 1 < ribs.length; i++) { const a = ribs[i]!, b = ribs[i + 1]!, m: P = [(core(i)[0] + core(i + 1)[0]) / 2, at[i]![2], 0]; for (let j = 0; j < 6; j++) k.lay(away([a[j]!, b[j]!, b[(j + 1) % 6]!, a[(j + 1) % 6]!], m), PLATE); }
+  for (const [r, m] of [[ribs[0]!, core(1)], [ribs[ribs.length - 1]!, core(0)]] as const) { k.lay(away([r[0]!, r[1]!, r[4]!, r[5]!], m), PLATE); k.lay(away([r[1]!, r[2]!, r[3]!, r[4]!], m), PLATE); }
+}
+/** A flat-sided ring round x, its outline from `sec`, `l` thick. */
+function frame8(k: Kit, c: Solid, x: number, l: number, sec: (x: number, y: number, z: number) => P[], y: number, z: number) {
+  const a = sec(x - l / 2, y, z), b = sec(x + l / 2, y, z), n = a.length; for (let j = 0; j < n; j++) { const m = (j + 1) % n; k.quad(c, away([a[j]!, b[j]!, b[m]!, a[m]!], [x, 0, 0])); for (const [r, s] of [[a, 1], [b, -1]] as const) k.quad(c, away([[r[0]![0], 0, 0], r[j]!, r[m]!, r[m]!], [x + s * l, 0, 0])); }
 }
 /** What it aims with: a hooded box with a big lens and a small one, on a stalk. */
 function eyes(k: Kit, x: number, y: number, z: number, r: number) {
@@ -95,101 +116,124 @@ const pin = (k: Kit, y: number, z: number, r: number) => { for (const s of [1, -
 
 type Draw = { foot: (k: Kit) => void; head?: (k: Kit) => void; arms?: (k: Kit) => void; slide?: (k: Kit) => void; leaf?: (k: Kit) => void };
 const GUNS: { readonly [W in Works]: Draw } = {
-  // Twin cannon. Half of it is plain machinery: a charge goes off in it, and two great rams take the kick.
+  // Twin cannon. A powder gun is a long thin tube that wants to be left alone: everything that feeds it is under armour.
+  // Rounds stand in a drum below the deck, come up a hoist through the middle of the ring, swing into line and are
+  // rammed home. The whole barrel then slides back into the house on rams, and the spent case goes out of the back.
   heavy: {
-    foot: (k) => base(k, 60, 20),
+    foot: (k) => base(k, FOOT.heavy, 14),
     head: (k) => {
-      k.block("dark", -8, 24, 0, 120, 6, 104, 1);
-      for (const s of [1, -1] as const) { shell(k, 47 * s, [[-60, 24, 60, 9], [-30, 24, 74, 9], [22, 24, 74, 9], [58, 24, 40, 8]]); ram(k, [-44, 29, 30 * s], [16, 40, 30 * s], 4.4); hose(k, [-56, 56, 38 * s], [-20, 66, 38 * s], 1.8, 7); }
-      pin(k, 50, 56, 10);
-      // The magazine behind, its hoists, its coolers, and the slots it blows its gas out of.
-      shell(k, 0, [[-108, 26, 58, 44], [-94, 24, 70, 50], [-62, 24, 70, 50]]); for (const z of [-24, 24]) { belt(k, [-66, 66, z], [-34, 57, z], 14, 9); fins(k, -86, 70, z, 26, 9, 34, 8); } for (let i = 0; i < 5; i++) k.block("dark", -108.6, 34 + i * 5, 0, 2, 2.4, 66);
-      eyes(k, -4, 86, 48, 5); k.tube("dark", [-40, 74, -48], [-40, 106, -48], 0.8, 0.35, 6);
+      house(k, [[-100, 24, 46, 66, 34, 42, 30], [-84, 20, 46, 82, 42, 54, 36], [4, 20, 46, 84, 46, 58, 38]]);
+      for (const s of [1, -1]) shell(k, 49 * s, [[2, 20, 76, 8], [30, 20, 68, 8], [56, 20, 40, 6]]);
+      k.block("dark", 22, 21, 0, 60, 5, 84, 1);
+      // Out of the back: two flaps for the spent cases, and the slots it breathes through. On the roof: the loaders' hatch and the sight.
+      for (const z of [-13, 13]) { k.block("dark", -101, 36, z, 3, 14, 17, 0.6); k.block("armour", -103, 37, z, 2, 11, 14, 0.5); } for (let i = 0; i < 4; i++) k.block("dark", -96 + i * 2, 54 + i * 5, 0, 5, 1.8, 48);
+      k.block("dark", -52, 83.4, -14, 26, 2, 22, 0.5); k.block("armour", -52, 85, -14, 22, 2, 18, 0.6); eyes(k, -16, 92, 24, 5.4); k.tube("dark", [-74, 82, 22], [-74, 112, 22], 0.8, 0.35, 6);
     },
+    // What tilts: a round shield that fills the slot whichever way the barrels point, a collar for each, and the rams.
     arms: (k) => {
-      // The cradle: a trough the barrels run in, and a slab of armour across the front of it.
-      k.block("dark", 0, -15, 0, 92, 8, 72, 1); for (const z of [-36, 0, 36]) k.block("dark", 2, 0, z, 84, 30, 4, 0.8);
-      k.at(52, 0, 0, () => { for (const s of [1, -1]) { k.block("armour", 0, s * 20, 0, 8, 12, 82, 1); k.block("armour", 0, 0, s * 39.5, 8, 28, 5, 0.8); } k.block("armour", 0, 0, 0, 8, 28, 16, 0.8); });
-      for (const z of [-24, 24]) for (const s of [-9, 9]) k.tube("dark", [-34, 19, z + s], [48, 19, z + s], 4, 4, 16, true);
-      loom(k, [-38, -8, 0], [44, -10, 0], 1.3, 4, 3);
+      k.lathe("armour", [0, 0, -40], [0, 0, 1], [[0, 0], [0, 26], [2, 28], [78, 28], [80, 26], [80, 0]], 40); for (const z of [-38, 0, 38]) k.lathe("dark", [0, 0, z - 1], [0, 0, 1], [[0, 28], [0, 28.8], [2, 28.8], [2, 28]], 40);
+      for (const z of [-24, 24]) { k.lathe("armour", [18, 0, z], AX, [[0, 14], [18, 13.4], [24, 11], [24, 8]], 32); k.lathe("dark", [42, 0, z], AX, [[0, 10.4], [4, 10.4], [5, 9.6], [5, 7]], 32); k.tube("dark", [20, 14.4, z], [52, 14.4, z], 3.2, 3.2, 14, true); }
     },
-    slide: (k) => {
-      for (const [x, y, z] of ENDS.heavy) {
-        k.block("metal", -32, y, z, 30, 23, 23, 1.2); k.block("dark", -50, y, z, 8, 17, 17, 0.8); k.block("metal", -56, y + 5, z, 6, 3, 14, 0.4); for (const s of [-9, 9]) k.tube("metal", [-30, 19, z + s], [60, 19, z + s], 1.9, 1.9, 10);
-        k.block("dark", 18, y, z, 74, 19, 19, 0.8); sleeve(k, y, z, 56, x - 30, 11, 8.6, 4); muzzle(k, y, z, x - 32, x, 11.6, 4.6);
-      }
-      frame(k, "dark", 132, 7, 0, 0, 36, 34, 0.5); k.block("dark", 132, 0, 0, 6, 8, 26, 0.5);
-    },
+    slide: (k) => { for (const [x, y, z] of ENDS.heavy) { barrel(k, y, z, 20, x, 7.6, 4.3, 2.5, { step: 100, brake: 22 }); k.tube("metal", [30, 14.4, z], [66, 14.4, z], 1.7, 1.7, 12); k.block("metal", 66, 10.4, z, 5, 11, 6, 0.6); } },
   },
-  // A rail gun with nothing hidden: two long bars, the clamps that stop them flying apart, and the banks that feed them.
+  // A rail gun: no powder and no moving barrel, only two copper bars that hate each other. All its shape is what holds
+  // them together, one long box in bolted lengths, deepest at the breech where the push is hardest. Power comes in by cable.
   rail: {
-    foot: (k) => { base(k, 70, 22, 4); },
+    foot: (k) => base(k, FOOT.rail, 15, 4),
     head: (k) => {
-      k.block("dark", -20, 27, 0, 150, 7, 104, 1);
-      for (const s of [1, -1] as const) {
-        shell(k, 47 * s, [[-46, 30, 66, 9], [-26, 30, 84, 9], [22, 30, 84, 9], [52, 30, 44, 8]]); ram(k, [-66, 34, 30 * s], [30, 44, 28 * s], 5, 0.5);
-        // Capacitors in a rack, four a side, with their leads.
-        for (let i = 0; i < 4; i++) { const y = 41 + (i % 2) * 17, z = (17 + Math.floor(i / 2) * 19) * s; k.block("metal", -88, y, z, 58, 14, 15, 1); for (const x of [-110, -88, -66]) k.block("dark", x, y, z, 4, 16, 17, 0.4); k.block("dark", -119, y, z, 5, 8, 9, 0.6); hose(k, [-58, y, z], [-32, 62, 30 * s], 1.8, 5); }
-      }
-      pin(k, 58, 56, 12); eyes(k, -4, 98, 48, 6); fins(k, -46, 31, 0, 28, 20, 44, 9);
+      k.block("dark", -20, 26, 0, 150, 8, 96, 1); for (const s of [1, -1] as const) { shell(k, 40 * s, [[-34, 24, 62, 8], [-20, 24, 80, 8], [18, 24, 80, 8], [44, 24, 42, 7]]); ram(k, [-60, 32, 20 * s], [40, 46, 9 * s], 4.4, 0.5); }
+      // The bank that fires it, boxed in, with its coolers on top; as thick a run of cable as will bend goes from it to the breech.
+      house(k, [[-116, 26, 44, 62, 34, 40, 32], [-104, 24, 44, 70, 38, 44, 36], [-58, 24, 44, 70, 38, 44, 36]]); fins(k, -82, 70, 0, 36, 9, 58, 12); for (const s of [1, -1]) loom(k, [-60, 56, 22 * s], [-40, 62, 9 * s], 2, 4, 5);
+      pin(k, 58, 48, 11); eyes(k, 0, 94, 40, 5.6);
     },
     arms: (k) => {
-      k.block("dark", -40, 0, 0, 96, 34, 40, 2); k.block("armour", -46, 18, 0, 72, 5, 46, 1); k.block("metal", -92, 0, 0, 12, 24, 28, 1.5); k.block("metal", -102, 0, 0, 12, 14, 14, 1);
-      for (const z of [1, -1]) { k.block("metal", 176, 0, z * 7.4, 348, 15, 5.4, 0.8); k.block("dark", 170, 0, z * 11.2, 330, 7, 2, 0.3); }
-      // Clamps: closer together toward the breech, where it pushes hardest. Between them, what charges stage by stage.
-      const at = [22, 48, 76, 106, 138, 172, 208, 246, 286, 322];
-      at.forEach((x, i) => {
-        const h = 21 - i * 0.75, next = at[i + 1]; frame(k, i % 4 === 1 ? "armour" : "dark", x, 9, 0, 0, h, h - 6.5, 0.7);
-        for (const s of [1, -1]) for (const y of [1, -1]) k.block("metal", x, y * (h - 3), s * (h - 3), 11.5, 3, 3, 0.4);
-        if (next) { k.hot((i + 0.5) / 10, () => { for (const s of [1, -1]) k.block("radiator", (x + next) / 2, s * 11, 0, (next - x) * 0.6, 6, 12, 0.6); }); for (const s of [1, -1]) k.block("dark", (x + next) / 2, 0, s * 13.4, next - x, 3, 2.2, 0.3); }
-      });
-      for (let i = 0; i < 6; i++) hose(k, [at[i]! + 3, 22 - i * 0.7, 3], [at[i + 1]! - 3, 21.4 - i * 0.7, 3], 1.1, 2.6);
-      for (const z of [1, -1]) k.tube("dark", [30, -24, z * 11], [300, -16, z * 8], 1.6, 1.2, 8);
-      k.hot(0.85, () => { for (const s of [1, -1]) { k.block("burn", 341, s * 11.5, 0, 22, 8, 32, 0.8); k.block("burn", 341, 0, s * 13, 22, 15, 6, 0.8); } k.block("burn", 327, 0, 0, 4, 34, 36, 0.8); });
+      k.block("dark", -30, 0, 0, 44, 38, 34, 2); k.block("metal", -56, 0, 0, 10, 26, 26, 1.5);
+      const n = 7, x0 = -8, x1 = 352, h = (t: number) => 18 - 7.5 * t, w = (t: number) => 14.5 - 5 * t;
+      for (let i = 0; i < n; i++) {
+        const a = x0 + ((x1 - x0) * i) / n + 0.9, b = x0 + ((x1 - x0) * (i + 1)) / n - 0.9, ta = i / n, tb = (i + 1) / n, ring = (x: number, t: number) => ({ x, h: h(t), w: w(t) }), p = ring(a, ta), q = ring(b, tb), mid: P = [(a + b) / 2, 0, 0];
+        k.hot(Math.max(0, ta - 0.55), () => {
+          k.block("dark", mid[0], 0, 0, (x1 - x0) / n, 2 * q.h - 3, 2 * q.w - 3);
+          // Top and bottom halves of the box, bolted through along both edges, and between them the slot where the bars show.
+          for (const u of [1, -1]) {
+            const e = (r: typeof p): P[] => [[r.x, u * 4.6, -r.w], [r.x, u * (r.h - 4.5), -r.w], [r.x, u * r.h, -r.w + 4.5], [r.x, u * r.h, r.w - 4.5], [r.x, u * (r.h - 4.5), r.w], [r.x, u * 4.6, r.w]], A = e(p), B = e(q);
+            for (let j = 0; j < 5; j++) k.plates(away([A[j]!, B[j]!, B[j + 1]!, A[j + 1]!], [mid[0], u * 4, 0]), { ...PLATE, size: [30, 14] });
+            for (let m = 0; m < 4; m++) { const t = (m + 0.5) / 4, x = a + (b - a) * t, r = p.w + (q.w - p.w) * t, y = p.h + (q.h - p.h) * t; for (const s of [1, -1]) k.block("metal", x, u * (y - 7.5), s * r, 2.6, 2.6, 1.8, 0.3); }
+          }
+        });
+        for (const s of [1, -1]) { k.block("metal", mid[0], 0, s * (q.w - 3.4), b - a, 8, 3, 0.4); k.hot((i + 0.5) / n, () => k.block("radiator", mid[0], 0, s * (q.w - 1.4), (b - a) * 0.86, 3, 1.4, 0.2)); }
+      }
+      // Its mouth is just the end of the box, scorched, with a square hole.
+      k.hot(0.8, () => frame(k, "burn", x1 - 3, 8, 0, 0, 11.6, 4.4, 0.8)); k.block("dark", x1 - 5, 0, 0, 4, 9, 9);
     },
   },
-  // Three lenses that meet on the mark. Plasma is walked up each barrel a stage at a time, and every stage has its own coil and its own coolers.
+  // The laser. It has no barrel, because light needs none: what turns and tilts is a telescope in a fork. The lasers
+  // themselves are below the deck; their light comes up the hollow arms of the fork and through the pivots. Three beams
+  // leave by three windows and only meet on the mark. Around the back are the cells that charge, one ring after another.
   phase: {
-    foot: (k) => base(k, 64, 22, 4),
+    foot: (k) => base(k, FOOT.phase, 15, 4),
     head: (k) => {
-      k.block("dark", -8, 26, 0, 124, 7, 116, 1);
-      for (const s of [1, -1] as const) { shell(k, 55 * s, [[-54, 28, 62, 9], [-30, 28, 80, 9], [20, 28, 80, 9], [52, 28, 44, 8]]); ram(k, [-44, 32, 40 * s], [22, 40, 40 * s], 4.6); loom(k, [-56, 58, 24 * s], [-8, 60, 30 * s], 1.6, 4, 6); }
-      // The two chambers it is lit in, caged.
-      for (const z of [-25, 25]) { k.block("dark", -80, 48, z, 48, 32, 34, 1.4); for (let i = 0; i < 5; i++) frame(k, i % 2 ? "metal" : "dark", -100 + i * 10, 4, 48, z, 20, 16.5, 0.4); k.hot(0, () => k.block("radiator", -80, 48, z, 42, 33.4, 35.4)); }
-      pin(k, 52, 65, 12); eyes(k, -4, 94, 55, 6);
-    },
-    arms: (k) => {
-      k.block("dark", 2, 0, 0, 66, 32, 84, 2); k.block("armour", 0, 18, 0, 54, 6, 84, 1); k.block("armour", 40, 2, 0, 8, 46, 92, 1.2);
-      for (const [x, y, z] of ENDS.phase) {
-        sleeve(k, y, z, 44, x - 16, 10.6, 9, 6, { stages: true });
-        // A square hood over the lens, deep enough that the sun never gets on it.
-        k.hot(0.35, () => frame(k, "burn", x - 8, 16, y, z, 11, 7.6, 0.6)); k.block("dark", x - 13, y, z, 2, 15.2, 15.2); k.hot(1, () => k.lathe("radiator", [x - 11.8, y, z], AX, [[0, 6.6], [1.8, 3.6], [2.4, 0]], 24));
+      k.lathe("armour", [0, 15, 0], Y, [[0, 50], [6, 50], [9, 47], [9, 0]], 48);
+      for (const s of [1, -1] as const) {
+        shell(k, 48 * s, [[-34, 20, 44, 8], [-20, 20, 74, 8], [16, 20, 74, 8], [32, 20, 44, 7]]); k.lathe("armour", [0, 52, 40 * s], [0, 0, s], [[0, 25], [16, 25], [19, 22], [19, 12]], 40); k.lathe("dark", [0, 52, 58 * s], [0, 0, s], [[0, 12], [3, 12], [4, 10], [4, 0]], 28);
+        // The light pipe up the outside of the arm, and the coolant beside it.
+        k.block("metal", 0, 30, 60 * s, 13, 34, 8, 1); k.block("dark", 0, 14, 60 * s, 17, 6, 12, 0.8); for (const x of [-14, 13]) k.tube("dark", [x, 12, 59 * s], [x, 44, 59 * s], 2.2, 2.2, 10);
       }
-      // The ties that stop their ends from moving against each other.
-      for (const x of [98, 150]) { k.block("dark", x, -11, 0, 5, 5, 62, 0.6); for (const s of [1, -1]) k.tube("dark", [x, -10, s * 26], [x, 4, s * 7], 1.6, 1.6, 8); }
-    },
-  },
-  // The small quick ones: four barrels in a square cage, a box of rounds, its own radar.
-  guard: {
-    foot: (k) => { base(k, 18, 11, 1); },
-    head: (k) => { k.block("dark", -2, 13.5, 0, 30, 3, 28, 0.5); for (const s of [1, -1] as const) shell(k, 12 * s, [[-10, 14, 28, 2.4], [-3, 14, 31, 2.4], [5, 14, 31, 2.4], [12, 14, 21, 2.2]], { ...PLATE, size: [9, 7], thick: [0.2, 0.5] }); pin(k, 20, 14.6, 4); k.block("armour", -17, 22, 0, 13, 15, 22, 0.8); for (const z of [-6, 6]) k.block("dark", -17, 22, z, 14, 16, 2, 0.3); belt(k, [-12, 29, 0], [0, 26, 0], 5, 2);
-      // It finds its own marks: a flat search panel over the breech, tipped back, and a pair of eyes beside it. Nobody aboard is quick enough.
-      k.block("dark", -14, 34, 0, 7, 9, 9, 0.5); k.at(-11, 45, 0, () => { k.block("armour", 0, 0, 0, 5, 17, 25, 0.7); k.block("dark", 2.8, 0, 0, 1, 14.4, 22.4, 0.2); for (let i = 0; i < 4; i++) for (let j = 0; j < 6; j++) k.block("metal", 3.5, (i - 1.5) * 3.5, (j - 2.5) * 3.6, 0.7, 2.6, 2.7, 0.15); k.block("dark", -3.4, 0, 0, 3, 11, 15, 0.4); }, [0, 0, 0.22]); eyes(k, 1, 36, -14, 3); },
-    arms: (k) => { k.block("dark", 2, 0, 0, 22, 13, 16, 1); k.block("armour", 16, 0, 0, 12, 17, 17, 0.8); for (const [x, y, z] of ENDS.guard) { k.block("dark", 34, y, z, 30, 4, 4, 0.3); k.hot(0.8, () => { k.block("burn", x - 5, y, z, 10, 4.6, 4.6, 0.4); k.block("dark", x + 0.1, y, z, 0.6, 2.4, 2.4); }); } for (const x of [30, 41]) frame(k, "metal", x, 2, 0, 0, 9.4, 7, 0.3); },
-  },
-  // A slag thrower: two short square barrels as wide as they can be made, and behind them the pot that keeps the slag
-  // hot. It isn't aimed at a craft but at where a wing of them has to fly.
-  slag: {
-    foot: (k) => base(k, 32, 17, 2),
-    head: (k) => {
-      k.block("dark", -4, 21, 0, 62, 5, 62, 0.8); for (const s of [1, -1] as const) { shell(k, 33 * s, [[-26, 21, 40, 3.6], [-12, 21, 50, 3.6], [12, 21, 50, 3.6], [28, 21, 33, 3.4]], { ...PLATE, size: [16, 12], thick: [0.3, 0.8] }); ram(k, [-26, 24, 25 * s], [16, 27, 25 * s], 2.8); }
-      pin(k, 34, 35, 6); eyes(k, 6, 58, -33, 3.6);
-      // The pot, hooped, with the two chutes that feed the breeches.
-      k.hot(0.35, () => { k.lathe("dark", [-37, 24, 0], Y, [[0, 0], [0, 15], [3, 17], [24, 17], [28, 14], [30, 0]], 28); for (const y of [30, 38, 46]) k.lathe("metal", [-37, y, 0], Y, [[0, 17], [0, 18.4], [2.2, 18.4], [2.2, 17]], 28); }); for (const z of [-11, 11]) belt(k, [-30, 48, z], [-10, 42, z], 8, 5);
+      // Its chiller: most of what goes into a laser comes out as heat.
+      house(k, [[-82, 20, 36, 50, 28, 32, 24], [-74, 18, 36, 56, 32, 36, 28], [-44, 18, 36, 56, 32, 36, 28]]); fins(k, -60, 56, 0, 28, 9, 48, 11); loom(k, [-46, 40, 0], [-30, 34, 0], 2, 5, 4);
     },
     arms: (k) => {
-      k.block("dark", -4, 0, 0, 34, 26, 56, 1.2); k.block("armour", 14, 0, 0, 10, 30, 60, 1); fins(k, -8, 14, 0, 26, 7, 50, 8);
-      for (const z of [-15, 15]) { k.block("armour", 29, 0, z, 22, 24, 25, 1); for (const y of [1, -1]) k.tube("dark", [6, y * 15.5, z], [46, y * 15.5, z], 2.3, 2.3, 12, true); k.hot(0.35, () => { k.block("dark", 52, 0, z, 26, 17, 18, 0.5); for (let i = 0; i < 4; i++) frame(k, i % 2 ? "dark" : "metal", 43.5 + i * 5.4, 2.4, 0, z, 11, 7, 0.25); }); muzzle(k, 0, z, 63, 86, 12.5, 7.4, 2); }
+      const cut = 11, back = -46, front = 44, sec = (x: number, y: number, z: number): P[] => [[x, y, -z + cut], [x, y, z - cut], [x, y - cut, z], [x, -y + cut, z], [x, -y, z - cut], [x, -y, -z + cut], [x, -y + cut, -z], [x, y - cut, -z]];
+      const skin = (a: P[], b: P[], coat: Solid = "armour") => { const c: P = [(a[0]![0] + b[0]![0]) / 2, 0, 0]; for (let j = 0; j < 8; j++) k.plates(away([a[j]!, b[j]!, b[(j + 1) % 8]!, a[(j + 1) % 8]!], c), { ...PLATE, coat }); };
+      skin(sec(6, 33, 37), sec(front, 33, 37)); skin(sec(front, 33, 37), sec(front + 5, 30, 34)); k.block("dark", -20, 0, 0, 52, 50, 58, 2);
+      // Rings of cells, each with a cooling fin before it.
+      for (let i = 0; i < 6; i++) { const x = back + 4 + i * 8.6, y = 24 + i * 1.5, z = 28 + i * 1.5; frame8(k, "dark", x + 5.6, 2, sec, y + 3, z + 3); k.hot((i + 0.5) / 6, () => frame8(k, "radiator", x + 2, 4.4, sec, y, z)); }
+      k.block("metal", back - 2, 0, 0, 10, 34, 40, 3);
+      // The face: a dark plate, and three windows sunk in it behind hoods.
+      const face = sec(front + 5, 30, 34), c: P = [front + 5, 0, 0]; for (let j = 0; j < 8; j++) k.quad("dark", away([c, face[j]!, face[(j + 1) % 8]!, face[(j + 1) % 8]!], [0, 0, 0]));
+      for (const [x, y, z] of ENDS.phase) {
+        k.lathe("metal", [front, y, z], AX, [[0, 13.4], [x - front - 1, 13.4], [x - front, 12.8], [x - front, 11.4]], 40); k.lathe("dark", [front - 6, y, z], AX, [[0, 11.4], [x - front + 6, 11.4]], 40, { inside: true, ao: [0.25, 0.9] });
+        k.hot(0.55, () => k.lathe("burn", [front + 4, y, z], AX, [[0, 11.4], [1.6, 9], [2.6, 6], [3, 4]], 40)); k.hot(1, () => k.lathe("radiator", [front + 4, y, z], AX, [[2.9, 4.2], [3.3, 2.4], [3.4, 0]], 32));
+      }
+      // The lid that comes down over them, held open; and the little eye that keeps the beam on the same spot.
+      k.at(front - 6, 33, 0, () => { k.block("armour", 14, 1.5, 0, 34, 4, 62, 0.8); for (const z of [-20, 0, 20]) k.block("dark", 12, -1.4, z, 26, 2, 4, 0.3); }, [0, 0, 0.42]); eyes(k, 26, -40, 0, 4.6);
+    },
+  },
+  // The last ditch: six thin barrels that spin, so each has time to cool. It carries its own drum and its own two
+  // radars, one going round to find what is coming and one that watches the target and the gun's own rounds, and moves
+  // the second onto the first. Nobody aims it.
+  guard: {
+    foot: (k) => base(k, FOOT.guard, 8, 1),
+    head: (k) => {
+      const small: Plating = { ...PLATE, size: [9, 7], thick: [0.2, 0.5] };
+      k.block("dark", -5, 10.5, 0, 32, 3, 27, 0.5); for (const s of [1, -1] as const) shell(k, 12.4 * s, [[-9, 10, 23, 2], [-4, 10, 28, 2], [4, 10, 28, 2], [9, 10, 20, 1.8]], small); pin(k, 20, 14.4, 3.6);
+      // The search radar turns under the cap; the mast it stands on is behind the gun, clear of the barrels.
+      for (const z of [-5, 5]) k.block("dark", -17, 22, z, 5, 26, 2.4, 0.3); k.block("armour", -17, 33, 0, 15, 5, 17, 0.8); k.lathe("armour", [-17, 35, 0], Y, [[0, 8.6], [13, 8.6], [18, 6.4], [20.5, 2.8], [21, 0]], 8); k.lathe("dark", [-17, 36.5, 0], Y, [[0, 8.7], [0, 9.1], [1.4, 9.1], [1.4, 8.7]], 8);
+    },
+    arms: (k) => {
+      // The drum lies under the breech. One chute carries rounds up and the other brings the empties back.
+      k.lathe("dark", [-13, -5, -10], [0, 0, 1], [[0, 0], [0, 8.4], [1, 9], [19, 9], [20, 8.4], [20, 0]], 28); for (const z of [-6, 0, 6]) k.lathe("metal", [-13, -5, z - 0.6], [0, 0, 1], [[0, 9], [0, 9.5], [1.2, 9.5], [1.2, 9]], 28); for (const s of [1, -1]) belt(k, [-9, 2, 8 * s], [6, 4, 5 * s], 5, 4);
+      k.block("dark", 3, 0, 0, 20, 12, 12, 1); k.lathe("armour", [12, 0, 0], AX, [[0, 7.4], [5, 7.4], [7, 6.4], [7, 0]], 24);
+      round(6, (c, s) => { k.tube("metal", [18, c * 4.5, s * 4.5], [44, c * 4.5, s * 4.5], 1.35, 1.25, 10); k.hot(0.7, () => k.tube("burn", [44, c * 4.5, s * 4.5], [57.6, c * 4.5, s * 4.5], 1.25, 1.15, 10)); k.lathe("dark", [54, c * 4.5, s * 4.5], AX, [[0, 0.7], [3.7, 0.75]], 8, { inside: true, ao: [0.05, 0.4] }); }); k.tube("dark", [18, 0, 0], [50, 0, 0], 1.6, 1.4, 8);
+      for (const x of [30, 42, 53]) k.lathe("dark", [x, 0, 0], AX, [[0, 2], [0, 6.4], [1.6, 6.4], [1.6, 2]], 24);
+      // The tracking dish rides with the barrels, so it always looks where they do.
+      k.lathe("armour", [6, 13.5, 0], AX, [[0, 1.5], [1.5, 4], [4, 6]], 24, { inside: true, ao: [0.6, 0.8, 1] }); k.lathe("armour", [5.6, 13.5, 0], AX, [[0, 1.8], [1.5, 4.4], [4.4, 6.2]], 24); k.tube("metal", [6, 13.5, 0], [11, 13.5, 0], 0.5, 0.4, 6); k.block("dark", 2, 10, 0, 5, 9, 5, 0.4);
+    },
+  },
+  // A slag thrower: a flak gun. Two light barrels in perforated jackets, quick rather than hard-hitting, and behind them
+  // the pot that keeps the slag runny. It isn't aimed at a craft but at the patch of sky a wing of them has to cross.
+  slag: {
+    foot: (k) => base(k, FOOT.slag, 11, 2),
+    head: (k) => {
+      k.block("dark", -6, 15, 0, 62, 5, 54, 0.8); for (const s of [1, -1] as const) shell(k, 28 * s, [[-20, 14, 34, 3.4], [-10, 14, 46, 3.4], [10, 14, 46, 3.4], [22, 14, 28, 3.2]], { ...PLATE, size: [16, 12], thick: [0.3, 0.8] });
+      pin(k, 34, 31, 5.4); eyes(k, 4, 53, -28, 3.2);
+      k.hot(0.35, () => { k.lathe("dark", [-32, 18, 0], Y, [[0, 0], [0, 12], [2.5, 14], [22, 14], [26, 11], [28, 0]], 28); for (const y of [23, 30, 37]) k.lathe("metal", [-32, y, 0], Y, [[0, 14], [0, 15.2], [1.8, 15.2], [1.8, 14]], 28); }); for (const z of [-9, 9]) belt(k, [-24, 40, z], [-6, 40, z * 1.4], 6, 5);
+    },
+    arms: (k) => { k.block("dark", -4, 0, 0, 26, 18, 44, 1); k.block("armour", 11, 0, 0, 6, 22, 48, 1); for (const z of [-15, 15]) k.tube("dark", [6, -9, z], [40, -7, z], 1.7, 1.7, 10, true); },
+    slide: (k) => {
+      for (const [x, y, z] of ENDS.slag) {
+        k.block("metal", 10, y, z, 14, 11, 11, 0.8); k.lathe("dark", [16, y, z], AX, [[0, 5.4], [44, 4.9], [45, 4]], 20); for (let i = 0; i < 9; i++) k.lathe(i % 2 ? "metal" : "armour", [18 + i * 4.8, y, z], AX, [[0, 5], [0, 5.9 - i * 0.05], [2.4, 5.9 - i * 0.05], [2.4, 5]], 20);
+        barrel(k, y, z, 58, x, 3.4, 3, 1.9, { step: 62, brake: 9 });
+      }
     },
   },
   // Four torpedo cells in a rack, each with its own door, slung between two arms.
@@ -246,13 +290,25 @@ export function trunk(path: readonly P[], size: number, up: 1 | -1): THREE.Buffe
 }
 /** What fills the gap under a mount where the deck falls away from it, `deep` metres of a full-size one. */
 export function plinth(works: Works, size: number, deep: number): THREE.BufferGeometry | null {
-  const k = new Kit(23, 2), r = works === "guard" ? 26 : works === "slag" ? 40 : 84; k.unit = size;
+  const k = new Kit(23, 2), r = FOOT[works] * 1.14; k.unit = size;
   if (works === "bay") for (const s of [1, -1]) { k.block("dark", 0, 2 - deep / 2, s * 66, 226, deep + 8, 14, 1); k.block("dark", s * 108, 2 - deep / 2, 0, 14, deep + 8, 130, 1); }
-  else { k.lathe("dark", [0, -deep - 6, 0], [0, 1, 0], [[0, r * 1.05], [deep, r * 1.05], [deep + 6, r * 0.99], [deep + 6, 0]], 40, { ao: [0.4, 0.9, 1, 1] }); round(12, (c, s) => k.box("dark", [c * r * 1.05, -deep - 6, s * r * 1.05], { u: [c, 0, s], n: [0, 1, 0], v: [-s, 0, c] }, [r * 0.05, deep + 2, r * 0.03], 0.5)); }
+  else { k.lathe("armour", [0, -deep - 6, 0], [0, 1, 0], [[0, r * 1.05], [deep, r * 1.05], [deep + 6, r * 0.99], [deep + 6, 0]], 40, { ao: [0.4, 0.9, 1, 1] }); round(12, (c, s) => k.box("dark", [c * r * 1.05, -deep - 6, s * r * 1.05], { u: [c, 0, s], n: [0, 1, 0], v: [-s, 0, c] }, [r * 0.05, deep + 2, r * 0.03], 0.5)); }
   return k.geometry().get("solid") ?? null;
 }
 /** What holds the next shot, beside the gun: a rack of cells with their coolers, standing at 0. */
 export function bank(size: number): THREE.BufferGeometry { const k = new Kit(17, 2); k.unit = size; k.block("dark", 0, 2, 0, 66, 6, 44, 0.8); for (let i = 0; i < 4; i++) { k.block(i === 2 ? "armour" : "metal", (i - 1.5) * 15.4, 12, 0, 13, 18, 36, 0.9); k.block("dark", (i - 1.5) * 15.4, 22, 0, 4, 4, 30, 0.4); } for (const z of [-19, 19]) k.block("dark", 0, 14, z, 64, 3, 3, 0.4); hose(k, [-30, 14, 20], [30, 14, 20], 1.4, 5); const g = k.geometry().get("solid"); if (!g) throw new Error("an empty bank"); return g; }
+
+/** The barrel of a gun the ship is built round: it never turns, so all there is of it is what runs back. The hull holds
+ *  the rest. Drawn on the ship's own lines, then put in the frame every gun has, for a mount of `size` whose foot is at `foot`. */
+export function slung(size: number, foot: P): THREE.BufferGeometry | null {
+  const k = new Kit(31, 2), y = foot[1] + HINGE.horn * size, end = foot[0] + ENDS.horn[0]![0] * size;
+  sleeve(k, y, 0, end - 552, end - 106, 50, 38, 9, { coat: "haze", stages: true }); muzzle(k, y, 0, end - 114, end - 2, 62, 25, 4);
+  // What it slides in on, and the shoes it rides the rails with.
+  k.tube("metal", [end - 760, y, 0], [end - 552, y, 0], 40, 40, 32, true);
+  for (const s of [1, -1]) for (let i = 0; i < 7; i++) k.block("dark", end - 526 + i * 56, y - 58, s * 38, 14, 20, 20, 1);
+  const g = k.geometry().get("solid"); if (!g) return null;
+  g.translate(-foot[0], -y, -foot[2]).scale(1 / size, 1 / size, 1 / size); return g;
+}
 
 const made = new Map<string, Gun>();
 /** One kind of gun as `size` of the full thing, drawn once: its paint, bolts and wear stay the size they are. */
