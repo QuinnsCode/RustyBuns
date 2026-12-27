@@ -29,9 +29,11 @@ export type Skin = {
 /** The most places one hull is burnt. */
 const BURNS = 32;
 /** Where her own guns have burnt her: x, how far off her middle line, how far it reaches (below 0: on her belly), and 1 for plasma or 0 for powder. */
-export function scorches({ guns: { size, seats } }: FilmSpec): THREE.Vector4[] {
-  const at = seats.flatMap(({ works, x, z, belly, feed }) => {
-    const plasma = works === "phase" || works === "rail" ? 1 : 0, s = belly ? -1 : 1, reach = (ENDS[works][0]?.[0] ?? 0) * size, out = [new THREE.Vector4(x, z, s * (plasma ? 150 * size : works === "bay" ? 110 * size : Math.max(reach, 60 * size)), plasma)];
+export function scorches({ guns: { size: all, seats } }: FilmSpec): THREE.Vector4[] {
+  const at = seats.flatMap(({ works, x, z: side, belly, feed, size: own }) => {
+    // The small ones leave no mark worth a place on the list.
+    if (works === "slag") return [];
+    const size = own ?? all, z = Math.abs(side), plasma = works === "phase" || works === "rail" ? 1 : 0, s = belly ? -1 : 1, reach = (ENDS[works][0]?.[0] ?? 0) * size, out = [new THREE.Vector4(x, z, s * (plasma ? 150 * size : works === "bay" ? 110 * size : Math.max(reach, 60 * size)), plasma)];
     // Its feed has leaked too, at a joint somewhere along it.
     const a = feed[feed.length - 2], b = feed[feed.length - 1]; if (plasma && a && b) out.push(new THREE.Vector4(a[0] + (b[0] - a[0]) * 0.4, a[1] + (b[1] - a[1]) * 0.4, s * 70 * size, 1));
     return out;
@@ -130,11 +132,35 @@ function signs(): THREE.Texture {
   const t = new THREE.CanvasTexture(c); t.anisotropy = 8; return t;
 }
 
-type Look = { color: number; rough: number; metal: number; /** How readily its paint goes at the edges, and how dirty it gets. */ wear: number; grime: number };
-const LOOKS: { readonly [C in Solid]: Look } = {
+let key: THREE.Texture | null = null;
+/** The Liberation's mark, put on with a wide dry brush: a key. */
+function brushed(): THREE.Texture {
+  const c = document.createElement("canvas"), g = c.getContext("2d"); c.width = c.height = 1024; let s = 77; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  if (g) {
+    g.strokeStyle = "#fff";
+    // Many bristles make each stroke. A ring, a shank, two teeth; then where it ran.
+    const stroke = (at: (t: number) => readonly [number, number], wide: number) => { for (let b = 0; b < 46; b++) { const o = (b / 45 - 0.5) * wide, a = r() * 0.03, z = 1 - r() * 0.07; g.globalAlpha = 0.45 + r() * 0.55; g.lineWidth = wide / 34; g.beginPath(); for (let i = 0; i <= 60; i++) { const t = a + ((z - a) * i) / 60, [x, y] = at(t), [x2, y2] = at(t + 0.004), d = Math.hypot(x2 - x, y2 - y) || 1; g.lineTo(x - ((y2 - y) / d) * o, y + ((x2 - x) / d) * o); } g.stroke(); } };
+    stroke((t) => { const k = 1.9 + t * 6.5; return [505 + Math.cos(k) * 165, 285 + Math.sin(k) * 160]; }, 88); stroke((t) => [512 + t * 10, 420 + t * 480], 88); stroke((t) => [530 + t * 200, 835 - t * 6], 82); stroke((t) => [530 + t * 150, 690 - t * 4], 74);
+    g.globalAlpha = 0.8; for (let i = 0; i < 9; i++) { const x = 480 + r() * 210, y = 700 + r() * 130; g.lineWidth = 5 + r() * 9; g.beginPath(); g.moveTo(x, y); g.lineTo(x + 4, y + 50 + r() * 150); g.stroke(); }
+    g.globalCompositeOperation = "destination-out"; for (let i = 0; i < 2600; i++) { g.globalAlpha = r(); g.fillRect(r() * 1024, r() * 1024, 2 + r() * 14, 2 + r() * 9); }
+  }
+  const t = new THREE.CanvasTexture(c); t.anisotropy = 8; return t;
+}
+
+type Look = { color: number; rough: number; metal: number; /** How readily its paint goes at the edges, and how dirty it gets. */ wear: number; grime: number; /** How much of it rusts, and how much of it somebody keeps waxed. */ rust?: number; wax?: number };
+const NAVY: { readonly [C in Solid]: Look } = {
   armour: { color: 0x6c747f, rough: 0.54, metal: 0, wear: 0.95, grime: 1 }, band: { color: 0x1a294a, rough: 0.5, metal: 0, wear: 1.05, grime: 0.8 },
   dark: { color: 0x2c3036, rough: 0.6, metal: 0, wear: 0.5, grime: 0.7 }, metal: { color: 0xa2a3a3, rough: 0.43, metal: 1, wear: 0, grime: 0.9 },
   radiator: { color: 0x1d1f22, rough: 0.72, metal: 0, wear: 0.3, grime: 0.5 }, burn: { color: 0x989085, rough: 0.44, metal: 1, wear: 0, grime: 0.7 }, works: { color: 0x707377, rough: 0.56, metal: 1, wear: 0, grime: 0.7 },
+  frame: { color: 0x2c3036, rough: 0.6, metal: 0, wear: 0.5, grime: 0.7 }, weld: { color: 0x707377, rough: 0.5, metal: 1, wear: 0, grime: 0.7 }, primer: { color: 0x541210, rough: 0.5, metal: 0, wear: 0.9, grime: 0.8 }, haze: { color: 0x4a545f, rough: 0.54, metal: 0, wear: 0.95, grime: 1 }, olive: { color: 0x494c3a, rough: 0.54, metal: 0, wear: 0.95, grime: 1 },
+};
+/** The Liberation's: plate from five dead ships (a yard's own brown, a tanker's bone, a freighter's green, a navy grey), and the oxblood they put on themselves and keep waxed. Sun, plasma and dirt do to it what they do to the navy's; nobody repaints it, so it rusts. */
+const RIM: { readonly [C in Solid]: Look } = {
+  armour: { color: 0x5a493f, rough: 0.6, metal: 0, wear: 0.9, grime: 0.75, rust: 0.8 }, band: { color: 0x9c8f76, rough: 0.56, metal: 0, wear: 0.95, grime: 0.75, rust: 0.76 },
+  dark: { color: 0x2f2a27, rough: 0.62, metal: 0, wear: 0.5, grime: 0.8, rust: 0.7 }, metal: { color: 0xa39b90, rough: 0.36, metal: 1, wear: 0, grime: 0.6, rust: 0.14, wax: 0.6 },
+  radiator: { color: 0x1d1a18, rough: 0.74, metal: 0, wear: 0.3, grime: 0.5 }, burn: { color: 0x857a6f, rough: 0.4, metal: 1, wear: 0, grime: 0.6, rust: 0.1, wax: 0.4 }, works: { color: 0x6e6860, rough: 0.56, metal: 1, wear: 0, grime: 0.9, rust: 0.6 },
+  frame: { color: 0x40372f, rough: 0.6, metal: 0, wear: 0.7, grime: 0.9, rust: 0.9 }, weld: { color: 0x5b544d, rough: 0.48, metal: 1, wear: 0, grime: 0.8, rust: 0.6 },
+  primer: { color: 0x641512, rough: 0.36, metal: 0, wear: 0.7, grime: 0.5, rust: 0.42, wax: 1 }, haze: { color: 0x5d6873, rough: 0.56, metal: 0, wear: 0.95, grime: 0.6, rust: 0.78 }, olive: { color: 0x5a6152, rough: 0.58, metal: 0, wear: 0.95, grime: 0.6, rust: 0.8 },
 };
 
 /** The torn end of a piece, word for word as the stage's own hulls and shadows have it (`cinema/hull.ts`). */
@@ -161,8 +187,8 @@ float settle(float rough, float spread){ float a = rough * rough; return pow(min
 const MIRROR = "{ vec3 seen = reflect(-geometryViewDir, normal); float sky = min(1. + dot(seen, nonPerturbedNormal), 1.); reflectedLight.indirectDiffuse *= cave; reflectedLight.indirectSpecular *= shaded(saturate(dot(normal, geometryViewDir)), cave, material.roughness) * sky * sky; }";
 
 /** Plate, machinery and metal. */
-function solid(u: Skin, burns: THREE.Vector4[]): THREE.Material {
-  const t = tiles(), m = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, shadowSide: THREE.DoubleSide }), list = SOLID.map((c) => LOOKS[c]), own = { tA: { value: t.armour[0] }, tB: { value: t.armour[1] }, tC: { value: t.works[0] }, tD: { value: t.works[1] }, tE: { value: t.worked }, uBurns: { value: burns } };
+function solid(u: Skin, side: Side, burns: THREE.Vector4[]): THREE.Material {
+  const t = tiles(), m = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, shadowSide: THREE.DoubleSide }), rim = side !== "navy", looks = rim ? RIM : NAVY, list = SOLID.map((c) => looks[c]), own = { tA: { value: t.armour[0] }, tB: { value: t.armour[1] }, tC: { value: t.works[0] }, tD: { value: t.works[1] }, tE: { value: t.worked }, uBurns: { value: burns } };
   const pick = (name: string, of: (l: Look) => string, type: string) => `${type} ${name}(float c){ ${list.map((l, i) => (i === list.length - 1 ? `return ${of(l)};` : `if (c < ${i}.5) return ${of(l)};`)).join(" ")} }`, tint = new THREE.Color();
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, u, own);
@@ -182,13 +208,16 @@ function solid(u: Skin, burns: THREE.Vector4[]): THREE.Material {
           if (plasma) all.y = 1. - (1. - all.y) * (1. - k); else all.x = 1. - (1. - all.x) * (1. - k); }
         return all; }
       ${pick("paintOf", (l) => { tint.setHex(l.color); return `vec3(${[tint.r, tint.g, tint.b].map((x) => x.toFixed(4)).join(",")})`; }, "vec3")}
-      ${pick("lookOf", (l) => `vec4(${[l.rough, l.metal, l.wear, l.grime].map((x) => x.toFixed(3)).join(",")})`, "vec4")}`)
+      ${pick("lookOf", (l) => `vec4(${[l.rough, l.metal, l.wear, l.grime].map((x) => x.toFixed(3)).join(",")})`, "vec4")}
+      ${rim ? pick("rustOf", (l) => `vec2(${(l.rust ?? 0).toFixed(3)},${(l.wax ?? 0).toFixed(3)})`, "vec2") : ""}`)
       .replace("#include <clipping_planes_fragment>", `#include <clipping_planes_fragment>\n${CLIP}`)
       .replace("#include <color_fragment>", /* glsl */ `#include <color_fragment>
         float soot, hot, hole; hurt(soot, hot, hole);
-        bool engine = vCoat > 5.5 || hole > .5; vec4 look = lookOf(vCoat);
+        /* What it wears like: a frame or a weld like the dark steel, any coat of paint like armour. */
+        float kind = vCoat > 8.5 ? 1. : vCoat > 6.5 ? 2. : vCoat, rust = 0.;
+        bool engine = kind > 5.5 || hole > .5; vec4 look = lookOf(vCoat);
         /* Small parts wear the tile at a quarter of its size; under a wound's burnt-out middle is machinery. */
-        vec2 tile = hole > .5 ? vWide / 32. : vM / (engine ? 32. : vCoat > 1.5 ? 24. : 64.);
+        vec2 tile = hole > .5 ? vWide / 32. : vM / (engine ? 32. : kind > 1.5 ? 24. : 64.);
         vec4 a = engine ? texture2D(tC, tile) : texture2D(tA, tile), b = engine ? texture2D(tD, tile) : texture2D(tB, tile);
         vec4 far = texture2D(tB, vWide / vec2(1900., 620.) + .13), mid = texture2D(tB, vWide / vec2(510., 170.) + .57);
         float px = max(length(dFdx(vPlate.xy)), length(dFdy(vPlate.xy))), edge = vPlate.z <= 0. ? 0. : min(min(vPlate.x, vPlate.z - vPlate.x), min(vPlate.y, vPlate.w - vPlate.y));
@@ -197,20 +226,28 @@ function solid(u: Skin, burns: THREE.Vector4[]): THREE.Material {
         /* Paint gone at a plate's edges, more where chance says so, and in a few scuffs on the flat. */
         float near = clamp(1.25 - px * .5, 0., 1.), flake = look.z * (smoothstep(1.7 + px, 0., edge) * .56 + (g.w - .5) * .85 + (b.y - .5) * .4 + (mid.y - .5) * .5), chip = smoothstep(.5, .78 + px * .2, flake) * (1. - afar), primer = smoothstep(.38, .62 + px * .16, flake) * (1. - chip) * (1. - afar);
         float dirt = look.w * clamp(far.z * .6 + mid.z * .42 + b.z * .3 - .2 + smoothstep(2.6, 0., edge) * (b.y - .3) * .5 * near, 0., 1.);
-        vec3 paint = paintOf(vCoat) * (.94 + vTone.x * .11) * (vCoat > 5.5 ? .7 + b.x * .6 : .955 + b.x * .09);
+        vec3 paint = paintOf(vCoat) * (.94 + vTone.x * .11) * (kind > 5.5 ? .7 + b.x * .6 : .955 + b.x * .09);
         /* A few plates are replacements, in primer or an older coat. */
         if (vCoat < .5) paint *= vTone.y > .985 ? vec3(.72, .69, .66) : vTone.y > .93 ? vec3(.84, .88, .94) : vec3(1.);
         /* Years of sun and cosmic rays: colour gone out of it in patches, chalky, most on what faces up. */
-        float aged = vCoat > 1.5 ? 0. : clamp(.32 + vTop * .22 + (story.z - .5) * 1.5 + (far.y - .5) * .9 + (vTone.y - .5) * .3, 0., 1.);
+        float aged = kind > 1.5 ? 0. : clamp(.32 + vTop * .22 + (story.z - .5) * 1.5 + (far.y - .5) * .9 + (vTone.y - .5) * .3, 0., 1.);
         paint = mix(paint, dot(paint, vec3(.3, .5, .2)) * vec3(1.03, 1.01, .97) + .012, aged * (vCoat < .5 ? .38 : .2));
         /* And what flew into it: small craters, a dark pit in a ring of bare chalk. */
-        { vec2 q = vM / 7.5, i = floor(q); float dice = h13(vec3(i, 5.)); if (vCoat < 2.5 && dice > .8) { vec2 o = (fract(q) - .5 - (vec2(h13(vec3(i, 9.)), h13(vec3(i, 13.))) - .5) * .7) * 7.5; float R = .22 + .7 * pow((dice - .8) * 5., 4.), d = length(o) / R, seen = smoothstep(.9, .25, px / R) ; paint *= 1. + .3 * smoothstep(3., 1.2, d) * seen; paint *= 1. - .72 * smoothstep(1.1, .6, d) * seen; } }
+        { vec2 q = vM / 7.5, i = floor(q); float dice = h13(vec3(i, 5.)); if (kind < 2.5 && dice > .8) { vec2 o = (fract(q) - .5 - (vec2(h13(vec3(i, 9.)), h13(vec3(i, 13.))) - .5) * .7) * 7.5; float R = .22 + .7 * pow((dice - .8) * 5., 4.), d = length(o) / R, seen = smoothstep(.9, .25, px / R) ; paint *= 1. + .3 * smoothstep(3., 1.2, d) * seen; paint *= 1. - .72 * smoothstep(1.1, .6, d) * seen; } }
         /* Under the paint, a red-brown primer; under that, steel. Grease lies in pools, darkens what it wets and shines. */
-        float grease = vCoat > 2.5 ? 0. : smoothstep(.6, .78, (1. - g.z) * .55 + (1. - story.z) * .5) * .8;
+        float grease = kind > 2.5 ? 0. : smoothstep(.6, .78, (1. - g.z) * .55 + (1. - story.z) * .5) * .8;
         paint = mix(paint, vec3(.13, .096, .078), primer * .6); paint = mix(paint, vec3(.3, .303, .305) * (.75 + g.z * .4), chip); paint *= 1. - grease * .3;
+        ${rim ? /* glsl */ `{ vec2 oxide = rustOf(vCoat);
+          /* A bone stripe along the biggest of the panels they are proud of. */
+          if (vCoat > 8.5 && vCoat < 9.5 && vPlate.w > 26.) { float off = abs(abs(vPlate.y / vPlate.w - .5) * 2. - .12); paint = mix(paint, vec3(.4, .345, .24), smoothstep(.045, .03, off) * smoothstep(.2, .5, b.y + .15) * (1. - chip)); }
+          /* Rust: blooms on the flat, a soft lip round each plate, and runs down the sides below them. It fades into the paint. */
+          float run = texture2D(tB, abs(vTop) > .7 ? vWide / vec2(260., 90.) + .7 : vec2(vWide.x / 34., vWide.y / 330.) + .3).y;
+          float bloom = texture2D(tB, vWide / 176. + .2).y * .5 + texture2D(tB, vWide.yx / 58. + .6).y * .32 + texture2D(tB, vWide / 19. + .4).y * .18;
+          rust = smoothstep(.47, .72, bloom + (run - .5) * .16 + smoothstep(5., 0., edge) * (bloom - .3) * .3 + (vTone.y - .5) * .07) * oxide.x;
+          vec3 ore = mix(vec3(.062, .029, .018), vec3(.19, .084, .036), clamp(g.y * .7 + b.x * .5 - .1, 0., 1.)); paint = mix(paint, ore, rust * .88); }` : ""}
         paint *= 1. - dirt * .52; paint = mix(paint, vec3(.042, .044, .047), dirt * .26);
         /* Heat: soot, then straw, violet and blue temper on what paint is left. */
-        float baked = vCoat > 3.5 && vCoat < 4.5 ? 0. : clamp(vTone.z * 1.3 - .12 + (mid.x - .5) * .5 + (b.y - .5) * .5 * vTone.z, 0., 1.);
+        float baked = kind > 3.5 && kind < 4.5 ? 0. : clamp(vTone.z * 1.3 - .12 + (mid.x - .5) * .5 + (b.y - .5) * .5 * vTone.z, 0., 1.);
         vec3 temper = mix(vec3(.5, .39, .25), mix(vec3(.36, .25, .34), vec3(.2, .29, .47), smoothstep(.55, .85, baked)), smoothstep(.3, .6, baked));
         paint = mix(paint, temper * (.45 + b.x * .7), smoothstep(.12, .6, baked) * .7);
         /* Burns. Powder only blackens. Plasma stains the paint straw, then violet and blue, then takes it off and chars what is under it. */
@@ -224,9 +261,9 @@ function solid(u: Skin, burns: THREE.Vector4[]): THREE.Material {
       .replace("#include <roughnessmap_fragment>", /* glsl */ `
         /* Each plate was painted on its own day; along the ship some parts are kept bright and some are left. */
         float roughnessFactor = look.x + (vTone.x - .5) * .14 + (story.z - .5) * .34 + (g.z - .5) * .36 * (1. - afar * .6) + (a.w - .5) * .16;
-        roughnessFactor = mix(roughnessFactor, .44 + (g.z - .5) * .3, chip); roughnessFactor = mix(roughnessFactor, .42 + g.w * .1, grease); roughnessFactor += primer * .2 + dirt * .25 + aged * .1 - baked * .06; roughnessFactor = mix(roughnessFactor, .5 + g.w * .4, max(stain * .7, char_));
+        roughnessFactor = mix(roughnessFactor, .44 + (g.z - .5) * .3, chip); roughnessFactor = mix(roughnessFactor, .42 + g.w * .1, grease); roughnessFactor += primer * .2 + dirt * .25 + aged * .1 - baked * .06; roughnessFactor = mix(roughnessFactor, .86, rust); roughnessFactor = mix(roughnessFactor, .5 + g.w * .4, max(stain * .7, char_));
         roughnessFactor = settle(clamp(mix(roughnessFactor, .92, soot), .33, 1.), .008 + .055 * afar);`)
-      .replace("#include <metalnessmap_fragment>", "float metalnessFactor = max(look.y, chip) * (1. - smoothstep(.3, .9, dirt) * .3) * (1. - soot) * (1. - char_);")
+      .replace("#include <metalnessmap_fragment>", "float metalnessFactor = max(look.y, chip) * (1. - smoothstep(.3, .9, dirt) * .3) * (1. - soot) * (1. - char_) * (1. - rust);")
       .replace("#include <normal_fragment_maps>", /* glsl */ `
         { vec3 dpx = dFdx(-vViewPosition), dpy = dFdy(-vViewPosition); vec2 dux = dFdx(tile), duy = dFdy(tile); float det = dux.x * duy.y - dux.y * duy.x;
           if (abs(det) > 1e-14) { vec3 T = (dpx * duy.y - dpy * dux.y) / det, B = (dpy * dux.x - dpx * duy.x) / det; vec2 n = ((a.xy * 2. - 1.) + (g.xy * 2. - 1.) * .55) * (1. - afar);
@@ -238,14 +275,14 @@ function solid(u: Skin, burns: THREE.Vector4[]): THREE.Material {
         float crack = fbm(vHull * 40. / uLen + 3.);
         if (hot > 0.) totalEmissiveRadiance += burn(hot * (.35 + crack)) * .5;
         /* Radiators run hottest at the root (tone.z) and cool toward the tip: a dull cherry, never bright. */
-        if (vCoat > 3.5 && vCoat < 4.5) totalEmissiveRadiance += vec3(1.25, .2, .035) * pow(vTone.z * (.7 + .6 * mid.x), 3.) * .34 * a.z * uPower * (1. - soot);
+        if (kind > 3.5 && kind < 4.5) totalEmissiveRadiance += vec3(1.25, .2, .035) * pow(vTone.z * (.7 + .6 * mid.x), 3.) * .34 * a.z * uPower * (1. - soot);
         if (uBroke < 1e8) { float age = max(0., uT - uBroke), cool = .05 + .95 * exp(-age * .34);
           float end = smoothstep(uLen * .03, 0., keep); totalEmissiveRadiance += burn(end * cool * (crack * 1.9 - .25)) * .3; diffuseColor.rgb *= 1. - smoothstep(uLen * .14, 0., keep) * .8;
           if (!gl_FrontFacing) { float deck = step(.72, fract(vHull.y / 13.)) + step(.8, fract(vHull.x / 17.)); diffuseColor.rgb = vec3(.03);
             totalEmissiveRadiance += burn(smoothstep(uLen * .22, 0., keep) * cool * (crack * 1.7 - .35) * (.8 + .2 * sin(uT * 9. + vHull.x * .1))) * (.35 + .4 * min(1., deck)); } }
         else if (!gl_FrontFacing) diffuseColor.rgb *= .25;`);
   };
-  m.customProgramCacheKey = () => "film-ship-solid";
+  m.customProgramCacheKey = () => `film-ship-solid-${side}`;
   return m;
 }
 
@@ -276,21 +313,23 @@ const LIGHTS: { readonly [L in Lit]: (u: Skin, side: Side) => THREE.Material } =
     float back = (.35 + 1.5 * (1. - d) * (1. - d)) * (.93 + .07 * sin(uT * 5. + vHull.z)), wall = pow(max(0., 1. - d), 2.2) * .5 + .012;
     col = uFire * 7. * burnt * (vTone.z > .5 ? back : wall) * ${LAMPS};`, { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor }),
   bay: (u) => lit(u, {}, "", `col = vec3(1.6, 1.32, .98) * ${LAMPS};`),
-  sign: (u) => {
-    const m = new THREE.MeshStandardMaterial({ map: tiles().signs, transparent: true, color: 0xd4dae0, roughness: 0.6, metalness: 0.05, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, depthWrite: false });
+  sign: (u) => stencil(u, tiles().signs, 0xd4dae0), mark: (u) => stencil(u, (key ??= brushed()), 0x9a907a),
+};
+/** Paint laid over the plates through a stencil or with a brush: it goes when the plate under it does. */
+function stencil(u: Skin, map: THREE.Texture, color: number): THREE.Material {
+    const m = new THREE.MeshStandardMaterial({ map, transparent: true, color, roughness: 0.6, metalness: 0.05, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, depthWrite: false });
     m.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, u);
       sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vHull; uniform mat4 uToHull;").replace("#include <project_vertex>", `#include <project_vertex>\n${TO_HULL}`);
       sh.fragmentShader = sh.fragmentShader.replace("#include <common>", `#include <common>\n${TORN}`).replace("#include <clipping_planes_fragment>", `#include <clipping_planes_fragment>\n${CLIP}`).replace("#include <color_fragment>", "#include <color_fragment>\n{ float soot, hot, hole; hurt(soot, hot, hole); diffuseColor.a *= 1. - soot; }");
     };
     m.customProgramCacheKey = () => "film-ship-sign"; return m;
-  },
-};
+}
 
 /** New materials for one piece of a ship, by what each mesh is made of. The textures in them are shared: throw the materials away, keep those. */
 export function coats(u: Skin, side: Side, burns: THREE.Vector4[]): (made: "solid" | Lit) => THREE.Material {
   const had = new Map<"solid" | Lit, THREE.Material>();
-  return (c) => { let m = had.get(c); if (!m) had.set(c, (m = c === "solid" ? solid(u, burns) : LIGHTS[c](u, side))); return m; };
+  return (c) => { let m = had.get(c); if (!m) had.set(c, (m = c === "solid" ? solid(u, side, burns) : LIGHTS[c](u, side))); return m; };
 }
 
 /** What `guns.ts` lays is made of: steel that has been out for years. The navy's has a little rust at the joints, and burns
@@ -298,7 +337,7 @@ export function coats(u: Skin, side: Side, burns: THREE.Vector4[]): (made: "soli
  *  dark, 1 lit from its breech to its mouth, stage by stage (`firing.ts`). */
 export function gunSkin(side: Side): { material: THREE.MeshStandardMaterial; charge: { value: number } } {
   const navy = side === "navy", m = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide }), charge = { value: 0 }, tint = new THREE.Color(), rgb = (hex: number) => { tint.setHex(hex); return `vec3(${[tint.r, tint.g, tint.b].map((x) => x.toFixed(4)).join(",")})`; };
-  const paint: { readonly [C in Solid]: number } = navy ? { armour: 0x5e6262, band: 0x2a3650, dark: 0x2a2b2d, metal: 0x74736f, radiator: 0x1b1a19, burn: 0x7c756c, works: 0x292a2b } : { armour: 0x7a5034, band: 0x596046, dark: 0x2f2621, metal: 0x8f8270, radiator: 0x1b1613, burn: 0x7a6958, works: 0x2f2621 };
+  const paint: { readonly [C in Solid]: number } = navy ? { armour: 0x5e6262, band: 0x2a3650, dark: 0x2a2b2d, metal: 0x74736f, radiator: 0x1b1a19, burn: 0x7c756c, works: 0x292a2b, frame: 0x2a2b2d, weld: 0x74736f, primer: 0x541210, haze: 0x5e6262, olive: 0x5e6262 } : { armour: 0x5d4a3d, band: 0x596046, dark: 0x2f2621, metal: 0x8f8270, radiator: 0x1b1613, burn: 0x7a6958, works: 0x2f2621, frame: 0x2f2621, weld: 0x8f8270, primer: 0x641512, haze: 0x56616d, olive: 0x596046 };
   m.onBeforeCompile = (sh) => {
     const t = tiles(); Object.assign(sh.uniforms, { tA: { value: t.armour[0] }, tB: { value: t.armour[1] }, tE: { value: t.worked }, uCharge: charge });
     sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute vec4 aSize, aTone; varying vec4 vPlate, vTone; varying float vCoat; varying vec3 vAt, vUp;").replace("#include <project_vertex>", "#include <project_vertex>\nvUp = normalMatrix * vec3(0., 1., 0.); vPlate = vec4(uv, aSize.xy * .01); vTone = aTone; vCoat = aSize.z; vAt = position;");
@@ -311,7 +350,7 @@ export function gunSkin(side: Side): { material: THREE.MeshStandardMaterial; cha
         float px = max(length(dFdx(vPlate.xy)), length(dFdy(vPlate.xy))), edge = vPlate.z <= 0. ? 9. : min(min(vPlate.x, vPlate.z - vPlate.x), min(vPlate.y, vPlate.w - vPlate.y)), afar = smoothstep(.4, 2.4, px);
         bool bare = (vCoat > 2.5 && vCoat < 3.5) || (vCoat > 4.5 && vCoat < 5.5), steel = vCoat > 2.5 && vCoat < 3.5, coil = vCoat > 3.5 && vCoat < 4.5;
         /* Rust: thick by the seams, thin and in runs on the flat, less on what is rubbed or oiled. */
-        float run = texture2D(tB, vec2(tile.x * 2.2, tile.y * .16) + .3).y, rust = smoothstep(${navy ? ".56, .95" : ".38, .84"}, b.y * .42 + mid.y * .4 + run * .28 + smoothstep(1.4, 0., edge) * .2 + (vTone.y - .5) * .16) * (steel ? ${navy ? ".3" : ".45"} : coil ? 0. : ${navy ? ".66" : ".85"});
+        float run = texture2D(tB, vec2(tile.x * 2.2, tile.y * .16) + .3).y, rust = smoothstep(${navy ? ".56, .95" : ".44, .92"}, b.y * .42 + mid.y * .4 + run * .28 + smoothstep(1.4, 0., edge) * .2 + (vTone.y - .5) * .16) * (steel ? ${navy ? ".3" : ".45"} : coil ? 0. : ${navy ? ".66" : ".74"});
         float flake = smoothstep(.55 + px, 0., edge) * .6 + (g.w - .5) * .7 + (grit.y - .5) * .35, rub = coil || bare ? 0. : smoothstep(.44, .72 + px * .3, flake) * (1. - afar * .7) * (1. - rust * .6), grease = coil || bare ? 0. : smoothstep(.58, .74, (1. - g.z) * .6 + (1. - mid.x) * .42) * .85 * (1. - rust);
         /* Rust doesn't last where a muzzle gets this hot. */
         float baked = coil ? 0. : clamp(vTone.z * 1.25 - .1 + (mid.x - .5) * .4 + (grit.y - .5) * .3 * vTone.z, 0., 1.); rust *= 1. - smoothstep(.05, .4, baked);

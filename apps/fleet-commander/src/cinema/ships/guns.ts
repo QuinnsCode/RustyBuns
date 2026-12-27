@@ -10,9 +10,9 @@ import { Kit, type P, type Plating, type Quad, type Solid, add, away } from "./k
 import type { Works } from "./specs.ts";
 
 /** How far up the hinge is, and where the barrels end. */
-export const HINGE: { readonly [W in Works]: number } = { phase: 52, rail: 58, heavy: 50, bay: 0, guard: 20, box: 46, horn: 78 };
+export const HINGE: { readonly [W in Works]: number } = { phase: 52, rail: 58, heavy: 50, bay: 0, guard: 20, slag: 34, box: 46, horn: 78 };
 export const ENDS: { readonly [W in Works]: readonly P[] } = {
-  phase: [[176, 0, -30], [184, 12, 0], [176, 0, 30]], rail: [[352, 0, 0]], heavy: [[226, 0, -24], [226, 0, 24]], guard: [[58, 4, -5], [58, 4, 5], [58, -4, -5], [58, -4, 5]], box: [[92, 14, -24], [92, 14, 24], [92, -14, -24], [92, -14, 24]], horn: [[1010, 0, 0]],
+  phase: [[176, 0, -30], [184, 12, 0], [176, 0, 30]], rail: [[352, 0, 0]], heavy: [[226, 0, -24], [226, 0, 24]], guard: [[58, 4, -5], [58, 4, 5], [58, -4, -5], [58, -4, 5]], slag: [[86, 0, -15], [86, 0, 15]], box: [[92, 14, -24], [92, 14, 24], [92, -14, -24], [92, -14, 24]], horn: [[1010, 0, 0]],
   bay: Array.from({ length: 8 }, (_, i): P => [(i % 4) * 38 - 57, 0, i < 4 ? -21 : 21]),
 };
 export type Gun = { foot: THREE.BufferGeometry; head: THREE.BufferGeometry | null; arms: THREE.BufferGeometry | null; slide: THREE.BufferGeometry | null; /** One leaf of a bay's doors, its hinge along the outside edge. */ leaf: THREE.BufferGeometry | null };
@@ -172,8 +172,25 @@ const GUNS: { readonly [W in Works]: Draw } = {
   // The small quick ones: four barrels in a square cage, a box of rounds, its own radar.
   guard: {
     foot: (k) => { base(k, 18, 11, 1); },
-    head: (k) => { k.block("dark", -2, 13.5, 0, 30, 3, 28, 0.5); for (const s of [1, -1] as const) shell(k, 12 * s, [[-10, 14, 28, 2.4], [-3, 14, 31, 2.4], [5, 14, 31, 2.4], [12, 14, 21, 2.2]], { ...PLATE, size: [9, 7], thick: [0.2, 0.5] }); pin(k, 20, 14.6, 4); k.block("armour", -17, 22, 0, 13, 15, 22, 0.8); for (const z of [-6, 6]) k.block("dark", -17, 22, z, 14, 16, 2, 0.3); belt(k, [-12, 29, 0], [0, 26, 0], 5, 2); k.block("dark", -4, 34, -12, 4, 6, 4, 0.4); k.block("metal", -2, 39, -12, 3, 7, 11, 0.5); },
+    head: (k) => { k.block("dark", -2, 13.5, 0, 30, 3, 28, 0.5); for (const s of [1, -1] as const) shell(k, 12 * s, [[-10, 14, 28, 2.4], [-3, 14, 31, 2.4], [5, 14, 31, 2.4], [12, 14, 21, 2.2]], { ...PLATE, size: [9, 7], thick: [0.2, 0.5] }); pin(k, 20, 14.6, 4); k.block("armour", -17, 22, 0, 13, 15, 22, 0.8); for (const z of [-6, 6]) k.block("dark", -17, 22, z, 14, 16, 2, 0.3); belt(k, [-12, 29, 0], [0, 26, 0], 5, 2);
+      // It finds its own marks: a flat search panel over the breech, tipped back, and a pair of eyes beside it. Nobody aboard is quick enough.
+      k.block("dark", -14, 34, 0, 7, 9, 9, 0.5); k.at(-11, 45, 0, () => { k.block("armour", 0, 0, 0, 5, 17, 25, 0.7); k.block("dark", 2.8, 0, 0, 1, 14.4, 22.4, 0.2); for (let i = 0; i < 4; i++) for (let j = 0; j < 6; j++) k.block("metal", 3.5, (i - 1.5) * 3.5, (j - 2.5) * 3.6, 0.7, 2.6, 2.7, 0.15); k.block("dark", -3.4, 0, 0, 3, 11, 15, 0.4); }, [0, 0, 0.22]); eyes(k, 1, 36, -14, 3); },
     arms: (k) => { k.block("dark", 2, 0, 0, 22, 13, 16, 1); k.block("armour", 16, 0, 0, 12, 17, 17, 0.8); for (const [x, y, z] of ENDS.guard) { k.block("dark", 34, y, z, 30, 4, 4, 0.3); k.hot(0.8, () => { k.block("burn", x - 5, y, z, 10, 4.6, 4.6, 0.4); k.block("dark", x + 0.1, y, z, 0.6, 2.4, 2.4); }); } for (const x of [30, 41]) frame(k, "metal", x, 2, 0, 0, 9.4, 7, 0.3); },
+  },
+  // A slag thrower: two short square barrels as wide as they can be made, and behind them the pot that keeps the slag
+  // hot. It isn't aimed at a craft but at where a wing of them has to fly.
+  slag: {
+    foot: (k) => base(k, 32, 17, 2),
+    head: (k) => {
+      k.block("dark", -4, 21, 0, 62, 5, 62, 0.8); for (const s of [1, -1] as const) { shell(k, 33 * s, [[-26, 21, 40, 3.6], [-12, 21, 50, 3.6], [12, 21, 50, 3.6], [28, 21, 33, 3.4]], { ...PLATE, size: [16, 12], thick: [0.3, 0.8] }); ram(k, [-26, 24, 25 * s], [16, 27, 25 * s], 2.8); }
+      pin(k, 34, 35, 6); eyes(k, 6, 58, -33, 3.6);
+      // The pot, hooped, with the two chutes that feed the breeches.
+      k.hot(0.35, () => { k.lathe("dark", [-37, 24, 0], Y, [[0, 0], [0, 15], [3, 17], [24, 17], [28, 14], [30, 0]], 28); for (const y of [30, 38, 46]) k.lathe("metal", [-37, y, 0], Y, [[0, 17], [0, 18.4], [2.2, 18.4], [2.2, 17]], 28); }); for (const z of [-11, 11]) belt(k, [-30, 48, z], [-10, 42, z], 8, 5);
+    },
+    arms: (k) => {
+      k.block("dark", -4, 0, 0, 34, 26, 56, 1.2); k.block("armour", 14, 0, 0, 10, 30, 60, 1); fins(k, -8, 14, 0, 26, 7, 50, 8);
+      for (const z of [-15, 15]) { k.block("armour", 29, 0, z, 22, 24, 25, 1); for (const y of [1, -1]) k.tube("dark", [6, y * 15.5, z], [46, y * 15.5, z], 2.3, 2.3, 12, true); k.hot(0.35, () => { k.block("dark", 52, 0, z, 26, 17, 18, 0.5); for (let i = 0; i < 4; i++) frame(k, i % 2 ? "dark" : "metal", 43.5 + i * 5.4, 2.4, 0, z, 11, 7, 0.25); }); muzzle(k, 0, z, 63, 86, 12.5, 7.4, 2); }
+    },
   },
   // Four torpedo cells in a rack, each with its own door, slung between two arms.
   box: {
@@ -229,7 +246,7 @@ export function trunk(path: readonly P[], size: number, up: 1 | -1): THREE.Buffe
 }
 /** What fills the gap under a mount where the deck falls away from it, `deep` metres of a full-size one. */
 export function plinth(works: Works, size: number, deep: number): THREE.BufferGeometry | null {
-  const k = new Kit(23, 2), r = works === "guard" ? 26 : 84; k.unit = size;
+  const k = new Kit(23, 2), r = works === "guard" ? 26 : works === "slag" ? 40 : 84; k.unit = size;
   if (works === "bay") for (const s of [1, -1]) { k.block("dark", 0, 2 - deep / 2, s * 66, 226, deep + 8, 14, 1); k.block("dark", s * 108, 2 - deep / 2, 0, 14, deep + 8, 130, 1); }
   else { k.lathe("dark", [0, -deep - 6, 0], [0, 1, 0], [[0, r * 1.05], [deep, r * 1.05], [deep + 6, r * 0.99], [deep + 6, 0]], 40, { ao: [0.4, 0.9, 1, 1] }); round(12, (c, s) => k.box("dark", [c * r * 1.05, -deep - 6, s * r * 1.05], { u: [c, 0, s], n: [0, 1, 0], v: [-s, 0, c] }, [r * 0.05, deep + 2, r * 0.03], 0.5)); }
   return k.geometry().get("solid") ?? null;

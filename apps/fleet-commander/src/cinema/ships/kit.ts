@@ -7,9 +7,9 @@ import * as THREE from "three";
 export type P = readonly [x: number, y: number, z: number];
 export type Quad = readonly [P, P, P, P];
 /** What a face is made of. The first are solid, in the order surface.ts paints them; the rest are lit. */
-export const SOLID = ["armour", "band", "dark", "metal", "radiator", "burn", "works"] as const;
+export const SOLID = ["armour", "band", "dark", "metal", "radiator", "burn", "works", "frame", "weld", "primer", "haze", "olive"] as const;
 export type Solid = (typeof SOLID)[number];
-export const LIT = ["port", "lamp", "throat", "bay", "sign"] as const;
+export const LIT = ["port", "lamp", "throat", "bay", "sign", "mark"] as const;
 export type Lit = (typeof LIT)[number];
 export type Coat = Solid | Lit;
 type Four = readonly [number, number, number, number];
@@ -78,6 +78,8 @@ export class Kit {
   sky = 1;
   /** Metres to one unit of what is being built: a smaller ship drawn from the big one's lines still wears full-size plates and ports. */
   unit = 1;
+  /** Turned shapes come out as one sheet of metal, not worn along the edge of every facet: for ones that are painted. */
+  seamless = false;
   readonly fine: boolean;
   /** `detail`: 2 is every bevel, fitting and pipe; 1 is the same ship from far off, plate for plate; 0 is her big faces and nothing else. */
   constructor(private seed = 7, readonly detail: 0 | 1 | 2 = 2) { this.fine = detail === 2; }
@@ -85,7 +87,7 @@ export class Kit {
   r(): number { this.seed = (this.seed + 0x6d2b79f5) | 0; let t = Math.imul(this.seed ^ (this.seed >>> 15), 1 | this.seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }
   span(a: number, b: number) { return a + (b - a) * this.r(); }
   /** Small things that a far ship goes without: what they roll doesn't change what comes after. */
-  private small(f: () => void) { const was = this.seed; if (this.fine) f(); this.seed = was; this.r(); }
+  small(f: () => void) { const was = this.seed; if (this.fine) f(); this.seed = was; this.r(); }
 
   /** Builds `f` moved, turned or mirrored by `m`. */
   within(m: THREE.Matrix4, f: () => void) {
@@ -281,7 +283,7 @@ export class Kit {
       for (let i = 0; i < seg; i++) {
         const d0 = dir[i]!, d1 = dir[i + 1]!, p = (x: number, r: number, d: P) => add(add(o, w, x), d, r), nn = (d: P): P => { const n = unit(add([d[0] * run, d[1] * run, d[2] * run], w, slope)); return inside ? [-n[0], -n[1], -n[2]] : n; };
         const q: Quad = [p(x0, r0, d0), p(x0, r0, d1), p(x1, r1, d1), p(x1, r1, d0)], n: Quad = [nn(d0), nn(d1), nn(d1), nn(d0)], uv0 = [(i / seg) * 6.283 * far, x0] as const;
-        if (inside) this.quad(coat, [q[0], q[3], q[2], q[1]], { tone, uv0: [x0 / g, (i / seg) * 6.283 * far], normals: [n[0], n[3], n[2], n[1]], ao: [s0, s1, s1, s0] }); else this.quad(coat, q, { tone, uv0, normals: n, ao: [s0, s0, s1, s1] });
+        if (inside) this.quad(coat, [q[0], q[3], q[2], q[1]], { tone, uv0: [x0 / g, (i / seg) * 6.283 * far], normals: [n[0], n[3], n[2], n[1]], ao: [s0, s1, s1, s0] }); else { const across = (6.283 * far * g) / seg, [u, v] = [uv0[0] * g + 300, x0 * g + 300]; this.quad(coat, q, { tone, uv0, normals: n, ao: [s0, s0, s1, s1], ...(this.seamless ? { part: { at: [[u, v], [u + across, v], [u + across, v + l * g], [u, v + l * g]], w: 655, h: 655 } } : {}) }); }
       }
     }
     if (caps) for (const [[x, r], s] of [[profile[0]!, -1], [profile[profile.length - 1]!, 1]] as const) { const n: P = s > 0 ? w : [-w[0], -w[1], -w[2]], c = add(o, w, x); for (let i = 0; i < seg; i++) { const a = add(c, dir[i]!, r), b = add(c, dir[i + 1]!, r); this.quad(coat, s > 0 ? [c, a, b, b] : [c, b, a, a], { tone, normals: [n, n, n, n] }); } }

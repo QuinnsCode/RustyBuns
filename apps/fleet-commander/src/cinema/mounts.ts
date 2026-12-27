@@ -14,9 +14,9 @@ import { TIPS } from "./missiles.ts";
 import { chance, smooth, type Tip, type Volley } from "./staging.ts";
 
 /** Three beams that meet on the mark; a pair of long rails; a pair of heavy barrels; a missile bay under doors; four small barrels; a box of torpedo tubes; one very long ribbed gun with a bell for a mouth, that is only there on a ship that uses it. */
-export type Works = "phase" | "rail" | "heavy" | "bay" | "guard" | "box" | "horn";
+export type Works = "phase" | "rail" | "heavy" | "bay" | "guard" | "slag" | "box" | "horn";
 /** What throws each kind of shot. The lance has the whole ship for a barrel. */
-export const WORKS: { readonly [G in Volley["gun"]]: Works | null } = { phase: "phase", ballista: "rail", heat: "heavy", bolt: "heavy", missile: "bay", pdc: "guard", flak: "guard", torp: "box", boom: "horn", lance: null };
+export const WORKS: { readonly [G in Volley["gun"]]: Works | null } = { phase: "phase", ballista: "rail", heat: "heavy", bolt: "heavy", missile: "bay", pdc: "guard", flak: "slag", torp: "box", boom: "horn", lance: null };
 
 /** A seat: how far along the hull and out from its middle (metres, one to each side unless `z` is 0), on its back or its belly. */
 type Seat = readonly [works: Works, x: number, z: number, belly?: true];
@@ -53,9 +53,9 @@ const tube = (from: number, to: number, y: number, z: number, r: number, seg = 1
 const both = (f: (s: 1 | -1) => Part[]): Part[] => [...f(1), ...f(-1)];
 
 /** How far up the hinge is, and where the barrels end, in metres of a full-size mount. */
-const HINGE: { readonly [W in Works]: number } = { phase: 52, rail: 58, heavy: 50, bay: 0, guard: 20, box: 46, horn: 78 };
+const HINGE: { readonly [W in Works]: number } = { phase: 52, rail: 58, heavy: 50, bay: 0, guard: 20, slag: 34, box: 46, horn: 78 };
 export const ENDS: { readonly [W in Works]: readonly Vec[] } = {
-  phase: [[176, 0, -30], [184, 12, 0], [176, 0, 30]], rail: [[352, 0, 0]], heavy: [[226, 0, -24], [226, 0, 24]], guard: [[58, 4, -5], [58, 4, 5], [58, -4, -5], [58, -4, 5]], box: [[92, 14, -24], [92, 14, 24], [92, -14, -24], [92, -14, 24]],
+  phase: [[176, 0, -30], [184, 12, 0], [176, 0, 30]], rail: [[352, 0, 0]], heavy: [[226, 0, -24], [226, 0, 24]], guard: [[58, 4, -5], [58, 4, 5], [58, -4, -5], [58, -4, 5]], slag: [[86, 0, -15], [86, 0, 15]], box: [[92, 14, -24], [92, 14, 24], [92, -14, -24], [92, -14, 24]],
   horn: [[1010, 0, 0]],
   bay: Array.from({ length: 8 }, (_, i): Vec => [(i % 4) * 38 - 57, 0, i < 4 ? -21 : 21]),
 };
@@ -82,6 +82,8 @@ const BUILDS: { readonly [W in Works]: { foot: Part[]; head: Part[]; arms: Part[
     arms: [[tube(-60, 965, 0, 0, 23, 20), "hull"], [tube(-90, 120, 0, 0, 42, 20), "dark"], ...Array.from({ length: 13 }, (_, i): Part => [tube(170 + i * 58, 192 + i * 58, 0, 0, 37 - i * 0.7, 20), i % 3 ? "dark" : "trim"]), ...both((s) => [[box(430, -30, s * 16, 760, 12, 8), "trim"]]),
       ...[0, 1, 2, 3].map((i): Part => [tube(930 + i * 20, 951 + i * 20, 0, 0, 30 + i * 8, 24), i === 3 ? "trim" : "hull"])],
   },
+  // Only the film ships carry one, and guns.ts draws it.
+  slag: { foot: [], head: [], arms: [] },
   guard: { foot: [[drum(22, 12, -5, 18), "dark"], [drum(18, 10, 5, 18), "hull"]], head: [[new THREE.SphereGeometry(17, 18, 12).translate(0, 18, 0), "trim"], [box(-16, 20, 0, 18, 18, 22), "dark"]], arms: [[box(12, 0, 0, 20, 16, 18), "dark"], ...ENDS.guard.map(([x, y, z]): Part => [tube(16, x, y, z, 2.2, 8), "hull"])] },
   box: { foot: [[drum(50, 12, -6), "dark"], [drum(42, 14, 5), "hull"]], head: [...both((s): Part[] => [[box(-6, 36, s * 52, 70, 46, 10), "hull"]])], arms: [[box(10, 0, 0, 150, 62, 90), "hull"], [box(86, 0, 0, 6, 68, 96), "trim"], ...ENDS.box.map(([x, y, z]): Part => [tube(x - 6, x - 1, y, z, 11), "dark"])] },
   bay: {
@@ -119,13 +121,14 @@ export class Mounts {
   ready: { at: number; way: (t: number) => THREE.Vector3 } | null = null;
   constructor(readonly kind: ShipKind, hull: THREE.Object3D, guns?: FineGuns | null, own?: FilmSpec["guns"]) {
     const solid = solidIn(guns?.metal ?? STEEL), made = own && guns ? guns : null;
-    const fit = own ? { size: own.size, seats: own.seats.map((s) => ({ ...s, feed: s.feed as readonly (readonly [number, number])[] | undefined })) } : FITS[kind] && { size: FITS[kind].size, seats: FITS[kind].seats.map(([works, x, z, belly]) => ({ works, x, z, belly: !!belly, feed: undefined })) }, side = SHEETS[kind].side, tall = SHEETS[kind].height * 2, ray = new THREE.Raycaster();
+    const fit = own ? { size: own.size, seats: own.seats.map((s) => ({ ...s, feed: s.feed as readonly (readonly [number, number])[] | undefined })) } : FITS[kind] && { size: FITS[kind].size, seats: FITS[kind].seats.map(([works, x, z, belly]) => ({ works, x, z, belly: !!belly, feed: undefined, size: undefined, alone: undefined })) }, side = SHEETS[kind].side, tall = SHEETS[kind].height * 2, ray = new THREE.Raycaster();
     if (!fit) return;
     hull.updateMatrixWorld(true);
     /** The deck at a place, seen from straight above it (or below). */
     const deck = (x: number, z: number, up: 1 | -1) => { ray.set(V(x, up * tall, z), V(0, -up, 0)); const hit = ray.intersectObject(hull, true)[0]; return hit ? hit.point.y : null; };
-    const trunks: Part[] = [], k = fit.size;
-    for (const { works, x, z: out, belly, feed: runs } of fit.seats) for (const z of out ? [out, -out] : [0]) {
+    const trunks: Part[] = [];
+    for (const { works, x, z: out, belly, feed: runs, size: own1, alone } of fit.seats) for (const z of alone ? [out] : out ? [out, -out] : [0]) {
+      const k = own1 ?? fit.size;
       const up = belly ? -1 : 1, r = 46 * k, feet = [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]].flatMap(([a, b]) => deck(x + a!, z + b!, up) ?? []);
       if (!feet.length) continue;
       // Level on its highest corner: a ring of its own fills the rest.
@@ -151,7 +154,7 @@ export class Mounts {
       }
       // Power: from the reactors, amidships and aft, out along the deck to it, and a bank beside it that holds the next shot.
       const feed: THREE.Vector3[] = [], from = V(-SHEETS[kind].length * 0.12, 0, Math.sign(z) * Math.min(Math.abs(z), 70 * k));
-      if (runs ? runs.length : works !== "guard" && works !== "horn") {
+      if (runs ? runs.length : works !== "guard" && works !== "slag" && works !== "horn") {
         for (const [px, pz] of runs?.map(([a, b]) => [a, b * (Math.sign(z) || 1)] as const) ?? ([[from.x, from.z], [x - 130 * k, from.z], [x - 130 * k, z], [x - 66 * k, z]] as const)) { const last = feed.at(-1), steps = last ? Math.max(1, Math.round(Math.hypot(px - last.x, pz - last.z) / (110 * k))) : 1; for (let i = 1; i <= steps; i++) { const qx = last ? last.x + ((px - last.x) * i) / steps : px, qz = last ? last.z + ((pz - last.z) * i) / steps : pz, dy = deck(qx, qz, up); if (dy !== null) feed.push(V(qx, dy + up * 7 * k, qz)); } }
         if (made && lay) {
           const line = made.trunk(feed.map((p) => [p.x, p.y - up * 7 * k, p.z] as const), k, up);
@@ -172,7 +175,7 @@ export class Mounts {
   /** The mount a volley comes from: of the right kind, on a side that can see its mark, nearest where it was asked to be
    *  and with the least else to do. `way`: which way the mark is, in the ship's own frame. */
   seat(v: Volley, where: Vec, way: (t: number) => THREE.Vector3): Mount | null {
-    const had = this.seated.get(v), s = fineSpec(this.kind)?.size ?? SHEETS[this.kind], works = WORKS[v.gun];
+    const had = this.seated.get(v), s = fineSpec(this.kind)?.size ?? SHEETS[this.kind], asked = WORKS[v.gun], works = asked === "slag" && !this.all.some((m) => m.works === "slag") ? "guard" : asked;
     if (had) return had;
     const to = way(v.start).normalize(), cost = (m: Mount) => Math.abs(m.at.x / (s.length / 2) - where[0]) + Math.abs(m.at.z / (s.beam / 2) - where[2]) * 0.8 + (to.y * m.up < -0.03 ? 6 : 0) + (where[1] * m.up < 0 ? 2 : 0) + (m.works === "bay" ? 0 : Math.max(0, -to.z * Math.sign(m.at.z)) * 0.5) + m.jobs.filter((j) => v.start < j.end + 0.6 && v.end > j.start - 0.6).length * 0.7;
     const m = this.all.filter((m) => m.works === works).sort((a, b) => cost(a) - cost(b))[0];
@@ -184,7 +187,7 @@ export class Mounts {
 
   /** Which way it points at second `t`: it comes round before its first shot, follows its mark, and stays there. */
   points(m: Mount, t: number): { yaw: number; pitch: number } {
-    let yaw = m.at.x < -SHEETS[this.kind].length * 0.26 && m.works !== "guard" ? Math.PI * 0.06 * Math.sign(m.at.z || 1) : 0, pitch = 0.05;
+    let yaw = m.at.x < -SHEETS[this.kind].length * 0.26 && m.works !== "guard" && m.works !== "slag" ? Math.PI * 0.06 * Math.sign(m.at.z || 1) : 0, pitch = 0.05;
     // Standing to: slowly, one after the next, so nothing shows.
     const early = this.ready ? { start: this.ready.at + 7 + Math.abs(m.at.x) * 0.0012, end: this.ready.at, way: this.ready.way, slow: 7 } : null;
     for (const j of early ? [early, ...m.jobs] : m.jobs) {
@@ -226,13 +229,13 @@ export class Mounts {
   /** Everything swung to where it is at second `t`, and its power on its way to it. `place`: from the hull's frame to the world's. */
   at(t: number, fire: Fire, place: (p: THREE.Vector3) => THREE.Vector3, unit: number, live: boolean) {
     for (const m of this.all) {
-      if (m.works === "horn") m.root.visible = m.jobs.length > 0;
+      if (m.works === "horn" && !m.film) m.root.visible = m.jobs.length > 0;
       if (m.works === "bay") { let open = 0; const from = this.ready?.at ?? Infinity; for (const j of m.jobs) open = Math.max(open, t < j.start ? smooth((t - from) / 5) : 0, smooth((t - j.start + OPENS + 0.4) / OPENS) * (1 - smooth((t - j.end - 1.6) / OPENS))); for (const d of m.doors) d.rotation.x = open * 1.9; if (live && open > 0.1) this.glow(m, t, fire, place, unit, open); continue; }
       const { yaw, pitch } = this.points(m, t), back = this.kick(m, t);
       if (m.film) this.fires(m, m.film, t, live, yaw, pitch);
       else { m.head.rotation.y = yaw; m.arms.rotation.z = pitch; m.arms.position.x = -(m.works === "horn" ? 120 : m.works === "rail" ? 46 : m.works === "heavy" ? 26 : 0) * back * Math.cos(pitch); }
-      if (live && this.ready && m.works !== "guard" && t > this.ready.at && t < this.ready.at + 14) this.flow(m, t, fire, place, m.size * unit, 0x4f8ad0, 0.4 * smooth((t - this.ready.at) / 3) * (1 - smooth((t - this.ready.at - 10) / 4)));
-      if (live && m.works !== "guard" && m.jobs.length) this.charge(m, t, fire, place, unit);
+      if (live && this.ready && m.works !== "guard" && m.works !== "slag" && t > this.ready.at && t < this.ready.at + 14) this.flow(m, t, fire, place, m.size * unit, 0x4f8ad0, 0.4 * smooth((t - this.ready.at) / 3) * (1 - smooth((t - this.ready.at - 10) / 4)));
+      if (live && m.works !== "guard" && m.works !== "slag" && m.jobs.length) this.charge(m, t, fire, place, unit);
     }
   }
   /** Red working lamps down inside an open bay. */
