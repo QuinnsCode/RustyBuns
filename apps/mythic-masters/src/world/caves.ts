@@ -37,13 +37,13 @@ export interface Theme {
   props: ("timbers" | "rails" | "carts" | "wreck" | "roots" | "fence")[];
 }
 export const THEMES: Record<number, Theme> = {
-  1: { name: "The old bog-iron mine", rock: 0x6a4a34, floor: 0x5a3a26, water: 0x8a3a1a, lamp: 0xffa04a, fog: { color: 0x0d0a0a, near: 12, far: 54 }, light: "lamps", props: ["timbers"] },
-  2: { name: "The played-out coal seam", rock: 0x2a2826, floor: 0x1e1c1a, water: 0x2a3438, lamp: 0xffc070, fog: { color: 0x07080a, near: 11, far: 50 }, light: "lamps", props: ["timbers", "rails", "carts"] },
+  1: { name: "The old bog-iron mine", rock: 0x705444, floor: 0x5c4638, water: 0x8a3a1a, lamp: 0xffa04a, fog: { color: 0x0d0a0a, near: 12, far: 54 }, light: "lamps", props: ["timbers"] },
+  2: { name: "The played-out coal seam", rock: 0x4c4946, floor: 0x3a3835, water: 0x2a3438, lamp: 0xffc070, fog: { color: 0x07080a, near: 11, far: 50 }, light: "lamps", props: ["timbers", "rails", "carts"] },
   3: { name: "The talus cave", rock: 0x8a8884, floor: 0x6a6864, water: 0x3a5a6a, lamp: 0xcfe4ff, fog: { color: 0x0c1118, near: 13, far: 58 }, light: "glow", props: [] },
-  4: { name: "The lava tube", rock: 0x2e2a2a, floor: 0x3a3230, water: 0x2a4a4a, lamp: 0xd8f0c8, fog: { color: 0x0a1012, near: 13, far: 58 }, light: "sky", props: [] },
+  4: { name: "The lava tube", rock: 0x524a46, floor: 0x4a423e, water: 0x2a4a4a, lamp: 0xd8f0c8, fog: { color: 0x0a1012, near: 13, far: 58 }, light: "sky", props: [] },
   5: { name: "The sea cave and the wreck", rock: 0xb8ae98, floor: 0x9a8e78, water: 0x2a6a7a, lamp: 0x8ad8e8, fog: { color: 0x081318, near: 13, far: 60 }, light: "glow", props: ["wreck"] },
   6: { name: "The slot canyon mine", rock: 0xa87852, floor: 0x86604a, water: 0x5a6a5a, lamp: 0xffc48a, fog: { color: 0x0c0a10, near: 16, far: 78 }, light: "sky", props: ["timbers", "rails"] },
-  7: { name: "The drowned sinkhole", rock: 0x4a4a34, floor: 0x3a3a26, water: 0x3a4a2a, lamp: 0xb8f070, fog: { color: 0x070d0a, near: 11, far: 50 }, light: "glow", props: ["roots"] },
+  7: { name: "The drowned sinkhole", rock: 0x5e5c4a, floor: 0x4a4838, water: 0x3a4a2a, lamp: 0xb8f070, fog: { color: 0x070d0a, near: 11, far: 50 }, light: "glow", props: ["roots"] },
   8: { name: "The show cave", rock: 0xa89a84, floor: 0x8a7a64, water: 0x4a7a8a, lamp: 0xfff0d0, fog: { color: 0x0b0b10, near: 15, far: 66 }, light: "lamps", props: ["fence"] },
   9: { name: "The springs under the dry lake", rock: 0x4a3430, floor: 0x5a4a40, water: 0x1f8a86, lamp: 0x7ae0d0, fog: { color: 0x080f12, near: 13, far: 58 }, light: "glow", props: ["roots"] },
 };

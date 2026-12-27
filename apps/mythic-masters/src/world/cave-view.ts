@@ -195,8 +195,8 @@ export function buildRock(c: Rock, doors = false) {
     add([hull], lit(0x6a4a2c, { side: THREE.DoubleSide }));
   }
   if (props.has("roots")) add(c.chambers.flatMap((h) => Array.from({ length: 10 }, () => {
-    const a = rnd() * Math.PI * 2, r = rnd() * h.r, len = 1.5 + rnd() * 2.5;
-    return new THREE.CylinderGeometry(0.03, 0.12, len, 5).translate(h.x + Math.cos(a) * r, cave.roof(h.x + Math.cos(a) * r, h.z + Math.sin(a) * r, h.y + 2) + 0.2 - len / 2, h.z + Math.sin(a) * r);
+    const a = rnd() * Math.PI * 2, r = h.r * (0.5 + rnd() * 0.6), x = h.x + Math.cos(a) * r, z = h.z + Math.sin(a) * r, top = cave.roof(x, z, h.y + 2) + 0.2, len = Math.min(top - h.y - 2.4, 0.8 + rnd() * (h.great ? 6 : 2)), p = rnd() * 6;
+    return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(Array.from({ length: 6 }, (_, k) => new THREE.Vector3(x + Math.sin(p + k * 1.3) * 0.05 * k, top - (Math.max(0.3, len) * k) / 5, z + Math.cos(p * 2 + k * 1.1) * 0.05 * k))), 10, 0.025 + rnd() * 0.035, 5);
   })), lit(0x3a2a1a));
 
 

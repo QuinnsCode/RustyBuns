@@ -18,7 +18,7 @@ export function lampsOf(c: Rock, kit: Kit, cave: Cavity, forms: readonly Formati
   const out: Lamp[] = [], th = c.theme, rock = new THREE.Color(th.rock), pale = 0.5 * (rock.r + rock.g + rock.b) * 0.667, dim = (th.light === "glow" ? 0.8 : 1) * Math.min(3.2, Math.max(0.9, 0.2 / pale)); // dark rock takes more light to see by
   // a lamp's colour tints a cave, it does not dye it
   const white = new THREE.Color(0xfff1e0);
-  const lamp = (x: number, y: number, z: number, hex: number, power: number, reach: number, chamber: number, shown: Lamp["shown"] = "none", more: Partial<Lamp> = {}) => { col.set(hex).lerp(white, th.light === "glow" ? 0.62 : 0.4); out.push({ x, y, z, r: col.r, g: col.g, b: col.b, power, reach, sky: false, shown, chamber, ...more }); };
+  const lamp = (x: number, y: number, z: number, hex: number, power: number, reach: number, chamber: number, shown: Lamp["shown"] = "none", more: Partial<Lamp> = {}) => { col.set(hex).lerp(white, th.light === "glow" ? 0.74 : 0.4); out.push({ x, y, z, r: col.r, g: col.g, b: col.b, power, reach, sky: false, shown, chamber, ...more }); };
   const seen = th.light === "lamps";
   c.chambers.forEach((h: Chamber, i) => {
     if (doors) { lamp(h.x, h.y + Math.min(3.7, h.roof - 1.2), h.z, th.lamp, 2.6 * dim, h.r * 3.2, i, seen ? "hung" : "none"); return; }
@@ -33,7 +33,7 @@ export function lampsOf(c: Rock, kit: Kit, cave: Cavity, forms: readonly Formati
     const big = forms.filter((f) => !f.hangs && f.shape !== "rock" && f.shape !== "rimstone" && Math.hypot(f.x - great.x, f.z - great.z) < great.r * 1.7).sort((a, b) => b.h * b.r - a.h * a.r), lit: Formation[] = [];
     for (const f of big) if (lit.length < 4 && lit.every((o) => Math.hypot(o.x - f.x, o.z - f.z) > great.r * 0.75)) lit.push(f);
     const cool = new THREE.Color(th.lamp).lerp(new THREE.Color(0x8ab4e0), 0.6).getHex();
-    lit.forEach((f, i) => { const a = Math.atan2(great.z - f.z, great.x - f.x) + (i % 2 ? 1.05 : -1.05), d = f.r + 1.3, x = f.x + Math.cos(a) * d, z = f.z + Math.sin(a) * d; lamp(x, cave.ground(x, z) + 0.7, z, i === 2 ? cool : th.lamp, (i === 0 ? 8 : 5) * dim * (seen ? 1.25 : 1), great.roof * 1.3, g); });
+    lit.forEach((f, i) => { const a = Math.atan2(great.z - f.z, great.x - f.x) + (i % 2 ? 1.05 : -1.05), d = f.r + 1.3, x = f.x + Math.cos(a) * d, z = f.z + Math.sin(a) * d; lamp(x, cave.ground(x, z) + 0.7, z, i === 2 ? cool : th.lamp, (i === 0 ? 8 : 5) * dim * (seen ? 1.7 : 1.1), great.roof * 1.3, g); });
     if (!lit.length) for (const a of [0.6, 2.7, 4.6]) { const x = great.x + Math.cos(a) * great.r * 1.1, z = great.z + Math.sin(a) * great.r * 1.1; lamp(x, cave.ground(x, z) + 1.6, z, th.lamp, 3.8 * dim, great.roof * 1.3, g, seen ? "lantern" : "none"); }
   }
   for (const h of holesOf(c, kit)) {
@@ -67,6 +67,8 @@ export function gather(cave: Cavity, lamps: readonly Lamp[], x: number, y: numbe
     dirs.x += (dx / d) * k; dirs.y += (dy / d) * k; dirs.z += (dz / d) * k;
   }
   const n = Math.hypot(dirs.x, dirs.y, dirs.z) || 1;
+  // by a lamp the eye closes a little: near stone is bright, never burnt out
+  const knee = 1 / (1 + 0.32 * Math.max(r, g, b)); r *= knee; g *= knee; b *= knee;
   let ao = 1;
   for (const e of [0.5, 1.3, 2.6]) ao -= Math.max(0, e + cave.at(x + nx * e, y + ny * e, z + nz * e)) / e * 0.27;
   lit[i] = r; lit[i + 1] = g; lit[i + 2] = b; lit[i + 3] = s;
@@ -96,13 +98,14 @@ export function stone(mat: THREE.MeshStandardMaterial, U: CaveUniforms, as: "wal
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, U);
     sh.vertexShader = sh.vertexShader.replace("#include <common>", `#include <common>
-  varying vec3 vStone; varying vec4 vLit; varying vec4 vFrom;
+  varying vec3 vStone; varying vec4 vLit; varying vec4 vFrom; varying float vFlat;
   ${many ? "attribute vec4 iLo; attribute vec4 iHi; attribute vec4 iFrom;" : "attribute vec4 aLit; attribute vec4 aDir;"}`)
       .replace("#include <project_vertex>", `#include <project_vertex>
+  vFlat = abs(objectNormal.y);
   ${many ? "vStone = (instanceMatrix * vec4(transformed, 1.0)).xyz; vLit = mix(iLo, iHi, clamp(abs(position.y), 0.0, 1.0)); vFrom = vec4((modelViewMatrix * vec4(iFrom.xyz, 0.0)).xyz, iFrom.w);"
     : "vStone = transformed; vLit = aLit; vFrom = vec4((modelViewMatrix * vec4(aDir.xyz, 0.0)).xyz, aDir.w);"}`);
     sh.fragmentShader = sh.fragmentShader.replace("#include <common>", `#include <common>
-  varying vec3 vStone; varying vec4 vLit; varying vec4 vFrom;
+  varying vec3 vStone; varying vec4 vLit; varying vec4 vFrom; varying float vFlat;
   uniform float uLamp; uniform vec3 uSun; uniform vec3 uStone; uniform vec3 uBand; uniform vec4 uLook;
   ${STONE_GLSL}
   // the noise's own grid is turned off square, so it never shows in a flat floor
@@ -123,11 +126,11 @@ export function stone(mat: THREE.MeshStandardMaterial, U: CaveUniforms, as: "wal
   diffuseColor.rgb = mix(diffuseColor.rgb, uBand, cBed * uLook.x * 0.55) * (0.78 + 0.3 * cH) * mix(0.86, 1.12, cBig);
   // stone run down the wall in sheets, thickest where the roof drips
   float cRun = sNoise(vec3(vStone.xz * 2.4, vStone.y * 0.2)), cThin = sNoise(vec3(vStone.xz * 8.0, vStone.y * 0.5));
-  float cFlow = uLook.y * smoothstep(0.44, 0.78, cRun * 0.75 + cBig * 0.3${as === "ground" ? " - 0.1" : ""});
+  float cFlow = uLook.y * 0.85 * ${as === "ground" ? "" : "(1.0 - smoothstep(0.35, 0.85, vFlat)) * "}smoothstep(0.44, 0.78, cRun * 0.75 + cBig * 0.3${as === "ground" ? " - 0.1" : ""});
   diffuseColor.rgb = mix(diffuseColor.rgb, mix(uStone, uBand, 0.35 * cThin) * (0.55 + 0.5 * cThin), cFlow);
   // knobs grow in patches, close together
   float cKnob = uLook.z * ${as === "ground" ? "0.2 * " : ""}smoothstep(0.38, 0.6, sNoise(vStone * 0.5 + 40.0)) * smoothstep(0.25, 0.95, cFine) * (1.0 - 0.6 * cFlow);
-  diffuseColor.rgb = mix(diffuseColor.rgb, uStone * 0.85, cKnob * 0.5) * (1.0 - 0.2 * uLook.z * (1.0 - cFine) * (1.0 - cFlow));
+  diffuseColor.rgb = mix(diffuseColor.rgb, uStone * 0.8, cKnob * 0.3) * (1.0 - 0.2 * uLook.z * (1.0 - cFine) * (1.0 - cFlow));
   cHigh = ${as === "ground" ? "0.045" : "0.1"} * cH * (1.0 - 0.7 * cFlow) + 0.1 * cKnob + 0.07 * cFlow * cThin;
   cWet = uLook.w * max(smoothstep(0.45, 0.8, sNoise(vStone * 0.28 + 19.0)), cFlow * 0.8);
   diffuseColor.rgb *= 1.0 - 0.22 * cWet * (1.0 - cFlow);`}`)

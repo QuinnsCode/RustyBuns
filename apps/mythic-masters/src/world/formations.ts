@@ -40,7 +40,7 @@ export const KITS: Record<number, Kit> = {
   // the grandest: orange canyon rock, then the great room
   6: { ...BARE, rough: 1.5, beds: 0.2, slot: 2, hole: true, stone: 0xecd6b0, band: 0xb8743c, roof: 0.34, straws: 0.25, long: 5.5, domes: 11, columns: 4, curtains: 9, pools: 7, small: 3, hung: 2, rocks: 4, layers: 0.7, flow: 0.6, knobs: 0.9, wet: 0.65 },
   // mud, moss and roots over green water
-  7: { ...BARE, rough: 1.1, hole: true, stone: 0x8a8a5c, band: 0x4a5228, roof: 0.12, long: 1.8, domes: 3, curtains: 4, pools: 7, small: 2, hung: 1, rocks: 4, layers: 0.3, flow: 0.6, knobs: 0.2, wet: 1 },
+  7: { ...BARE, rough: 1.1, hole: true, stone: 0xa39c82, band: 0x5c6040, roof: 0.12, long: 1.8, domes: 3, curtains: 4, pools: 7, small: 2, hung: 1, rocks: 4, layers: 0.3, flow: 0.6, knobs: 0.2, wet: 1 },
   // the one with the gift shop
   8: { ...BARE, rough: 1.2, stone: 0xf0e2c4, band: 0xc08a50, roof: 0.45, straws: 0.35, long: 3.6, domes: 8, columns: 5, curtains: 8, pools: 6, small: 5, hung: 3, rocks: 2, layers: 0.45, flow: 0.8, knobs: 0.6, wet: 0.85 },
   // hot springs under red rock: rimmed pools before anything else
