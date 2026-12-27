@@ -121,6 +121,17 @@ export function hollow(c: Rock, cut: Cut, doors = false): Cavity {
       field[at] = f + Math.max(-1.4, Math.min(0.22 + 1.6 * free, n + shelf));
     }
   }
+  // however the walls wander, the way you walk stays open: from under your feet to over your head, along every tunnel and
+  // over every room's floor. The squeeze stays low; it never closes.
+  const open = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, f: (x: number, y: number, z: number) => number) => {
+    const a = (v: number, i: number) => Math.max(0, Math.floor((v - from[i]!) / GRID)), b = (v: number, i: number) => Math.min(size[i]! - 1, Math.ceil((v - from[i]!) / GRID));
+    for (let k = a(z0, 2); k <= b(z1, 2); k++) for (let j = a(y0, 1); j <= b(y1, 1); j++) for (let i = a(x0, 0); i <= b(x1, 0); i++) { const at = (k * ny + j) * nx + i; field[at] = Math.min(field[at]!, f(from[0] + i * GRID, from[1] + j * GRID, from[2] + k * GRID)); }
+  };
+  for (const h of c.chambers) open(h.x - h.r, h.x + h.r, h.y - 1, h.y + 2.1, h.z - h.r, h.z + h.r, (x, y, z) => Math.max(Math.hypot(x - h.x, z - h.z) - h.r + 0.1, y - h.y - 2.1));
+  for (const t of c.tunnels) for (let i = 1; i < t.pts.length; i++) {
+    const p = t.pts[i - 1]!, q = t.pts[i]!, line: Tunnel = { ...t, pts: [p, q] }, M = t.w / 2;
+    open(Math.min(p.x, q.x) - M, Math.max(p.x, q.x) + M, Math.min(p.y, q.y) - 0.3, Math.max(p.y, q.y) + 1.8, Math.min(p.z, q.z) - M, Math.max(p.z, q.z) + M, (x, y, z) => { const s = alongTunnel(line, x, z); return Math.max(s.off - M + 0.05, y - s.y - 1.8, s.y - 0.3 - y); });
+  }
   for (const t of drops) {
     const [a, b] = [t.pts[0]!, t.pts[t.pts.length - 1]!], M = t.w / 2 + 1.4;
     const x0 = Math.min(a.x, b.x) - M, x1 = Math.max(a.x, b.x) + M, z0 = Math.min(a.z, b.z) - M, z1 = Math.max(a.z, b.z) + M;

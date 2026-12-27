@@ -218,7 +218,7 @@ export function buildRock(c: Rock, doors = false) {
       want.setRGB(here[0]! * flicker + day.r * here[3]!, here[1]! * flicker + day.g * here[3]!, here[2]! * flicker + day.b * here[3]!);
       const top = Math.max(want.r, want.g, want.b, 0.05), k = Math.min(1.6, 0.45 + top); now.lerp(want.multiplyScalar(1 / top), 0.12); level += (k - level) * 0.12;
       mine.color.copy(now); mine.intensity = level * 24; mine.position.set(at.x + from[0]! * 1.6, at.y + 2.5, at.z + from[2]! * 1.6);
-      const h = c.chambers[nearest(at.x, at.z).i]!; room.color.set(th.lamp); room.position.set(h.x, h.y + (doors ? 3.6 : 4), h.z); room.intensity = (doors ? 34 : 20) * flicker;
+      const h = c.chambers[nearest(at.x, at.z).i]!; room.color.set(th.lamp); room.position.set(h.x, h.y + (doors ? 3.6 : 4), h.z); room.intensity = 20 * flicker;
       for (const [i, m] of motes.entries()) { m.rotation.y = time * 0.05 * (i % 2 ? -1 : 1); m.position.y = c.chambers[c.chambers.indexOf(holes[i]!)]!.y + Math.sin(time * 0.17 + i) * 0.3; m.visible = when.night < 0.8; }
       if (bats) bats.visible = when.hour > DUSK[0] && when.hour < DUSK[1];
     },

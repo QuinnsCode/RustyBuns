@@ -34,11 +34,11 @@ export function lampsOf(c: Rock, kit: Kit, cave: Cavity, forms: readonly Formati
     for (const f of big) if (lit.length < 4 && lit.every((o) => Math.hypot(o.x - f.x, o.z - f.z) > great.r * 0.75)) lit.push(f);
     const cool = new THREE.Color(th.lamp).lerp(new THREE.Color(0x8ab4e0), 0.6).getHex();
     lit.forEach((f, i) => { const a = Math.atan2(great.z - f.z, great.x - f.x) + (i % 2 ? 1.05 : -1.05), d = f.r + 1.3, x = f.x + Math.cos(a) * d, z = f.z + Math.sin(a) * d; lamp(x, cave.ground(x, z) + 0.7, z, i === 2 ? cool : th.lamp, (i === 0 ? 8 : 5) * dim * (seen ? 1.7 : 1.1), great.roof * 1.3, g); });
-    if (!lit.length) for (const a of [0.6, 2.7, 4.6]) { const x = great.x + Math.cos(a) * great.r * 1.1, z = great.z + Math.sin(a) * great.r * 1.1; lamp(x, cave.ground(x, z) + 1.6, z, th.lamp, 3.8 * dim, great.roof * 1.3, g, seen ? "lantern" : "none"); }
+    if (!lit.length) for (const a of [0.6, 2.7, 4.6]) { const x = great.x + Math.cos(a) * great.r * 1.1, z = great.z + Math.sin(a) * great.r * 1.1; lamp(x, cave.ground(x, z) + 1.6, z, th.lamp, 15 * dim, great.roof * 1.7, g, seen ? "lantern" : "none"); }
   }
   for (const h of holesOf(c, kit)) {
     const i = c.chambers.indexOf(h), day = 0xdfeaff;
-    lamp(h.x, h.y + h.roof + 2.5, h.z, day, h.great ? 3.2 : 2.6, h.roof * 3, i, "none", { sky: true, down: true });
+    lamp(h.x, h.y + h.roof + 2.5, h.z, day, h.great ? 3.2 : doors ? 1.4 : 2.6, h.roof * 3, i, "none", { sky: true, down: true });
     lamp(h.x, h.y + 0.9, h.z, day, h.great ? 1.5 : 1.1, h.roof * 1.4, i, "none", { sky: true }); // what the lit floor gives back
   }
   lamp(0, 1.9, 2.4, 0xe4ecff, 3.2, 9, -1, "none", { sky: true }); // the way out
@@ -126,7 +126,7 @@ export function stone(mat: THREE.MeshStandardMaterial, U: CaveUniforms, as: "wal
   diffuseColor.rgb = mix(diffuseColor.rgb, uBand, cBed * uLook.x * 0.55) * (0.78 + 0.3 * cH) * mix(0.86, 1.12, cBig);
   // stone run down the wall in sheets, thickest where the roof drips
   float cRun = sNoise(vec3(vStone.xz * 2.4, vStone.y * 0.2)), cThin = sNoise(vec3(vStone.xz * 8.0, vStone.y * 0.5));
-  float cFlow = uLook.y * 0.85 * ${as === "ground" ? "" : "(1.0 - smoothstep(0.35, 0.85, vFlat)) * "}smoothstep(0.44, 0.78, cRun * 0.75 + cBig * 0.3${as === "ground" ? " - 0.1" : ""});
+  float cFlow = uLook.y * 0.85 * ${as === "ground" ? "0.3 * " : "(1.0 - smoothstep(0.35, 0.85, vFlat)) * "}smoothstep(0.44, 0.78, cRun * 0.75 + cBig * 0.3${as === "ground" ? " - 0.1" : ""});
   diffuseColor.rgb = mix(diffuseColor.rgb, mix(uStone, uBand, 0.35 * cThin) * (0.55 + 0.5 * cThin), cFlow);
   // knobs grow in patches, close together
   float cKnob = uLook.z * ${as === "ground" ? "0.2 * " : ""}smoothstep(0.38, 0.6, sNoise(vStone * 0.5 + 40.0)) * smoothstep(0.25, 0.95, cFine) * (1.0 - 0.6 * cFlow);
