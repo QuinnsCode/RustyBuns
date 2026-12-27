@@ -104,12 +104,16 @@ test.skipIf(!chromePath())("a new game from the title to the world on the arrows
     await sees("the first goal", SHOWN("#worldHud .where .next"));
     const goal = await text("#worldHud .where .next");
     expect(goal).toContain("keeper");
-    // Up is the road: held from where you set out, it takes you toward the first keeper, not off into the scrub.
-    const toKeeper = () => tab.eval<number>("(() => { const s = mythicMasters.world.state(), k = mythicMasters.world.trails().find((t) => t.n === s.region).stones[0]; return Math.hypot(k.x - s.x, k.z - s.z); })()");
-    const far = await toKeeper();
+    // Up is the road: held from where you set out, it takes you toward the first keeper, not off into the scrub. It is the
+    // way you head that counts, over the first metre and a half: with no graphics card, game time runs far behind the clock.
+    const from = await tab.eval<{ x: number; z: number }>("(() => { const s = mythicMasters.world.state(); return { x: s.x, z: s.z }; })()");
+    /** Metres walked since then, and how many of them brought you nearer the first keeper. */
+    const WALKED = `(() => { const s = mythicMasters.world.state(), k = mythicMasters.world.trails().find((t) => t.n === s.region).stones[0], far = (p) => Math.hypot(k.x - p.x, k.z - p.z), f = ${JSON.stringify(from)}; return { walked: Math.hypot(s.x - f.x, s.z - f.z), nearer: far(f) - far(s) }; })()`;
     await tab.call("Input.dispatchKeyEvent", { type: "keyDown", key: "ArrowUp", code: "ArrowUp", windowsVirtualKeyCode: 38 });
-    await sees("20 m nearer the keeper", `(() => { const s = mythicMasters.world.state(), k = mythicMasters.world.trails().find((t) => t.n === s.region).stones[0]; return Math.hypot(k.x - s.x, k.z - s.z) < ${far - 20}; })()`);
+    await waitFor(tab, "1.5 m walked", `${WALKED}.walked > 1.5`, 60_000, WALKED);
+    const { walked, nearer } = await tab.eval<{ walked: number; nearer: number }>(WALKED);
     await tab.call("Input.dispatchKeyEvent", { type: "keyUp", key: "ArrowUp", code: "ArrowUp", windowsVirtualKeyCode: 38 });
+    expect(nearer / walked).toBeGreaterThan(0.7);
     await tab.eval("mythicMasters.journey.clearTo(1, 0)");
     await sees("the next goal", `(document.querySelector("#worldHud .where .next")?.textContent ?? "") !== ${JSON.stringify(goal)}`);
   } finally {
