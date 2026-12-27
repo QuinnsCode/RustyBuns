@@ -83,7 +83,7 @@ export const DRIVES = { cruiser: [[-474, -34, 92, 54], [-474, -34, -24, 54], [-4
 const GRAFTS: { readonly [K in ShipKind]?: FilmSpec } = {
   cruiser: {
     size: { length: 1180, height: 270, beam: 300 }, nozzles: bells(DRIVES.cruiser), bays: [], bridge: [470, 87, -12], lance: [],
-    guns: { size: 0.5, seats: [seat("horn", 58, 0, 0.5), seat("heavy", 420, -94, 0.28), seat("heavy", 350, -46, 0.28, true), seat("bay", 335, 12, 0.36), seat("box", 440, -70, 0.36, true),
+    guns: { size: 0.5, seats: [seat("horn", 58, 0, 0.5), seat("heavy", 420, -94, 0.28), seat("heavy", 350, -46, 0.28, true), /* Clear of the long gun's barrel overhead when it lies along her. */ seat("bay", 335, 23, 0.22), seat("box", 440, -70, 0.36, true),
       seat("slag", -300, 34, 0.55), seat("slag", -160, 34, 0.55), seat("slag", -230, 34, 0.6, true), seat("guard", 128, 74, 0.5), seat("guard", -12, -74, 0.5), seat("guard", 480, -98, 0.6), seat("guard", 290, -100, 0.6, true), seat("guard", -350, 34, 0.6, true)] },
   },
   corvette: {
