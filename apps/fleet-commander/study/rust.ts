@@ -9,11 +9,11 @@ import { NOISE, coat } from "./paint.ts";
 type Look = { color: number; rough: number; metal: number; /** How much of it is somebody else's plate. */ odd: number; rust: number; /** Waxed, 0 to 1. */ wax?: number; /** Buckled between its frames, metres. */ dent: number };
 const LOOKS: { readonly [C in Coat]?: Look } = {
   // Five dead ships' paint: the yards' own brown, a tanker's bone, red lead, a navy grey, a freighter's green.
-  armour: { color: 0x4b3a31, rough: 0.7, metal: 0, odd: 0.05, rust: 1.15, dent: 1 },
-  band: { color: 0x8f8064, rough: 0.64, metal: 0, odd: 0.05, rust: 1.1, dent: 1 },
+  armour: { color: 0x4b3a31, rough: 0.7, metal: 0, odd: 0.05, rust: 0.95, dent: 1 },
+  band: { color: 0x8f8064, rough: 0.64, metal: 0, odd: 0.05, rust: 0.92, dent: 1 },
   primer: { color: 0x541210, rough: 0.3, metal: 0, odd: 0, rust: 0.78, dent: 0.7, wax: 1 },
-  haze: { color: 0x4a545f, rough: 0.64, metal: 0, odd: 0.05, rust: 1.1, dent: 1 },
-  olive: { color: 0x494c3a, rough: 0.68, metal: 0, odd: 0.05, rust: 1.1, dent: 1 },
+  haze: { color: 0x4a545f, rough: 0.6, metal: 0, odd: 0.05, rust: 0.92, dent: 1 },
+  olive: { color: 0x494c3a, rough: 0.64, metal: 0, odd: 0.05, rust: 0.92, dent: 1 },
   frame: { color: 0x37302c, rough: 0.62, metal: 0.4, odd: 0.12, rust: 0.9, dent: 0.25 },
   dark: { color: 0x2b2725, rough: 0.7, metal: 0.4, odd: 0, rust: 0.7, dent: 0.3 },
   metal: { color: 0xa39b90, rough: 0.27, metal: 1, odd: 0, rust: 0.12, dent: 0, wax: 0.8 },
@@ -54,13 +54,13 @@ export function rusty(c: Coat): THREE.Material {
         float slap = ${l.wax ? "0." : "1."} * step(.04, ${f(l.odd)}) * smoothstep(.66, .69, f3(vHull * vec3(.03, .045, .03) + 40.) + (n2(vec2(run.x * 1.9, run.y * .25)) - .5) * .09); paint = mix(paint, vec3(.13, .032, .018) * (.8 + fine * .4), slap * .55);
         /* Where it has gone: at the edges, in blooms on the flat, and in runs below them. */
         float bloom = f3(vHull * .19 + vTone.y * 20.) * .55 + f3(vHull * .7 + 7.) * .3 + fine * .18;
-        float lip = smoothstep(1.6 + px, 0., edge - (bloom - .44) * 6.) * .42;
+        float lip = smoothstep(3.2 + px, 0., edge - (bloom - .44) * 5.) * .4;
         float runs = 0.; for (int i = 0; i < 2; i++) { float w = i == 0 ? .7 : 1.9, l = i == 0 ? .024 : .06; float a = n2(vec2(run.x * w + float(i) * 31., run.y * l)); runs += smoothstep(.62, .86, a) * smoothstep(.4, .62, n2(vec2(run.x * w * .5 + 11., run.y * l * .6 + 5.)) * .5 + big * .5) * (i == 0 ? .8 : .55) * (way.y > .7 ? .3 : 1.); }
-        float rust = clamp(${f(l.rust)} * (smoothstep(.6, .72, bloom + (big - .5) * .7) + lip + runs * .8), 0., 1.);
+        float rust = clamp(${f(l.rust)} * (smoothstep(.5, .84, bloom + (big - .5) * .7) + lip + runs * .8), 0., 1.);
         vec3 red = mix(vec3(.12, .042, .016), vec3(.042, .018, .012), smoothstep(.35, .7, fine + (bloom - .5))); red = mix(red, vec3(.2, .082, .028), smoothstep(.62, .82, grit * .5 + mid * .6) * .5);
         /* Scraped back to metal on the proud corners. */
         float bare = smoothstep(.5 + px * .3, 0., edge - (n2(vM * .8 + vTone.y * 60.) - .55) * 1.6) * .34 * step(.35, vTone.x);
-        diffuseColor.rgb = mix(paint * (.86 + fine * .28), red * (.8 + fine * .5), rust * (.62 + .38 * smoothstep(.3, .6, bloom)));
+        diffuseColor.rgb = mix(paint * (.86 + fine * .28), red * (.8 + fine * .5), rust * (.6 + .3 * smoothstep(.3, .7, bloom)));
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.33, .31, .29) * (.6 + fine * .7), bare * (1. - rust * .5));
         /* The seam: burnt straw and blue beside the weld. */
         float scorch = vRect.z > 0. ? smoothstep(2.4, .4, edge) * smoothstep(.45, .7, n2(vM * .22 + vTone.y * 13.) + .2) * step(.04, ${f(l.odd)}) : 0.;
@@ -75,6 +75,10 @@ export function rusty(c: Coat): THREE.Material {
         ${c === "burn" ? "{ float hot = clamp(vTone.z * 1.2 - .1 + (big - .5) * .8, 0., 1.); vec3 temper = mix(vec3(.36, .25, .13), mix(vec3(.2, .1, .13), vec3(.075, .11, .2), smoothstep(.5, .8, hot)), smoothstep(.25, .55, hot)); diffuseColor.rgb = mix(diffuseColor.rgb, temper * (.4 + fine * .6), smoothstep(.1, .5, hot) * .75); }" : ""}
         /* Old hits: a dark star round a bright nick. */
         { vec2 g = vM / 15. + vTone.x * 31., i = floor(g); if (vRect.z > 0. && h1(i) > .9) { vec2 o = (fract(g) - .5 - (vec2(h1(i + 3.), h1(i + 5.)) - .5) * .5) * 15.; float R = .35 + 1.7 * pow(h1(i + 9.), 3.), d = length(o) / R, a = atan(o.y, o.x); diffuseColor.rgb *= 1. - .7 * smoothstep(3.6 + n2(vec2(a * 5., i.x)) * 3., .7, d); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.2, .17, .15), smoothstep(.75, .4, d) * .5); } }
+        /* What wears the navy's ships wears hers: sun and cosmic rays on what faces up, and burns that fade outward (src/cinema/ships/surface.ts). */
+        { float aged = clamp(.3 + vFace.y * .22 + (big - .5) * 1.2, 0., 1.) * ${f(1 - (l.wax ?? 0) * 0.8)}; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(.3, .5, .2))) * vec3(1.05, 1.01, .95) + .01, aged * .3);
+          vec3 lq = vHull / 74. + .31, li = floor(lq), lh = vec3(h1(li.xy + li.z * 7.), h1(li.yz + li.x * 5. + 3.), h1(li.zx + li.y * 9. + 8.)), c = fract(lq) - .5; float ll = length((c - (lh - .5) * .25) * vec3(.7, .85, .85)) / (.2 + .14 * lh.y) * (.75 + mid * .5), leak = lh.x < .62 ? 0. : exp(-ll * ll * 1.9) * smoothstep(.5, .36, max(max(abs(c.x), abs(c.y)), abs(c.z)));
+          diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.2, .13, .06), mix(vec3(.11, .07, .09), vec3(.05, .065, .11), smoothstep(.35, .75, leak)), smoothstep(.12, .5, leak)) * (.7 + fine * .6), smoothstep(.02, .45, leak) * .55); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.022, .02, .02), smoothstep(.3, 1., leak) * .85); }
         float eps = max(.05, px * .75), r0 = relief(vM);`)
       .replace("#include <roughnessmap_fragment>", `float roughnessFactor = clamp(roughness + (vTone.x - .5) * ${f(0.2 - (l.wax ?? 0) * 0.12)} + rust * ${l.wax ? ".5" : ".24"} + soot * .2 - bare * ${l.wax ? ".05" : ".25"} + (fine - .5) * .24, ${l.wax ? ".16" : ".3"}, .97);`)
       .replace("#include <metalnessmap_fragment>", `float metalnessFactor = clamp(mix(metalness, .85, bare) * (1. - rust * .85) * (1. - soot * .5), 0., 1.);`)
