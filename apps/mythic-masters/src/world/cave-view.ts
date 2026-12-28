@@ -9,7 +9,7 @@ import { creature } from "../roster.ts";
 import { Walker3d } from "./walker3d.ts";
 import { bake, caveUniforms, gather, lampsOf, stone, type Lamp } from "./cave-light.ts";
 import { alongTunnel, chamberFloor, OUT_Z, type Cave, type P3, type Rock, type Tunnel } from "./caves.ts";
-import { GRID, hollow, HOLE_R, holesOf, skin } from "./cavity.ts";
+import { GRID, hollow, HOLE_R, holesOf, skin, type Cavity } from "./cavity.ts";
 import { formationsOf, grown, KITS, lobe, type Formation } from "./formations.ts";
 import { STONE_GLSL } from "./stony.ts";
 
@@ -48,6 +48,21 @@ const NOON: Day = { night: 0, hour: 12 };
 const DUSK = [17.5, 20.5] as const, BATS = new Set([6]);
 const none = () => undefined;
 
+/** How far into the rock or under the floor a corner is before it can't be seen, metres. */
+const BURIED = 0.2;
+/** One of `shape` put at `m`: lit from `lo` at its foot to `hi` at its top, the light coming `from` one way, and without
+ *  the triangles that are wholly inside the rock or under the floor. */
+function settle(shape: THREE.BufferGeometry, m: THREE.Matrix4, cave: Cavity, lo: Float32Array, hi: Float32Array, from: Float32Array): THREE.BufferGeometry {
+  const g = shape.clone(), up = g.getAttribute("position"), lit = new Float32Array(up.count * 4), dir = new Float32Array(up.count * 4);
+  for (let i = 0; i < up.count; i++) { const u = Math.min(1, Math.abs(up.getY(i))); for (let k = 0; k < 4; k++) lit[i * 4 + k] = lo[k]! + (hi[k]! - lo[k]!) * u; dir.set(from, i * 4); }
+  g.setAttribute("aLit", new THREE.BufferAttribute(lit, 4)); g.setAttribute("aDir", new THREE.BufferAttribute(dir, 4)); g.applyMatrix4(m);
+  const p = g.getAttribute("position"), hid = Array.from({ length: p.count }, (_, i) => p.getY(i) < cave.ground(p.getX(i), p.getZ(i)) - BURIED || cave.at(p.getX(i), p.getY(i), p.getZ(i)) > BURIED);
+  const index = g.getIndex()!.array, seen: number[] = [];
+  for (let i = 0; i < index.length; i += 3) { const a = index[i]!, b = index[i + 1]!, d = index[i + 2]!; if (!hid[a] || !hid[b] || !hid[d]) seen.push(a, b, d); }
+  g.setIndex(seen);
+  return g;
+}
+
 /** The bare rock of `c`, in its own local metres (the mouth at the origin, the open ground toward +z): its walls, ground,
  *  formations, water, lamps and props. A lair's dungeon is drawn on it too (lock-view.ts): `doors` keeps its walls close
  *  and what hangs well clear of its devices. */
@@ -71,16 +86,19 @@ export function buildRock(c: Rock, doors = false) {
   const back = new THREE.Matrix4(), ray = new THREE.Ray(), p3 = new THREE.Vector3(), standing = forms.filter((f) => !f.hangs && f.shape !== "rimstone");
   const blocks = (x: number, y: number, z: number) => cave.at(x, y, z) > -0.25 || standing.some((f) => y < f.y + f.h && Math.hypot(x - f.x, z - f.z) < f.r * 0.62 + 0.2);
   let first = true;
+  const lengths: THREE.Mesh[] = [];
   for (const faces of slabs.values()) {
     const used = new Map<number, number>(), pos: number[] = [], normal: number[] = [], index = faces.map((v) => { let k = used.get(v); if (k === undefined) { k = used.size; used.set(v, k); pos.push(s.pos[v * 3]!, s.pos[v * 3 + 1]!, s.pos[v * 3 + 2]!); normal.push(s.normal[v * 3]!, s.normal[v * 3 + 1]!, s.normal[v * 3 + 2]!); } return k; });
     const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute(normal, 3)); g.setIndex(index);
     const mesh = new THREE.Mesh(bake(g, cave, lamps), wall);
     mesh.raycast = first ? (r, hits) => {
       ray.copy(r.ray).applyMatrix4(back.copy(group.matrixWorld).invert());
-      for (let d = r.near; d < Math.min(r.far, 12); d += 0.15) { ray.at(d, p3); if (blocks(p3.x, p3.y, p3.z)) { hits.push({ distance: d, point: r.ray.at(d, new THREE.Vector3()), object: mesh }); return; } }
+      for (let d = r.near; d < Math.min(r.far, 12); d += 0.15) { ray.at(d, p3); if (blocks(p3.x, p3.y, p3.z)) { hits.push({ distance: d, point: r.ray.at(d, new THREE.Vector3()), object: whole.visible ? whole : mesh }); return; } }
     } : none;
-    first = false; group.add(mesh);
+    first = false; group.add(mesh); lengths.push(mesh);
   }
+  // stood in the great room you see the lot, so there it is drawn as one
+  const whole = new THREE.Mesh(mergeGeometries(lengths.map((m) => m.geometry)), wall); whole.raycast = none; group.add(whole);
 
   // --- the ground: a height grid under the whole hollow, and the ledge's top as a sheet of its own over it
   const [bx, , bz] = cave.from, nx = Math.ceil((cave.size[0] * GRID) / CELL), nz = Math.ceil((cave.size[2] * GRID) / CELL) + 1;
@@ -90,45 +108,55 @@ export function buildRock(c: Rock, doors = false) {
     for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const x = bx + i * CELL, z = bz + j * CELL, y = yAt(x, z); if (y === undefined) continue; ids[j * nx + i] = pos.length / 3; pos.push(x, y, z); }
     for (let j = 0; j < nz - 1; j++) for (let i = 0; i < nx - 1; i++) { const a = ids[j * nx + i]!, b = ids[j * nx + i + 1]!, d = ids[(j + 1) * nx + i]!, e = ids[(j + 1) * nx + i + 1]!; if (a >= 0 && b >= 0 && d >= 0) index.push(a, d, b); if (b >= 0 && d >= 0 && e >= 0) index.push(b, d, e); }
     const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(index); g.computeVertexNormals();
-    const mesh = new THREE.Mesh(bake(g, cave, lamps), ground); mesh.raycast = none; group.add(mesh);
+    return bake(g, cave, lamps);
   };
-  sheet((x, z) => { const y = cave.ground(x, z); return cave.at(x, y + 0.2, z) < 0.75 || cave.at(x, y + 1.1, z) < 0.5 ? y : undefined; });
-  for (const t of c.tunnels) if (t.kind === "drop") sheet((x, z) => { const a = alongTunnel(t, x, z), over = a.off - t.w / 2; return over > 0.7 || c.chambers.some((h) => !h.great && Math.hypot(x - h.x, z - h.z) < h.r - 0.4) ? undefined : a.y - 0.02 - Math.max(0, over + 0.15) * 0.75; });
+  const floor = new THREE.Mesh(mergeGeometries([
+    sheet((x, z) => { const y = cave.ground(x, z); return cave.at(x, y + 0.2, z) < 0.75 || cave.at(x, y + 1.1, z) < 0.5 ? y : undefined; }),
+    ...c.tunnels.filter((t) => t.kind === "drop").map((t) => sheet((x, z) => { const a = alongTunnel(t, x, z), over = a.off - t.w / 2; return over > 0.7 || c.chambers.some((h) => !h.great && Math.hypot(x - h.x, z - h.z) < h.r - 0.4) ? undefined : a.y - 0.02 - Math.max(0, over + 0.15) * 0.75; })),
+  ]), ground); floor.raycast = none; group.add(floor);
 
-  // --- what has grown, a mesh for each shape. Only the rooms you can see into are drawn: yours, and those a tunnel away
+  // --- what has grown, all of it still: one mesh of new stone and one of loose rock, each corner put and lit where it
+  // stands. Only the rooms you can see into are drawn: yours, and those a tunnel away
   const nearest = (x: number, z: number) => c.chambers.reduce((best, h, i) => { const d = Math.hypot(x - h.x, z - h.z) - h.r; return d < best.d ? { d, i } : best; }, { d: Infinity, i: 0 });
   const ends = c.tunnels.map((t) => [...new Set([t.pts[0]!, t.pts[t.pts.length - 1]!].map((p) => nearest(p.x, p.z).i))]);
-  const kinds = new Map<string, { f: Formation; room: number; m: THREE.Matrix4; light: Float32Array }[]>();
+  const shapes = new Map<string, THREE.BufferGeometry>(), placed: { f: Formation; room: number; g: THREE.BufferGeometry }[] = [];
   const e3 = new THREE.Euler(), q = new THREE.Quaternion(), v3 = new THREE.Vector3(), s3 = new THREE.Vector3(), one = new Float32Array(4), two = new Float32Array(4), was = new Float32Array(4), spare = new Float32Array(4);
   for (const f of forms) {
     const room = nearest(f.x, f.z).i, h = c.chambers[room]!, a = Math.atan2(h.z - f.z, h.x - f.x), ox = Math.cos(a), oz = Math.sin(a), tall = f.hangs ? -f.h : f.h, wide = f.r * 0.8;
     gather(cave, lamps, f.x + ox * wide, f.y + tall * 0.12, f.z + oz * wide, ox, 0, oz, one, spare, 0, 0.7);
     gather(cave, lamps, f.x + ox * wide * 0.6, f.y + tall * 0.9, f.z + oz * wide * 0.6, ox, 0, oz, two, spare, 0, 0.7);
     gather(cave, lamps, f.x + ox * wide, f.y + tall * 0.5, f.z + oz * wide, ox, 0, oz, spare, was, 0, 0.7);
-    const key = `${f.shape}:${f.v}`, flat = f.shape === "rock" ? 0.5 : 0; let l = kinds.get(key); if (!l) kinds.set(key, (l = []));
-    l.push({ f, room, m: new THREE.Matrix4().compose(v3.set(f.x, f.y, f.z), q.setFromEuler(e3.set((rnd() - 0.5) * flat, f.yaw, (rnd() - 0.5) * flat)), s3.set(f.r, f.h, f.r)), light: Float32Array.from([...one, ...two, ...was]) });
+    const key = `${f.shape}:${f.v}`, flat = f.shape === "rock" ? 0.5 : 0; let shape = shapes.get(key); if (!shape) shapes.set(key, (shape = grown(f.shape, f.v)));
+    const m = new THREE.Matrix4().compose(v3.set(f.x, f.y, f.z), q.setFromEuler(e3.set((rnd() - 0.5) * flat, f.yaw, (rnd() - 0.5) * flat)), s3.set(f.r, f.h, f.r));
+    placed.push({ f, room, g: settle(shape, m, cave, one, two, was) });
   }
-  const grew = stone(mat(0xffffff, { vertexColors: true, roughness: 0.75 }), U, "grown");
-  const batches = [...kinds.entries()].map(([key, list]) => {
-    const f = list[0]!.f, g = grown(f.shape, f.v), attr = ["iLo", "iHi", "iFrom"].map((name) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(list.length * 4), 4); g.setAttribute(name, a); return a; });
-    const mesh = new THREE.InstancedMesh(g, f.shape === "rock" ? rubble() : grew, list.length); mesh.name = key; mesh.frustumCulled = false; mesh.raycast = none; group.add(mesh);
-    return { list, mesh, attr };
+  for (const g of shapes.values()) g.dispose();
+  // loose rock is the wall's own colour, not new stone
+  const rubble = stone(mat(th.rock), { ...U, uLook: { value: new THREE.Vector4(kit.layers * 0.4, 0, kit.knobs * 0.4, kit.wet * 0.7) } }, "rubble");
+  const batches = [{ rock: false, m: stone(mat(0xffffff, { vertexColors: true, roughness: 0.75 }), U, "grown") }, { rock: true, m: rubble }].flatMap(({ rock, m }) => {
+    const list = placed.filter((o) => (o.f.shape === "rock") === rock);
+    if (!list.length) return [];
+    const g = mergeGeometries(list.map((o) => o.g))!, all = Uint32Array.from(g.getIndex()!.array), index = new THREE.BufferAttribute(all.slice(), 1);
+    let at = 0;
+    const parts = list.map((o) => { const from = at; at += o.g.getIndex()!.count; o.g.dispose(); return { ...o, from, to: at }; });
+    g.setIndex(index);
+    const mesh = new THREE.Mesh(g, m); mesh.name = rock ? "rubble" : "grown"; mesh.frustumCulled = false; mesh.raycast = none; group.add(mesh);
+    return [{ mesh, all, index, parts }];
   });
-  /** Loose rock is the wall's own colour, not new stone. */
-  function rubble() { const V = { ...U, uLook: { value: new THREE.Vector4(kit.layers * 0.4, 0, kit.knobs * 0.4, kit.wet * 0.7) } }; return stone(mat(th.rock), V, "rubble"); }
   let shown = "";
   /** Draws what grows in the rooms seen from (x, z). */
   const look = (x: number, z: number) => {
     const here = nearest(x, z), rooms = new Set([here.i]), by = here.d < 0 ? [] : c.tunnels.flatMap((t, i) => (alongTunnel(t, x, z).off < t.w ? ends[i]! : []));
     for (const i of by) rooms.add(i);
-    const vast = c.chambers[here.i]!.great && here.d < 0, near = [...rooms].some((i) => c.chambers[i]!.great);
+    const vast = !!c.chambers[here.i]!.great && here.d < 0, near = [...rooms].some((i) => c.chambers[i]!.great);
+    whole.visible = vast; for (const m of lengths) m.visible = !vast;
     if (here.d < 0 && !vast) for (const l of ends) if (l.includes(here.i)) for (const i of l) rooms.add(i);
     // down the low way to the great room you see only what stands in it
     const drawn = (o: { f: Formation; room: number }) => rooms.has(o.room) && (near || !o.f.hangs || !c.chambers[o.room]!.great);
     const key = `${[...rooms].sort().join()}${near}`;
     if (key === shown) return;
     shown = key;
-    for (const b of batches) { let n = 0; for (const o of b.list) if (drawn(o)) { b.mesh.setMatrixAt(n, o.m); b.attr.forEach((a, i) => a.array.set(o.light.subarray(i * 4, i * 4 + 4), n * 4)); n++; } b.mesh.count = n; b.mesh.visible = n > 0; b.mesh.instanceMatrix.needsUpdate = true; for (const a of b.attr) a.needsUpdate = true; }
+    for (const b of batches) { let n = 0; for (const o of b.parts) if (drawn(o)) { b.index.array.set(b.all.subarray(o.from, o.to), n); n += o.to - o.from; } b.mesh.geometry.setDrawRange(0, n); b.mesh.visible = n > 0; b.index.needsUpdate = true; }
   };
   look(0, 0);
 
@@ -158,8 +186,9 @@ export function buildRock(c: Rock, doors = false) {
   }
 
   // --- the day: the way out, and a hole in the roof with its shaft, and the dust that hangs in it
-  const sky = new THREE.MeshBasicMaterial({ color: 0xaebfcc, fog: false, side: THREE.DoubleSide }), holes = doors ? [] : holesOf(c, kit), motes: THREE.Points[] = [];
-  const panes = [new THREE.PlaneGeometry(9, 9).translate(0, 3, OUT_Z + 1.5), ...holesOf(c, kit).map((h) => new THREE.CircleGeometry(4.5, 20).rotateX(Math.PI / 2).translate(h.x, h.y + h.roof + 4.6, h.z))];
+  // seen from inside only: as you step in, the camera is still outside, and must see past the daylight to you
+  const sky = new THREE.MeshBasicMaterial({ color: 0xaebfcc, fog: false }), holes = doors ? [] : holesOf(c, kit), motes: THREE.Points[] = [];
+  const panes = [new THREE.PlaneGeometry(9, 9).rotateY(Math.PI).translate(0, 3, OUT_Z + 1.5), ...holesOf(c, kit).map((h) => new THREE.CircleGeometry(4.5, 20).rotateX(Math.PI / 2).translate(h.x, h.y + h.roof + 4.6, h.z))];
   const outside = new THREE.Mesh(mergeGeometries(panes), sky); outside.raycast = none; group.add(outside);
   const beam3 = new THREE.MeshBasicMaterial({ color: 0xcfdcf0, transparent: true, opacity: 0.13, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
   if (holes.length) {

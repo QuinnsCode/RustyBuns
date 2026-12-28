@@ -2674,7 +2674,7 @@ function tripOver(m: Match, bound: boolean, how: string, ringOut = false) {
   let onward: Region | undefined; // a region won: the next one, a button away (its first stone is miles off, #8259)
   // beaten but not bound (and not a sighting closed for good), nothing goes into the Compendium: the page says it got away
   const loose = won && !bound && !t.foe.hunt && (t.kind === "wild" || t.kind === "mythic");
-  let title = "", outcome: Outcome = { kind: "won", foe: t.kind === "rival" ? "wild" : t.kind === "wild" && elusive(j, t.foe.id) ? "elusive" : t.kind }, go = `${icon("map")} Back to the world`, again: (() => void) | null = null, back: Back | null = null;
+  let title = "", outcome: Outcome = t.kind === "rival" ? { kind: "rival", more: !!t.rival?.team[t.rival.i + 1] } : { kind: "won", foe: t.kind === "wild" && elusive(j, t.foe.id) ? "elusive" : t.kind }, go = `${icon("map")} Back to the world`, again: (() => void) | null = null, back: Back | null = null;
   /** What you notice behind you once a section is cleared: a faction's next step now waits at that stone (src/factions/engine.ts). */
   let behindYou: string[] = [];
   /** Where a bind put the new creature: the line-up or the Compendium. */

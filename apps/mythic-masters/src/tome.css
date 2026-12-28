@@ -1833,6 +1833,8 @@ body.still #hud.bind-ready .bind { animation: none; filter: brightness(1.3) drop
 .world-hud .map { display: block; width: 100%; height: 100%; pointer-events: auto; cursor: pointer; }
 .world-hud .map-key { display: none; position: absolute; right: 4px; bottom: 2px; min-width: 24px; padding: 4px 6px; text-align: center; border: 1.5px solid var(--ink-b); border-radius: 4px; background: #e6d3a6; font: 400 15px/1 var(--f-book); pointer-events: none; }
 .world-hud .map-tools { display: none; }
+/* the card in the corner says only what to do; the bigger maps and the Book's page say all of it */
+.world-hud:not(.mid-map, .big-map) .where:has(.brief) .next, .world-hud:is(.mid-map, .big-map) .where .brief { display: none; }
 .world-hud.mid-map .place { width: min(460px, calc(100vw - 32px)); }
 .world-hud.mid-map .where { grid-template-columns: auto 1fr; align-items: baseline; gap: 4px 14px; margin: 14px 18px 0; }
 .world-hud.mid-map .where b { font-size: 28px; } .world-hud.mid-map .where .next { font-size: 19px; text-align: right; text-wrap: balance; }
@@ -1876,7 +1878,8 @@ body.still .book-dial .wheel { animation: none; }
 .book-dial .engraving { width: 100%; height: auto; color: inherit; stroke-width: 1.8; filter: none; }
 .book-dial .hint { position: absolute; left: 0; right: 0; top: calc(50% + min(200px, 46vw, 39vh) + 12px); margin: 0; text-align: center; font: italic 400 22px/1.3 var(--f-hand); color: #e6d3a6; text-shadow: 0 1px 3px #000, 0 0 8px #000; pointer-events: none; }
 @media (max-width: 640px) {
-  .world-hud:not(.mid-map, .big-map) .place { right: 10px; width: 168px; }
+  .world-hud:not(.mid-map, .big-map) .place { right: 10px; width: 156px; }
+  .world-hud:not(.mid-map, .big-map) .near { height: 88px; } .world-hud.in-cave:not(.mid-map, .big-map) .near { height: 58px; } /* off the run button, and off you */
   .world-hud .book { margin-left: -54px; }
   .world-hud.mid-map .book { visibility: hidden; }
   body:has(.book-dial:not([hidden])) .world-hud .place { visibility: hidden; }

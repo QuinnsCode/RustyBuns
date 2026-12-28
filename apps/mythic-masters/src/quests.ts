@@ -37,14 +37,14 @@ export const WORDS = obj({
   gets: obj({ keeper: S, mythic: S, case: S, gate: S, tidy: S, crew: S, rung: S, rungOwed: S, faction: S, evening: S, eveningInk: S, lodge: S, letter: S, board: S, track: S, catch: S, loose: S }),
   caseTitle: S, crew: S, rung: S, rungLine: S, rungTold: S, faction: S, lodge: S, lodgeOpen: S, letters: S, letterFirst: S, letter: S, boardNew: S, boardSigns: S, boardLair: S, loose: S,
   clue: S, hours: obj({ any: S, night: S }), ground: rec(S, 32), sky: obj({ misty: S, wet: S, cold: S, dry: S }), field: S,
-  trackSign: S, trackRing: S, trackNear: S, asked: S, ringed: S, closer: S, found: S, easier: S, opened: S, openedMore: S, openedNone: S, crewComes: S,
+  trackSign: S, trackRing: S, trackNear: S, asked: S, ringed: S, closer: S, found: S, easier: S, opened: S, openedMore: S, openedNone: S, ended: S, crewComes: S,
 })(raw);
 export const fill = (text: string, vars: Record<string, string | number>) => text.replace(/\{(\w+)\}/g, (all, k: string) => String(vars[k] ?? all));
 
 export interface Quest {
   /** The same from its first step to its last, so what you follow stays followed. */
   id: string; kind: Kind;
-  title: string; /** One plain line: what to do. */ line: string; /** The place, in words. */ where: string; /** What it is worth. */ get: string;
+  title: string; /** One plain line: what to do. */ line: string; /** The same, cut short for the card in the corner. */ short?: string; /** The place, in words. */ where: string; /** What it is worth. */ get: string;
   /** For the map: its region (and section), its spot, and the ring to look in. */
   n: number; k?: number; at?: Pt; ring?: Ring;
 }
@@ -63,7 +63,7 @@ const story: Source = (j) => {
   const now = next(j), f = frontier(j), n = f.n ?? now.n ?? 1, k = f.n === undefined ? undefined : cleared(j, n);
   const gets = WORDS.gets, get = now.kind === "keeper" || now.kind === "mythic" || now.kind === "case" ? gets[now.kind] : now.kind === "flier" || now.kind === "swimmer" || now.kind === "carrier" ? fill(gets.gate, { region: region(n).name }) : gets.tidy;
   const at = now.at ?? (now.n === undefined ? undefined : now.k === undefined ? arenaOf(region(n)) : TRAILS.get(n)?.stones[now.k]);
-  const out: Quest[] = [{ id: f.n !== undefined ? `story:${n}:${k}` : f.gate ? `story:gate:${n}` : "story:road", kind: "story", title: WORDS.road, line: now.line, where: place(n, now.k), get, n, ...(now.k !== undefined && { k: now.k }), ...(at && { at: { x: at.x, z: at.z } }) }];
+  const out: Quest[] = [{ id: f.n !== undefined ? `story:${n}:${k}` : f.gate ? `story:gate:${n}` : "story:road", kind: "story", title: WORDS.road, line: now.line, ...(now.short && { short: now.short }), where: place(n, now.k), get, n, ...(now.k !== undefined && { k: now.k }), ...(at && { at: { x: at.x, z: at.z } }) }];
   // the region's case, from its first clue or its first stone; once the lair is all that is left it is the road's own line
   if (f.n !== undefined && now.kind !== "case" && (k! > 0 || j.cases?.[n]?.length) && !solved(j, n) && missing(j, n)) {
     const l = lead(j, n);
@@ -173,8 +173,8 @@ export function finished(j: Journey): Set<string> {
   ]);
 }
 /** The journey as it stood, to tell what a finish opened. */
-export interface Mark { done: ReadonlySet<string>; open: ReadonlySet<string> }
-export const markOf = (j: Journey, when?: When): Mark => ({ done: finished(j), open: new Set(quests(j, when).map((q) => q.id)) });
+export interface Mark { done: ReadonlySet<string>; /** What was on the page: each quest's title, by its id. */ open: ReadonlyMap<string, string> }
+export const markOf = (j: Journey, when?: When): Mark => ({ done: finished(j), open: new Map(quests(j, when).map((q) => [q.id, q.title])) });
 /** One line on what finishing something since `was` opened, or null when nothing was finished. The next stone is no news
  *  (demand.ts `worldLineOf` says it, and what a bind means), so a stone or a bind that opened only that is quiet. */
 export function openedSince(was: Mark, j: Journey, when?: When): string | null {
@@ -185,5 +185,7 @@ export function openedSince(was: Mark, j: Journey, when?: When): string | null {
   const rank: Record<Kind, number> = { rivals: 0, side: 1, story: 2, hunt: 3, catch: 4 }, first = fresh.sort((a, b) => rank[a.kind] - rank[b.kind])[0];
   if (first?.id === "rivals:crew:1" && !was.done.has("won")) return WORDS.crewComes;
   if (first) return fill(fresh.length > 1 ? WORDS.openedMore : WORDS.opened, { title: first.title, where: first.where, n: fresh.length - 1 });
-  return news.every((d) => /^(won$|page:|held:)/.test(d)) ? null : fill(WORDS.openedNone, { next: next(j).line });
+  if (news.every((d) => /^(won$|page:|held:)/.test(d))) return null;
+  const over = news.map((d) => `:${d.replace(/^(step|evening|board):/, "")}`), ended = [...was.open].find(([id]) => over.some((d) => id.endsWith(d)))?.[1];
+  return fill(ended ? WORDS.ended : WORDS.openedNone, { title: ended ?? "", next: next(j).line });
 }
