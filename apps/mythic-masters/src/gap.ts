@@ -25,6 +25,7 @@ const WORDS = ["", "one", "two", "three", "four", "five", "six", "seven", "eight
 const levels = (n: number) => `${WORDS[n] ?? n} level${n === 1 ? "" : "s"}`;
 /** The Book's line on a fight: foe `foe` at level `foeLv` against your `you` at `youLv`. */
 export function gapLine(take: GapTake, foe: string, foeLv: number, you: string, youLv: number): string {
+  foe = foe.replace(/^The /, ""); // a fighter with a title brings its own
   const band = bandOf(foeLv, youLv), d = levels(Math.abs(foeLv - youLv));
   if (take === "b") {
     return band === "far" ? `The ${foe} is ${foeLv}. Your ${you} is ${youLv}. It stands ${d} over you! Oh, this will be short. Run, and I'll pretend I didn't see.`
