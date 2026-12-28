@@ -66,6 +66,7 @@
   },
   "field": "It is {fields}: {beats} hurts it.",
   "trackSign": "Find the {name}'s sign, or ask somebody in a town.",
+  "trackSignShort": "Find the {name}'s sign.",
   "trackRing": "The {name} is inside the ring. Find a fresher sign.",
   "trackNear": "The {name} is right here. Walk softly. Bring ink.",
   "asked": "The {name}? Seen it. It keeps out past {section}. {clue}",

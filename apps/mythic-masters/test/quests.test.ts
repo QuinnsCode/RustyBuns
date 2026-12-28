@@ -162,7 +162,7 @@ test("a hunt with no sign read starts again from where you tap it; a save from b
 test("tapping a catch makes it a hunt under the same id, and binding it ends the hunt", () => {
   const j = fresh();
   expect(follow(j, "catch:wampus-cat", BACK)).toBe(true);
-  expect(followed(j)).toMatchObject({ id: "catch:wampus-cat", kind: "hunt" });
+  expect(followed(j)).toMatchObject({ id: "catch:wampus-cat", kind: "hunt", short: "Find the Wampus Cat's sign." });
   expect(followed(j)!.ring).toBeUndefined();
   found(j, "wampus-cat");
   expect(followed(loadJourney(JSON.stringify(j))!)!.ring!.r).toBeGreaterThan(100);

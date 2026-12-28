@@ -37,7 +37,7 @@ export const WORDS = obj({
   gets: obj({ keeper: S, mythic: S, case: S, gate: S, tidy: S, crew: S, rung: S, rungOwed: S, faction: S, evening: S, eveningInk: S, lodge: S, letter: S, board: S, track: S, catch: S, loose: S }),
   caseTitle: S, crew: S, rung: S, rungLine: S, rungTold: S, faction: S, lodge: S, lodgeOpen: S, letters: S, letterFirst: S, letter: S, boardNew: S, boardSigns: S, boardLair: S, loose: S,
   clue: S, hours: obj({ any: S, night: S }), ground: rec(S, 32), sky: obj({ misty: S, wet: S, cold: S, dry: S }), field: S,
-  trackSign: S, trackRing: S, trackNear: S, asked: S, ringed: S, closer: S, found: S, easier: S, huntDone: S, opened: S, openedMore: S, openedNone: S, ended: S, crewComes: S,
+  trackSign: S, trackSignShort: S, trackRing: S, trackNear: S, asked: S, ringed: S, closer: S, found: S, easier: S, huntDone: S, opened: S, openedMore: S, openedNone: S, ended: S, crewComes: S,
 })(raw);
 export const fill = (text: string, vars: Record<string, string | number>) => text.replace(/\{(\w+)\}/g, (all, k: string) => String(vars[k] ?? all));
 
@@ -123,7 +123,7 @@ const catches: Source = (j) => walked(j).flatMap((n): Quest[] => [
     const c = creature(id), t = j.tracks?.[id]?.n === n ? trackOf(j, id) : undefined, base = { id: `catch:${id}`, title: c.name, n };
     if (!t) { const at = TRAILS.get(n)?.stones[k]; return { ...base, kind: "catch", line: firstClue(id, n), where: place(n, k), get: fill(WORDS.gets.catch, { kind: c.archetype, level }), k, ...(at && { at: { x: at.x, z: at.z } }) }; }
     const at = t.sign ?? t.den, name = c.name;
-    return { ...base, kind: "hunt", line: fill(t.s === 0 ? WORDS.trackSign : t.s < SIGNS ? WORDS.trackRing : WORDS.trackNear, { name }), where: place(n, t.den.k), get: WORDS.gets.track, k: t.den.k, at: { x: at.x, z: at.z }, ...(t.ring && { ring: t.ring }) };
+    return { ...base, kind: "hunt", line: fill(t.s === 0 ? WORDS.trackSign : t.s < SIGNS ? WORDS.trackRing : WORDS.trackNear, { name }), ...(t.s === 0 && { short: fill(WORDS.trackSignShort, { name }) }), where: place(n, t.den.k), get: WORDS.gets.track, k: t.den.k, at: { x: at.x, z: at.z }, ...(t.ring && { ring: t.ring }) };
   }),
   // the region's mythic, beaten and gone back to its arena
   ...(cleared(j, n) >= SECTIONS && !owns(j, mythicOf(region(n)).id) ? [{ id: `catch:${mythicOf(region(n)).id}`, kind: "catch" as const, title: mythicOf(region(n)).name, line: WORDS.loose, where: place(n, SECTIONS - 1), get: WORDS.gets.loose, n, k: SECTIONS - 1, at: arenaOf(region(n)) }] : []),
