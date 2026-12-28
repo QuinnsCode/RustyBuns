@@ -62,7 +62,7 @@ import { pinesView } from "./pines-view.ts";
 import { cleared, inBuilding, neonHum, PINE_N } from "./pines.ts";
 import { cellAt, cellsApart, createStream, type Box } from "./stream.ts";
 import { GRID } from "./places.ts";
-import { BAND, bandAt, WORLD, litStone, newTrek, onTrailDen, resumeAt, trailhead, trailWilds, TRAILS, trek, type Trail, type TrekEvent } from "./trail.ts";
+import { BAND, bandAt, WORLD, litStone, newTrek, onTrailDen, resumeAt, shortOf, trailhead, trailWilds, TRAILS, trek, type Trail, type TrekEvent } from "./trail.ts";
 import { buildIsland, islandFrom, type World } from "./world.ts";
 import { atSlip, isleGround, isleSlip, onDock, portSlip, REARM_R } from "./ferry.ts";
 import { isleView, portView } from "./isle-view.ts";
@@ -1206,10 +1206,11 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
     if (p) { me.x = p.x; me.z = p.z; }
     trekAt.band = bandAt(me.x, me.z); trekAt.armed = false; crumbs = [];
   }
-  /** After a lost fight: beside the last stone you lit, facing the way on. */
-  function toLit() {
+  /** After a lost fight, facing the way on: a few steps short of the keeper or mythic `by` that beat you, or beside the
+   *  last stone you lit. */
+  function toLit(by?: { n: number; k: number }) {
     sendHome(me);
-    const p = litStone(me.region, hooks.cleared(me.region));
+    const p = by ? shortOf(by.n, by.k) : litStone(me.region, hooks.cleared(me.region));
     if (!p) return;
     me.x = p.x; me.z = p.z; trekAt.band = bandAt(p.x, p.z); trekAt.armed = false; crumbs = []; faceRoad(); stood();
   }
@@ -2556,7 +2557,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
       if (show) toReveal.push(...fresh);
     },
     /** Back from a fight. Lost: on your last arena's doorstep. */
-    afterFight(won: boolean) { if (!won) toLit(); snap = true; drawTrails(openRegions(beaten)); drawWhere(); drawMap(); },
+    afterFight(won: boolean, by?: { n: number; k: number }) { if (!won) toLit(by); snap = true; drawTrails(openRegions(beaten)); drawWhere(); drawMap(); },
     /** A titan is up near you: no scene, talk or arrival cuts in. */
     get hunted() { return titans.on; },
     /** The titans (titan-view.ts). `summon(id)` brings one up near you now, whatever the hour: an agent's, the palette's

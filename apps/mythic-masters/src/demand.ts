@@ -44,7 +44,8 @@ export type Outcome =
   | { kind: "won"; foe: "wild" | "elusive" | "keeper" | "mythic" | "deadly" }
   /** A rival's creature, or a story's: nothing there to bind. `more` is another of theirs still to come. */
   | { kind: "rival"; more: boolean }
-  | { kind: "down"; next: boolean; deadly: boolean }
+  /** `near`: a keeper or a mythic beat you, so you wake a few steps short of it, not at the last stone. */
+  | { kind: "down"; next: boolean; deadly: boolean; near?: boolean }
   | { kind: "versus" };
 
 /** The book's line on a fight's result note (#3468), in the voice of docs/MARGIN-NOTES.md: a receipt for a bind, the
@@ -66,7 +67,7 @@ export function reactionOf(o: Outcome, j: Journey | null): { ask: string; signed
       // plain words on a loss: what happened and what to do next (the owner adds the Book's flair on top)
       if (o.deadly) return { ask: "You lost. Heal up and try again.", signed: false };
       if (o.next) return { ask: "This one can't fight. Send in the next.", signed: false };
-      return { ask: "No creatures left to fight. Back to the last stone.", signed: false };
+      return { ask: `No creatures left to fight. ${o.near ? "Try it again." : "Back to the last stone."}`, signed: false };
     case "versus":
       return { ask: "Practice. I keep no accounts of practice.", signed: false };
   }

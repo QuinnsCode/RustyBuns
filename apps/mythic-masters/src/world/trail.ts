@@ -136,7 +136,13 @@ export function trailhead(n: number, done: number): Pt | undefined {
   const t = TRAILS.get(n);
   if (!t) return undefined;
   const k = Math.min(done, SECTIONS - 1);
-  return k === 0 ? t.pts[0]! : beside(t.stones[k]!, t.stones[k - 1]!); // short of the stone, on the way you came
+  return k === 0 ? t.pts[0]! : shortOf(n, k);
+}
+/** A few steps short of region n's stone k (the last is its arena), on the way you came: where its keeper, or its mythic,
+ *  leaves you when you lose to it. */
+export function shortOf(n: number, k: number): Pt | undefined {
+  const t = TRAILS.get(n);
+  return t && beside(t.stones[k]!, t.pts[k]!);
 }
 /** A few metres off stone `s` toward `to`, or as near that as is dry (the stone itself is). */
 function beside(s: Pt, to: Pt): Pt {
@@ -147,7 +153,7 @@ function beside(s: Pt, to: Pt): Pt {
   }
   return s;
 }
-/** Where a lost fight puts you on region n's trail with `done` sections cleared: beside the last stone you lit, on the
+/** Where any other lost fight puts you on region n's trail with `done` sections cleared: beside the last stone you lit, on the
  *  way on from it, or where the trail sets out before the first. Undefined once the trail is done, or without one. */
 export function litStone(n: number, done: number): Pt | undefined {
   const t = TRAILS.get(n);
@@ -159,8 +165,7 @@ export function litStone(n: number, done: number): Pt | undefined {
 export function resumeAt(at: { n: number; x: number; z: number }, open: ReadonlySet<number>, done: number): Pt | null {
   const g = regionAt(at.x, at.z), t = TRAILS.get(at.n);
   if (g?.n !== at.n || !open.has(at.n) || (t && done < SECTIONS && bandAt(at.x, at.z) > done + 1)) return null;
-  const s = t && done < SECTIONS - 1 ? t.stones[done]! : undefined;
-  if (s && far(s, at) <= ARENA_R * 2) return beside(s, t!.pts[done]!);
+  if (t && done < SECTIONS - 1 && far(t.stones[done]!, at) <= ARENA_R * 2) return shortOf(at.n, done)!;
   return far(arenaOf(g), at) <= ARENA_R * 2 ? { x: spawn(at.n).x, z: spawn(at.n).z } : { x: at.x, z: at.z };
 }
 

@@ -5,7 +5,7 @@ import { REGIONS } from "../src/regions.ts";
 import { creature, ROSTER } from "../src/roster.ts";
 import { denHolds as holdsOf, holds } from "../src/net/dens.ts";
 import { oppositeOf, preyOf, stir, stirOf } from "../src/released.ts";
-import { bandAt, litStone, newTrek, onTrailDen, pointAt, resumeAt, trailhead, trailWilds, TRAILS, trek, type TrekEvent } from "../src/world/trail.ts";
+import { bandAt, litStone, newTrek, onTrailDen, pointAt, resumeAt, shortOf, trailhead, trailWilds, TRAILS, trek, type TrekEvent } from "../src/world/trail.ts";
 import { BAND, WORLD } from "../src/world/trail.ts";
 import { COLS, heightAt, OWNER, STEP } from "../src/world/world.ts";
 import { ARENA_R, arenaOf, openRegions, regionAt, spawn } from "../src/world/world.ts";
@@ -52,6 +52,8 @@ describe("the journey", () => {
         expect([t.n, done, Math.hypot(p.x - s.x, p.z - s.z) <= ARENA_R * 3 + 0.01, bandAt(p.x, p.z) <= done + 1]).toEqual([t.n, done, true, true]);
       }
       expect(litStone(t.n, SECTIONS)).toBeUndefined();
+      // a keeper or the mythic leaves you just short of it, clear of the ring that starts its fight, the first one too
+      for (const [k, s] of t.stones.entries()) { const p = shortOf(t.n, k)!, d = Math.hypot(p.x - s.x, p.z - s.z); expect([t.n, k, d > ARENA_R * 2, d <= ARENA_R * 3 + 0.01]).toEqual([t.n, k, true, true]); }
     }
   });
 

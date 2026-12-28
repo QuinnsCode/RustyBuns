@@ -119,7 +119,7 @@ export const RULES: Rule[] = [
     says: [
       `When your beast is knocked out, the next one in the line-up can go in. The foe keeps the damage you did. A knocked-out beast stays out until a campfire or wild food.`,
       `You can also run back to the world. You stay where you are. The beast that fell stays knocked out.`,
-      `When the whole line-up is knocked out, you lose the fight. You go back to the last stone you lit, or to the start of the road before the first, and the line-up is healed. You lose nothing else: no XP, no beasts, no cleared stones.`,
+      `When the whole line-up is knocked out, you lose the fight. The line-up is healed. If a keeper or a region's boss beat you, you are a few steps short of it. If anything else did, you go back to the last stone you lit, or to the start of the road before the first. You lose nothing else: no XP, no beasts, no cleared stones.`,
     ],
   },
   {
