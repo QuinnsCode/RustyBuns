@@ -78,7 +78,7 @@ export function filmStage(o: StageOptions) {
     const { cuts } = cutsOf(id, part), at = shotAt(cuts, t), take = takesOf(film, part)[at.i]!, still = o.still();
     kit.clear();
     take.act(at.u, at.s, dt);
-    const cam = still ? take.cam(HELD, HELD * cuts[at.i]!) : take.cam(at.u, at.s);
+    const tall = aspect < 1, cam = still ? take.cam(HELD, HELD * cuts[at.i]!, tall) : take.cam(at.u, at.s, tall);
     aim(cam, t, still, aspect); through = cam.lens;
     shot = at.i;
   }
