@@ -2108,12 +2108,12 @@ The Electrical engineering path reaches the gear you play, with five lessons: wh
 
 ### See what we are doing, and pick one
 
-In Mythic Masters, the Book's first page now sorts everything you can do into five kinds: Story, Rivals, Side, Hunt and Catch. Tap one, and the line on the trail and the mark on the map point at it. Tap a creature you do not have, and you start to track it. Each sign you find makes the ring on your map smaller. If you meet the creature inside the ring, it is a little easier to bind.
+In Mythic Masters, the Book's first page now sorts everything you can do into five kinds: Story, Rivals, Side, Hunt and Catch. Tap one, and the line on the trail and the mark on the map point at it. Tap a creature you do not have, and you start to track it. The hunt starts where you stand and goes to the nearest one. At each sign you see its footprints and something it left. Each sign is closer to the creature than the last, and makes the ring on your map smaller. If you meet the creature inside the ring, it is a little easier to bind. When you bind it, the Book says the hunt is done.
 
 <details><summary>More</summary>
 
 - Each line says what to do, where it is, how far off it is and what you get. The nearest come first. When you finish something, the Book says in one line what that opened.
-- `src/quests.ts` reads the list from the save and keeps no copy of any quest's state. `src/world/tracks.ts` holds the hunts: a real den, three signs and a ring that goes round every den it could still be. The words are in `content/quests.json`. Agents use `mythicMasters.doing`.
+- `src/quests.ts` reads the list from the save and keeps no copy of any quest's state. `src/world/tracks.ts` holds the hunts: a real den, up to three signs and a ring that goes round every den it could still be. The dens include the creatures that live beside the trail. The words are in `content/quests.json`. Agents use `mythicMasters.doing`.
 - In the Pine Barrens the Second Opinion now turn up right after your first won fight.
 
 </details>

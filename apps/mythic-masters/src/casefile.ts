@@ -26,6 +26,8 @@ export interface Subject {
   kind: "keeper" | "mythic" | "wild";
   /** new: never met; met: fought before, not bound; known: the totem holds one. */
   known: "new" | "met" | "known";
+  /** You asked the Book for this one by name (src/world/tracks.ts), so nobody says they don't know what it is. */
+  asked?: boolean;
   /** How many creatures the totem holds. */
   bound: number;
   /** Where you stand (a trail section or the region) and the region. */
@@ -80,7 +82,16 @@ export function intro(s: Subject, at: Vec3, height: number, k: number): Scene {
   let seconds: number, muffle = 0, name = s.name, sub = s.sub;
   let rows: string[] = [], stamps: [number, string][] = [], scans: number[] = [], glitch = 0, head = "";
 
-  if (s.known !== "known") {
+  if (s.known !== "known" && s.asked) {
+    // You came looking for it: you know its name, and nothing else.
+    seconds = 3.6 + Math.min(level, 2) * 0.4;
+    lines.push([0.3, "Gary: Are we alright? Is that it?"], [1.4, `You: That's it. The ${s.name}. The one we asked for.`], [2.6, "Gary: It was smaller in the Book."]);
+    if (level >= 2) {
+      head = `${caseNo(s.id)} // ${LEVELS[level]!.toUpperCase()}`;
+      rows = [`SUBJECT: ${s.name.toUpperCase()}`, "CLASSIFICATION: [PENDING]", `LAST SEEN: ${s.place.toUpperCase()}`];
+      stamps = [[seconds - 1.2, "AS REQUESTED"]];
+    }
+  } else if (s.known !== "known") {
     // Early on you try to show the camera, and all you get is noise.
     const first = s.known === "new", noise = pick(DROWNED, s.id);
     seconds = s.kind === "wild" ? 3.6 : 4.8 + (mythic ? 0.8 : 0) + Math.min(level, 2) * 0.4;
@@ -137,19 +148,19 @@ export function intro(s: Subject, at: Vec3, height: number, k: number): Scene {
  * lift off its name a letter at a time and the file is stamped IDENTIFIED; and when this one takes the totem to a new
  * level (`bound` counts it), the narrator says so.
  */
-export function identified(id: string, name: string, bound: number, at: Vec3, k: number, tall = 2): Scene {
+export function identified(id: string, name: string, bound: number, at: Vec3, k: number, tall = 2, asked = false): Scene {
   const level = clearance(bound), raised = level > clearance(bound - 1);
   const seconds = 5 + (raised ? 1.4 : 0);
-  const lines: [number, string][] = [[0.15, "Totem: Mine."], [1.7, pick(FIGURED, id)]];
+  const lines: [number, string][] = [[0.15, "Totem: Mine."], [1.7, asked ? "Gary: That's the one we asked for. That never works." : pick(FIGURED, id)]];
   if (raised) lines.push([3.4, level === LEVELS.length - 1 ? "Narrator: There is no higher clearance. There is only the totem." : `Narrator: Clearance raised: ${LEVELS[level]!.toLowerCase()}. Nobody asked if you wanted it.`]);
   const lift = (t: number) => { const n = Math.floor(name.length * Math.min(1, Math.max(0, (t - 0.5) / 1.6))); return name.slice(0, n) + redact(name.slice(n)); };
   const stamps: [number, string][] = [[2.3, "IDENTIFIED"], ...(raised ? [[3.4, "CLEARANCE RAISED"] as [number, string]] : [])];
   return {
     id: "freeze", seconds, skip: true, hold: true, bars: 1, tape: 0, freeze: 1, lines,
     // What you couldn't hear comes through as the bars come off.
-    muffle: (t) => Math.max(0, 1 - t / 1.4),
+    muffle: (t) => (asked ? 0 : Math.max(0, 1 - t / 1.4)),
     title: [0.3, seconds - 0.4, { text: name, sub: raised ? `Identified · clearance: ${LEVELS[level]!.toLowerCase()}` : "Identified" }],
-    titleAt: (t) => lift(t),
+    titleAt: (t) => (asked ? name : lift(t)),
     file: (t) => fileAt(t, { level: Math.max(1, level), head: `${caseNo(id)} // ${LEVELS[Math.max(1, level)]!.toUpperCase()}`, rows: [`SUBJECT: ${name.toUpperCase()}`, "STATUS: BOUND TO THE TOTEM", `CREATURES BOUND: ${bound}`], stamps, scans: [], glitch: 0 }),
     shot: (t) => sweepShot(t, at, { radius: Math.max(4.6, 2 + tall * 1.35), height: 1.8, seconds, turn: 0.4, start: k * 0.7 }),
   };

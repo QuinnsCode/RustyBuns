@@ -24,7 +24,7 @@ import { closeIn, DEFAULT_FEEL, FEELS, goEasy, kindnessOf, temper } from "./open
 import { DEFAULT_GAP, GAP_TAKES, gapLine, gapTag } from "./gap.ts";
 import { frontier, cryptidLines, next as nextStep, recap, usesOf } from "./next.ts";
 import { WORDS as QUESTS } from "./quests.ts";
-import { drop as dropTrack } from "./world/tracks.ts";
+import { askedFor, drop as dropTrack } from "./world/tracks.ts";
 import { DEFAULT_INK, INK_TAKES, inkFirst, inkLine, type InkSay } from "./ink.ts";
 import { coopTeams, mountVersus } from "./versus.ts";
 import { coopCode, duelCode, mintDuel, sum } from "./net/duel.ts";
@@ -793,7 +793,7 @@ function fightTrip() {
     const place = kind === "keeper" ? sections(region)[trip.k]!.name : region.name;
     const sub = kind === "mythic" ? `The mythic of ${region.name} · Lv ${foe.level}` : kind === "keeper" ? `Keeper of ${place} · Lv ${foe.level}` : foe.title ? `${foe.title} · Sighting · Lv ${foe.level}` : `Wild · Lv ${foe.level}`;
     rollEntrance(); // then its case file
-    director.play(intro(subject(foe.id, region, { kind, known: trip.known, bound: boundCount(journey), place, sub }), f.pos, f.b.height, trip.k));
+    director.play(intro(subject(foe.id, region, { kind, known: trip.known, asked: askedFor(journey, foe.id), bound: boundCount(journey), place, sub }), f.pos, f.b.height, trip.k));
   }
   // The Book weighs the fight before it starts (src/gap.ts): its level against the one you sent in, on a scrap of its paper.
   if (trip.foeHp === null && kind !== "deadly") {
@@ -821,7 +821,7 @@ let fireAt: { x: number; z: number } | null = null, restedAt: string | null = nu
 const FIRE_NEAR = 15;
 const atFire = () => { if (!fireAt) return false; const h = world.here(); return Math.hypot(h.x - fireAt.x, h.z - fireAt.z) < FIRE_NEAR; };
 /** The intro's subject: creature `id` met in `region`. */
-function subject(id: string, region: Region, o: Pick<Subject, "kind" | "known" | "bound" | "place" | "sub">): Subject {
+function subject(id: string, region: Region, o: Pick<Subject, "kind" | "known" | "asked" | "bound" | "place" | "sub">): Subject {
   const c = creature(id);
   return { id, name: c.name, region: region.name, tier: tierOf(id), heightM: c.heightM, massKg: c.massKg, ...o,
     signature: c.moves.find((mv) => mv.slot === "ultimate")?.name ?? c.moves[0]?.name ?? "", origin: (region.lore ?? LORE[region.id])?.from ?? "" };
@@ -879,7 +879,7 @@ const world = worldView(scene, camera, {
   stir: (id, h) => online?.stir(id, h),
   cleared: (n) => (journey ? cleared(journey, n) : 0),
   owns: (id) => !!journey && owns(journey, id),
-  knows: (id) => !journey || owns(journey, id) || journey.seen.includes(id),
+  knows: (id) => !journey || owns(journey, id) || journey.seen.includes(id) || askedFor(journey, id),
   next: () => (journey ? objective(journey) : null),
   cases: doing.hooks(desk.hooks),
   gapTag: (level) => { const lead = journey?.party[0]; return lead ? gapTag(gapTake, level, lead.level) : ""; },
@@ -2564,7 +2564,7 @@ function ended(m: Match, bound = false) {
   const first = bound && journey && !owns(journey, t.foe.id) && t.kind !== "deadly" ? journey : null;
   // A mythic goes into the Book its own way, and does its own thing with you (src/films/); a first bind's name comes after it.
   const own = t.kind === "mythic" && (bound ? rollFilm(t.foe.id, "bind") : wiped && rollFilm(t.foe.id, "loss"));
-  if (first || !own) director.play(first ? memories.mark(identified(t.foe.id, creature(t.foe.id).name, boundCount(first) + 1, { ...loser.pos, y: loser.pos.y - loser.b.height * 0.45 }, t.k, loser.b.height), { id: `identified:${t.foe.id}`, scene: "identified", title: creature(t.foe.id).name, sub: "Bound for the first time", args: { creature: t.foe.id, name: creature(t.foe.id).name, n: boundCount(first) + 1, k: t.k } }) : freeze(bound ? "bound" : won ? "won" : "lost", { ...loser.pos }, t.k));
+  if (first || !own) director.play(first ? memories.mark(identified(t.foe.id, creature(t.foe.id).name, boundCount(first) + 1, { ...loser.pos, y: loser.pos.y - loser.b.height * 0.45 }, t.k, loser.b.height, askedFor(first, t.foe.id)), { id: `identified:${t.foe.id}`, scene: "identified", title: creature(t.foe.id).name, sub: "Bound for the first time", args: { creature: t.foe.id, name: creature(t.foe.id).name, n: boundCount(first) + 1, k: t.k } }) : freeze(bound ? "bound" : won ? "won" : "lost", { ...loser.pos }, t.k));
   pending = { m, bound };
 }
 function finish(m: Match, bound = false) {

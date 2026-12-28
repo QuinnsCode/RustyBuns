@@ -4,6 +4,7 @@ import { esc } from "@rustybuns/util";
 import { CASES, casePage, hear, missing, nag, ringOf, SIGN_R, signs, solved, toldAt, warmth, type Clue } from "./cases.ts";
 import type { Journey } from "./journey.ts";
 import { REGIONS } from "./regions.ts";
+import type { Site } from "./world/ground-of.ts";
 
 export interface CaseHooks {
   /** Asks a place (`town:<n>:<k>:<role>`, `city:<n>:<who>`, `cave:<n>`): what they say, as a toast's line, or null.
@@ -11,6 +12,8 @@ export interface CaseHooks {
   ask(place: string, dark: boolean, as?: string): string | null;
   /** The trail signs of region n you have not read. */
   signs(n: number, dark: boolean): { x: number; z: number }[];
+  /** What the ones you are hunting in region n left on the ground, at the last sign you read and the next. */
+  marks?(n: number): readonly Site[];
   /** You stand at (x, z) in region n: a sign read or the ground's warmth changing, as a toast's line, or null. */
   at(n: number, x: number, z: number, dark: boolean): string | null;
   /** Where to look, for the map. */

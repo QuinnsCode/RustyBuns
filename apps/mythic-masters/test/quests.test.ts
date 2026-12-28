@@ -5,11 +5,11 @@ import { chromePath, launchChrome, load, openTab, startVite, waitFor } from "./c
 import { bind, bindEase, clearSection, loadJourney, newJourney, SECTIONS, TRACKED, TRAIL_REGIONS, wound, type Journey } from "../src/journey.ts";
 import { next } from "../src/next.ts";
 import { questDesk } from "../src/quest-desk.ts";
-import { byKind, follow, followed, KINDS, markOf, openedSince, quests, WORDS } from "../src/quests.ts";
+import { byKind, follow, followed, KINDS, markOf, openedSince, quests, readAt, WORDS } from "../src/quests.ts";
 import { crewFought, crewK, crewSpot } from "../src/road.ts";
 import { ROSTER } from "../src/roster.ts";
-import { catchable, densOf, found, SIGNS, start, trackedTo, trackOf } from "../src/world/tracks.ts";
-import { TRAILS } from "../src/world/trail.ts";
+import { catchable, densOf, drop, found, SIGNS, start, trackedTo, trackOf } from "../src/world/tracks.ts";
+import { bandAt, onTrailDen, pointAt, TRAILS, trailWilds } from "../src/world/trail.ts";
 
 setDefaultTimeout(180_000); // slow: vite serves the game cold, then the world builds in headless Chrome
 const fresh = () => newJourney(["hodag", "squonk", "agropelter"], 1000)!;
@@ -17,6 +17,15 @@ const STONE = TRAILS.get(1)!.stones[0]!;
 const win = (j: Journey) => { j.party[0]!.xp += 20; };
 const far = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
 const at = (j: Journey) => byKind(quests(j), STONE);
+/** Far enough back from the first stone for a hunt to have all three of its signs. */
+const BACK = pointAt(TRAILS.get(1)!, TRAILS.get(1)!.stoneAt[0]! - 200);
+/** A journey with every region before n walked, and `won` sections of n. */
+const reached = (n: number, won: number) => {
+  const j = fresh();
+  for (const r of TRAIL_REGIONS) { if (r.n === n) break; j.cleared[r.n] = SECTIONS; }
+  j.cleared[n] = won;
+  return j;
+};
 
 test("a new save: the road, somebody to help, something to catch, and no rivals until you have won a fight", () => {
   const j = fresh(), before = JSON.stringify(j), k = at(j);
@@ -65,9 +74,7 @@ test("following one points at it, and hands back to the road when it is let go, 
 
 test("a hunt in every region: each sign shrinks the ring, the ring always holds a real den, and tracking makes the ink easier", () => {
   for (const g of TRAIL_REGIONS) {
-    const j = fresh();
-    for (const r of TRAIL_REGIONS.slice(0, TRAIL_REGIONS.indexOf(g))) j.cleared[r.n] = SECTIONS;
-    const me = TRAILS.get(g.n)!.stones[0]!;
+    const j = reached(g.n, 0), t = TRAILS.get(g.n)!, me = pointAt(t, t.stoneAt[0]! - 200);
     for (const { id } of catchable(j, g.n)) {
       expect([g.n, id, start(j, id, g.n, me)]).toEqual([g.n, id, true]);
       let was = Infinity;
@@ -90,9 +97,71 @@ test("a hunt in every region: each sign shrinks the ring, the ring always holds 
   expect(bindEase(0.5, false, true)).toBeNull(); // no sooner
 });
 
+test("no sign leads away from the creature, in every region, from all along the trail (#8482)", () => {
+  let hunts = 0;
+  for (const g of TRAIL_REGIONS) for (const won of [0, 5, SECTIONS - 1]) {
+    const t = TRAILS.get(g.n)!;
+    for (let s = 0; s <= t.length; s += 300) {
+      const me = pointAt(t, s);
+      if (bandAt(me.x, me.z) > won + 1) continue; // past the fence
+      const j = reached(g.n, won);
+      for (const { id } of catchable(j, g.n)) {
+        const led: string[] = [];
+        start(j, id, g.n, me);
+        for (let from: { x: number; z: number } = me, i = 0; i <= SIGNS; i++) {
+          const h = trackOf(j, id)!, to = h.sign ?? h.den;
+          if (far(to, h.den) >= far(from, h.den)) led.push(`${g.n} ${id} ${s} m along: sign ${i} is ${Math.round(far(to, h.den))} m from it, you were ${Math.round(far(from, h.den))}`);
+          if (!h.sign) break;
+          from = to; found(j, id);
+        }
+        expect(led).toEqual([]);
+        hunts++;
+      }
+    }
+  }
+  expect(hunts).toBeGreaterThan(500);
+});
+
+test("a creature living by its section's stone is hunted there: a sign close by, something at each one, and a short walk", () => {
+  for (const g of TRAIL_REGIONS) {
+    const j = reached(g.n, SECTIONS - 1);
+    for (const { id, k } of catchable(j, g.n)) {
+      const me = TRAILS.get(g.n)!.stones[k]!, row = readAt(quests(j), j, me, g.n).find((q) => q.id === `catch:${id}`)!;
+      // the one you can see from there is the one the Book means
+      const seen = trailWilds(me.x, me.z, 0, 160).map(onTrailDen).filter((c) => c.id === id);
+      expect([id, seen.some((c) => far(c, row.at!) < 25)]).toEqual([id, true]);
+      start(j, id, g.n, me);
+      let from: { x: number; z: number } = me, walk = 0;
+      for (let h = trackOf(j, id)!, i = 0; ; h = trackOf(j, id)!, i++) {
+        const to = h.sign ?? h.den;
+        if (h.sign && !i) expect(far(h.sign, me)).toBeLessThan(60);
+        if (h.sign) expect([id, h.marks.some((m) => m.x === to.x && m.z === to.z && m.prints.length > 3)]).toEqual([id, true]);
+        walk += far(from, to); from = to;
+        if (!h.sign) break;
+        found(j, id);
+      }
+      expect(walk).toBeLessThan(300);
+    }
+  }
+});
+
+test("a hunt with no sign read starts again from where you tap it; a save from before hunts kept their start still leads there", () => {
+  const j = fresh();
+  start(j, "teakettler", 1, BACK);
+  const first = trackOf(j, "teakettler")!.sign!;
+  start(j, "teakettler", 1, STONE);
+  expect(trackOf(j, "teakettler")!.sign).not.toEqual(first);
+  const { den } = trackOf(j, "teakettler")!.den, old = loadJourney(JSON.stringify({ ...j, tracks: { teakettler: { n: 1, den, s: 0 } } }))!;
+  for (let was = Infinity, h = trackOf(old, "teakettler")!; h.sign; h = trackOf(old, "teakettler")!) {
+    expect(far(h.sign, h.den)).toBeLessThan(was);
+    was = far(h.sign, h.den); found(old, "teakettler");
+  }
+  expect(old.tracks!.teakettler!.s).toBe(SIGNS);
+});
+
 test("tapping a catch makes it a hunt under the same id, and binding it ends the hunt", () => {
   const j = fresh();
-  expect(follow(j, "catch:wampus-cat", STONE)).toBe(true);
+  expect(follow(j, "catch:wampus-cat", BACK)).toBe(true);
   expect(followed(j)).toMatchObject({ id: "catch:wampus-cat", kind: "hunt" });
   expect(followed(j)!.ring).toBeUndefined();
   found(j, "wampus-cat");
@@ -104,7 +173,7 @@ test("tapping a catch makes it a hunt under the same id, and binding it ends the
 test("somebody in a town who has nothing on the case has seen your beast, once; the case's own clue goes first", () => {
   const j = fresh(), said: string[] = [];
   let told: string | null = "a clue to the case";
-  const desk = questDesk({ journey: () => j, pose: () => ({ ...STONE, region: 1 }), when: () => ({ now: 0, night: false }), saved: () => {}, say: (l) => said.push(l) });
+  const desk = questDesk({ journey: () => j, pose: () => ({ ...BACK, region: 1 }), when: () => ({ now: 0, night: false }), saved: () => {}, say: (l) => said.push(l) });
   const hooks = desk.hooks({ ask: () => told, signs: () => [], at: () => null, ring: () => null });
   desk.follow("catch:wampus-cat");
   expect(hooks.signs(1, false).length).toBe(1);
@@ -121,6 +190,20 @@ test("somebody in a town who has nothing on the case has seen your beast, once; 
   // and its next sign, walked to, brings the ring in
   const sign = trackOf(j, "wampus-cat")!.sign!;
   expect(hooks.at(1, sign.x + 5, sign.z, false)).toBe(WORDS.closer);
+});
+
+test("a hunt that ends says so, once, and lets go of what it pointed at", () => {
+  const j = fresh(), said: string[] = [];
+  const desk = questDesk({ journey: () => j, pose: () => ({ ...BACK, region: 1 }), when: () => ({ now: 0, night: false }), saved: () => {}, say: (l) => said.push(l) });
+  let now = 0;
+  const stand = (free = true) => { for (let i = 0; i < 12; i++) desk.step(now += 600, free); };
+  stand();
+  desk.follow("catch:teakettler");
+  stand(false); // the fight comes before you have stood still
+  bind(j, "teakettler", 2); drop(j, "teakettler");
+  stand(); stand();
+  expect(said.filter((l) => l.includes("Teakettler hunt"))).toHaveLength(1);
+  expect(j.follow).toBeUndefined();
 });
 
 test("a finish says what it opened, once, and the next stone is left to the Book", () => {
@@ -185,6 +268,8 @@ test.skipIf(!chromePath())("a new game: win the first fight, the crew arrives, o
     await tab.eval("mythicMasters.journey.journal(false)");
     // walk to the sign: the second clue, and the ring
     const hunt = "mythicMasters.doing.state().tracks.find((t) => t.id === 'wampus-cat')";
+    await stand(BACK);
+    await tab.eval("mythicMasters.doing.follow('catch:wampus-cat'); mythicMasters.doing.follow('catch:wampus-cat')"); // let go, and asked for again from back here
     expect(await tab.eval(`${hunt}.ring ?? null`)).toBeNull();
     await stand(await tab.eval<{ x: number; z: number }>(`${hunt}.sign`));
     await waitFor(tab, "the ring", `(mythicMasters.director.skip(), mythicMasters.doing.state().follow?.ring?.r > 100)`, 30_000, hunt);

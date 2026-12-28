@@ -142,7 +142,7 @@ export interface WorldHooks {
   cleared(n: number): number;
   /** Whether creature `id` is bound already (the name tag marks the new ones). */
   owns(id: string): boolean;
-  /** Whether you have ever met one: its tag is "???" until its own scene names it. */
+  /** Whether you have ever met one: its tag is "???" until its own scene names it, or you asked the Book for it by name. */
   knows?(id: string): boolean;
   /** The Book's warning on a wild one's tag at `level` when it stands over your lead (src/gap.ts), or "". */
   gapTag?(level: number): string;
@@ -599,7 +599,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
   let peace = false;
   const plants = flora(() => { floraDirty = farDirty = true; });
   const litter = litterOf();
-  const grounds = groundView(group, camera, hooks.cleared); // each keeper's and mythic's own land round its den (#8262)
+  const grounds = groundView(group, camera, hooks.cleared, () => (isle ? [] : hooks.cases?.marks?.(me.region) ?? [])); // each keeper's and mythic's own land round its den (#8262)
   /** Open ground whose piece has fully risen, where things may grow: not on a town's lot. */
   const grows = (x: number, z: number) => { const g = regionAt(x, z), open = openRegions(beaten); return g && open.has(g.n) && rise[g.n] === 1 && !onLot(x, z) && !onLodge(x, z) && !alongRoad(g.n, x, z, 3, 10) && !cityAt(x, z, 5) && !rooted(x, z) && !(g.n === PINE_N && (cleared(x, z) || trailDist(PINE_N, x, z) < SUGAR_W - 1.2)) ? g : undefined; };
   /** Plants only grow on a piece that has fully risen. */

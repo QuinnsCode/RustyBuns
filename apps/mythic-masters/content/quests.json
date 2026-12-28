@@ -73,6 +73,7 @@
   "closer": "Fresher. I have made the ring smaller.",
   "found": "That is its doorstep. The ring is as small as I can draw it.",
   "easier": "You tracked it properly, so it stood easier for the ink.",
+  "huntDone": "That is the {name} hunt done. Back to what we were doing. I have not forgotten what it was.",
   "opened": "That opened something. {title}, {where}.",
   "openedMore": "That opened something. {title}, {where}. And {n} more, on my first page.",
   "openedNone": "That is finished. It opened nothing new. {next}",
