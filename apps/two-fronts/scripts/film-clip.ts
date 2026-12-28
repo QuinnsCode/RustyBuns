@@ -28,3 +28,5 @@ try {
 } finally {
   chrome.stop(); vite.stop();
 }
+// A pipe to ffmpeg can hold the process open after everything has stopped.
+process.exit(0);
