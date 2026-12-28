@@ -233,6 +233,37 @@ warmWith((o) => compileFor(o));
 // The open world compiles its programs the first time it is shown, and draws once they're in. Tape 1 opens in the
 // saucer, drawn over the canvas, so nobody sees the wait.
 let worldWarm: "cold" | "warming" | "warm" = "cold";
+/** Puts a new light in the open world with no frame held up. Every lit material needs another program once there is one more
+ *  light, and the first draw after it waited on all of them (750 ms when Wren hands you her lamp). So they are asked for
+ *  a few a frame, for a stand-in of the scene with copies of its lights and this one (the real scene's lights changing
+ *  back and forth would have every material looked at again each frame), and it goes in once the GPU has them. */
+async function slipIn(light: THREE.Light, to: THREE.Object3D) {
+  if (!DRAW || worldWarm !== "warm") { to.add(light); return; } // the world's first compile is still to come, and takes it in
+  const had = new Set(renderer.info.programs), seen = new Set<string>(), parts: THREE.Object3D[] = [];
+  scene.traverse((o) => {
+    if (!(o instanceof THREE.Mesh || o instanceof THREE.Points || o instanceof THREE.Line || o instanceof THREE.Sprite)) return;
+    const k = [[o.material].flat().map((m: THREE.Material) => m.uuid), o.type, o.receiveShadow, o instanceof THREE.InstancedMesh && !!o.instanceColor].join();
+    if (!seen.has(k)) { seen.add(k); parts.push(o); }
+  });
+  const nextFrame = () => new Promise((ok) => requestAnimationFrame(ok)), like = new THREE.Scene();
+  Object.assign(like, { environment: scene.environment, environmentIntensity: scene.environmentIntensity, background: scene.background, fog: scene.fog });
+  scene.traverseVisible((o) => { if (o instanceof THREE.Light) like.add(o.clone()); });
+  like.add(light.clone());
+  while (parts.length) {
+    const was = renderer.getRenderTarget(), t0 = performance.now();
+    renderer.setRenderTarget(composer ? composer.readBuffer : null);
+    while (parts.length && performance.now() - t0 < 3) renderer.compile(parts.pop()!, camera, like);
+    renderer.setRenderTarget(was);
+    await nextFrame();
+  }
+  for (const p of (renderer.info.programs ?? []).filter((x) => !had.has(x))) {
+    const ready = arg(p, "isReady"), uniforms = arg(p, "getUniforms");
+    for (let n = 0; n < 300 && typeof ready === "function" && !ready.call(p); n++) await nextFrame();
+    if (typeof uniforms === "function") uniforms.call(p); // its first use: one at a time
+    await nextTask();
+  }
+  to.add(light);
+}
 /** The arena skin's light colour grade (gradeOf): a tint and saturation on the linear image, before tone mapping. */
 function setGrade(skin: Skin) {
   const g = gradeOf(skin);
@@ -855,6 +886,7 @@ const world = worldView(scene, camera, {
   released: () => journey?.released ?? [],
   rumours: () => (journey?.factions?.met ?? []).flatMap((f) => FACTION[f].rumours),
   lodges: { log: () => journey, saved: () => saveJourney() },
+  tools: { log: () => journey, saved: () => saveJourney(), light: (l, to) => void slipIn(l, to) },
   locks: { log: () => journey, saved: () => saveJourney(), loud: () => (paused ? 0 : volumeOf(controls.get(), "sfx", "wild")) },
   firstNight: () => { if (!journey || journey.nights) return false; journey.nights = 1; saveJourney(); return true; },
   arrived: (g, fresh) => {

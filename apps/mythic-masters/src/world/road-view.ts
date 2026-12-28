@@ -11,7 +11,7 @@ export interface RoadThing { id: string; x: number; z: number; yaw: number; name
 const SEE_R = 170, TAG_R = 40;
 
 /** Collects parts in one colour-by-vertex geometry. */
-function kit() {
+export function kit() {
   const parts: THREE.BufferGeometry[] = [];
   function add(g: THREE.BufferGeometry, hex: number, at: [number, number, number], rot: [number, number, number] = [0, 0, 0], sc: [number, number, number] = [1, 1, 1]) {
     const b = g.index ? g.toNonIndexed() : g;
