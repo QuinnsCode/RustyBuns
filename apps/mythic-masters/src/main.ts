@@ -647,7 +647,7 @@ let trip: Trip | null = null;
 const nearBy = (t: Trip) => t.kind === "keeper" || t.kind === "mythic";
 /** The Book's word on the fight's level gap: shown for GAP_SHOW ms once the HUD is up after the intro (src/gap.ts). */
 let weighed: { line: string; at: number | null; n: number } | null = null;
-const kindness = () => (trip && journey ? kindnessOf({ region: trip.region.n, kind: trip.kind, hunt: trip.foe.hunt, caught: trip.foe.caught }, journey.cleared[1] ?? 0) : 0);
+const kindness = () => (trip && journey ? kindnessOf({ region: trip.region.n, kind: trip.kind, faction: trip.rival?.faction, hunt: trip.foe.hunt, caught: trip.foe.caught }, journey.cleared[1] ?? 0) : 0);
 let yourHand: ReturnType<typeof closeIn> | null = null;
 const bindable = (t: Trip | null) => !!t && t.kind !== "deadly" && t.kind !== "rival";
 /** A faction's creature as the fight names it: what its holder calls it, then what it is ("Asset 14, Wampus Cat"). */

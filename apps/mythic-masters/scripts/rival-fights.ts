@@ -56,17 +56,17 @@ if (import.meta.main) {
   const pick = args.indexOf("--only"), only = pick >= 0 ? args[pick + 1]! : "";
   const n = Number(args.find((a, i) => /^\d+$/.test(a) && (at < 0 || i !== at + 1)) ?? 12), secs = sections(REGIONS[0]!), rung = LADDER.rungs[0]!;
   const teams = STARTERS.flatMap((a, i) => STARTERS.slice(i + 1).flatMap((b, k) => STARTERS.slice(i + k + 2).map((c) => [a, b, c])));
-  const kindAt = (beaten: number) => forced ?? kindnessOf({ region: 1, kind: "rival" }, beaten);
+  const kindAt = (beaten: number, faction?: string) => forced ?? kindnessOf({ region: 1, kind: "rival", faction }, beaten);
   const heal = (p: Member[]) => p.forEach((q) => delete q.hp);
   const show = (l: Member[][]) => [0, 1, 2].map((i) => (l.reduce((t, p) => t + p[i]!.level, 0) / l.length).toFixed(1)).join(" / ");
   const foesOf = (f: Foe[]) => f.map((x) => `${x.id} ${x.level}`).join(", ");
   for (const [name, blocks] of [["masher", 0], ["sensible", 0.5]] as const) {
     const player = (seed: number) => beginner(seed, blocks);
     const runs = teams.flatMap((ids, t) => Array.from({ length: n }, (_, i) => ({ ids, seed: t * 1000 + i + 1 })));
-    const stop = (label: string, foes: Foe[], beaten: number, arrive: (r: { ids: string[]; seed: number }) => Member[]) => {
+    const stop = (label: string, foes: Foe[], beaten: number, arrive: (r: { ids: string[]; seed: number }) => Member[], faction?: string) => {
       if (!label.includes(only)) return;
-      const parties = runs.map(arrive), levels = show(parties), r = parties.map((p, i) => teamFight(p, foes, player, runs[i]!.seed, kindAt(beaten)));
-      console.log(`${name} v ${label} [${foesOf(foes)}] you ${levels}, holds back ${kindAt(beaten)}: wins ${Math.round((100 * r.filter((x) => x.won).length) / r.length)}%, beats ${(r.reduce((t, x) => t + x.beaten, 0) / r.length).toFixed(1)} of ${foes.length}, ${Math.round(r.reduce((t, x) => t + x.secs, 0) / r.length)}s`);
+      const kind = kindAt(beaten, faction), parties = runs.map(arrive), levels = show(parties), r = parties.map((p, i) => teamFight(p, foes, player, runs[i]!.seed, kind));
+      console.log(`${name} v ${label} [${foesOf(foes)}] you ${levels}, holds back ${kind}: wins ${Math.round((100 * r.filter((x) => x.won).length) / r.length)}%, beats ${(r.reduce((t, x) => t + x.beaten, 0) / r.length).toFixed(1)} of ${foes.length}, ${Math.round(r.reduce((t, x) => t + x.secs, 0) / r.length)}s`);
     };
     // the crew find you after one win: whatever the first keeper left of you, unhealed
     stop("the crew", crew, 0, (r) => { const p = fresh(r.ids); teamFight(p, [{ id: secs[0]!.keeper, level: secs[0]!.level }], player, r.seed, KIND[0]); return p; });
@@ -77,8 +77,8 @@ if (import.meta.main) {
     // a faction's first step waits at its stone once the stone is lit; its posts, and the Bather, are met from the stone after
     const j = newJourney(STARTERS.slice(0, 3))!;
     for (const f of Object.values(FACTION)) {
-      for (const s of f.quest) if (s.n === 1 && s.fight) stop(`story: ${f.short}, stone ${s.k + 1}`, stageTeam(j, f.id, s, { now: 0, n: 1, k: s.k }), s.k + 1, walked(s.k + 1));
-      for (const post of f.posts) { const rank = f.ranks.find((q) => q.id === post.rank); if (post.n === 1 && rank) stop(`posts: ${rank.title}, stone ${post.k + 1}`, postTeam(j, { id: `${f.id}:1:${post.k}`, faction: f.id, post, rank, resting: false }), post.k + 1, walked(post.k + 1)); }
+      for (const s of f.quest) if (s.n === 1 && s.fight) stop(`story: ${f.short}, stone ${s.k + 1}`, stageTeam(j, f.id, s, { now: 0, n: 1, k: s.k }), s.k + 1, walked(s.k + 1), f.id);
+      for (const post of f.posts) { const rank = f.ranks.find((q) => q.id === post.rank); if (post.n === 1 && rank) stop(`posts: ${rank.title}, stone ${post.k + 1}`, postTeam(j, { id: `${f.id}:1:${post.k}`, faction: f.id, post, rank, resting: false }), post.k + 1, walked(post.k + 1), f.id); }
     }
     for (const e of EVENINGS) for (const s of e.steps.flatMap((q) => q.spots)) if (e.n === 1 && s.fight) stop(`evening: ${s.fight.title}, stone ${e.k}`, [{ id: s.fight.id, level: secs[e.k]!.level + s.fight.up }], e.k, walked(e.k));
   }
