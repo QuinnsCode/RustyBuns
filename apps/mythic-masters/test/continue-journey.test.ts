@@ -28,10 +28,11 @@ test.skipIf(!chromePath())("Continue puts you back where you left, a keeper's wi
     // A new journey's first keeper puts all three down; then, with its stone lit, a wild one by the next stone does.
     await tab.eval("mythicMasters.director.skip(); mythicMasters.world.peace(true)");
     const said = "document.querySelector('#result').checkVisibility() ? document.querySelector('#result').textContent : ''";
+    // At no health the fight calls the knockout itself, so nothing here waits for the foe to land a hit (#8546).
     const lose = async (kind: "keeper" | "wild", k: number) => {
       await tab.eval(`mythicMasters.journey.fight("${kind}", ${k})`);
       for (let down = 0; down < 3; down++) {
-        await waitFor(tab, `loss ${down + 1}`, `(mythicMasters.director.skip(), mythicMasters.journey.wear(0.01, 0), (${said}).includes(${JSON.stringify(down < 2 ? "This one can't fight" : "whole team is knocked out")}))`, 60_000, said);
+        await waitFor(tab, `${kind}, loss ${down + 1}`, `(mythicMasters.director.skip(), mythicMasters.journey.wear(0, 0), (${said}).includes(${JSON.stringify(down < 2 ? "This one can't fight" : "whole team is knocked out")}))`, 60_000, said);
         await tab.eval("document.querySelector('#back').click()");
       }
       await waitFor(tab, "back in the world", "!document.querySelector('#worldHud').hidden", 30_000);
