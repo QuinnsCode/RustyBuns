@@ -79,6 +79,9 @@ export const kindnessOf = (t: { region: number; kind: string; hunt?: unknown; ca
 const MIND = 36;
 /** The share of its pace it walks at while it stands off. */
 const DAWDLE = 0.3;
+/** Against one of yours with under half its pace (the hodag), how much of that sideways walk goes toward you. A walk with half
+ *  or less keeps its gap (sim ORBIT), so it slid back as fast as the hodag came on, and the first fight ran out the clock. */
+const NEARER = 0.6;
 /** `inner`, holding back by `kind`: it stands off and circles for some of the time, it lets you up after it has hit you, and
  *  its guard is down oftener. It hits as hard as ever, so what you learn is still true later. */
 export function goEasy(inner: Bot, side: 0 | 1, seed: number, kind: number): Bot {
@@ -95,8 +98,10 @@ export function goEasy(inner: Bot, side: 0 | 1, seed: number, kind: number): Bot
     if (me.state !== "free" && me.state !== "guard" || !me.onGround || hypot(me.pos.x, me.pos.z) > ARENA.radius - 4) return said;
     if (rest <= 0 && !off) return open ? { ...said, guard: false } : said;
     // it dawdles round you and doesn't back away: the slowest of yours can walk up to it
-    const i = circle(me, o, way), dx = o.pos.x - me.pos.x, dz = o.pos.z - me.pos.z, d = hypot(dx, dz) || 1, back = Math.min(0, (i.input.mx * dx + i.input.mz * dz) / d); way = i.way;
-    return { ...i.input, mx: (i.input.mx - (dx / d) * back) * DAWDLE, mz: (i.input.mz - (dz / d) * back) * DAWDLE };
+    const i = circle(me, o, way), dx = o.pos.x - me.pos.x, dz = o.pos.z - me.pos.z, d = hypot(dx, dz) || 1; way = i.way;
+    const round = (i.input.mz * dx - i.input.mx * dz) / d, slow = o.b.topSpeed < me.b.topSpeed / 2;
+    const near = Math.max((i.input.mx * dx + i.input.mz * dz) / d, slow ? Math.abs(round) * NEARER : 0);
+    return { ...i.input, mx: ((dx / d) * near - (dz / d) * round) * DAWDLE, mz: ((dz / d) * near + (dx / d) * round) * DAWDLE };
   };
 }
 

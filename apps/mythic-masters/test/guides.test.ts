@@ -38,8 +38,9 @@ test("a guides file of the wrong shape fails at load", () => {
 });
 
 // On a phone the key caps hide (#7585), so Show me rings the touch controls the step means: on the trail's first card,
-// the move stick (set down where a thumb goes) and Run.
-test.skipIf(!chromePath())("on a phone, the first card's Show me rings the move stick and the Run button", async () => {
+// the move stick (set down where a thumb goes) and Run. The Book opens there at the top of its page however much has
+// happened since, and its word on binding names the bind button's chain, not a key (#8494).
+test.skipIf(!chromePath())("on a phone, the first card's Show me rings the move stick and the Run button; the Book opens at its top and names no key to bind", async () => {
   const [chrome, vite] = await Promise.all([launchChrome(), startVite(new URL("..", import.meta.url).pathname)]);
   try {
     const tab = await openTab(chrome.cdp, { w: 390, h: 844 }, true, true);
@@ -54,6 +55,16 @@ test.skipIf(!chromePath())("on a phone, the first card's Show me rings the move 
     })()`);
     expect(rung.rings.sort()).toEqual(["dash", "stick"]);
     expect(rung.stick).toBe(true);
+    await tab.eval("mythicMasters.journey.clearTo(1, 3); mythicMasters.journey.journal(true)");
+    await waitFor(tab, "the Book to lie open", "!document.querySelector('#journal > .book-cover, #journal .turning')", 30_000);
+    const page = await tab.eval<{ at: number; more: number }>("(() => { const j = document.querySelector('#journal'); return { at: j.scrollTop, more: j.scrollHeight - j.clientHeight }; })()");
+    expect(page.at).toBe(0);
+    expect(page.more).toBeGreaterThan(300); // there is a page below to have slid to
+    await tab.eval("mythicMasters.journey.journal(false); mythicMasters.journey.fight('wild')");
+    await waitFor(tab, "the wild fight", "!!mythicMasters.journey.prompt()", 30_000);
+    const box = await tab.eval<{ key: string; word: string }>("mythicMasters.journey.prompt()");
+    expect(box.key).toBe("chain");
+    expect(box.word).toContain("press the chain");
   } finally {
     chrome.stop(); vite.stop();
   }

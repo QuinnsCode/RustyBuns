@@ -5,7 +5,7 @@ import { REGIONS } from "../src/regions.ts";
 import { creature, ROSTER } from "../src/roster.ts";
 import { denHolds as holdsOf, holds } from "../src/net/dens.ts";
 import { oppositeOf, preyOf, stir, stirOf } from "../src/released.ts";
-import { bandAt, newTrek, pointAt, trailhead, trailWilds, TRAILS, trek, type TrekEvent } from "../src/world/trail.ts";
+import { bandAt, newTrek, onTrailDen, pointAt, trailhead, trailWilds, TRAILS, trek, type TrekEvent } from "../src/world/trail.ts";
 import { BAND, WORLD } from "../src/world/trail.ts";
 import { COLS, heightAt, OWNER, STEP } from "../src/world/world.ts";
 import { regionAt, spawn } from "../src/world/world.ts";
@@ -44,6 +44,9 @@ describe("the journey", () => {
     }
     expect(sections(REGIONS[0]!).map((s) => s.name)).toContain("Leeds Point");
     expect(mythicOf(REGIONS[0]!).id).toBe("jersey-devil");
+    // by the first stone two different ones can be bound, so the first hunt is a choice (a region's mythic is only held in its lair)
+    const stone = TRAILS.get(1)!.stones[0]!, near = trailWilds(stone.x, stone.z, 0, 60).filter((w) => w.den.startsWith("trail:1:0:")).map((w) => onTrailDen(w).id);
+    expect(new Set(near.filter((id) => !TRAIL_REGIONS.some((g) => mythicOf(g).id === id)))).toEqual(new Set(["teakettler", "wampus-cat"]));
   });
 
   test("a hike: the first keeper stops you, the bog-light gate holds until it's beaten, the mythic only answers at the end", () => {

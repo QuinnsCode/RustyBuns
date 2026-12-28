@@ -50,7 +50,7 @@ export interface Section {
 // The Pine Barrens, Batsto to Leeds Point. Every line is checkable: the Pinelands National Reserve, the bog-iron
 // villages, cedar water, Apple Pie Hill's fire tower, the dwarf pine plains, the 1909 week of sightings.
 const PINE_BARRENS: [name: string, lore: string, wilds: string[], keeper: string][] = [
-  ["Batsto Village", "Batsto was a bog-iron village from the 1760s: the iron came out of the streams themselves, rusted into the bog bottoms.", ["wampus-cat", "hidebehind"], "wampus-cat"],
+  ["Batsto Village", "Batsto was a bog-iron village from the 1760s: the iron came out of the streams themselves, rusted into the bog bottoms.", ["wampus-cat", "hidebehind", "teakettler"], "wampus-cat"],
   ["Mullica River", "Cedar water: Pine Barrens rivers run the colour of tea, stained by the tannins of Atlantic white cedar and the iron in the sand.", ["hidebehind", "wampus-cat"], "hidebehind"],
   ["Wharton Forest", "The Pinelands National Reserve covers about 1.1 million acres, close to a quarter of New Jersey, on sand that holds a vast aquifer.", ["wampus-cat", "hidebehind", "chupacabra"], "chupacabra"],
   ["Atsion Lake", "Atsion was another iron town; its lake, dammed from the Mullica's headwaters, is as brown and clear as the rivers that fill it.", ["champ", "wampus-cat"], "champ"],
