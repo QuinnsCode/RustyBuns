@@ -26,6 +26,7 @@ import { CLUES, HUNTS, LEVEL_UP, STEP } from "./world/hunts.ts";
 import { FORAGE_MEND } from "./world/nature.ts";
 import { BOSS_EVERY, CATCH_FAR, CATCH_NEAR, HOUSES, PATH_HALF } from "./world/night.ts";
 import { SHELTER_R } from "./world/poi.ts";
+import { MIN_RUN } from "./world/titans.ts";
 import { GATES, road, WILD_EVERY } from "./world/world.ts";
 
 export interface Rule {
@@ -100,6 +101,7 @@ export const RULES: Rule[] = [
     says: [
       `The beast that wins the fight earns all of its XP. The others in the line-up watched, and each gets ${Math.round(WATCH_SHARE * 100)}% of it.`,
       `A win gives ${XP_PER_LEVEL} XP for each level of the creature you beat. The next level costs ${NEXT_PER_LEVEL} XP for each level you have now. Example: a level-5 beast needs ${toNext(5)} XP, and beating a level-4 creature gives ${4 * XP_PER_LEVEL}.`,
+      `Getting away from the Blue Ox gives every beast in the line-up XP too: 1 for each 3 metres you ran and 10 for each hoof that just missed, up to 300. A run under ${MIN_RUN} metres gives none.`,
     ],
   },
   {
