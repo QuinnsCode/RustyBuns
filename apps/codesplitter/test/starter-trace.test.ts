@@ -104,17 +104,17 @@ test.skipIf(!browser)("TRACE #8479: the README's rows over many new apps", async
   })()`);
   const odd: string[] = [];
   let n = 0;
-  for (const ms of [0, 0, 0, 0, 0, 0, 5, 5, 5, 5, 5, 5, 40, 40, 40, 40, 40, 40]) {
+  for (const ms of [0, 0, 0, 0, 5, 5, 5, 5, 40, 40, 40, 40]) {
     jitter = 0;
     const name = "trace-" + ++n;
-    await ev(`document.querySelectorAll("dialog[open]").forEach((d) => d.close()); location.hash = "#/u/ana"`);
+    await ev(`(() => { document.querySelectorAll("dialog[open]").forEach((d) => d.close()); location.hash = "#/u/ana"; })()`);
     await until(`!document.querySelector("#lines") && !!document.querySelector("#newrepo [data-starter]")`, "the profile");
-    await ev(`window.__T.length = 0; document.querySelector("#newrepo [data-starter]").click()`);
+    await ev(`(() => { window.__T.length = 0; document.querySelector("#newrepo [data-starter]").click(); })()`);
     await until(`!!document.querySelector("#starterform")`, "the starter dialog");
     jitter = ms;
     await ev(`(() => { const f = document.querySelector("#starterform"); f.name.value = "${name}"; f.title.value = "T"; f.requestSubmit(); })()`);
     await until(`location.hash.includes("/ana/${name}")`, "the repo's page");
-    await ev(`window.__T.push(["test sets the hash, it was", location.hash]); location.hash = "#/f/ana/${name}/README.md"`);
+    await ev(`(() => { window.__T.push(["test sets the hash, it was", location.hash]); location.hash = "#/f/ana/${name}/README.md"; })()`);
     let names = "";
     for (let i = 0; i < 40; i++) {
       if (await ev(`document.querySelectorAll("#lines .ln .by").length > 5`)) { names = String(await ev(`[...new Set([...document.querySelectorAll("#lines .ln .by")].map((b) => b.textContent))].join(",")`)); break; }
@@ -126,7 +126,10 @@ test.skipIf(!browser)("TRACE #8479: the README's rows over many new apps", async
     if (names !== "ana") odd.push(name + ":" + JSON.stringify(names));
   }
   console.log("TRACE8479 odd " + JSON.stringify(odd));
-}, 120_000); // slow: 18 new apps
+  await ev(`(() => { window.__T.length = 0; dispatchEvent(new HashChangeEvent("hashchange", { newURL: location.href })); })()`);
+  await Bun.sleep(600); // sleep: records late redraws
+  console.log("TRACE8479 forced second route " + String(await ev("JSON.stringify(window.__T)")));
+}, 120_000); // slow: 12 new apps
 
 test("TRACE #8479: file and commits asked for together, on a file nobody opened yet", async () => {
   let empty = 0; const seen: string[] = [];
@@ -139,3 +142,21 @@ test("TRACE #8479: file and commits asked for together, on a file nobody opened 
   }
   console.log("TRACE8479 race: " + empty + " of 10 empty " + JSON.stringify(seen));
 }, 60_000); // slow: 10 new apps
+
+test("TRACE #8479: a second read while the first is still writing the file's lines", async () => {
+  const made = await call("ana", "/api/github/starter", { method: "POST", body: JSON.stringify({ name: "held-seed", title: "H" }) });
+  const real = call.env.FILES.get.bind(call.env.FILES), held = Promise.withResolvers<void>(), go = Promise.withResolvers<void>();
+  let first = true;
+  call.env.FILES.get = (id: unknown) => ({ fetch: async (r: Request) => {
+    if (first && new URL(r.url).pathname === "/ops") { first = false; held.resolve(); await go.promise; }
+    return real(id).fetch(r);
+  } });
+  const at = "/api/repos/ana/held-seed/do/", q = "?path=README.md";
+  const a = call("ana", at + "commits" + q);
+  await held.promise;
+  const b = await call("ana", at + "file" + q), during = await b.json();
+  go.resolve(); await a;
+  call.env.FILES.get = real;
+  const after = await (await call("ana", at + "file" + q)).json();
+  console.log("TRACE8479 forced race: made " + made.status + ", during the write " + b.status + " rev " + during.rev + " lines " + during.lines?.length + ", after " + after.lines?.length);
+});
