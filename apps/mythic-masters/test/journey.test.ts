@@ -5,10 +5,10 @@ import { REGIONS } from "../src/regions.ts";
 import { creature, ROSTER } from "../src/roster.ts";
 import { denHolds as holdsOf, holds } from "../src/net/dens.ts";
 import { oppositeOf, preyOf, stir, stirOf } from "../src/released.ts";
-import { bandAt, newTrek, onTrailDen, pointAt, trailhead, trailWilds, TRAILS, trek, type TrekEvent } from "../src/world/trail.ts";
+import { bandAt, litStone, newTrek, onTrailDen, pointAt, resumeAt, trailhead, trailWilds, TRAILS, trek, type TrekEvent } from "../src/world/trail.ts";
 import { BAND, WORLD } from "../src/world/trail.ts";
 import { COLS, heightAt, OWNER, STEP } from "../src/world/world.ts";
-import { regionAt, spawn } from "../src/world/world.ts";
+import { ARENA_R, arenaOf, openRegions, regionAt, spawn } from "../src/world/world.ts";
 
 /** Walks region n's trail from where `me` stands to `s` metres along it, 1 m a step; every event, stopping at a gate. */
 function hike(n: number, to: number, done: () => number, from = 0) {
@@ -23,6 +23,38 @@ function hike(n: number, to: number, done: () => number, from = 0) {
 }
 
 describe("the journey", () => {
+  test("the save keeps where you stood; without a place, or with a broken one, it still loads", () => {
+    const j = newJourney(["squonk", "tatzelwurm", "hodag"], 1000)!, at = { n: 1, x: 24_100, z: 6320 };
+    expect(loadJourney(JSON.stringify({ ...j, at }))).toEqual({ ...j, at });
+    for (const bad of [undefined, null, "here", { n: 1, x: "24100", z: 6320 }, { n: 1, x: -5, z: 0 }, { n: 99, x: 1, z: 1 }, { x: 1, z: 1 }]) expect(loadJourney(JSON.stringify({ ...j, at: bad }))).toEqual(j);
+  });
+
+  test("Continue stands you where you left, but never on a stone or an arena that starts its fight, nor past the next keeper", () => {
+    const t = TRAILS.get(1)!, open = openRegions(new Set()), road = pointAt(t, t.stoneAt[0]! / 2), at = (p: { x: number; z: number }) => ({ n: 1, x: p.x, z: p.z });
+    expect(resumeAt(at(road), open, 0)).toEqual(road);
+    for (const [k, stone] of t.stones.slice(0, -1).entries()) {
+      const p = resumeAt(at(stone), open, k)!, d = Math.hypot(p.x - stone.x, p.z - stone.z);
+      expect([k, d > ARENA_R * 2, d <= ARENA_R * 3 + 0.01]).toEqual([k, true, true]);
+    }
+    const end = resumeAt(at(arenaOf(REGIONS[0]!)), open, SECTIONS)!;
+    expect(Math.hypot(end.x - arenaOf(REGIONS[0]!).x, end.z - arenaOf(REGIONS[0]!).z)).toBeGreaterThan(ARENA_R * 2);
+    expect(resumeAt(at(t.stones[4]!), open, 1)).toBeNull(); // behind a curtain still shut
+    expect(resumeAt({ ...at(road), n: 2 }, open, 0)).toBeNull(); // another region's ground
+    const next = TRAILS.get(2)!.stones[0]!;
+    expect(resumeAt({ n: 2, x: next.x, z: next.z }, open, 0)).toBeNull(); // a region still shut
+  });
+
+  test("a lost fight leaves you beside the last stone you lit, or where the road sets out", () => {
+    for (const t of TRAILS.values()) {
+      expect(litStone(t.n, 0)).toEqual(t.pts[0]!);
+      for (let done = 1; done < SECTIONS; done++) {
+        const p = litStone(t.n, done)!, s = t.stones[done - 1]!;
+        expect([t.n, done, Math.hypot(p.x - s.x, p.z - s.z) <= ARENA_R * 3 + 0.01, bandAt(p.x, p.z) <= done + 1]).toEqual([t.n, done, true, true]);
+      }
+      expect(litStone(t.n, SECTIONS)).toBeUndefined();
+    }
+  });
+
   test("you take three of the Book's five commons, all at level 5; the Pine Barrens' twelve end at the Jersey Devil", () => {
     expect(STARTERS.every((id) => tierOf(id) === "common")).toBe(true);
     const j = newJourney(["squonk", "tatzelwurm", "hodag"], 1000)!;

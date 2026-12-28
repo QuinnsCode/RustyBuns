@@ -20,7 +20,7 @@ import { Bearer, HEIGHT, NO_ID, POOL_LIGHT } from "./bearer.ts";
 import { body, creature, ROSTER, type Creature } from "../roster.ts";
 import { stir, stirOf, type Released } from "../released.ts";
 import { REGIONS, type Biome, type Region } from "../regions.ts";
-import { SECTIONS, sections, type Journey } from "../journey.ts";
+import { SECTIONS, sections, type Journey, type Place } from "../journey.ts";
 import { ARENA_R, arenaOf, COLS, explore, explored, gateShut, setTravel, travelOf, pace, WADE_DEPTH, type Gait, FOG, FOG_H, FOG_W, isSeen, meet, NIGHT_MEET_R, newSeen, openRegions, opensRoadTo, OWNER, regionAt, onLake, ownerAt, riverAt, ROWS, sendHome, spawn, STEP, GROUND_N, scattered, surface, waterAt, wildsNear, heightAt, type Wild } from "./world.ts";
 import { FEEL_ATTR, groundFeel, groundLook, groundWeights, HEAVE_ATTR, heaveOf, loadGround, moundNoise, WEIGHT_ATTRS, LAYER_COUNT, type Cover } from "./ground.ts";
 import { BLOOD, HUNT_INK, INK, inkMap, type MapView, PAPER } from "./ink-map.ts";
@@ -39,7 +39,7 @@ import { propsView } from "./props-view.ts";
 import { against, inSight, KINDS as PROPS, propsOf, rooted } from "./props.ts";
 import { DAWN_HOUR, DAY, daylight, hourAt, weather, wind, type Patch as Forage, type Weather } from "./nature.ts";
 import type { Ambient } from "./ambience.ts";
-import { fireSpot, inWalls, ISLE_N, isleLair, islePlaces, LAIR_R, marked, poiById, shelterAt, SHELTER_R, type Shelter } from "./poi.ts";
+import { fireSpot, inWalls, ISLE_N, isleLair, islePlaces, LAIR_R, marked, POIS, poiById, REACH, shelterAt, SHELTER_R, type Shelter } from "./poi.ts";
 import { darkSounds, glow as lampGlow, lantern, LANTERN_OUT, lightsNear, nightOf, safePaths, safest, stalk, type Light, type Night } from "./night.ts";
 import { floats, handed, has, LAMP_MEET_R, TOOLBOX } from "./tools.ts";
 import { handLamp, toolsView } from "./tools-view.ts";
@@ -62,7 +62,7 @@ import { pinesView } from "./pines-view.ts";
 import { cleared, inBuilding, neonHum, PINE_N } from "./pines.ts";
 import { cellAt, cellsApart, createStream, type Box } from "./stream.ts";
 import { GRID } from "./places.ts";
-import { BAND, bandAt, WORLD, newTrek, onTrailDen, trailhead, trailWilds, TRAILS, trek, type Trail, type TrekEvent } from "./trail.ts";
+import { BAND, bandAt, WORLD, litStone, newTrek, onTrailDen, resumeAt, trailhead, trailWilds, TRAILS, trek, type Trail, type TrekEvent } from "./trail.ts";
 import { buildIsland, islandFrom, type World } from "./world.ts";
 import { atSlip, isleGround, isleSlip, onDock, portSlip, REARM_R } from "./ferry.ts";
 import { isleView, portView } from "./isle-view.ts";
@@ -140,6 +140,8 @@ export interface WorldHooks {
   keeper(g: Region, k: number): void;
   /** How many of region n's sections are cleared. */
   cleared(n: number): number;
+  /** Where you stand now, every few seconds and when a fight or the page's end takes you off the ground: for the save. */
+  stood?(at: Place): void;
   /** Whether creature `id` is bound already (the name tag marks the new ones). */
   owns(id: string): boolean;
   /** Whether you have ever met one: its tag is "???" until its own scene names it. */
@@ -972,7 +974,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
   const walkTitans = (dt: number, indoors = false) => {
     for (const line of titans.update(dt, { me, id: bearer?.id ?? "", region: me.region, t: tod(), day0: shared ? 0 : DAY0, company, log: hooks.places?.log() ?? null, indoors,
       flush: () => life.flushAll(me),
-      home: (fire) => { if (!fire || !fastTravel(fire)) { sendHome(me); onTrail(); } snap = true; look(); drawWhere(); toastEl.hidden = true; } })) toast(line, 5200);
+      home: (fire) => { if (!fire || !fastTravel(fire)) toLit(); snap = true; look(); drawWhere(); toastEl.hidden = true; } })) toast(line, 5200);
   };
   const LAMPS = 700, capMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true }), capOn = new THREE.Color(0xffd49a), capC = new THREE.Color();
   const lamp = [new THREE.InstancedMesh(new THREE.CylinderGeometry(0.04, 0.05, 0.5, 5), new THREE.MeshLambertMaterial({ color: 0x2b2b2b }), LAMPS),
@@ -1114,7 +1116,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
     for (let i = wilds.length - 1; i >= 0; i--) { const c = wilds[i]!; if (seenDen.has(c.den)) wilds.splice(i, 1); else { seenDen.add(c.den); if (stalker && c.den === stalker.den) wilds[i] = closeIn(c); } }
     // Back from a wild fight, wherever that left you (a loss puts you at the last stone): the noise sends everything near
     // off, the stalker too, and the quiet starts now, not when the fight did (#8259).
-    if (noise) { woke(); for (const den of scattered(me, wilds, noise)) calm.set(den, performance.now() + CALM_MS); }
+    if (noise !== null) { woke(); for (const den of scattered(me, wilds, noise)) calm.set(den, performance.now() + CALM_MS); }
     noise = null;
     nearest = null;
     camera.getWorldDirection(eyeDir);
@@ -1203,6 +1205,19 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
     const p = trailhead(me.region, done);
     if (p) { me.x = p.x; me.z = p.z; }
     trekAt.band = bandAt(me.x, me.z); trekAt.armed = false; crumbs = [];
+  }
+  /** After a lost fight: beside the last stone you lit, facing the way on. */
+  function toLit() {
+    sendHome(me);
+    const p = litStone(me.region, hooks.cleared(me.region));
+    if (!p) return;
+    me.x = p.x; me.z = p.z; trekAt.band = bandAt(p.x, p.z); trekAt.armed = false; crumbs = []; faceRoad(); stood();
+  }
+  let standBy = 0; // when to say it again
+  /** Tells the save where you stand, when that is ground to come back to (not a pier, nor an island's own map). */
+  function stood() {
+    standBy = performance.now() + 5000;
+    if (setOff && !isle && regionAt(me.x, me.z)?.n === me.region) hooks.stood?.({ n: me.region, x: Math.round(me.x), z: Math.round(me.z) });
   }
   /** Looks along the trail toward the next keeper, so forward is the way to go: when you first set out, and when you travel. */
   function faceRoad() {
@@ -2253,6 +2268,19 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
     /** A line in the world's toast: the party's (src/net/online.ts), the Book's; `ms` keeps a long one up longer. */
     note: (html: string, ms?: number) => toast(html, ms),
     /** Walk as the line-up's lead, the rest of it following; an empty line-up is you alone (a new game's Tape 1). */
+    /** A saved place, before the first `show`: you stand there, every door, fire and keeper there waits until you have
+     *  walked off, and what roamed near is scattered. False when it can't be stood on; true once you are out already. */
+    resume(at: Place | undefined): boolean {
+      if (setOff) return true;
+      const p = at && resumeAt(at, openRegions(beaten), hooks.cleared(at.n));
+      if (!at || !p) return false;
+      Object.assign(me, { x: p.x, z: p.z, region: at.n, armed: false }, regionN(at.n).tier === "playable" ? { home: at.n } : {});
+      trekAt.band = bandAt(p.x, p.z); trekAt.armed = false; cityArmed = portArmed = false; crumbs = [];
+      for (const q of POIS.get(at.n) ?? []) if (Math.hypot(q.x - p.x, q.z - p.z) < REACH * 2) places.stand(q);
+      fought = "";
+      return true;
+    },
+    stood,
     show(party: Creature[]) {
       noise = fought;
       fought = null;
@@ -2273,7 +2301,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
       if (opened) { opened = false; toast(`${icon("sparkle")} ${esc(PASSED)}`, lockReadMs(PASSED)); }
     },
     // A fight keeps you on the island (its view put away until show); the boat, travel or a reset take you off it.
-    hide() { dropTown(); dropCave(); dropInner(); dropLodge(); dropLock(); if (isle) isle.view.group.visible = false; group.visible = false; hud.hidden = true; scene.environmentIntensity = ROOM; },
+    hide() { stood(); dropTown(); dropCave(); dropInner(); dropLodge(); dropLock(); if (isle) isle.view.group.visible = false; group.visible = false; hud.hidden = true; scene.environmentIntensity = ROOM; },
     /** A region is rising out of the mist, or about to: the camera is up over it, not with you. */
     get revealing() { return shot !== null || toReveal.length > 0; },
     get shown() { return group.visible || inside !== null || city !== null || down !== null || delve !== null || lodge !== null || isle !== null || below !== null; },
@@ -2518,7 +2546,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
       peaks.visible = me.region === 9 && !isle;
       if (peaks.visible) { peaks.position.set(camera.position.x, 0, camera.position.z); smoke(clock); }
       cedarWater(me.region === PINE_N, dt);
-      if (performance.now() > mapAt) { mapAt = performance.now() + 250; drawMap(); if (seenDirty) saveSeen(); }
+      if (performance.now() > mapAt) { mapAt = performance.now() + 250; drawMap(); if (seenDirty) saveSeen(); if (performance.now() > standBy) stood(); }
     },
     beat(n: number, show = true) {
       const before = openRegions(beaten);
@@ -2528,7 +2556,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
       if (show) toReveal.push(...fresh);
     },
     /** Back from a fight. Lost: on your last arena's doorstep. */
-    afterFight(won: boolean) { if (!won) { sendHome(me); onTrail(); } snap = true; drawTrails(openRegions(beaten)); drawWhere(); drawMap(); },
+    afterFight(won: boolean) { if (!won) toLit(); snap = true; drawTrails(openRegions(beaten)); drawWhere(); drawMap(); },
     /** A titan is up near you: no scene, talk or arrival cuts in. */
     get hunted() { return titans.on; },
     /** The titans (titan-view.ts). `summon(id)` brings one up near you now, whatever the hour: an agent's, the palette's

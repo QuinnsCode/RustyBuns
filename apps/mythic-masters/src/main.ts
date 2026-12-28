@@ -878,6 +878,7 @@ const world = worldView(scene, camera, {
   life: (e) => online?.life(e.k, e.id, e.k === "flush" ? e.h : 0),
   stir: (id, h) => online?.stir(id, h),
   cleared: (n) => (journey ? cleared(journey, n) : 0),
+  stood: (at) => { const was = journey?.at; if (!journey || (was?.x === at.x && was.z === at.z)) return; journey.at = at; saveJourney(); },
   owns: (id) => !!journey && owns(journey, id),
   knows: (id) => !journey || owns(journey, id) || journey.seen.includes(id),
   next: () => (journey ? objective(journey) : null),
@@ -1024,10 +1025,11 @@ function enterWorld() {
 }
 /** Back to a saved journey: into the world, and the Book has written where you were in its Journal (src/next.ts, #7208). */
 function comeBack() {
+  const there = !journey || world.resume(journey.at);
   enterWorld();
-  // The world opens in region 1: go on to the region the recap names, at your next stone there (#8259).
+  // No place saved: the world opens in region 1, so go on to the region the recap names, at your next stone there (#8259).
   const at = journey ? frontier(journey).n : undefined;
-  if (at !== undefined && world.pose().region !== at) world.travel(at);
+  if (!there && at !== undefined && world.pose().region !== at) world.travel(at);
   if (journey) { for (const l of recap(journey, objective(journey).line)) tell("book", l, false); buzz("word"); }
   recapUntil = performance.now() + RECAP_MS;
 }
@@ -2208,6 +2210,7 @@ window.addEventListener("keydown", (e: KeyboardEvent) => {
   if (m && !m.over && id && id !== "journal") e.preventDefault(); // Space, the arrows, ; and ' don't scroll or search the page
 });
 window.addEventListener("keyup", (e: KeyboardEvent) => { keys.delete(e.code); if (e.code === bookKey?.code) letBook(e.timeStamp); });
+addEventListener("pagehide", () => world.stood()); // where you are goes in the save as the page goes
 addEventListener("blur", () => { if (bookKey) { clearTimeout(bookKey.timer); bookKey = null; } keys.clear(); fingers.clear(); stickFinger = null; lookFinger = null; mouseLook = false; });
 /** The actions the keyboard and mouse hold now. Read through the bindings each frame, so a rebind mid-hold just works. */
 const keyActions = () => { const out = new Set<string>(); for (const c of keys) { const a = actionOf(c); if (a) out.add(a); } return out; };
@@ -2766,12 +2769,12 @@ function tripOver(m: Match, bound: boolean, how: string, ringOut = false) {
   $("#result").classList.toggle("capture", !!went && went !== "full");
   if (went && went !== "full") captured(foe, t.foe.level, went);
   pages.show($("#result"));
-  const home = () => { trip = null; enterWorld(); world.afterFight(won); if (back) { tell("book", worldLineOf(back, journey).ask); buzz("soft"); } for (const line of behindYou) world.note(`${icon("footprints")}${esc(line)}`); };
-  $("#back").onclick = again ?? home;
+  const home = (fled = false) => { trip = null; enterWorld(); world.afterFight(won || fled); if (back) { tell("book", worldLineOf(back, journey).ask); buzz("soft"); } for (const line of behindYou) world.note(`${icon("footprints")}${esc(line)}`); };
+  $("#back").onclick = again ?? (() => home());
   const road = onward, leave = document.querySelector<HTMLElement>("#onward");
   if (road && leave) leave.onclick = () => { home(); world.travel(road.n); };
   const flee = document.querySelector<HTMLElement>("#flee");
-  if (flee) flee.onclick = home;
+  if (flee) flee.onclick = () => home(true); // you ran: you are still where you met it
 }
 
 // --- the key hints under the picker and on the world map, and the movement card, written from the bindings as they are now ---
