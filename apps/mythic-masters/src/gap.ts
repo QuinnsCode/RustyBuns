@@ -23,25 +23,30 @@ export const bandOf = (foe: number, you: number): GapBand => {
 
 const WORDS = ["", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];
 const levels = (n: number) => `${WORDS[n] ?? n} level${n === 1 ? "" : "s"}`;
-/** The Book's line on a fight: foe `foe` at level `foeLv` against your `you` at `youLv`. */
-export function gapLine(take: GapTake, foe: string, foeLv: number, you: string, youLv: number): string {
+/** The Book's line on a fight: foe `foe` at level `foeLv` against your `you` at `youLv`, with `behind` more of its team
+ *  to come. It only weighs levels, and a level is a small thing, so it never says who will win. */
+export function gapLine(take: GapTake, foe: string, foeLv: number, you: string, youLv: number, behind = 0): string {
+  const line = weigh(take, foe, foeLv, you, youLv);
+  return behind > 0 ? `${line} ${behind === 1 ? "One more waits" : `${(WORDS[behind] ?? `${behind}`).replace(/^./, (c) => c.toUpperCase())} more wait`} behind it.` : line;
+}
+function weigh(take: GapTake, foe: string, foeLv: number, you: string, youLv: number): string {
   const them = foe.includes(", ") ? foe : `The ${foe}`; // one with a title ("Brill's best, Jackalope") goes by it
   const band = bandOf(foeLv, youLv), d = levels(Math.abs(foeLv - youLv));
   if (take === "b") {
     return band === "far" ? `${them} is ${foeLv}. Your ${you} is ${youLv}. It stands ${d} over you! Oh, this will be short. Run, and I'll pretend I didn't see.`
       : band === "over" ? `${them} is ${foeLv}, your ${you} ${youLv}. It stands ${d} over you. It will hurt. I'll watch.`
       : band === "under" ? `${them} is ${foeLv}, your ${you} ${youLv}. It stands ${d} under you. Don't play with your food.`
-      : `${them} is ${foeLv}, your ${you} ${youLv}. Fair. How dull. Win anyway.`;
+      : `${them} is ${foeLv}, your ${you} ${youLv}. Even, on paper. How dull. Win anyway.`;
   }
   if (take === "c") {
     const vs = `Level ${foeLv} against your ${you}'s ${youLv}.`;
-    return band === "far" ? `${vs} Too far. Turn back.` : band === "over" ? `${vs} It hits harder.` : band === "under" ? `${vs} Easy.` : `${vs} Even.`;
+    return band === "far" ? `${vs} Too far. Turn back.` : band === "over" ? `${vs} It hits harder.` : band === "under" ? `${vs} Easy.` : `${vs} Even, on paper.`;
   }
   const vs = `${them}: level ${foeLv}. Your ${you}: level ${youLv}.`;
   return band === "far" ? `${vs} It stands ${d} over you. I don't bind corpses. Walk away and come back stronger.`
     : band === "over" ? `${vs} It stands ${d} over you. It will cost you.`
     : band === "under" ? `${vs} It stands ${d} under you. Don't dawdle.`
-    : `${vs} An even fight. Earn it.`;
+    : `${vs} Even, on paper. Paper doesn't bite.`;
 }
 
 /** The short warning on the world's tag over a wild one: only when it stands over your lead, else nothing. */

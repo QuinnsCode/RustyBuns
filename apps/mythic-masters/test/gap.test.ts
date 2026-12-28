@@ -16,6 +16,16 @@ test("the Book names both levels and warns at a far gap, in every take", () => {
   }
 });
 
+// The Book called the cook's team "an even fight": it lost a beginner five in six. It says what the levels are, and how many are to come.
+test("the Book never promises an even fight, and says who waits behind the first of a team", () => {
+  for (const k of GAP_TAKES) {
+    expect(gapLine(k, "Jackalope", 5, "Hodag", 5)).toContain("on paper");
+    expect(gapLine(k, "Jackalope", 5, "Hodag", 5, 2)).toEndWith("Two more wait behind it.");
+    expect(gapLine(k, "Jackalope", 5, "Hodag", 5, 1)).toEndWith("One more waits behind it.");
+    expect(gapLine(k, "Jackalope", 5, "Hodag", 5)).not.toContain("behind");
+  }
+});
+
 test("a fighter with a title of its own is not \"The The\"", () => {
   for (const k of GAP_TAKES) for (const lv of [2, 5, 7, 30]) expect(gapLine(k, "The Bather, Rougarou", lv, "Hodag", 5)).not.toContain("The The");
   expect(gapLine("a", "The Bather, Rougarou", 5, "Hodag", 5)).toStartWith("The Bather, Rougarou: level 5.");

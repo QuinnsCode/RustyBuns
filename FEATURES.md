@@ -1125,11 +1125,11 @@ If the set is not ready, the game plays the usual intro, and thus a fight never 
 
 ### The first ten minutes of Mythic Masters are easier to get into
 
-When you set out, you look down the road, and thus forward is the correct way. Your beasts walk at your sides and not in front of the camera. The first three keepers hold back while you learn. A person who only presses one button now wins most of the first fight. Near the first stone you can bind a wampus cat or a small teakettler. On a phone, you see almost all of your beast in a fight.
+When you set out, you look down the road, and thus forward is the correct way. Your beasts walk at your sides and not in front of the camera. The first three keepers hold back while you learn, and so do the rivals of the first region. In your first fight only one card teaches you at a time. A person who only presses one button now wins most of the first fight. Near the first stone you can bind a wampus cat or a small teakettler. On a phone, you see almost all of your beast in a fight.
 
 <details><summary>More</summary>
 
-The foe stands off more, waits after it hits you and guards less, but its blows are as strong as before. After three keepers in the first region this stops. If your beast is very slow, the foe also comes a little nearer. The hodag's first fight thus takes about 25 seconds, not the full 99. `goEasy` and `KIND` in `apps/mythic-masters/src/opener.ts` hold the amounts. `bun scripts/first-fights.ts` measures them. On the page of starters, each beast fills its window and the button no longer covers the charts on a laptop.
+The foe stands off more, waits after it hits you and guards less, but its blows are as strong as before. After three keepers in the first region this stops. If your beast is very slow, the foe also comes a little nearer. The hodag's first fight thus takes about 25 seconds, not the full 99. `goEasy` and `KIND` in `apps/mythic-masters/src/opener.ts` hold the amounts. `bun scripts/first-fights.ts` measures them. A rival sends three creatures and you get no rest, so in the first region each rival also holds back, by `RIVAL_KIND`. A beginner who attacks and guards now beats the bus crew about 8 times in 10, not 1 in 10. `bun scripts/rival-fights.ts` measures this. On the page of starters, each beast fills its window and the button no longer covers the charts on a laptop.
 
 </details>
 
