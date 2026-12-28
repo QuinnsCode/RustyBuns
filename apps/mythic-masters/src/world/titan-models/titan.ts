@@ -14,6 +14,8 @@ export interface TitanState {
   phase: Phase;
   /** 0 shut to 1 wide open. */
   jaw: number;
+  /** A serpent's tail, up out of the water: 0 lying in it, 1 standing over it. */
+  tail?: number;
   /** Yaw rate, rad/s, positive toward +z. */
   turn: number;
   /** The ox's hooves, front-left, front-right, back-left, back-right. Without them it walks by itself. */

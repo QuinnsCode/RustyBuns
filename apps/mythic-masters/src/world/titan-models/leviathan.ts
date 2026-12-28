@@ -64,7 +64,7 @@ function body(): THREE.BufferGeometry {
   for (const s of [1, -1]) clay.grid(224, 3, (u, v) => { const d = 17 + 280 * u, k = Math.abs(((d / 5) % 1) - 0.5) * 2, h = crest(d) * (0.62 + 0.38 * k ** 1.6); return [NOSE - d - v * h * 0.55, ridge(d) + h * v, s * 0.22 * (1 - v)]; }, FIN, STILL, s < 0);
   for (let d = 20; d < 290; d += 5) { const h = crest(d) * 1.12; clay.spike([NOSE - d, ridge(d) - 0.2, 0], [-0.55, 1, 0], h * 1.15, 0.2 + h * 0.055, { color: 0xe6d3a0, rough: 0.5, kind: 4 }, { sides: 5, rings: 2 }); }
   // the tail: a leaf
-  for (const s of [1, -1]) for (const up of [1, -1]) clay.grid(14, 5, (u, v) => { const l = Math.sin(Math.PI * u ** 0.7) * 9 * (1 + 0.12 * Math.sin(u * 40) * v); return [NOSE - 284 - u * 24 - v * 5, up * l * v, s * 0.3 * (1 - v) * (1 - u)]; }, FIN, STILL, s * up < 0);
+  for (const s of [1, -1]) for (const up of [1, -1]) clay.grid(14, 5, (u, v) => { const l = Math.sin(Math.PI * u ** 0.7) * 13 * (1 + 0.12 * Math.sin(u * 40) * v); return [NOSE - 280 - u * 30 - v * 5, up * l * v, s * 0.3 * (1 - v) * (1 - u)]; }, FIN, STILL, s * up < 0);
   barnacles(clay, rnd); wreck(clay);
   return clay.bake();
 }
@@ -186,7 +186,10 @@ export function leviathan(): Titan {
       spine.at[ROOT]!.set(0, y, 0, 0);
       for (let i = ROOT + 1; i < JOINTS; i++) {
         const d = i * RUN, next = wave(d), flat = Math.sqrt(Math.max(RUN * RUN - (next - y) ** 2, 4)), h = heading((d - NOSE) * ROPE) - yaw + 0.13 * Math.sin((d - run) / 31) * ramp(72, 120, d);
-        x -= Math.cos(h) * flat; z -= Math.sin(h) * flat; y = next;
+        // the tail stands up in a hook, and leans as it does
+        const up = (s.tail ?? 0) * (1.45 * ramp(LENGTH - 135, LENGTH - 85, d) + 1.05 * ramp(LENGTH - 70, LENGTH, d));
+        if (up > 0) { const a = Math.cos(up) * RUN; x -= Math.cos(h) * a; z -= Math.sin(h) * a; y = lerp(next, y + Math.sin(up) * RUN, Math.min(up * 3, 1)); }
+        else { x -= Math.cos(h) * flat; z -= Math.sin(h) * flat; y = next; }
         spine.at[i]!.set(x, y, z, 0);
       }
       // forward: the neck climbs, then the head levels off, looking a little down and into the turn
