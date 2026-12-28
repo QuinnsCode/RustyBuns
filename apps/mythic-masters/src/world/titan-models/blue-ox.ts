@@ -7,7 +7,7 @@ import { carry, clouds, gulls } from "./extras.ts";
 import { blend, Clay, cone, curve, ellipsoid, ramp, skin as skinned, titanSkin, type Field, type Paint, type Rig, type V3 } from "./skin.ts";
 import { disposeAll, ease, type Hoof, type Titan } from "./titan.ts";
 
-const HEIGHT = 90, STRIDE = 40, LIFT = 6.5;
+const HEIGHT = 90, STRIDE = 40, LIFT = 6.5, HIND_LIFT = 11; // a back hoof is picked up higher: its stifle and hock fold a long way
 // Bones, each resting unturned at its joint. A leg is an upper, a lower and a foot; front-left, front-right, back-left, back-right.
 const BODY = 0, NECK = 1, HEAD = 2, JAW = 3, EARS = 4, TAIL = 6, LEGS = 9;
 const JOINT: V3[] = [[0, 50, 0], [38, 60, 0], [58, 58, 0], [61, 46, 0], [56, 62, -10], [56, 62, 10], [-53, 66, 0], [-57, 52, 0], [-58, 38, 0]];
@@ -333,9 +333,8 @@ export function blueOx(): Titan {
     return p.clone().addScaledVector(line, along).addScaledVector(pole, Math.sqrt(Math.max(l1 * l1 - along * along, 0)));
   };
   const span = (from: number, to: number) => rest[from]!.distanceTo(rest[to]!);
-  /** The hoof hangs off the bone above it while it is up, and is flat again before it lands. */
-  const hang = (at: number, foot: THREE.Vector3, up: number, ahead: number, fold: number) =>
-    pose(at + 2, foot, q.identity().slerp(bones[at + 1]!.quaternion, clamp(Math.max(up * 0.9 * (1 - 0.6 * ahead), fold), 0, 1)).multiply(qb.setFromEuler(E.set(0, 0, -up * 0.3 * (1 - 0.8 * ahead) - fold * 0.3))));
+  /** The hoof: `follow` 0 flat to 1 square to the bone above it, then `toe` radians toe down. */
+  const hang = (at: number, foot: THREE.Vector3, follow: number, toe: number) => pose(at + 2, foot, q.identity().slerp(bones[at + 1]!.quaternion, clamp(follow, 0, 1)).multiply(qb.setFromEuler(E.set(0, 0, -toe))));
   /** A front leg. Lying down and getting up, it kneels, as cattle do. With weight on it, it is a post: the knee is locked and what slack there is goes into the elbow, behind. Only
    *  a lifted hoof folds the knee, back and under. A hoof past its reach pulls the shoulder along the ribs, so no bone ever stretches. */
   const foreleg = (i: number, hip: THREE.Vector3, foot: THREE.Vector3, up: number, fold: number) => {
@@ -346,7 +345,8 @@ export function blueOx(): Titan {
     const post = clamp(Math.sqrt(upper ** 2 + shin ** 2 + 2 * upper * shin * Math.cos(knee)), far - arm * 0.998, Math.min(longest, far + arm * 0.998));
     const e = joint(hip, foot, arm, post, -1), k = joint(e, foot, upper, shin, 1);
     pose(at, hip, aimed(at, elbow, hip, e)); pose(elbow, e, aimed(elbow, at + 1, e, k)); pose(at + 1, k, aimed(at + 1, at + 2, k, foot));
-    hang(at, foot, up, ahead, fold);
+    // it hangs off the shin while it is up, and is flat again before it lands
+    hang(at, foot, Math.max(up * 0.9 * (1 - 0.6 * ahead), fold), up * 0.3 * (1 - 0.8 * ahead) + fold * 0.3);
   };
   const turnOf = (from: number, by: number, to: number) => Math.PI - a.copy(rest[from]!).sub(rest[by]!).angleTo(b.copy(rest[to]!).sub(rest[by]!));
   const HIND = LEGS + 6, thigh = span(HIND, STIFLES), gaskin = span(STIFLES, HIND + 1), cannon = span(HIND + 1, HIND + 2);
@@ -363,7 +363,8 @@ export function blueOx(): Titan {
     const lead = Math.atan2(gaskin * Math.sin(bent) + cannon * Math.sin(tied), thigh + gaskin * Math.cos(bent) + cannon * Math.cos(tied)); // how far the thigh points ahead of the line from hip to hoof
     const k = hip.clone().addScaledVector(line, thigh * Math.cos(lead)).addScaledVector(fore, thigh * Math.sin(lead)), hock = k.clone().addScaledVector(line, gaskin * Math.cos(bent - lead)).addScaledVector(fore, -gaskin * Math.sin(bent - lead));
     pose(at, hip, aimed(at, knee, hip, k)); pose(knee, k, aimed(knee, at + 1, k, hock)); pose(at + 1, hock, aimed(at + 1, at + 2, hock, foot));
-    hang(at, foot, up, ramp(2, 18, foot.x - hip.x), fold);
+    // the cannon swings forward as the leg folds, so the fetlock curls the hoof under it, toe down, and opens again as it reaches out
+    hang(at, foot, fold, up * 0.8 * (1 - 0.5 * ramp(6, 24, foot.x - hip.x)) + fold * 0.3);
   };
 
   return {
@@ -398,7 +399,7 @@ export function blueOx(): Titan {
       feet.forEach((f, i) => {
         const l = LEG[i]!, at = LEGS + i * 3, fold = (l.fore > 0 ? front : back) / 30, hold = bones[BODY]!;
         const hip = rest[at]!.clone().sub(rest[BODY]!).applyQuaternion(hold.quaternion).add(hold.position);
-        const foot = new THREE.Vector3(lerp(f.x, l.ankle[0] + (l.fore > 0 ? -9 : -5), fold), 10 + f.up * LIFT - fold * 4, lerp(f.z, l.ankle[2] + l.side * 5, fold));
+        const foot = new THREE.Vector3(lerp(f.x, l.ankle[0] + (l.fore > 0 ? -9 : -5), fold), 10 + f.up * (l.fore > 0 ? LIFT : HIND_LIFT) - fold * 4, lerp(f.z, l.ankle[2] + l.side * 5, fold));
         (l.fore > 0 ? foreleg : hindleg)(i, hip, foot, f.up, fold);
       });
       onHead(24, -14, 0, mouth.position);
