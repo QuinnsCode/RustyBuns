@@ -29,6 +29,7 @@ type App = {
   perOs?: boolean;      // Rust cdylibs don't cross-compile: one runner per OS
   build?: string;       // default: rustybuns build desktop --target <t>, for each target
   check?: boolean;      // typecheck before building (--check)
+  noBrowser?: boolean;  // its desktop builds skip the tests that open Chrome (CHROME=none, test by test); its web lanes run them
   drop?: false;         // tests only: no desktop binaries to build
   smoke?: string;       // build the host's binary and check it runs, on every Mac and Linux runner, when the app changes
   boot?: boolean;       // borg tier 1: build the dev host and boot it on the local twins (scripts/boot.ts)
@@ -72,7 +73,7 @@ export const APPS: Record<string, App> = {
   "elysia-example":    { test: "bun test test", boot: true },
   "elysia-conduit":    { test: "bun test ./test", drop: false },   // ./: "test" alone is a name filter and would run their src/ unit tests, which need their .env
   "example":           { boot: true, drop: false },
-  "fm-daw":            { test: "bun test test", shards: 10, prep: "bun run build:native", perOs: true, check: true, boot: true }, // 10: a lane of its browser tests runs ~2 min, one journey a file (#5919, #5922)
+  "fm-daw":            { test: "bun test test", noBrowser: true, smoke: "bun run desktop:smoke", shards: 10, prep: "bun run build:native", perOs: true, check: true, boot: true }, // 10: a lane of its browser tests runs ~2 min, one journey a file (#5919, #5922)
   "cron-swanson":      { test: "bun test test", drop: false },
   "work-map":          { test: "bun test test", drop: false },
   "hemyviz":           { test: "bun test test", drop: false },
@@ -427,11 +428,15 @@ export const appsFor = (f: string) => [...new Set([appOf(f), /^(packages|apps(\/
 // 2026-11-21 that was two thirds of the runner time of apps.yml and typecheck.yml put together (notes/CI_STALL_2026-11-21.md, #4136).
 // The paths: the default cross-compile from Linux, a row with its own build command, and a Rust cdylib on one runner
 // per OS. The cost: an app-specific build break from a pipeline change shows at its next real drop, or in a dry run of
-// "all" from the Actions tab, which a pipeline PR should still get before it merges.
-export function dropSample(apps: Record<string, App>): string[] {
+// "all" from the Actions tab, which a pipeline PR should still get before it merges. An app whose row the PR `edited` too
+// is its path's sample (#8418 changed fm-daw's row and how it is read, and would have built auto-rig).
+export function dropSample(apps: Record<string, App>, edited = new Set<string>()): string[] {
   const dropping = Object.keys(apps).filter((n) => apps[n]!.drop !== false);
   const paths = [(a: App) => !a.perOs && !a.build, (a: App) => !a.perOs && !!a.build, (a: App) => !!a.perOs];
-  return paths.flatMap((is) => dropping.find((n) => is(apps[n]!)) || []);
+  return paths.flatMap((is) => {
+    const on = dropping.filter((n) => is(apps[n]!)), mine = on.filter((n) => edited.has(n));
+    return mine.length ? mine : on.slice(0, 1);
+  });
 }
 
 const out = (k: string, v: unknown) => console.log(`${k}=${JSON.stringify(v)}`);
@@ -443,17 +448,24 @@ const changedFiles = async (base: string) => (await Bun.$`git diff --name-only -
 
 // Editing one app's row in APPS should only rerun that app. Returns the apps whose rows changed,
 // or "all" when any other line of this file did.
-const rowChanges = async (base: string) => rowsIn(await Bun.$`git diff -U0 ${base}...HEAD -- scripts/ci-apps.ts`.text());
+const ownDiff = (base: string) => Bun.$`git diff -U0 ${base}...HEAD -- scripts/ci-apps.ts`.text();
+const rowChanges = async (base: string) => rowsIn(await ownDiff(base));
 /** The apps whose rows a `git diff -U0` of this file changes, or "all". A row may end in a // comment. */
 export function rowsIn(diff: string): Set<string> | "all" {
+  const { apps, more } = editsIn(diff);
+  return more ? "all" : apps;
+}
+/** The apps whose rows such a diff changes, and whether it changes any `more` of the file. */
+export function editsIn(diff: string): { apps: Set<string>; more: boolean } {
   const apps = new Set<string>();
+  let more = false;
   for (const line of diff.split("\n")) {
     if (!/^[+-](?![+-])/.test(line) || /^[+-]\s*$/.test(line)) continue;
     const row = line.match(/^[+-]\s*"([\w-]+)":\s*\{.*\},?\s*(?:\/\/.*)?$/);
-    if (!row) return "all";
-    if (APPS[row[1]!]) apps.add(row[1]!);
+    if (!row) more = true;
+    else if (APPS[row[1]!]) apps.add(row[1]!);
   }
-  return apps;
+  return { apps, more };
 }
 
 if (cmd === "drop") {
@@ -462,7 +474,7 @@ if (cmd === "drop") {
     if (!base) throw new Error("drop pr needs a base ref");
     const pipeline = (await changedFiles(base)).some((f) => /^(scripts\/drop\.ts$|scripts\/mac\/|\.github\/workflows\/desktop-drop\.yml$)/.test(f));
     const rows = pipeline ? "all" : await rowChanges(base);
-    names = rows === "all" ? dropSample(APPS) : [...rows];
+    names = rows === "all" ? dropSample(APPS, editsIn(await ownDiff(base)).apps) : [...rows];
   } else names = arg === "all" || !arg ? Object.keys(APPS) : arg.split(/[\s,]+/).filter(Boolean);
   names = names.filter((n) => APPS[n]?.drop !== false);
   const unknown = names.filter((n) => !APPS[n]);
@@ -470,7 +482,7 @@ if (cmd === "drop") {
   const include = names.flatMap((app) => {
     const a = APPS[app]!;
     const base = { ...where(app), prep: a.prep ?? "", cargo: cargo(app) };
-    if (a.perOs) return RUNNERS.map(({ timeout, ...r }) => ({ ...base, ...r, test: a.test && timeout ? `${a.test} --timeout ${timeout}` : a.test ?? "", build: buildCmd(app, a, [r.target]) }));
+    if (a.perOs) return RUNNERS.map(({ timeout, ...r }) => ({ ...base, ...r, test: a.test ? `${a.noBrowser ? "CHROME=none " : ""}${a.test}${timeout ? ` --timeout ${timeout}` : ""}` : "", build: buildCmd(app, a, [r.target]) }));
     // Pure TS (or wasm, same on every OS): one Linux job builds every target.
     return [{ ...base, runner: "ubuntu-latest", target: "all", test: "", build: buildCmd(app, a, RUNNERS.map((r) => r.target)) }];
   });

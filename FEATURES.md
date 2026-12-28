@@ -1203,7 +1203,7 @@ In the chase, each system opens on a short film. You follow the Commander from o
 
 Your fleet hunts. In the first film it coasts in dark and edge on, from rock to rock, while an enemy searchlight passes over the deck. Then it fires from so far off that the first beam goes wide and has to be walked onto the target. Every shot leaves a turret, a rail or a missile bay on the ship.
 
-Ships take a pounding first. The shield goes, then the plating, and only then does a shot reach something that matters. Asteroids crack, crumble and spill dust.
+Ships take a pounding first. The shield goes, then the plating, and only then does a shot reach something that matters. A ship that breaks throws torn plate, bent beams and snapped pipes, and no two pieces match. Asteroids crack, crumble and spill dust.
 
 Each weapon has one job. Beams strip a shield, iron rods and missiles finish a ship that has none, and slow shells split the rock she hides behind. A ship has one or two reactors, so she can feed her shield, her drives or her guns, but not all three. In Dead Water, five fighters go into an old war's wreckage beside a black hole, with mines, lightning and solar flares.
 
@@ -1326,6 +1326,19 @@ The gear room teaches more than plugging a guitar in. At the chalkboard, **All 8
 
 </details>
 
+### Qollab Studio: Learning mode, and your finished lessons follow you
+
+In the gear room and in a studio room, a switch at the top says **Live** or **Learn**. Live is the room as it always was. Learn puts the lessons you can open in a list beside the gear, with a tick on each one you finished. Pick one on this room's gear and it starts where you stand. The others open in a new tab, so you do not leave the room. Signed in, your finished lessons are kept on your account, so they are ticked on every computer you sign in on. The ones you finished before you signed in move over by themselves.
+
+<details><summary>More</summary>
+
+- Learning mode is your own view: the other people in the room do not see it. It lasts until you switch it off or close the browser tab. On a phone the switch is one button and the list is a sheet at the foot, which steps aside while a lesson runs.
+- The list follows the lesson lock (`apps/fm-daw/src/lesson-lock.ts`): signed out, it is the lessons you can still look inside.
+- Lessons are only ever added to the account, never taken away, so two computers cannot undo each other and a send that fails is sent again by the next page. If two people sign in on one browser, each has their own list.
+- The switch and the list are `apps/fm-daw/src/studio/learning-mode.ts`. The account's half is `/lessons` in `src/layout-store.ts`, the page's half `src/lessons-keep.ts`. The journey test is `apps/fm-daw/test/learning-mode-journey.test.ts`.
+
+</details>
+
 ### Learn paths, tuned to you with three taps
 
 Qollab Studio's Learn shows paths: Set up the gear (the 18-lesson course), Electrical engineering, Solid-state physics, Computer engineering and Sound and mixing, and an Explore track of the first four for kids to high school. On the first visit, three one-tap questions (what you want to do, your age, how much gear you have set up) put the paths that fit on top. "See everything" shows them all, and "Tune my view again" asks again. Finish a path for its "Qollab Studio Certified" certificate, and every path for "Knowledge Wizard".
@@ -1397,13 +1410,14 @@ In a studio, sitting down puts you on a track of the room's QDAW sesh, and the d
 
 ### Qollab Studio: Build, pick a room and walk in
 
-The Studio lane is now called **Build**, and it opens like a game's level select. Press a room's picture, switch its drums, keys, bass, guitar, mic or decks on or off, and press **Go**: you are standing in it. The ready-made rooms and the setups you saved are side by side. **Save** keeps what you picked, on your account when you are signed in. Anyone you invite walks into the same room.
+The Studio lane is now called **Build**, and it opens like a game's level select. Press a room's picture, switch its drums, keys, bass, guitar, mic or decks on or off, and press **Go**: you are standing in it. The ready-made rooms and the setups you saved are side by side. **Save** keeps what you picked, on your account when you are signed in. Anyone you invite walks into the same room. A setup you saved has **Take it live**: one press makes an event with that gear and gives you the link to send.
 
 <details><summary>More</summary>
 
 - It is on the front door (**Pick your room** in the Build lane), on the level select's Build page, and first on the Green Room's **Build** tab. That tab took in the old Studio tab, so your tools and the things you made are under it.
 - What you add stands on clear floor, never in a wall, on another instrument or in the doorway. In a small room with no space left, it says so.
 - The picker is `apps/fm-daw/src/build-start.ts`; what goes in a room is `outfit` in `src/studio/setup.ts`, on the studio builder's own edits. A setup is saved as a design, so Stage Builder opens it too. The lane's id is still `studio`, so old links work. The test is `test/build-start-journey.test.ts`.
+- **Take it live** needs an eqosys sign-in. The doors open when you walk in, so a guest who is early waits. If it stops half way it says so, and pressing again finishes the same event. It is in `apps/fm-daw/src/studio/take-live.ts`, and the test is `test/take-live-journey.test.ts`.
 
 </details>
 

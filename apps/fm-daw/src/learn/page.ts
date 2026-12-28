@@ -7,7 +7,9 @@ import "./page.css";
 import { addCommands } from "@rustybuns/util/commands";
 import { check, oneOf } from "@rustybuns/util/guard";
 import { mountPalette } from "@rustybuns/util/palette";
-import { learnDone, markLessonDone } from "../lessons-done.ts";
+import { learnDone, markLessonDone, onLessonsDone } from "../lessons-done.ts";
+import { lessonsOnAccount } from "../lessons-keep.ts";
+import { signIn } from "../sign-in.ts";
 import { DOOR, ICON, iconSvg, learnPathOf, LESSONS, type Lesson } from "../paths.ts";
 import { askForLessons } from "../ask-lessons.ts";
 import { lessonDoor, roles, taste, tasteSteps, whoHere } from "../lesson-lock.ts";
@@ -133,6 +135,8 @@ function finishRow(id: string): HTMLElement {
     const a = el("a", "lc-go"); a.href = DOOR; a.append(icon(BACK), "Back to Learn");
     end.append(p, a);
   };
+  // finished on another computer, it says so once the account answers
+  onLessonsDone(() => { if (end.querySelector("[data-finish]") && learnDone().includes(id)) finish(); });
   if (learnDone().includes(id)) finish();
   else { const b = el("button", "lc-go"); b.type = "button"; b.dataset.finish = ""; b.append(icon(ICON.done), "I finished this lesson"); b.addEventListener("click", finish); end.append(b); }
   return end;
@@ -273,6 +277,9 @@ addCommands([
   { name: "qlearn_finish", title: "Finish this lesson", group: "Qollab Studio", description: "Marks the lesson on this page done, as its last button does.", execute: finishNow },
 ]);
 mountPalette({ button: true, placeholder: "Lesson…" });
+
+// this page has no shared bar, so it keeps the finished lessons on the account itself
+{ const me = signIn(); void lessonsOnAccount(me.token, me.ready); }
 
 // only the asked lesson's body loads, from its own file (#7441), into the frame drawn above
 const target = asHead ?? course, door = target ? await doorOf(target.id) : "open";

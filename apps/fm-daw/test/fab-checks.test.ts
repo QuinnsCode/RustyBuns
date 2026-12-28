@@ -5,7 +5,7 @@
 import { expect, test } from "bun:test";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { CIRCUITS, FabCheck, boardInputs, coreVersion, shippedBoards } from "../src/kit/fab-check.ts";
+import { CIRCUITS, FabCheck, boardInputs, coreVersion, hashFiles, shippedBoards } from "../src/kit/fab-check.ts";
 import { readBom } from "../src/kit/kit.ts";
 import { packageOf, sourceOf } from "../src/kit/parts.ts";
 import { arr, obj, opt, str } from "@rustybuns/util/guard";
@@ -31,6 +31,15 @@ test.each(BOARDS)("%s: routed, DRC clean, from its files as they are, with its G
   const named = arr(obj({ type: str(80), name: opt(str(80)) }), 100_000)(JSON.parse(readFileSync(join(CIRCUITS, `${id}.circuit.json`), "utf8")));
   const parts = named.filter((e) => e.type === "source_component").map((e) => e.name ?? "").sort();
   expect(readBom(readFileSync(join(CIRCUITS, id, "bom.csv"), "utf8")).map((row) => row.Designator).sort()).toEqual(parts);
+});
+
+// #8418: on Windows all 28 boards read as stale, from the path's backslashes and a checkout's CRLF, either one enough.
+test("a board's files hash the same on Windows, and a changed one does not", () => {
+  const mac = [["/circuits/q-a.tsx", "a\nb\n"], ["/circuits/q-box.tsx", "box\n"], ["/circuits/q/c.ts", "c\n"]] as const;
+  const back = mac.map(([p, t]) => [p.replaceAll("/", "\\"), t] as const), crlf = mac.map(([p, t]) => [p, t.replaceAll("\n", "\r\n")] as const);
+  const both = back.map(([p, t]) => [p, t.replaceAll("\n", "\r\n")] as const).reverse();
+  expect([back, crlf, both].map(hashFiles)).toEqual(Array(3).fill(hashFiles(mac)));
+  expect(hashFiles([...mac.slice(1), ["/circuits/q-a.tsx", "a\nB\n"]])).not.toBe(hashFiles(mac));
 });
 
 test("every part a kit orders fits its footprint: a DIP-14 TL074 for a DIP-14 socket, an 0805 for 0805 pads", () => {
