@@ -52,6 +52,9 @@ export function readMeetings(raw: unknown): Meeting[] {
   return list;
 }
 
+/** Whether this is a stranger you have met before, back for the second half: a `needs` with the same prop, not the lamp the hiker left. */
+export const metBefore = (m: Meeting) => !!m.needs && MEETINGS.find((q) => q.id === m.needs!.split(":")[0])?.prop === m.prop;
+
 export interface Spot { x: number; z: number; yaw: number }
 type Road = Pick<Journey, "road">;
 const roadOf = (j: Road) => (j.road ??= { crew: {}, met: {} });

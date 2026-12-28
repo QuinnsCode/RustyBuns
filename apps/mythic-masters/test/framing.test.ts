@@ -2,8 +2,9 @@
 // trail, the whole subject is on screen, off the words, on a wide screen, a phone and a phone on its side.
 import { expect, test } from "bun:test";
 import { identified, intro, type Subject } from "../src/casefile.ts";
-import type { StageShot } from "../src/director.ts";
+import { freeze, type StageShot } from "../src/director.ts";
 import { besidePage, reachOf, turnTo, type Screen, type View } from "../src/framing.ts";
+import { MEETINGS, metBefore } from "../src/road.ts";
 import { body, creature, ROSTER } from "../src/roster.ts";
 
 const SCREENS: Record<string, Screen> = { desk: { w: 1280, h: 720 }, phone: { w: 390, h: 844 }, side: { w: 844, h: 390 } };
@@ -49,4 +50,29 @@ test("on the trail the camera turns, rests, and hands over with the thing beside
   }
   const held = identified("squonk", "Squonk", 4, FOE, 1.1, false, { yaw: 0, reach: 1, screen: SCREENS.desk!, still: true });
   for (let t = 0.5; t < held.seconds; t += 0.5) expect(held.shot!(t)).toEqual(held.shot!(0));
+});
+
+test("a fight's last frame shows the whole loser between the bar and the caption, and never through the one still standing (#8542)", () => {
+  const off: string[] = [];
+  for (const [size, screen] of Object.entries(SCREENS)) for (const { id } of ROSTER) for (const yaw of [0, 2, 4]) {
+    const b = body(creature(id)), you = { x: FOE.x + Math.cos(yaw) * 2, y: 0, z: Math.sin(yaw) * 2 };
+    const r = freeze("won", FOE, 3, b.height, { yaw, reach: reachOf(b), screen, you, within: 15 }).reel!;
+    for (const t of [0.1, 1.2, 2.4]) {
+      const shot = r.at(t), foot = seen(shot, screen, FOE), head = seen(shot, screen, { ...FOE, y: b.height });
+      const under = size === "side" ? foot.x > 0.77 : foot.y < 0.89 - 114 / screen.h;
+      const l = Math.hypot(shot.from.x - FOE.x, shot.from.z), dx = (shot.from.x - FOE.x) / l, dz = shot.from.z / l, clear = Math.cos(yaw) * dx + Math.sin(yaw) * dz < 0 || Math.abs(Math.cos(yaw) * dz - Math.sin(yaw) * dx) * 2 > 1.5;
+      if (!(head.deep > 0 && head.y > 0.11 && under && clear)) off.push(`${size} ${id} ${yaw} ${t}: ${head.y.toFixed(2)} to ${foot.y.toFixed(2)} ${clear}`);
+    }
+  }
+  expect(off).toEqual([]);
+});
+
+test("someone you have met before gets a quick turn: under half a second, still ending on them (#8542)", () => {
+  const at = { x: 40, y: 2, z: -9 }, v: View = { yaw: 0, reach: 0.7, screen: SCREENS.phone!, you: { x: 43, y: 2, z: -5 } };
+  const [first, again] = [false, true].map((met) => turnTo({ at, tall: 2.3, reach: 0.7, yaw: 1 }, v, 0.12, 55, () => 0, met));
+  expect(again!.seconds).toBeLessThan(0.5);
+  expect(again!.shot!(again!.seconds)).toEqual(first!.shot!(first!.seconds));
+  // the pedlar again is the pedlar; the lamp the lost hiker left is not the hiker
+  const back = (id: string) => metBefore(MEETINGS.find((m) => m.id === id)!);
+  expect(["pedlar", "pedlar-2", "hiker-2"].map(back)).toEqual([false, true, false]);
 });

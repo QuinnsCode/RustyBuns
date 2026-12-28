@@ -4,7 +4,7 @@
 // trail `turnTo` turns the camera to a thing, and its page opens after that, beside it.
 //
 // Pure functions of the second and the screen: no three.js and no DOM, so a test and the page see the same shot.
-import { clamp, smoothstep as smooth, type Vec3 } from "@rustybuns/util";
+import { clamp, lerp, smoothstep as smooth, type Cam, type Vec3 } from "@rustybuns/util";
 import type { Scene, StageShot } from "./director.ts";
 
 export interface Screen { w: number; h: number }
@@ -79,11 +79,21 @@ export function reveal(s: Subject3, clear: Clear, v: View, o: { seconds: number;
   };
 }
 
+/** A fight's last moment held still: the camera backs off `s` while the lens narrows, so it keeps its size and the world swells
+ *  behind it. All of it stays between the bar and the caption. One that fell off the ring is seen from over the lip. */
+export function vertigo(s: Subject3, v: View): (u: number) => Cam {
+  const clear = { ...clearOf(v.screen), top: 0.14 }, up = s.at.y < -0.3 ? 0.8 : 0.2;
+  const on = (round: number, u: number) => fit(s, clear, v.screen, lerp(58, 34, u), round, up, 1.2), { round } = sideOf(s, v, (r) => [on(r, 0), on(r, 1)]);
+  return (u) => { const { from, at, fov } = on(round, v.still ? 1 : smooth(u)); return { from, at, fov: fov ?? undefined }; };
+}
+
 /** Seconds the camera takes to turn to a thing on the trail, and to rest on it before its page opens. */
 const TURN = 1, REST = 0.9;
+/** The same for someone you have met before. */
+const TURN_AGAIN = 0.35, REST_AGAIN = 0.1;
 /** The camera leaves your back and turns to `s`, beside where its page will be. The page opens as this ends, with the view held. */
-export function turnTo(s: Subject3, v: View, up: number, lens: number, floor: (x: number, z: number) => number): Scene {
+export function turnTo(s: Subject3, v: View, up: number, lens: number, floor: (x: number, z: number) => number, again = false): Scene {
   const clear = besidePage(v.screen), stand = (round: number) => { const f = fit(s, clear, v.screen, lens, round, up); return { ...f, from: { ...f.from, y: Math.max(f.from.y, floor(f.from.x, f.from.z) + 0.8) } }; };
-  const shot = stand(sideOf(s, v, (r) => [stand(r)]).round), turn = v.still ? 0 : TURN;
-  return { id: "turn", seconds: turn + REST, skip: true, hold: true, bars: 0, tape: 0, freeze: 0, lines: [], shot: (t) => ({ ...shot, fov: undefined, mix: turn ? smooth(t / turn) : 1 }) };
+  const shot = stand(sideOf(s, v, (r) => [stand(r)]).round), turn = v.still ? 0 : again ? TURN_AGAIN : TURN;
+  return { id: "turn", seconds: turn + (again ? REST_AGAIN : REST), skip: true, hold: true, bars: 0, tape: 0, freeze: 0, lines: [], shot: (t) => ({ ...shot, fov: undefined, mix: turn ? smooth(t / turn) : 1 }) };
 }

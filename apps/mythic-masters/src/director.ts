@@ -33,11 +33,12 @@
 //
 // No three.js and no DOM: main.ts draws the stage, the tests play it. The clock is the page's (real seconds).
 import { identified } from "./casefile.ts";
+import { PLAIN, vertigo, type View } from "./framing.ts";
 import { film, partsOf, type Rolling, STARS } from "./films/script.ts";
 import type { Entering } from "./entrances.ts";
 import INTRO from "../content/intro.json";
 import TAPE from "../content/tape.json";
-import { cheese, clamp, crane, dollyZoom, follow, inOut, orbit, reel, smoothstep as smooth, spiralShot, sweepShot, truck, type Vec3 } from "@rustybuns/util";
+import { cheese, clamp, crane, follow, inOut, orbit, reel, smoothstep as smooth, spiralShot, sweepShot, truck, type Vec3 } from "@rustybuns/util";
 import { Director as Base, type Look, type Scene as BaseScene, type SceneShot, type SceneTable } from "@rustybuns/util/director";
 
 export type BeatId = "abduction" | "arrival" | "lookout" | "trail" | "standoff" | "freeze" | "found" | "gag" | "faceoff" | "film" | "entrance" | "turn";
@@ -253,11 +254,11 @@ export function trail(region: string, k: number): Scene {
 }
 
 const WON_SAYS = TAPE.won;
-/** The fight's last moment held still: won (by `k`, the section), bound by the totem, or the whole line-up down. */
-export function freeze(how: "won" | "bound" | "lost", at: Vec3, k: number): Scene {
+/** The fight's last moment held still, on the loser at `at`, `tall` metres: won (by `k`, the section), bound by the totem, or the whole line-up down. */
+export function freeze(how: "won" | "bound" | "lost", at: Vec3, k: number, tall = 1.5, view: View = PLAIN): Scene {
   const line = how === "bound" ? TAPE.bound : how === "lost" ? TAPE.lost : WON_SAYS[k % WON_SAYS.length]!;
   // The impact: a flash and the frame freezes; then the vertigo, speed lines on a win or a bind.
-  const r = reel([{ seconds: 3.2, shot: dollyZoom(at, { toward: k * 0.7, near: 4.5, far: 12, height: 2, lens: 58 }), speed: how === "lost" ? 0 : 0.75 }], { handBack: 0.6 });
+  const r = reel([{ seconds: 3.2, shot: vertigo({ at, tall, reach: view.reach, yaw: view.yaw }, view), speed: how === "lost" ? 0 : 0.75 }], { handBack: 0.6 });
   return { id: "freeze", seconds: r.seconds, skip: true, hold: true, bars: 1, tape: 0, freeze: 1, lines: [[0.15, line]], reel: r, look: (t) => ({ flash: 1 - smooth(t / 0.25) }) };
 }
 
