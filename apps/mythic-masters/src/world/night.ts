@@ -9,6 +9,7 @@ import { REGIONS } from "../regions.ts";
 import { DAWN_HOUR, DAY } from "./nature.ts";
 import { POIS } from "./poi.ts";
 import coarse from "./coarse.json";
+import { landscape } from "./landform.ts";
 import { arenaOf, buildWorld, dry, type World } from "./world.ts";
 
 export const HOUSES = 8;          // campfires that are safe houses tonight, besides the arena
@@ -72,9 +73,10 @@ export function safePaths(n: number, night: number): Night {
 }
 
 // The paths read the coarse ground, never the fine ground streamed in round each player, so a party's night is the
-// same for everyone whatever they have walked near. Built the first time a night needs it.
+// same for everyone whatever they have walked near. It has the hills and lakes you walk on (landform.ts), or a path
+// planned without them runs through a lake. Built the first time a night needs it.
 let land: World | undefined;
-const LAND = () => (land ??= buildWorld(coarse));
+const LAND = () => (land ??= landscape(buildWorld(coarse)));
 
 const WET = 6;
 const costs = new Map<string, { c: number; wet: number }>(); // houses don't move, so a pair costs the same every night
