@@ -2,7 +2,7 @@
 // which asks for a name and title and makes the repo (POST /api/github/starter) from a faked GitHub. ⌘K has the
 // same entry. The app is the real worker; the page is served from source, so this needs a browser (Bun.WebView)
 // and skips without one.
-import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
+import { afterAll, beforeAll, setDefaultTimeout, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -54,7 +54,7 @@ beforeAll(async () => {
   const kit = await Bun.build({ entrypoints: [join(src, "ui-global.ts")], target: "browser", format: "iife" });
   const uiKit = await kit.outputs[0].text();
   const file = (path: string, type: string) => new Response(Bun.file(path), { headers: { "content-type": type } });
-  server = pageServer((req) => {
+  server = pageServer(async (req) => {
     const { pathname, search } = new URL(req.url);
     if (pathname === "/") return file(join(src, "client.html"), "text/html");
     if (pathname === "/vendor/lucide.min.js") return file(join(scratch, "lucide.min.js"), "text/javascript");
@@ -63,12 +63,12 @@ beforeAll(async () => {
     if (pathname.startsWith("/fonts/")) return file(join(src, pathname), "text/css");
     // The browser is ana, signed in.
     // This server is the site: the worker behind it is at another origin, so the browser's Origin would read as cross-site.
-    if (jitter) await Bun.sleep(Math.random() * jitter);
+    if (jitter) await Bun.sleep(Math.random() * jitter); // sleep: the jitter being measured
     const headers = new Headers(req.headers); headers.delete("origin"); headers.delete("sec-fetch-site");
     return call("ana", pathname + search, { method: req.method, headers, body: req.body });
   });
   view = await openView(`http://localhost:${server.port}/#/u/ana`);
-}, 60_000);
+}, 60_000); // slow: builds the page and starts a browser
 afterAll(() => {
   restore(); Object.assign(STARTER, was);
   if (browser) { closeView(view); server?.stop(true); rmSync(scratch, { recursive: true, force: true }); }
@@ -80,7 +80,7 @@ const where = () => ev(`JSON.stringify({ hash: location.hash,
   headings: [...document.querySelectorAll("h1, h2, dialog[open] b")].filter((h) => h.getClientRects().length).map((h) => h.textContent.trim()).slice(0, 30),
   said: [...document.querySelectorAll(".formmsg")].map((m) => m.textContent.trim()).filter(Boolean) })`);
 async function until(js: string, what: string, ms = 15_000) {
-  for (let i = 0; i < ms / 100; i++) { if (await ev(js)) return; await Bun.sleep(100); }
+  for (let i = 0; i < ms / 100; i++) { if (await ev(js)) return; await Bun.sleep(100); } // sleep: the gap between polls of the page
   throw new Error(`never saw ${what}; the page: ${await where()}`);
 }
 
@@ -118,15 +118,15 @@ test.skipIf(!browser)("TRACE #8479: the README's rows over many new apps", async
     let names = "";
     for (let i = 0; i < 40; i++) {
       if (await ev(`document.querySelectorAll("#lines .ln .by").length > 5`)) { names = String(await ev(`[...new Set([...document.querySelectorAll("#lines .ln .by")].map((b) => b.textContent))].join(",")`)); break; }
-      await Bun.sleep(i < 20 ? 5 : 100);
+      await Bun.sleep(i < 20 ? 5 : 100); // sleep: the gap between polls of the page
     }
-    await Bun.sleep(400);
+    await Bun.sleep(400); // sleep: records late redraws
     const T = String(await ev("JSON.stringify(window.__T)"));
     console.log("TRACE8479 " + name + " jitter " + ms + " read " + JSON.stringify(names) + " " + T);
     if (names !== "ana") odd.push(name + ":" + JSON.stringify(names));
   }
   console.log("TRACE8479 odd " + JSON.stringify(odd));
-}, 120_000);
+}, 120_000); // slow: 18 new apps
 
 test("TRACE #8479: file and commits asked for together, on a file nobody opened yet", async () => {
   let empty = 0; const seen: string[] = [];
@@ -138,4 +138,4 @@ test("TRACE #8479: file and commits asked for together, on a file nobody opened 
     const d = await f.json(); if (!d.lines?.length) empty++; seen.push(f.status + "/" + d.rev + "/" + d.lines?.length);
   }
   console.log("TRACE8479 race: " + empty + " of 10 empty " + JSON.stringify(seen));
-}, 60_000);
+}, 60_000); // slow: 10 new apps
