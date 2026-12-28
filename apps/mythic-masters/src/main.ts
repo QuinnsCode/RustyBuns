@@ -1537,7 +1537,7 @@ function stepRoad(now: number) {
   if (mt) {
     if (j.road?.met[mt.m.id] !== undefined) return;
     const { x, z, tall, reach } = road.size(up.id) ?? { ...mt.at, ...PERSON };
-    turnThen({ x, z, yaw: mt.at.yaw }, { tall: Math.max(tall, 1), reach: Math.max(reach, 0.7), up: 0.16 }, () => faceMeeting(mt.m, p.region, mt.k), () => roadReached.delete(up.id), metBefore(mt.m));
+    turnThen({ x, z, yaw: mt.at.yaw }, { tall: Math.max(tall, 1), reach: Math.max(reach, 0.7), up: tall < 0.6 ? 0.55 : 0.16 }, () => faceMeeting(mt.m, p.region, mt.k), () => roadReached.delete(up.id), metBefore(mt.m));
   }
   else if (show && up.id === `crew:${show.n}` && j.road?.crew[show.n] !== "won") { const s = show; turnThen(showAt ?? { ...p, yaw: 0 }, CREW_SIZE, () => faceCrew(s), () => roadReached.delete(up.id)); }
 }
