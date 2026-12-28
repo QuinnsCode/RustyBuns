@@ -6,6 +6,7 @@ import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { arr, int, obj, str } from "@rustybuns/util/guard";
 import { buildLucide } from "../src/lucide-subset.ts";
 import { STARTER } from "../src/starter.ts";
 import { dirs, fakeGitHub, git, local } from "./tarball-kit.ts";
@@ -21,6 +22,8 @@ let view: InstanceType<typeof Bun.WebView>;
 let call: Awaited<ReturnType<typeof local>>;
 let restore = () => {};
 let scratch = "";
+/** Whether the live-updates script fails to load. */
+let sockGone = false;
 
 /** A GitHub repo "o/big" with a starter folder in it, and its tarball. */
 function upstream() {
@@ -52,8 +55,8 @@ beforeAll(async () => {
   // The UI kit (ui.dialog) is its own script, /ui.js: without it the starter dialog never opens.
   const kit = await Bun.build({ entrypoints: [join(src, "ui-global.ts")], target: "browser", format: "iife" });
   const uiKit = await kit.outputs[0].text();
-  // The file page imports its live socket (build.ts makes it an ES module). Without it the page draws the file, then
-  // swaps it for "Couldn't open this page" (#8479). This server only answers HTTP, so the socket itself is turned away.
+  // The file page imports its live socket (build.ts makes it an ES module). This server only answers HTTP, so the socket
+  // itself is turned away. With `sockGone` the script is a 404 (#8517).
   const sock = await (await Bun.build({ entrypoints: [join(src, "page-socket.ts")], target: "browser", format: "esm" })).outputs[0]!.text();
   const file = (path: string, type: string) => new Response(Bun.file(path), { headers: { "content-type": type } });
   server = pageServer((req) => {
@@ -62,7 +65,7 @@ beforeAll(async () => {
     if (pathname === "/vendor/lucide.min.js") return file(join(scratch, "lucide.min.js"), "text/javascript");
     if (pathname === "/ui.js") return new Response(uiKit, { headers: { "content-type": "text/javascript" } });
     if (pathname === "/commands.js") return new Response(commands, { headers: { "content-type": "text/javascript" } });
-    if (pathname === "/page-socket.js") return new Response(sock, { headers: { "content-type": "text/javascript" } });
+    if (pathname === "/page-socket.js") return sockGone ? new Response("not found", { status: 404 }) : new Response(sock, { headers: { "content-type": "text/javascript", "cache-control": "no-store" } });
     if (req.headers.get("upgrade")?.toLowerCase() === "websocket") return new Response("no sockets here", { status: 503 });
     if (pathname.startsWith("/fonts/")) return file(join(src, pathname), "text/css");
     // The browser is ana, signed in.
@@ -78,6 +81,8 @@ afterAll(() => {
 });
 
 const ev = (js: string) => view.evaluate(js);
+/** What a file page shows: its lines, who wrote each, the connection line ("" for none), error toasts and the page's first words. */
+const filePage = obj({ text: str(5_000, { min: 0 }), by: arr(str(100), 100), net: str(200, { min: 0 }), failed: int(0, 100), app: str(300) });
 /** Where the page stood when a wait gave up: its route, the headings a person sees, and what any form said. */
 const where = () => ev(`JSON.stringify({ hash: location.hash,
   headings: [...document.querySelectorAll("h1, h2, dialog[open] b")].filter((h) => h.getClientRects().length).map((h) => h.textContent.trim()).slice(0, 30),
@@ -117,4 +122,27 @@ test.skipIf(!browser)("From the starter on your repo bar makes a new app of your
   await until(`(() => { if (window.__route !== routing) { window.__route = routing; window.__drawn = false; routing.then(() => (window.__drawn = window.__route === routing)); }
     const by = [...document.querySelectorAll("#lines .ln .by")].map((b) => b.textContent);
     return window.__drawn && by.length > 5 && by.every((b) => b === "ana"); })()`, "every line of the README by ana on the finished page");
+});
+
+test.skipIf(!browser)("a file stays on the page when its live-updates script won't load, and one line says updates are off (#8517)", async () => {
+  const send = async (url: string, body: unknown) => expect((await call("ana", url, { method: "POST", body: JSON.stringify(body) })).ok).toBe(true);
+  await send("/api/repos", { name: "notes", visibility: "public" });
+  await send("/api/repos/ana/notes/files", { path: "todo.md", content: "buy rope\nfix the winch\nring Bo\n" });
+  sockGone = true;
+  try {
+    // A fresh load: a script the page already has is never asked for again.
+    await view.navigate(`http://localhost:${server.port}/?fresh#/f/ana/notes/todo.md`);
+    await until(`typeof routing !== "undefined" && !!routing && routing.then(() => true)`, "the page finished drawing");
+    const page = filePage(JSON.parse(str(10_000)(await ev(`JSON.stringify({ text: document.querySelector("#lines")?.innerText ?? "", by: [...document.querySelectorAll("#lines .ln .by")].map((b) => b.textContent),
+      net: document.querySelector("#net")?.innerText.trim() ?? "", failed: document.querySelectorAll(".fail").length, app: document.querySelector("#app").innerText.slice(0, 300) })`))));
+    expect(page.app).not.toContain("page-socket");
+    expect(page.text).toContain("fix the winch");
+    expect(page.by.length).toBeGreaterThan(2);
+    expect(page.by.every((b) => b === "ana")).toBe(true);
+    expect(page.net).toBe("Live updates are off. Reload to retry.");
+    expect(page.failed).toBe(0);
+    // A file that can't be read still says so.
+    await ev(`location.hash = "#/f/ana/notes/gone.md"`);
+    await until(`document.querySelector("#app h1")?.textContent === "Couldn't open this page"`, "the missing file's error");
+  } finally { sockGone = false; }
 });
