@@ -17,7 +17,7 @@ export type LampSeat = { kind: "beam" | "bowl"; x: number; y: number; z: number;
 /** How far above its foot a lamp tilts, for a glass of radius 10. */
 export const tiltOf = { beam: 15, bowl: 10.6 } as const;
 /** What the films can put on the stage: every kind the game has, and ships only the films know. */
-export type FilmKind = ShipKind | "sniper" | /** The Hive carrier, new: not `carrier` until the owner has said so, or the films would be wearing it. */ "hive";
+export type FilmKind = ShipKind | "sniper";
 export type FilmSpec = {
   size: { length: number; height: number; beam: number };
   /** How big her guns are, as `mounts.ts` counts it, and where they sit. */ guns: { size: number; seats: readonly FilmSeat[] };
@@ -94,7 +94,7 @@ const GRAFTS: { readonly [K in FilmKind]?: FilmSpec } = {
     size: { length: 1180, height: 400, beam: 440 }, nozzles: taken(bells(DRIVES.sniper), 1), bays: [], bridge: [292, -104, -70], lance: [[592, 40, 0]], lamps: [{ kind: "beam", x: 196, y: 112, z: 0, up: 1, r: 30 }],
     guns: { size: 0.4, seats: [{ ...seat("horn", 592 - 1010 * 0.86, 0, 0.86), fixed: 40 - 78 * 0.86 }, seat("guard", -240, 158, 0.6), seat("guard", -240, -158, 0.6), seat("guard", -100, 0, 0.6, true)] },
   },
-  hive: {
+  carrier: {
     size: { length: 1360, height: 330, beam: 700 }, nozzles: taken(bells(DRIVES.hive), 2), bays: [], bridge: [570, 100, -8], lance: [], lamps: [{ kind: "beam", x: 392, y: 34, z: 172, up: 1, r: 36 }],
     guns: { size: 0.5, seats: [seat("heavy", 120, 0, 0.58), seat("rail", -166, 0, 0.55), seat("bay", 330, 0, 0.42), seat("heavy", 120, 0, 0.5, true), seat("box", -166, 0, 0.5, true),
       ...([1, -1] as const).flatMap((s) => [seat("slag", -350, s * 228, 0.62), seat("slag", 60, s * 228, 0.62), seat("guard", 230, s * 228, 0.62), seat("guard", -130, s * 228, 0.62), seat("slag", -140, s * 228, 0.62, true), seat("guard", 200, s * 228, 0.62, true)]), seat("guard", 486, 84, 0.62), seat("guard", 486, -66, 0.62)] },

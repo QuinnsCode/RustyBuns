@@ -1,12 +1,13 @@
 // The Liberation's Hive carrier, and what it is named for: down each side of a bare truss hangs a stack of pipe, cut to
-// length and strapped in a frame, and every pipe is a berth with a craft in it or a lid on it. More of them hang outside,
+// length and strapped in a frame, and every pipe is a berth with a sled for a craft in it or a lid on it. More of them hang outside,
 // above and below, on arms. The head is off an ore hauler, the engines are the navy's, and there is a crane to move it all
 // about. Metres; x to the nose, y up, z to starboard. Where the craft hang is the game's own (`HIVE`): the films let go of
 // them there.
 import { HIVE } from "../../view/sheets.ts";
 import { type Kit, type P, type Solid, away, push } from "./kit.ts";
-import { bar, block, bracket, edge, girder, ibeam, lamp, mark, pipes, ring, slab, slit, stolen, tank, thruster } from "./graft.ts";
+import { bar, block, bracket, edge, girder, ibeam, lamp, mark, pipes, ring, slab, slit, stolen, thruster } from "./graft.ts";
 import { hose, loom } from "./guns.ts";
+import { body } from "./pods.ts";
 import { DRIVES } from "./specs.ts";
 
 const { cradles: RACK, combs: COMB } = HIVE;
@@ -16,7 +17,7 @@ const X0 = COMB.from, X1 = COMB.to, IN = COMB.z - COMB.wide / 2, OUT = COMB.z + 
 const R = 28.5, STEP = (X1 - X0) / HIVE.cells.columns, RISE = 58;
 const PAINT: readonly Solid[] = ["armour", "armour", "band", "armour", "metal", "olive", "primer", "haze"];
 
-/** One berth on side `s`: a pipe with a flanged mouth. What is in it: a craft's nose under a work light, a lid, or nothing. */
+/** One berth on side `s`: a pipe with a flanged mouth. What is in it: the sled a craft rides out on under a work light, a lid, or nothing. */
 function berth(k: Kit, x: number, y: number, s: 1 | -1) {
   const at: P = [x, y, s * IN], out: P = [0, 0, s], l = OUT - IN, coat = PAINT[Math.floor(k.r() * PAINT.length)]!, what = k.r();
   k.lathe(coat, at, out, [[2, R], [l * 0.45, R]], 32); k.lathe(k.r() < 0.4 ? "armour" : coat, at, out, [[l * 0.45, R], [l - 12, R]], 32); k.lathe("weld", at, out, [[l * 0.45 - 0.8, R], [l * 0.45, R + 0.7], [l * 0.45 + 0.8, R]], 32);
@@ -31,7 +32,8 @@ function berth(k: Kit, x: number, y: number, s: 1 | -1) {
   // Two rails it runs out on, and a light in the roof.
   for (const e of [1, -1]) bar(k, [x + e * 10, y - R * 0.62, s * (IN + 32)], [x + e * 10, y - R * 0.62, s * (OUT - 1)], 2.4, 3, "metal");
   k.quad("bay", away([[x - 7, y + R * 0.74, s * (OUT - 34)], [x + 7, y + R * 0.74, s * (OUT - 34)], [x + 7, y + R * 0.74, s * (OUT - 24)], [x - 7, y + R * 0.74, s * (OUT - 24)]], [x, y + R, s * OUT]));
-  if (what > 0.52) { const c: Solid = k.r() < 0.5 ? "primer" : "olive"; k.lathe(c, [x, y - 2, s * (OUT - 58)], out, [[0, 13], [26, 12], [42, 7.5], [50, 0]], 20); for (const e of [1, -1]) k.block(c, x + e * 13, y - 5, s * (OUT - 46), 11, 3, 24, 0.6); }
+  // The sled: a plate that shoves, two jaws that open to any width of craft, and a hose for each. No craft of its own.
+  if (what > 0.52) { const c: Solid = k.r() < 0.5 ? "primer" : "olive", z = s * (OUT - 40); k.block("frame", x, y - R * 0.5, z, 30, 4, 46, 0.6); k.block(c, x, y - 2, s * (OUT - 66), 34, 30, 6, 1); for (const e of [1, -1]) { k.block(c, x + e * 15, y - 8, z, 5, 14, 30, 0.8); bar(k, [x + e * 15, y - 2, z + s * 14], [x + e * 9, y + 6, z + s * 16], 4, 5, "metal", [0, 0, s]); k.tube("dark", [x + e * 12, y + 10, s * (OUT - 66)], [x + e * 17, y - 1, z], 1.4, 1.4, 6); } k.lamp(x, y - R * 0.36, s * (OUT - 18), 1.1); }
 }
 
 /** One stack, hung on side `s`. */
@@ -67,14 +69,14 @@ export function hive(k: Kit) {
   k.seamless = true;
   // ---- the bone: a truss off a dry dock, with her fuel and everything else that wouldn't fit anywhere ----
   girder(k, -400, 456, 0, 0, 132, 124, 9, 15, [6]);
-  tank(k, [-250, 4, 0], 46, 118, [1, 0, 0], "primer", 4); tank(k, [40, 8, 22], 34, 96, [1, 0, 0], "band", 3); tank(k, [40, -20, -28], 30, 88, [1, 0, 0], "armour", 3);
+  body(k, { x0: -366, x1: -136, y: 4, z: 0, h: 92, w: 92, coat: "primer" }); body(k, { x0: -56, x1: 136, y: 10, z: 24, h: 66, w: 62, coat: "band" }); body(k, { x0: -50, x1: 128, y: -20, z: -30, h: 56, w: 52, coat: "armour", out: -1 });
   pipes(k, [[-396, -44, 0], [450, -44, 0]], 3, 6, [0, 0, 1]); pipes(k, [[150, 26, -34], [452, 26, -34]], 2, 9, [0, 1, 0], "armour");
   // ---- the engines ----
   k.block("frame", -392, 0, 0, 18, 176, 292, 2); for (const y of [1, -1]) ibeam(k, [-398, y * 76, -150], [-398, y * 76, 150], 20, 22, "frame", [1, 0, 0]);
   DRIVES.hive.forEach(([x, y, z, r], i) => {
     if (i < 2) return stolen(k, x, y, z, r, 112, 164, 134, [z > 0 ? 1 : -1]);
     // And one of their own on the end of each stack, on a tank off a tug.
-    const s = Math.sign(z); thruster(k, x, y, z, r, 18); tank(k, [-494, y, z], 52, 58, [1, 0, 0], s > 0 ? "olive" : "band", 2); for (const a of [0.8, 2.35, 3.9, 5.5]) bar(k, [-500, y + Math.cos(a) * 54, z + Math.sin(a) * 54], [X0 - 4, y + Math.cos(a) * 74, z + Math.sin(a) * 62], 9, 11);
+    const s = Math.sign(z); thruster(k, x, y, z, r, 18); body(k, { x0: -553, x1: -436, y, z, h: 102, w: 104, coat: s > 0 ? "olive" : "band", out: s > 0 ? 1 : -1 }); for (const a of [0.8, 2.35, 3.9, 5.5]) bar(k, [-500, y + Math.cos(a) * 54, z + Math.sin(a) * 54], [X0 - 4, y + Math.cos(a) * 74, z + Math.sin(a) * 62], 9, 11);
     pipes(k, [[-470, y - 62, z], [X0 + 4, y - 62, z]], 2, 4, [0, 0, 1]);
   });
   // ---- the stacks, and the arms they are hung by: two deep beams, a brace, a tunnel for the crew ----
