@@ -277,7 +277,7 @@ const RAW: Record<number, Raw> = {
   },
   // q0 to q3: how many notes of each room's answer you have right so far.
   8: {
-    theme: { ...LAMPS, props: ["formations"], rock: 0x7e7262, floor: 0x5c5244, lamp: 0xffdcae, fog: { color: 0x1a1612, near: 10, far: 42 } },
+    theme: { ...LAMPS, props: [], rock: 0x7e7262, floor: 0x5c5244, lamp: 0xffdcae, fog: { color: 0x1a1612, near: 10, far: 42 } },
     rooms: [[0, -10, 5.4, -0.6], [9, -24, 5.4, -1.2], [-8, -35, 5.4, -1.6], [9, -47, 5.6, -2.2], [-6, -59, 5, -2.6]],
     ways: [
       { id: "ticket", a: 0, b: 1, look: "curtain", shut: (s) => v(s, "q0") < 2 },
