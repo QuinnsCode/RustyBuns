@@ -1,10 +1,11 @@
 // Two requests that open a repo's file for the first time at once (#8479). The file page does this: it asks for a
 // file's commits and its lines together. Neither may read the file before its lines are in.
 import { expect, test } from "bun:test";
-import { fakeGitHub, local, upstream } from "./tarball-kit.ts";
+import { fakeGitHub, local, tooBigNow, upstream } from "./tarball-kit.ts";
 
 test("a file being opened for the first time is never read empty, and gets its lines once", async () => {
-  const { sha, tgz } = upstream(), call = await local({ GH_CLI: "off" }), restore = fakeGitHub(sha, tgz);
+  const { sha, tgz } = upstream(), call = await local({ GH_CLI: "off" }), restore = fakeGitHub(sha, tgz, { limited: true });
+  call.artifacts.import = tooBigNow; // the dig takes the fake's tarball, all in when it answers, not a clone of github.com that runs on
   const files = call.env.FILES, real = files.get.bind(files), held = Promise.withResolvers<void>(), go = Promise.withResolvers<void>();
   const lines = async () => (await (await call("ana", "/api/repos/ana/big/do/file?path=src/twin.ts")).json()).lines.map((l: { text: string }) => l.text);
   try {
