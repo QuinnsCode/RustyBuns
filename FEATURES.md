@@ -1329,7 +1329,7 @@ In Mythic Masters, the Book keeps a list of the people who want it, with the wea
 
 <details><summary>More</summary>
 
-The words and the teams are in `apps/mythic-masters/content/ladder.json`, and the rules are in `src/ladder.ts`. The game refuses a list that a player could not climb. The Compendium's Factions chapter shows the list. See `docs/LADDER.md` in the app.
+The words and the teams are in `apps/mythic-masters/content/ladder.json`, and the rules are in `src/ladder.ts`. The game refuses a list that a player could not climb. The Compendium's Factions chapter shows the list. The Book's first page shows each pair that you have reached under Rivals, and you can follow it. See `docs/LADDER.md` in the app.
 
 </details>
 
