@@ -17,7 +17,7 @@ const SETS: Record<Mythic, SetOf<Film>> & Record<Legend | Lair, SetOf<Pick<Film,
   chupacabra: () => import("./chupacabra.ts"),
   rougarou: () => import("./rougarou.ts"),
   "ozark-howler": () => import("./ozark-howler.ts"),
-  "blue-ox": () => import("./blue-ox.ts"), megalodon: () => import("./megalodon.ts"),
+  "blue-ox": () => import("./blue-ox.ts"), megalodon: () => import("./megalodon.ts"), leviathan: () => import("./leviathan.ts"),
   "cedar-works": () => import("./cedar-works.ts"),
 };
 
