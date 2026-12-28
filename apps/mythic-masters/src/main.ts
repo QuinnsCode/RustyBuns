@@ -2757,7 +2757,7 @@ function tripOver(m: Match, bound: boolean, how: string, ringOut = false) {
       if (t.rival) lines.push(rivalSays(t.rival, false));
       lines.push(t.kind === "deadly"
         ? "You lost this fight. Your team is healed, and you are back outside the arena you came from."
-        : `None of your creatures can fight now. Your team is healed, and you are ${nearBy(t) ? `a few steps short of ${esc(m.f[1].c.name)}. Try again when you like.` : "back at the last stone you lit."}`);
+        : `None of your creatures can fight now. Your team is healed, and you are ${nearBy(t) ? `a few steps short of the ${t.kind === "keeper" ? "keeper" : "lair"}. Try again when you like.` : "back at the last stone you lit."}`);
     }
   }
   saveJourney();
