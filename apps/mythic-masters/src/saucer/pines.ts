@@ -4,7 +4,7 @@
 // your chest; and when you open your eyes again it is dawn and it has something to say.
 import * as THREE from "three";
 import { mergeGeometries, toCreasedNormals } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { clasp, type Grey, HANDS, layered, makeGrey, makeHand } from "./grey.ts";
+import { clasp, type Grey, HANDS, layered, makeGrey, makeHand, STRIDE } from "./grey.ts";
 import { clamp01, dice, drawn, during, ease, glow, Limb, mesh, mix, motes, mottled, shaft, speckle, spot, V, wander } from "./kit.ts";
 import { blinking, type Cue, HUMAN, type Lens, makeBook, orderForm, type Place, receipt, yours } from "./things.ts";
 
@@ -154,6 +154,27 @@ function watcher() {
   return { root, head };
 }
 
+/** The way to the light, for each of them, as they run it: legs of a path (a curve's four points) with the seconds it takes. One bolts the wrong way
+ *  and has to come round; the other stops halfway, turns to look at you, and then remembers why it was running. */
+interface Dash { from: number; to: number; path: readonly [THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3] }
+const bend = (d: Dash, k: number, out: THREE.Vector3) => { const j = 1 - k, [a, b, c, e] = d.path; return out.set(0, 0, 0).addScaledVector(a, j * j * j).addScaledVector(b, 3 * j * j * k).addScaledVector(c, 3 * j * k * k).addScaledVector(e, k * k * k); };
+const FOOT_LIGHT = V(0, 1.5, -5), between = V(), before = V();
+/** Where it is `t` seconds into the script, which way it faces, and how far it has run. */
+export function dash(legs: readonly Dash[], t: number) {
+  let gone = 0, run = 0, yaw: number | null = null; const p = legs[0]!.path[0].clone();
+  for (const d of legs) {
+    if (t <= d.from) break;
+    const k = clamp01((t - d.from) / (d.to - d.from)), N = 24; before.copy(d.path[0]);
+    for (let i = 1; i <= N; i++) { bend(d, (k * i) / N, between); gone += between.distanceTo(before); if (i === N && between.distanceTo(before) > 1e-6) yaw = Math.atan2(between.x - before.x, between.z - before.z); before.copy(between); }
+    p.copy(before); run = ease((t - d.from) / 0.16) * (1 - ease((t - d.to) / 0.14));
+  }
+  return { p, yaw, run, stride: (gone / STRIDE) * Math.PI * 2 };
+}
+/** `wide`: 0 for a phone held upright, 1 for a desk: the ways round stay inside the picture. */
+export const dashes = (a: THREE.Vector3, b: THREE.Vector3, wide: number) => { const half = V(mix(-0.55, -0.95, wide), 0, -2.5); return {
+  a: [{ from: 31.25, to: 31.95, path: [a, V(a.x - mix(0.02, 0.35, wide), 0, a.z - 0.3), V(mix(-0.5, -1.15, wide), 0, -2), half] }, { from: 32.7, to: 33.6, path: [half, V(mix(-0.55, -0.8, wide), 0, -3.1), V(-0.3, 0, -3.2), V(-0.08, 0, FOOT.z)] }] satisfies Dash[],
+  b: [{ from: 30.95, to: 32.4, path: [b, V(mix(0.36, 1.75, wide), 0, -1.9), V(mix(1.15, 1.5, wide), 0, -4), V(0.1, 0, FOOT.z)] }] satisfies Dash[] }; };
+
 export function pinesSet(env: THREE.Texture | null): Place {
   const scene = new THREE.Scene(), mottle = mottled(), bumps = speckle(7, 128, 0.16), dot = spot(), r = dice(77), m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), shade = new THREE.Color();
   const fog = new THREE.FogExp2(0x0a1c22, 0.05), nightFog = new THREE.Color(0x0a1c22), dawnFog = new THREE.Color(0xc9a68a); scene.fog = fog; scene.environment = env;
@@ -179,7 +200,7 @@ export function pinesSet(env: THREE.Texture | null): Place {
     for (let k = 0; k < PER; k++) { const up = 0.42 + 0.58 * (k / PER), len = (1 - up) * 3.6 + 0.8 + r() * 0.5; e.set((r() - 0.5) * 0.9, k * 2.4 + i + r() * 0.5, 0.26 - r() * 0.45, "YXZ"); const to = V(t.x, t.h * up - 0.32, t.z), over = to.length() < 13.5 && to.angleTo(HOVER) < 0.5 + (len * 0.75) / t.h; // nothing hangs between you and the saucer
       boughs.setMatrixAt(i * PER + k, m.compose(V(t.x, t.h * up, t.z), q.setFromEuler(e), over ? V() : V(len, 1, len * 1.1))); const lit = clamp01(1.35 - Math.hypot(t.x - HOVER.x, t.z - HOVER.z) / 9), v = 0.35 + r() * 0.45 + lit * 0.35; boughs.setColorAt(i * PER + k, shade.setRGB(v * (1 + lit * 0.15), v * (1 + lit * 0.35), v)); }
   });
-  const floorMap = litter(); floorMap.repeat.set(16, 16); const ground = mesh(new THREE.CircleGeometry(26, 48), new THREE.MeshStandardMaterial({ map: floorMap, bumpMap: floorMap, bumpScale: 4, roughness: 1 })); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+  const floorMap = litter(); floorMap.repeat.set(30, 30); const earth = new THREE.MeshStandardMaterial({ map: floorMap, bumpMap: floorMap, bumpScale: 4, roughness: 1 }), ground = mesh(new THREE.CircleGeometry(26, 48), earth); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; const NIGHT = new THREE.Color(0x6f7d78), DAWN = new THREE.Color(0xffffff); scene.add(ground);
   // ferns: a fringe round your head at night, a carpet at dawn
   const ferns = new THREE.InstancedMesh(card, needles, 260); ferns.frustumCulled = false; scene.add(ferns);
   for (let i = 0, x = 0, z = 0; i < 260; i++) { const near = i < 28, s = i % 14 < 7 ? 1 : -1; if (i % 7 === 0) { x = near ? s * (0.6 + r() * 0.22) : s * (0.85 + r() ** 1.3 * 7); z = near ? -0.3 - r() * 0.6 : -0.9 - r() * 9; } e.set((r() - 0.5) * 0.5, (i % 7) * 0.9 + r() * 0.5, 0.5 + r() * 0.75, "YXZ"); const l = near ? 0.2 + r() * 0.14 : 0.24 + r() * 0.26; ferns.setMatrixAt(i, m.compose(V(x, 0, z), q.setFromEuler(e), V(l, l, l * 0.8))); }
@@ -215,33 +236,42 @@ export function pinesSet(env: THREE.Texture | null): Place {
   const crown = new THREE.Group(), skull = mesh(new THREE.SphereGeometry(0.105, 24, 18), new THREE.MeshStandardMaterial({ color: 0x2a1c14, roughness: 0.9 }), V(0, 0.12, 0.13)), brow = mesh(new THREE.SphereGeometry(0.092, 24, 18), y.skin, V(0, 0.145, 0.1)); crown.add(skull, brow);
   const lurker = watcher(); const rim = new THREE.PointLight(0xa4dcd0, 0, 1.35, 1.2); scene.add(crown, lurker.root, rim); crown.visible = lurker.root.visible = false;
 
-  const eye = V(), from = V(), at = V(), hook = V(), fly = V(), held = V(), turn = new THREE.Quaternion(), flat = new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2 + 0.28, 0, 0.08, "YXZ"));
+  const eye = V(), from = V(), at = V(), hook = V(), fly = V(), held = V(), mid = V(), turn = new THREE.Quaternion(), flat = new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2 + 0.28, 0, 0.08, "YXZ"));
   const lift = (g: Grey, stand: THREE.Vector3, k: number, spin: number, now: number) => { // from where it stood, into the light, up to the hatch
     fly.copy(FOOT).add(V(0, 0.5, 0)); g.root.position.copy(stand).lerp(fly, ease(k / 0.28)); const rise = clamp01((k - 0.16) / 0.84) ** 1.7; g.root.position.addScaledVector(down, -rise * (long - 0.3));
-    g.root.rotation.set(-0.5 * ease(k * 3) + 0.3 * Math.sin(now * 3 + spin), g.root.rotation.y + spin * k, 0.5 * ease(k * 3) * Math.sin(now * 2.3 + spin)); g.root.scale.setScalar((spin > 0 ? 1 : 0.94) * (1 - 0.55 * ease((k - 0.75) / 0.25))); g.root.visible = k < 0.995;
+    // one goes over backwards by degrees, arms at its sides, as if this were usual; the other is still running
+    if (spin > 0) g.root.rotation.set(-0.35 * ease(k * 3) + 0.3 * Math.sin(now * 3 + spin), g.root.rotation.y + spin * k * 0.5, 0.45 * ease(k * 3) * Math.sin(now * 2.3 + spin));
+    else g.root.rotation.set(-Math.PI * ease((k - 0.12) / 0.6), g.root.rotation.y, 0.1 * Math.sin(now * 1.3));
+    g.root.position.add(mid.set(0, 0.65, 0)).sub(mid.applyEuler(g.root.rotation)); g.root.scale.setScalar((spin > 0 ? 1 : 0.94) * (1 - 0.55 * ease((k - 0.75) / 0.25))); g.root.visible = k < 0.995;
   };
   const cast = (c: Cue, rush: number) => {
     const { t, now, wide } = c, x = mix(0.25, 0.72, wide), a = V(-x, 0, mix(-1.42, -1.12, wide)), b = V(mix(0.34, 0.74, wide), 0, mix(-1.8, -1.24, wide)), kB = clamp01(c.up * 1.7), kA = clamp01((c.up - 0.4) * 1.7), snap = during(t, 30.7, 33, 0.18);
     const inn = 1 - ease((t - 13.6) / 1.2), sky2 = V(HOVER.x, HOVER.y, HOVER.z);
     a.x -= 0.5 * inn; b.x += 0.5 * inn; a.z -= 0.25 * inn; b.z -= 0.3 * inn;
     for (const [g, p] of [[A, a], [B, b]] as const) { g.root.position.copy(p); g.root.rotation.set(0, Math.atan2(eye.x - p.x, eye.z - p.z) * 0.85, 0); g.root.scale.setScalar(g === A ? 1 : 0.94); g.root.visible = t < 36.2; g.root.updateMatrixWorld(true); }
+    const way = dashes(a, b, wide), runA = dash(way.a, t), runB = dash(way.b, t), sorry = during(t, 32.05, 32.62, 0.13);
+    for (const [g, r] of [[A, runA], [B, runB]] as const) if (r.yaw !== null) {
+      const home = Math.atan2(eye.x - r.p.x, eye.z - r.p.z), faces = g === A ? sorry : 0, from_ = g.root.rotation.y;
+      g.root.position.copy(r.p); let to = r.yaw + Math.atan2(Math.sin(home - r.yaw), Math.cos(home - r.yaw)) * faces; to = from_ + Math.atan2(Math.sin(to - from_), Math.cos(to - from_)) * ease((t - (g === A ? 31.25 : 30.95)) / 0.2);
+      g.root.rotation.y = to; g.root.updateMatrixWorld(true);
+    }
     const aHead = A.body.localToWorld(V(0, 1.12, 0.05)), bHead = B.body.localToWorld(V(0, 1.12, 0.05)), offer = Math.max(during(t, 16.6, 19.6, 0.6), during(t, 23.7, 25.2, 0.5)), pat = during(t, 25.2, 27.2);
     const flail = (s: number, k: number) => ({ ...HANDS.big, p: V(0.3 + 0.14 * Math.sin(now * 9 + s * 2), 1.02 + 0.22 * Math.sin(now * 11 + s), 0.12) , spread: 0.3 * k });
     // the Book: hugged, then held out over you, across to the middle of your view, a hand on either edge
     held.set(0.17 * offer, mix(0.72, 0.86, offer), mix(0.2, 0.42, offer)); const give = (s: number) => clasp(s, held, 0.112, 0.05, 0.036);
     // fingers wiggled at half height, one hand lower than the other
     const spook = (k: number, high: number) => ({ ...HANDS.spook, p: V(HANDS.spook.p.x + 0.012 * Math.sin(now * 3 + k), high + 0.02 * Math.sin(now * 4.2 + k), HANDS.spook.p.z), curl: [0.4 + 0.2 * Math.sin(now * 5 + k), 0.5 + 0.2 * Math.sin(now * 5 + k + 0.8), 0.6 + 0.2 * Math.sin(now * 5 + k + 1.6), 0.25] as const });
-    if (kA > 0) lift(A, a, kA, 5.2, now); if (kB > 0) lift(B, b, kB, -6.4, now);
-    A.pose({ t: now, look: eye.clone().lerp(bHead, Math.max(during(t, 20.4, 22.6), 0.8 * during(t, 27.8, 29.6))).lerp(book.root.position, 0.7 * pat).lerp(sky2, snap), lean: mix(0.42 + 0.17 * offer, 0.05, Math.max(snap * 0.8, ease(kA * 4))), tilt: -0.1 * wide - 0.17 * during(t, 21.3, 23.1, 0.5), blink: Math.max(-0.14 - 0.12 * snap, blinking(now, 1) - 0.14), talk: c.says[0], kick: ease(kA * 5),
-      left: layered(give(-1), [flail(1, 1), ease(kA * 5) * 0.9]), right: layered(give(1), [{ ...HANDS.hug, p: V(0.04, 0.8 + 0.03 * Math.sin(now * 8), 0.275) }, pat], [HANDS.startled, snap * 0.9], [flail(2, 1), ease(kA * 5)]) });
+    if (kA > 0) lift(A, runA.p, kA, 5.2, now); if (kB > 0) lift(B, runB.p, kB, -6.4, now);
+    A.pose({ t: now, look: eye.clone().lerp(bHead, Math.max(during(t, 20.4, 22.6), 0.8 * during(t, 27.8, 29.6))).lerp(book.root.position, 0.7 * pat).lerp(sky2, snap).lerp(FOOT_LIGHT, runA.run), lean: mix(0.42 + 0.17 * offer, 0.05, Math.max(snap * 0.8, ease(kA * 4))), tilt: -0.1 * wide - 0.17 * during(t, 21.3, 23.1, 0.5), blink: Math.max(-0.14 - 0.12 * snap, blinking(now, 1) - 0.14), talk: c.says[0], kick: 0, run: Math.max(runA.run, ease(kA * 5)), stride: runA.stride + (kA > 0 ? (t - 33.58) * 24 : 0),
+      left: layered(give(-1), [flail(1, 1), ease(kA * 5) * 0.9]), right: layered(give(1), [{ ...HANDS.hug, p: V(0.04, 0.8 + 0.03 * Math.sin(now * 8), 0.275) }, pat], [HANDS.startled, snap * 0.9 * (1 - runA.run)], [HANDS.sorry, sorry], [flail(2, 1), ease(kA * 5)]) });
     const tall = during(t, 20.3, 21.4), claw = during(t, 21.7, 22.9, 0.5), wag = during(t, 27.6, 30.3), upward = during(t, 22.9, 23.7), point = B.pointing(-1, eye, 0.2, V(0.17, 1.0, 0.1)); point.p.x += 0.03 * Math.sin(now * 9) * wag; point.p.y += 0.05 + 0.04 * Math.sin(now * 9) * wag;
-    B.pose({ t: now, look: eye.clone().lerp(aHead, Math.max(during(t, 17.2, 18.8), during(t, 24.4, 26.4))).lerp(sky2, Math.max(snap, 0.7 * upward)), lean: mix(0.4 - 0.16 * tall + 0.12 * claw + 0.1 * wag, 0.02, Math.max(snap * 0.8, ease(kB * 4))), tilt: 0.12 * wide + 0.05 * Math.sin(now * 2) * claw, blink: Math.max(mix(0.16, -0.26, snap), blinking(now, 2.2)), talk: c.says[1], kick: ease(kB * 5),
-      left: layered(HANDS.wring, [HANDS.big, tall], [spook(0, 0.9), claw], [point, wag], [HANDS.startled, snap], [flail(3, 1), ease(kB * 5)]), right: layered({ ...HANDS.wring, p: HANDS.wring.p.clone().add(V(0.018 * Math.sin(now * 5), 0.016 * Math.sin(now * 4.2), 0.012)) }, [HANDS.big, tall], [spook(1.9, 0.8), claw], [B.pointing(1, sky2), Math.max(upward, snap)], [flail(4, 1), ease(kB * 5)]) });
+    B.pose({ t: now, look: eye.clone().lerp(aHead, Math.max(during(t, 17.2, 18.8), during(t, 24.4, 26.4))).lerp(sky2, Math.max(snap, 0.7 * upward)).lerp(FOOT_LIGHT, runB.run), lean: mix(0.4 - 0.16 * tall + 0.12 * claw + 0.1 * wag, 0.02, Math.max(snap * 0.8, ease(kB * 4))), tilt: 0.12 * wide + 0.05 * Math.sin(now * 2) * claw, blink: Math.max(mix(0.16, -0.26, snap), blinking(now, 2.2)), talk: c.says[1], kick: 0, run: runB.run, stride: runB.stride,
+      left: layered(HANDS.wring, [HANDS.big, tall], [spook(0, 0.9), claw], [point, wag], [HANDS.startled, snap], [HANDS.waddle, runB.run], [HANDS.rest, ease(kB * 5)]), right: layered({ ...HANDS.wring, p: HANDS.wring.p.clone().add(V(0.018 * Math.sin(now * 5), 0.016 * Math.sin(now * 4.2), 0.012)) }, [HANDS.big, tall], [spook(1.9, 0.8), claw], [B.pointing(1, sky2), Math.max(upward, snap)], [HANDS.waddle, runB.run], [HANDS.rest, ease(kB * 5)]) });
     // the Book: hugged, held out to you, dropped out of the beam, and on your chest
     A.body.localToWorld(held); A.root.updateMatrixWorld(true);
     book.root.quaternion.setFromRotationMatrix(m.extractRotation(A.body.matrixWorld)).multiply(turn.setFromEuler(e.set(mix(-0.1, -0.34, offer), 0, mix(0.12, 0, offer))));
     book.root.position.copy(held); hook.copy(FOOT).addScaledVector(down, -long * 0.5);
-    const fall = clamp01((t - DROPS) / (LANDS - DROPS)), up = clamp01((t - 33.4) / 0.6);
+    const fall = clamp01((t - DROPS) / (LANDS - DROPS)), up = clamp01((t - 33.95) / 0.5);
     if (t > DROPS - 1.6) { book.root.position.lerp(hook, up * (1 - 0)); if (fall > 0) { book.root.position.copy(hook).lerp(CHEST, fall ** 1.5).add(V(0.35 * Math.sin(fall * Math.PI), 0.6 * Math.sin(fall * Math.PI), 0)); book.root.quaternion.setFromEuler(e.set(fall * 9.4 - Math.PI / 2 - 9.4, fall * 6.3 - 6.3, (1 - fall) * 3)); } }
     if (fall >= 1) { const breath = 0.006 * Math.sin(now * 1.5), hop = c.still ? 0 : 0.012 * Math.abs(Math.sin(now * 15)) * during(t, 38.7, 40, 0.1); book.root.position.copy(CHEST).add(V(0, breath + hop, 0)); book.root.quaternion.copy(flat); book.root.rotateZ(hop * 3 * Math.sin(now * 21)); }
     sheets.forEach((s, i) => { const k = clamp01((t - 33.2 - i * 0.28) / 6), w = i * 2.1; s.visible = k > 0; s.position.set(Math.sin(w) * 1.2 * mix(0.5, 1, wide) + 0.35 * Math.sin(k * 14 + w), Math.max(0.012, mix(4.4, -0.4, k)), -2.1 - (i % 3) * 0.7 + 0.25 * Math.cos(k * 11 + w)); s.rotation.set(-Math.PI / 2 + (s.position.y > 0.02 ? 0.8 * Math.sin(k * 14 + w) : 0), 0, w + k * 3); });
@@ -256,6 +286,8 @@ export function pinesSet(env: THREE.Texture | null): Place {
         const look = ease((t - 30.7) / 0.7), follow = c.up;
         from.copy(eye).add(V(drift * (mix(0.05, 0.13, wide) * Math.sin((t - 15) * 0.42) + 0.012 * wander(now, 3)), drift * (0.03 * Math.sin(t * 0.7) + 0.008 * wander(now, 4)), 0)); from.x += shake * Math.sin(now * 61); from.y += shake * Math.sin(now * 53);
         at.set(0.12 * Math.sin((t - 15) * 0.42), mix(1.36, 1.42, wide), -1.3).lerp(V(0, 2.1, -1.75), Math.max(0.5 * (1 - ease((t - 14.8) / 1.4)), look * 0.7)).lerp(V(0, 2.5, -1.9), 0.5 * follow);
+        // their feet are the joke: low, on the ground between you and the light, until the light has them
+        at.lerp(V(0.1, mix(0.72, 0.62, wide), -2.5), during(t, 31, 33.5, 0.3));
       } else {
         const sit = ease((t - WAKES - 0.2) / 1.5), leans = ease((t - 38.7) / 1.9);
         from.set(drift * 0.012 * wander(now, 5), mix(0.4, 0.62, sit) - 0.07 * leans, mix(0.14, 0.08, sit) - 0.09 * leans); at.set(0, mix(0.34, 0.3, sit) - 0.02 * leans, mix(-1.4, -0.92, sit) + 0.24 * leans);
@@ -280,7 +312,7 @@ export function pinesSet(env: THREE.Texture | null): Place {
       book.set(dawn ? (0.05 + 0.13 * Math.abs(Math.sin(now * 7))) * during(t, 38.75, 40.2, 0.12) + opens * 1.9 : 0, light); warm.position.copy(book.root.position).add(V(0, dawn ? 0.16 : -0.12, 0.1)); warm.intensity = dawn ? light * 2.4 : 0.35;
       sun.intensity = dawn * 3.6; air.intensity = dawn ? 1.15 : 0.42; air.color.setHex(dawn ? 0xb9c8d6 : 0x4f7f92); sky.uniforms.uDawn!.value = dawn; fog.color.copy(dawn ? dawnFog : nightFog); fog.density = dawn ? 0.075 : 0.05; scene.environmentIntensity = dawn ? 0.4 : 0.14; you.visible = dawn > 0 || outside;
       mist.forEach((s, i) => { s.material.opacity = dawn ? 0.13 : 0.05 + 0.05 * lit; s.material.color.setHex(dawn ? 0xffc890 : 0x9fd8c8); s.position.x = (i - 4) * 1.9 + 0.5 * Math.sin(now * 0.12 + i); });
-      dome.position.copy(from);
+      dome.position.copy(from); earth.color.copy(dawn ? DAWN : NIGHT);
       const drop = clamp01((t - DROPS) / 0.2), head = from.distanceTo(A.body.localToWorld(V(0, 1.12, 0.1))), other = from.distanceTo(B.body.localToWorld(V(0, 1.12, 0.1))), saw = mix(head, other, Math.max(c.says[1], during(t, 19.8, 23.5), during(t, 27.4, 30.5))), onBook = Math.max(during(t, 17.4, 19.2, 0.5), during(t, 24, 25.2, 0.4)) * 0.8;
       const focus = dawn ? mix(1.6, from.distanceTo(CHEST), ease((t - 37.2) / 0.8)) : mix(mix(mix(saw, from.distanceTo(book.root.position), onBook), 9, Math.max(rush * 0.9, 1 - ease((t - 13.7) / 0.9))), from.distanceTo(book.root.position), drop);
       return { from, at, fov: dawn ? mix(74, 58, wide) : outside ? mix(76, 64, wide) : mix(76, 62, wide) - 9 * near, roll: outside ? 0 : drift * (0.02 * Math.sin(t * 0.5) + shake * 2 * Math.sin(now * 40)), focus: outside ? 6.4 : Math.max(0.25, focus), aperture: dawn ? 2.6 : 3, flare: opens * 0.95 * dawn };
