@@ -26,6 +26,7 @@
     "eveningInk": "a story, and ink for a fight",
     "lodge": "a token from people who do not exist",
     "letter": "the next letter to carry",
+    "meeting": "a word with somebody, or something",
     "board": "a named one, level {level}",
     "track": "it stands easier for my ink",
     "catch": "a {kind}, about level {level}",
@@ -42,6 +43,7 @@
   "letters": "The letters",
   "letterFirst": "Sit at their fire. They have post, and no stamps.",
   "letter": "Take the letter to this camp's fire. Do not read it. I did.",
+  "meeting": "It is waiting by the road. Go and see. I will stay here. I am a book.",
   "boardNew": "Somebody pinned up a report. Go and read it.",
   "boardSigns": "Find the next sign it left. {found} of {signs} found.",
   "boardLair": "It is in its lair. Go and knock.",
@@ -66,6 +68,7 @@
   },
   "field": "It is {fields}: {beats} hurts it.",
   "trackSign": "Find the {name}'s sign, or ask somebody in a town.",
+  "trackSignShort": "Find the {name}'s sign.",
   "trackRing": "The {name} is inside the ring. Find a fresher sign.",
   "trackNear": "The {name} is right here. Walk softly. Bring ink.",
   "asked": "The {name}? Seen it. It keeps out past {section}. {clue}",
@@ -73,8 +76,11 @@
   "closer": "Fresher. I have made the ring smaller.",
   "found": "That is its doorstep. The ring is as small as I can draw it.",
   "easier": "You tracked it properly, so it stood easier for the ink.",
+  "huntDone": "That is the {name} hunt done. Back to what we were doing. I have not forgotten what it was.",
   "opened": "That opened something. {title}, {where}.",
   "openedMore": "That opened something. {title}, {where}. And {n} more, on my first page.",
-  "openedNone": "That is finished. It opened nothing new. {next}",
-  "crewComes": "A bus has stopped just back from the stone. Three people are arguing in it. They have seen me."
+  "openedNone": "Done, and done properly. I have used the good ink. {next}",
+  "ended": "{title}: done, and done properly. I have used the good ink. {next}",
+  "crewComes": "A bus has stopped just back from the stone. Three people are arguing in it. They have seen me.",
+  "crewOr": "{crew} Or we could look at something nicer first: {title}, {where}."
 }

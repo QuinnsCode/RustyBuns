@@ -4,6 +4,7 @@ import { expect, test } from "bun:test";
 import { bot, type Bot } from "../src/bot.ts";
 import { atLevel, sections, START_LEVEL, STARTERS } from "../src/journey.ts";
 import { closeIn, FEEL, FEELS, goEasy, KIND, kindnessOf, opening, REACT, temper, type Opening } from "../src/opener.ts";
+import { beginner, crew, fresh, teamFight } from "../scripts/rival-fights.ts";
 import { REGIONS } from "../src/regions.ts";
 import { creature } from "../src/roster.ts";
 import { IDLE, newMatch, step, type Match } from "../src/sim.ts";
@@ -116,9 +117,20 @@ test("the hodag can walk up to its first foe: the fight ends well inside the clo
   expect(ticks / rounds / 60).toBeLessThan(75);
 });
 
-test("only a keeper or a wild one on the first road holds back: a lair's hunt never does", () => {
+// Three fights with no rest between, against three that never eased off: a beginner three levels up won 9 in 100 (#8482).
+test("a sensible beginner beats the first rivals more often than not, but not every time", () => {
+  const kind = kindnessOf({ region: 1, kind: "rival" }, 0), runs = STARTERS.flatMap((a, i) => STARTERS.slice(i + 1).flatMap((b, k) => STARTERS.slice(i + k + 2).flatMap((c) => [1, 2, 3].map((seed) => ({ ids: [a, b, c], seed })))));
+  const won = runs.filter(({ ids, seed }) => teamFight(fresh(ids), crew, (s) => beginner(s, 0.5), seed, kind).won).length / runs.length;
+  expect(won).toBeGreaterThan(0.6);
+  expect(won).toBeLessThan(1);
+});
+
+test("only the first region's keepers, wild ones and rivals hold back: a lair's hunt never does", () => {
   const road = { region: 1, kind: "keeper" };
   expect([0, 1, 2, 3].map((beaten) => kindnessOf(road, beaten))).toEqual([...KIND, 0]);
   expect(kindnessOf({ region: 1, kind: "wild" }, 0)).toBe(KIND[0]);
-  for (const t of [{ region: 1, kind: "wild", hunt: "rougarou" }, { region: 1, kind: "wild", caught: true }, { region: 1, kind: "rival" }, { region: 1, kind: "mythic" }, { region: 2, kind: "keeper" }]) expect(kindnessOf(t, 0)).toBe(0);
+  for (const beaten of [0, 5, 11]) expect(kindnessOf({ region: 1, kind: "rival" }, beaten)).toBeGreaterThan(0);
+  // a faction's one or two creatures ease off less than the crew's three (#8544)
+  for (const beaten of [0, 5, 11]) expect(kindnessOf({ region: 1, kind: "rival", faction: "lamplighters" }, beaten)).toBe(0.35);
+  for (const t of [{ region: 1, kind: "wild", hunt: "rougarou" }, { region: 1, kind: "wild", caught: true }, { region: 2, kind: "rival" }, { region: 2, kind: "rival", faction: "lamplighters" }, { region: 1, kind: "mythic" }, { region: 2, kind: "keeper" }]) expect(kindnessOf(t, 0)).toBe(0);
 });

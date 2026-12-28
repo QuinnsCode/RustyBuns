@@ -5,7 +5,7 @@
 // that you release one to bind another (src/released.ts says what a released one does to the country it is let go in).
 // No three.js and no DOM: main.ts draws it, src/world/trail.ts lays the sections on the ground, the tests play it.
 import { clamp } from "@rustybuns/util";
-import { arr, check, int, num, obj, oneOf, opt, rec, str, type Of } from "@rustybuns/util/guard";
+import { arr, check, int, maybe, num, obj, oneOf, opt, rec, str, type Of } from "@rustybuns/util/guard";
 import { REGIONS, type Region } from "./regions.ts";
 import { ARCHETYPES, creature, ROSTER, type Creature } from "./roster.ts";
 import { HAND } from "./sections.ts";
@@ -190,6 +190,10 @@ export function bindEase(hpFrac: number, mythic: boolean, tracked = false): numb
   return hpFrac > top ? null : Math.min(1, 1 - clamp(hpFrac / top, 0, 1) + (tracked ? TRACKED : 0));
 }
 
+/** Where you stood on the open ground: a region's number and metres on the map. */
+export const Place = obj({ n: int(1, 64), x: num(0, 1e6), z: num(0, 1e6) });
+export type Place = Of<typeof Place>;
+
 // --- the save: your line-up, the journal, what you've seen, how far each trail goes --------------------------------
 export const Journey = obj({
   v: int(1, 1),
@@ -207,8 +211,8 @@ export const Journey = obj({
   sights: arr(str(40), 2000, { drop: true }),
   /** Sighting-board contracts (src/world/hunts.ts, by board id): 0 taken, 1-3 signs read, 4 closed. */
   hunts: opt(rec(int(0, 4), 500)),
-  /** The cryptids you are tracking (src/world/tracks.ts), by id: the region, the den and the signs found. */
-  tracks: opt(rec(obj({ n: int(1, 64), den: str(24), s: int(0, 3) }), 100)),
+  /** The cryptids you are tracking (src/world/tracks.ts), by id: the region, the den, the signs found and where you began. */
+  tracks: opt(rec(obj({ n: int(1, 64), den: str(24), s: int(0, 3), x: opt(num(-1e6, 1e6)), z: opt(num(-1e6, 1e6)) }), 100)),
   /** What you asked the Book to point at (src/quests.ts), by its id. Missing, it points down the road. */
   follow: opt(str(80)),
   /** The clues heard in each region (src/cases.ts), by region number, in the order heard. Missing on a save from before cases. */
@@ -268,6 +272,9 @@ export const Journey = obj({
   log: opt(arr(obj({ at: num(0, 1e14), kind: oneOf(["keeper", "lost"] as const), n: int(0, 64), k: opt(int(0, SECTIONS)), id: opt(str(64)) }), 200, { drop: true })),
   /** What the Book wrote to you in its Journal and what you said back (src/told.ts), oldest first. Missing until the first. */
   told: opt(arr(obj({ at: num(0, 1e14), by: oneOf(["book", "you"] as const), line: str(400) }), 80, { drop: true })),
+  /** Where you stood last, for Continue (world/trail.ts resumeAt). Missing on a save from before it; a wrong one is
+   * dropped and the rest of the save kept. */
+  at: maybe(Place),
   /** The guide steps the Book has shown on this journey, "track.step" (src/guides.ts): each shows once. Missing until the first. */
   guides: opt(arr(str(40), 100, { drop: true })),
 });

@@ -94,16 +94,15 @@ export type CaveUniforms = ReturnType<typeof caveUniforms>;
 
 /** Dresses `mat` to take the baked light: as the cave's `wall`, its `ground`, what has `grown` on it or fallen (`rubble`), both instanced, or anything `plain`. */
 export function stone(mat: THREE.MeshStandardMaterial, U: CaveUniforms, as: "wall" | "ground" | "grown" | "rubble" | "plain"): THREE.MeshStandardMaterial {
-  const grown = as === "grown", many = grown || as === "rubble", rock = as !== "plain";
+  const grown = as === "grown", rock = as !== "plain";
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, U);
     sh.vertexShader = sh.vertexShader.replace("#include <common>", `#include <common>
   varying vec3 vStone; varying vec4 vLit; varying vec4 vFrom; varying float vFlat;
-  ${many ? "attribute vec4 iLo; attribute vec4 iHi; attribute vec4 iFrom;" : "attribute vec4 aLit; attribute vec4 aDir;"}`)
+  attribute vec4 aLit; attribute vec4 aDir;`)
       .replace("#include <project_vertex>", `#include <project_vertex>
   vFlat = abs(objectNormal.y);
-  ${many ? "vStone = (instanceMatrix * vec4(transformed, 1.0)).xyz; vLit = mix(iLo, iHi, clamp(abs(position.y), 0.0, 1.0)); vFrom = vec4((modelViewMatrix * vec4(iFrom.xyz, 0.0)).xyz, iFrom.w);"
-    : "vStone = transformed; vLit = aLit; vFrom = vec4((modelViewMatrix * vec4(aDir.xyz, 0.0)).xyz, aDir.w);"}`);
+  vStone = transformed; vLit = aLit; vFrom = vec4((modelViewMatrix * vec4(aDir.xyz, 0.0)).xyz, aDir.w);`);
     sh.fragmentShader = sh.fragmentShader.replace("#include <common>", `#include <common>
   varying vec3 vStone; varying vec4 vLit; varying vec4 vFrom; varying float vFlat;
   uniform float uLamp; uniform vec3 uSun; uniform vec3 uStone; uniform vec3 uBand; uniform vec4 uLook;
@@ -148,6 +147,10 @@ export function stone(mat: THREE.MeshStandardMaterial, U: CaveUniforms, as: "wal
   }` : ""}`)
       .replace("#include <lights_fragment_end>", `#include <lights_fragment_end>
   {
+    // the light that goes with you comes right up to the stone: past 0.5 it levels off, so its bands and runs still show (0.9 at most)
+    float near = max(reflectedLight.directDiffuse.r, max(reflectedLight.directDiffuse.g, reflectedLight.directDiffuse.b)) / max(0.02, max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)));
+    float held = near > 0.5 ? (0.5 + 0.4 * (1.0 - exp((0.5 - near) / 0.4))) / near : 1.0;
+    reflectedLight.directDiffuse *= held; reflectedLight.directSpecular *= held;
     vec3 from = normalize(vFrom.xyz + vec3(1e-4)), lit = vLit.rgb * uLamp + uSun * vLit.a;
     float turn = clamp((0.3 + max(0.0, dot(normal, from))) / (0.3 + max(0.0, dot(cFlat, from))), 0.25, 2.2);
     reflectedLight.directDiffuse += lit * turn * diffuseColor.rgb;

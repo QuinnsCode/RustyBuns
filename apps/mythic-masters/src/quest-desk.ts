@@ -4,7 +4,7 @@ import { esc } from "@rustybuns/util";
 import type { CaseHooks } from "./case-desk.ts";
 import { icon } from "./icons.ts";
 import { sections, type Journey } from "./journey.ts";
-import { byKind, fill, follow, followed, KINDS, markOf, openedSince, quests, WORDS, type Kind, type Mark, type Quest, type When } from "./quests.ts";
+import { byKind, fill, follow, followed, KINDS, markOf, openedSince, quests, readAt, WORDS, type Kind, type Mark, type Quest, type When } from "./quests.ts";
 import { REGIONS } from "./regions.ts";
 import { creature } from "./roster.ts";
 import { wordsOf } from "./world/ground-of.ts";
@@ -27,6 +27,7 @@ export interface QuestDesk {
 const metres = (d: number) => (d < 50 ? "here" : d < 1000 ? `${Math.round(d / 50) * 50} m` : `${(d / 1000).toFixed(1)} km`);
 
 export function questDesk(d: QuestDesk) {
+  const hunting = new Set<string>(); // the hunts under way, to say when one is done
   let mark: Mark | null = null, of: Journey | null = null, stood = 0, looked = -1e9;
   let goal: { at: number; id?: string; q?: Quest } = { at: -1e9 };
   /** What you asked it to point at. The world asks every frame, so the answer keeps for a moment. */
@@ -59,11 +60,12 @@ export function questDesk(d: QuestDesk) {
         return `${fill(WORDS.asked, { name: creature(t.id).name, section: sections(REGIONS[n - 1]!)[t.den.k]!.name, clue: wordsOf(t.id).clue })} ${more(j, t.id)}`;
       },
       signs(n, dark) { const j = d.journey(); return [...cases.signs(n, dark), ...(j ? tracks(j, n).flatMap((t) => t.sign ?? []) : [])]; },
+      marks(n) { const j = d.journey(); return j ? tracks(j, n).flatMap((t) => t.marks) : []; },
       at(n, x, z, dark) {
         const told = cases.at(n, x, z, dark), j = d.journey(), t = !told && j ? tracks(j, n).find((q) => q.sign && Math.hypot(q.sign.x - x, q.sign.z - z) < SIGN_R) : undefined;
         if (!j || !t) return told;
         // the first sign says what to look for; the next ones only bring the ring in
-        return t.s === 0 ? `${wordsOf(t.id).clue} ${more(j, t.id)}` : more(j, t.id);
+        return t.s === t.s0 ? `${wordsOf(t.id).clue} ${more(j, t.id)}` : more(j, t.id);
       },
     }),
     /** A tap on the page: point at it, or stop. */
@@ -79,19 +81,22 @@ export function questDesk(d: QuestDesk) {
     /** Out on the trail, a few times a second: once something is finished and you are back on your feet, what it opened. */
     step(now: number, free: boolean) {
       const j = d.journey();
+      if (of !== j) hunting.clear();
+      for (const id in j?.tracks) hunting.add(id);
       if (!free || !j) { stood = 0; return; }
       if (now - looked < 500) return;
       stood = stood && now - looked < 1500 ? stood : now;
       looked = now;
       if (of !== j || !mark) { of = j; mark = markOf(j, d.when()); return; }
       if (now - stood < SETTLE * 1000) return;
-      const line = openedSince(mark, j, d.when());
+      const over = [...hunting].filter((id) => !j.tracks?.[id]), line = [...over.map((id) => fill(WORDS.huntDone, { name: creature(id).name })), openedSince(mark, j, d.when()) ?? ""].filter(Boolean).join(" ");
+      for (const id of over) hunting.delete(id);
       mark = markOf(j, d.when());
       if (line) d.say(line);
     },
     /** The page: five kinds, the nearest of each first, a tap to follow. `scrawl` is the Book's hand. */
     page(j: Journey, line: string, scrawl: (s: string) => string): string {
-      const me = d.pose(), by = byKind(quests(j, d.when()), me), on = goalNow()?.id, here = `, ${REGIONS[me.region - 1]?.name}`; // the region you stand in goes without saying
+      const me = d.pose(), by = byKind(readAt(quests(j, d.when()), j, me, me.region), me), on = goalNow()?.id, here = `, ${REGIONS[me.region - 1]?.name}`; // the region you stand in goes without saying
       const row = (q: Quest) => `<li><button type="button" data-follow="${esc(q.id)}" aria-pressed="${q.id === on}"><b>${esc(q.title)}</b>${q.id === on ? icon("navigation") : ""}<span>${esc(q.line)}</span><small>${esc(q.where.replace(here, ""))}${q.at ? ` · ${metres(Math.hypot(q.at.x - me.x, q.at.z - me.z))}` : ""}. ${esc(fill(WORDS.get, { get: q.get }))}</small></button></li>`;
       const kind = (k: Kind) => {
         const all = by[k], w = WORDS.kinds[k], top = [...all.filter((q) => q.id === on), ...all.filter((q) => q.id !== on)].slice(0, SHOWN);

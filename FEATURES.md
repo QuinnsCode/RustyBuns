@@ -1113,7 +1113,7 @@ The game draws all of this over the models, and thus no model is built again. On
 
 ### A game can cut to a film set of its own
 
-A scene can show a different set from the game. Mythic Masters has 24 of these films: each of its eight mythics has an entrance, a finish when you bind it, and a finish when you lose. The blue ox and the megalodon each have one film, for the first time you see them. If the computer stutters during a film, the creature carries on from where it was, and does not jump across the picture.
+A scene can show a different set from the game. Mythic Masters has 24 of these films for its mythics: each of its eight mythics has an entrance, a finish when you bind it, and a finish when you lose. The blue ox, the megalodon and the leviathan each have one film, for the first time you see them. On a phone, a film can frame a shot in its own way, so the important things stay in the picture. If the computer stutters during a film, the creature carries on from where it was, and does not jump across the picture.
 
 <details><summary>More</summary>
 
@@ -1125,11 +1125,11 @@ If the set is not ready, the game plays the usual intro, and thus a fight never 
 
 ### The first ten minutes of Mythic Masters are easier to get into
 
-When you set out, you look down the road, and thus forward is the correct way. Your beasts walk at your sides and not in front of the camera. The first three keepers hold back while you learn. A person who only presses one button now wins most of the first fight. Near the first stone you can bind a wampus cat or a small teakettler. On a phone, you see almost all of your beast in a fight.
+When you set out, you look down the road, and thus forward is the correct way. Your beasts walk at your sides and not in front of the camera. The first three keepers hold back while you learn, and so do the rivals of the first region. In your first fight only one card teaches you at a time. A person who only presses one button now wins most of the first fight. Near the first stone you can bind a wampus cat or a small teakettler. On a phone, you see almost all of your beast in a fight.
 
 <details><summary>More</summary>
 
-The foe stands off more, waits after it hits you and guards less, but its blows are as strong as before. After three keepers in the first region this stops. If your beast is very slow, the foe also comes a little nearer. The hodag's first fight thus takes about 25 seconds, not the full 99. `goEasy` and `KIND` in `apps/mythic-masters/src/opener.ts` hold the amounts. `bun scripts/first-fights.ts` measures them. On the page of starters, each beast fills its window and the button no longer covers the charts on a laptop.
+The foe stands off more, waits after it hits you and guards less, but its blows are as strong as before. After three keepers in the first region this stops. If your beast is very slow, the foe also comes a little nearer. The hodag's first fight thus takes about 25 seconds, not the full 99. `goEasy` and `KIND` in `apps/mythic-masters/src/opener.ts` hold the amounts. `bun scripts/first-fights.ts` measures them. A rival sends three creatures and you get no rest, so in the first region each rival also holds back, by `RIVAL_KIND`. A beginner who attacks and guards now beats the bus crew about 8 times in 10, not 1 in 10. `bun scripts/rival-fights.ts` measures this. On the page of starters, each beast fills its window and the button no longer covers the charts on a laptop.
 
 </details>
 
@@ -2108,12 +2108,12 @@ The Electrical engineering path reaches the gear you play, with five lessons: wh
 
 ### See what we are doing, and pick one
 
-In Mythic Masters, the Book's first page now sorts everything you can do into five kinds: Story, Rivals, Side, Hunt and Catch. Tap one, and the line on the trail and the mark on the map point at it. Tap a creature you do not have, and you start to track it. Each sign you find makes the ring on your map smaller. If you meet the creature inside the ring, it is a little easier to bind.
+In Mythic Masters, the Book's first page now sorts everything you can do into five kinds: Story, Rivals, Side, Hunt and Catch. Tap one, and the line on the trail and the mark on the map point at it. Tap a creature you do not have, and you start to track it. The hunt starts where you stand and goes to the nearest one. At each sign you see its footprints and something it left. Each sign is closer to the creature than the last, and makes the ring on your map smaller. If you meet the creature inside the ring, it is a little easier to bind. When you bind it, the Book says the hunt is done.
 
 <details><summary>More</summary>
 
 - Each line says what to do, where it is, how far off it is and what you get. The nearest come first. When you finish something, the Book says in one line what that opened.
-- `src/quests.ts` reads the list from the save and keeps no copy of any quest's state. `src/world/tracks.ts` holds the hunts: a real den, three signs and a ring that goes round every den it could still be. The words are in `content/quests.json`. Agents use `mythicMasters.doing`.
+- `src/quests.ts` reads the list from the save and keeps no copy of any quest's state. `src/world/tracks.ts` holds the hunts: a real den, up to three signs and a ring that goes round every den it could still be. The dens include the creatures that live beside the trail. The words are in `content/quests.json`. Agents use `mythicMasters.doing`.
 - In the Pine Barrens the Second Opinion now turn up right after your first won fight.
 
 </details>
@@ -2130,7 +2130,7 @@ You do not press a key to use a tool, and thus it works the same on a keyboard, 
 
 ### Evenings beside the trail
 
-In Mythic Masters, five small stories now wait beside the trail, and each one takes about five minutes. You watch for odd lights from a fire tower. You flood a cranberry bog. You settle a feud, rebuild a wooden hodag for a fair, and carry a canoe on your head. Each story leaves something behind that stays on your map.
+In Mythic Masters, seven small stories now wait beside the trail. Two are short and start just after the first stone: a lost dog called Biscuit, and a tea table with no one at it. The other five take about five minutes each. You watch for odd lights from a fire tower. You flood a cranberry bog. You settle a feud, rebuild a wooden hodag for a fair, and carry a canoe on your head. Each story leaves something behind that stays on your map.
 
 <details><summary>More</summary>
 
@@ -2781,7 +2781,7 @@ In Mythic Masters, each playable region has a cave mouth on its open ground. Wal
 
 ### Titans: legends too big to fight, that you run from
 
-In Mythic Masters, some legends are too big to fight. A 60 m megalodon hunts off the Pine Barrens coast, a 300 m leviathan off the Pacific Northwest, and a blue ox 90 m tall walks the Great North Woods. The birds go up, the ground shakes, and it comes. Run, or hide in the trees, at a fire, in a town or at a cave mouth. If it gets you, the Book pulls your soul back to your last fire and complains about it. You lose nothing you bound. A titan of the sea comes up only in deep water. The first time the ox finds you, it rises in a film of its own: one of the hills across the lake stands up. Running from the ox is a chase: it gets faster, the world shows you which way to run, and getting away pays.
+In Mythic Masters, some legends are too big to fight. A 60 m megalodon hunts off the Pine Barrens coast, a 300 m leviathan off the Pacific Northwest, and a blue ox 90 m tall walks the Great North Woods. The birds go up, the ground shakes, and it comes. Run, or hide in the trees, at a fire, in a town or at a cave mouth. If it gets you, the Book pulls your soul back to your last fire and complains about it. You lose nothing you bound. A titan of the sea comes up only in deep water. The first time each one finds you, it comes in a film of its own. For the ox, one of the hills across the lake stands up. For the leviathan, two lights out at sea look back at a lighthouse. Running from the ox is a chase: it gets faster, the world shows you which way to run, and getting away pays.
 
 <details><summary>More</summary>
 

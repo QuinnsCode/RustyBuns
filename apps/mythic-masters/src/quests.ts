@@ -13,7 +13,7 @@ import { STRONG, FIELDS } from "./fields.ts";
 import { LADDER, leaderSpot, open as standing, other, teamOf } from "./ladder.ts";
 import { cleared, mythicOf, owns, SECTIONS, sections, TRAIL_REGIONS, type Journey } from "./journey.ts";
 import { REGIONS } from "./regions.ts";
-import { crewK, crewSpot, OPINION, showIn, wonOnce } from "./road.ts";
+import { crewK, crewSpot, meetingsIn, OPINION, showIn, wonOnce } from "./road.ts";
 import { creature } from "./roster.ts";
 import { NIGHT } from "./tiers.ts";
 import * as evenings from "./world/evenings.ts";
@@ -22,7 +22,7 @@ import { LODGES, stageOf as lodgeStage } from "./world/lodges.ts";
 import { skyOf } from "./world/nature.ts";
 import { POIS } from "./world/poi.ts";
 import { stageSpot } from "./world/posts.ts";
-import { catchable, SIGNS, start, trackOf, type Pt } from "./world/tracks.ts";
+import { catchable, nearestDen, SIGNS, start, trackOf, type Pt } from "./world/tracks.ts";
 import { bandAt, TRAILS } from "./world/trail.ts";
 import { arenaOf } from "./world/world.ts";
 import raw from "../content/quests.json";
@@ -34,17 +34,17 @@ const S = str(200, { min: 1 }), Named = obj({ name: str(20, { min: 1 }), none: S
 export const WORDS = obj({
   kinds: obj({ story: Named, rivals: Named, side: Named, hunt: Named, catch: Named }),
   chasing: S, more: S, follow: S, leave: S, get: S, road: S,
-  gets: obj({ keeper: S, mythic: S, case: S, gate: S, tidy: S, crew: S, rung: S, rungOwed: S, faction: S, evening: S, eveningInk: S, lodge: S, letter: S, board: S, track: S, catch: S, loose: S }),
-  caseTitle: S, crew: S, rung: S, rungLine: S, rungTold: S, faction: S, lodge: S, lodgeOpen: S, letters: S, letterFirst: S, letter: S, boardNew: S, boardSigns: S, boardLair: S, loose: S,
+  gets: obj({ keeper: S, mythic: S, case: S, gate: S, tidy: S, crew: S, rung: S, rungOwed: S, faction: S, evening: S, eveningInk: S, lodge: S, letter: S, meeting: S, board: S, track: S, catch: S, loose: S }),
+  caseTitle: S, crew: S, rung: S, rungLine: S, rungTold: S, faction: S, lodge: S, lodgeOpen: S, letters: S, letterFirst: S, letter: S, meeting: S, boardNew: S, boardSigns: S, boardLair: S, loose: S,
   clue: S, hours: obj({ any: S, night: S }), ground: rec(S, 32), sky: obj({ misty: S, wet: S, cold: S, dry: S }), field: S,
-  trackSign: S, trackRing: S, trackNear: S, asked: S, ringed: S, closer: S, found: S, easier: S, opened: S, openedMore: S, openedNone: S, crewComes: S,
+  trackSign: S, trackSignShort: S, trackRing: S, trackNear: S, asked: S, ringed: S, closer: S, found: S, easier: S, huntDone: S, opened: S, openedMore: S, openedNone: S, ended: S, crewComes: S, crewOr: S,
 })(raw);
 export const fill = (text: string, vars: Record<string, string | number>) => text.replace(/\{(\w+)\}/g, (all, k: string) => String(vars[k] ?? all));
 
 export interface Quest {
   /** The same from its first step to its last, so what you follow stays followed. */
   id: string; kind: Kind;
-  title: string; /** One plain line: what to do. */ line: string; /** The place, in words. */ where: string; /** What it is worth. */ get: string;
+  title: string; /** One plain line: what to do. */ line: string; /** The same, cut short for the card in the corner. */ short?: string; /** The place, in words. */ where: string; /** What it is worth. */ get: string;
   /** For the map: its region (and section), its spot, and the ring to look in. */
   n: number; k?: number; at?: Pt; ring?: Ring;
 }
@@ -63,7 +63,7 @@ const story: Source = (j) => {
   const now = next(j), f = frontier(j), n = f.n ?? now.n ?? 1, k = f.n === undefined ? undefined : cleared(j, n);
   const gets = WORDS.gets, get = now.kind === "keeper" || now.kind === "mythic" || now.kind === "case" ? gets[now.kind] : now.kind === "flier" || now.kind === "swimmer" || now.kind === "carrier" ? fill(gets.gate, { region: region(n).name }) : gets.tidy;
   const at = now.at ?? (now.n === undefined ? undefined : now.k === undefined ? arenaOf(region(n)) : TRAILS.get(n)?.stones[now.k]);
-  const out: Quest[] = [{ id: f.n !== undefined ? `story:${n}:${k}` : f.gate ? `story:gate:${n}` : "story:road", kind: "story", title: WORDS.road, line: now.line, where: place(n, now.k), get, n, ...(now.k !== undefined && { k: now.k }), ...(at && { at: { x: at.x, z: at.z } }) }];
+  const out: Quest[] = [{ id: f.n !== undefined ? `story:${n}:${k}` : f.gate ? `story:gate:${n}` : "story:road", kind: "story", title: WORDS.road, line: now.line, ...(now.short && { short: now.short }), where: place(n, now.k), get, n, ...(now.k !== undefined && { k: now.k }), ...(at && { at: { x: at.x, z: at.z } }) }];
   // the region's case, from its first clue or its first stone; once the lair is all that is left it is the road's own line
   if (f.n !== undefined && now.kind !== "case" && (k! > 0 || j.cases?.[n]?.length) && !solved(j, n) && missing(j, n)) {
     const l = lead(j, n);
@@ -105,6 +105,17 @@ const letters: Source = (j) => {
   return g && fire && walked(j).includes(g.n) && open(j, g.n, fire) ? [{ id: `side:letter:${i}`, kind: "side", title: WORDS.letters, line: i ? WORDS.letter : WORDS.letterFirst, where: `${g.camp}, ${region(g.n).name}`, get: WORDS.gets.letter, n: g.n, k: 0, at: { x: fire.x, z: fire.z } }] : [];
 };
 
+/** The first two stretches of the first road, where little else is near (#8540): the Book points out who waits at the
+ *  verge there. Further on, a chance meeting is left to chance. One spot is one line, whoever stands there next. */
+const EARLY = 2, MEETING = /^side:meeting:/;
+const meetings: Source = (j, when) => (cleared(j, 1) >= EARLY ? [] : meetingsIn(j, 1, when.night).filter((q) => q.k <= cleared(j, 1)).map(({ m, k, at }): Quest => (
+  { id: `side:meeting:1:${k}`, kind: "side", title: m.who, line: WORDS.meeting, where: place(1, k), get: WORDS.gets.meeting, n: 1, k, at: { x: at.x, z: at.z } })));
+
+/** You had your word with whoever stood there: the Book stops pointing at the spot. */
+export function metAt(j: Journey, n: number, k: number) { if (j.follow === `side:meeting:${n}:${k}`) delete j.follow; }
+/** This near, you can see who is there; and the next one only comes once you have gone (main.ts `stepRoad`). */
+const IN_SIGHT = 60;
+
 const boards: Source = (j) => walked(j).flatMap((n) => huntsIn(n)).flatMap((h): Quest[] => {
   const s = boardStage(j, h.id);
   if (s === DONE || !open(j, h.n, h.board)) return [];
@@ -123,19 +134,26 @@ const catches: Source = (j) => walked(j).flatMap((n): Quest[] => [
     const c = creature(id), t = j.tracks?.[id]?.n === n ? trackOf(j, id) : undefined, base = { id: `catch:${id}`, title: c.name, n };
     if (!t) { const at = TRAILS.get(n)?.stones[k]; return { ...base, kind: "catch", line: firstClue(id, n), where: place(n, k), get: fill(WORDS.gets.catch, { kind: c.archetype, level }), k, ...(at && { at: { x: at.x, z: at.z } }) }; }
     const at = t.sign ?? t.den, name = c.name;
-    return { ...base, kind: "hunt", line: fill(t.s === 0 ? WORDS.trackSign : t.s < SIGNS ? WORDS.trackRing : WORDS.trackNear, { name }), where: place(n, t.den.k), get: WORDS.gets.track, k: t.den.k, at: { x: at.x, z: at.z }, ...(t.ring && { ring: t.ring }) };
+    return { ...base, kind: "hunt", line: fill(t.s === 0 ? WORDS.trackSign : t.s < SIGNS ? WORDS.trackRing : WORDS.trackNear, { name }), ...(t.s === 0 && { short: fill(WORDS.trackSignShort, { name }) }), where: place(n, t.den.k), get: WORDS.gets.track, k: t.den.k, at: { x: at.x, z: at.z }, ...(t.ring && { ring: t.ring }) };
   }),
   // the region's mythic, beaten and gone back to its arena
   ...(cleared(j, n) >= SECTIONS && !owns(j, mythicOf(region(n)).id) ? [{ id: `catch:${mythicOf(region(n)).id}`, kind: "catch" as const, title: mythicOf(region(n)).name, line: WORDS.loose, where: place(n, SECTIONS - 1), get: WORDS.gets.loose, n, k: SECTIONS - 1, at: arenaOf(region(n)) }] : []),
 ]);
 
-const ALL: readonly Source[] = [story, ...RIVALS, stories, lodges, letters, boards, catches];
+const ALL: readonly Source[] = [story, ...RIVALS, stories, lodges, letters, meetings, boards, catches];
 /** Everything open now. The same cryptid roaming two regions is listed once: where you are tracking it, else the later one. */
 export function quests(j: Journey, when: When = { now: 0, night: false }): Quest[] {
   const out = new Map<string, Quest>();
   for (const q of ALL.flatMap((s) => s(j, when))) if (out.get(q.id)?.kind !== "hunt") out.set(q.id, q);
   return [...out.values()];
 }
+/** The same list as you read it standing at `me` in region n: what roams here is as far off as its nearest den, which is
+ *  where a hunt for it would lead, and not as its section's stone. A chance meeting you are standing by needs no pointing out. */
+export const readAt = (list: readonly Quest[], j: Journey, me: Pt, n: number): Quest[] => list.flatMap((q) => {
+  if (MEETING.test(q.id) && gap(q, me) < IN_SIGHT) return [];
+  const id = q.kind === "catch" && q.n === n && q.k !== SECTIONS - 1 ? q.id.slice("catch:".length) : undefined, den = id && nearestDen(j, id, n, me);
+  return [den ? { ...q, k: den.k, where: place(n, den.k), at: { x: den.x, z: den.z }, get: fill(WORDS.gets.catch, { kind: creature(den.id).archetype, level: den.level }) } : q];
+});
 const gap = (q: Quest, me: Pt) => (q.at ? Math.hypot(q.at.x - me.x, q.at.z - me.z) : 0);
 /** The road's own next step, which leads the Story however near a clue to the case lies: it is where the Book points unless told otherwise. */
 const isRoad = (q: Quest) => q.kind === "story" && !q.id.startsWith("story:case:");
@@ -173,17 +191,22 @@ export function finished(j: Journey): Set<string> {
   ]);
 }
 /** The journey as it stood, to tell what a finish opened. */
-export interface Mark { done: ReadonlySet<string>; open: ReadonlySet<string> }
-export const markOf = (j: Journey, when?: When): Mark => ({ done: finished(j), open: new Set(quests(j, when).map((q) => q.id)) });
+export interface Mark { done: ReadonlySet<string>; /** What was on the page: each quest's title, by its id. */ open: ReadonlyMap<string, string> }
+export const markOf = (j: Journey, when?: When): Mark => ({ done: finished(j), open: new Map(quests(j, when).map((q) => [q.id, q.title])) });
 /** One line on what finishing something since `was` opened, or null when nothing was finished. The next stone is no news
  *  (demand.ts `worldLineOf` says it, and what a bind means), so a stone or a bind that opened only that is quiet. */
 export function openedSince(was: Mark, j: Journey, when?: When): string | null {
   const news = [...finished(j)].filter((d) => !was.done.has(d));
   if (!news.length) return null;
-  const list = quests(j, when), fresh = list.filter((q) => !was.open.has(q.id) && !/^story:\d+:[1-9]\d*$/.test(q.id));
+  const list = quests(j, when), fresh = list.filter((q) => !was.open.has(q.id) && !MEETING.test(q.id) && !/^story:\d+:[1-9]\d*$/.test(q.id));
   // the people first: what lives here can wait to be told
   const rank: Record<Kind, number> = { rivals: 0, side: 1, story: 2, hunt: 3, catch: 4 }, first = fresh.sort((a, b) => rank[a.kind] - rank[b.kind])[0];
-  if (first?.id === "rivals:crew:1" && !was.done.has("won")) return WORDS.crewComes;
+  if (first?.id === "rivals:crew:1" && !was.done.has("won")) {
+    const side = fresh.find((q) => q.kind === "side");
+    return side ? fill(WORDS.crewOr, { crew: WORDS.crewComes, title: side.title, where: side.where }) : WORDS.crewComes;
+  }
   if (first) return fill(fresh.length > 1 ? WORDS.openedMore : WORDS.opened, { title: first.title, where: first.where, n: fresh.length - 1 });
-  return news.every((d) => /^(won$|page:|held:)/.test(d)) ? null : fill(WORDS.openedNone, { next: next(j).line });
+  if (news.every((d) => /^(won$|page:|held:)/.test(d))) return null;
+  const over = news.map((d) => `:${d.replace(/^(step|evening|board):/, "")}`), ended = [...was.open].find(([id]) => over.some((d) => id.endsWith(d)))?.[1];
+  return fill(ended ? WORDS.ended : WORDS.openedNone, { title: ended ?? "", next: next(j).line });
 }

@@ -71,10 +71,18 @@ export function temper(inner: Bot, side: 0 | 1, seed: number, plan?: Opening, fe
 /** How much a foe holds back (0 to 1) while you learn, by the keepers you have beaten in the first region: the first three
  *  fights ease off, and from then on nobody is kind. scripts/first-fights.ts measures what it does. */
 export const KIND = [1, 0.85, 0.65] as const;
-/** How far this fight's foe holds back: only a keeper or an ordinary wild one on the first region's road, less with each
- *  keeper `beaten` there. A lair's hunt, the night's stalker, a rival and a mythic are as hard as they ever were. */
-export const kindnessOf = (t: { region: number; kind: string; hunt?: unknown; caught?: unknown }, beaten: number): number =>
-  t.region === 1 && (t.kind === "keeper" || t.kind === "wild") && !t.hunt && !t.caught ? KIND[beaten] ?? 0 : 0;
+/** How much every rival's team in the first region holds back, however many keepers you have beaten: three fights in a row
+ *  with no rest between is harder than any keeper. A beginner three levels over the bus crew still lost to them nine times
+ *  in ten, so it is this and not their level that makes it fair. scripts/rival-fights.ts measures it. */
+export const RIVAL_KIND = 0.6;
+/** The factions' people there hold back less: they bring one or two creatures, not three, and at RIVAL_KIND a sensible
+ *  beginner won their two-creature story fights nine times in ten or more (#8544). */
+export const FACTION_KIND = 0.35;
+/** How far this fight's foe holds back: only in the first region. A keeper or an ordinary wild one on its road, less with
+ *  each keeper `beaten` there; a rival's team, by RIVAL_KIND, or FACTION_KIND if it is a `faction`'s. A lair's
+ *  hunt, the night's stalker and a mythic never do. */
+export const kindnessOf = (t: { region: number; kind: string; faction?: string; hunt?: unknown; caught?: unknown }, beaten: number): number =>
+  t.region !== 1 || t.hunt || t.caught ? 0 : t.kind === "rival" ? (t.faction ? FACTION_KIND : RIVAL_KIND) : t.kind === "keeper" || t.kind === "wild" ? KIND[beaten] ?? 0 : 0;
 /** Ticks a kind foe's mind is made up for: stand off, or come on. */
 const MIND = 36;
 /** The share of its pace it walks at while it stands off. */
