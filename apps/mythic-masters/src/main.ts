@@ -701,14 +701,14 @@ const wildOne = (g: Region): Creature => {
   return { ...c, id: `wild-${c.id}`, name: `Wild ${c.name}`, stats: { vigor: big(c.stats.vigor), might: big(c.stats.might), guard: big(c.stats.guard), focus: big(c.stats.focus), will: big(c.stats.will), speed: big(c.stats.speed) },
     moves: c.moves.map((mv) => ({ ...mv, power: Math.min(300, Math.round(mv.power * 1.4)) })) };
 };
-function setOut(region: Region, kind: Trip["kind"], foe: Foe, k = 0) {
+function setOut(region: Region, kind: Trip["kind"], foe: Foe, k = 0, rival?: Rival) {
   if (!journey) return;
   const known = owns(journey, foe.id) ? "known" : journey.seen.includes(foe.id) ? "met" : "new";
   const spare = spendInk(journey); // a drop the Book handed over at a talk (src/book.ts)
   // A lair walked into afresh: what friends did to it on an earlier trip is gone; the room tells what they have done now.
   if (foe.hunt) lairHurt.delete(`hunt:${foe.hunt}`);
   if (foe.caught) maul(journey); // the night's stalker strikes before the fight starts (#4387)
-  trip = { region, kind, k, foe, slot: nextUp(journey, downed(journey)), out: downed(journey), ink: INK + spare, foeHp: null, known, friendsHp: 0 };
+  trip = { region, kind, k, foe, slot: nextUp(journey, downed(journey)), out: downed(journey), ink: INK + spare, foeHp: null, known, friendsHp: 0, rival };
   // A wild one goes to the party from the world (hooks.met); a keeper's stone and the arena's mythic from here.
   if (kind === "keeper" || kind === "mythic") online?.met(kind === "mythic" ? `mythic:${region.n}` : `keeper:${region.n}:${k}`, foe.id, foe.level);
   if (kind !== "deadly") see(journey, foe.id);
@@ -800,7 +800,7 @@ function fightTrip() {
   // The Book weighs the fight before it starts (src/gap.ts): its level against the one you sent in, on a scrap of its paper.
   if (trip.foeHp === null && kind !== "deadly") {
     const name = foe.title ?? (shroudFoe ? "nameless one" : creature(foe.id).name);
-    weighed = { line: gapLine(gapTake, name, foe.level, me.name, journey.party[trip.slot]!.level), at: null, n: foe.level + trip.k };
+    weighed = { line: gapLine(gapTake, name, foe.level, me.name, journey.party[trip.slot]!.level, trip.rival ? trip.rival.team.length - trip.rival.i - 1 : 0), at: null, n: foe.level + trip.k };
   }
   faceUp(trip.foeHp === null ? "" : `Round ${trip.out.size + 1}`);
   if (shroudFoe) director.gag("nameless");
@@ -1376,9 +1376,8 @@ function fightSheet(): boolean {
   const s = sheet, region = s && REGIONS[s.n - 1];
   if (!s?.team?.length || !region || !journey) return false;
   sheet = null; drawSheet();
-  setOut(region, "rival", rivalFoe(s.team[0]!), s.k);
+  setOut(region, "rival", rivalFoe(s.team[0]!), s.k, { ...s.rival, team: s.team, i: 0 });
   if (s.rival.faction) online?.rival(s.rival.faction);
-  if (trip) trip.rival = { ...s.rival, team: s.team, i: 0 };
   return !!trip;
 }
 /** A faction's fight is over, won or lost: the engine keeps it, and what they say goes on the result note. */
@@ -2385,16 +2384,18 @@ const GAP_SHOW = 7000, INK_FIRST = 60 * 9; // ticks
 const gapEl = Object.assign(document.createElement("aside"), { id: "gapNote", className: "gapnote paper", hidden: true });
 gapEl.setAttribute("role", "status");
 document.body.append(gapEl);
+/** The Book has yet to weigh this fight, or its word on it is still up. */
+const weighing = () => !!trip && !!weighed && (weighed.at === null || performance.now() - weighed.at < GAP_SHOW);
 /** The Book's scrap under the bind box: its word on the level gap for GAP_SHOW ms once the HUD is up (src/gap.ts), then
  *  its word on binding (src/ink.ts) for as long as the fight has ink. */
 function drawGap() {
   const live = !!trip && !!m && !m.over && director.stage.hud > 0.5;
   const w = live ? weighed : null;
   if (w && w.at === null) w.at = performance.now();
-  const gapOn = !!w && w.at !== null && performance.now() - w.at < GAP_SHOW;
+  const gapOn = !!w && weighing();
   if (inkTell && live && m && m.tick > INK_FIRST) inkTell = false; // what ink is, once; then only what to do
-  const teaching = (coach.state().running || (!!guideUp && !guideUp.el.hidden)) && !gapOn && !(m && inkNow() && bindView(m)!.ease !== null); // the keys first; the ink speaks up when it can hold
-  const line = !live || !m || teaching ? "" : gapOn ? w!.line : inkWord(m);
+  const teaching = (coach.state().running || (!!guideUp && !guideUp.el.hidden && !gapOn)) && !(m && inkNow() && bindView(m)!.ease !== null); // the keys first; the ink speaks up when it can hold, and the coach waits for it
+  const line = !live || !m || teaching || document.querySelector(".eq-coach-done") ? "" : gapOn ? w!.line : inkWord(m);
   if (line && gapEl.dataset.line !== line) {
     const t = thumbAt(weighed?.n ?? 0);
     gapEl.dataset.line = line;
@@ -2843,6 +2844,8 @@ let guidesOn = (() => { try { return localStorage.getItem(GUIDES_KEY) !== "off";
 const cues = new Set<GuideCue>();
 const cue = (c: GuideCue) => { cues.add(c); };
 let guideUp: { d: Due; el: HTMLElement; left: number; where: GuideWhere } | null = null, replayGuide: Due | null = null;
+/** The fight the coach taught in: it has that one to itself, and the Book's cards start with the next. */
+let coachedIn: Trip | null = null;
 let guideWalk = 0, guideAt: { x: number; z: number } | null = null, guideLook = 0, fightT = 0, fightHp = 0;
 let keeperStones: ReturnType<typeof world.trails> | null = null;
 /** The next keeper's stone in the region you stand in, or null when its trail is walked. */
@@ -2925,7 +2928,8 @@ function guideFrame(dt: number) {
       if (roomLeft(j) <= 1) cue("full");
     }
   } else guideAt = null;
-  if (!where || (where === "fight" && coach.state().running)) return;
+  if (where === "fight" && coach.state().running) coachedIn = trip;
+  if (!where || (where === "fight" && (coach.state().running || weighing() || (!!trip && trip === coachedIn)))) return;
   if (replayGuide && where === "world") { const d = replayGuide; replayGuide = null; showGuide(d, where); return; }
   const d = due(j, cues, where, guidesOn);
   if (d) showGuide(d, where);
@@ -3229,7 +3233,7 @@ function frame(now: number) {
   spar?.show(!$("#starters").hidden);
   // the keys to fight with, only while you can use them
   const card = document.querySelector<HTMLElement>(".eq-coach:not(.mm-guide):not(.eq-coach-done)");
-  if (card) { const up = !!m && !m.over && !world.shown && !paused && !director.holding && !versusOn && cineEl.hidden; card.hidden = !up; if (up) coached += dt; }
+  if (card) { const up = !!m && !m.over && !world.shown && !paused && !director.holding && !versusOn && cineEl.hidden && gapEl.hidden; card.hidden = !up; if (up) coached += dt; }
   crowdOf(arena)?.update(dt);
   tickArena(arena, performance.now() / 1000);
   const moving = world.shown || (!!m && !m.over && !bots[0]);
