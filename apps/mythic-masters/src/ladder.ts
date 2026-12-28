@@ -47,7 +47,7 @@ export const LADDER = readLadder(raw);
 
 type Climb = Pick<Journey, "ladder">;
 const at = (j: Climb, n: number) => ((j.ladder ??= {})[n] ??= {});
-const other = (r: Rung, s: Side) => r.sides.find((o) => o.id !== s.id)!;
+export const other = (r: Rung, s: Side) => r.sides.find((o) => o.id !== s.id)!;
 export const rungOf = (side: string) => LADDER.rungs.find((r) => r.sides.some((s) => s.id === side));
 export const leaderOf = (side: string) => LADDER.rungs.flatMap((r) => r.sides).find((s) => s.id === side);
 

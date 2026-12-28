@@ -1,7 +1,7 @@
 // What we are doing (#8482): everything open on this journey, in five kinds. STORY is the road, its cases and its
 // mythics; RIVALS want the Book; SIDE is other people's problems; HUNT is a cryptid you are tracking; CATCH is what lives
 // here that you don't hold. Read from the save alone: every quest's state stays with the module that owns it (next.ts,
-// cases.ts, road.ts, factions, evenings.ts, lodges.ts, believers.ts, hunts.ts, tracks.ts), and this only asks them.
+// cases.ts, road.ts, ladder.ts, factions, evenings.ts, lodges.ts, believers.ts, hunts.ts, tracks.ts), and this only asks them.
 // `follow` keeps the one you tapped; the trail's objective and the map's mark are then its own (`goalOf`). Following
 // nothing, they are next.ts's, as ever. The words are content/quests.json. No three.js and no DOM.
 import { obj, rec, str } from "@rustybuns/util/guard";
@@ -10,6 +10,7 @@ import { lead, frontier, next } from "./next.ts";
 import { missing, solved, type Ring } from "./cases.ts";
 import { FACTION, waitingAll } from "./factions/engine.ts";
 import { STRONG, FIELDS } from "./fields.ts";
+import { LADDER, leaderSpot, open as standing, other, teamOf } from "./ladder.ts";
 import { cleared, mythicOf, owns, SECTIONS, sections, TRAIL_REGIONS, type Journey } from "./journey.ts";
 import { REGIONS } from "./regions.ts";
 import { crewK, crewSpot, OPINION, showIn, wonOnce } from "./road.ts";
@@ -33,8 +34,8 @@ const S = str(200, { min: 1 }), Named = obj({ name: str(20, { min: 1 }), none: S
 export const WORDS = obj({
   kinds: obj({ story: Named, rivals: Named, side: Named, hunt: Named, catch: Named }),
   chasing: S, more: S, follow: S, leave: S, get: S, road: S,
-  gets: obj({ keeper: S, mythic: S, case: S, gate: S, tidy: S, crew: S, faction: S, evening: S, eveningInk: S, lodge: S, letter: S, board: S, track: S, catch: S, loose: S }),
-  caseTitle: S, crew: S, faction: S, lodge: S, lodgeOpen: S, letters: S, letterFirst: S, letter: S, boardNew: S, boardSigns: S, boardLair: S, loose: S,
+  gets: obj({ keeper: S, mythic: S, case: S, gate: S, tidy: S, crew: S, rung: S, rungOwed: S, faction: S, evening: S, eveningInk: S, lodge: S, letter: S, board: S, track: S, catch: S, loose: S }),
+  caseTitle: S, crew: S, rung: S, rungLine: S, rungTold: S, faction: S, lodge: S, lodgeOpen: S, letters: S, letterFirst: S, letter: S, boardNew: S, boardSigns: S, boardLair: S, loose: S,
   clue: S, hours: obj({ any: S, night: S }), ground: rec(S, 32), sky: obj({ misty: S, wet: S, cold: S, dry: S }), field: S,
   trackSign: S, trackRing: S, trackNear: S, asked: S, ringed: S, closer: S, found: S, easier: S, opened: S, openedMore: S, openedNone: S, crewComes: S,
 })(raw);
@@ -79,9 +80,14 @@ const factions: Source = (j, when) => waitingAll({ ...j }, { now: when.now, n: 1
   const at = stageSpot(faction, stage.n, stage.k);
   return { id: `rivals:${stage.id}`, kind: "rivals", title: FACTION[faction].name, line: fill(WORDS.faction, { title: stage.title }), where: place(stage.n, stage.k), get: WORDS.gets.faction, n: stage.n, k: stage.k, ...(at && { at }) };
 });
-/** Everyone who wants the Book. THE LADDER JOINS HERE: src/ladder.ts gives a Source of its open rungs (ids `rivals:rung:<n>`,
- *  kind "rivals"), added to this list. The page, following, the map and "that opened something" then work for it too. */
-const RIVALS: readonly Source[] = [crew, factions];
+/** The ladder's pairs you have reached and not settled: whoever you can tell something first, then, once told, the other side. */
+const rungs: Source = (j) => LADDER.rungs.filter((r) => standing(j, r)).map((r) => {
+  const told = r.sides.find((s) => s.id === j.ladder?.[r.n]?.told), foe = told && other(r, told), at = leaderSpot((foe ?? r.sides.find((s) => s.tip) ?? r.sides[0]!).id);
+  const line = told && foe ? fill(WORDS.rungTold, { told: told.group, foe: foe.group, n: teamOf(j, foe).length }) : fill(WORDS.rungLine, { quarrel: r.quarrel });
+  return { id: `rivals:rung:${r.n}`, kind: "rivals", title: fill(WORDS.rung, { a: r.sides[0]!.group, b: r.sides[1]!.group }), line, where: place(r.n, r.k), get: told ? WORDS.gets.rungOwed : WORDS.gets.rung, n: r.n, k: r.k, ...(at && { at: { x: at.x, z: at.z } }) };
+});
+/** Everyone who wants the Book. The page, following, the map and "that opened something" work for whatever is listed here. */
+const RIVALS: readonly Source[] = [crew, rungs, factions];
 
 const stories: Source = (j) => evenings.EVENINGS.flatMap((e): Quest[] => {
   const g = walked(j).includes(e.n) && evenings.ready(j, e) && !evenings.over(j, e) ? evenings.goalOf(j, e) : null;
@@ -160,6 +166,7 @@ export function finished(j: Journey): Set<string> {
   return new Set([
     ...(wonOnce(j) ? ["won"] : []), ...j.pages.map((p) => `page:${p}`), ...(j.factions?.done ?? []).map((s) => `step:${s}`),
     ...Object.entries(j.road?.crew ?? {}).flatMap(([n, r]) => (r === "won" ? [`crew:${n}`] : [])),
+    ...Object.entries(j.ladder ?? {}).flatMap(([n, r]) => (r.beat ? [`rung:${n}`] : [])),
     ...evenings.EVENINGS.filter((e) => evenings.over(j, e)).map((e) => `evening:${e.id}`),
     ...Object.entries(j.lodges ?? {}).flatMap(([id, s]) => (s > 1 ? [`lodge:${id}`] : [])), ...Array.from({ length: j.letters ?? 0 }, (_, i) => `letter:${i}`),
     ...Object.entries(j.hunts ?? {}).flatMap(([id, s]) => (s === DONE ? [`board:${id}`] : [])), ...[...j.party, ...j.journal].map((m) => `held:${m.id}`),

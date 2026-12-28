@@ -1,8 +1,9 @@
 // The rival ladder (#8482, docs/LADDER.md): the rules, and one climb of the first rung through the running game.
 import { expect, setDefaultTimeout, test } from "bun:test";
 import { chromePath, launchChrome, load, openTab, startVite, waitFor } from "./chrome-kit.ts";
-import { loadJourney, newJourney } from "../src/journey.ts";
+import { clearSection, loadJourney, newJourney } from "../src/journey.ts";
 import { dueled, favours, LADDER, ladderPage, leaderOf, leadersIn, leaderSpot, meetLeader, readLadder, teamOf, tellLeader } from "../src/ladder.ts";
+import { follow, followed, markOf, openedSince, quests } from "../src/quests.ts";
 
 setDefaultTimeout(180_000); // slow: vite serves the game cold, then the world builds in headless Chrome
 const fresh = () => newJourney(["hodag", "squonk", "agropelter"])!, who = (id: string) => leaderOf(id)!;
@@ -40,6 +41,26 @@ test("every leader has dry ground to stand on, apart from their rival, and is th
     expect([r.n, !!a && !!b && Math.hypot(a.x - b.x, a.z - b.z) > 8]).toEqual([r.n, true]);
   }
   expect(leadersIn(fresh(), 1)).toEqual([]);
+});
+
+test("the Book's quest list has the pair you reached, points at the other side once you talk, and drops them when one is beaten", () => {
+  const j = fresh(), listed = () => quests(j).filter((q) => q.id.startsWith("rivals:rung:")), me = leaderSpot("level")!, to = (id: string) => ({ x: leaderSpot(id)!.x, z: leaderSpot(id)!.z });
+  for (let k = 0; k < 4; k++) clearSection(j, 1, k);
+  expect(listed()).toEqual([]); // not reached: not a word about them
+  clearSection(j, 1, 4);
+  expect(listed()).toMatchObject([{ id: "rivals:rung:1", kind: "rivals", title: "The Second Opinion v. The Salt and Ember Society", n: 1, k: 5, at: to("level") }]);
+  expect(listed()[0]!.line).toContain(LADDER.rungs[0]!.quarrel);
+  expect(follow(j, "rivals:rung:1", me)).toBe(true);
+  tellLeader(j, who("level"));
+  expect(followed(loadJourney(JSON.stringify(j))!)).toMatchObject({ line: "You talked to The Second Opinion. Now beat The Salt and Ember Society. They bring 2 creatures.", at: to("brill") });
+  // the next region's pair is met, the first one beaten: only the open quarrel is left
+  for (let k = 5; k < 11; k++) clearSection(j, 1, k);
+  for (let k = 0; k < 8; k++) clearSection(j, 2, k);
+  expect(listed().map((q) => q.id)).toEqual(["rivals:rung:1", "rivals:rung:2"]);
+  const was = markOf(j);
+  dueled(j, who("brill"), true);
+  expect([listed().map((q) => q.id), followed(j)]).toEqual([["rivals:rung:2"], undefined]);
+  expect(openedSince(was, j)).not.toBeNull(); // a finish, like any other
 });
 
 test("a ladder nobody could climb is refused", () => {
