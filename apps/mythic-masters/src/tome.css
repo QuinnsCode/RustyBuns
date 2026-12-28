@@ -593,7 +593,7 @@
  * in the hand, no pills */
 .select.book .chip { background: none; border: 0; box-shadow: none; color: var(--ink-b); font-family: var(--f-hand); font-size: 17px; padding: 2px 6px; }
 .select.book .chip:has(+ .chip) { border-right: 1px solid var(--ink-line); border-radius: 0; }
-.select.book .circle { display: grid; gap: 10px; justify-items: start; padding: 10px; border: 2px dashed var(--ink-line); border-radius: 50% / 18%; }
+.select.book .circle { display: grid; gap: 10px; justify-items: start; padding: 10px; }
 .select.book .circle .go { color: #f6e8cb; font-family: var(--f-hand); font-size: 20px; }
 .select.book .circle .go:disabled { cursor: default; color: var(--blood); text-shadow: none; }
 .select.book .margin { margin: 0; font-family: var(--f-hand); font-size: 20px; color: var(--blood-hi); min-height: 2.6em; }
@@ -800,8 +800,9 @@ body:has(.title:not([hidden]), .select:not([hidden]), .result:not([hidden])) .co
 .select.book .tile:nth-child(odd) { transform: rotate(-0.8deg); } .select.book .tile:nth-child(even) { transform: rotate(0.7deg); }
 .select.book .tile.on { border-color: var(--blood); box-shadow: 0 0 0 2px rgba(123, 29, 20, 0.7), 1px 2px 0 rgba(70, 42, 18, 0.18); }
 
-.select.book .circle { border: 0; border-radius: 0; position: relative; padding: 18px 22px;
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 160' preserveAspectRatio='none' fill='none' stroke='%237b1d14' stroke-linecap='round'%3E%3Cpath d='M18 82q2 -66 184 -70q178 2 182 66q-2 68 -186 70q-176 -4 -178 -62' stroke-width='1.6' opacity='.55'/%3E%3Cpath d='M24 78q8 -58 178 -62q168 4 176 62q-6 62 -180 64q-168 -4 -174 -60' stroke-width='.8' stroke-dasharray='3 5' opacity='.5'/%3E%3Cpath d='M198 8l4 8M384 76l-8 4M200 152l-2 -8M16 82l8 -2' stroke-width='1.4' opacity='.6'/%3E%3C/svg%3E") center / 100% 100% no-repeat; }
+/* a box with round corners, its lines drawn as a frame: the corners keep their shape however wide the page is, so the words stay inside */
+.select.book .circle { position: relative; padding: 0 2px; border: 30px solid transparent; border-radius: 0;
+  border-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 90 90' width='90' height='90' fill='none' stroke='%237b1d14' stroke-linecap='round'%3E%3Cpath d='M30 3h30q27 0 27 27v30q0 27 -27 27h-30q-27 0 -27 -27v-30q0 -27 27 -27z' stroke-width='2.4' opacity='.6'/%3E%3Cpath d='M32.5 10h5M42.5 10h5M52.5 10h5M32.5 80h5M42.5 80h5M52.5 80h5M10 32.5v5M10 42.5v5M10 52.5v5M80 32.5v5M80 42.5v5M80 52.5v5M11 24q1 -4 3 -6.5M18 13.5q3 -2 6 -2.5M79 24q-1 -4 -3 -6.5M72 13.5q-3 -2 -6 -2.5M11 66q1 4 3 6.5M18 76.5q3 2 6 2.5M79 66q-1 4 -3 6.5M72 76.5q-3 2 -6 2.5' stroke-width='1.2' opacity='.5'/%3E%3C/svg%3E") 30 / 30px round; }
 @media (max-width: 760px) { @supports (-webkit-mask-box-image: none) {
   .select.book .picks > div { border-radius: 0; -webkit-mask-box-image: url("/paper/deckle.png") 48 / 32px round; }
 } }
@@ -1230,7 +1231,7 @@ body > .gc-dialog .gc-tab:not(.gc-prof)  {
   .journal .leaf.folio-on .folio .naming h1 { font-size: clamp(36px, 3.6vw, 56px); overflow-wrap: normal; } /* half a spread wide: a name breaks between words, never inside one */
   .journal .leaf.folio-on .folio::before { left: -14px; } /* the ruled margin in the outer margin, clear of the plate */
 }
-/* the versus circle glows along its chalk ring, not as a pink box (#3671 round 95): the pulse is a drop-shadow, so it
+/* the summoning box glows along its chalk line, not as a pink box (#3671 round 95): the pulse is a drop-shadow, so it
  * follows the drawn ring; the summoning seal is matte wax, lobed where it spread, its rim pressed, no glassy shine */
 .select.book .circle { animation: ring-glow 3s ease-in-out infinite; box-shadow: none; }
 @keyframes ring-glow { 0%, 100% { filter: drop-shadow(0 0 2px rgba(160, 30, 40, 0.35)); } 50% { filter: drop-shadow(0 0 7px rgba(200, 40, 50, 0.7)); } }
@@ -1421,7 +1422,7 @@ body.in-fight > .gc-dialog.gc-dialog { background: radial-gradient(ellipse at ce
 .select.book .slip .row { column-gap: 8px; }
 
 /* --- the Book's page fills the screen, and Set out is the one big thing to press (#4671) ---------------------- */
-.starters { padding: 16px; display: flex; }
+.starters { padding: 16px; display: flex; align-items: flex-start; } /* not stretched: on a phone the paper goes as far down as the cards do */
 .starters .sheet { flex: 1; width: 100%; min-height: calc(100dvh - 32px); margin: 0 auto; display: flex; flex-direction: column; }
 .starters .sheet > .five { flex: 1; align-content: center; margin: 12px auto; width: 100%; }
 .starters .card.starter .radar { max-width: 230px; }
@@ -1430,6 +1431,12 @@ body.in-fight > .gc-dialog.gc-dialog { background: radial-gradient(ellipse at ce
 /* a menu walked with the arrows or a pad: the button with the focus is ringed in ink, plain to see */
 .paper button:focus-visible, .title .menu button:focus-visible { outline: 3px solid var(--blood); outline-offset: 4px; }
 .paper .card.starter:focus-visible { transform: none; z-index: 4; }
+/* a short screen: smaller charts and a slimmer button, so it sits under the cards and not over them */
+@media (min-width: 900px) and (max-height: 860px) {
+  .starters .card.starter .radar { max-width: clamp(120px, 21vh, 180px); }
+  .starters .sheet > .five { margin: 4px auto; }
+  .paper #setOut { padding: 9px 40px; font-size: 24px; margin-top: 4px; }
+}
 /* on a phone the five scroll, and Set out stays under your thumb */
 @media (max-width: 899px) {
   .paper #setOut { position: sticky; bottom: 12px; z-index: 5; width: 100%; }
@@ -1827,6 +1834,8 @@ body.still #hud.bind-ready .bind { animation: none; filter: brightness(1.3) drop
 .world-hud .map { display: block; width: 100%; height: 100%; pointer-events: auto; cursor: pointer; }
 .world-hud .map-key { display: none; position: absolute; right: 4px; bottom: 2px; min-width: 24px; padding: 4px 6px; text-align: center; border: 1.5px solid var(--ink-b); border-radius: 4px; background: #e6d3a6; font: 400 15px/1 var(--f-book); pointer-events: none; }
 .world-hud .map-tools { display: none; }
+/* the card in the corner says only what to do; the bigger maps and the Book's page say all of it */
+.world-hud:not(.mid-map, .big-map) .where:has(.brief) .next, .world-hud:is(.mid-map, .big-map) .where .brief { display: none; }
 .world-hud.mid-map .place { width: min(460px, calc(100vw - 32px)); }
 .world-hud.mid-map .where { grid-template-columns: auto 1fr; align-items: baseline; gap: 4px 14px; margin: 14px 18px 0; }
 .world-hud.mid-map .where b { font-size: 28px; } .world-hud.mid-map .where .next { font-size: 19px; text-align: right; text-wrap: balance; }
@@ -1870,7 +1879,8 @@ body.still .book-dial .wheel { animation: none; }
 .book-dial .engraving { width: 100%; height: auto; color: inherit; stroke-width: 1.8; filter: none; }
 .book-dial .hint { position: absolute; left: 0; right: 0; top: calc(50% + min(200px, 46vw, 39vh) + 12px); margin: 0; text-align: center; font: italic 400 22px/1.3 var(--f-hand); color: #e6d3a6; text-shadow: 0 1px 3px #000, 0 0 8px #000; pointer-events: none; }
 @media (max-width: 640px) {
-  .world-hud:not(.mid-map, .big-map) .place { right: 10px; width: 168px; }
+  .world-hud:not(.mid-map, .big-map) .place { right: 10px; width: 156px; }
+  .world-hud:not(.mid-map, .big-map) .near { height: 88px; } .world-hud.in-cave:not(.mid-map, .big-map) .near { height: 58px; } /* off the run button, and off you */
   .world-hud .book { margin-left: -54px; }
   .world-hud.mid-map .book { visibility: hidden; }
   body:has(.book-dial:not([hidden])) .world-hud .place { visibility: hidden; }
@@ -1925,6 +1935,18 @@ body:has(#worldHud:not([hidden])):not(:has(.title:not([hidden]), .select:not([hi
 .happenings li { display: grid; grid-template-columns: 62px 26px 1fr; align-items: baseline; gap: 4px; padding: 7px 0; border-bottom: 1px solid rgba(60, 40, 20, 0.16); font-size: 17px; line-height: 1.35; }
 .happenings time { font: italic 400 16px/1.2 var(--f-hand); color: var(--ink-faded); }
 .happenings .mark { margin: 0; }
+
+/* what we are doing: five kinds, each in its own ink */
+.doing { --story: var(--blood); --rivals: #63305f; --side: #7a5310; --hunt: var(--moss); --catch: #23506e; }
+.k-story { --kind: var(--story); } .k-rivals { --kind: var(--rivals); } .k-side { --kind: var(--side); } .k-hunt { --kind: var(--hunt); } .k-catch { --kind: var(--catch); }
+.doing h3 { display: flex; align-items: center; gap: 8px; margin: 8px 0 0; font: 600 21px/1.1 var(--f-title); color: var(--kind) !important; }
+.doing h3 .icon { width: 22px; height: 22px; flex: none; }
+.doing ol { list-style: none; margin: 0; padding: 0; } .paper .doing li { margin: 0; padding: 0; } .doing p.dim { margin: 2px 0 4px 30px; font-size: 16px; }
+.paper .doing button { display: block; width: 100%; margin: 0; padding: 3px 8px 4px 30px; border: 1.5px solid transparent; border-radius: 6px; background: none; box-shadow: none; color: var(--ink-b); text-align: left; font: 400 17px/1.32 var(--f-book); white-space: normal; }
+.paper .doing button:hover { background: rgba(60, 40, 20, 0.07); }
+.paper .doing button[aria-pressed="true"] { border-color: var(--kind); background: rgba(255, 245, 220, 0.45); }
+.doing button b { font: 600 18px/1.2 var(--f-title); color: var(--kind); } .doing button .icon { width: 15px; height: 15px; margin-left: 6px; vertical-align: -2px; color: var(--kind); }
+.doing button span { display: block; } .doing button small { display: block; font-size: 15px; line-height: 1.3; color: var(--ink-faded); }
 
 /* the signs, and tracing one */
 .signs { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px 10px; }
@@ -2115,3 +2137,16 @@ body.still .world-hud .book[data-buzz] :is(svg), body.still .world-hud .book[dat
 .world-hud .toast.them { background: var(--grain), #f3ead0; } .world-hud .toast.them::after { border-top-color: #ece1c2; }
 @keyframes bubble-up { from { scale: 0.85; opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .world-hud .toast.bubble { animation: none; } } body.still .world-hud .toast.bubble { animation: none; }
+/* the list of everyone who wants the Book (src/ladder.ts): two names a line, the beaten one ruled out in rust, and a last line left bare */
+.wanted ol { list-style: none; margin: 6px 0 14px; padding: 0; counter-reset: rung; }
+.wanted li { position: relative; padding: 5px 0 5px 28px; border-bottom: 1px solid color-mix(in srgb, var(--ink-faded) 30%, transparent); counter-increment: rung; }
+.wanted li::before { content: counter(rung); position: absolute; left: 4px; top: 5px; font-family: var(--f-title); color: var(--ink-faded); }
+.wanted li.here { font-weight: 600; }
+.wanted li.here p { margin: 2px 0 0; font-weight: 400; }
+.wanted .vs { margin: 0 0.45em; color: var(--ink-faded); font-weight: 400; }
+.wanted .side { display: inline-block; }
+.wanted s, .result s.rust { text-decoration: line-through 2.5px var(--rust, #a4502a); opacity: 0.8; }
+.wanted .side .gloss { margin-left: 6px; font-family: var(--f-hand); font-size: 17px; font-weight: 400; color: var(--blood); }
+.wanted li.blank { min-height: 1.6em; border-bottom-style: dashed; }
+/* in a talk "Go on" and "Fight" are lines of the page like the answers are, with a hand and no wash behind them: ink, not the pale words a wash carries */
+.booktalk .replies button.go:not(:disabled) { color: var(--blood); text-shadow: none; }

@@ -22,9 +22,9 @@ Open `docs/story.html` for the map: regions as columns, the four kinds as rows, 
 | S1 | every playable region has 1 main, 2 sub, 3 side, 1 unlock | 100% | 1.00 |
 | S2 | every playable region's world names all 7 senses (place, life, weather, sound, people, history, craft) | 100% | 1.00 |
 | S3 | written beats tied to another arc (40% is full marks) | 100% | 1.00 |
-| S4 | written beats the game plays (built) | 49% | 0.49 |
+| S4 | written beats the game plays (built) | 51% | 0.51 |
 | S5 | world wants the game has (built) | 38% | 0.38 |
-| | **total** | | **3.87 of 5** |
+| | **total** | | **3.89 of 5** |
 
 ## Threads
 
@@ -48,7 +48,7 @@ Open `docs/story.html` for the map: regions as columns, the four kinds as rows, 
 | Evenings in the valley | side | 6 | 6 | A shopkeeper's rumour, a paste in a mining town, a child crying by a canal. |
 | Over the gulf | unlock | 1 | 1 | The south opens by who walks with you: the ahuizotl swims, and past the valley the road is water. |
 | Evenings in the south | side | 4 | 0 | A faith healer, a smugglers' bay, a diamond field, a storm chase. |
-| Tools of the road | unlock | 8 | 1 | What you carry decides where you can go: a lamp for the night, a radio for rumours, a canoe for the lakes, a bicycle for the island, a second pen for the Book. Each comes from someone you meet, at a level. |
+| Tools of the road | unlock | 8 | 3 | What you carry decides where you can go: a lamp for the night, a radio for rumours, a canoe for the lakes, a bicycle for the island, a second pen for the Book. Each comes from someone you meet, at a level. |
 | The under-roads | sub | 8 | 0 | Under every cave on the road the Underkin hide cryptids, and the Deepcut Company is buying the caves out from under them to clear the cryptids off a humming seam. Each region's cave is a pen to empty and a lease to break, and the last cave opens a road south that no faction follows. Bible: docs/UNDERGROUND.md. |
 
 ## 1. Pine Barrens
@@ -84,7 +84,7 @@ Region 1, from level 2.
 **unlock**
 
 - **Lit fires** (The Hatters of Ong's Hat; built). Every campfire you light is a rest and a place to travel back to. *Opens: travel between lit fires.*
-- **The lamp** (Lamplighters: First Lamp, level 3; idea). Wren Ashby gives you a Lamplighters' lamp. With it lit, the wild ones keep back a little after dark, and the dim lights on the night paths show you the way. *Opens: walking the night paths by lamp.* *After: First Lamp.*
+- **The lamp** (Lamplighters: First Lamp, level 3; built). Wren Ashby gives you a Lamplighters' lamp. With it lit, the wild ones keep back a little after dark, and the dim lights on the night paths show you the way. *Opens: walking the night paths by lamp.* *After: First Lamp.*
 - **The road to the Appalachian hollows** (Pine Barrens: Leeds Point, level 10; built, from the game). Beating Jersey Devil opens the road from the Pine Barrens to the Appalachian hollows; a gorge too wide to walk: bring a flier in your line-up (the Jersey Devil, once you have beaten it and bound it). *Opens: region 2, Appalachian hollows, from level 10 (needs a flier).* *After: Jersey Devil at Leeds Point.*
 - **The road to the Great North Woods** (Pine Barrens: Leeds Point, level 10; built, from the game). Beating Jersey Devil opens the road from the Pine Barrens to the Great North Woods. *Opens: region 3, Great North Woods, from level 18.* *After: Jersey Devil at Leeds Point.*
 - **A line-up of 4** (Pine Barrens: Leeds Point, level 10; built, from the game). Beating Jersey Devil gives the line-up one more place. *Opens: line-up slot 4.* *After: Jersey Devil at Leeds Point.*
@@ -195,7 +195,7 @@ Region 3, from level 18.
 
 **unlock**
 
-- **The canoe** (Great North Woods: Boundary Waters, level 21; idea). After the portage, the canoe is yours. Lakes and slow rivers in the north woods become roads. *Opens: paddling lakes and slow rivers.* *After: Portage.*
+- **The canoe** (Great North Woods: Boundary Waters, level 21; built). After the portage, the canoe is yours. Lakes and slow rivers in the north woods become roads. *Opens: paddling lakes and slow rivers.* *After: Portage.*
 - **The road to the Great Lakes and Lake Champlain** (Great North Woods: The hidebehind, level 26; built, from the game). Beating Hidebehind opens the road from the Great North Woods to the Great Lakes and Lake Champlain. *Opens: region 5, Great Lakes and Lake Champlain, from level 26.* *After: Hidebehind at The hidebehind.*
 
 **world**

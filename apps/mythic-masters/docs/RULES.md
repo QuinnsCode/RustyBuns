@@ -34,6 +34,7 @@ From the code: src/journey.ts atLevel; src/gap.ts GAP_OVER, GAP_FAR.
 
 - The beast that wins the fight earns all of its XP. The others in the line-up watched, and each gets 50% of it.
 - A win gives 10 XP for each level of the creature you beat. The next level costs 15 XP for each level you have now. Example: a level-5 beast needs 75 XP, and beating a level-4 creature gives 40.
+- Getting away from the Blue Ox gives every beast in the line-up XP too: 1 for each 3 metres you ran and 10 for each hoof that just missed, up to 300. A run under 40 metres gives none.
 
 From the code: src/journey.ts gainXp, shareXp, WATCH_SHARE, toNext.
 
@@ -48,8 +49,8 @@ From the code: src/journey.ts wound, heal, mend; src/world/nature.ts FORAGE_MEND
 ## 6. A knocked-out beast, who is next, and what a loss costs
 
 - When your beast is knocked out, the next one in the line-up can go in. The foe keeps the damage you did. A knocked-out beast stays out until a campfire or wild food.
-- You can also run back to the world. The beast that fell stays knocked out.
-- When the whole line-up is knocked out, you lose the fight. You go back to the trail, and the line-up is healed. You lose nothing else: no XP, no beasts, no cleared stones.
+- You can also run back to the world. You stay where you are. The beast that fell stays knocked out.
+- When the whole line-up is knocked out, you lose the fight. The line-up is healed. If a keeper or a region's boss beat you, you are a few steps short of it. If anything else did, you go back to the last stone you lit, or to the start of the road before the first. You lose nothing else: no XP, no beasts, no cleared stones.
 
 From the code: src/journey.ts nextUp, heal; src/main.ts (the result note); src/world/world.ts sendHome.
 
@@ -59,6 +60,7 @@ From the code: src/journey.ts nextUp, heal; src/main.ts (the result note); src/w
 - You can meet a region's boss before you reach its lair, in the wild or on a trail's stone. You can fight it there, but you cannot bind it until you have beaten it in its own lair.
 - The Book opens at its middle and you trace the creature's signs, one for each of its fields. A region's boss needs the Book's seal too. Trace 90% of each sign close enough and the creature is bound. No dice are rolled.
 - The weaker the creature is, the further off the line your hand may be, and the longer the ink lasts. A boss forgives less.
+- If you tracked it first, and you meet it inside the ring on your map, its signs are 15% easier to trace. You still have to wear it down as far.
 - You get 3 tries of ink in each fight. Ink runs out slowly while you draw and fast when you stray. If it runs dry, the creature tears free and the try is gone. The fight waits while you draw, except in a co-op fight, where your friends hold it off.
 - You cannot bind a creature that is knocked out. If you knock it out first, it gets away.
 - In a fight the Book says this itself, on its scrap of paper under the bind box: how far to wear the foe down, how many signs it takes, that a knocked-out one can't be bound, when to press, and how a try went. On a journey's first fight with ink, it says what ink is.

@@ -14,7 +14,7 @@ import { FIELDS, STRONG, typeMul } from "./fields.ts";
 import { GAP_FAR, GAP_OVER } from "./gap.ts";
 import {
   atLevel, baseLevel, bindBelow, gainXp, INK, MAULED, OUTNUMBERED, OWN_MAX, PARTY_FIRST, PARTY_MAX, PICKS, SAVE_KEY, SECTIONS, sectionLevel,
-  START_LEVEL, STARTERS, toNext, TRAIL_REGIONS, WATCH_SHARE, type Member,
+  START_LEVEL, STARTERS, toNext, TRACKED, TRAIL_REGIONS, WATCH_SHARE, type Member,
 } from "./journey.ts";
 import { MAX_PLAYERS } from "./net/party.ts";
 import { REGIONS } from "./regions.ts";
@@ -26,6 +26,7 @@ import { CLUES, HUNTS, LEVEL_UP, STEP } from "./world/hunts.ts";
 import { FORAGE_MEND } from "./world/nature.ts";
 import { BOSS_EVERY, CATCH_FAR, CATCH_NEAR, HOUSES, PATH_HALF } from "./world/night.ts";
 import { SHELTER_R } from "./world/poi.ts";
+import { MIN_RUN } from "./world/titans.ts";
 import { GATES, road, WILD_EVERY } from "./world/world.ts";
 
 export interface Rule {
@@ -100,6 +101,7 @@ export const RULES: Rule[] = [
     says: [
       `The beast that wins the fight earns all of its XP. The others in the line-up watched, and each gets ${Math.round(WATCH_SHARE * 100)}% of it.`,
       `A win gives ${XP_PER_LEVEL} XP for each level of the creature you beat. The next level costs ${NEXT_PER_LEVEL} XP for each level you have now. Example: a level-5 beast needs ${toNext(5)} XP, and beating a level-4 creature gives ${4 * XP_PER_LEVEL}.`,
+      `Getting away from the Blue Ox gives every beast in the line-up XP too: 1 for each 3 metres you ran and 10 for each hoof that just missed, up to 300. A run under ${MIN_RUN} metres gives none.`,
     ],
   },
   {
@@ -116,18 +118,19 @@ export const RULES: Rule[] = [
     numbers: {},
     says: [
       `When your beast is knocked out, the next one in the line-up can go in. The foe keeps the damage you did. A knocked-out beast stays out until a campfire or wild food.`,
-      `You can also run back to the world. The beast that fell stays knocked out.`,
-      `When the whole line-up is knocked out, you lose the fight. You go back to the trail, and the line-up is healed. You lose nothing else: no XP, no beasts, no cleared stones.`,
+      `You can also run back to the world. You stay where you are. The beast that fell stays knocked out.`,
+      `When the whole line-up is knocked out, you lose the fight. The line-up is healed. If a keeper or a region's boss beat you, you are a few steps short of it. If anything else did, you go back to the last stone you lit, or to the start of the road before the first. You lose nothing else: no XP, no beasts, no cleared stones.`,
     ],
   },
   {
     n: 7, title: "Binding", from: "src/journey.ts INK, bindBelow, bindEase, elusive; src/sigils.ts signsFor, reach, ENOUGH; src/ink.ts",
-    numbers: { INK, "bindBelow(false) %": pc(bindBelow(false)), "bindBelow(true) %": pc(bindBelow(true)), "ENOUGH %": pc(ENOUGH) },
+    numbers: { INK, "TRACKED %": pc(TRACKED), "bindBelow(false) %": pc(bindBelow(false)), "bindBelow(true) %": pc(bindBelow(true)), "ENOUGH %": pc(ENOUGH) },
     says: [
       `You can try to bind a creature when its health is under ${pc(bindBelow(false))}%. For a region's boss it must be under ${pc(bindBelow(true))}%. Press ${key("bind")}.`,
       "You can meet a region's boss before you reach its lair, in the wild or on a trail's stone. You can fight it there, but you cannot bind it until you have beaten it in its own lair.",
       `The Book opens at its middle and you trace the creature's signs, one for each of its fields. A region's boss needs the Book's seal too. Trace ${pc(ENOUGH)}% of each sign close enough and the creature is bound. No dice are rolled.`,
       `The weaker the creature is, the further off the line your hand may be, and the longer the ink lasts. A boss forgives less.`,
+      `If you tracked it first, and you meet it inside the ring on your map, its signs are ${pc(TRACKED)}% easier to trace. You still have to wear it down as far.`,
       `You get ${INK} tries of ink in each fight. Ink runs out slowly while you draw and fast when you stray. If it runs dry, the creature tears free and the try is gone. The fight waits while you draw, except in a co-op fight, where your friends hold it off.`,
       `You cannot bind a creature that is knocked out. If you knock it out first, it gets away.`,
       `In a fight the Book says this itself, on its scrap of paper under the bind box: how far to wear the foe down, how many signs it takes, that a knocked-out one can't be bound, when to press, and how a try went. On a journey's first fight with ink, it says what ink is.`,

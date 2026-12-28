@@ -5,7 +5,7 @@
 // that you release one to bind another (src/released.ts says what a released one does to the country it is let go in).
 // No three.js and no DOM: main.ts draws it, src/world/trail.ts lays the sections on the ground, the tests play it.
 import { clamp } from "@rustybuns/util";
-import { arr, check, int, num, obj, oneOf, opt, rec, str, type Of } from "@rustybuns/util/guard";
+import { arr, check, int, maybe, num, obj, oneOf, opt, rec, str, type Of } from "@rustybuns/util/guard";
 import { REGIONS, type Region } from "./regions.ts";
 import { ARCHETYPES, creature, ROSTER, type Creature } from "./roster.ts";
 import { HAND } from "./sections.ts";
@@ -30,6 +30,8 @@ export const PARTY_FIRST = 3, PARTY_MAX = 5;
 export const OWN_MAX = 9;
 /** The line-up a save from before the cap could hold; `loadJourney` moves the extra into the Compendium. */
 const PARTY_OLD = 6;
+/** The tools of the road (src/world/tools.ts). */
+export const TOOLS = ["lamp", "canoe"] as const;
 export const SECTIONS = 12; // the last is the region's mythic, at its arena
 
 export interface Section {
@@ -48,7 +50,7 @@ export interface Section {
 // The Pine Barrens, Batsto to Leeds Point. Every line is checkable: the Pinelands National Reserve, the bog-iron
 // villages, cedar water, Apple Pie Hill's fire tower, the dwarf pine plains, the 1909 week of sightings.
 const PINE_BARRENS: [name: string, lore: string, wilds: string[], keeper: string][] = [
-  ["Batsto Village", "Batsto was a bog-iron village from the 1760s: the iron came out of the streams themselves, rusted into the bog bottoms.", ["wampus-cat", "hidebehind"], "wampus-cat"],
+  ["Batsto Village", "Batsto was a bog-iron village from the 1760s: the iron came out of the streams themselves, rusted into the bog bottoms.", ["wampus-cat", "hidebehind", "teakettler"], "wampus-cat"],
   ["Mullica River", "Cedar water: Pine Barrens rivers run the colour of tea, stained by the tannins of Atlantic white cedar and the iron in the sand.", ["hidebehind", "wampus-cat"], "hidebehind"],
   ["Wharton Forest", "The Pinelands National Reserve covers about 1.1 million acres, close to a quarter of New Jersey, on sand that holds a vast aquifer.", ["wampus-cat", "hidebehind", "chupacabra"], "chupacabra"],
   ["Atsion Lake", "Atsion was another iron town; its lake, dammed from the Mullica's headwaters, is as brown and clear as the rivers that fill it.", ["champ", "wampus-cat"], "champ"],
@@ -159,7 +161,11 @@ export const WATCH_SHARE = 0.5;
 
 /** Gives `m` the XP (`share` of it) for beating a creature of `foeLevel`; how many levels it went up. */
 export function gainXp(m: Member, foeLevel: number, share = 1): number {
-  m.xp += Math.round(foeLevel * 10 * share);
+  return earnXp(m, Math.round(foeLevel * 10 * share));
+}
+/** Gives `m` `xp`; how many levels it went up. */
+export function earnXp(m: Member, xp: number): number {
+  m.xp += xp;
   let up = 0;
   while (m.xp >= toNext(m.level) && m.level < 100) { m.xp -= toNext(m.level); m.level++; up++; }
   return up;
@@ -175,12 +181,18 @@ export function shareXp(party: Member[], fighter: Member, foeLevel: number): num
 export const INK = 3; // tries per fight
 /** Health (as a fraction of full) below which a creature can be bound: a wild one when worn down, a mythic when nearly out. */
 export const bindBelow = (mythic: boolean) => (mythic ? 0.3 : 0.45);
+/** How much easier the signs of one you tracked to its ring are (src/world/tracks.ts). It can't be tried any sooner. */
+export const TRACKED = 0.15;
 /** How easy its signs are to trace (src/sigils.ts), or null while it is too strong to bind at all: 0 at `bindBelow`, 1 as
  *  its health goes to nothing. A trace close enough always binds; there are no dice. */
-export function bindEase(hpFrac: number, mythic: boolean): number | null {
+export function bindEase(hpFrac: number, mythic: boolean, tracked = false): number | null {
   const top = bindBelow(mythic);
-  return hpFrac > top ? null : 1 - clamp(hpFrac / top, 0, 1);
+  return hpFrac > top ? null : Math.min(1, 1 - clamp(hpFrac / top, 0, 1) + (tracked ? TRACKED : 0));
 }
+
+/** Where you stood on the open ground: a region's number and metres on the map. */
+export const Place = obj({ n: int(1, 64), x: num(0, 1e6), z: num(0, 1e6) });
+export type Place = Of<typeof Place>;
 
 // --- the save: your line-up, the journal, what you've seen, how far each trail goes --------------------------------
 export const Journey = obj({
@@ -199,6 +211,10 @@ export const Journey = obj({
   sights: arr(str(40), 2000, { drop: true }),
   /** Sighting-board contracts (src/world/hunts.ts, by board id): 0 taken, 1-3 signs read, 4 closed. */
   hunts: opt(rec(int(0, 4), 500)),
+  /** The cryptids you are tracking (src/world/tracks.ts), by id: the region, the den, the signs found and where you began. */
+  tracks: opt(rec(obj({ n: int(1, 64), den: str(24), s: int(0, 3), x: opt(num(-1e6, 1e6)), z: opt(num(-1e6, 1e6)) }), 100)),
+  /** What you asked the Book to point at (src/quests.ts), by its id. Missing, it points down the road. */
+  follow: opt(str(80)),
   /** The clues heard in each region (src/cases.ts), by region number, in the order heard. Missing on a save from before cases. */
   cases: opt(rec(arr(str(32), 12), 64)),
   /** Nights begun on this journey (src/world/night.ts); missing until the first, which Gary walks with you. */
@@ -229,8 +245,13 @@ export const Journey = obj({
   /** Who you met on the road (src/road.ts): how each show of the Second Opinion went, by region, and your answer at each
    * chance meeting. Missing until the first. */
   road: opt(obj({ crew: rec(oneOf(["won", "lost"] as const), 64), met: rec(str(16), 200) })),
+  /** The rival ladder (src/ladder.ts), by its rung's region: the leader you told about the other, and the one you beat.
+   * Missing until the first. */
+  ladder: opt(rec(obj({ told: opt(str(20)), beat: opt(str(20)) }), 64)),
   /** The evenings (src/world/evenings.ts), by story id: the spots done, in order. Missing until the first. */
   evenings: opt(rec(arr(str(16), 40, { drop: true }), 32)),
+  /** The tools of the road you have been handed (src/world/tools.ts), in order. Missing until the first. */
+  tools: opt(arr(oneOf(TOOLS), 8, { drop: true })),
   /** Secret society lodges (src/world/lodges.ts), by society id: 1 once its puzzle opened it, 2 once a member handed you
    * its token and quest step. Missing until the first opens. */
   lodges: opt(rec(int(0, 2), 64)),
@@ -240,8 +261,8 @@ export const Journey = obj({
   /** The cryptids you let go, where and at what level: the wild ones there answer to them (src/released.ts). */
   released: opt(arr(Released, 200, { drop: true })),
   /** The titans (src/world/titans.ts), by id: times you lived through one (the first writes its page) and times it took
-   * you. Missing until the first. */
-  titans: opt(rec(obj({ lived: int(0, 100_000), taken: int(0, 100_000) }), 16)),
+   * you, and the most metres you ran from the ox and got away. Missing until the first. */
+  titans: opt(rec(obj({ lived: int(0, 100_000), taken: int(0, 100_000), best: opt(int(0, 100_000)) }), 16)),
   /** The last thing that happened on the journey, for the Book's recap when you come back (src/next.ts): a bind (its
    * creature and where), a release (its creature, in region n) or a keeper beaten (section k of region n). Missing on a
    * save from before the recap, and until the first. */
@@ -251,10 +272,14 @@ export const Journey = obj({
   log: opt(arr(obj({ at: num(0, 1e14), kind: oneOf(["keeper", "lost"] as const), n: int(0, 64), k: opt(int(0, SECTIONS)), id: opt(str(64)) }), 200, { drop: true })),
   /** What the Book wrote to you in its Journal and what you said back (src/told.ts), oldest first. Missing until the first. */
   told: opt(arr(obj({ at: num(0, 1e14), by: oneOf(["book", "you"] as const), line: str(400) }), 80, { drop: true })),
+  /** Where you stood last, for Continue (world/trail.ts resumeAt). Missing on a save from before it; a wrong one is
+   * dropped and the rest of the save kept. */
+  at: maybe(Place),
   /** The guide steps the Book has shown on this journey, "track.step" (src/guides.ts): each shows once. Missing until the first. */
   guides: opt(arr(str(40), 100, { drop: true })),
 });
 export type Journey = Of<typeof Journey>;
+export type Tool = (typeof TOOLS)[number];
 
 export const SAVE_KEY = "mythic-masters.journey";
 

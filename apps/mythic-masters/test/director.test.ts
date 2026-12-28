@@ -80,6 +80,17 @@ describe("the director", () => {
     expect(d.stage.freeze).toBe(0);
   });
 
+  test("one you asked for by name: nobody says they don't know what it is (#8482)", () => {
+    for (const known of ["new", "met"] as const) for (const bound of [0, 8, 30]) {
+      const s = intro({ ...wampus, known, bound, asked: true }, at, 1.2, 0), d = new Director();
+      d.play(s);
+      const said = [...run(d, s.seconds - 1), ...(d.stage.file?.rows ?? [])].join(" ");
+      expect(said).toContain("Wampus Cat");
+      expect(said).not.toMatch(/don't know|REDACTED|drowned/);
+      expect([d.stage.title?.text, d.stage.muffle]).toEqual(["Wampus Cat", 0]);
+    }
+  });
+
   test("the trail talks without holding you, a held scene cuts it off, and a gag tells once", () => {
     const d = new Director();
     d.play(trail("pine-barrens", 1));
@@ -135,7 +146,7 @@ describe("the director", () => {
 
   test("binding the first of a kind lifts the bars and clears the noise, and says when your clearance goes up", () => {
     for (const [bound, raised] of [[3, true], [4, false]] as const) {
-      const d = new Director(), s = identified("wampus-cat", "Wampus Cat", bound, at, 0);
+      const d = new Director(), s = identified("wampus-cat", "Wampus Cat", bound, at);
       d.play(s);
       run(d, 0.6);
       expect(d.stage.muffle).toBeGreaterThan(0.4);

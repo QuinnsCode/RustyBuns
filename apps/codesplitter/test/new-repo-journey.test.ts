@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { buildLucide } from "../src/lucide-subset.ts";
+import { push } from "../src/git.ts";
 import { local, post } from "./app-kit.ts";
 import { closeView, openView, pageServer } from "./webview.ts";
 
@@ -131,4 +132,19 @@ test.skipIf(!browser)("eqosys's Make door, for a game already made, opens it ins
   await until(`!window.oldPage && document.readyState === "complete"`, "the page loaded afresh");
   await until(`/^#\\/[rf]\\/ryan\\/moon-golf(\\/|$)/.test(location.hash)`, "the game's own page");
   expect(await ev(`!!document.querySelector("#starter-yes")`)).toBe(false);
+});
+
+test.skipIf(!browser)("a file opened while its repo is still being copied in says so, and shows by itself once it lands (#8518)", async () => {
+  const artifact = "ryan--slow-copy", landed = Promise.withResolvers<void>();
+  const art = await call.artifacts.create(artifact);
+  await push(art.remote, art.token, { changes: { "notes.md": "landed at last\n" }, message: "upstream", author: "upstream" });
+  // The row a dig leaves, made after the push, so no file of it is open here yet.
+  await call.env.DB.prepare("INSERT INTO repos (owner, name, visibility, created_at, artifact, artifact_remote, branch) VALUES ('ryan', 'slow-copy', 'public', ?, ?, ?, 'main')").bind(Date.now(), artifact, art.remote).run();
+  const copy = call.artifacts.forking(artifact, () => landed.promise);
+  await ev(`location.hash = "#/f/ryan/slow-copy/notes.md"`);
+  await until(`document.querySelector("#app").innerText.includes("still being copied in")`, "the page saying the repo is still being copied in");
+  expect(await ev(`document.querySelector("#app").innerText`)).not.toContain("Something went wrong");
+  landed.resolve();
+  await copy;
+  await until(`document.querySelector("#lines")?.textContent.includes("landed at last")`, "the file, with no reload");
 });

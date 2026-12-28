@@ -38,6 +38,19 @@ export class Culled {
     }
   }
 
+  /** Takes the instances within `r` metres of (x, z) out of what is planted, for good: where each stood and its colour. */
+  take(x: number, z: number, r: number): { stood: THREE.Matrix4; color: THREE.Color }[] {
+    const out: { stood: THREE.Matrix4; color: THREE.Color }[] = [];
+    for (let i = this.n - 1; i >= 0; i--) {
+      const o = i * 16;
+      if (Math.hypot(this.mat[o + 12]! - x, this.mat[o + 14]! - z) >= r) continue;
+      out.push({ stood: new THREE.Matrix4().fromArray(this.mat, o), color: this.col ? new THREE.Color().fromArray(this.col, i * 3) : new THREE.Color(1, 1, 1) });
+      this.mat.copyWithin(o, o + 16, this.n * 16); this.sph.copyWithin(i * 4, i * 4 + 4, this.n * 4); this.col?.copyWithin(i * 3, i * 3 + 3, this.n * 3);
+      this.n--;
+    }
+    return out;
+  }
+
   /** Writes the kept instances inside `frustum` (each sphere grown by `margin` metres) into the mesh; returns how many. */
   show(frustum: THREE.Frustum, margin: number): number {
     const out = this.mesh.instanceMatrix.array as Float32Array, oc = this.mesh.instanceColor?.array as Float32Array | undefined, planes = frustum.planes;
