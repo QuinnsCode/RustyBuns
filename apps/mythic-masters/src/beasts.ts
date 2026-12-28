@@ -1028,6 +1028,7 @@ export class Puppet {
   private hangs: { j: number; to: number; thick: number; way: THREE.Quaternion; was: THREE.Quaternion | null; laid: boolean }[][] = [];
   /** The hips' and shoulders' bones on four legs or more, past the root. */
   private readonly girdle = new Set<number>();
+  private readonly stiffened = new Map<number, THREE.Quaternion>();
   /** The legs with no knee to fold: the floor holds the body up by them. */
   private readonly stiffParts = new Set<number>();
   /** The limbs that hang (an upright beast's arms, a fin, a second tail): the top bone of each, the tip it swings. */
@@ -2572,13 +2573,26 @@ export class Puppet {
     return side * (swing + (hi - swing) * smooth(Math.min(1, Math.abs(x) / (0.12 * this.beast.sheet.height))));
   }
 
+  /** Bend the back between the legs less (`stiffen`). What else hangs from it, a wing, the neck, the tail, goes on pointing where the solver had it. */
+  private stiffBack(most: number) {
+    this.bones.forEach(({ quaternion: q }, j) => {
+      const on = this.stiffened.get(this.ik.parents[j]!), own = this.girdle.has(j);
+      if (!on && !own) return;
+      if (!own) { q.premultiply(on!); return; }
+      const was = this.q.copy(q);
+      stiffen(q, most);
+      // `off`: from how this bone lies now back to how the solver had it
+      const off = this.stiffened.get(j) ?? new THREE.Quaternion(); this.stiffened.set(j, off);
+      off.copy(q).invert(); if (on) off.multiply(on); off.multiply(was);
+    });
+  }
   /** Finish the solver's answer (#8226). It weighs every goal against the others, so the hips sit a little off theirs and
    *  the joints shiver as it changes its mind: put the hips exactly on their goal and ease each joint's turn after it. */
   private settle(dt: number, flying: boolean, rx: number, ry: number, rz: number) {
     const k = this.easedSet ? 1 - Math.exp(-(flying ? FOLLOW.fly : FOLLOW.walk) * dt) : 1, q = this.q;
     this.easedSet = true;
+    if (this.stout) this.stiffBack(this.stout.back);
     this.bones.forEach((bone, j) => {
-      if (this.stout && this.girdle.has(j)) stiffen(bone.quaternion, this.stout.back);
       for (const e of this.eased) { q.fromArray(e, j * 4); if (k < 1) bone.quaternion.copy(q.slerp(bone.quaternion, k)); bone.quaternion.toArray(e, j * 4); }
     });
     this.bones[0]!.position.set(this.rest.x + rx, this.rest.y + ry, this.rest.z + rz);
