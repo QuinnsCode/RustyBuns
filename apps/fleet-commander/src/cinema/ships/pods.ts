@@ -4,8 +4,8 @@ import { type Kit, type P, type Quad, type Solid, add as V, on, sub4 } from "./k
 import { type Hide, bar, hide } from "./graft.ts";
 import { rib } from "./parts.ts";
 
-/** A body lying along x, from its foot `x0` to its head `x1`, its middle at (`y`, `z`). `head`: how much of it narrows to a blunt end. `out`: the side it shows the world. */
-export type Body = { x0: number; x1: number; y: number; z: number; h: number; w: number; head?: number; out?: 1 | -1; coat?: Solid };
+/** A body lying along x, from its foot `x0` to its head `x1`, its middle at (`y`, `z`). `head`: how much of it narrows to a blunt end. `out`: the side it shows the world. `bare`: no gun stands on it, so from very far off it can be one plain block. */
+export type Body = { x0: number; x1: number; y: number; z: number; h: number; w: number; head?: number; out?: 1 | -1; coat?: Solid; bare?: boolean };
 
 /** A flange: a square frame standing proud round the body, with a row of bolts on its face. */
 function flange(k: Kit, x: number, b: Body, grow: number, long: number, cut: number, coat: Solid = "frame") {
@@ -22,6 +22,7 @@ function fins(k: Kit, q: Quad, pitch: number, deep: number) {
 /** Cast and bolted, like a ship's diesel: square blocks between flanges, every other one finned, and a stepped blunt head. */
 export function body(k: Kit, b: Body) {
   const m = Math.min(b.h, b.w), cut = m * 0.13, L = b.x1 - b.x0, head = b.head ?? 0, end = b.x1 - head, n = Math.max(1, Math.round((end - b.x0) / (m * 0.62))), d = (end - b.x0) / n, o: Hide = { size: [m * 0.5, m * 0.3], over: 5200, gaps: 0.012, coat: b.coat ?? "band" };
+  if (!k.detail && b.bare) return k.hull([rib(b.x0, b.y, b.z, b.w, b.h, cut, cut), rib(end, b.y, b.z, b.w, b.h, cut, cut), ...(head ? [rib(b.x1, b.y, b.z, b.w * 0.6, b.h * 0.6, cut, cut)] : [])], (q) => k.quad(o.coat!, q));
   for (let i = 0; i < n; i++) { const a = b.x0 + i * d, e = a + d, c: Solid = i % 3 === 2 ? "armour" : o.coat!;
     k.hull([rib(a, b.y, b.z, b.w, b.h, cut, cut), rib(e, b.y, b.z, b.w, b.h, cut, cut)], (q, _, j) => { const side = j === 2 || j === 6; if (side && i % 2 === (n > 2 ? 1 : 0)) fins(k, sub4(q, 0.04, 0.96, 0, 1), m * 0.062, m * 0.055); else hide(k, q, { ...o, coat: c, ...(j % 2 ? { over: 1e9, size: [m * 0.7, m * 0.3] as const } : {}) }); });
   }
@@ -38,7 +39,7 @@ export function body(k: Kit, b: Body) {
 /** The housing of a stolen drive: the same thing, short, with nothing on its foot where the bell comes out. */
 export function housing(k: Kit, a: number, l: number, y: number, z: number, h: number, w: number) {
   k.hot(0.15, () => {
-    body(k, { x0: a, x1: a + l, y, z, h, w, coat: "haze" });
+    body(k, { x0: a, x1: a + l, y, z, h, w, coat: "haze", bare: true });
     // The plate the bell is bolted to.
     k.block("frame", a - Math.min(h, w) * 0.03, y, z, Math.min(h, w) * 0.09, h * 0.94, w * 0.94, 1.6);
   });

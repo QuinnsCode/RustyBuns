@@ -20,9 +20,12 @@ const PAINT: readonly Solid[] = ["armour", "armour", "band", "armour", "metal", 
 /** One berth on side `s`: a pipe with a flanged mouth. What is in it: the sled a craft rides out on under a work light, a lid, or nothing. */
 function berth(k: Kit, x: number, y: number, s: 1 | -1) {
   const at: P = [x, y, s * IN], out: P = [0, 0, s], l = OUT - IN, coat = PAINT[Math.floor(k.r() * PAINT.length)]!, what = k.r();
+  // From very far off: a pipe, and what shuts it or the dark in it.
+  if (!k.detail) { k.lathe(coat, at, out, [[2, R], [l, R]]); const c = (i: number): P => { const a = (i / 8) * Math.PI * 2; return [x + Math.cos(a) * R, y + Math.sin(a) * R, s * OUT]; }, lid = what < 0.34 ? PAINT[Math.floor(k.r() * PAINT.length)]! : "dark"; for (const [a, b, d, e] of [[0, 1, 2, 3], [0, 3, 4, 7], [4, 5, 6, 7]] as const) k.quad(lid, away([c(a), c(b), c(d), c(e)], [x, y, 0])); return; }
   k.lathe(coat, at, out, [[2, R], [l * 0.45, R]], 32); k.lathe(k.r() < 0.4 ? "armour" : coat, at, out, [[l * 0.45, R], [l - 12, R]], 32); k.lathe("weld", at, out, [[l * 0.45 - 0.8, R], [l * 0.45, R + 0.7], [l * 0.45 + 0.8, R]], 32);
   k.lathe("frame", at, out, [[l - 12, R], [l - 12, R + 2.4], [l, R + 2.4], [l + 1.5, R - 1.5], [l + 1.5, R - 4.5]], 32);
-  for (let i = 0; i < 10; i++) { const a = ((i + 0.5) / 10) * Math.PI * 2; k.tube("metal", [x + Math.cos(a) * (R - 0.4), y + Math.sin(a) * (R - 0.4), s * (OUT + 0.8)], [x + Math.cos(a) * (R - 0.4), y + Math.sin(a) * (R - 0.4), s * (OUT + 2.6)], 1.2, 1.2, 6, true); }
+  for (let i = 0; i < 10; i++) { const a = ((i + 0.5) / 10) * Math.PI * 2, bx = x + Math.cos(a) * (R - 0.4), by = y + Math.sin(a) * (R - 0.4), bz = s * (OUT + 2.6);
+    k.near(() => k.tube("metal", [bx, by, s * (OUT + 0.8)], [bx, by, bz], 1.2, 1.2, 6, true)); if (!k.fine) k.quad("metal", away([[bx - 1.1, by - 1.1, bz], [bx + 1.1, by - 1.1, bz], [bx + 1.1, by + 1.1, bz], [bx - 1.1, by + 1.1, bz]], [bx, by, 0]), { tone: [0.5, 0.5] }); }
   if (what < 0.34) {
     // Shut: a dished lid on a hinge, with a bar across it.
     const c = PAINT[Math.floor(k.r() * PAINT.length)]!; k.lathe(c, at, out, [[l - 3, R - 4.5], [l, R - 5], [l + 4, R * 0.55], [l + 5, 0]], 32); bar(k, [x - R * 0.72, y, s * (OUT + 4.6)], [x + R * 0.72, y, s * (OUT + 4.6)], 4.4, 3, "metal", [0, 0, s]); k.block("dark", x, y + R - 1, s * (OUT + 1), 13, 6, 6, 0.5);
@@ -69,14 +72,14 @@ export function hive(k: Kit) {
   k.seamless = true;
   // ---- the bone: a truss off a dry dock, with her fuel and everything else that wouldn't fit anywhere ----
   girder(k, -400, 456, 0, 0, 132, 124, 9, 15, [6]);
-  body(k, { x0: -366, x1: -136, y: 4, z: 0, h: 92, w: 92, coat: "primer" }); body(k, { x0: -56, x1: 136, y: 10, z: 24, h: 66, w: 62, coat: "band" }); body(k, { x0: -50, x1: 128, y: -20, z: -30, h: 56, w: 52, coat: "armour", out: -1 });
+  body(k, { x0: -366, x1: -136, y: 4, z: 0, h: 92, w: 92, coat: "primer", bare: true }); body(k, { x0: -56, x1: 136, y: 10, z: 24, h: 66, w: 62, coat: "band", bare: true }); body(k, { x0: -50, x1: 128, y: -20, z: -30, h: 56, w: 52, coat: "armour", out: -1, bare: true });
   pipes(k, [[-396, -44, 0], [450, -44, 0]], 3, 6, [0, 0, 1]); pipes(k, [[150, 26, -34], [452, 26, -34]], 2, 9, [0, 1, 0], "armour");
   // ---- the engines ----
   k.block("frame", -392, 0, 0, 18, 176, 292, 2); for (const y of [1, -1]) ibeam(k, [-398, y * 76, -150], [-398, y * 76, 150], 20, 22, "frame", [1, 0, 0]);
   DRIVES.hive.forEach(([x, y, z, r], i) => {
     if (i < 2) return stolen(k, x, y, z, r, 112, 164, 134, [z > 0 ? 1 : -1]);
     // And one of their own on the end of each stack, on a tank off a tug.
-    const s = Math.sign(z); thruster(k, x, y, z, r, 18); body(k, { x0: -553, x1: -436, y, z, h: 102, w: 104, coat: s > 0 ? "olive" : "band", out: s > 0 ? 1 : -1 }); for (const a of [0.8, 2.35, 3.9, 5.5]) bar(k, [-500, y + Math.cos(a) * 54, z + Math.sin(a) * 54], [X0 - 4, y + Math.cos(a) * 74, z + Math.sin(a) * 62], 9, 11);
+    const s = Math.sign(z); thruster(k, x, y, z, r, 18); body(k, { x0: -553, x1: -436, y, z, h: 102, w: 104, coat: s > 0 ? "olive" : "band", out: s > 0 ? 1 : -1, bare: true }); for (const a of [0.8, 2.35, 3.9, 5.5]) bar(k, [-500, y + Math.cos(a) * 54, z + Math.sin(a) * 54], [X0 - 4, y + Math.cos(a) * 74, z + Math.sin(a) * 62], 9, 11);
     pipes(k, [[-470, y - 62, z], [X0 + 4, y - 62, z]], 2, 4, [0, 0, 1]);
   });
   // ---- the stacks, and the arms they are hung by: two deep beams, a brace, a tunnel for the crew ----

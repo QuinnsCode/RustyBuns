@@ -18,13 +18,14 @@ export function bar(k: Kit, a: P, b: P, w: number, h: number, coat: Solid = "fra
 }
 /** An I-beam: two flanges and a web, with stiffeners. */
 export function ibeam(k: Kit, a: P, b: P, w: number, h: number, coat: Solid = "frame", up: P = [0, 1, 0]) {
+  if (!k.detail) return bar(k, a, b, w, h, coat, up);
   const u = N(D(a, b)), v = N(X(u, up)), n = N(X(v, u)), t = Math.max(1.2, h * 0.09), l = L(D(a, b));
   for (const s of [1, -1]) bar(k, V(a, n, s * (h - t) / 2), V(b, n, s * (h - t) / 2), w, t, coat, up, 0.3);
   bar(k, a, b, w * 0.16, h - t, coat, up, 0); const m = Math.max(2, Math.round(l / (h * 1.1)));
   for (let i = 0; i <= m; i++) { const p = mix(a, b, (0.02 + (i / m) * 0.96)); bar(k, V(p, u, -t / 2), V(p, u, t / 2), w * 0.92, h - t, coat, up, 0); }
 }
-/** A run of weld along a line. */
-const bead = (k: Kit, a: P, b: P, r = 0.5) => k.tube("weld", a, b, r, r, 5);
+/** A run of weld along a line: thinner than a pixel from where the far ship is seen. */
+const bead = (k: Kit, a: P, b: P, r = 0.5) => k.near(() => k.tube("weld", a, b, r, r, 5));
 /** An open box girder along the ship, (`y`, `z`) its middle: four chords, posts, a diagonal a bay, a plate at each joint. `gone`: which bays have been cut and bridged with a splint. */
 export function girder(k: Kit, x0: number, x1: number, y: number, z: number, h: number, w: number, bays: number, t = 9, gone: readonly number[] = []) {
   const c = (x: number, i: number): P => [x, y + ([1, 1, -1, -1][i]! * h) / 2, z + ([1, -1, -1, 1][i]! * w) / 2], d = (x1 - x0) / bays;
@@ -32,7 +33,7 @@ export function girder(k: Kit, x0: number, x1: number, y: number, z: number, h: 
   for (let b = 0; b <= bays; b++) { const x = x0 + b * d; for (let i = 0; i < 4; i++) { const j = (i + 1) % 4, side = i % 2 === 1;
     bar(k, c(x, i), c(x, j), t * 0.7, t * 0.7, "frame", [1, 0, 0]);
     if (b < bays && side) { const [p, q] = b % 2 ? [c(x, i), c(x + d, j)] : [c(x, j), c(x + d, i)]; bar(k, p, q, t * 0.5, t * 0.75, b % 3 ? "frame" : "armour"); }
-    if (side) { const o = i === 1 ? -1 : 1; for (const e of [i, j]) { const p = c(x, e), s = t * 1.15, f = o * t * 0.52, up = p[1] > y ? -1 : 1; k.plate("frame", away([[p[0] - s, p[1] + up * s * 0.4 - s, p[2] + f], [p[0] + s, p[1] + up * s * 0.4 - s, p[2] + f], [p[0] + s, p[1] + up * s * 0.4 + s, p[2] + f], [p[0] - s, p[1] + up * s * 0.4 + s, p[2] + f]], [x, y, z]), 0.9, 0.2); } }
+    if (side && k.detail) { const o = i === 1 ? -1 : 1; for (const e of [i, j]) { const p = c(x, e), s = t * 1.15, f = o * t * 0.52, up = p[1] > y ? -1 : 1; k.plate("frame", away([[p[0] - s, p[1] + up * s * 0.4 - s, p[2] + f], [p[0] + s, p[1] + up * s * 0.4 - s, p[2] + f], [p[0] + s, p[1] + up * s * 0.4 + s, p[2] + f], [p[0] - s, p[1] + up * s * 0.4 + s, p[2] + f]], [x, y, z]), 0.9, 0.2); } }
   } if (gone.includes(b)) for (const s of [1, -1]) k.box("armour", [x + d / 2, y, z + s * (w / 2 + t * 0.4)], { u: [1, 0, 0], n: [0, 0, s], v: [0, 1, 0] }, [d * 0.62, 3.4, h * 0.66], 0.6); }
 }
 const OTHERS: readonly Solid[] = ["armour", "band", "primer", "haze", "olive", "metal"];
@@ -63,7 +64,7 @@ export function hide(k: Kit, q: Quad, o: Hide = {}) {
 export function slab(k: Kit, q: Quad, t: number, o: Hide = {}) {
   const f = k.frame(q), b = push(q, -t); hide(k, q, o); k.quad("dark", [b[1], b[0], b[3], b[2]]);
   for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; k.quad("frame", [b[i]!, b[j]!, q[j]!, q[i]!]); bead(k, q[i]!, q[j]!, 0.7); }
-  const n = Math.max(2, Math.round(f.w / 24)); for (let i = 0; i < n; i++) { const u = (i + 0.5) / n; bar(k, V(on(b, u, 0.04), f.n, -2), V(on(b, u, 0.96), f.n, -2), 3, 5, "frame", f.n, 0); }
+  if (!k.detail) return; const n = Math.max(2, Math.round(f.w / 24)); for (let i = 0; i < n; i++) { const u = (i + 0.5) / n; bar(k, V(on(b, u, 0.04), f.n, -2), V(on(b, u, 0.96), f.n, -2), 3, 5, "frame", f.n, 0); }
 }
 /** A skinned block over ribs (each a ring of corners), hide on every face. */
 export const block = (k: Kit, ribs: readonly (readonly P[])[], o: Hide = {}, skip: (i: number, j: number) => boolean = () => false) => {
