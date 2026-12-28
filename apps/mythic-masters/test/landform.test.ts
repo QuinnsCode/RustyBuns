@@ -4,6 +4,8 @@ import { expect, setDefaultTimeout, test } from "bun:test";
 import { chromePath, launchChrome, load, openTab, startVite, waitFor } from "./chrome-kit.ts";
 import { ALL } from "../src/world/poi.ts";
 import { pointAt, TRAILS, WORLD } from "../src/world/trail.ts";
+import { densOf } from "../src/world/tracks.ts";
+import { newJourney } from "../src/journey.ts";
 import { ARCHES, feetOf, FORMS, GIANTS, GREATS, inGreat, LAKES, landscape, LANDFORM, LOOKOUTS, offTrail } from "../src/world/landform.ts";
 import { REGIONS } from "../src/regions.ts";
 import { toWater } from "../src/world/flora.ts";
@@ -76,6 +78,12 @@ test("a tree on a river bank finds the water its roots hang to", () => {
     expect(w.level).toBeGreaterThan(yAt(x + w.dx * w.far, z + w.dz * w.far));
   }
   expect(banks).toBeGreaterThan(50);
+});
+
+test("asking where a cryptid dens leaves the shared ground plain, so no test hangs on which ran first (#8510)", () => {
+  const j = newJourney(["hodag", "squonk", "agropelter"], 1000)!;
+  expect(densOf(j, "wampus-cat", 1).length).toBeGreaterThan(0);
+  expect(WORLD.land).toBeUndefined();
 });
 
 test.skipIf(!chromePath())("walk up a lookout in the Pine Barrens and you are told which way the trail goes on", async () => {
