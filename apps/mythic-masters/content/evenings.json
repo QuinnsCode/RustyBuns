@@ -93,7 +93,7 @@
         { "id": "g-low", "at": { "along": 0.5, "off": 8 }, "prop": "gate", "who": "Sign: TOP GATE", "says": ["The last wheel turns by itself for the last bit. You were not turning it. You decide that you were."] }
       ] },
       { "id": "berries", "goal": "Look at the bog. The red is rising.", "spots": [
-        { "id": "rise", "at": { "along": 0.42, "off": 13 }, "prop": "box", "who": "The edge of the bog", "says": [
+        { "id": "rise", "at": { "along": 0.42, "off": 13 }, "prop": "box", "look": "bog-red", "who": "The edge of the bog", "says": [
           "Up they come, thousands of red berries, until the whole bog is one red floor. It is the nicest thing you have seen all week.",
           "Then a line opens in the red. It goes slowly from one side to the other. Berries float. This does not. This is walking on the bottom."
         ], "replies": [
