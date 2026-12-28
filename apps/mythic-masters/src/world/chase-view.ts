@@ -5,7 +5,7 @@ import { clamp } from "@rustybuns/util";
 import { fellTrees, type Flora } from "./flora.ts";
 import type { Refuge, Spot } from "./titans.ts";
 
-const SMOKES = 6, SMOKE_H = 95, BIRDS = 16, STREAM = 95, DOWN = 60, FALLS = 1.5; // seconds a tree takes to come down
+const SMOKES = 6, SMOKE_H = 95, BIRDS = 30, STREAM = 80, DOWN = 60, FALLS = 1.5; // seconds a tree takes to come down
 /** The shadow's grid, metres long and wide: the ox and the dark round it. */
 const LONG = 150, WIDE = 74, NX = 16, NZ = 8;
 
@@ -24,7 +24,7 @@ function smokeMap(): THREE.CanvasTexture {
 export function chaseView(group: THREE.Group, plants: Flora, ground: (x: number, z: number) => number) {
   const m4 = new THREE.Matrix4(), turned = new THREE.Matrix4(), back = new THREE.Matrix4(), q = new THREE.Quaternion(), at = new THREE.Vector3(), sc = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), axis = new THREE.Vector3();
   const add = <M extends THREE.Mesh>(m: M): M => { m.frustumCulled = false; m.visible = false; group.add(m); return m; };
-  const smoke = add(new THREE.InstancedMesh(new THREE.PlaneGeometry(26, SMOKE_H).translate(0, SMOKE_H / 2, 0), new THREE.MeshBasicMaterial({ map: smokeMap(), color: 0xffd9a0, transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide }), SMOKES));
+  const smoke = add(new THREE.InstancedMesh(new THREE.PlaneGeometry(26, SMOKE_H).translate(0, SMOKE_H / 2, 0), new THREE.MeshBasicMaterial({ map: smokeMap(), color: 0xffd9a0, transparent: true, opacity: 0.8, depthWrite: false, depthTest: false, fog: false, side: THREE.DoubleSide }), SMOKES));
   const wings = new THREE.BufferGeometry();
   // nose along +x, wings to either side: one flap lifts the tips
   wings.setAttribute("position", new THREE.Float32BufferAttribute([0.55, 0, 0, -0.35, 0, 0, -0.15, 0.5, 1.1, 0.55, 0, 0, -0.15, 0.5, -1.1, -0.35, 0, 0], 3));
@@ -63,7 +63,7 @@ export function chaseView(group: THREE.Group, plants: Flora, ground: (x: number,
       smoke.count = Math.min(SMOKES, refuges.length);
       smoke.visible = smoke.count > 0;
       for (let i = 0; i < smoke.count; i++) {
-        const r = refuges[i]!, big = goal && r.x === goal.x && r.z === goal.z ? 1.35 : 0.85; // the one to run for stands tallest
+        const r = refuges[i]!, big = goal && r.x === goal.x && r.z === goal.z ? 1.35 : 0.85; // the one to run for stands tallest; no wood hides one
         q.setFromAxisAngle(up, Math.atan2(me.x - r.x, me.z - r.z) + Math.sin(clock * 0.4 + i) * 0.12);
         smoke.setMatrixAt(i, m4.compose(at.set(r.x, ground(r.x, r.z), r.z), q, sc.set(big, big * (1 + Math.sin(clock * 0.7 + i * 2) * 0.04), big)));
       }
@@ -73,7 +73,7 @@ export function chaseView(group: THREE.Group, plants: Flora, ground: (x: number,
         const dx = goal.x - me.x, dz = goal.z - me.z, d = Math.hypot(dx, dz) || 1, ux = dx / d, uz = dz / d;
         for (let i = 0; i < BIRDS; i++) {
           // from behind you, over your shoulder and on ahead, and round again
-          const s = ((clock * 17 + i * 23.7) % STREAM) - 18, side = Math.sin(i * 7.3) * 8 + Math.sin(clock * 1.3 + i) * 1.2, x = me.x + ux * s - uz * side, z = me.z + uz * s + ux * side;
+          const s = ((clock * 17 + i * 18.7) % STREAM) - 18, side = Math.sin(i * 7.3) * 6 + Math.sin(clock * 1.3 + i) * 1.2, x = me.x + ux * s - uz * side, z = me.z + uz * s + ux * side;
           const size = 0.9 * clamp((s + 18) / 8, 0, 1) * clamp((STREAM - 18 - s) / 20, 0, 1) * (s < d ? 1 : 0);
           q.setFromAxisAngle(up, -Math.atan2(uz, ux));
           birds.setMatrixAt(i, m4.compose(at.set(x, Math.max(0, ground(x, z)) + 4.5 + (i % 5) * 0.9 + Math.max(0, s) * 0.05, z), q, sc.set(size, size * Math.sin(clock * 15 + i * 2), size)));

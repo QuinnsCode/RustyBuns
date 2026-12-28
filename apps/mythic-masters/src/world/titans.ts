@@ -195,7 +195,7 @@ export const THICK = 0.75, BOG = 0.45, BOGGED = 6;
 export interface Chase { m: number; near: number; rest: number; lost: number; at: Spot | null; how: "safe" | "lost" | "spent" | null }
 export const newChase = (): Chase => ({ m: 0, near: 0, rest: 0, lost: 0, at: null, how: null });
 /** Seconds by a fire before it gives you up, and seconds out of its sight; a hoof this near you, metres, is a near miss. */
-export const REST = 1.5, SHAKEN = 15, NEAR_MISS = 16;
+export const REST = 1.5, SHAKEN = 20, NEAR_MISS = 16;
 /** A run shorter than this pays nothing: you were by the fire already. */
 export const MIN_RUN = 40;
 /** The XP each of the line-up gets for a run you got away from. */

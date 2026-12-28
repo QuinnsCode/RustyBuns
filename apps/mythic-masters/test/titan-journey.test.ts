@@ -51,7 +51,7 @@ test.skipIf(!chromePath())("each titan comes when called; run from one and live,
     expect((await tab.eval<number[]>(xp)).every((n, i) => n > before[i]!)).toBe(true);
     await waitFor(tab, "the ox gone", `${quiet} && ${state}.hunt === null`, 60_000, state);
     await tab.eval("clearInterval(window.__run); mythicMasters.hold(null)");
-    const ran = await tab.eval<{ "blue-ox": { best: number } }>("mythicMasters.journey.state().titans");
+    const ran = await tab.eval<{ "blue-ox": { lived: number; taken: number; best: number } }>("mythicMasters.journey.state().titans");
     expect(ran).toEqual({ "blue-ox": { lived: 1, taken: 0, best: expect.any(Number) } });
     expect(ran["blue-ox"].best).toBeGreaterThanOrEqual(40);
 
