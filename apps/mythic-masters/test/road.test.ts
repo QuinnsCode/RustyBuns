@@ -57,7 +57,8 @@ test.skipIf(!chromePath())("walk up to the bus, beat them, and in the hollows th
     await waitFor(tab, "the world", "!!mythicMasters.world.state()", 60_000);
     await tab.eval(`mythicMasters.journey.begin(["hodag", "squonk", "agropelter"])`);
     await tab.eval("mythicMasters.director.skip(); mythicMasters.world.peace(true)");
-    const sheet = "(mythicMasters.director.skip(), mythicMasters.road.state().sheet)", walk = (n: number) => { const c = crewSpot(n)!; return tab.eval(`mythicMasters.world.teleport(${c.x + 2}, ${c.z})`); };
+    const sheet = "(mythicMasters.director.skip(), mythicMasters.road.state().sheet)", walk = (n: number) => { const c = crewSpot(n, n === 1 ? 0 : undefined)!; return tab.eval(`mythicMasters.world.teleport(${c.x + 2}, ${c.z})`); };
+    await tab.eval("mythicMasters.journey.state().party[0].xp = 20"); // a fight won: in the pines that is what brings them (#8482)
     await walk(1);
     await waitFor(tab, "their first show", `${sheet}?.team?.length === 3`, 30_000, sheet);
     await tab.eval(`document.querySelector("#factionTalk [data-fight]").click()`);

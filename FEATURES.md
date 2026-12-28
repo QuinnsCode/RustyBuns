@@ -1291,6 +1291,16 @@ Start a new game and you wake up strapped to a chair in a saucer. Two aliens cam
 
 </details>
 
+### Climb a list of rivals, and play them against each other
+
+In Mythic Masters, the Book keeps a list of the people who want it, with the weakest first. There are eight steps, one in each region. Two groups stand on each step, and you must beat the leader of one. First you can tell one leader something about the other. The other leader then has one creature less, and remembers that you talked. The leader you told owes you a favour, and at the last step each favour makes the last team smaller.
+
+<details><summary>More</summary>
+
+The words and the teams are in `apps/mythic-masters/content/ladder.json`, and the rules are in `src/ladder.ts`. The game refuses a list that a player could not climb. The Compendium's Factions chapter shows the list. See `docs/LADDER.md` in the app.
+
+</details>
+
 ### Come back to a saved game and know what to do next
 
 Open a saved journey and the game recaps it: where you are, the last thing that happened and the one thing to do now. That one thing stays on screen while you play.
@@ -2064,6 +2074,18 @@ The Electrical engineering path reaches the gear you play, with five lessons: wh
 
 </details>
 
+### See what we are doing, and pick one
+
+In Mythic Masters, the Book's first page now sorts everything you can do into five kinds: Story, Rivals, Side, Hunt and Catch. Tap one, and the line on the trail and the mark on the map point at it. Tap a creature you do not have, and you start to track it. Each sign you find makes the ring on your map smaller. If you meet the creature inside the ring, it is a little easier to bind.
+
+<details><summary>More</summary>
+
+- Each line says what to do, where it is, how far off it is and what you get. The nearest come first. When you finish something, the Book says in one line what that opened.
+- `src/quests.ts` reads the list from the save and keeps no copy of any quest's state. `src/world/tracks.ts` holds the hunts: a real den, three signs and a ring that goes round every den it could still be. The words are in `content/quests.json`. Agents use `mythicMasters.doing`.
+- In the Pine Barrens the Second Opinion now turn up right after your first won fight.
+
+</details>
+
 ### Evenings beside the trail
 
 In Mythic Masters, five small stories now wait beside the trail, and each one takes about five minutes. You watch for odd lights from a fire tower. You flood a cranberry bog. You settle a feud, rebuild a wooden hodag for a fair, and carry a canoe on your head. Each story leaves something behind that stays on your map.
@@ -2076,7 +2098,7 @@ A story opens when you reach its part of the trail. A gold mark on the map shows
 
 ### People and odd things on the road
 
-In Mythic Masters, three con artists called the Second Opinion wait for you once in every region. One says the Earth is hollow, one says it is flat, and one says there is no Earth. They want the Book for their show. Between the stones you also find 42 chance meetings, and your answers come back to you later on the road.
+In Mythic Masters, three con artists called the Second Opinion wait for you once in every region. In the first one, they turn up as soon as you win a fight. One says the Earth is hollow, one says it is flat, and one says there is no Earth. They want the Book for their show. Between the stones you also find 42 chance meetings, and your answers come back to you later on the road.
 
 <details><summary>More</summary>
 
