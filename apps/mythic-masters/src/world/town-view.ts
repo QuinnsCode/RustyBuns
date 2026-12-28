@@ -4,6 +4,7 @@
 // and you in the next room (that room's own wall, a shelf) isn't drawn (clearSight, #8505). No words on any of it: a room's sign is a lit pictogram of what it is (a pump, a plate, a bed, a hook), the same inside and out.
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { inTheWay } from "./sight.ts";
 import { CEILING, DEEP, FRONT, type Prop, type Room, type Town, type TownKit } from "./towns.ts";
 import type { Extra, Look, Pictogram } from "./town-kits.ts";
 import { folkInto, type Folk } from "./people.ts";
@@ -88,8 +89,6 @@ function sideWithGaps(x: number, z0: number, z1: number, gaps: [number, number, 
   if (z1 > at) parts.push(wall(x, at, x, z1, 0, CEILING, [n, 0]));
   return parts;
 }
-/** The parts of you a camera has to see: [to the side, up], in metres. */
-const SEEN = [[0, 0.5], [0, 1.2], [0, 1.8], [-0.4, 1.2], [0.4, 1.2]] as const;
 const box = (p: Prop) => new THREE.BoxGeometry(p.x1 - p.x0, p.h, p.z1 - p.z0).translate((p.x0 + p.x1) / 2, p.h / 2, (p.z0 + p.z1) / 2);
 
 /** The inside of town `t`, in its own local metres (the front door at the origin, the street toward +z), and the tick
@@ -144,28 +143,22 @@ export function buildTown(t: Town): { group: THREE.Group; clearSight: (from: { x
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
   for (let i = 0; i < papers.count; i++) papers.setMatrixAt(i, m4.compose(new THREE.Vector3(B.x - 0.8 + i * 0.4, 1.6 + ((i * 37) % 5 - 2) * 0.1, B.z + 0.1), q.setFromEuler(e.set(0, 0, ((i * 53) % 7 - 3) * 0.05)), new THREE.Vector3(1, 1, 1)));
   group.add(board, papers);
-  const inTheWay = group.children.filter((o) => o instanceof THREE.Mesh);
+  const solid = group.children.filter((o) => o instanceof THREE.Mesh);
   // the people, dressed for their work in their coat's colour (people.ts)
   const folks: { f: Pick<Folk, "update" | "dispose">; at: { x: number; z: number }; yaw: number }[] = [];
   for (const p of t.people) {
     const f = folkInto(group, p.id === "witness" ? "fisher" : p.id, hash(`${t.id}:${p.id}`) % 997, { coat: k.staff.find((s) => s.id === p.id)?.coat ?? WITNESS });
     folks.push({ f, at: p.at, yaw: 0 });
   }
-  const shared = new Set<THREE.Material>(glow.values()), ray = new THREE.Raycaster(), eye = new THREE.Vector3(), way = new THREE.Vector3();
+  const shared = new Set<THREE.Material>(glow.values());
   return {
     group,
-    /** Leaves out whatever a camera at `from` (in the town's metres) would see in front of you, from your knees to your
-     *  head and at either shoulder: it stands in the next room, whose own wall faces it. */
+    /** Leaves out whatever a camera at `from` (in the town's metres) would see in front of you: it stands in the next
+     *  room, whose own wall faces it. */
     clearSight: (from, you) => {
-      const out = new Set<THREE.Object3D>(), off = Math.hypot(from.x - you.x, from.z - you.z) || 1, sx = (from.z - you.z) / off, sz = (you.x - from.x) / off;
       group.updateMatrixWorld();
-      eye.set(from.x, from.y, from.z).applyMatrix4(group.matrixWorld);
-      for (const [side, y] of SEEN) {
-        way.set(you.x + sx * side, y, you.z + sz * side).applyMatrix4(group.matrixWorld).sub(eye);
-        ray.far = way.length(); ray.set(eye, way.normalize());
-        for (const h of ray.intersectObjects(inTheWay, false)) out.add(h.object);
-      }
-      for (const o of inTheWay) o.visible = !out.has(o);
+      const out = inTheWay(solid, group.matrixWorld, from, you);
+      for (const o of solid) o.visible = !out.has(o);
     },
     // the strip lights hum: a flicker you only half see
     tick: (time, dt, you) => { for (const p of folks) { const d = Math.hypot(you.x - p.at.x, you.z - p.at.z); p.f.update(dt, { ...p.at, y: 0, yaw: d < 4 ? Math.atan2(you.x - p.at.x, you.z - p.at.z) : p.yaw, speed: 0 }, d); } lamps.forEach((l, i) => { l.intensity = k.rooms[i]!.look.power * (0.96 + 0.04 * Math.sin(time * 40 + i * 7) * Math.sin(time * 3.3 + i)); }); },

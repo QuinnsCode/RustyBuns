@@ -1484,8 +1484,9 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
     camera.position.copy(follow);
     camera.lookAt(followLook.set(here.x, top + (eye?.look ?? 1.6), here.z));
     camera.updateMatrixWorld();
-    const cl = cityToLocal(c, camera.position);
-    streetHeard = s.room.update(clock, dt, L.night, dark, s.at, { x: cl.x, y: camera.position.y - s.y, z: cl.z }, s.met);
+    const cl = { ...cityToLocal(c, camera.position), y: camera.position.y - s.y };
+    s.room.clearSight(cl, s.at);
+    streetHeard = s.room.update(clock, dt, L.night, dark, s.at, cl, s.met);
   }
   // --- caves (caves.ts, cave-view.ts, #7564): a cave mouth walks you down into its own scene, as a town's door does.
   // Walk into a wild one at the bottom and its fight starts; you come back out at the mouth.

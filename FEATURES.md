@@ -2196,7 +2196,7 @@ Each of the first eight regions has one city beside its trail, and you can see i
 
 <details><summary>More</summary>
 
-- Mythic Masters lays each city out in `src/world/city-plans.ts`, as floors, buildings and things on a plan in metres. `src/world/cities.ts` has the walking, the six and the passers-by, with no drawing in it. The names and lines are in `content/cities.json`. A test walks every plan from the gate to each of the six, by day and by night.
+- Mythic Masters lays each city out in `src/world/city-plans.ts`, as floors, buildings and things on a plan in metres. `src/world/cities.ts` has the walking, the six and the passers-by, with no drawing in it. The names and lines are in `content/cities.json`. A test walks every plan from the gate to each of the six, by day and by night. A shop's awning isn't drawn while it is between the camera and you (`src/world/sight.ts`, shared with the towns).
 - `src/world/people.ts` dresses the shared human from `packages/models` by role. The towns and the society lodges use the same people.
 
 </details>
