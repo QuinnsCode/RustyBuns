@@ -6,6 +6,7 @@ import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { arr, int, obj, str } from "@rustybuns/util/guard";
 import { buildLucide } from "../src/lucide-subset.ts";
 import { STARTER } from "../src/starter.ts";
 import { dirs, fakeGitHub, git, local } from "./tarball-kit.ts";
@@ -80,6 +81,8 @@ afterAll(() => {
 });
 
 const ev = (js: string) => view.evaluate(js);
+/** What a file page shows: its lines, who wrote each, the connection line ("" for none), error toasts and the page's first words. */
+const filePage = obj({ text: str(5_000, { min: 0 }), by: arr(str(100), 100), net: str(200, { min: 0 }), failed: int(0, 100), app: str(300) });
 /** Where the page stood when a wait gave up: its route, the headings a person sees, and what any form said. */
 const where = () => ev(`JSON.stringify({ hash: location.hash,
   headings: [...document.querySelectorAll("h1, h2, dialog[open] b")].filter((h) => h.getClientRects().length).map((h) => h.textContent.trim()).slice(0, 30),
@@ -130,12 +133,12 @@ test.skipIf(!browser)("a file stays on the page when its live-updates script won
     // A fresh load: a script the page already has is never asked for again.
     await view.navigate(`http://localhost:${server.port}/?fresh#/f/ana/notes/todo.md`);
     await until(`typeof routing !== "undefined" && !!routing && routing.then(() => true)`, "the page finished drawing");
-    const page = JSON.parse(await ev(`JSON.stringify({ text: document.querySelector("#lines")?.innerText ?? "", by: [...document.querySelectorAll("#lines .ln .by")].map((b) => b.textContent),
-      net: document.querySelector("#net")?.innerText.trim(), failed: document.querySelectorAll(".fail").length, app: document.querySelector("#app").innerText.slice(0, 300) })`));
+    const page = filePage(JSON.parse(str(10_000)(await ev(`JSON.stringify({ text: document.querySelector("#lines")?.innerText ?? "", by: [...document.querySelectorAll("#lines .ln .by")].map((b) => b.textContent),
+      net: document.querySelector("#net")?.innerText.trim() ?? "", failed: document.querySelectorAll(".fail").length, app: document.querySelector("#app").innerText.slice(0, 300) })`))));
     expect(page.app).not.toContain("page-socket");
     expect(page.text).toContain("fix the winch");
     expect(page.by.length).toBeGreaterThan(2);
-    expect(page.by.every((b: string) => b === "ana")).toBe(true);
+    expect(page.by.every((b) => b === "ana")).toBe(true);
     expect(page.net).toBe("Live updates are off. Reload to retry.");
     expect(page.failed).toBe(0);
     // A file that can't be read still says so.
