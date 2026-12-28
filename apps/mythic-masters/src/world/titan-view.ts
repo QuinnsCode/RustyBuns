@@ -12,7 +12,7 @@ import { regionAt, type World, heightAt } from "./world.ts";
 import { FLORA, GLADE, glade, grove } from "./flora.ts";
 import { POIS, shelterAt, type Log } from "./poi.ts";
 import type { TitanTold } from "../net/party.ts";
-import { DEEP, DOOR_R, dueAt, follow, HIPS, jaws, LASTS, leads, newHunt, PHASES, riseAt, shakeAt, stepHunt, STIRS, tellOf, titanOf, TITANS, WORDS, type Hunt, type Phase, type Prey, type Spot, type Titan, type TitanId } from "./titans.ts";
+import { DEEP, DOOR_R, dueAt, follow, HIPS, jaws, LASTS, leads, newHunt, PHASES, riseAt, shakeAt, stepHunt, STIRS, tellOf, titanOf, TITANS, unheard, WORDS, yields, type Hunt, type Phase, type Prey, type Spot, type Titan, type TitanId } from "./titans.ts";
 
 /** What a titan's body is told each frame; `feet` are the ox's hooves in its own metres (front left, front right, back left, back right). */
 export interface TitanState { speed: number; phase: Phase; jaw: number; turn: number; feet?: readonly { x: number; z: number; up: number }[] }
@@ -154,11 +154,11 @@ export function titanView(group: THREE.Group, w: World, hud: HTMLElement, hooks:
   function heed(me: Spot, id: string, company: readonly Company[], indoors: boolean): { led: boolean; came: boolean } {
     const now = (e: { id: string; told: TitanTold; at: number }) => ({ id: e.id, s: e.told.s + clock - e.at });
     const lead = [...heard.values()].filter((e) => clock - e.at < HEARS && company.some((c) => c.id === e.id)).reduce<{ id: string; told: TitanTold; at: number; news: boolean } | null>((a, e) => (a && leads(now(a), now(e)) ? a : e), null);
-    if (!lead || (hunt && !leads(now(lead), { id, s: hunt.t }))) return { led: false, came: false };
+    if (!lead || (hunt && !yields(hunt, { id, x: me.x, z: me.z }, now(lead)))) return { led: false, came: false };
     if (!lead.news) return { led: true, came: false };
     lead.news = false;
     const { told } = lead, t = titanOf(told.w);
-    if (hunt?.titan.id === told.w) follow(hunt, told);
+    if (hunt?.titan.id === told.w) follow(hunt, told, false, unheard(hunt, me));
     else if (t && !soul && (hunt || (told.s < LASTS / 2 && !indoors && hooks?.ready(true)))) {
       start(t, told, me, told.s);
       if (hunt) follow(hunt, told, true);
