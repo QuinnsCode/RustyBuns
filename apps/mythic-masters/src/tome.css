@@ -2127,3 +2127,16 @@ body.still .world-hud .book[data-buzz] :is(svg), body.still .world-hud .book[dat
 .world-hud .toast.them { background: var(--grain), #f3ead0; } .world-hud .toast.them::after { border-top-color: #ece1c2; }
 @keyframes bubble-up { from { scale: 0.85; opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .world-hud .toast.bubble { animation: none; } } body.still .world-hud .toast.bubble { animation: none; }
+/* the list of everyone who wants the Book (src/ladder.ts): two names a line, the beaten one ruled out in rust, and a last line left bare */
+.wanted ol { list-style: none; margin: 6px 0 14px; padding: 0; counter-reset: rung; }
+.wanted li { position: relative; padding: 5px 0 5px 28px; border-bottom: 1px solid color-mix(in srgb, var(--ink-faded) 30%, transparent); counter-increment: rung; }
+.wanted li::before { content: counter(rung); position: absolute; left: 4px; top: 5px; font-family: var(--f-title); color: var(--ink-faded); }
+.wanted li.here { font-weight: 600; }
+.wanted li.here p { margin: 2px 0 0; font-weight: 400; }
+.wanted .vs { margin: 0 0.45em; color: var(--ink-faded); font-weight: 400; }
+.wanted .side { display: inline-block; }
+.wanted s, .result s.rust { text-decoration: line-through 2.5px var(--rust, #a4502a); opacity: 0.8; }
+.wanted .side .gloss { margin-left: 6px; font-family: var(--f-hand); font-size: 17px; font-weight: 400; color: var(--blood); }
+.wanted li.blank { min-height: 1.6em; border-bottom-style: dashed; }
+/* in a talk "Go on" and "Fight" are lines of the page like the answers are, with a hand and no wash behind them: ink, not the pale words a wash carries */
+.booktalk .replies button.go:not(:disabled) { color: var(--blood); text-shadow: none; }
