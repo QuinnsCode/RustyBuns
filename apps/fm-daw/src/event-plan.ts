@@ -86,6 +86,10 @@ export const placeOf = (e: Event): string | null => {
   return u?.get("room") === nightRoom(e.id) ? u.get("studio") : null;
 };
 
+/** An event's room in `place`. A setup taken live (studio/take-live.ts) is in "yours", and keeps the link it has: that names whose gear it is. */
+export const roomHref = (e: Pick<Event, "id" | "name" | "where">, place: string): string =>
+  place === "yours" && e.where.room && URL.canParse(e.where.room) ? `/jam.html${new URL(e.where.room).search}` : nightHref(e, place);
+
 /** An event read back as a plan. */
 export function planOf(e: Event, place: string): Plan {
   const start = e.when.start ?? e.at, end = e.when.curfew ?? start + 2 * HOUR, channels = desk().map((c, i) => e.sound?.channels[i] ?? c);

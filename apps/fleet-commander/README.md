@@ -419,6 +419,10 @@ written once with the second it is born, so a scene can be held at any second (`
 with it. A story scene asks for it by listing the asset `set.war`; its staging is `src/cinema/films/<name>.ts`, and
 `war.<scene>.<actor>` is an anchor for the camera.
 
+**What flies off a breaking ship is torn metal** (`shards.ts`): hull plate with its ribs on, crumpled skin, bent beams, snapped
+pipes and splinters, and ice off a shelled rock. A piece's size and seed pick its shape, and the shader bends and tears each one
+by that seed, so no two match and the same second always draws the same piece. Callers only say `fire.shard(...)`.
+
 **Ships are hard to kill** (the owner's rule). An actor that breaks in a film has a `shield` until one second, then
 `armor` (whole plating) until a later one: rounds that land before that spark, scorch and glance off. Only then does a hit
 reach what is behind the plate, and she `breaks`. `test/pounding.test.ts` holds every war film to it: at least four hits

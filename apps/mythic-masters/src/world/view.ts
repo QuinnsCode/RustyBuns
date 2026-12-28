@@ -2189,6 +2189,8 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
     },
     // A fight keeps you on the island (its view put away until show); the boat, travel or a reset take you off it.
     hide() { dropTown(); dropCave(); dropLodge(); dropLock(); if (isle) isle.view.group.visible = false; group.visible = false; hud.hidden = true; scene.environmentIntensity = ROOM; },
+    /** A region is rising out of the mist, or about to: the camera is up over it, not with you. */
+    get revealing() { return shot !== null || toReveal.length > 0; },
     get shown() { return group.visible || inside !== null || city !== null || down !== null || delve !== null || lodge !== null || isle !== null; },
     /** Walks into town `id` (a sighting board's place id) as its door does; false if you are in one already. */
     enterTown,
@@ -2504,7 +2506,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
       return true;
     },
     /** Sits out the hours until `hour` comes round (alone only: a party's clock is the room's). */
-    waitFor(hour: number) { dayOff += ((((hour - hourAt(tod())) % 24) + 24) % 24 / 24) * DAY; },
+    waitFor(hour: number) { dayOff += ((((hour - hourAt(tod())) % 24) + 24) % 24 / 24) * DAY; L = daylight(tod()); }, // the light too: a story asks if it is dark before the next update
     /** Sets the hour of the day (0 to 24), for an agent's screenshot of dusk or the fireflies. */
     setHour(h: number) { dayOff = ((h - DAWN_HOUR) / 24) * DAY - clock; },
     /** While on, walking into a wild one starts no fight (they still roam): for a measured walk, scripts/walk-budget.ts. */

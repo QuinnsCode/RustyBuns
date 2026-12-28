@@ -30,10 +30,10 @@ for (const [name, w, h] of [["phone", 390, 844], ["tablet", 820, 1180], ["laptop
       await page(`document.getElementById("play").click()`);
       await until(tab, `qjam.state().you.seat === "keys"`, "sat at the keys", 60_000);
 
-      // walking: the logo, Plug in, the people, You, and one prompt
+      // walking: the logo, Live or Learn (on a phone Learn alone, on or off), Plug in, the people, You, and one prompt
       await page(`qjam.stand()`);
       await until(tab, `qjam.state().you.seat === null && qjam.screen().docked === false`, "on your feet");
-      expect((await page<string[]>(PRESSABLE)).sort()).toEqual(["Plug in", "chat", "logo", "people", "you"]);
+      expect((await page<string[]>(PRESSABLE)).sort()).toEqual([...(name === "phone" ? ["Learning mode"] : ["Learning mode", "Live mode"]), "Plug in", "chat", "logo", "people", "you"]);
       expect(await page<boolean>(`document.getElementById("keystrip").hidden`), "the key strip had its visit").toBe(true);
       expect(await page<boolean>(WIDE)).toBe(true);
 
