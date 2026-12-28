@@ -343,3 +343,39 @@ body.mapped #deck { left: 268px; }
 #huddle .fuse { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--navy); transform-origin: left; animation: huddle-fuse var(--fuse, 6s) linear forwards; }
 @keyframes huddle-fuse { from { transform: scaleX(1); } to { transform: scaleX(0); } }
 @media (max-width: 700px) { #huddle { grid-template-columns: 1fr; width: min(320px, 92vw); bottom: 170px; } }
+
+/* ---- Alkatra: the ships are the screen. A thin strip on top, and drawn plays only while a carrier is picked. */
+.calling :is(#deck, #focus, #theirs, #supply, #huddle, #minimap, #clock, #roster, #comms, #aim, #banner, #reveal, #intent, .yard) { display: none !important; }
+.calling #view-btns :is(#look, #quit) > :not(svg), .calling #view-btns kbd { display: none; }
+.calling #top { left: auto; right: 10px; transform: none; opacity: 0.55; background: none; border-color: transparent; }
+.calling #top:is(:hover, :focus-within) { opacity: 1; }
+#callpanel[hidden], #callpanel .plays[hidden] { display: none; }
+#callpanel { position: absolute; inset: 0; pointer-events: none; }
+#callpanel .strip { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 22px; }
+#callpanel .strip > span { display: flex; align-items: center; pointer-events: auto; }
+#callpanel .clock { gap: 6px; color: var(--rim); font-size: 22px; }
+#callpanel .her { width: 180px; height: 8px; border-radius: 4px; background: rgba(255, 154, 61, 0.22); overflow: hidden; }
+#callpanel .her i { height: 100%; background: var(--rim); transition: width 0.3s; }
+#callpanel .wings { gap: 5px; }
+#callpanel .wings i { width: 8px; height: 16px; border-radius: 3px; background: rgba(159, 216, 255, 0.22); }
+#callpanel .wings i.on { background: var(--navy); }
+#callpanel .plays { position: absolute; bottom: 18px; left: 50%; transform: translateX(-50%); display: flex; gap: 10px; pointer-events: auto; }
+#callpanel button { width: 128px; min-height: 72px; padding: 6px 10px; border-radius: 12px; border: 1px solid var(--edge); background: var(--glass); }
+#callpanel button:is(:hover, :focus-visible):enabled { border-color: var(--navy); box-shadow: 0 0 0 1px var(--navy) inset; }
+#callpanel button:disabled { opacity: 0.35; }
+#callpanel .stay { width: 64px; display: grid; justify-items: center; align-content: center; gap: 6px; color: var(--navy); }
+#callpanel .stay span { display: flex; gap: 5px; }
+#callpanel .stay i { width: 9px; height: 9px; border-radius: 50%; box-shadow: 0 0 0 1.5px var(--navy) inset; }
+#callpanel .stay i.on { background: var(--navy); }
+#callpanel [data-side] svg { display: block; width: 100%; height: auto; fill: none; stroke-linecap: round; }
+#callpanel .fly { stroke: var(--navy); stroke-width: 2; }
+#callpanel .bombs { stroke: #fff; stroke-width: 4.5; }
+#callpanel .prey { fill: var(--rim); }
+@media (max-width: 1000px) {
+  .calling #top { top: 46px; }
+  #callpanel .strip { gap: 14px; }
+  #callpanel .her { width: 110px; }
+  #callpanel .plays { gap: 6px; }
+  #callpanel button { width: 96px; padding: 6px; }
+  #callpanel .stay { width: 60px; }
+}
