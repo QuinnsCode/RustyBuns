@@ -267,8 +267,9 @@
 
   { "id": "lost-dog", "n": 1, "k": 1, "title": "Biscuit is missing",
     "things": [
-      { "id": "owner", "at": { "along": 0.16, "off": 6 }, "prop": "person", "name": "Somebody with a lead", "to": "end" },
-      { "id": "dog", "at": { "along": 0.32, "off": -8 }, "prop": "dog", "name": "Biscuit", "from": "find" }
+      { "id": "owner", "at": { "along": 0.16, "off": 5.4 }, "prop": "person", "name": "Somebody with a lead" },
+      { "id": "dog", "at": { "along": 0.32, "off": -3.4 }, "prop": "dog", "name": "Biscuit", "from": "find", "to": "end" },
+      { "id": "dog-home", "at": { "along": 0.1625, "off": 5 }, "prop": "dog", "from": "end" }
     ],
     "steps": [
       { "id": "meet", "goal": "Somebody is holding a lead with no dog on it.", "spots": [
@@ -281,7 +282,7 @@
         ] }
       ] },
       { "id": "prints", "goal": "Look for paw prints up the road.", "spots": [
-        { "id": "paws", "at": { "along": 0.24, "off": 7 }, "prop": "prints", "who": "Two lots of prints", "says": [
+        { "id": "paws", "at": { "along": 0.24, "off": 3 }, "prop": "prints", "who": "Two lots of prints", "says": [
           "Small paws, going up the road. Beside them, bigger ones, with the toes pointing the other way.",
           "Which ones do you follow?"
         ], "replies": [
@@ -294,19 +295,20 @@
           "Biscuit is sitting by the road. He has a tuft of grey fur in his mouth, and he looks like someone who has won an argument.",
           "He puts something at your feet. It is a little bottle of ink. You do not ask."
         ], "replies": [
-          { "id": "good", "say": "Good dog", "said": "He knows. Behind you, a long way off, somebody is shouting CHEESE. His ears go up." },
-          { "id": "thanks", "say": "Thank you, Biscuit", "said": "He notices. Behind you, a long way off, somebody is shouting CHEESE. His ears go up." }
+          { "id": "good", "say": "Good dog", "said": "He knows. A long way back, somebody shouts CHEESE. He is gone before you can say goodbye." },
+          { "id": "thanks", "say": "Thank you, Biscuit", "said": "He notices. A long way back, somebody shouts CHEESE. He is gone before you can say goodbye." }
         ], "ink": 1 }
       ] }
     ],
     "book": "One dog, found. He has bitten a cryptid and he is the size of a loaf. I want you to think about that.",
-    "after": { "on": "dog", "who": "Biscuit", "says": ["Biscuit has decided that this bit of road is his. Nobody has told him about the rest of it."] } },
+    "after": { "on": "owner", "who": "Somebody with a lead", "says": ["He is back! He smells of kettle and he will not say why. Thank you. He says thank you too, but he is saying it to the cheese."] } },
 
   { "id": "tea-table", "n": 1, "k": 1, "title": "Pay the box",
     "things": [
-      { "id": "table", "at": { "along": 0.66, "off": 7 }, "prop": "table", "name": "A tea table" },
-      { "id": "box", "at": { "along": 0.74, "off": -8 }, "prop": "box", "name": "A box on a post" },
-      { "id": "thieves", "at": { "along": 0.82, "off": 7 }, "prop": "pie", "name": "Two raccoons", "from": "own-up" }
+      { "id": "table", "at": { "along": 0.66, "off": 5.4 }, "prop": "table", "name": "A tea table" },
+      { "id": "box", "at": { "along": 0.74, "off": -4 }, "prop": "box", "name": "A box on a post" },
+      { "id": "thieves", "at": { "along": 0.82, "off": 3.2 }, "prop": "pie", "name": "Two raccoons", "from": "own-up", "to": "end" },
+      { "id": "staff", "at": { "along": 0.6635, "off": 5.4 }, "prop": "pie", "from": "end" }
     ],
     "steps": [
       { "id": "tea", "goal": "Somebody has left tea by the road.", "spots": [
@@ -332,11 +334,11 @@
           "Two raccoons, one pie. They see you. They see that you have come from the box. One of them stops chewing.",
           "The other one slides a bottle of ink across to you, very slowly, without looking at it."
         ], "replies": [
-          { "id": "take", "say": "Take it and say nothing", "said": "Nobody saw anything. That is how the best shops are run." },
-          { "id": "pie", "say": "Ask for some pie", "said": "They think about it for a long time. You get the ink. You do not get the pie." }
+          { "id": "take", "say": "Take it and say nothing", "said": "Nobody saw anything. When you look up, there is nobody left to have seen it." },
+          { "id": "pie", "say": "Ask for some pie", "said": "They think about it for a long time. You get the ink. They leave, quite fast, with the pie." }
         ], "ink": 1 }
       ] }
     ],
     "book": "You took a bribe from a raccoon. I am not cross. I am writing it down in my best hand.",
-    "after": { "on": "thieves", "who": "Two raccoons", "says": ["They run the tea table now. It costs one acorn. They are very strict about it."] } }
+    "after": { "on": "table", "who": "The tea table", "says": ["Two raccoons run it now. Tea is one acorn. They are very strict about it."] } }
 ] }
