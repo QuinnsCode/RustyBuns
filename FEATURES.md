@@ -1123,6 +1123,16 @@ If the set is not ready, the game plays the usual intro, and thus a fight never 
 
 </details>
 
+### The first ten minutes of Mythic Masters are easier to get into
+
+When you set out, you look down the road, and thus forward is the correct way. Your beasts walk at your sides and not in front of the camera. The first three keepers hold back while you learn. A person who only presses one button now wins most of the first fight.
+
+<details><summary>More</summary>
+
+The foe stands off more, waits after it hits you and guards less, but its blows are as strong as before. After three keepers in the first region this stops. `goEasy` and `KIND` in `apps/mythic-masters/src/opener.ts` hold the amounts. `bun scripts/first-fights.ts` measures them. On the page of starters, each beast fills its window and the button no longer covers the charts on a laptop.
+
+</details>
+
 ### Every Mythic Masters creature makes an entrance
 
 All 79 creatures now come into their first fight in their own way, in the ring where you stand. There are six ways in: out of the brush, down from above, up out of the water, there all along, from far off, and from behind you. Each entrance runs for 4 to 7 seconds and shows the creature's face and its blow. After that you see only the last 1.5 seconds. Any key skips it.

@@ -1421,7 +1421,7 @@ body.in-fight > .gc-dialog.gc-dialog { background: radial-gradient(ellipse at ce
 .select.book .slip .row { column-gap: 8px; }
 
 /* --- the Book's page fills the screen, and Set out is the one big thing to press (#4671) ---------------------- */
-.starters { padding: 16px; display: flex; }
+.starters { padding: 16px; display: flex; align-items: flex-start; } /* not stretched: on a phone the paper goes as far down as the cards do */
 .starters .sheet { flex: 1; width: 100%; min-height: calc(100dvh - 32px); margin: 0 auto; display: flex; flex-direction: column; }
 .starters .sheet > .five { flex: 1; align-content: center; margin: 12px auto; width: 100%; }
 .starters .card.starter .radar { max-width: 230px; }
@@ -1430,6 +1430,12 @@ body.in-fight > .gc-dialog.gc-dialog { background: radial-gradient(ellipse at ce
 /* a menu walked with the arrows or a pad: the button with the focus is ringed in ink, plain to see */
 .paper button:focus-visible, .title .menu button:focus-visible { outline: 3px solid var(--blood); outline-offset: 4px; }
 .paper .card.starter:focus-visible { transform: none; z-index: 4; }
+/* a short screen: smaller charts and a slimmer button, so it sits under the cards and not over them */
+@media (min-width: 900px) and (max-height: 860px) {
+  .starters .card.starter .radar { max-width: clamp(120px, 21vh, 180px); }
+  .starters .sheet > .five { margin: 4px auto; }
+  .paper #setOut { padding: 9px 40px; font-size: 24px; margin-top: 4px; }
+}
 /* on a phone the five scroll, and Set out stays under your thumb */
 @media (max-width: 899px) {
   .paper #setOut { position: sticky; bottom: 12px; z-index: 5; width: 100%; }
