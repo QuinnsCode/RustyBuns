@@ -5,8 +5,8 @@ import { chromePath, launchChrome, load, openTab, startVite, waitFor } from "./c
 import { bind, bindEase, clearSection, loadJourney, newJourney, SECTIONS, TRACKED, TRAIL_REGIONS, wound, type Journey } from "../src/journey.ts";
 import { next } from "../src/next.ts";
 import { questDesk } from "../src/quest-desk.ts";
-import { byKind, follow, followed, KINDS, markOf, openedSince, quests, readAt, WORDS } from "../src/quests.ts";
-import { crewFought, crewK, crewSpot } from "../src/road.ts";
+import { byKind, follow, followed, KINDS, markOf, metAt, openedSince, quests, readAt, WORDS } from "../src/quests.ts";
+import { answer, crewFought, crewK, crewSpot, meetingsIn } from "../src/road.ts";
 import { ROSTER } from "../src/roster.ts";
 import { catchable, densOf, drop, found, SIGNS, start, trackedTo, trackOf } from "../src/world/tracks.ts";
 import { bandAt, onTrailDen, pointAt, TRAILS, trailWilds } from "../src/world/trail.ts";
@@ -54,6 +54,45 @@ test("a mid save and a finished one: every line has a place and a reason, no hol
   expect(at(end).catch.some((q) => q.id === "catch:jersey-devil" && q.line === WORDS.loose)).toBe(true);
   for (const c of ROSTER) if (!end.party.some((m) => m.id === c.id)) end.journal.push({ id: c.id, level: 9, xp: 0 });
   expect(at(end).catch).toEqual([]);
+});
+
+test("after your first catch there is always something small in reach along the first two stretches (#8540)", () => {
+  const t = TRAILS.get(1)!, j = fresh(), gaps: string[] = [];
+  bind(j, "teakettler", 2);
+  // no fights and no fences: what somebody can just walk up to
+  for (let s = 0; s <= t.stoneAt[1]!; s += 25) {
+    if (s > t.stoneAt[0]! && !j.cleared[1]) clearSection(j, 1, 0);
+    const me = pointAt(t, s), near = byKind(quests(j), me).side[0]!, d = Math.round(far(near.at!, me));
+    if (d > 310 || bandAt(near.at!.x, near.at!.z) > (j.cleared[1] ?? 0) + 1) gaps.push(`${s} m along: ${near.title} is ${d} m off`);
+  }
+  expect(gaps).toEqual([]);
+  // from the second stone on, a chance meeting is left to chance
+  clearSection(j, 1, 1);
+  expect(quests(j).filter((q) => q.id.startsWith("side:meeting:"))).toEqual([]);
+});
+
+test("the first stone names a story just up the road, even when the bus comes too", () => {
+  for (const early of [false, true]) {
+    const j = fresh();
+    if (early) win(j);
+    const was = markOf(j);
+    clearSection(j, 1, 0); win(j);
+    const line = openedSince(was, j)!;
+    expect(line).toContain("Biscuit is missing");
+    expect(line.includes(WORDS.crewComes)).toBe(!early);
+    expect(line).not.toMatch(/[{}]/);
+  }
+});
+
+test("a chance meeting you follow is let go once you have had it, and is not pointed out while you stand by it", () => {
+  const j = fresh(), [first] = meetingsIn(j, 1, false), id = "side:meeting:1:0";
+  expect(follow(j, id, STONE)).toBe(true);
+  expect(followed(j)).toMatchObject({ title: first!.m.who, at: { x: first!.at.x, z: first!.at.z } });
+  expect(answer(j, first!.m, first!.m.replies[0]!.id)).not.toBeNull();
+  metAt(j, 1, 0);
+  expect(followed(j)).toBeUndefined();
+  const listed = (me: { x: number; z: number }) => readAt(quests(j), j, me, 1).some((q) => q.id === id);
+  expect([listed(first!.at), listed(STONE)]).toEqual([false, true]);
 });
 
 test("following one points at it, and hands back to the road when it is let go, done, or nobody can stand", () => {
