@@ -1,35 +1,22 @@
 // The Liberation's sniper. Somebody had a gun far too big for any ship they owned, so they strapped a rocket to it: a
 // tanker's drum and two boosters lashed underneath, a crew cab off a dead tug hung on the side, and a searchlight on the
 // barrel for a sight. When it fires, the drives burn to push back. Metres; x to the nose, y up, z to starboard.
-import { type Kit, type P, type Solid, add as V, away, push } from "./kit.ts";
-import { bar, block, edge, ibeam, lamp, mark, pipes, ring, slab, slit, stolen, tank, thruster } from "./graft.ts";
+import { type Kit, type P, add as V, away, push } from "./kit.ts";
+import { bar, block, edge, ibeam, lamp, mark, pipes, ring, slab, slit, stolen, thruster } from "./graft.ts";
 import { hose, loom, ram } from "./guns.ts";
+import { body } from "./pods.ts";
 import { DRIVES } from "./specs.ts";
 
 /** The gun's line. */
 const GY = 40;
-/** A booster lying along x from `x0` to the tip of its nose at `x1`: a rolled tube in lengths, a scorched foot, a painted cone. */
-function rocket(k: Kit, x0: number, x1: number, y: number, z: number, r: number, coat: Solid, step: number) {
-  const nose = r * 2.1, end = x1 - nose, n = Math.max(2, Math.round((end - x0) / (step * 1.7)));
-  k.hot(0.35, () => k.lathe("burn", [x0, y, z], [1, 0, 0], [[-6, 0], [-6, r * 0.8], [0, r], [22, r]], 48));
-  for (let i = 0; i < n; i++) { const a = x0 + 22 + ((end - x0 - 22) * i) / n, b = x0 + 22 + ((end - x0 - 22) * (i + 1)) / n; k.lathe(i === n - 2 ? "olive" : i % 3 === 2 ? "armour" : coat, [a, y, z], [1, 0, 0], [[0, r], [b - a, r]], 48); k.lathe("weld", [b, y, z], [1, 0, 0], [[-0.9, r], [0, r + 0.8], [0.9, r]], 48); }
-  k.lathe(coat === "primer" ? "band" : "primer", [end, y, z], [1, 0, 0], Array.from({ length: 9 }, (_, i): [number, number] => [(nose * i) / 8, r * Math.sqrt(1 - (i / 8) ** 1.7)]), 48);
-  // The conduit down its side.
-  k.block("dark", (x0 + end) / 2, y + r * 0.72, z + Math.sign(z || 1) * r * 0.72, end - x0 - 40, 8, 8, 1);
-}
-/** A hoop of plate round a drum lying along x, with a bolted lug where its ends meet. */
-function hoop(k: Kit, x: number, y: number, z: number, r: number, w = 9) {
-  k.lathe("frame", [x - w / 2, y, z], [1, 0, 0], [[0, r], [0, r + 4], [w, r + 4], [w, r]], 40);
-  k.block("metal", x, y + r + 9, z, w * 0.8, 12, 16, 0.6); k.tube("metal", [x, y + r + 6, z - 12], [x, y + r + 6, z + 12], 1.8, 1.8, 8, true);
-}
 
 export function sniper(k: Kit) {
   k.seamless = true;
   // ---- the rocket ----
-  tank(k, [-206, -92, 0], 98, 140, [1, 0, 0], "band", 3); rocket(k, -330, 176, -112, 0, 74, "haze", 40);
+  body(k, { x0: -346, x1: -66, y: -104, z: 0, h: 164, w: 176, coat: "band" }); body(k, { x0: -62, x1: 176, y: -112, z: 0, h: 128, w: 130, head: 62, coat: "haze" });
   for (const s of [1, -1] as const) {
-    const z = s * 158; rocket(k, -462, s > 0 ? 150 : 96, -30, z, 62, s > 0 ? "band" : "primer", 46); for (const x of [-420, -300, -180, -90]) hoop(k, x, -30, z, 63);
-    // Lashed to the drum: struts from hoop to hoop, and to the gun's cradle above.
+    const z = s * 160; body(k, { x0: -462, x1: s > 0 ? 150 : 96, y: -30, z, h: 120, w: 112, head: 96, out: s, coat: s > 0 ? "band" : "primer" });
+    // Lashed to the belly body: struts from one to the other, and to the gun's cradle above.
     for (const x of [-420, -300, -180, -90]) { ibeam(k, [x, -78, s * 90], [x, -46, s * 100], 12, 16, "frame", [1, 0, 0]); bar(k, [x, 0, s * 110], [x, 18, s * 74], 11, 11); }
     pipes(k, [[-450, -84, z * 0.98], [-120, -84, z * 0.98]], 2, 4.5, [0, 0, 1]);
   }

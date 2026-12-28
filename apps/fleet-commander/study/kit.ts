@@ -73,7 +73,7 @@ export class Kit {
   plate(c: Coat, q: Quad, h: number, bevel: number, uv0: readonly [number, number] = [0, 0]) {
     const n = normalOf(q), t = [this.r(), this.r()] as const, w = Math.max(1, len(sub(q[1], q[0]))), d = Math.max(1, len(sub(q[3], q[0])));
     const bu = Math.min(0.3, bevel / w), bv = Math.min(0.3, bevel / d);
-    const top = sub4(q, bu, 1 - bu, bv, 1 - bv).map((p) => add(p, n, h)) as unknown as Quad, rim = q.map((p) => add(p, n, h - bevel * 0.8)) as unknown as Quad;
+    const top = each(sub4(q, bu, 1 - bu, bv, 1 - bv), (p) => add(p, n, h)), rim = each(q, (p) => add(p, n, h - bevel * 0.8));
     this.quad(c, top, t, false, uv0);
     for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; this.quad(c, [rim[i]!, rim[j]!, top[j]!, top[i]!], t, true, uv0); this.quad(c, [q[i]!, q[j]!, rim[j]!, rim[i]!], t, true, uv0); }
   }
@@ -109,13 +109,13 @@ export class Kit {
 
   /** A slab of armour standing `h` proud of a face, its sides sloped by `slope`: a second skin over the first. */
   slab(q: Quad, h: number, slope: number, o: Plating) {
-    const f = this.frame(q), su = Math.min(0.3, slope / f.w), sv = Math.min(0.35, slope / f.h), top = sub4(q, su, 1 - su, sv, 1 - sv).map((p) => add(p, f.n, h)) as unknown as Quad, side = { ...o, size: [o.size[0], h * this.unit] as const, thick: [1, 3] as const, open: 0, bevel: 0.6 };
+    const f = this.frame(q), su = Math.min(0.3, slope / f.w), sv = Math.min(0.35, slope / f.h), top = each(sub4(q, su, 1 - su, sv, 1 - sv), (p) => add(p, f.n, h)), side = { ...o, size: [o.size[0], h * this.unit] as const, thick: [1, 3] as const, open: 0, bevel: 0.6 };
     this.plates(top, o); for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; this.plates([q[i]!, q[j]!, top[j]!, top[i]!], side); }
   }
 
   /** A well sunk `deep` into a face with machinery on its floor. The face round it is the caller's. */
   well(q: Quad, deep: number, dense = 0.85) {
-    const f = this.frame(q), floor = q.map((p) => add(p, f.n, -deep)) as unknown as Quad; this.works(floor, dense, deep * 0.85);
+    const f = this.frame(q), floor = each(q, (p) => add(p, f.n, -deep)); this.works(floor, dense, deep * 0.85);
     for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; this.quad("dark", [q[j]!, q[i]!, floor[i]!, floor[j]!]); }
     return floor;
   }
@@ -177,7 +177,7 @@ export class Kit {
       }
     }
     if (caps) for (const [[x, r], s] of [[profile[0]!, -1], [profile.at(-1)!, 1]] as const) for (let i = 0; i < seg; i++) {
-      const c = add(o, w, x), a = add(c, dir(i), r), b = add(c, dir(i + 1), r); this.quad(coat, s > 0 ? [c, a, b, b] : [c, b, a, a], t, false, [0, 0], [w, w, w, w].map((n) => (s > 0 ? n : [-n[0]!, -n[1]!, -n[2]!])) as unknown as Quad);
+      const c = add(o, w, x), a = add(c, dir(i), r), b = add(c, dir(i + 1), r); this.quad(coat, s > 0 ? [c, a, b, b] : [c, b, a, a], t, false, [0, 0], each([w, w, w, w], (n) => (s > 0 ? n : [-n[0], -n[1], -n[2]])));
     }
   }
 
@@ -228,4 +228,6 @@ export function away(q: Quad, p: P, toward = false): Quad {
   return out === toward ? [q[1], q[0], q[3], q[2]] : q;
 }
 /** A face moved along its own normal. */
-export const push = (q: Quad, h: number): Quad => { const n = normalOf(q); return q.map((p) => add(p, n, h)) as unknown as Quad; };
+/** Each corner of a face, changed the same way. */
+export const each = (q: Quad, f: (p: P) => P): Quad => [f(q[0]), f(q[1]), f(q[2]), f(q[3])];
+export const push = (q: Quad, h: number): Quad => { const n = normalOf(q); return each(q, (p) => add(p, n, h)); };

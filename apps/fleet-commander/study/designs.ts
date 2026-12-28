@@ -36,9 +36,9 @@ function bay(k: Kit, s: Side, open: boolean) {
   }
   hangar(k, q, 52);
   for (const [t, way] of [[0, -1], [1, 1]] as const) for (let i = 0; i < 3; i++) {
-    const a = on(q, (i + 0.012) / 3, t), b = on(q, (i + 0.988) / 3, t), l = (v1 - v0) * 0.485, d = [0, 1, 2].map((n) => f.n[n]! * 0.94 + f.v[n]! * way * 0.34), up = (p: readonly number[], r: number) => [0, 1, 2].map((n) => p[n]! + d[n]! * r + f.v[n]! * way * 3) as unknown as [number, number, number];
-    const leaf: Quad = [up(a, 4), up(b, 4), up(b, l), up(a, l)], out = [0, 1, 2].map((n) => on(leaf, 0.5, 0.5)[n]! - f.v[n]! * way * 50) as unknown as [number, number, number];
-    const skin = push(away(leaf, out), 5), back = push(away(leaf, out), -3); k.plates(skin, BLUE); const inside = away([back[1], back[0], back[3], back[2]], [0, 1, 2].map((n) => on(leaf, 0.5, 0.5)[n]! + f.v[n]! * way * 50) as unknown as [number, number, number]); k.plates(inside, { ...MID, coat: "dark", open: 0.12 });
+    const a = on(q, (i + 0.012) / 3, t), b = on(q, (i + 0.988) / 3, t), l = (v1 - v0) * 0.485, up = (p: P, r: number): P => { const at = (n: 0 | 1 | 2) => p[n] + (f.n[n] * 0.94 + f.v[n] * way * 0.34) * r + f.v[n] * way * 3; return [at(0), at(1), at(2)]; };
+    const leaf: Quad = [up(a, 4), up(b, 4), up(b, l), up(a, l)], out = (([x, y, z], v) => [x - v[0] * way * 50, y - v[1] * way * 50, z - v[2] * way * 50] as const)(on(leaf, 0.5, 0.5), f.v);
+    const skin = push(away(leaf, out), 5), back = push(away(leaf, out), -3); k.plates(skin, BLUE); const inside = away([back[1], back[0], back[3], back[2]], (([x, y, z], v) => [x + v[0] * way * 50, y + v[1] * way * 50, z + v[2] * way * 50] as const)(on(leaf, 0.5, 0.5), f.v)); k.plates(inside, { ...MID, coat: "dark", open: 0.12 });
     for (let e = 0; e < 4; e++) { const g = (e + 1) % 4; k.quad("armour", away([skin[e]!, skin[g]!, back[g]!, back[e]!], on(leaf, 0.5, 0.5))); }
   }
 }

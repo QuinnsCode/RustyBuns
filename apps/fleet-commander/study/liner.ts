@@ -25,7 +25,7 @@ const mid = (q: Quad): P => [(q[0][0] + q[2][0]) / 2, (q[0][1] + q[2][1]) / 2, (
 function shell(k: Kit, c: Coat, x0: number, x1: number, t0: number, t1: number, nx: number, nt: number, out = 0) {
   const X = (i: number) => x0 + ((x1 - x0) * i) / nx, T = (j: number) => t0 + ((t1 - t0) * j) / nt, tone = [0.4, 0.5] as const;
   for (let i = 0; i < nx; i++) for (let j = 0; j < nt; j++) {
-    const at = [[i, j], [i, j + 1], [i + 1, j + 1], [i + 1, j]] as const, q = at.map(([a, b]) => on(X(a), T(b), out)) as unknown as Quad, n = at.map(([a, b]) => normal(X(a), T(b))) as unknown as Quad;
+    const q: Quad = [on(X(i), T(j), out), on(X(i), T(j + 1), out), on(X(i + 1), T(j + 1), out), on(X(i + 1), T(j), out)], n: Quad = [normal(X(i), T(j)), normal(X(i), T(j + 1)), normal(X(i + 1), T(j + 1)), normal(X(i + 1), T(j))];
     const same = away(q, [mid(q)[0], lift(X(i)), 0]) === q; k.quad(c, same ? q : [q[3], q[2], q[1], q[0]], tone, false, [X(i), T(j) * 160], same ? n : [n[3], n[2], n[1], n[0]]);
   }
 }

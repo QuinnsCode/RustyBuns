@@ -1,5 +1,5 @@
 // What the navy bolts to a hull, whatever its shape: the navy's own drives, guns, radiators, hangars and bridge.
-import { type Kit, type P, type Quad, on, sub4 } from "./kit.ts";
+import { type Kit, type P, type Quad, on, push, sub4 } from "./kit.ts";
 
 /** An eight-cornered rib: `w` across and `h` tall about (x, y, z), its corners cut by `cw` across and `ch` down. Stern-to-nose skins go round it from the top, starboard first. */
 export const rib = (x: number, y: number, z: number, w: number, h: number, cw = w * 0.28, ch = h * 0.3): P[] => {
@@ -58,9 +58,9 @@ export function lance(k: Kit, from: number, to: number, y: number, z: number, r:
 
 /** A hangar's mouth in a face: a lit bay behind a heavy lip, deck lines and a rack of craft-sized shapes inside. */
 export function hangar(k: Kit, q: Quad, deep: number) {
-  const f = k.frame(q), back = q.map((p): P => [p[0] - f.n[0] * deep, p[1] - f.n[1] * deep, p[2] - f.n[2] * deep]) as unknown as Quad;
+  const f = k.frame(q), back = push(q, -deep);
   k.works(back, 0.8, deep * 0.12, "dark"); for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; k.plates([q[j]!, q[i]!, back[i]!, back[j]!], { size: [60, 13], thick: [0.3, 0.7], gap: 0.2, bevel: 0.15, coat: "dark", open: 0 }); }
-  const n = Math.max(3, Math.round(f.w / 55)); for (let i = 0; i < n; i++) k.quad("bay", sub4(q, (i + 0.15) / n, (i + 0.85) / n, 0.93, 0.965).map((p): P => [p[0] - f.n[0] * deep * 0.3, p[1] - f.n[1] * deep * 0.3, p[2] - f.n[2] * deep * 0.3]) as unknown as Quad);
+  const n = Math.max(3, Math.round(f.w / 55)); for (let i = 0; i < n; i++) k.quad("bay", push(sub4(q, (i + 0.15) / n, (i + 0.85) / n, 0.93, 0.965), -deep * 0.3));
   const lip = Math.max(5, f.h * 0.07); for (let i = 0; i < 4; i++) { const j = (i + 1) % 4, a = q[i]!, b = q[j]!; k.tube("armour", a, b, lip * 0.6, lip * 0.6, 4); } k.quad("bay", sub4(q, 0.02, 0.98, 0.02, 0.035));
 }
 
