@@ -130,5 +130,7 @@ test("only the first region's keepers, wild ones and rivals hold back: a lair's 
   expect([0, 1, 2, 3].map((beaten) => kindnessOf(road, beaten))).toEqual([...KIND, 0]);
   expect(kindnessOf({ region: 1, kind: "wild" }, 0)).toBe(KIND[0]);
   for (const beaten of [0, 5, 11]) expect(kindnessOf({ region: 1, kind: "rival" }, beaten)).toBeGreaterThan(0);
-  for (const t of [{ region: 1, kind: "wild", hunt: "rougarou" }, { region: 1, kind: "wild", caught: true }, { region: 2, kind: "rival" }, { region: 1, kind: "mythic" }, { region: 2, kind: "keeper" }]) expect(kindnessOf(t, 0)).toBe(0);
+  // a faction's one or two creatures ease off less than the crew's three (#8544)
+  for (const beaten of [0, 5, 11]) expect(kindnessOf({ region: 1, kind: "rival", faction: "lamplighters" }, beaten)).toBe(0.35);
+  for (const t of [{ region: 1, kind: "wild", hunt: "rougarou" }, { region: 1, kind: "wild", caught: true }, { region: 2, kind: "rival" }, { region: 2, kind: "rival", faction: "lamplighters" }, { region: 1, kind: "mythic" }, { region: 2, kind: "keeper" }]) expect(kindnessOf(t, 0)).toBe(0);
 });
