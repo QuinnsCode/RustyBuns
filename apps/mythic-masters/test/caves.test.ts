@@ -2,7 +2,10 @@ import { describe, expect, test } from "bun:test";
 import { hasTrail } from "../src/journey.ts";
 import { REGIONS } from "../src/regions.ts";
 import { arrive, poiById } from "../src/world/poi.ts";
-import { atCache, caveOf, CAVES, chamberAt, depth, landing, metAt, MOUTH, outside, step, STEP, toWorld, type Cave, type P3 } from "../src/world/caves.ts";
+import { atCache, caveOf, CAVES, chamberAt, depth, floors, landing, metAt, MOUTH, outside, step, STEP, toWorld, type Cave, type P3, type Rock } from "../src/world/caves.ts";
+import { hollow } from "../src/world/cavity.ts";
+import { formationsOf, KITS } from "../src/world/formations.ts";
+import { LOCKS } from "../src/world/locks.ts";
 
 /** Walks cave `c` through `via` in 10 cm steps, the way a held key does: where you end up, the lowest you went, whether
  *  you waded, and every wild one you walked into. */
@@ -97,5 +100,38 @@ describe("caves (#7564)", () => {
     const back = walk(c, up.at, ...[...ways].reverse(), squeeze!.pts[1]!, squeeze!.pts[0]!, { x: first.x, z: first.z }, mouth!.pts[2]!, { x: 0, z: 0 }, { x: 0, z: 2 });
     expect(back.met.size).toBe(0);
     expect(outside(back.at)).toBe(true);
+  });
+
+  test("every cave has a great room: far taller and wider than the rest, and you come out into it from a low way", () => {
+    for (const c of CAVES.values()) {
+      const great = c.chambers.filter((h) => h.great), rest = c.chambers.filter((h) => !h.great), low = c.tunnels.find((t) => t.kind === "drop")!;
+      expect([c.n, great.length, great[0] === c.chambers.at(-1)]).toEqual([c.n, 1, true]);
+      expect(great[0]!.roof).toBeGreaterThan(2.5 * Math.max(...rest.map((h) => h.roof)));
+      expect(great[0]!.r).toBeGreaterThan(1.25 * Math.max(...rest.map((h) => h.r)));
+      expect(low.h).toBeLessThan(2.5);
+    }
+    // the desert's is the grandest
+    expect([...CAVES.values()].sort((a, b) => b.chambers.at(-1)!.roof - a.chambers.at(-1)!.roof)[0]!.n).toBe(6);
+  });
+
+  // The caves and the lairs' dungeons: what grows in them stands off every floor and hangs over every head, and the rock is
+  // open from your feet to over your head wherever you can stand.
+  const ROCKS: [string, Rock, boolean][] = [...[...CAVES.values()].map((c): [string, Rock, boolean] => [`cave ${c.n}`, c, false]), ...[...LOCKS.values()].map((l): [string, Rock, boolean] => [`dungeon ${l.n}`, l.rock, true])];
+  const ROUND = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [0.7, 0.7], [-0.7, 0.7], [0.7, -0.7], [-0.7, -0.7]] as const;
+  test.each(ROCKS)("%s: nothing that grows is in the way, and no wall is", (_, c, doors) => {
+    const cave = hollow(c, KITS[c.n]!, doors), forms = formationsOf(c, KITS[c.n]!, cave, doors), bad: string[] = [];
+    expect(forms.length).toBeGreaterThan(5);
+    for (const f of forms) for (const [dx, dz] of ROUND) for (const y of floors(c, f.x + dx * f.r, f.z + dz * f.r)) {
+      if (f.y > y && f.hangs ? f.y - f.h < y + 2.2 : f.y + f.h > y) bad.push(`${f.shape} at ${f.x.toFixed(1)}, ${f.z.toFixed(1)}`);
+    }
+    for (const h of c.chambers) for (let a = 0; a < 6.28; a += 0.4) for (const u of [0.3, 0.7, 0.98]) {
+      const x = h.x + Math.cos(a) * (h.r - 0.35) * u, z = h.z + Math.sin(a) * (h.r - 0.35) * u, y = Math.min(...floors(c, x, z));
+      for (const up of [0.4, 1.1, 1.7]) if (cave.at(x, y + up, z) >= 0) bad.push(`rock ${up} m over the floor at ${x.toFixed(1)}, ${z.toFixed(1)}`);
+    }
+    for (const t of c.tunnels) for (let i = 1; i < t.pts.length; i++) for (let u = 0.05; u < 1; u += 0.1) {
+      const p = t.pts[i - 1]!, q = t.pts[i]!, x = p.x + (q.x - p.x) * u, z = p.z + (q.z - p.z) * u, y = p.y + (q.y - p.y) * u;
+      for (const up of [0.4, 1.1, 1.5]) if (cave.at(x, y + up, z) >= 0) bad.push(`rock in a ${t.kind} at ${x.toFixed(1)}, ${z.toFixed(1)}`);
+    }
+    expect(bad).toEqual([]);
   });
 });

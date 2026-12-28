@@ -1511,22 +1511,24 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
     if (atCache(c, s.at)) { const p = c.cache.tape, first = !marked(hooks.places?.log() ?? null, p), said = first && hooks.places?.reach(p, true); if (said) { toast(`${icon("clapperboard")}${esc(said)}`); s.room.took(); } else { const told = hooks.cases?.ask(`cave:${c.n}`, dark); if (told) toast(`${icon("clapperboard")}${esc(told)}`, readMs(told)); } }
     if (toastUntil && performance.now() > toastUntil) { toastEl.hidden = true; toastUntil = 0; }
     s.you.update(s.at.x, s.at.y, s.at.z, s.facing);
-    s.room.tick(clock, dt);
+    s.room.tick(clock, dt, s.at, daylight(tod())); // the hour goes on outside: its light, and the bats, come and go by it
     const here = caveToWorld(c, s.at);
-    underCam(here.x, s.y + s.at.y, here.z, dt, s.room.group);
+    // out on the ledge and down in the great room you look up into it
+    const hall = c.chambers.find((h) => h.great), vast = hall ? clamp((hall.r + 5 - Math.hypot(s.at.x - hall.x, s.at.z - hall.z)) / 5, 0, 1) : 0;
+    underCam(here.x, s.y + s.at.y, here.z, dt, s.room.group, vast);
   }
   /** The camera underground: close behind you at (x, y, z), under the rock, and closer still when a beam or a wall of
    *  `room` would stand between you and it. */
   const sightline = new THREE.Raycaster(), sightTo = new THREE.Vector3();
-  function underCam(x: number, y: number, z: number, dt: number, room: THREE.Object3D) {
-    const full = eye?.back ?? 4.8, up = eye?.up ?? 2.4;
+  function underCam(x: number, y: number, z: number, dt: number, room: THREE.Object3D, vast = 0) {
+    const full = eye?.back ?? 4.8 + vast * 0.6, up = eye?.up ?? 2.4 - vast * 0.5;
     sightline.ray.origin.set(x, y + 1.5, z);
     sightTo.set(-Math.sin(yaw) * full, up - 1.5, Math.cos(yaw) * full); sightline.far = sightTo.length(); sightline.near = 0.35; sightline.ray.direction.copy(sightTo).normalize(); sightline.camera = camera;
     const wall = sightline.intersectObject(room, true).find((h) => h.object instanceof THREE.Mesh && h.object.visible && !(Array.isArray(h.object.material) ? h.object.material[0] : h.object.material)?.transparent);
-    const back = wall ? Math.max(1.2, full * (wall.distance / sightline.far) - 0.35) : full;
-    follow.lerp(new THREE.Vector3(x - Math.sin(yaw) * back, y + (eye?.up ?? 2.4), z + Math.cos(yaw) * back), snap ? 1 : clamp(dt * 6, 0, 1)); snap = false;
+    const near = wall ? Math.max(0.24, wall.distance / sightline.far - 0.07) : 1, back = full * near; // in along its own line, so it never comes up through a low roof
+    follow.lerp(new THREE.Vector3(x - Math.sin(yaw) * back, y + 1.5 + (up - 1.5) * near, z + Math.cos(yaw) * back), snap ? 1 : clamp(dt * 6, 0, 1)); snap = false;
     camera.position.copy(follow);
-    camera.lookAt(followLook.set(x, y + (eye?.look ?? 1.3), z));
+    camera.lookAt(followLook.set(x, y + (eye?.look ?? 1.3 + vast * 1.3), z));
     camera.updateMatrixWorld();
   }
   // --- the dungeon on the way to a lair (locks.ts, lock-view.ts, #8228): walking into a lair whose way is still shut goes
@@ -2236,6 +2238,8 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
     faceCity(a: number) { if (city) { yaw = a - city.c.yaw; snap = true; } },
     enterCave, leaveCave,
     standCave(x: number, z: number) { if (!down) return false; const f = floors(down.c, x, z); if (!f.length) return false; down.at = { x, z, y: Math.max(...f) }; snap = true; return true; },
+    /** Turns the camera toward (x, z) in the cave, in its own metres. */
+    faceCave(x: number, z: number) { if (!down) return; const a = caveToWorld(down.c, down.at), b = caveToWorld(down.c, { x, z }); yaw = Math.atan2(b.x - a.x, -(b.z - a.z)); snap = true; },
     /** Into region n's dungeon as its lair's mouth does, and out again. For an agent: stand at (x, z) in it, or in room `k`
      *  with the dungeon as its shortest way would leave it there. */
     enterLock, leaveLock,

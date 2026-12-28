@@ -1221,6 +1221,16 @@ Watch them in a row at `/?film=the-war`. Any key skips. The lines are in `apps/f
 
 </details>
 
+### Fleet Commander has a battle about reading the enemy
+
+Press Alkatra. Their fighters guard a carrier in one of three ways, and you have three calls. Each call beats one kind of guard. Keep a wing or two at home, or their bombers hurt your ships. The battle never stops, so you pick your next call while your wings rearm.
+
+<details><summary>More</summary>
+
+She jumps away after five minutes. Pick a carrier to see the three calls as drawings, or press 1, 2 or 3. Press 4 to change how many wings stay home. Their guard is drawn on their fighters. You can also grab any wing by hand. The rules are in [the design notes](apps/fleet-commander/DESIGN.md), under "The call".
+
+</details>
+
 ### Fleet Commander battles have strange places in them
 
 Each battle now has two or three unknown contacts on the table. Send a Scob to read one. It can be a nebula to hide in, a storm that strips shields, a field of old wrecks, a layer of heat your sensors can't see across, a black hole, or a sun about to flare. Some are empty, some hold salvage, and some hide an ambush.
@@ -2739,11 +2749,11 @@ In Mythic Masters, each region now has its own kind of land: mesas and arches in
 
 ### Caves you walk down into, on real underground ground
 
-In Mythic Masters, each playable region has a cave mouth on its open ground. Walk in and you go down through 3 to 6 chambers. You wade a pool, push through a squeeze and drop off a ledge into the deepest chamber, where the region's wild ones wait a level or two higher beside a cache. A long slope takes you back up.
+In Mythic Masters, each playable region has a cave mouth on its open ground. Walk in and you go down through 3 to 6 chambers. You wade a pool, push through a squeeze and follow a low passage out onto a ledge over the great room: a hall about 15 m high, where the region's wild ones wait a level or two higher beside a cache. In the desert it is 24 m high, daylight falls through a hole in its roof, and at dusk the bats leave by it. A long slope takes you back up.
 
 <details><summary>More</summary>
 
-`src/world/caves.ts` is a pure layout, seeded from the region's number. Chambers are discs and tunnels are lines, and each has its own floor height. A step climbs no more than 45 cm and drops any distance, so a ledge goes one way only. Each region has its own theme: a bog-iron mine, a coal seam with rails and carts, a talus cave, a lava tube with a skylight, a sea cave with a wreck, a slot canyon mine, a drowned sinkhole and a show cave. `src/world/cave-view.ts` draws it. Agents use `world.enterCave(id)`, `standCave(x, z)` and `state().cave`.
+`src/world/caves.ts` is a pure layout, seeded from the region's number. Chambers are discs and tunnels are lines, and each has its own floor height. A step climbs no more than 45 cm and drops any distance, so a ledge goes one way only. Each region has its own theme: a bog-iron mine, a coal seam with rails and carts, a talus cave, a lava tube with a skylight, a sea cave with a wreck, a slot canyon mine, a drowned sinkhole and a show cave. `src/world/cavity.ts` carves the whole cave as one hollow, so its walls have no gaps, and `src/world/formations.ts` grows the stalagmites, columns, curtains and rimmed pools, always off the floor you walk. `src/world/cave-light.ts` works out the lamplight once as you walk in. Agents use `world.enterCave(id)`, `standCave(x, z)`, `faceCave(x, z)` and `state().cave`.
 
 </details>
 
