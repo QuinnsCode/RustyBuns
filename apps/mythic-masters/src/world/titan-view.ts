@@ -207,7 +207,7 @@ export function titanView(group: THREE.Group, w: World, hud: HTMLElement, hooks:
       refuges = all.filter((r) => off(r) < 900).sort((a, b) => off(a) - off(b)).slice(0, 6);
       goal = refugeFor(me, h, refuges, goal);
     }
-    chase.update(dt, me, on ? refuges : [], on && !prey[0]?.safe ? goal ?? sideOf(h, me) : null, h && !h.titan.swims && h.phase !== "omen" ? h : null);
+    chase.update(dt, me, on ? refuges : [], on && !prey[0]?.safe ? goal ?? sideOf(h, me, (p) => !!regionAt(p.x, p.z) && ground(p.x, p.z) > 0.3) : null, h && !h.titan.swims && h.phase !== "omen" ? h : null);
   }
   /** A pad or a phone in your hands feels it too. */
   function rumble(near: number) {

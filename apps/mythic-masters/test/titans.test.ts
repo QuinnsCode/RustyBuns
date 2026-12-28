@@ -2,7 +2,7 @@
 // a fire keeps you safe; and the clock brings one up a region about every third day, the same for a whole party.
 import { expect, test } from "bun:test";
 import { DAY } from "../src/world/day.ts";
-import { dueAt, EVERY, follow, LASTS, leads, newChase, newHunt, payOf, refugeFor, riseAt, stepChase, stepHunt, tellOf, TITANS, unheard, yields, type Ground, type Prey, type Titan } from "../src/world/titans.ts";
+import { dueAt, EVERY, follow, LASTS, leads, newChase, newHunt, payOf, refugeFor, riseAt, sideOf, stepChase, stepHunt, tellOf, TITANS, unheard, yields, type Ground, type Prey, type Titan } from "../src/world/titans.ts";
 
 const RUN = 5; // metres a second on foot (net/party.ts PACE.run)
 /** A straight coast: the sea where x < 0, land where x > 0; for the ox, land everywhere. */
@@ -84,6 +84,12 @@ test("the refuge to run for is the nearest, unless the ox stands in the way", ()
   expect(refugeFor({ x: 0, z: 0 }, { x: 0, z: 150 }, [near, other], null)).toBe(near);
   expect(refugeFor({ x: 0, z: 0 }, { x: 150, z: 0 }, [near, other], null)).toBe(other);
   expect(refugeFor({ x: 0, z: 0 }, { x: 150, z: 0 }, [], null)).toBeNull();
+});
+
+test("with no refuge the way out is off its flank, and never into the sea", () => {
+  const h = newHunt(TITANS.find((t) => t.id === "blue-ox")!, { x: -100, z: 0 }, { x: 0, z: 0 }), me = { x: 0, z: 5 }; // it walks east, and you are a little south of its path
+  expect(sideOf(h, me, () => true).z).toBeGreaterThan(100);
+  expect(sideOf(h, me, (p) => p.z < 20).z).toBeLessThan(-100);
 });
 
 test("a region's titan is up once every few days, at its own hour, the same whoever asks", () => {

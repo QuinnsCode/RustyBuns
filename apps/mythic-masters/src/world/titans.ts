@@ -229,10 +229,12 @@ export function refugeFor(me: Spot, ox: Spot, all: readonly Refuge[], was: Refug
   }
   return best;
 }
-/** With no refuge in reach: a spot off to the side of its path that you are already on, for it is slow to turn. */
-export function sideOf(h: Hunt, me: Spot): Spot {
+/** With no refuge in reach: a spot off to the side of its path that you are already on, for it is slow to turn; the other
+ *  side when `open` says there is no land that way. */
+export function sideOf(h: Hunt, me: Spot, open: (at: Spot) => boolean): Spot {
   const across = -(me.x - h.x) * Math.sin(h.yaw) + (me.z - h.z) * Math.cos(h.yaw) < 0 ? -1 : 1;
-  return { x: me.x - Math.sin(h.yaw) * 200 * across, z: me.z + Math.cos(h.yaw) * 200 * across };
+  const to = (side: number, m: number): Spot => ({ x: me.x - Math.sin(h.yaw) * m * side, z: me.z + Math.cos(h.yaw) * m * side });
+  return to(open(to(across, 40)) || !open(to(-across, 40)) ? across : -across, 200);
 }
 
 /** One step of the hunt: where it goes, whose hoof comes down, who it takes. The prey nearest it that it can see is the one it wants. */
