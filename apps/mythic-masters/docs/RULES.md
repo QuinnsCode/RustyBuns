@@ -34,6 +34,7 @@ From the code: src/journey.ts atLevel; src/gap.ts GAP_OVER, GAP_FAR.
 
 - The beast that wins the fight earns all of its XP. The others in the line-up watched, and each gets 50% of it.
 - A win gives 10 XP for each level of the creature you beat. The next level costs 15 XP for each level you have now. Example: a level-5 beast needs 75 XP, and beating a level-4 creature gives 40.
+- Getting away from the Blue Ox gives every beast in the line-up XP too: 1 for each 3 metres you ran and 10 for each hoof that just missed, up to 300. A run under 40 metres gives none.
 
 From the code: src/journey.ts gainXp, shareXp, WATCH_SHARE, toNext.
 
