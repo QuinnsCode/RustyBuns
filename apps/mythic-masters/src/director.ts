@@ -40,7 +40,7 @@ import TAPE from "../content/tape.json";
 import { cheese, clamp, crane, dollyZoom, follow, inOut, orbit, reel, smoothstep as smooth, spiralShot, sweepShot, truck, type Vec3 } from "@rustybuns/util";
 import { Director as Base, type Look, type Scene as BaseScene, type SceneShot, type SceneTable } from "@rustybuns/util/director";
 
-export type BeatId = "abduction" | "arrival" | "lookout" | "trail" | "standoff" | "freeze" | "found" | "gag" | "faceoff" | "film" | "entrance";
+export type BeatId = "abduction" | "arrival" | "lookout" | "trail" | "standoff" | "freeze" | "found" | "gag" | "faceoff" | "film" | "entrance" | "turn";
 
 /** A camera the page puts over its own: a lens (vertical degrees, null: the page's) and a tilt (radians) as well. */
 export type StageShot = SceneShot;
@@ -410,7 +410,7 @@ export const SCENES = {
   bound: (w: Where) => freeze("bound", w.at, w.k),
   lost: (w: Where) => freeze("lost", w.at, w.k),
   found: (w: Where) => found(w.name, w.lines ?? ["Gary: Is this thing on?", "You: It's on. It's always on."], w.at, w.k, w.label),
-  identified: (w: Where) => identified(w.creature ?? "jersey-devil", w.name, Math.max(1, w.n), w.at, w.k),
+  identified: (w: Where) => identified(w.creature ?? "jersey-devil", w.name, Math.max(1, w.n), w.at),
   // a mythic's films: "champ-entrance", "champ-bind", "champ-loss", and "champ-entrance-short" for the two-second one
   ...Object.fromEntries(STARS.flatMap((id) => partsOf(id).flatMap((part) => [[`${id}-${part}`, () => film(id, part)], [`${id}-${part}-short`, () => film(id, part, true)]]))),
 } satisfies SceneTable<Where, Scene>;

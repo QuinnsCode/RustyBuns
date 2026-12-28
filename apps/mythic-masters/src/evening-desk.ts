@@ -4,6 +4,7 @@ import type * as THREE from "three";
 import type { Foe } from "./factions/engine.ts";
 import type { Journey } from "./journey.ts";
 import { begun, calls, come, EVENINGS, over, ready, reply, spotAt, standing, stepOf, type Call, type Evening } from "./world/evenings.ts";
+import type { Spot as Place } from "./road.ts";
 import { walkedUp } from "./world/posts.ts";
 import { roadView, type RoadThing } from "./world/road-view.ts";
 import type { MapPin } from "./world/view.ts";
@@ -18,6 +19,8 @@ export interface Desk {
   busy(): boolean;
   /** Sits out the hours till dark; without it (a party's clock is the room's) you come back yourself. */
   wait?(): (() => void) | undefined;
+  /** The camera turns to a thing that stands there, then `page` opens beside it; `missed` when something cut in. */
+  turn(to: Place, size: { tall: number; reach: number; up: number }, page: () => void, missed: () => void): void;
   show(t: Talk): void;
   saved(): void;
   /** The Book remarks on it. */
@@ -27,6 +30,8 @@ const HEAD = 1.95, DROPS = (ink: number) => (ink ? [`You have ${ink === 1 ? "a d
 
 /** How long you get to look at what a step put there (the fair's lamps) before the next page opens, in ms (#8477). */
 const LOOK_MS = 4000;
+/** How much of what a spot has you look at (the red bog) fills the view: seen from over it, its near half and more. */
+const LOOK_AT = { tall: 1, reach: 6.5, up: 0.42 };
 
 export function eveningDesk(scene: THREE.Scene, groundY: (x: number, z: number) => number, camera: THREE.Camera, tags: HTMLElement, d: Desk) {
   const view = roadView(scene, groundY, camera, tags), reached = new Set<string>();
@@ -73,7 +78,8 @@ export function eveningDesk(scene: THREE.Scene, groundY: (x: number, z: number) 
       if (d.busy()) return;
       if (look > 0) { look -= passed; return; }
       const up = walkedUp(p, open, reached)[0];
-      if (up) face(up);
+      const seen = up?.e.things.find((t) => t.id === up.spot?.look), there = up && seen && spotAt(up.e, seen);
+      if (up && there) d.turn(there, LOOK_AT, () => face(up), () => reached.delete(up.id)); else if (up) face(up);
     },
     /** A story's next spot on the big map: every one you can start, and the one you are in. */
     pins(): MapPin[] {

@@ -10,8 +10,9 @@
 //   level 4  protocol totem: every stamp, every scan, Gary has a cardboard badge (30 bound)
 //
 // No three.js and no DOM, like the director: main.ts draws `Stage.file`, plays `Stage.muffle`, and the tests read it.
-import { sweepShot, type Vec3 } from "@rustybuns/util";
+import type { Vec3 } from "@rustybuns/util";
 import type { Dossier, Scene } from "./director.ts";
+import { clearOf, PLAIN, reveal, type View } from "./framing.ts";
 
 /** Creatures bound to reach each level. */
 export const CLEARANCE = [0, 3, 8, 16, 30] as const;
@@ -75,8 +76,8 @@ const ROW = 0.42; // seconds between rows of the file, at most (a long file type
 const TYPE = 0.32; // seconds a row takes to type in
 const gap = (rows: number) => Math.min(ROW, 3 / Math.max(1, rows));
 
-/** The intro for `s`: how long, what's said, the file and the noise. The camera circles `at`. */
-export function intro(s: Subject, at: Vec3, height: number, k: number): Scene {
+/** The intro for `s`: how long, what's said, the file and the noise. The camera circles it where it stands (`at`), clear of all of that. */
+export function intro(s: Subject, at: Vec3, height: number, k: number, view: View = PLAIN): Scene {
   const level = clearance(s.bound), mythic = s.kind === "mythic";
   const lines: [number, string][] = [];
   let seconds: number, muffle = 0, name = s.name, sub = s.sub;
@@ -139,7 +140,7 @@ export function intro(s: Subject, at: Vec3, height: number, k: number): Scene {
     label: s.known === "known" ? "" : `TAPE ? · ${s.place.toUpperCase()}`,
     title: [named, seconds - 0.5, { text: name, sub }],
     file: head ? (t) => fileAt(t, { level, head, rows, stamps, scans, glitch }) : undefined,
-    shot: (t) => sweepShot(t, at, { radius: 4 + height * 1.6, height: 1 + height * 0.5, seconds, turn: mythic ? 1.4 : 0.9, start: k }),
+    shot: reveal({ at, tall: height, reach: view.reach, yaw: view.yaw }, clearOf(view.screen, head ? rows.length : 0), view, { seconds, turn: mythic ? 1.4 : 0.9 }),
   };
 }
 
@@ -148,7 +149,7 @@ export function intro(s: Subject, at: Vec3, height: number, k: number): Scene {
  * lift off its name a letter at a time and the file is stamped IDENTIFIED; and when this one takes the totem to a new
  * level (`bound` counts it), the narrator says so.
  */
-export function identified(id: string, name: string, bound: number, at: Vec3, k: number, tall = 2, asked = false): Scene {
+export function identified(id: string, name: string, bound: number, at: Vec3, tall = 2, asked = false, view: View = PLAIN): Scene {
   const level = clearance(bound), raised = level > clearance(bound - 1);
   const seconds = 5 + (raised ? 1.4 : 0);
   const lines: [number, string][] = [[0.15, "Totem: Mine."], [1.7, asked ? "Gary: That's the one we asked for. That never works." : pick(FIGURED, id)]];
@@ -162,7 +163,7 @@ export function identified(id: string, name: string, bound: number, at: Vec3, k:
     title: [0.3, seconds - 0.4, { text: name, sub: raised ? `Identified · clearance: ${LEVELS[level]!.toLowerCase()}` : "Identified" }],
     titleAt: (t) => (asked ? name : lift(t)),
     file: (t) => fileAt(t, { level: Math.max(1, level), head: `${caseNo(id)} // ${LEVELS[Math.max(1, level)]!.toUpperCase()}`, rows: [`SUBJECT: ${name.toUpperCase()}`, "STATUS: BOUND TO THE TOTEM", `CREATURES BOUND: ${bound}`], stamps, scans: [], glitch: 0 }),
-    shot: (t) => sweepShot(t, at, { radius: Math.max(4.6, 2 + tall * 1.35), height: 1.8, seconds, turn: 0.4, start: k * 0.7 }),
+    shot: reveal({ at, tall, reach: view.reach, yaw: view.yaw }, clearOf(view.screen, 3), view, { seconds, turn: 0.4 }),
   };
 }
 const FIGURED = [

@@ -104,6 +104,7 @@ import { mountScenes, playNamed, sceneLink } from "@rustybuns/util/director";
 import { Memories } from "@rustybuns/util/memories";
 import { identified, intro, type Subject } from "./casefile.ts";
 import { entrance, ENTRANCES, entranceSeconds, entranceSounds } from "./entrances.ts";
+import { reachOf, turnTo, type View } from "./framing.ts";
 import { EntranceView } from "./entrance-view.ts";
 import { drowner } from "./drown.ts";
 import { calledOf, film, filmed, isLair, isLegend, lairOf, type Part, seenFilms, type Star, STARS } from "./films/script.ts";
@@ -618,6 +619,8 @@ function rollEntrance(short?: boolean): boolean {
   filmsSeen.add(seen, "entrance");
   return true;
 }
+/** How the camera sees fighter `f` in the ring (src/framing.ts): from its face, never through you, and clear of the words. */
+const eyeOn = (f: Fighter): View => ({ yaw: f.yaw, reach: reachOf(f.b), screen: { w: innerWidth, h: innerHeight }, within: ARENA.radius - 1, still: stillPages(), ...(m && { you: { ...m.f[mine]!.pos } }) });
 let poke = false; // a key or a tap this frame, to cut a scene short
 let skipped: CutScene | null = null; // the scene a key cut short, while it fades out on real time (frame)
 let pending: { m: Match; bound: boolean } | null = null; // a fight over, its result waiting on a freeze frame
@@ -795,7 +798,7 @@ function fightTrip() {
     const place = kind === "keeper" ? sections(region)[trip.k]!.name : region.name;
     const sub = kind === "mythic" ? `The mythic of ${region.name} · Lv ${foe.level}` : kind === "keeper" ? `Keeper of ${place} · Lv ${foe.level}` : foe.title ? `${foe.title} · Sighting · Lv ${foe.level}` : `Wild · Lv ${foe.level}`;
     rollEntrance(); // then its case file
-    director.play(intro(subject(foe.id, region, { kind, known: trip.known, asked: askedFor(journey, foe.id), bound: boundCount(journey), place, sub }), f.pos, f.b.height, trip.k));
+    director.play(intro(subject(foe.id, region, { kind, known: trip.known, asked: askedFor(journey, foe.id), bound: boundCount(journey), place, sub }), f.pos, f.b.height, trip.k, eyeOn(f)));
   }
   // The Book weighs the fight before it starts (src/gap.ts): its level against the one you sent in, on a scrap of its paper.
   if (trip.foeHp === null && kind !== "deadly") {
@@ -846,8 +849,8 @@ const meet = {
 /** A pack's island as a fight's region: its name on the intro and the bind, region number ISLE_N, no trail. */
 const isleRegion = (p: Pack): Region => ({ n: ISLE_N, id: p.id, name: p.name, block: p.name, tier: p.tier, biome: "tundra", folklore: [] });
 // The boat to a pack's island (world/ferry.ts): its lines play as a tape where you stand, and the view swaps once they end
-// (or are skipped, or cut). `started` because a scene can wait behind one already playing.
-let boat: { s: ReturnType<typeof found>; then: () => void; started: boolean } | null = null;
+// (or are skipped, or cut); a page waits for the camera to turn the same way (`turnThen`). `started` because a scene can wait behind one already playing.
+let boat: { s: CutScene; then: () => void; started: boolean } | null = null;
 /** The Book's chatter on the trail (src/chatter.ts), seeded per session; made before the world, whose arrivals hush it. */
 const chat = chatter((Math.random() * 2 ** 32) >>> 0);
 /** The region's case at play (src/case-desk.ts): clues into the journey, the Book's word on each. */
@@ -1313,8 +1316,19 @@ function factionCtx(): FactionCtx {
 /** In a party the host answers a faction's question for everyone (book-party.ts), as they answer the Book. */
 const sheetHold = () => holdOf(talkSeat(), !!readers?.faction.freed(), facing?.who.name);
 const postAt = (id: string): Manned | undefined => (journey ? postsIn(journey, Number(id.split(":")[1]), factionCtx()).find((p) => p.id === id) : undefined);
+/** The camera has turned to what the page is about, so the page sits beside it (.booktalk.beside) and the view holds. */
+let beside = false;
+/** Turns the camera to a thing on the trail, then opens its page beside it (src/framing.ts); `missed` when a chase began meanwhile. */
+function turnThen(to: { x: number; z: number; yaw: number }, size: { tall: number; reach: number; up: number }, page: () => void, missed: () => void) {
+  const p = world.pose(), s = turnTo({ at: { x: to.x, y: Math.max(0, world.groundAt(to.x, to.z)), z: to.z }, tall: size.tall, reach: size.reach, yaw: Math.PI / 2 - to.yaw },
+    { yaw: 0, reach: size.reach, screen: { w: innerWidth, h: innerHeight }, you: { x: p.x, y: 0, z: p.z }, still: stillPages() }, size.up, LENS, world.groundAt);
+  if (!director.play(s)) { page(); return; }
+  boat = { s, started: false, then: () => { if (world.hunted) { missed(); return; } beside = true; page(); if (!sheet) beside = false; } };
+}
 function drawSheet() {
   factionEl.hidden = !sheet;
+  if (!sheet) beside = false;
+  factionEl.classList.toggle("beside", beside);
   if (!sheet) { factionEl.innerHTML = ""; return; }
   const h = sheet.replies.length && !sheet.take ? sheetHold() : { canAnswer: true, note: null };
   const buttons = sheet.replies.length ? sheet.replies.map((r) => `<button data-r="${esc(r.id)}"${h.canAnswer ? "" : " disabled"}>${esc(r.say)}</button>`).join("")
@@ -1490,6 +1504,8 @@ function faceMeeting(m: Meeting, n: number, k: number): boolean {
   drawSheet();
   return true;
 }
+/** The three of them and what they came in. */
+const CREW_SIZE = { tall: 2.6, reach: 3.6, up: 0.14 };
 function stepRoad(now: number) {
   if (!journey) { road.hide(); return; }
   const p = world.pose(), j = journey;
@@ -1511,7 +1527,7 @@ function stepRoad(now: number) {
   if (!up) return;
   const mt = meetings.find((q) => q.m.id === up.id);
   if (mt) { if (j.road?.met[mt.m.id] === undefined) faceMeeting(mt.m, p.region, mt.k); }
-  else if (show && up.id === `crew:${show.n}` && j.road?.crew[show.n] !== "won") faceCrew(show);
+  else if (show && up.id === `crew:${show.n}` && j.road?.crew[show.n] !== "won") { const s = show; turnThen(showAt ?? { ...p, yaw: 0 }, CREW_SIZE, () => faceCrew(s), () => roadReached.delete(up.id)); }
 }
 
 // The evenings (src/evening-desk.ts): stories beside the trail.
@@ -1519,7 +1535,7 @@ const evenings = eveningDesk(scene, (x, z) => world.groundAt(x, z), camera, $("#
   journey: () => journey, pose: world.pose, dark: () => world.ambient().night > 0.5,
   busy: () => !!(sheet || talking || camp || director.beat || world.hunted) || !world.shown || world.foe() < 25,
   wait: () => (online ? undefined : () => world.waitFor(21)),
-  show: (t) => { keys.clear(); sheet = t; drawSheet(); }, saved: () => saveJourney(), murmur: (line) => murmur(line),
+  turn: turnThen, show: (t) => { keys.clear(); sheet = t; drawSheet(); }, saved: () => saveJourney(), murmur: (line) => murmur(line),
 });
 
 /** Takes up the next queued moment when nothing else has the screen: the story opens the Book, the rest buzzes. */
@@ -2569,7 +2585,7 @@ function ended(m: Match, bound = false) {
   const first = bound && journey && !owns(journey, t.foe.id) && t.kind !== "deadly" ? journey : null;
   // A mythic goes into the Book its own way, and does its own thing with you (src/films/); a first bind's name comes after it.
   const own = t.kind === "mythic" && (bound ? rollFilm(t.foe.id, "bind") : wiped && rollFilm(t.foe.id, "loss"));
-  if (first || !own) director.play(first ? memories.mark(identified(t.foe.id, creature(t.foe.id).name, boundCount(first) + 1, { ...loser.pos, y: loser.pos.y - loser.b.height * 0.45 }, t.k, loser.b.height, askedFor(first, t.foe.id)), { id: `identified:${t.foe.id}`, scene: "identified", title: creature(t.foe.id).name, sub: "Bound for the first time", args: { creature: t.foe.id, name: creature(t.foe.id).name, n: boundCount(first) + 1, k: t.k } }) : freeze(bound ? "bound" : won ? "won" : "lost", { ...loser.pos }, t.k));
+  if (first || !own) director.play(first ? memories.mark(identified(t.foe.id, creature(t.foe.id).name, boundCount(first) + 1, { ...loser.pos }, loser.b.height, askedFor(first, t.foe.id), eyeOn(loser)), { id: `identified:${t.foe.id}`, scene: "identified", title: creature(t.foe.id).name, sub: "Bound for the first time", args: { creature: t.foe.id, name: creature(t.foe.id).name, n: boundCount(first) + 1, k: t.k } }) : freeze(bound ? "bound" : won ? "won" : "lost", { ...loser.pos }, t.k));
   pending = { m, bound };
 }
 function finish(m: Match, bound = false) {
@@ -3750,14 +3766,14 @@ Object.assign(window, {
         const f = m?.f[1];
         if (!f) return false;
         const id = f.c.id.replace(/^wild-/, ""), g = REGIONS[creature(id).region - 1] ?? REGIONS[0]!;
-        return director.play(intro(subject(id, g, { kind, known, bound, place: g.name, sub: `Keeper of ${g.name} · Lv 5` }), f.pos, f.b.height, 0));
+        return director.play(intro(subject(id, g, { kind, known, bound, place: g.name, sub: `Keeper of ${g.name} · Lv 5` }), f.pos, f.b.height, 0, eyeOn(f)));
       },
       /** Plays the current fight's foe's way in (src/entrances.ts), whole or its short end; the answer is its seconds, or 0. `entrances()` lists who has one. */
       entrance: (short = false) => { director.cut(); const f = m?.f[foeOf(m, mine)]; return f && rollEntrance(short) ? entranceSeconds(f.c.id) : 0; }, entrances: () => Object.keys(ENTRANCES), /** Both fighters' models are on. */ dressed: () => puppets.every(Boolean),
       /** The scenes you've seen to their end, to watch again; `recall(id)` plays one (`t`: held at that second). */
       memories: () => memories.list(), recall: (id: string, t?: number) => recall(id, t ?? null),
       /** Plays the reveal of binding the foe as the `bound`-th creature (src/casefile.ts). */
-      identified: (bound = 3) => { const f = m?.f[1]; return !!f && director.play(identified(f.c.id, f.c.name, bound, { ...f.pos, y: f.pos.y - f.b.height * 0.45 }, 0, f.b.height)); } },
+      identified: (bound = 3) => { const f = m?.f[1]; return !!f && director.play(identified(f.c.id, f.c.name, bound, { ...f.pos }, f.b.height, false, eyeOn(f))); } },
   },
 });
 

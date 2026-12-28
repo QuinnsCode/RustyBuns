@@ -146,7 +146,7 @@ describe("the director", () => {
 
   test("binding the first of a kind lifts the bars and clears the noise, and says when your clearance goes up", () => {
     for (const [bound, raised] of [[3, true], [4, false]] as const) {
-      const d = new Director(), s = identified("wampus-cat", "Wampus Cat", bound, at, 0);
+      const d = new Director(), s = identified("wampus-cat", "Wampus Cat", bound, at);
       d.play(s);
       run(d, 0.6);
       expect(d.stage.muffle).toBeGreaterThan(0.4);
