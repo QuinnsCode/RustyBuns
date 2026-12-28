@@ -222,6 +222,10 @@ const STYLE: Record<Archetype, { amp: number; crouch: number; twist: number; sto
  * swings off its pose, in radians: a tank's arms are heavy and slow, a skirmisher's quick. */
 const LIMB_SOFT: Record<Archetype, number> = { tank: 0.5, bruiser: 0.45, flyer: 0.6, skirmisher: 0.35 };
 const LIMB_SWING = 0.55;
+/** The most a limb trailing the body changes its swing in a frame (radians): a body stopped dead threw it right over in one. */
+const LIMB_QUICK = 0.2;
+/** How steeply a tail or an arm climbs off ground it starts below (the sine): a short bone after a thinner one stood straight up. */
+const LAID = { climb: 0.5, quick: 0.35 } as const;
 /** A flyer's arms in flight: the way they sweep to in the body's own frame (back, down, out), how much of the way
  * (0 to 1), and how far past LIMB_SWING (radians) the sweep may turn the shoulder. */
 const FLY_TUCK = { back: -1, down: -0.45, out: 0.2, amount: 0.8, reach: 0.9 } as const;
@@ -555,6 +559,8 @@ interface Foot { tip: number; home: THREE.Vector3; planted: THREE.Vector3; from:
   long: number;
   /** Each joint's turn a frame ago: a leg swings fast, never from one frame to the next. */
   was: THREE.Quaternion[];
+  /** How its foot was turned a frame ago, in the model's space, and whether a blow still has it easing level. */
+  sole?: THREE.Quaternion; laying?: boolean;
   /** Standing on a hock: the leg above it, and how far its shank may lean from upright (radians). */
   hock: { upper: Fold; lean: number } | null;
   /** A leg with no joint of its own (the rig hangs its ankle straight off the body): from the top of the leg to its toe, at rest,
@@ -884,6 +890,8 @@ const STOUT: Record<string, Stout> = {
   wolpertinger: { least: 0.9, hold: 0.88, back: 0.15 },
   teakettler: { least: 0.9, hold: 0.95, back: 0.3 },
 };
+/** The most a foot turns in a frame while a blow has it (radians). */
+const SOLE = 0.4;
 /** The most waves a second a legless body crawls with, however fast it goes: past that it buzzes. */
 const CRAWL_MOST = 3;
 /** The most of its cycle a walking foot is off the ground, however short the leg: past that it steps quicker. */
@@ -1009,13 +1017,15 @@ export class Puppet {
   private tailSet = false;
   /** A solid tail's bones from its root out: each one, the one it carries, and how thick the skin under that one is. */
   /** What hangs off it and is solid, each from its root out: its tail, its arms and what they hold. */
-  private hangs: { j: number; to: number; thick: number; way: THREE.Quaternion }[][] = [];
+  private hangs: { j: number; to: number; thick: number; way: THREE.Quaternion; was: THREE.Quaternion | null; laid: boolean }[][] = [];
   /** The hips' and shoulders' bones on four legs or more, past the root. */
   private readonly girdle = new Set<number>();
   /** The legs with no knee to fold: the floor holds the body up by them. */
   private readonly stiffParts = new Set<number>();
   /** The limbs that hang (an upright beast's arms, a fin, a second tail): the top bone of each, the tip it swings. */
   private readonly limbs: { top: number; tip: number }[];
+  /** How each limb was swung last frame: an axis in the model's space, as long as its angle. */
+  private readonly swung: THREE.Vector3[];
   /** Per hanging limb: +1 or -1 for an arm (its side), 0 for a limb that isn't one. Flying, the arms sweep back. */
   private readonly armSide: number[];
   /** How far the arms are swept back for flight, 0 to 1, eased in and out (#5185 round 11). */
@@ -1168,6 +1178,8 @@ export class Puppet {
   /** The joints' turns eased after the solver's, twice over (x, y, z, w a joint, then again), and whether they are set. */
   private readonly eased: [Float64Array, Float64Array];
   private easedSet = false;
+  /** Struck, and not yet free with its feet on the ground again. */
+  private knocked = false;
   private readonly m3 = new THREE.Matrix3();
   /** The last two poses (each bone's place and turn, then the body's turn and stretch), for a walker posed every few frames. */
   private readonly poses: [Float32Array, Float32Array] = [new Float32Array(0), new Float32Array(0)];
@@ -1324,8 +1336,8 @@ export class Puppet {
     this.front = Math.max(...sheet.tips.map((t) => this.ik.worldPosition(t)[0]));
     this.tail = tail === null ? null : { tip: tail, rest: new THREE.Vector3(...this.ik.worldPosition(tail)), lag: new THREE.Vector3() };
     const ends = [...new Set([...sheet.tips, ...(tail === null ? [] : [tail])])].filter((t) => ![...sheet.feet, ...sheet.wings, ...head].includes(t));
-    this.hangs = ends.flatMap((t) => { const line = tailLineOf(beast, t, [...sheet.feet, ...sheet.wings, ...head, ...ends.filter((o) => o !== t)]).map((l) => ({ ...l, way: new THREE.Quaternion() })); return line.length ? [line] : []; });
-    this.limbs = hangingLimbs(rig, sheet, head);
+    this.hangs = ends.flatMap((t) => { const line = tailLineOf(beast, t, [...sheet.feet, ...sheet.wings, ...head, ...ends.filter((o) => o !== t)]).map((l) => ({ ...l, way: new THREE.Quaternion(), was: null, laid: false })); return line.length ? [line] : []; });
+    this.limbs = hangingLimbs(rig, sheet, head); this.swung = this.limbs.map(() => new THREE.Vector3());
     if (this.wave) {
       const line = (t: number | undefined) => { const c: number[] = []; for (let j = t ?? 0; j > 0; j = rig.parents[j]!) c.push(j); return c; };
       // from the head down to the root, then out along the other end (the tail, or the furthest tip that isn't the head's)
@@ -1567,7 +1579,7 @@ export class Puppet {
     }
   }
   /** Which feet stand on the ground now, in `feetWorld`'s order: not one mid-step, however low it swings, nor any on the way up over the ledge. */
-  feetDown() { return this.feet.map((ft) => this.airT <= 0 && !this.skidding && !this.off && ft.t >= 1); }
+  feetDown() { return this.feet.map((ft) => this.landed && this.airT <= 0 && !this.skidding && !this.off && ft.t >= 1); }
   private homeWorld(ft: Foot, out: THREE.Vector3) { out.copy(ft.home); if (ft.place % 2) out.x -= this.braced * this.beast.sheet.height; return this.onLand(out.multiplyScalar(this.scale).applyMatrix4(this.group.matrixWorld)); }
   /** Put a spot in the world on the ground there (in the ring, at the body's own height, as it is). */
   private onLand(at: THREE.Vector3) { if (this.footing) at.y = this.footing.at(at.x, at.z); return at; }
@@ -1889,7 +1901,10 @@ export class Puppet {
     g.updateMatrixWorld(true);
     // the IK works in the model's own space: inner's frame, lean, scale and all
     this.inv.copy(this.inner.matrixWorld).invert();
-    if (grounded !== this.landed) this.easedSet = false;
+    // knocked up off its feet and down again by a blow it goes on easing: set afresh, its whole back jumped to the new pose in a frame
+    if (f.state === "stun" && this.feet.length === 2 && this.upright > 0.5) this.knocked = true;
+    if (grounded !== this.landed && !this.knocked) this.easedSet = false;
+    else if (grounded && f.state !== "stun") this.knocked = false;
     if (grounded && !this.landed) for (const ft of this.feet) { this.homeWorld(ft, ft.planted); ft.t = 1; }
     this.landed = grounded;
     if (lipped) {
@@ -2334,7 +2349,8 @@ export class Puppet {
     this.bones[line[0]!.j]!.updateWorldMatrix(true, true);
     for (const l of line) this.bones[l.j]!.matrixWorld.decompose(at, l.way, next);
     let bent = false;
-    for (const { j, to, thick, way } of line) {
+    for (const l of line) {
+      const { j, to, thick, way } = l;
       const bone = this.bones[j]!, kid = this.bones[to]!;
       // past a bend each bone still points the way the pose had it, or the tail would curl up off the ground behind it
       if (bent) { bone.parent!.getWorldQuaternion(qw); bone.quaternion.copy(qw.invert().multiply(way)); bone.updateWorldMatrix(false, false); }
@@ -2346,12 +2362,18 @@ export class Puppet {
         next.sub(at);
         const long = next.length(), flat = Math.hypot(next.x, next.z);
         if (long < 1e-5 || flat < 1e-5) break;
-        const by = Math.asin(Math.max(-1, Math.min(1, (low - at.y) / long))) - Math.atan2(next.y, flat);
+        const by = Math.asin(Math.max(-1, Math.min(LAID.climb, (low - at.y) / long))) - Math.atan2(next.y, flat);
+        if (by <= 0) break;
         // about the level line across it, seen from inside the bone
         turn.set(-next.z / flat, 0, next.x / flat).applyQuaternion(bone.getWorldQuaternion(qw).invert());
         bone.quaternion.multiply(q.setFromAxisAngle(turn, by));
         bone.updateWorldMatrix(false, false); bent = true;
       }
+      // laid along the ground or let go of it a bone turns over a few frames: one near upright flipped from one way of lying to the other
+      const was = l.was ??= bone.quaternion.clone(), by = was.angleTo(bone.quaternion);
+      l.laid = this.feet.length === 2 && this.upright > 0.5 && (this.knocked || this.stagger > 0.02 || (l.laid && by > LAID.quick));
+      if (l.laid && by > LAID.quick) { bone.quaternion.copy(was.slerp(bone.quaternion, LAID.quick / by)); bone.updateWorldMatrix(false, false); }
+      was.copy(bone.quaternion);
     }
   }
 
@@ -2464,9 +2486,16 @@ export class Puppet {
       }
       const hits = this.arms.of(i), thrown = this.arms.k;
       let angle = Math.min(LIMB_SWING * (1 + HOSE.swing * hose) + tk * FLY_TUCK.reach + pull * Math.PI / 2 + thr * THROW.swing, tip.angleTo(to));
-      if (angle < 1e-4 && hits < 1e-3) return;
       // turn about the axis between them, seen from inside the top bone
       top.crossVectors(tip, to).normalize();
+      const was = this.swung[i]!;
+      if (hits < 1e-3 && thr < 1e-4) {
+        const step = top.multiplyScalar(angle).sub(was), most = LIMB_QUICK * Math.max(1, dt * 60);
+        if (step.length() > most) step.setLength(most);
+        angle = was.add(step).length();
+        if (angle < 1e-4) return;
+        top.copy(was).divideScalar(angle);
+      }
       if (hits > 1e-3) {
         // a blow takes the arm out past its own shoulder and on from there: straight from hanging to overhead, which way
         // round is shortest flips as it goes by, and the arm span about in a frame
@@ -2479,6 +2508,7 @@ export class Puppet {
         if (sin < 1e-5) return;
         angle = 2 * Math.atan2(sin, off.w); top.set(off.x, off.y, off.z).divideScalar(sin);
       }
+      was.copy(top).multiplyScalar(angle);
       this.m.fromArray(this.ik.matrixWorld(l.top) as number[]);
       top.applyQuaternion(this.qw.setFromRotationMatrix(this.m).invert());
       this.bones[l.top]!.quaternion.multiply(this.q.setFromAxisAngle(top, angle));
@@ -2588,12 +2618,20 @@ export class Puppet {
       if (y.length() > GIVES * h) y.setLength(GIVES * h);
       if (ft.fold) bones[last]!.position.copy(ft.fold.way[ft.fold.way.length - 1]!);
       bones[last]!.position.add(y.applyQuaternion(inv.copy(at).invert()));
-      if (ft.ankle < 0) { if (level) bones[ft.tip]!.quaternion.copy(at.invert()).multiply(ground); continue; }
+      if (ft.ankle < 0) { at.invert(); if (level) bones[ft.tip]!.quaternion.copy(at).multiply(ground); this.sole(ft, bones[ft.tip]!, at, dt); continue; }
       // the foot lies as the ground does, tipped by its swing; the toe hangs off it as built
-      at.invert(); if (level) at.multiply(ground);
-      bones[ft.ankle]!.quaternion.copy(at).multiply(inv.setFromAxisAngle(ACROSS, level ? ft.roll : ft.back * DANGLE));
+      at.invert();
+      bones[ft.ankle]!.quaternion.copy(at); if (level) bones[ft.ankle]!.quaternion.multiply(ground);
+      bones[ft.ankle]!.quaternion.multiply(inv.setFromAxisAngle(ACROSS, level ? ft.roll : ft.back * DANGLE)); this.sole(ft, bones[ft.ankle]!, at, dt);
       bones[ft.tip]!.position.copy(ft.heel).negate(); bones[ft.tip]!.quaternion.identity();
     }
+  }
+  /** A blow that lifts it off its feet and drops it again turns each foot level over a few frames, not in one. `at`: undoes the leg above it. */
+  private sole(ft: Foot, bone: THREE.Bone, at: THREE.Quaternion, dt: number) {
+    const now = this.sq.copy(at).invert().multiply(bone.quaternion), was = ft.sole ??= now.clone(), by = was.angleTo(now), most = SOLE * Math.max(1, dt * 60);
+    ft.laying = this.knocked || (ft.laying && by > most);
+    if (ft.laying && by > most) { now.copy(was.slerp(now, most / by)); bone.quaternion.copy(at).multiply(now); }
+    was.copy(now);
   }
   /** Folded deep, a shank leans only so far: the hock stays up over the toes and the knee takes the rest. */
   private shank(ft: Foot, fold: Fold, hock: NonNullable<Foot["hock"]>, hip: THREE.Vector3, spot: THREE.Vector3, baseQ: THREE.Quaternion) {
