@@ -25,12 +25,15 @@ export interface Desk {
 }
 const HEAD = 1.95, DROPS = (ink: number) => (ink ? [`You have ${ink === 1 ? "a drop" : `${ink} drops`} more ink for your next fight.`] : []);
 
+/** How long you get to look at what a step put there (the fair's lamps) before the next page opens, in ms (#8477). */
+const LOOK_MS = 4000;
+
 export function eveningDesk(scene: THREE.Scene, groundY: (x: number, z: number) => number, camera: THREE.Camera, tags: HTMLElement, d: Desk) {
   const view = roadView(scene, groundY, camera, tags), reached = new Set<string>();
-  let at = -1e9, things: RoadThing[] = [], open: Call[] = [];
+  let at = -1e9, things: RoadThing[] = [], open: Call[] = [], look = 0, ran = 0;
   const again = () => { at = -1e9; };
   /** A step may have ended: kept, drawn at once, and the Book has its word when that was the last. */
-  function moved(j: Journey, e: Evening) { d.saved(); again(); if (over(j, e)) { d.murmur(e.book); reached.add(`${e.id}/after`); } } // what they say from then on is for when you come back
+  function moved(j: Journey, e: Evening) { d.saved(); again(); const now = e.steps[stepOf(j, e)]?.id; if (now && e.things.some((t) => t.from === now)) look = LOOK_MS; if (over(j, e)) { d.murmur(e.book); reached.add(`${e.id}/after`); } } // what they say from then on is for when you come back
 
   function face({ e, spot }: Call): boolean {
     const j = d.journey();
@@ -65,7 +68,10 @@ export function eveningDesk(scene: THREE.Scene, groundY: (x: number, z: number) 
       const load = EVENINGS.find((e) => e.n === p.region && begun(j, e) && e.steps[stepOf(j, e)]?.carry && open.some((c) => c.e === e && Math.hypot(c.x - p.x, c.z - p.z) < 600));
       const carry = load?.steps[stepOf(j, load)]?.carry;
       view.update(carry ? [...things, { id: `carry:${carry}`, prop: carry, name: "", sub: "", x: p.x, z: p.z, yaw: Math.PI / 2 - p.yaw, up: HEAD }] : things, now / 1000, p);
+      const passed = Math.min(250, now - ran); // a page stops the clock too: it runs only while you can see
+      ran = now;
       if (d.busy()) return;
+      if (look > 0) { look -= passed; return; }
       const up = walkedUp(p, open, reached)[0];
       if (up) face(up);
     },
