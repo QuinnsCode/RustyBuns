@@ -23,7 +23,7 @@ import { flightOf, type Flown } from "./flock.ts";
 import { craftIn, launched, patrolling } from "./launch.ts";
 import { Missiles, type Missile } from "./missiles.ts";
 import { HullModel, beamOf, heightOf, lengthOf, sideOf } from "./hull.ts";
-import { Breaking, Field } from "./rocks.ts";
+import { Breaking, Field, carve } from "./rocks.ts";
 import { Shield } from "./shield.ts";
 import { Ranks } from "./ranks.ts";
 import { Watcher } from "./watcher.ts";
@@ -33,6 +33,7 @@ import { along, burnOf, chance, diesAt, poseOf, present, powerOf, swung, type Po
 export type ShipNow = Pose & { id: string; kind: FilmKind; power: number; drive: number; broke: number; cuts: readonly number[]; apart: number; /** How hard its thrusters are swinging its nose: yaw, pitch. */ swing?: readonly [number, number] };
 export type CraftNow = { side: Side; role: Role; x: number; y: number; z: number; /** The way it is going, and its bank. */ dx: number; dy: number; dz: number; bank: number; /** Which way it points, when that isn't just the way it is going, and its drive, 0 to 1. */ set?: Omit<Flown, "at"> };
 export type Air = { sky: Sky; world?: World3 | undefined; grade?: Staging["grade"]; hand: number };
+const airOf = (s: Staging): Air => ({ sky: s.sky, world: s.world, grade: s.grade, hand: s.hand ?? 0.4 });
 
 const CRAFT_MOST = 260;
 
@@ -224,7 +225,7 @@ export class WarStage {
     this.clear();
     this.ranks = (s.ranks ?? []).map((r) => new Ranks(r));
     for (const r of this.ranks) this.scene.add(r.group);
-    await Promise.all([...s.actors.map((a) => this.hull(a.id, wornBy(a)).load()), ...this.ranks.map((r) => r.load())]);
+    await Promise.all([...s.actors.map((a) => this.hull(a.id, wornBy(a)).load()), ...this.ranks.map((r) => r.load()), s.rocks?.length ? carve() : null]);
     for (const a of s.actors) this.hulls.get(a.id)?.cut(a.breaks?.cuts ?? []);
     s = landed(s, this.hulls);
     const kinds = new Map(s.actors.map((a) => [a.id, wornBy(a)]));
@@ -236,18 +237,29 @@ export class WarStage {
     await this.kindle(s);
   }
   /** A surface's shader is built for so many lights at once, and building one stops the film. So every number of searchlights
-   *  this film has lit together is tried now, before it starts. */
+   *  this film has lit together is tried now, before it starts, and the fire's shaders with them. */
   private async kindle(s: Staging) {
     const lamps = s.actors.map((a) => ({ all: this.hulls.get(a.id)?.lamps?.lights ?? [], on: [...(a.seeks ?? []), ...(s.lights ?? []).filter((l) => l.on === a.id).map((l) => ({ from: l.path[0]![0], to: l.path.at(-1)![0] }))], broke: a.breaks?.at ?? Infinity })).filter((l) => l.all.length);
     const count = (t: number) => lamps.reduce((n, l) => n + (t < l.broke && l.on.some((o) => t > o.from && t < o.to) ? l.all.length : 0), 0), turns = lamps.flatMap((l) => [l.broke, ...l.on.flatMap((o) => [o.from, o.to])]).filter(Number.isFinite);
     const lights = lamps.flatMap((l) => l.all), seen = [...this.hulls.values()].map((h) => [h.root, h.root.visible] as const), was = this.renderer.getRenderTarget();
     for (const [root] of seen) root.visible = true;
+    // Built under the film's own sky and shadows: a shader without them is another shader, and the first frame would build it all again.
+    this.dress(airOf(s), 0); for (const a of s.actors) if (a.shield) this.shieldOf(a);
+    const r = this.renderer, lit = { tone: r.toneMapping, shadow: r.shadowMap.enabled, type: r.shadowMap.type };
+    r.toneMapping = THREE.NoToneMapping; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.setRenderTarget(this.solid);
     const built = [...new Set([0, ...turns.map((t) => count(t + 0.01))])].map((n) => { lights.forEach((l, i) => { l.visible = i < n; }); return this.renderer.compileAsync(this.scene, this.camera); });
-    this.renderer.setRenderTarget(was);
+    this.renderer.setRenderTarget(this.over); built.push(this.renderer.compileAsync(this.fire.scene, this.camera));
+    this.renderer.setRenderTarget(was); r.toneMapping = lit.tone; r.shadowMap.enabled = lit.shadow; r.shadowMap.type = lit.type;
     for (const l of lights) l.visible = false;
     for (const [root, on] of seen) root.visible = on;
     await Promise.all(built);
+  }
+
+  private shieldOf(a: Staging["actors"][number]): Shield {
+    let w = this.shields.get(a.id);
+    if (!w) { w = new Shield(this.fire.shared, this.half(wornBy(a))); this.shields.set(a.id, w); this.fire.scene.add(w.mesh); }
+    return w;
   }
 
   /** The staged film at its world's second `t`. */
@@ -289,7 +301,7 @@ export class WarStage {
       for (const [share, wide, glow] of [[1, 1, 0.05], [1, 0.5, 0.07], [1, 0.16, 0.12]] as const) this.shafts.push({ at: m, back: [back[0] * share, back[1] * share, back[2] * share], wide: l.wide * wide, tint: l.tint, glow: glow * k });
       this.shafts.push({ at: [p.x, p.y, p.z], back: [0.01, 0, 0], wide: 26, tint: l.tint, glow: 3 * k });
     }
-    this.draw(t, shot, { sky: s.sky, world: s.world, grade: s.grade, hand: s.hand ?? 0.4 }, ships, crafts, w, h);
+    this.draw(t, shot, airOf(s), ships, crafts, w, h);
   }
 
   draw(t: number, shot: SceneShot | null, air: Air, ships: readonly ShipNow[], crafts: readonly CraftNow[], w: number, h: number) {
@@ -316,9 +328,7 @@ export class WarStage {
     for (const a of this.staged?.s.actors ?? []) {
       const h = this.hulls.get(a.id);
       if (!a.shield || !h) continue;
-      let w = this.shields.get(a.id);
-      if (!w) { w = new Shield(this.fire.shared, this.half(wornBy(a))); this.shields.set(a.id, w); this.fire.scene.add(w.mesh); }
-      w.at(h.root, this.struck.get(a.id) ?? [], t, Math.min(1, Math.max(0, 1 - (a.shield.until - t) / (a.shield.failing ?? 5))), t - a.shield.until, a.shield.tuned?.findLast((k) => k.at <= t));
+      this.shieldOf(a).at(h.root, this.struck.get(a.id) ?? [], t, Math.min(1, Math.max(0, 1 - (a.shield.until - t) / (a.shield.failing ?? 5))), t - a.shield.until, a.shield.tuned?.findLast((k) => k.at <= t));
     }
     this.fly(crafts); this.dangers?.lines(t);
     if (this.missiles.length && !this.rounds) { this.rounds = new Missiles(); this.scene.add(this.rounds.mesh); }

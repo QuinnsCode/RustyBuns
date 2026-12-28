@@ -11,6 +11,7 @@ import { type FineGuns, fineSpec, gameKind } from "./fine.ts";
 import { charge, recoil } from "./ships/firing.ts";
 import type { FilmKind, FilmSpec } from "./ships/specs.ts";
 import { TIPS } from "./missiles.ts";
+import { plumb } from "./plumb.ts";
 import { chance, smooth, type Tip, type Volley } from "./staging.ts";
 
 /** Three beams that meet on the mark; a pair of long rails; a pair of heavy barrels; a missile bay under doors; four small barrels; a box of torpedo tubes; one very long ribbed gun with a bell for a mouth, that is only there on a ship that uses it. */
@@ -123,12 +124,11 @@ export class Mounts {
   ready: { at: number; way: (t: number) => THREE.Vector3 } | null = null;
   constructor(readonly kind: FilmKind, hull: THREE.Object3D, guns?: FineGuns | null, own?: FilmSpec["guns"]) {
     const sheet = SHEETS[gameKind(kind)], fits = FITS[gameKind(kind)], solid = solidIn(guns?.metal ?? STEEL), made = own && guns ? guns : null;
-    const fit = own ? { size: own.size, seats: own.seats.map((s) => ({ ...s, feed: s.feed as readonly (readonly [number, number])[] | undefined })) } : fits && { size: fits.size, seats: fits.seats.map(([works, x, z, belly]) => ({ works, x, z, belly: !!belly, feed: undefined, size: undefined, alone: undefined, fixed: undefined })) }, side = sheet.side, tall = sheet.height * 2, ray = new THREE.Raycaster();
+    const fit = own ? { size: own.size, seats: own.seats.map((s) => ({ ...s, feed: s.feed as readonly (readonly [number, number])[] | undefined })) } : fits && { size: fits.size, seats: fits.seats.map(([works, x, z, belly]) => ({ works, x, z, belly: !!belly, feed: undefined, size: undefined, alone: undefined, fixed: undefined })) }, side = sheet.side;
     if (made) this.ends = made.ENDS;
     if (!fit) return;
-    hull.updateMatrixWorld(true);
     /** The deck at a place, seen from straight above it (or below). */
-    const deck = (x: number, z: number, up: 1 | -1) => { ray.set(V(x, up * tall, z), V(0, -up, 0)); const hit = ray.intersectObject(hull, true)[0]; return hit ? hit.point.y : null; };
+    const deck = plumb(hull, sheet.height * 2);
     const trunks: Part[] = [];
     for (const { works, x, z: out, belly, feed: runs, size: own1, alone, fixed } of fit.seats) for (const z of alone ? [out] : out ? [out, -out] : [0]) {
       const k = own1 ?? fit.size;

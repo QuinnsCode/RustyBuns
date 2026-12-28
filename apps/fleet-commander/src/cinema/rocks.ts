@@ -41,7 +41,14 @@ export function surface(r: Rock, way: Vec): number {
 const CUT = [34, 14, 5, 1] as const;
 const made: THREE.BufferGeometry[][] = [];
 export function rockShapes(level: 0 | 1 | 2 | 3 = 0): readonly THREE.BufferGeometry[] {
-  return (made[level] ??= [0, 1, 2, 3, 4].map((seed) => {
+  return Array.from({ length: SHAPES }, (_, seed) => shapeOf(level, seed));
+}
+/** Shapes every rock there is, one at a time with a rest between them, so the page goes on while a film loads. */
+export async function carve() {
+  for (const level of [0, 1, 2, 3] as const) for (let seed = 0; seed < SHAPES; seed++) if (!made[level]?.[seed]) { shapeOf(level, seed); await new Promise((r) => setTimeout(r)); }
+}
+function shapeOf(level: 0 | 1 | 2 | 3, seed: number): THREE.BufferGeometry {
+  return ((made[level] ??= [])[seed] ??= (() => {
     const g = new THREE.IcosahedronGeometry(1, CUT[level]), at = g.getAttribute("position"), v = new THREE.Vector3(), tint = new Float32Array(at.count * 3), normal = new Float32Array(at.count * 3), c = new THREE.Color();
     const long = longOf(seed), a = new THREE.Vector3(), b = new THREE.Vector3(), p = new THREE.Vector3(), q = new THREE.Vector3(), up = new THREE.Vector3();
     const place = (d: THREE.Vector3, out: THREE.Vector3) => out.copy(d).multiplyScalar(skin(d, seed).r).multiply(up.set(...long));
@@ -62,7 +69,7 @@ export function rockShapes(level: 0 | 1 | 2 | 3 = 0): readonly THREE.BufferGeome
     }
     g.setAttribute("normal", new THREE.BufferAttribute(normal, 3)); g.setAttribute("color", new THREE.BufferAttribute(tint, 3));
     return g;
-  }));
+  })());
 }
 
 /** Where shells land on it (its own space) and when: molten there, and cracks running out from it. */
