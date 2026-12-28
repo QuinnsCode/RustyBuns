@@ -4,7 +4,7 @@
 // starboard. The owner picked this shape: how she is built and worn is here, her guns and drives are in `specs.ts`.
 import { type Kit, type P, type Quad, type Solid, add as V, away, mix, on, push } from "./kit.ts";
 import { drive } from "./parts.ts";
-import { board, body, housing } from "./pods.ts";
+import { body, housing } from "./pods.ts";
 import { DRIVES } from "./specs.ts";
 
 const D = (a: P, b: P): P => [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
@@ -141,7 +141,7 @@ export function graft(k: Kit) {
   body(k, { x0: -350, x1: -100, y: 0, z: cz, h: 224, w: 222 }); for (const x of [-354, -96]) { k.block("frame", x, 0, cz, 14, 206, 204, 2); for (const e of [1, -1]) { bar(k, [x, e * 88, cz - 110], [x, e * 88, cz + 110], 20, 18, "frame", [1, 0, 0], 1); bar(k, [x, -104, cz + e * 86], [x, 104, cz + e * 86], 20, 18, "frame", [1, 0, 0], 1); } }
   // Four arms from its corners in to the truss.
   for (const y of [1, -1]) for (const e of [1, -1]) { bar(k, [-98, y * 88, cz + e * 88], [-18, y * 42 - 14, e * 56], 15, 17, "armour"); k.block("frame", -16, y * 42 - 14, e * 57, 26, 24, 16, 1); }
-  for (const e of [1, -1]) board(k, -144, 0, cz + e * 112, 56); for (const e of [1, -1]) mark(k, away([[-176, -34, cz + e * 113], [-112, -34, cz + e * 113], [-112, 34, cz + e * 113], [-176, 34, cz + e * 113]], [-145, 0, cz]), 0.5, 0.5, 44, 6);
+  for (const e of [1, -1]) mark(k, away([[-176, -34, cz + e * 113], [-112, -34, cz + e * 113], [-112, 34, cz + e * 113], [-176, 34, cz + e * 113]], [-145, 0, cz]), 0.5, 0.5, 44, 6);
   DRIVES.cruiser.forEach(([x, y, z, r], i) => stolen(k, x, y, z, r, 96, 128, 108, [i ? -1 : 1]));
   // The waist: bare truss, three trunks through it, a deck across its middle for the gun.
   girder(k, -96, 262, -14, 0, 118, 112, 6, 14); for (const [y, z, r] of [[6, 22, 15], [-24, -20, 20], [22, -26, 9]] as const) pipes(k, [[-110, y, z], [270, y, z]], 1, r, [0, 0, 1], r > 14 ? "armour" : "metal");
@@ -164,7 +164,7 @@ export function bracket(k: Kit, x: number, y: number, z: number, r: number, from
 export function runt(k: Kit) {
   k.seamless = true;
   const cz = 13; body(k, { x0: -150, x1: -44, y: 0, z: cz, h: 104, w: 102 }); for (const x of [-153, -42]) { k.block("frame", x, 0, cz, 8, 96, 94, 1.4); for (const e of [1, -1]) bar(k, [x, e * 40, cz - 49], [x, e * 40, cz + 49], 10, 9, "frame", [1, 0, 0], 0.8); }
-  for (const e of [1, -1]) board(k, -63, 0, cz + e * 51.5, 30); for (const e of [1, -1]) mark(k, away([[-78, -16, cz + e * 52], [-48, -16, cz + e * 52], [-48, 16, cz + e * 52], [-78, 16, cz + e * 52]], [-62, 0, cz]), 0.5, 0.5, 24, 4);
+  for (const e of [1, -1]) mark(k, away([[-78, -16, cz + e * 52], [-48, -16, cz + e * 52], [-48, 16, cz + e * 52], [-78, 16, cz + e * 52]], [-62, 0, cz]), 0.5, 0.5, 24, 4);
   DRIVES.corvette.forEach(([x, y, z, r]) => stolen(k, x, y, z, r, 40, 84, 84));
   girder(k, -42, 118, -6, 0, 54, 50, 5, 7); pipes(k, [[-46, 0, 8], [122, 0, 8]], 1, 8, [0, 0, 1], "armour"); pipes(k, [[-46, -14, -10], [122, -14, -10]], 2, 4, [0, 0, 1]); slab(k, away([[2, 44, -42], [84, 44, -42], [84, 44, 42], [2, 44, 42]], [40, 0, 0]), 5); for (const x of [10, 76]) for (const e of [1, -1]) bar(k, [x, 40, e * 34], [x, 20, e * 25], 6, 7);
   const z = -20; block(k, [ring(120, z, 38, -52, 36), ring(186, z, 40, -54, 36), ring(226, z, 38, -52, 33), ring(270, z, 20, -39, 9)], { over: 5000, coat: "olive" }); const q = away([[126, -42, z - 45], [212, -42, z - 45], [212, 28, z - 44], [126, 28, z - 44]], [170, 0, z]); slab(k, push(q, 2), 5, { coat: "haze" }); mark(k, push(q, 2), 0.5, 0.5, 44, 4); const s = away([[136, -34, z + 47], [196, -36, z + 47], [196, 24, z + 46], [136, 28, z + 46]], [170, 0, z]); slab(k, s, 5, { coat: "primer" }); mark(k, s, 0.5, 0.5, 38, 4);
