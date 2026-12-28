@@ -77,7 +77,13 @@ describe("the cities (#8225)", () => {
     const c = CITIES.get(n)!, p = c.plan, room = buildCity(c), awnings = room.group.getObjectByName("awnings");
     if (!(awnings instanceof THREE.Mesh)) throw new Error("no awnings");
     const g: THREE.BufferGeometry = awnings.geometry, all = g.drawRange.count, ray = new THREE.Raycaster(), from = new THREE.Vector3(), way = new THREE.Vector3();
-    const between = (cam: P3, at: P3) => { way.set(at.x, at.y + 1.2, at.z).sub(from.set(cam.x, cam.y, cam.z)); ray.far = way.length(); ray.set(from, way.normalize()); return ray.intersectObject(awnings, false).length > 0; };
+    // A ray tries every triangle, so it is only sent when a box round some 24 of them is in its way (#8529).
+    const pos = Array.from(g.getAttribute("position").array), sight = new THREE.Box3(), touch = new THREE.Vector3();
+    const boxes = Array.from({ length: Math.ceil(pos.length / 216) }, (_, i) => new THREE.Box3().setFromArray(pos.slice(i * 216, (i + 1) * 216)));
+    const between = (cam: P3, at: P3) => {
+      way.set(at.x, at.y + 1.2, at.z); sight.setFromPoints([from.set(cam.x, cam.y, cam.z), way]); ray.far = way.sub(from).length(); ray.set(from, way.normalize());
+      return boxes.some((b) => b.intersectsBox(sight) && ray.ray.intersectBox(b, touch)) && ray.intersectObject(awnings, false).length > 0;
+    };
     let hid = 0, turns = 0, walks = 0;
     for (const b of p.buildings.filter((x) => x.sign)) for (const off of [0.8, 2]) for (let i = 0; i < 12; i++) {
       const [ox, oz] = ({ n: [0, -1], s: [0, 1], e: [1, 0], w: [-1, 0] } as const)[b.face], a = (i / 12) * Math.PI * 2, dx = Math.sin(a), dz = Math.cos(a);
@@ -89,10 +95,11 @@ describe("the cities (#8225)", () => {
         if (y === null || blocked(p, x, y, z)) continue;
         // where view.ts holds the camera
         const at = { x, y, z }, back = clearBack(p, at, dx, dz, 6.2, 2.7), cam = { x: x + dx * back, y: y + 2.1 + 0.6 * (back / 6.2), z: z + dz * back };
-        g.setDrawRange(0, Infinity); if (between(cam, at)) hid++; g.setDrawRange(0, drawn);
+        g.setDrawRange(0, Infinity); const inWay = between(cam, at); if (inWay) hid++; g.setDrawRange(0, drawn);
         room.clearSight(cam, at);
         if (g.drawRange.count !== drawn) { turns++; drawn = g.drawRange.count; }
-        if (between(cam, at)) throw new Error(`an awning hides you at ${x.toFixed(1)}, ${z.toFixed(1)}`);
+        // what is drawn is some of them all: with none in the way there is nothing to look for
+        if (inWay && between(cam, at)) throw new Error(`an awning hides you at ${x.toFixed(1)}, ${z.toFixed(1)}`);
       }
     }
     room.dispose();
