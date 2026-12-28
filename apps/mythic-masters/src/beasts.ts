@@ -876,19 +876,27 @@ function untwist(q: THREE.Quaternion) {
   const roll = 2 * Math.atan2(q.x * Math.sign(q.w || 1), Math.abs(q.w)), kept = ROLLS * Math.tanh(roll / ROLLS);
   q.multiply(about.set(Math.sin((kept - roll) / 2), 0, 0, Math.cos((kept - roll) / 2)));
 }
+/** Turns a joint less the nearer it comes to `most` (radians), which it never passes: a hard stop there jerked the whole back. */
+function stiffen(q: THREE.Quaternion, most: number) {
+  if (q.w < 0) q.set(-q.x, -q.y, -q.z, -q.w);
+  const s = Math.hypot(q.x, q.y, q.z), to = most * Math.tanh((2 * Math.atan2(s, q.w)) / most), k = s < 1e-6 ? 0 : Math.sin(to / 2) / s;
+  if (k) q.set(q.x * k, q.y * k, q.z * k, Math.cos(to / 2));
+}
 /** The furthest (radians) a four-legged body bows forward over its front legs. */
 const BOWS = 0.3;
 /** The most a leg joint turns in a frame, radians: in the air, and with its foot down. */
 const QUICK = { up: 0.55, down: 0.8 } as const;
-/** Short legs under a deep belly, that folded up into it. `least`: the shortest a foot in the air folds its leg, of the leg's length as
- * built; `hold`: the same with its foot down, the body riding up over it; `back`: how far
- * (radians) the back may bend to help a foot reach, which swung the thighs in under it. */
-interface Stout { least: number; hold: number; back: number }
+/** The same for short legs under a deep belly (STOUT): kept nearly straight, they jerk at a small move of the foot. */
+const STOUT_QUICK = { up: 0.4, down: 0.5 } as const;
+/** Short legs under a deep belly, that folded up into it. `hold`: the shortest a leg folds with its foot down, of its
+ * built length, the body riding up over it; `back`: how far (radians) the back may bend to help a foot reach, which
+ * swung the thighs in under it. */
+interface Stout { hold: number; back: number }
 const STOUT: Record<string, Stout> = {
-  squonk: { least: 0.9, hold: 0.95, back: 0.3 },
-  nue: { least: 0.9, hold: 0.95, back: 0.1 },
-  wolpertinger: { least: 0.9, hold: 0.88, back: 0.15 },
-  teakettler: { least: 0.9, hold: 0.95, back: 0.3 },
+  squonk: { hold: 0.95, back: 0.25 },
+  nue: { hold: 0.95, back: 0.25 },
+  wolpertinger: { hold: 0.92, back: 0.15 },
+  teakettler: { hold: 0.92, back: 0.15 },
 };
 /** The most a foot turns in a frame while a blow has it (radians). */
 const SOLE = 0.4;
@@ -1407,7 +1415,6 @@ export class Puppet {
     });
     for (const ft of this.feet) if (!ft.fold) this.stiffParts.add(solid.part[ft.tip]!);
     if (this.feet.length > 3) for (const ft of this.feet) for (let j = rig.parents[ft.chain[0] ?? ft.tip]!; j > 0; j = rig.parents[j]!) this.girdle.add(j);
-    if (this.stout) for (const j of this.girdle) this.ik.limit(j, [this.stout.back, this.stout.back, this.stout.back]);
     this.clear = new Clear(solidFor(beast), rig.parents, rig.joints, this.feet.filter((ft) => ft.fold).map((ft) => [...ft.chain, ft.ankle < 0 ? ft.tip : ft.ankle]));
     // each foot's place in the footfall: the front pair is the two furthest forward (some rigs stand the front feet behind
     // the root), the side is which way off the middle it stands
@@ -1574,8 +1581,7 @@ export class Puppet {
       const front = ft.place % 2, back = front ? 0 : L.back * h, was = ft.plain;
       ft.home.x = was.x - back; ft.home.z = was.z * (front ? L.wide : L.narrow); ft.fore = was.fore + back; ft.aft = Math.max(0, was.aft - back);
       const hung = this.ik.parents[ft.chain[0] ?? -1];
-      const most = this.stout?.back ?? 9;
-      if (hung) this.ik.limit(hung, [Math.min(most, L.tip), Math.min(most, L.turn), Math.min(most, L.nod)]);
+      if (hung) this.ik.limit(hung, [L.tip, L.turn, L.nod]);
     }
   }
   /** Which feet stand on the ground now, in `feetWorld`'s order: not one mid-step, however low it swings, nor any on the way up over the ledge. */
@@ -2572,6 +2578,7 @@ export class Puppet {
     const k = this.easedSet ? 1 - Math.exp(-(flying ? FOLLOW.fly : FOLLOW.walk) * dt) : 1, q = this.q;
     this.easedSet = true;
     this.bones.forEach((bone, j) => {
+      if (this.stout && this.girdle.has(j)) stiffen(bone.quaternion, this.stout.back);
       for (const e of this.eased) { q.fromArray(e, j * 4); if (k < 1) bone.quaternion.copy(q.slerp(bone.quaternion, k)); bone.quaternion.toArray(e, j * 4); }
     });
     this.bones[0]!.position.set(this.rest.x + rx, this.rest.y + ry, this.rest.z + rz);
@@ -2599,16 +2606,11 @@ export class Puppet {
       if (!level) spot.addScaledVector(this.up, Math.max(0, this.floor + 0.02 * h - spot.dot(this.up)));
       at.copy(baseQ);
       end.copy(bones[ft.fold ? ft.chain[0]! : last]!.position).applyQuaternion(baseQ).add(base);
-      const S = this.stout, up = ft.fold && S && (!level || ft.t < 1) ? S : null;
-      if (up) {
-        const d = y.copy(spot).sub(end).length(), least = up.least * ft.long;
-        if (d < least) spot.addScaledVector(this.up, -Math.min(least - d, Math.max(0, spot.dot(this.up) - this.floor)));
-      }
       if (ft.fold) {
         bend(ft.fold, y.copy(spot).sub(end).applyQuaternion(inv.copy(baseQ).invert()), (j) => bones[j]!.quaternion);
         this.splay(ft, ft.fold, end, baseQ, side, dt);
         if (level && ft.hock) this.shank(ft, ft.fold, ft.hock, end, spot, baseQ);
-        const most = (level && ft.t >= 1 ? QUICK.down : QUICK.up) * Math.max(1, dt * 60);
+        const quick = this.stout ? STOUT_QUICK : QUICK, most = (level && ft.t >= 1 ? quick.down : quick.up) * Math.max(1, dt * 60);
         ft.chain.forEach((j, i) => { const q = bones[j]!.quaternion, was = ft.was[i] ??= q.clone(), by = was.angleTo(q); if (by > most) q.copy(was.slerp(q, most / by)); was.copy(q); });
         ft.fold.way.forEach((w, i) => { at.multiply(bones[ft.chain[i]!]!.quaternion); end.add(this.tmp4.copy(w).applyQuaternion(at)); });
       }
