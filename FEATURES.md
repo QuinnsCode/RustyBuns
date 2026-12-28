@@ -1280,7 +1280,7 @@ Walk out of Agent World's common town and twelve lands we built are always there
 
 ### Mythic Masters opens in a saucer you can look into
 
-Start a new game and you wake up strapped to a chair in a saucer. Two aliens came for someone taller and hairier. They put you back in the woods and leave you a book.
+Start a new game and you wake up strapped to a chair in a saucer. Two aliens came for someone taller and hairier. They put you back in the woods and leave you a book. Standing still they are nearly people; when the saucer calls, they run.
 
 <details><summary>More</summary>
 
