@@ -551,6 +551,8 @@ interface Foot { tip: number; home: THREE.Vector3; planted: THREE.Vector3; from:
   fold: Fold | null;
   /** How far its knee is swung out to the side now, to clear the body (radians). */
   splay: number;
+  /** How long it is from hip to ankle as built (STOUT). */
+  long: number;
   /** Each joint's turn a frame ago: a leg swings fast, never from one frame to the next. */
   was: THREE.Quaternion[];
   /** Standing on a hock: the leg above it, and how far its shank may lean from upright (radians). */
@@ -872,6 +874,16 @@ function untwist(q: THREE.Quaternion) {
 const BOWS = 0.3;
 /** The most a leg joint turns in a frame, radians: in the air, and with its foot down. */
 const QUICK = { up: 0.55, down: 0.8 } as const;
+/** Short legs under a deep belly, that folded up into it. `least`: the shortest a foot in the air folds its leg, of the leg's length as
+ * built; `hold`: the same with its foot down, the body riding up over it; `back`: how far
+ * (radians) the back may bend to help a foot reach, which swung the thighs in under it. */
+interface Stout { least: number; hold: number; back: number }
+const STOUT: Record<string, Stout> = {
+  squonk: { least: 0.9, hold: 0.95, back: 0.3 },
+  nue: { least: 0.9, hold: 0.95, back: 0.1 },
+  wolpertinger: { least: 0.9, hold: 0.88, back: 0.15 },
+  teakettler: { least: 0.9, hold: 0.95, back: 0.3 },
+};
 /** The most waves a second a legless body crawls with, however fast it goes: past that it buzzes. */
 const CRAWL_MOST = 3;
 /** The most of its cycle a walking foot is off the ground, however short the leg: past that it steps quicker. */
@@ -978,6 +990,7 @@ export class Puppet {
   private anklesHeld = false;
   /** What keeps its legs out of its body and the body off the floor (solid.ts), and how far (model units) the floor holds it up now. */
   private readonly clear: Clear;
+  private readonly stout: Stout | null;
   private held = 0;
   private readonly headParts = new Set<number>();
   private readonly arms: ArmSwing;
@@ -1182,6 +1195,7 @@ export class Puppet {
     this.gait = gaitOf(model.name);
     this.blows = BLOWS[model.name] ?? (KNEES.on && HORNED.has(model.name) ? BLOWS.hodag! : {});
     this.plain = { ...PLAIN, roll: this.gait.roll, bend: this.gait.shoulder }; this.leg = { ...this.plain };
+    this.stout = STOUT[model.name] ?? null;
     this.legs = legsOf(model.name, sheet.feet.length, this.plain);
     this.idle = idleOf(model.name);
     this.swipes = KNEES.on && PAWS.has(quadOf(model.name) ?? "");
@@ -1377,10 +1391,11 @@ export class Puppet {
       if (fold) { hip.copy(joint(chain[0]!)); reach = fold.way.reduce((a, w) => a + w.length(), heel.length()); }
       const front = sheet.feet.length === 4 && x > midX, shank = fold && ankle < 0 && chain.length > 2 ? fold.way[fold.way.length - 1]! : null;
       const hock = shank && -shank.y > 0.6 * shank.length() ? { upper: foldOf(chain.slice(0, -1), chain[chain.length - 1]!, joint, front), lean: Math.min(SHANK.most, Math.max(SHANK.least, Math.acos(-shank.y / shank.length()) + SHANK.more)) } : null;
-      return { tip, home, planted: new THREE.Vector3(), from: new THREE.Vector3(), to: new THREE.Vector3(), t: 1, was: [], swing: SWING, hip, reach, fore: 0, aft: 0, ankle, heel, place: 0, ahead: 0, short: false, roll: 0, back: heel.x > 0 ? 1 : -1, nose: ankle < 0 ? 0 : noseOf(tip, ankle, heel.x > 0 ? -1 : 1), chain, peg, top: socket, fold, splay: 0, hock, spot: new THREE.Vector3(), plain: { x, z, fore: 0, aft: 0 } };
+      return { tip, home, planted: new THREE.Vector3(), from: new THREE.Vector3(), to: new THREE.Vector3(), t: 1, was: [], swing: SWING, hip, reach, fore: 0, aft: 0, ankle, heel, place: 0, ahead: 0, short: false, roll: 0, back: heel.x > 0 ? 1 : -1, nose: ankle < 0 ? 0 : noseOf(tip, ankle, heel.x > 0 ? -1 : 1), chain, peg, top: socket, fold, splay: 0, long: fold ? joint(ankle < 0 ? tip : ankle).sub(hip).length() : 0, hock, spot: new THREE.Vector3(), plain: { x, z, fore: 0, aft: 0 } };
     });
     for (const ft of this.feet) if (!ft.fold) this.stiffParts.add(solid.part[ft.tip]!);
     if (this.feet.length > 3) for (const ft of this.feet) for (let j = rig.parents[ft.chain[0] ?? ft.tip]!; j > 0; j = rig.parents[j]!) this.girdle.add(j);
+    if (this.stout) for (const j of this.girdle) this.ik.limit(j, [this.stout.back, this.stout.back, this.stout.back]);
     this.clear = new Clear(solidFor(beast), rig.parents, rig.joints, this.feet.filter((ft) => ft.fold).map((ft) => [...ft.chain, ft.ankle < 0 ? ft.tip : ft.ankle]));
     // each foot's place in the footfall: the front pair is the two furthest forward (some rigs stand the front feet behind
     // the root), the side is which way off the middle it stands
@@ -1547,7 +1562,8 @@ export class Puppet {
       const front = ft.place % 2, back = front ? 0 : L.back * h, was = ft.plain;
       ft.home.x = was.x - back; ft.home.z = was.z * (front ? L.wide : L.narrow); ft.fore = was.fore + back; ft.aft = Math.max(0, was.aft - back);
       const hung = this.ik.parents[ft.chain[0] ?? -1];
-      if (hung) this.ik.limit(hung, [L.tip, L.turn, L.nod]);
+      const most = this.stout?.back ?? 9;
+      if (hung) this.ik.limit(hung, [Math.min(most, L.tip), Math.min(most, L.turn), Math.min(most, L.nod)]);
     }
   }
   /** Which feet stand on the ground now, in `feetWorld`'s order: not one mid-step, however low it swings, nor any on the way up over the ledge. */
@@ -2553,6 +2569,11 @@ export class Puppet {
       if (!level) spot.addScaledVector(this.up, Math.max(0, this.floor + 0.02 * h - spot.dot(this.up)));
       at.copy(baseQ);
       end.copy(bones[ft.fold ? ft.chain[0]! : last]!.position).applyQuaternion(baseQ).add(base);
+      const S = this.stout, up = ft.fold && S && (!level || ft.t < 1) ? S : null;
+      if (up) {
+        const d = y.copy(spot).sub(end).length(), least = up.least * ft.long;
+        if (d < least) spot.addScaledVector(this.up, -Math.min(least - d, Math.max(0, spot.dot(this.up) - this.floor)));
+      }
       if (ft.fold) {
         bend(ft.fold, y.copy(spot).sub(end).applyQuaternion(inv.copy(baseQ).invert()), (j) => bones[j]!.quaternion);
         this.splay(ft, ft.fold, end, baseQ, side, dt);
@@ -2634,9 +2655,9 @@ export class Puppet {
       const goal = ft.fold ? this.ik.goalPosition(ft.ankle < 0 ? ft.tip : ft.ankle) : null;
       if (!ft.fold || !goal) continue;
       const away = this.sv[1].fromArray(C.at, ft.chain[0]! * 3).sub(this.tmp4.fromArray(goal)), rise = away.dot(up), off = away.lengthSq() - rise * rise;
-      deep = Math.max(deep, Math.min(HOLD_UP * this.beast.sheet.height, Math.sqrt(Math.max(0, ft.fold.near ** 2 - off)) - rise));
+      deep = Math.max(deep, Math.min(HOLD_UP * this.beast.sheet.height, Math.sqrt(Math.max(0, Math.max(ft.fold.near, this.stout ? this.stout.hold * ft.long : 0) ** 2 - off)) - rise));
     }
-    this.held += (deep - this.held) * (1 - Math.exp(-(deep > this.held ? 40 : 10) * dt));
+    this.held += (deep - this.held) * (1 - Math.exp(-(deep > this.held ? (this.stout ? 20 : 40) : 10) * dt));
     if (this.held < 1e-4) return;
     root.position.addScaledVector(up, this.held);
     C.place(this.bones);
