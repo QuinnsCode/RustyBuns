@@ -207,8 +207,8 @@ export const Journey = obj({
   sights: arr(str(40), 2000, { drop: true }),
   /** Sighting-board contracts (src/world/hunts.ts, by board id): 0 taken, 1-3 signs read, 4 closed. */
   hunts: opt(rec(int(0, 4), 500)),
-  /** The cryptids you are tracking (src/world/tracks.ts), by id: the region, the den and the signs found. */
-  tracks: opt(rec(obj({ n: int(1, 64), den: str(24), s: int(0, 3) }), 100)),
+  /** The cryptids you are tracking (src/world/tracks.ts), by id: the region, the den, the signs found and where you began. */
+  tracks: opt(rec(obj({ n: int(1, 64), den: str(24), s: int(0, 3), x: opt(num(-1e6, 1e6)), z: opt(num(-1e6, 1e6)) }), 100)),
   /** What you asked the Book to point at (src/quests.ts), by its id. Missing, it points down the road. */
   follow: opt(str(80)),
   /** The clues heard in each region (src/cases.ts), by region number, in the order heard. Missing on a save from before cases. */

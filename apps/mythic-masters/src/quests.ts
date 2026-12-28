@@ -22,7 +22,7 @@ import { LODGES, stageOf as lodgeStage } from "./world/lodges.ts";
 import { skyOf } from "./world/nature.ts";
 import { POIS } from "./world/poi.ts";
 import { stageSpot } from "./world/posts.ts";
-import { catchable, SIGNS, start, trackOf, type Pt } from "./world/tracks.ts";
+import { catchable, nearestDen, SIGNS, start, trackOf, type Pt } from "./world/tracks.ts";
 import { bandAt, TRAILS } from "./world/trail.ts";
 import { arenaOf } from "./world/world.ts";
 import raw from "../content/quests.json";
@@ -37,7 +37,7 @@ export const WORDS = obj({
   gets: obj({ keeper: S, mythic: S, case: S, gate: S, tidy: S, crew: S, rung: S, rungOwed: S, faction: S, evening: S, eveningInk: S, lodge: S, letter: S, board: S, track: S, catch: S, loose: S }),
   caseTitle: S, crew: S, rung: S, rungLine: S, rungTold: S, faction: S, lodge: S, lodgeOpen: S, letters: S, letterFirst: S, letter: S, boardNew: S, boardSigns: S, boardLair: S, loose: S,
   clue: S, hours: obj({ any: S, night: S }), ground: rec(S, 32), sky: obj({ misty: S, wet: S, cold: S, dry: S }), field: S,
-  trackSign: S, trackRing: S, trackNear: S, asked: S, ringed: S, closer: S, found: S, easier: S, opened: S, openedMore: S, openedNone: S, ended: S, crewComes: S,
+  trackSign: S, trackSignShort: S, trackRing: S, trackNear: S, asked: S, ringed: S, closer: S, found: S, easier: S, huntDone: S, opened: S, openedMore: S, openedNone: S, ended: S, crewComes: S,
 })(raw);
 export const fill = (text: string, vars: Record<string, string | number>) => text.replace(/\{(\w+)\}/g, (all, k: string) => String(vars[k] ?? all));
 
@@ -123,7 +123,7 @@ const catches: Source = (j) => walked(j).flatMap((n): Quest[] => [
     const c = creature(id), t = j.tracks?.[id]?.n === n ? trackOf(j, id) : undefined, base = { id: `catch:${id}`, title: c.name, n };
     if (!t) { const at = TRAILS.get(n)?.stones[k]; return { ...base, kind: "catch", line: firstClue(id, n), where: place(n, k), get: fill(WORDS.gets.catch, { kind: c.archetype, level }), k, ...(at && { at: { x: at.x, z: at.z } }) }; }
     const at = t.sign ?? t.den, name = c.name;
-    return { ...base, kind: "hunt", line: fill(t.s === 0 ? WORDS.trackSign : t.s < SIGNS ? WORDS.trackRing : WORDS.trackNear, { name }), where: place(n, t.den.k), get: WORDS.gets.track, k: t.den.k, at: { x: at.x, z: at.z }, ...(t.ring && { ring: t.ring }) };
+    return { ...base, kind: "hunt", line: fill(t.s === 0 ? WORDS.trackSign : t.s < SIGNS ? WORDS.trackRing : WORDS.trackNear, { name }), ...(t.s === 0 && { short: fill(WORDS.trackSignShort, { name }) }), where: place(n, t.den.k), get: WORDS.gets.track, k: t.den.k, at: { x: at.x, z: at.z }, ...(t.ring && { ring: t.ring }) };
   }),
   // the region's mythic, beaten and gone back to its arena
   ...(cleared(j, n) >= SECTIONS && !owns(j, mythicOf(region(n)).id) ? [{ id: `catch:${mythicOf(region(n)).id}`, kind: "catch" as const, title: mythicOf(region(n)).name, line: WORDS.loose, where: place(n, SECTIONS - 1), get: WORDS.gets.loose, n, k: SECTIONS - 1, at: arenaOf(region(n)) }] : []),
@@ -136,6 +136,12 @@ export function quests(j: Journey, when: When = { now: 0, night: false }): Quest
   for (const q of ALL.flatMap((s) => s(j, when))) if (out.get(q.id)?.kind !== "hunt") out.set(q.id, q);
   return [...out.values()];
 }
+/** The same list as you read it standing at `me` in region n: what roams here is as far off as its nearest den, which is
+ *  where a hunt for it would lead, and not as its section's stone. */
+export const readAt = (list: readonly Quest[], j: Journey, me: Pt, n: number): Quest[] => list.map((q) => {
+  const id = q.kind === "catch" && q.n === n && q.k !== SECTIONS - 1 ? q.id.slice("catch:".length) : undefined, den = id && nearestDen(j, id, n, me);
+  return den ? { ...q, k: den.k, where: place(n, den.k), at: { x: den.x, z: den.z }, get: fill(WORDS.gets.catch, { kind: creature(den.id).archetype, level: den.level }) } : q;
+});
 const gap = (q: Quest, me: Pt) => (q.at ? Math.hypot(q.at.x - me.x, q.at.z - me.z) : 0);
 /** The road's own next step, which leads the Story however near a clue to the case lies: it is where the Book points unless told otherwise. */
 const isRoad = (q: Quest) => q.kind === "story" && !q.id.startsWith("story:case:");

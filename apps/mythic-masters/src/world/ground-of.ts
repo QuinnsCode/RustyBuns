@@ -138,10 +138,12 @@ export const taken = (depth: number) => { const u = clamp((depth - 0.8) / 2.6, 0
 // --- where its signs lie ------------------------------------------------------------------------------------------------
 export interface Spot { thing: Thing; x: number; z: number; yaw: number; /** 0 at the edge, 1 at the den: how high the claws go. */ near: number; size: number; ring: number;
   /** Out past the day's edge: it is only seen after dark. */ night?: boolean; /** The one that can be read by day. */ clue?: boolean }
-export interface Print { x: number; z: number; yaw: number; left: boolean; near: number }
+export interface Print { x: number; z: number; yaw: number; left: boolean; near: number; /** Pressed deep, with the ground scuffed pale round it: one you are meant to find. */ deep?: boolean }
 
 const OFF = 6.5; // metres off the path's line, past the Pine Barrens' wide sand road
-const ok = (den: Den, x: number, z: number) => ownerAt(x, z) === den.n && dry(WORLD, x, z) && !inBuilding(x, z, 3) && !onLot(x, z) && !onLodge(x, z);
+/** Region n's own dry ground with nothing built on it. */
+export const onOpenGround = (n: number, x: number, z: number) => ownerAt(x, z) === n && dry(WORLD, x, z) && !inBuilding(x, z, 3) && !onLot(x, z) && !onLodge(x, z);
+const ok = (den: Den, x: number, z: number) => onOpenGround(den.n, x, z);
 /** The path's point `s` metres along and the unit vector it runs in there. */
 function on(t: Trail, s: number) {
   const p = pointAt(t, s), a = pointAt(t, Math.max(0, s - 1)), b = pointAt(t, Math.min(t.length, s + 1)), l = Math.hypot(b.x - a.x, b.z - a.z) || 1;
@@ -206,6 +208,8 @@ function pathDist(t: Trail, x: number, z: number) {
 }
 
 const STRIDE: Record<Track, number> = { six: 1.5, cat: 1.5, wolf: 1.7, turning: 1.7, hoof: 1.9, foot: 2.4, web: 1.5, claw: 1.7, stub: 0.9, hand: 1.6, drag: 1.1, skid: 1.1 };
+/** How far a foot falls to the side of the line it walks; some leave one line. */
+const aside = (t: Track, left: boolean) => (t === "hoof" || t === "drag" || t === "skid" ? 0 : left ? 0.28 : -0.28);
 /** Its tracks: in along the path from both ends of its signs to the den, wandering, broken where they start. */
 export function printsOf(den: Den): readonly Print[] {
   const had = PRINTS.get(den.id);
@@ -215,13 +219,36 @@ export function printsOf(den: Den): readonly Print[] {
     const s = home + way * d;
     // a hoofed thing that flies leaves a few prints and then none for a while
     if (s < 0 || s > t.length || hash(den.k, i, 940 + way) > 0.35 + depthAt(d) || (look.track === "hoof" && Math.floor(i / 7) % 2)) continue;
-    const p = on(t, s), left = i % 2 === 0, off = 1.7 * way + 1.3 * Math.sin(d * 0.07 + den.k) + (look.track === "hoof" || look.track === "drag" || look.track === "skid" ? 0 : left ? 0.28 : -0.28);
+    const p = on(t, s), left = i % 2 === 0, off = 1.7 * way + 1.3 * Math.sin(d * 0.07 + den.k) + aside(look.track, left);
     const x = p.x - p.uz * off, z = p.z + p.ux * off;
     // toward the den; a thing that walks backwards points away from it
     if (ok(den, x, z)) out.push({ x, z, yaw: Math.atan2(p.uz, p.ux) + (way === -1 ? 0 : Math.PI) + (look.track === "stub" ? Math.PI : 0), left, near: 1 - d / 150 });
   }
   PRINTS.set(den.id, out);
   return out;
+}
+
+/** A few things left in one place, drawn as a den's are. */
+export interface Site { id: string; n: number; x: number; z: number; creature: string; spots: readonly Spot[]; prints: readonly Print[] }
+const SITES = new Map<string, Site>(), PRINTS_ON = 24; // metres its prints go on past a sign
+/** The `i`th sign of a hunt (tracks.ts): one of the things `creature` leaves, beside the way, and its prints going on toward `to`. */
+export function signSite(creature: string, n: number, from: { x: number; z: number }, to: { x: number; z: number }, i: number): Site {
+  const id = `sign:${creature}:${[from.x, from.z, to.x, to.z].map(Math.round).join(":")}`, had = SITES.get(id);
+  if (had) return had;
+  const look = lookOf(creature), d = Math.hypot(to.x - from.x, to.z - from.z) || 1, ux = (to.x - from.x) / d, uz = (to.z - from.z) / d, yaw = Math.atan2(uz, ux);
+  const thing = look.signs[i % look.signs.length]!, spots: Spot[] = [], prints: Print[] = [];
+  for (const side of [3.5, -3.5]) {
+    const x = from.x - uz * side, z = from.z + ux * side;
+    if (!spots.length && onOpenGround(n, x, z)) spots.push({ thing, x, z, yaw: yaw + Math.PI, near: 0.5, size: 1, ring: 1 });
+  }
+  for (let s = -4, k = 0; s < Math.min(d - 2, PRINTS_ON); s += STRIDE[look.track], k++) {
+    const left = k % 2 === 0, off = 0.5 * Math.sin(s * 0.3 + i) + aside(look.track, left), x = from.x + ux * s - uz * off, z = from.z + uz * s + ux * off;
+    if (onOpenGround(n, x, z)) prints.push({ x, z, yaw: yaw + (look.track === "stub" ? Math.PI : 0), left, near: 0.5, deep: true });
+  }
+  const site = { id, n, x: from.x, z: from.z, creature, spots, prints };
+  if (SITES.size > 200) SITES.clear();
+  SITES.set(id, site);
+  return site;
 }
 
 /** The clue at `me`, read by day from up close: where it is told and what it says. A case can hang on it (`cases.ts` keeps its clues by place). */
