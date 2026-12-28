@@ -19,4 +19,6 @@ test("the Book names both levels and warns at a far gap, in every take", () => {
 test("a fighter with a title of its own is not \"The The\"", () => {
   for (const k of GAP_TAKES) for (const lv of [2, 5, 7, 30]) expect(gapLine(k, "The Bather, Rougarou", lv, "Hodag", 5)).not.toContain("The The");
   expect(gapLine("a", "The Bather, Rougarou", 5, "Hodag", 5)).toStartWith("The Bather, Rougarou: level 5.");
+  expect(gapLine("a", "Brill's best, Jackalope", 5, "Hodag", 5)).toStartWith("Brill's best, Jackalope: level 5.");
+  expect(gapLine("a", "Jackalope", 5, "Hodag", 5)).toStartWith("The Jackalope: level 5.");
 });

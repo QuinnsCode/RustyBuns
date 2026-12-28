@@ -25,19 +25,19 @@ const WORDS = ["", "one", "two", "three", "four", "five", "six", "seven", "eight
 const levels = (n: number) => `${WORDS[n] ?? n} level${n === 1 ? "" : "s"}`;
 /** The Book's line on a fight: foe `foe` at level `foeLv` against your `you` at `youLv`. */
 export function gapLine(take: GapTake, foe: string, foeLv: number, you: string, youLv: number): string {
-  foe = foe.replace(/^The /, ""); // a fighter with a title brings its own
+  const them = foe.includes(", ") ? foe : `The ${foe}`; // one with a title ("Brill's best, Jackalope") goes by it
   const band = bandOf(foeLv, youLv), d = levels(Math.abs(foeLv - youLv));
   if (take === "b") {
-    return band === "far" ? `The ${foe} is ${foeLv}. Your ${you} is ${youLv}. It stands ${d} over you! Oh, this will be short. Run, and I'll pretend I didn't see.`
-      : band === "over" ? `The ${foe} is ${foeLv}, your ${you} ${youLv}. It stands ${d} over you. It will hurt. I'll watch.`
-      : band === "under" ? `The ${foe} is ${foeLv}, your ${you} ${youLv}. It stands ${d} under you. Don't play with your food.`
-      : `The ${foe} is ${foeLv}, your ${you} ${youLv}. Fair. How dull. Win anyway.`;
+    return band === "far" ? `${them} is ${foeLv}. Your ${you} is ${youLv}. It stands ${d} over you! Oh, this will be short. Run, and I'll pretend I didn't see.`
+      : band === "over" ? `${them} is ${foeLv}, your ${you} ${youLv}. It stands ${d} over you. It will hurt. I'll watch.`
+      : band === "under" ? `${them} is ${foeLv}, your ${you} ${youLv}. It stands ${d} under you. Don't play with your food.`
+      : `${them} is ${foeLv}, your ${you} ${youLv}. Fair. How dull. Win anyway.`;
   }
   if (take === "c") {
     const vs = `Level ${foeLv} against your ${you}'s ${youLv}.`;
     return band === "far" ? `${vs} Too far. Turn back.` : band === "over" ? `${vs} It hits harder.` : band === "under" ? `${vs} Easy.` : `${vs} Even.`;
   }
-  const vs = `The ${foe}: level ${foeLv}. Your ${you}: level ${youLv}.`;
+  const vs = `${them}: level ${foeLv}. Your ${you}: level ${youLv}.`;
   return band === "far" ? `${vs} It stands ${d} over you. I don't bind corpses. Walk away and come back stronger.`
     : band === "over" ? `${vs} It stands ${d} over you. It will cost you.`
     : band === "under" ? `${vs} It stands ${d} under you. Don't dawdle.`
