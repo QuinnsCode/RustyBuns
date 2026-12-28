@@ -1,6 +1,6 @@
-// The Leviathan: night on the Pacific coast. A lighthouse turns its light over the sea, and two lights out there look back.
-// They go under and come in. The beam finds one coil, then another, then it runs out of beam. It comes up level with the
-// lamp to see what has been staring at it, and the lamp goes out. Then it looks at you.
+// The Leviathan: night on the Pacific coast, and it takes its time. A lighthouse turns its light over the sea, and two lights out
+// there look back. They go out. Something passes under a small boat, and the boat's light goes out too. Then the two come up again,
+// nearer, and straight in. It comes up level with the lamp, and the lamp goes out. Then it looks at you.
 // It is the world's own titan (src/world/titan-models/leviathan.ts), at its own size.
 import * as THREE from "three";
 import { giant, type Walk } from "./giant.ts";
@@ -83,32 +83,47 @@ export function set(env: THREE.Texture | null, low: boolean) {
   const skiff = kit.prop(group(solid(hull, 0xb9ae98), solid(new THREE.CylinderGeometry(0.05, 0.05, 3.4, 6).translate(0.6, 2, 0), 0x5a4a38))), out = lantern(kit);
   const gaze = new THREE.SpotLight(0xffb040, 0, 160, 0.16, 0.8, 0.5); gaze.castShadow = !low; gaze.shadow.mapSize.set(1024, 1024); gaze.shadow.bias = -0.002; kit.scene.add(gaze, gaze.target);
 
-  const beast = giant(kit, "leviathan"), [hide, foam, spray, birds, , mouth] = beast.group.children, eyes = [-1, 1].map(() => kit.prop(kit.glow(0xffb63a, 7, 0)));
+  const beast = giant(kit, "leviathan"), [hide, foam, spray, birds, pool, mouth] = beast.group.children, eyes = [-1, 1].map(() => kit.prop(kit.glow(0xffb63a, 7, 0)));
   const bare = (on: boolean) => { for (const o of [foam, spray]) if (o) o.visible = on; if (hide) hide.visible = true; if (birds) birds.visible = false; };
   /** Its eyes alight, `k` as bright as they go. */
-  const stare = (k: number) => { if (!mouth) return; beast.group.updateMatrixWorld(true); eyes.forEach((e, i) => { e.on(); e.position.set(mouth.position.x - 4.2, mouth.position.y + 5, mouth.position.z + (i ? 5.4 : -5.4)).applyMatrix4(beast.group.matrixWorld); e.material.opacity = 0.8 * k; }); };
-  // --- where it goes: it lies far out, comes in between the stacks, crosses behind them, rears at the tower, turns on you
-  const lies: Walk = { x: 30, y: 14.5, z: -236, yaw: Math.PI / 2, v: 0, settle: 8, phase: () => "omen" };
-  const comes: Walk = { x: 2, y: -3.5, z: -246, yaw: Math.PI / 2 + 0.25, v: 9, settle: 8, phase: () => "omen" };
-  const crosses: Walk = { x: -42, y: 0, z: -150, yaw: Math.PI, v: 9, settle: 14, phase: () => "hunt" };
-  const rears: Walk = { x: 26, y: 0, z: -80, yaw: Math.PI, v: 0.6, settle: 6, phase: (s) => (s < 0.2 ? "omen" : "rise") };
+  const stare = (k: number) => { if (!mouth) return; for (const e of eyes) e.scale.setScalar(7); beast.group.updateMatrixWorld(true); eyes.forEach((e, i) => { e.on(); e.position.set(mouth.position.x - 4.2, mouth.position.y + 5, mouth.position.z + (i ? 5.4 : -5.4)).applyMatrix4(beast.group.matrixWorld); e.material.opacity = 0.8 * k; }); };
+  // --- where it goes: two lights a long way out; under the boat; in, fast; up at the tower; and round to you
+  const charges: Walk = { x: 12, y: 13, z: -250, yaw: Math.PI / 2 + 0.03, v: 15, settle: 8, phase: () => "omen" };
+  const lands: Walk = { x: 4, y: 11.5, z: -150, yaw: Math.PI / 2 + 0.01, v: 20.5, settle: 8, phase: () => "omen", jaw: (s) => over(s, 1.6, 3.2) };
+  const rears: Walk = { x: 26, y: 0, z: -80, yaw: Math.PI, v: 0.6, settle: 6, phase: (s) => (s < 1.3 ? "omen" : "rise") };
   const looks: Walk = { x: -5, y: 0, z: -96, yaw: Math.PI / 2 - 0.08, v: 1.2, settle: 14, phase: () => "hunt", jaw: (s) => 0.35 * over(s, 2.6, 4) };
+  /** The two lights by themselves, `gap` apart about `at`, `k` as bright as they go, `size` across. */
+  const lights = (at: P, gap: number, k: number, size: number) => eyes.forEach((e, i) => { e.on([at[0] + (i ? gap : -gap) / 2, at[1], at[2]]); e.scale.setScalar(size); e.material.opacity = k; });
+  /** Someone fishing late, rocking, their lantern `k` as bright as it goes. */
+  const boat = (x: number, z: number, s: number, k: number, rock = 1) => { skiff.on([x, 0.25 + 0.15 * rock * Math.sin(s * 1.6), z], 0.4); skiff.rotation.z = 0.05 * rock * Math.sin(s * 1.6 + 1); out.on([x, 1.6, z]); out.shine(14 * k, 4 * k); };
+  /** The beam goes round: how far, `s` seconds in. It is over the open water in front of you every ten seconds. */
+  const round = (s: number) => -2.5 + s * 0.628;
+  /** Over your shoulder, out to sea. It is the same place to stand each time, so what has changed is out there. */
+  const watch = (u: number, tall: boolean, near: number, far: number) => ({ from: [tall ? 1.85 : 2.4, 1.75, 2] as P, at: [tall ? 5 : 7.5, 3.4, -80] as P, fov: tall ? 32 : lerp(near, far, u) });
 
   const film: Pick<Film, "entrance"> = {
     entrance: [
-      // the coast at night, the light going round, you on the sand
-      { cam: (u) => ({ from: [lerp(12, 10, u), lerp(4.6, 4, u), lerp(15, 12, u)], at: [-17, 9, -60], fov: 46 }), act: (_, s) => { gaze.intensity = 0; kit.lit([0, 0, -10], 40); shore.on(); swell(s); shine(-2.5 + s * 0.62); standing(s); } },
-      // over your shoulder: the beam goes by, and two lights out there don't
-      { cam: (u, _, tall) => ({ from: [tall ? 1.85 : lerp(2.5, 2.2, u), 1.75, lerp(2.3, 1.7, u)], at: [tall ? -1 : lerp(6, 9, u), 3.4, -80], fov: tall ? 32 : lerp(34, 27, u) }), act: (_, s) => { gaze.intensity = 0; kit.lit([0, 0, -2], 12); shore.on(); swell(8 + s); shine(-1.75 + s * 0.42); standing(s); beast.play(lies, s); bare(false); if (hide) hide.visible = false; } },
-      // from the lighthouse gallery, looking down: they have gone under, and they are coming in
-      { cam: (u) => ({ from: [lerp(-38, -36, u), 37, -82], at: [lerp(2, -4, u), lerp(2, -14, u), -172], fov: 50 }), act: (_, s) => { gaze.intensity = 0; kit.lit([0, 0, -120], 90); shore.on(); swell(16 + s, 0.1); shine(lerp(-1.9, -0.75, s / 5), 0.8, 0.2); beast.play(comes, s); bare(false); } },
-      // the beam runs along it
-      { cam: (u, _, tall) => ({ from: [lerp(14, 22, u), lerp(4, 5, u), lerp(-10, -14, u)], at: [lerp(36, 48, u) - (tall ? 16 : 0), 9, -150], fov: tall ? 58 : 48 }), act: (_, s) => {
-        gaze.intensity = 0; kit.lit([30, 0, -160], 150); swell(24 + s, 0.13); shine(lerp(-1.25, -0.62, over(s, 0.6, 7)), 1, 0.13); beast.play(crosses, s); bare(true);
-        skiff.on([25, 0.25 + 0.15 * Math.sin(s * 1.6), -52], 0.4); skiff.rotation.z = 0.05 * Math.sin(s * 1.6 + 1); out.on([25, 1.6, -52]); out.shine(14, 4);
+      // the coast at night: you, the light going round, one boat. Nothing happens
+      { cam: (u) => ({ from: [lerp(12, 10.8, u), lerp(4.6, 4.2, u), lerp(15, 13, u)], at: [-17, 9, -60], fov: 46 }), act: (_, s) => { gaze.intensity = 0; kit.lit([0, 0, -10], 40); shore.on(); swell(s, 0.09); shine(round(s)); standing(s); boat(16, -64, s, 1); } },
+      // out past the boat, once the beam has gone by: two lights. They do not blink. The beam comes back, and they go out
+      { cam: (u, _, tall) => watch(u, tall, 33, 25), act: (_, s) => {
+        gaze.intensity = 0; kit.lit([0, 0, -2], 12); shore.on(); swell(6 + s, 0.07); shine(round(6 + s)); standing(s); boat(16, -64, 6 + s, 1);
+        lights([21, 1.7, -300], 9, 0.95 * over(s, 1.6, 3.4) * (s > 8.6 ? 0 : 1), 7);
       } },
-      // it comes up level with the lamp, and the lamp goes out
-      { cam: (u, _, tall) => ({ from: [lerp(-18, -20, u), lerp(9, 13, u), lerp(-14, -20, u) + (tall ? 20 : 0)], at: [tall ? -24 : -26, lerp(17, 27, over(u, 0, 0.6)), -80], fov: tall ? 60 : 52 }), act: (_, s) => { gaze.intensity = 0; kit.lit([-20, 16, -80], 60); swell(34 + s, 0.17); shine(lerp(-1.4, 0, over(s, 1, 4.4)), dying(s), 0.03, 0.22); beast.play(rears, s); bare(true); stare(over(s, 6.4, 7)); } },
+      // straight down on the boat: something passes under it, and it takes a long time to pass
+      { cam: (u) => ({ from: [16, lerp(47, 42, u), -63], at: [16, 0, -64], fov: 50 }), act: (_, s) => {
+        gaze.intensity = 0; kit.lit([16, 0, -64], 40); swell(16 + s, 0.05); shine(2.2, 0.5); boat(16, -64, s, 1, 0.5 + 3 * over(s, 1.8, 3));
+        lights([lerp(18, 14, s / 5), 0.3, lerp(-94, -34, s / 5.4)], 11, 0.26, 15);
+      } },
+      // where you stood before. The boat's light goes. Then the two come up again, nearer, and this time they are coming
+      { cam: (u, _, tall) => watch(u, tall, 27, 31), act: (_, s) => {
+        gaze.intensity = 0; kit.lit([0, 0, -2], 12); shore.on(); swell(21 + s, 0.09); shine(2.4, 0.4); standing(s); if (s < 1.3) boat(16, -64, s, 1); else boat(16, -64, s, 0, 4);
+        if (s > 2.6) { beast.play(charges, s - 2.6); bare(true); if (hide) hide.visible = s > 4; stare(over(s, 2.6, 2.9)); }
+      } },
+      // from the edge of the water: it does not slow down
+      { cam: (u, _, tall) => ({ from: [1.4 + 0.05 * Math.sin(u * 90), lerp(1.05, 0.8, u) + 0.04 * Math.sin(u * 71), 0.6], at: [2, lerp(5, 13, u * u), -60], fov: tall ? 66 : 52 }), act: (_, s) => { gaze.intensity = 0; kit.lit([0, 0, -50], 60); shore.on(); swell(28 + s, 0.16); shine(2.4, 0.4); beast.play(lands, s); bare(true); stare(1); } },
+      // nothing, black water, not even its eyes under it. Then the beam finds how tall it is, and the lamp goes out
+      { cam: (u, _, tall) => ({ from: [lerp(-18, -20, u), lerp(9, 13, u), lerp(-14, -20, u) + (tall ? 20 : 0)], at: [tall ? -24 : -26, lerp(17, 27, over(u, 0.2, 0.7)), -80], fov: tall ? 60 : 52 }), act: (_, s) => { gaze.intensity = 0; kit.lit([-20, 16, -80], 60); swell(34 + s, 0.17); shine(lerp(-1.9, 0, over(s, 0.4, 5)), dying(s - 0.8), 0.03, 0.22); beast.play(rears, s); bare(true); if (pool) pool.visible = false; stare(over(s, 7.2, 7.7)); } },
       // then it looks at you
       { cam: (u) => ({ from: [lerp(3.3, 2.9, u), lerp(0.95, 0.8, u), lerp(5.4, 4.6, u)], at: [-1.5, lerp(9, 11, u), -50], fov: 58 }), act: (_, s) => {
         kit.lit([0, 0, -2], 14); shore.on(); swell(44 + s, 0.13); shine(0, 0); standing(s); beast.play(looks, s); bare(true); stare(1);
