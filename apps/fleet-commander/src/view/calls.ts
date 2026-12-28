@@ -2,7 +2,7 @@
 // one of your carriers is picked. Their cover and the play under the pointer are lines on the table, not words.
 import { Shield, Timer } from "lucide";
 import { icon, tip } from "./hud.ts";
-import { ALKATRA, BEATS, CALLS, HOME_MAX, racked, strikers, type CallId, type CoverId } from "../sim/alkatra.ts";
+import { ALKATRA, BEATS, CALLS, HOME_MAX, SPARE, racked, strikers, type CallId, type CoverId } from "../sim/alkatra.ts";
 import type { World } from "../sim/world.ts";
 
 export const CALL_NAME: Record<CallId, string> = { hammer: "Hammer", apart: "Pull apart", flood: "Flood and slip" };
@@ -40,7 +40,7 @@ export function coverLines(w: World): { rings: { x: number; z: number; r: number
 
 export function mountCallPanel(el: HTMLElement, send: (id: CallId, home: number) => void) {
   let home = 1, was = "";
-  el.innerHTML = `<div class="strip"><span class="clock num" ${tip("She jumps away")}>${icon(Timer, 20)}<b></b></span><span class="her" ${tip("The Open Hand", "Her shield and hull.")}><i></i></span><span class="wings" ${tip("Your wings", "Bright: on deck and armed.")}></span></div><div class="plays" hidden>${CALLS.map((id, i) => `<button type="button" data-side="${id}" ${tip(CALL_NAME[id], `Beats ${COVER_NAME[BEATS[id]]}.`, String(i + 1))}>${CALL_PIC[id]}</button>`).join("")}<button type="button" class="stay" ${tip("Wings kept home", "They guard your carriers.", "4")}>${icon(Shield, 26)}<span>${"<i></i>".repeat(HOME_MAX)}</span></button></div>`;
+  el.innerHTML = `<div class="strip"><span class="clock num" ${tip("She jumps away")}>${icon(Timer, 20)}<b></b></span><span class="her" ${tip("The Open Hand", "Her shield and hull.")}><i></i></span><span class="wings" ${tip("Your wings", "Bright: on deck and armed.")}></span></div><div class="plays" hidden>${CALLS.map((id, i) => `<button type="button" data-side="${id}" ${tip(CALL_NAME[id], `Beats ${COVER_NAME[BEATS[id]]}.${SPARE[id] < HOME_MAX ? ` Keeps ${SPARE[id]} wing home at most.` : ""}`, String(i + 1))}>${CALL_PIC[id]}</button>`).join("")}<button type="button" class="stay" ${tip("Wings kept home", "They guard your carriers.", "4")}>${icon(Shield, 26)}<span>${"<i></i>".repeat(HOME_MAX)}</span></button></div>`;
   const $ = <T extends HTMLElement>(s: string) => el.querySelector<T>(s)!;
   const clock = $(".clock b"), her = $(".her i"), wings = $(".wings"), plays = $(".plays"), stay = $(".stay"), cards = [...el.querySelectorAll<HTMLButtonElement>("[data-side]")];
   const can = (w: World) => racked(w).some((g) => g.role === "bomber");

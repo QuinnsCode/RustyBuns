@@ -3,7 +3,7 @@
 // to beat one cover. The wings you keep home decide how badly their counter hurts. No DOM here.
 import * as dm from "@rustybuns/util/dmath";
 import { runPlay, runRoute, wingsOf } from "./plays.ts";
-import { BIG, ON_DECK, addShip, addWing, alive, emptyWorld, launchWings, nextCall, onDeck, rand, say, sees, ship, spool, type Brain, type Ship, type Wing, type World } from "./world.ts";
+import { BIG, ON_DECK, TORP, addShip, addWing, alive, emptyWorld, hitShip, launchWings, nextCall, onDeck, rand, say, sees, ship, spool, type Brain, type Ship, type Wing, type World } from "./world.ts";
 
 export const CALLS = ["hammer", "apart", "flood"] as const;
 export type CallId = (typeof CALLS)[number];
@@ -11,6 +11,8 @@ export const COVERS = ["ground", "shadow", "handoff"] as const;
 export type CoverId = (typeof COVERS)[number];
 /** The most wings you can keep home. */
 export const HOME_MAX = 2;
+/** The most each call can spare: Pull apart needs three fighter wings out, or nobody is pulled anywhere. */
+export const SPARE: Record<CallId, number> = { hammer: 2, apart: 1, flood: 2 };
 
 /** What each call is built to beat. */
 export const BEATS: Record<CallId, CoverId> = { hammer: "ground", apart: "shadow", flood: "handoff" };
@@ -30,15 +32,19 @@ export interface CallState {
   side: number;
   /** Craft in her hangar. A wing shot down stays down until the strike is over. */
   spares: number;
+  /** Torpedoes counted so far on each of your decks. */
+  torps: number[];
 }
 declare module "./world.ts" { interface World { call?: CallState } }
 
 export const ALKATRA = {
   /** Seconds their shape takes to read. */ read: 4,
   /** How long after your call their bombers go. */ counter: 14,
-  /** Craft in each of her fighter wings, and in each bomber wing. */ guard: 5, raid: 6,
+  /** Craft in each of her fighter wings, and in each bomber wing. */ guard: 5, raid: 7,
+  /** How many stock torpedoes one of theirs is worth on your decks: two raids nobody meets can sink one. */ bite: 4,
+  /** Spare craft in her hangar: what keeps a cover whole from one strike to the next. */ hangar: 120,
   /** Seconds until she jumps. */ jump: 300,
-  /** Times a stock carrier's strength that the one you are after has. */ tough: 1.05,
+  /** Times a stock carrier's strength that the one you are after has. */ tough: 0.75,
   /** On Hammer, how long the bombers wait for the fighters to open the middle. */ door: 16,
   /** On Flood and slip, how long after the loud side the last bombers leave: the loud side has to be seen first. */ late: 22,
   /** How far to each side a wing swings on Pull apart, and the wide way round on Flood and slip. */ wide: 4600, slip: 5200,
@@ -65,7 +71,7 @@ export function alkatra(seed: number): World {
   prey.hull = prey.hullMax *= ALKATRA.tough; prey.shield = prey.shieldMax *= ALKATRA.tough;
   spool(prey, ALKATRA.jump);
   for (const role of ["escort", "interceptor", "interceptor", "escort", "bomber", "bomber"] as const) addWing(w, prey, role, nextCall(w, "rim"), role === "bomber" ? ALKATRA.raid : ALKATRA.guard, ON_DECK);
-  w.call = { prey: prey.id, decks, cover: COVERS[Math.floor(rand(w) * 3)], readAt: ALKATRA.read, last: "", calledAt: -99, calls: 0, counterAt: Infinity, watch: [], side: 0, spares: 40 };
+  w.call = { prey: prey.id, decks, cover: COVERS[Math.floor(rand(w) * 3)], readAt: ALKATRA.read, last: "", calledAt: -99, calls: 0, counterAt: Infinity, watch: [], side: 0, spares: ALKATRA.hangar, torps: decks.map(() => 0) };
   say(w, "navy", "Commander", "She jumps in five minutes. Break the Open Hand, your way.");
   return w;
 }
@@ -75,8 +81,8 @@ const guards = (w: World) => wingsOf(w, w.call!.prey).filter((g) => g.role !== "
 export const strikers = (w: World) => w.call!.decks.flatMap((id) => (ship(w, id) ? wingsOf(w, id) : []));
 /** Wings on deck, racks full, that can fly the next call. */
 export const racked = (w: World) => strikers(w).filter((g) => onDeck(g) && (alive(g).length || !g.craft.length));
-/** All home: the next call can go with everything. Pressing sooner sends what is there. */
-export const ready = (w: World) => { const n = strikers(w).length; return n > 0 && racked(w).length === n; };
+/** All the strike is home: the next call can go with everything. Wings on watch over the decks are not waited for. Pressing sooner sends what is there. */
+export const ready = (w: World) => { const ws = strikers(w), on = new Set(racked(w)); return on.size > 0 && ws.every((g) => on.has(g) || w.call!.watch.includes(g.id)); };
 
 /** Which wings stay home: fighters only, one from each deck before a second from either. */
 export function homeWings(w: World, home: number): Wing[] {
@@ -88,7 +94,7 @@ export function homeWings(w: World, home: number): Wing[] {
 export function makeCall(w: World, id: CallId, home: number): string {
   const c = w.call, t = c && ship(w, c.prey);
   if (!c || !t || w.outcome) return "";
-  const stay = homeWings(w, home), ws = strikers(w).filter((g) => !stay.includes(g) && (alive(g).length || !g.craft.length));
+  const stay = homeWings(w, Math.min(home, SPARE[id])), ws = strikers(w).filter((g) => !stay.includes(g) && (alive(g).length || !g.craft.length));
   const bombers = ws.filter((g) => g.role === "bomber"), fighters = ws.filter((g) => g.role !== "bomber");
   for (const g of ws) g.layer = 0;
   launchWings(w, stay);
@@ -118,7 +124,7 @@ export function makeCall(w: World, id: CallId, home: number): string {
     const side = rand(w) < 0.5 ? -1 : 1, far = -side * ALKATRA.slip, rest = fighters.slice(BAIT);
     launchWings(w, rest);
     for (const g of rest) runPlay(w, "zone", [g]);
-    runRoute(w, fighters.slice(0, BAIT), [pt(0.2, side * ALKATRA.wide * 0.6), pt(0.75, side * ALKATRA.wide * 0.6)], hit, ++w.groupN, "allin");
+    runRoute(w, fighters.slice(0, BAIT), [pt(0.2, side * ALKATRA.wide * 0.6), pt(0.75, side * ALKATRA.wide * 0.6)], { k: "patrol", ...pt(0.92, side * ALKATRA.wide * 0.6) }, ++w.groupN, "allin");
     runRoute(w, bombers, [pt(0.45, far), pt(1.05, far), pt(1.12, far * 0.45)], hit, ++w.groupN, "allin");
     for (const g of bombers) { g.layer = -1; if (g.state === "launching") g.launchAt = w.t + ALKATRA.late; }
     line = "Make noise on one side. Bombers, the long way round.";
@@ -203,14 +209,26 @@ const rearm = (g: Wing) => { if (g.state === "out") { g.order = { k: "return" };
 const WATCH = 5000;
 /** The wings you kept home go out to meet their bombers, one wing each, and come back to the decks after. */
 function deckWatch(w: World) {
-  const c = w.call!, raid = w.wings.filter((o) => o.side === "rim" && o.role === "bomber" && o.state === "out" && alive(o).length > 0 && c.decks.some((id) => { const d = ship(w, id); return d && dm.hypot(o.x - d.x, o.z - d.z) < WATCH; }));
-  // Home to rearm only when none of theirs are left to meet.
-  if (c.readAt > c.calledAt && !w.wings.some((o) => o.side === "rim" && o.role === "bomber" && o.state === "out" && alive(o).length > 0)) { for (const g of strikers(w)) if (c.watch.includes(g.id)) rearm(g); return; }
+  const c = w.call!, coming = w.wings.filter((o) => o.side === "rim" && o.role === "bomber" && o.state === "out" && alive(o).length > 0 && o.order.k === "attack");
+  const raid = coming.filter((o) => c.decks.some((id) => { const d = ship(w, id); return d && dm.hypot(o.x - d.x, o.z - d.z) < WATCH; }));
+  // Home to rearm once none are on their way. A crippled Open Hand keeps her bombers circling her: those are nobody's to wait for.
+  if (c.readAt > c.calledAt && !coming.length) { for (const g of strikers(w)) if (c.watch.includes(g.id)) rearm(g); return; }
   c.watch.forEach((id, i) => {
     const g = w.wings.find((o) => o.id === id), f = raid[i % Math.max(1, raid.length)];
     if (!g || g.state !== "out") return;
     if (f && (g.order.k !== "man" || !raid.some((o) => g.order.k === "man" && o.id === g.order.target))) { g.order = { k: "man", target: f.id }; g.push = "steady"; }
     else if (!f && g.order.k === "man") runPlay(w, "zone", [g]);
+  });
+}
+
+/** Their torpedoes are ship killers: each one that lands on a deck does the rest of its `bite` here. */
+function bite(w: World, from: Ship) {
+  const c = w.call!;
+  c.decks.forEach((id, i) => {
+    const d = ship(w, id), n = (d?.torped ?? 0) - c.torps[i];
+    if (!d || n <= 0) return;
+    hitShip(w, d, n * TORP.dmg * (ALKATRA.bite - 1), from.x, from.z, TORP.bypass, "rim", "torps");
+    c.torps[i] = d.torped ?? 0;
   });
 }
 
@@ -223,9 +241,11 @@ export const theirCaptain: Brain = (w) => {
   if (!decks.length) { w.outcome = "loss"; w.why = "Both your carriers are gone."; return; }
   flyCover(w);
   deckWatch(w);
+  bite(w, t);
   if (w.t >= c.counterAt) {
     c.counterAt = Infinity;
-    const bs = wingsOf(w, t.id).filter((g) => g.role === "bomber" && onDeck(g));
+    // On deck, or circling her: a crippled carrier can't hold them below.
+    const bs = wingsOf(w, t.id).filter((g) => g.role === "bomber" && (onDeck(g) || (g.state === "out" && g.order.k === "escort" && alive(g).length > 0)));
     // The weaker deck: they go where it hurts.
     const at = decks.sort((a, b) => a.hull + a.shield - b.hull - b.shield)[0];
     // Round the outside: the middle is where your strike is.

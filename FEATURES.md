@@ -1223,7 +1223,7 @@ Watch them in a row at `/?film=the-war`. Any key skips. The lines are in `apps/f
 
 ### Fleet Commander has a battle about reading the enemy
 
-Press Alkatra. Their fighters guard a carrier in one of three ways, and you have three calls. Each call beats one kind of guard. Keep a wing or two at home, or their bombers hurt your ships. The battle never stops, so you pick your next call while your wings rearm.
+Press Alkatra. Their fighters guard a carrier in one of three ways, and you have three calls. Each call beats one kind of guard. Keep a wing or two at home, or their bombers can sink your carriers. The battle never stops, so you pick your next call while your wings rearm.
 
 <details><summary>More</summary>
 

@@ -94,7 +94,10 @@ under "The war" is decided and not built.
 | Pull apart | Fighters swing wide both ways, bombers up the gap | Shadow: one guard on each of ours |
 | Flood and slip | Two fighter wings make noise on one side, every bomber goes low round the other | Hand-off: all of them jump the crowded side |
 
-- **Wings kept home** (none, one or two) decide how badly their counter hurts.
+- **Wings kept home** (none, one or two) decide how badly their counter hurts. Nobody home, and two raids can sink a carrier,
+  with the three wings that fly off it. Pull apart spares one at most: it needs three fighter wings out. Her hangar is deep
+  enough to keep a cover whole all battle, and Flood's bait only makes noise, so the wrong call stays wrong. Over whole battles a
+  commander who reads the cover wins about half with none home and two thirds with one or two; no single call repeated does as well.
 - **Units first, controls when you pick something.** At rest the screen is ships and one thin strip: her clock, her strength,
   your wings. Pick a carrier and the three plays appear as drawings; point at one and its path is drawn across the field.
   Their cover is drawn on their fighters: a fence round each, a line to the one it marks, or a chain through them all.
