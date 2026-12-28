@@ -593,7 +593,7 @@
  * in the hand, no pills */
 .select.book .chip { background: none; border: 0; box-shadow: none; color: var(--ink-b); font-family: var(--f-hand); font-size: 17px; padding: 2px 6px; }
 .select.book .chip:has(+ .chip) { border-right: 1px solid var(--ink-line); border-radius: 0; }
-.select.book .circle { display: grid; gap: 10px; justify-items: start; padding: 10px; border: 2px dashed var(--ink-line); border-radius: 50% / 18%; }
+.select.book .circle { display: grid; gap: 10px; justify-items: start; padding: 10px; }
 .select.book .circle .go { color: #f6e8cb; font-family: var(--f-hand); font-size: 20px; }
 .select.book .circle .go:disabled { cursor: default; color: var(--blood); text-shadow: none; }
 .select.book .margin { margin: 0; font-family: var(--f-hand); font-size: 20px; color: var(--blood-hi); min-height: 2.6em; }
@@ -800,8 +800,9 @@ body:has(.title:not([hidden]), .select:not([hidden]), .result:not([hidden])) .co
 .select.book .tile:nth-child(odd) { transform: rotate(-0.8deg); } .select.book .tile:nth-child(even) { transform: rotate(0.7deg); }
 .select.book .tile.on { border-color: var(--blood); box-shadow: 0 0 0 2px rgba(123, 29, 20, 0.7), 1px 2px 0 rgba(70, 42, 18, 0.18); }
 
-.select.book .circle { border: 0; border-radius: 0; position: relative; padding: 18px 22px;
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 160' preserveAspectRatio='none' fill='none' stroke='%237b1d14' stroke-linecap='round'%3E%3Cpath d='M18 82q2 -66 184 -70q178 2 182 66q-2 68 -186 70q-176 -4 -178 -62' stroke-width='1.6' opacity='.55'/%3E%3Cpath d='M24 78q8 -58 178 -62q168 4 176 62q-6 62 -180 64q-168 -4 -174 -60' stroke-width='.8' stroke-dasharray='3 5' opacity='.5'/%3E%3Cpath d='M198 8l4 8M384 76l-8 4M200 152l-2 -8M16 82l8 -2' stroke-width='1.4' opacity='.6'/%3E%3C/svg%3E") center / 100% 100% no-repeat; }
+/* a box with round corners, its lines drawn as a frame: the corners keep their shape however wide the page is, so the words stay inside */
+.select.book .circle { position: relative; padding: 0 2px; border: 30px solid transparent; border-radius: 0;
+  border-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 90 90' width='90' height='90' fill='none' stroke='%237b1d14' stroke-linecap='round'%3E%3Cpath d='M30 3h30q27 0 27 27v30q0 27 -27 27h-30q-27 0 -27 -27v-30q0 -27 27 -27z' stroke-width='2.4' opacity='.6'/%3E%3Cpath d='M32.5 10h5M42.5 10h5M52.5 10h5M32.5 80h5M42.5 80h5M52.5 80h5M10 32.5v5M10 42.5v5M10 52.5v5M80 32.5v5M80 42.5v5M80 52.5v5M11 24q1 -4 3 -6.5M18 13.5q3 -2 6 -2.5M79 24q-1 -4 -3 -6.5M72 13.5q-3 -2 -6 -2.5M11 66q1 4 3 6.5M18 76.5q3 2 6 2.5M79 66q-1 4 -3 6.5M72 76.5q-3 2 -6 2.5' stroke-width='1.2' opacity='.5'/%3E%3C/svg%3E") 30 / 30px round; }
 @media (max-width: 760px) { @supports (-webkit-mask-box-image: none) {
   .select.book .picks > div { border-radius: 0; -webkit-mask-box-image: url("/paper/deckle.png") 48 / 32px round; }
 } }
@@ -1230,7 +1231,7 @@ body > .gc-dialog .gc-tab:not(.gc-prof)  {
   .journal .leaf.folio-on .folio .naming h1 { font-size: clamp(36px, 3.6vw, 56px); overflow-wrap: normal; } /* half a spread wide: a name breaks between words, never inside one */
   .journal .leaf.folio-on .folio::before { left: -14px; } /* the ruled margin in the outer margin, clear of the plate */
 }
-/* the versus circle glows along its chalk ring, not as a pink box (#3671 round 95): the pulse is a drop-shadow, so it
+/* the summoning box glows along its chalk line, not as a pink box (#3671 round 95): the pulse is a drop-shadow, so it
  * follows the drawn ring; the summoning seal is matte wax, lobed where it spread, its rim pressed, no glassy shine */
 .select.book .circle { animation: ring-glow 3s ease-in-out infinite; box-shadow: none; }
 @keyframes ring-glow { 0%, 100% { filter: drop-shadow(0 0 2px rgba(160, 30, 40, 0.35)); } 50% { filter: drop-shadow(0 0 7px rgba(200, 40, 50, 0.7)); } }
