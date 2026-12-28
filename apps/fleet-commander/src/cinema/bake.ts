@@ -292,8 +292,9 @@ export function bake(f: Fire, s: Staging, hulls: ReadonlyMap<string, HullModel>,
         // The shield has it: it sinks in, and nothing gets through.
         const w = v.to.where ?? [0, 0, 0], a = by.get(v.to.on)!, m = meets(a, half(v.to.on), from, [w[0] + d.span(-0.3, 0.3), w[1], w[2] + d.span(-0.3, 0.3)], then);
         if (v.gun === "boom") booms.push({ from, to: m?.at ?? end, born: t, ends: then, size: big, held: !!m });
-        if (m && v.gun === "boom") for (let k = 1; k < 5; k++) struck.get(v.to.on)?.push({ at: then + k * 0.26, where: m.way, size: big * (1.5 - k * 0.22), hold: 0.2 });
-        if (m) { struck.get(v.to.on)?.push({ at: then, where: m.way, size: v.gun === "boom" ? 1.5 * big : 0.3 + big * 0.2, hold: v.gun === "boom" ? 0.9 : 0.3 }); f.lamp({ at: m.at, vel: goes(a, then), born: then, life: 0.9, peak: 0.5 * big, reach: 34, tint: 0x9cc8ff }); }
+        // Four soft echoes after the blow. As strong as the blow itself, they'd crease the shield instead of rolling round it.
+        if (m && v.gun === "boom") for (let k = 1; k < 5; k++) struck.get(v.to.on)?.push({ at: then + k * 0.26, where: m.way, size: big * (0.42 - k * 0.08), hold: 0.2 });
+        if (m) { struck.get(v.to.on)?.push({ at: then, where: m.way, size: v.gun === "boom" ? 1.3 * big : 0.3 + big * 0.2, hold: v.gun === "boom" ? 0.9 : 0.3 }); f.lamp({ at: m.at, vel: goes(a, then), born: then, life: 0.9, peak: 0.5 * big, reach: 34, tint: 0x9cc8ff }); }
         continue;
       }
       if (v.gun === "boom") booms.push({ from, to: end, born: t, ends: then, size: big });

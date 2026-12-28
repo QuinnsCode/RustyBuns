@@ -18,8 +18,9 @@ float rings(float a, float hold, float far){ float here = a - far / (uDeep * 2.6
 float push(vec3 d){
   float h = 0., fine = 0.; vec3 p = d * uR;
   for (int i = 0; i < ${MOST}; i++) { float k = uHit[i].w; if (k <= 0.) continue; float far = length(p - uHit[i].xyz * uR); h += k * uDeep * give(uT - uWhen[i].x - far / (uDeep * 1.9), uWhen[i].y) * exp(-far / (uDeep * 3.1)); fine += min(k, 1.) * uDeep * .035 * rings(uT - uWhen[i].x, uWhen[i].y, far); }
-  /* Each blow gives as deep as it is strong; many at once can't fold her skin through the hull. */
-  h = uDeep * 1.7 * tanh(h / (uDeep * 1.7)) + fine;
+  /* Each blow gives as deep as it is strong; many at once can't fold her skin through the hull,
+     nor, letting go together, throw it out into a second bubble. */
+  float most = uDeep * (h > 0. ? 1.7 : .7); h = most * tanh(h / most) + fine;
   if (uFell > 0.) h += uDeep * .3 * sin(d.x * 5. + d.y * 2. - uFell * 2.2) * (1. - exp(-uFell * 2.)) + uFell * uDeep * .5;
   return h + uLoad * uDeep * .16 * sin(d.x * 3.4 + uT * 1.9) * sin(d.z * 2.6 - uT * 1.3);
 }
