@@ -140,6 +140,7 @@ button.go { background: var(--hot); color: #1b1408; border-color: transparent; f
 /* down in a lair's dungeon the line stands clear of the doorway ahead */
 .world-hud.delving .place { display: none; } /* the trail and the map have nothing to say down here */
 @media (min-width: 701px) and (max-width: 1360px) { .world-hud.delving .toast { left: auto; right: 72px; transform: none; max-width: min(440px, calc(100% - 480px)); } }
+body:has(:is(.booktalk, .journal):not([hidden])) .world-hud .toast { visibility: hidden; } /* a page is open: the note waits behind it, its time stopped (view.ts), and comes back after */
 .world-hud.delving .toast { top: 16px; max-width: min(440px, calc(100vw - 24px)); }
 @media (max-width: 900px) { .world-hud.delving .toast { top: 162px; } }
 /* Over the mist of the closed piece you face: its name, and what opens the road. */
