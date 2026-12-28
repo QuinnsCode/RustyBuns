@@ -72,6 +72,8 @@ export class Kit {
   private m = new THREE.Matrix4();
   private n = new THREE.Matrix3();
   private flip = false;
+  /** Rolls, but lays nothing. */
+  private mute = false;
   /** How cooked the metal laid from here on is, 0 to 1. */
   heat = 0;
   /** How open to the sky what is laid from here on is, 0 to 1. */
@@ -88,6 +90,9 @@ export class Kit {
   span(a: number, b: number) { return a + (b - a) * this.r(); }
   /** Small things that a far ship goes without: what they roll doesn't change what comes after. */
   small(f: () => void) { const was = this.seed; if (this.fine) f(); this.seed = was; this.r(); }
+
+  /** Only near ships show what `f` lays, but a far one rolls the same dice for it, so every plate after it is the same plate on both. */
+  near(f: () => void) { const was = this.mute; this.mute ||= !this.fine; f(); this.mute = was; }
 
   /** Builds `f` moved, turned or mirrored by `m`. */
   within(m: THREE.Matrix4, f: () => void) {
@@ -117,6 +122,7 @@ export class Kit {
   }
   /** A flat face, corners counter-clockwise from outside. */
   quad(c: Coat, q: Quad, o: Laid = {}) {
+    if (this.mute) { if (!o.tone) { this.r(); this.r(); } return; }
     const k = SOLID.indexOf(c as Solid), s = this.slot(k < 0 ? (c as Lit) : "solid"), n = normalOf(q), m = this.unit, w = ((len(sub(q[1], q[0])) + len(sub(q[2], q[3]))) / 2) * m, h = ((len(sub(q[3], q[0])) + len(sub(q[2], q[1]))) / 2) * m;
     const [a, b] = o.tone ?? [this.r(), this.r()], W = o.edge ? 0 : w, H = o.edge ? 0 : h, [u0, v0] = o.uv0 ?? [0, 0], at = s.n;
     s.room(4, 2);
@@ -170,14 +176,14 @@ export class Kit {
     if (skew > 0.06 && bent < 2 * g && Math.min(f.w, f.h) > 1e-3) {
       const us = flat.map((p) => p[0]), vs = flat.map((p) => p[1]), a = Math.min(...us), b = Math.max(...us), c = Math.min(...vs), d = Math.max(...vs);
       const lay = (u0: number, u1: number, v0: number, v1: number) => {
-        const up = (lo + (hi - lo) * (this.r() < 0.14 ? 0.7 + 0.3 * this.r() : this.r() * 0.22)) * g, tone = [this.r(), this.r()] as const, left = this.r() < open && this.fine, painted = this.r() > 1 - band, corner = this.r() < cut ? Math.min(u1 - u0, v1 - v0) * this.span(0.14, 0.3) : 0, which = this.r() < 0.5, e = gap / 2;
+        const up = (lo + (hi - lo) * (this.r() < 0.14 ? 0.7 + 0.3 * this.r() : this.r() * 0.22)) * g, tone = [this.r(), this.r()] as const, left = this.r() < open, painted = this.r() > 1 - band, corner = this.r() < cut ? Math.min(u1 - u0, v1 - v0) * this.span(0.14, 0.3) : 0, which = this.r() < 0.5, e = gap / 2;
         let shape: UV[] = [[u0 + e, v0 + e], [u1 - e, v0 + e], [u1 - e, v1 - e], [u0 + e, v1 - e]];
         if (corner) shape = which ? [[u0 + e, v0 + e], [u1 - e - corner, v0 + e], [u1 - e, v0 + e + corner], [u1 - e, v1 - e], [u0 + e, v1 - e]] : [[u0 + e, v0 + e], [u1 - e, v0 + e], [u1 - e, v1 - e], [u0 + e + corner, v1 - e], [u0 + e, v1 - e - corner]];
         for (let i = 0; i < 4 && shape.length; i++) { const p = flat[i]!, n = flat[(i + 1) % 4]!; if (Math.hypot(n[0] - p[0], n[1] - p[1]) > 1e-3) shape = trim(shape, p, n, e); }
         shape = shape.filter((p, i) => { const n = shape[(i + 1) % shape.length]!; return Math.hypot(n[0] - p[0], n[1] - p[1]) > bevel * 1.5; });
         const area = shape.reduce((s, p, i) => { const n = shape[(i + 1) % shape.length]!; return s + p[0] * n[1] - n[0] * p[1]; }, 0) / 2, round = shape.reduce((s, p, i) => { const n = shape[(i + 1) % shape.length]!; return s + Math.hypot(n[0] - p[0], n[1] - p[1]); }, 0);
-        if (shape.length < 3 || left || area < round * bevel * 1.2) return;
-        this.sheet(painted ? "band" : coat, q, shape, up, bevel, tone);
+        if (shape.length < 3 || (left && this.fine) || area < round * bevel * 1.2) return;
+        this.sheet(painted ? "band" : coat, q, shape, up, bevel, tone); if (left) return;
         if (area > 200 * g * g && this.r() < 0.3) { const m = shape.reduce<[number, number]>((s, p) => [s[0] + p[0] / shape.length, s[1] + p[1] / shape.length], [0, 0]), r = Math.sqrt(area) * 0.25, at = (x: number, y: number) => add(add(q[0], f.u, m[0] + x), f.v, m[1] + y); this.small(() => this.fittings([at(-r, -r), at(r, -r), at(r, r), at(-r, r)], up)); }
       };
       const halve = (u0: number, u1: number, v0: number, v1: number, deep: number) => {
@@ -190,9 +196,9 @@ export class Kit {
     }
     const lay = (u0: number, u1: number, v0: number, v1: number) => {
       const w = (u1 - u0) * W, h = (v1 - v0) * H, gu = Math.min(0.2 * (u1 - u0), gap / 2 / W), gv = Math.min(0.2 * (v1 - v0), gap / 2 / H), cell = sub4(q, u0 + gu, u1 - gu, v0 + gv, v1 - gv), k = this.r(), up = (lo + (hi - lo) * (this.r() < 0.14 ? 0.7 + 0.3 * this.r() : this.r() * 0.22)) * g, corner = this.r() < cut ? Math.min(w, h) * this.span(0.14, 0.3) : 0, which = Math.floor(this.r() * 6), tone = [this.r(), this.r()] as const;
-      if (this.fine && k < open && Math.min(w, h) > 5 * g) { this.under(0.6, () => this.works(cell, 0.8, hi * 1.3 * g)); return; }
+      const left = k < open && Math.min(w, h) > 5 * g; if (left) this.near(() => this.under(0.6, () => this.works(cell, 0.8, hi * 1.3 * g))); if (left && this.fine) return;
       this.plate(k > 1 - band ? "band" : coat, cell, up, bevel, corner ? [which === 0 || which === 4 ? corner : 0, which === 1 || which === 4 ? corner : 0, which === 2 || which === 5 ? corner : 0, which === 3 || which === 5 ? corner : 0] : undefined, tone);
-      if (Math.min(w, h) > 9 * g && this.r() < 0.4) this.small(() => this.fittings(cell, up));
+      if (!left && Math.min(w, h) > 9 * g && this.r() < 0.4) this.small(() => this.fittings(cell, up));
     };
     const halve = (u0: number, u1: number, v0: number, v1: number, deep: number) => {
       const w = ((u1 - u0) * W) / L, h = ((v1 - v0) * H) / B, k = this.r();

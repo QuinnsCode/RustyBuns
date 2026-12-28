@@ -26,7 +26,7 @@ export function drive(k: Kit, x: number, y: number, z: number, r: number, small 
   for (let i = 0; i + 1 < bell.length; i++) k.hot(0.95 - 0.5 * (i / bell.length), () => k.lathe("burn", o, aft, [bell[i]!, bell[i + 1]!], seg));
   k.hot(0.55, () => { for (const t of small ? [0.5, 0.97] : [0.1, 0.22, 0.34, 0.46, 0.6, 0.76, 0.97]) { const q = wide(t), a = l * t, h = r * (t > 0.9 ? 0.05 : 0.032); k.lathe(t > 0.9 ? "metal" : "burn", o, aft, [[a - r * 0.035, q * 0.995], [a - r * 0.022, q + h], [a + r * 0.022, q + h], [a + r * 0.035, q * 0.995]], seg); }
     // The cooling tubes down her sides, a third of the way: the look of a real one.
-    if (!small && k.fine) for (let i = 0; i < 48; i++) { const a = (i / 48) * Math.PI * 2; k.tube("burn", round(a, wide(0.02) + r * 0.012, x - l * 0.02), round(a, wide(0.34) + r * 0.012, x - l * 0.34), r * 0.014, r * 0.018, 5); }
+    if (!small) k.near(() => { for (let i = 0; i < 48; i++) { const a = (i / 48) * Math.PI * 2; k.tube("burn", round(a, wide(0.02) + r * 0.012, x - l * 0.02), round(a, wide(0.34) + r * 0.012, x - l * 0.34), r * 0.014, r * 0.018, 5); } });
   });
   const skin = bell.map(([p, q]) => [p, q * 0.965] as const), deep = bell.map(([p]) => 0.25 + (0.75 * p) / l);
   k.hot(0.9, () => { k.lathe("burn", o, aft, skin, seg, { inside: true, ao: deep }); k.lathe("metal", o, aft, [[l, r * 0.965], [l * 1.008, r * 0.98], [l, r]], seg); k.lathe("burn", o, aft, [[l * 0.07, 0], [l * 0.05, r * 0.42]], seg / 2, { inside: true, ao: [0.4, 0.3] }); });
@@ -38,7 +38,7 @@ export function drive(k: Kit, x: number, y: number, z: number, r: number, small 
 export function radiator(k: Kit, q: Quad, n: number, hot = 0.75) {
   const f = k.frame(q), g = 1 / k.unit, rows = Math.max(2, Math.round(f.h / (46 * g)));
   k.hot(hot * 0.6, () => k.quad("radiator", q, { ao: [0.4, 0.4, 0.4, 0.4] }));
-  for (let i = 0; i < n; i++) for (let j = 0; j < rows; j++) { const c = sub4(q, (i + 0.05) / n, (i + 0.95) / n, (j + 0.03) / rows, (j + 0.97) / rows); k.hot(hot * (1 - (j + 0.5) / rows) ** 0.8 * k.span(0.82, 1.08), () => k.plate("radiator", c, 1.6 * g, 0.3 * g)); if (k.fine) for (let m = 1; m < 6; m++) k.hot(0.1, () => k.box("dark", on(c, m / 6, 0.5), { u: f.v, n: f.n, v: f.u }, [f.h / rows * 0.44, 2.2 * g, 0.22 * g])); }
+  for (let i = 0; i < n; i++) for (let j = 0; j < rows; j++) { const c = sub4(q, (i + 0.05) / n, (i + 0.95) / n, (j + 0.03) / rows, (j + 0.97) / rows); k.hot(hot * (1 - (j + 0.5) / rows) ** 0.8 * k.span(0.82, 1.08), () => k.plate("radiator", c, 1.6 * g, 0.3 * g)); k.near(() => { for (let m = 1; m < 6; m++) k.hot(0.1, () => k.box("dark", on(c, m / 6, 0.5), { u: f.v, n: f.n, v: f.u }, [f.h / rows * 0.44, 2.2 * g, 0.22 * g])); }); }
   k.hot(0.12, () => { for (let i = 0; i <= n; i++) { const o = (p: P): P => add(p, f.n, 2.2 * g); k.tube("metal", o(on(q, i / n, 0)), o(on(q, i / n, 1)), (i % 2 ? 0.8 : 1.4) * g, (i % 2 ? 0.8 : 1.1) * g, 8); } });
 }
 
