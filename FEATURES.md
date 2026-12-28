@@ -2186,7 +2186,7 @@ Each region's sighting-board towns are built from that region's own buildings. T
 
 <details><summary>More</summary>
 
-- Mythic Masters keeps one building kit per region in `src/world/town-kits.ts`: the rooms, the furniture, the board, where the staff stand, and the look of the fronts. The room names and the staff's lines are in `content/towns.json`. The factions' rumours are passed on by whoever holds the same job in that town. A test walks every kit's floor and checks that the board, every person and the door can be reached.
+- Mythic Masters keeps one building kit per region in `src/world/town-kits.ts`: the rooms, the furniture, the board, where the staff stand, and the look of the fronts. The room names and the staff's lines are in `content/towns.json`. The factions' rumours are passed on by whoever holds the same job in that town. A test walks every kit's floor and checks that the board, every person and the door can be reached. The camera follows you out through a wall, and whatever would stand between it and you there isn't drawn (`clearSight` in `src/world/town-view.ts`).
 
 </details>
 
