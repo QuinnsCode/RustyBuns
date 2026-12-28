@@ -35,7 +35,11 @@ test.skipIf(!chromePath())("the camera turns to a person on the trail before the
       })()`);
       await waitFor(tab, "their page", "(mythicMasters.book.close(), window.__met.open === true)", 40_000, "({ met: window.__met, beat: mythicMasters.director.state().beat, book: mythicMasters.book.state().open })");
       const met = await tab.eval<{ ms: number; beside: boolean }>("window.__met");
+      // a wild creature's tag stays off them while the page is open, and comes back after
+      const wild = (o: number) => `+getComputedStyle(document.querySelector("#worldHud > .tag:not(.t-rival, .t-friend)")).opacity === ${o}`;
+      await waitFor(tab, "the wild one's tag gone", wild(0));
       await tab.eval("mythicMasters.factions.close()");
+      await waitFor(tab, "the wild one's tag back", wild(1));
       return met;
     };
     const first = await meet(), second = await meet();
