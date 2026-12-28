@@ -937,7 +937,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
   // A titan up near you (titan-view.ts): everything else in the wild has run, so nothing stalks or meets you while it is.
   // Every door it can't follow you through. Where you stand while inside is all a friend's page knows, so it must be by one of these.
   const wayIn: readonly { x: number; z: number }[] = [...[...CAVES.values(), ...TOWNS.values(), ...CITIES.values()].map((c) => c.door), ...[...LOCKS.keys()].map((n) => arenaOf(REGIONS[n - 1]!))];
-  const titans = titanView(group, w, document.querySelector<HTMLElement>("#worldHud")!, hooks.titans, () => wayIn);
+  const titans = titanView(group, w, document.querySelector<HTMLElement>("#worldHud")!, hooks.titans, () => wayIn, plants);
   let company: readonly Friend[] = [], shared = false;
   /** A walk alone starts its clock at nought each time, so the real date says whose night it is; a party's clock already agrees. */
   const DAY0 = Math.floor(Date.now() / 86_400_000);
@@ -2534,7 +2534,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
     /** Every creature walking now: whose it is, where its body is, its heading and speed, and how far (m) its planted feet stand off the ground. */
     walkers: () => [...followers.map((b) => ({ den: "", b })), ...[...roamers].map(([den, { b }]) => ({ den, b }))].map(({ den, b }) => ({ den, id: b.c.id, loaded: b.loaded, ...b.at, off: b.off(den ? onFloor : footY) })),
     /** What is round you, for the soundscape (src/world/ambience.ts). */
-    ambient: (): Ambient => ({ wind: wind(clock), rain: W.rain + W.snow * 0.2, night: L.night, birds: life.birds, flush: streetHeard ? streetHeard.flap : life.flushed, ...(streetHeard && { clack: streetHeard.clack, radio: streetHeard.radio }), startle: trailLife.startled || props.startled, fire: trailLife.fire, shrieks, water: clamp(riverAt(me.x, me.z) * 2.5, 0, 1), pines: me.region === PINE_N ? 1 : 0, hum: me.region === PINE_N ? neonHum(me.x, me.z) : 0, hour: L.hour, ...(inTheOpen() ? { land: grounds.sound() } : {}), ...darkNow() }),
+    ambient: (): Ambient => ({ wind: wind(clock), rain: W.rain + W.snow * 0.2, night: L.night, birds: life.birds, flush: streetHeard ? streetHeard.flap : life.flushed, ...(streetHeard && { clack: streetHeard.clack, radio: streetHeard.radio }), startle: trailLife.startled || props.startled, fire: trailLife.fire, shrieks, stomp: titans.stomp, water: clamp(riverAt(me.x, me.z) * 2.5, 0, 1), pines: me.region === PINE_N ? 1 : 0, hum: me.region === PINE_N ? neonHum(me.x, me.z) : 0, hour: L.hour, ...(inTheOpen() ? { land: grounds.sound() } : {}), ...darkNow() }),
     /** The Book's line for whose land you just walked into, or out of (ground-of.ts); null when there is nothing new. */
     told: () => (inTheOpen() ? grounds.told() : null),
     /** Stands you `metres` short of den `id` (`ground:<n>:<k>`, k from 0) on the way in, looking at it: an agent's way to any ring. False if its region is shut. */

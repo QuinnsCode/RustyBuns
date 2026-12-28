@@ -159,7 +159,11 @@ export const WATCH_SHARE = 0.5;
 
 /** Gives `m` the XP (`share` of it) for beating a creature of `foeLevel`; how many levels it went up. */
 export function gainXp(m: Member, foeLevel: number, share = 1): number {
-  m.xp += Math.round(foeLevel * 10 * share);
+  return earnXp(m, Math.round(foeLevel * 10 * share));
+}
+/** Gives `m` `xp`; how many levels it went up. */
+export function earnXp(m: Member, xp: number): number {
+  m.xp += xp;
   let up = 0;
   while (m.xp >= toNext(m.level) && m.level < 100) { m.xp -= toNext(m.level); m.level++; up++; }
   return up;
@@ -249,8 +253,8 @@ export const Journey = obj({
   /** The cryptids you let go, where and at what level: the wild ones there answer to them (src/released.ts). */
   released: opt(arr(Released, 200, { drop: true })),
   /** The titans (src/world/titans.ts), by id: times you lived through one (the first writes its page) and times it took
-   * you. Missing until the first. */
-  titans: opt(rec(obj({ lived: int(0, 100_000), taken: int(0, 100_000) }), 16)),
+   * you, and the most metres you ran from the ox and got away. Missing until the first. */
+  titans: opt(rec(obj({ lived: int(0, 100_000), taken: int(0, 100_000), best: opt(int(0, 100_000)) }), 16)),
   /** The last thing that happened on the journey, for the Book's recap when you come back (src/next.ts): a bind (its
    * creature and where), a release (its creature, in region n) or a keeper beaten (section k of region n). Missing on a
    * save from before the recap, and until the first. */

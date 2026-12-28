@@ -8,11 +8,12 @@ import { clamp, esc, lerp } from "@rustybuns/util";
 import { keyName } from "@rustybuns/game-controls";
 import { keymap } from "../binds.ts";
 import { icon } from "../icons.ts";
-import { regionAt, type World, heightAt } from "./world.ts";
-import { FLORA, GLADE, glade, grove } from "./flora.ts";
+import { depthAt, regionAt, type World, heightAt } from "./world.ts";
+import { FLORA, GLADE, glade, grove, type Flora } from "./flora.ts";
+import { chaseView } from "./chase-view.ts";
 import { POIS, shelterAt, type Log } from "./poi.ts";
 import type { TitanTold } from "../net/party.ts";
-import { DEEP, DOOR_R, dueAt, follow, HIPS, jaws, LASTS, leads, newHunt, PHASES, riseAt, shakeAt, stepHunt, STIRS, tellOf, titanOf, TITANS, unheard, WORDS, yields, type Hunt, type Phase, type Prey, type Spot, type Titan, type TitanId } from "./titans.ts";
+import { DEEP, DOOR_R, dueAt, follow, giveUp, HIPS, jaws, LASTS, leads, newChase, newHunt, PHASES, refugeFor, riseAt, shakeAt, sideOf, stepChase, stepHunt, STIRS, tellOf, titanOf, TITANS, unheard, WORDS, yields, type Chase, type Going, type Hunt, type Phase, type Prey, type Refuge, type Spot, type Titan, type TitanId } from "./titans.ts";
 
 /** What a titan's body is told each frame; `feet` are the ox's hooves in its own metres (front left, front right, back left, back right). */
 export interface TitanState { speed: number; phase: Phase; jaw: number; turn: number; feet?: readonly { x: number; z: number; up: number }[] }
@@ -23,8 +24,8 @@ export interface TitanModel { group: THREE.Group; length: number; mouth?: number
 export interface TitanHooks {
   /** False in a new player's first section and while a fight, a talk or a scene has the screen. */
   ready(fresh: boolean): boolean;
-  /** The Book's line once it is over: you lived (and it writes the page) or were taken. HTML for its scrap. */
-  over(id: TitanId, how: "lived" | "taken"): string;
+  /** The Book's line once it is over: you lived (and it writes the page) or were taken; `run` is how you ran from the ox. HTML for its scrap, or for a toast. */
+  over(id: TitanId, how: "lived" | "taken", run?: Chase): string;
   /** The Book feels it before you do, and writes: a minute before its omens (`stirs`); as they begin, `near` you or only heard of (`omen`). */
   stirs(id: TitanId): void;
   omen(id: TitanId, near: boolean): void;
@@ -91,9 +92,12 @@ const TELLS = 1, HEARS = 3;
 
 /** How many times its height something this big must be off before trees can hide you from it: right over you it sees between them. */
 export const SEES_OVER = 1.3;
-export function titanView(group: THREE.Group, w: World, hud: HTMLElement, hooks: TitanHooks | undefined, doors: () => readonly Spot[]) {
+export function titanView(group: THREE.Group, w: World, hud: HTMLElement, hooks: TitanHooks | undefined, doors: () => readonly Spot[], plants: Flora) {
   const ground = (x: number, z: number) => heightAt(w, x, z);
   let hunt: Hunt | null = null, model: TitanModel | null = null, y = 0, done = "", nearest = Infinity, thud = 0, kick = 0, awe = 0, clock = 0, prey: Prey[] = [], soul: { t: number; id: TitanId; from: THREE.Vector3; away: Spot; said: boolean } | null = null;
+  /** Your run from the ox (titans.ts): how it goes, where it can't follow, the one to run for, and the hoof that came down this frame. */
+  let run: Chase = newChase(), refuges: Refuge[] = [], goal: Refuge | null = null, lookAt = 0, stomp: { near: number; trees: number } | null = null;
+  const chase = chaseView(group, plants, ground), going = (x: number, z: number): Going => (depthAt(w, x, z) > 0.3 ? "water" : wooded(w, x, z) ? "trees" : "open");
   /** What each friend last told of the titan here, when, and whether it is still to be acted on. */
   const heard = new Map<string, { id: string; told: TitanTold; at: number; news: boolean }>();
   let toldAt = -Infinity;
@@ -147,6 +151,7 @@ export function titanView(group: THREE.Group, w: World, hud: HTMLElement, hooks:
     end();
     hunt = newHunt(t, spot, by, since); nearest = Infinity; y = t.swims ? 0 : ground(spot.x, spot.z);
     pond.count = 0; printed = 0;
+    run = newChase(); goal = null; lookAt = 0;
     void fetchModels();
   }
   /** Goes by the friend who leads this hunt, if one does: onto their titan, or one of our own from theirs. `led`: a friend
@@ -191,11 +196,33 @@ export function titanView(group: THREE.Group, w: World, hud: HTMLElement, hooks:
     shade.instanceMatrix.needsUpdate = true;
   }
 
+  /** Smoke over the places near you it can't follow, and which one to make for; looked up once a second. */
+  function guide(dt: number, me: Spot, region: number) {
+    const h = hunt, on = !!h && !h.titan.swims && !filming && !soul && !run.how && (h.phase === "rise" || h.phase === "hunt");
+    if (on && clock >= lookAt) {
+      lookAt = clock + 1;
+      const all: Refuge[] = (POIS.get(region) ?? []).flatMap((p): Refuge[] => (p.kind === "fire" || p.kind === "cabin" ? [{ x: p.x, z: p.z, kind: p.kind === "fire" ? "fire" : "house" }] : []));
+      for (const d of doors()) all.push({ x: d.x, z: d.z, kind: "house" });
+      const off = (r: Spot) => Math.hypot(r.x - me.x, r.z - me.z);
+      refuges = all.filter((r) => off(r) < 900).sort((a, b) => off(a) - off(b)).slice(0, 6);
+      goal = refugeFor(me, h, refuges, goal);
+    }
+    chase.update(dt, me, on ? refuges : [], on && !prey[0]?.safe ? goal ?? sideOf(h, me) : null, h && !h.titan.swims && h.phase !== "omen" ? h : null);
+  }
+  /** A pad or a phone in your hands feels it too. */
+  function rumble(near: number) {
+    if (!hooks?.shake() || near < 0.4) return;
+    if (navigator.userActivation?.hasBeenActive) navigator.vibrate?.(Math.round(90 * near));
+    for (const p of navigator.getGamepads?.() ?? []) p?.vibrationActuator?.playEffect("dual-rumble", { duration: 220, strongMagnitude: near, weakMagnitude: near * 0.4 }).catch(() => {}); // a pad without motors says no
+  }
+
   function stamp(x: number, z: number, me: Spot) {
     pond.setMatrixAt(printed++ % PONDS, m4.compose(at.set(x, ground(x, z), z), q.identity(), one.set(1, 1, 1)));
     pond.count = Math.min(PONDS, printed); pond.instanceMatrix.needsUpdate = true;
     const near = clamp(1 - Math.hypot(x - me.x, z - me.z) / 320, 0, 1);
     thud = Math.max(thud, near); kick = Math.max(kick, near);
+    stomp = { near, trees: chase.tread(x, z, PRINT_R * 2.4) };
+    rumble(near);
   }
   function take(me: Spot, alone: boolean) {
     if (!hunt || soul) return;
@@ -217,6 +244,8 @@ export function titanView(group: THREE.Group, w: World, hud: HTMLElement, hooks:
     get gaze() { return shot && shot.t < SHOT && hunt ? { x: hunt.x, y: hunt.titan.tall * 0.4, z: hunt.z } : null; },
     /** How far the camera drops and tips back to take in the height of it, 0 to 1. */
     get awe() { return awe; },
+    /** The hoof that came down this frame, for the ear. */
+    get stomp() { return stomp; },
     /** Which way it is from `me`, radians as `atan2(z, x)`; null with none about. */
     toward(me: Spot) { return hunt && hunt.phase !== "omen" ? Math.atan2(hunt.z - me.z, hunt.x - me.x) : null; },
     /** A thumb is down on the pill that says it sees you: look behind you. */
@@ -237,6 +266,7 @@ export function titanView(group: THREE.Group, w: World, hud: HTMLElement, hooks:
     update(dt: number, o: { me: Spot; id: string; region: number; t: number; day0: number; company: readonly Company[]; log: Log | null; indoors?: boolean; home(fire: string | null): void; flush(): void }): string[] {
       const say: string[] = [];
       let warned = false;
+      stomp = null;
       clock += dt; thud = Math.max(0, thud - dt * 1.6); kick = Math.max(0, kick - dt * 2.5);
       const tall = hunt && hunt.phase !== "omen" && !soul ? hunt.titan.tall / 90 : 0;
       awe += clamp(tall - awe, -dt / 2, dt / 2);
@@ -247,7 +277,7 @@ export function titanView(group: THREE.Group, w: World, hud: HTMLElement, hooks:
         s.t += dt;
         if (!s.said && s.t >= DRAG) {
           s.said = true;
-          shroud.innerHTML = `<div class="paper">${hooks?.over(s.id, "taken") ?? ""}</div>`;
+          shroud.innerHTML = `<div class="paper">${hooks?.over(s.id, "taken", titanOf(s.id)?.swims ? undefined : run) ?? ""}</div>`;
           o.home(hooks?.fire() ?? null);
           if (!o.company.length) end();
         }
@@ -269,6 +299,7 @@ export function titanView(group: THREE.Group, w: World, hud: HTMLElement, hooks:
           }
         }
       }
+      guide(dt, o.me, o.region);
       if (!hunt) return say;
       if (filming) {
         if (hooks?.film?.on()) return say;
@@ -281,9 +312,9 @@ export function titanView(group: THREE.Group, w: World, hud: HTMLElement, hooks:
         say.push(`${icon("triangle-alert")} ${esc(WORDS[hunt.titan.id].rise)}`);
       }
       const h = hunt, was = h.t, unseen = (p: Spot) => Math.hypot(p.x - h.x, p.z - h.z) > h.titan.tall * SEES_OVER && wooded(w, p.x, p.z);
-      prey = [{ id: o.id, x: o.me.x, z: o.me.z, safe: !!o.indoors || safeAt(o.log, o.me), hidden: unseen(o.me) }, ...o.company.map((p) => ({ id: p.id, x: p.x, z: p.z, safe: safeAt(o.log, p), hidden: unseen(p) }))];
+      prey = [{ id: o.id, x: o.me.x, z: o.me.z, safe: !!run.how || !!o.indoors || safeAt(o.log, o.me), hidden: unseen(o.me) }, ...o.company.map((p) => ({ id: p.id, x: p.x, z: p.z, safe: safeAt(o.log, p), hidden: unseen(p) }))];
       if (!led && o.company.length && clock - toldAt >= TELLS) { toldAt = clock; hooks?.tell?.(tellOf(h)); }
-      const events = stepHunt(h, dt, soul ? prey.slice(1) : prey, ground), from = h.titan.swims ? jaws(h) : h;
+      const events = stepHunt(h, dt, soul ? prey.slice(1) : prey, ground, going), from = h.titan.swims ? jaws(h) : h;
       if (was === 0 || was < dt) { if (!warned) { hooks?.omen(h.titan.id, true); o.flush(); } if (!o.company.length) hooks?.film?.want(h.titan.id); }
       const d = Math.hypot(from.x - o.me.x, from.z - o.me.z);
       nearest = h.titan.swims ? d : Math.min(d, ...h.hooves.map((f) => Math.hypot(f.x - o.me.x, f.z - o.me.z)));
@@ -291,20 +322,31 @@ export function titanView(group: THREE.Group, w: World, hud: HTMLElement, hooks:
         if (e.kind === "stamp") stamp(e.x, e.z, o.me);
         else if (e.kind === "took") { if (e.id === o.id) take(o.me, !o.company.length); }
         else if (e.kind === "phase") { if (e.phase === "rise") { if (!o.company.length && !o.indoors && !soul && hooks?.film?.roll(h.titan.id)) { filming = true; continue; } kick = 1; if (hooks?.shake() && !o.company.length) shot = { t: 0, me: { ...o.me }, from: null }; say.push(`${icon("triangle-alert")} ${esc(WORDS[h.titan.id].rise)}`); } }
-        else { const line = soul ? "" : hooks?.over(h.titan.id, "lived"); end(); if (line) say.push(line); return say; }
+        else { const line = soul || run.how ? "" : hooks?.over(h.titan.id, "lived"); end(); if (line) say.push(line); return say; }
+      }
+      // Your run from the ox ends the moment you are away, not when it has walked off: alone, it turns to go.
+      if (!h.titan.swims && !soul && stepChase(run, h, dt, prey[0]!, events)) {
+        const line = hooks?.over(h.titan.id, "lived", run);
+        if (line) say.push(line);
+        if (!o.company.length) giveUp(h);
       }
       if (o.indoors) { shot = null; hud.classList.remove("titan-shot"); eye.hidden = true; return say; } // nothing of it shows in there, nor waits for you to come out
       draw(dt, o.me);
       // Whether it sees you, how far off it is and which way, while it hunts.
-      const p = prey[0]!, show = h.phase === "hunt" && !soul;
+      const p = prey[0]!, show = h.phase === "hunt" && !soul && !run.how;
       if (eye.hidden === show) eye.hidden = !show;
       if (show) {
-        const word = p.safe ? "Safe here" : p.hidden ? (h.blind > 1 ? "It has lost you" : "Hidden. Keep still or keep going") : "It sees you", html = `${icon(p.safe ? "shield" : p.hidden ? "leaf" : "triangle-alert")}<b>${word}</b>`;
+        const word = p.safe ? "Safe here" : p.hidden ? (h.blind > 1 ? "It has lost you" : h.titan.swims ? "Hidden. Keep still or keep going" : "Hidden") : "It sees you", html = `${icon(p.safe ? "shield" : p.hidden ? "leaf" : "triangle-alert")}<b>${word}</b>`;
         const cls = `titan-eye${p.safe || p.hidden ? " calm" : ""}`;
         if (eye.className !== cls) eye.className = cls;
-        if (eye.dataset.w !== word) { eye.dataset.w = word; eye.innerHTML = `${html}<span></span><i>${icon("arrow-up")}</i><small><kbd>${esc(keyName(keymap.get("lookBack")[0] ?? ""))}</kbd> look back</small>`; }
+        if (eye.dataset.w !== word) { eye.dataset.w = word; eye.innerHTML = `${html}<span></span><i>${icon("arrow-up")}</i><em hidden></em><small><kbd>${esc(keyName(keymap.get("lookBack")[0] ?? ""))}</kbd> look back</small>`; }
         const m = `${Math.round(nearest / 5) * 5} m`, span = eye.querySelector("span")!;
         if (span.textContent !== m) span.textContent = m;
+        // Where to run: a fire or a door, how far, and which way.
+        const to = eye.querySelector("em")!, way = h.titan.swims || p.safe ? null : goal, kind = way?.kind ?? "";
+        to.hidden = !way;
+        if (way && to.dataset.kind !== kind) { to.dataset.kind = kind; to.innerHTML = `${icon(way.kind === "fire" ? "flame" : "house")}<b></b><i>${icon("arrow-up")}</i>`; }
+        if (way) { const b = to.querySelector("b")!, off = `${Math.round(Math.hypot(way.x - o.me.x, way.z - o.me.z) / 5) * 5} m`; if (b.textContent !== off) b.textContent = off; }
       }
       return say;
     },
@@ -342,8 +384,10 @@ export function titanView(group: THREE.Group, w: World, hud: HTMLElement, hooks:
       }
       const amp = (hooks?.shake() ?? 1) * (0.1 * shakeAt(hunt, nearest) + 0.55 * kick * kick);
       camera.position.x += Math.sin(clock * 41) * amp; camera.position.y += Math.sin(clock * 53 + 1) * amp; camera.position.z += Math.sin(clock * 47 + 2) * amp;
-      const arrow = eye.hidden ? null : eye.querySelector<HTMLElement>("i");
-      if (arrow) { const dir = camera.getWorldDirection(at), a = Math.atan2(hunt.z - me.z, hunt.x - me.x) - Math.atan2(dir.z, dir.x); arrow.style.transform = `rotate(${a.toFixed(2)}rad)`; }
+      if (!eye.hidden) {
+        const dir = camera.getWorldDirection(at), ahead = Math.atan2(dir.z, dir.x);
+        for (const [sel, s] of [[":scope > i", hunt], ["em i", goal]] as const) { const arrow = s && eye.querySelector<HTMLElement>(sel); if (arrow) arrow.style.transform = `rotate(${(Math.atan2(s.z - me.z, s.x - me.x) - ahead).toFixed(2)}rad)`; }
+      }
       void dt;
     },
     /** Somewhere to meet titan `id` from: dry open ground beside its water, or the open for the ox. Null with none. `region`: another region than its own. */
@@ -363,7 +407,7 @@ export function titanView(group: THREE.Group, w: World, hud: HTMLElement, hooks:
       }
       return shoal;
     },
-    state: () => ({ soul: soul && +soul.t.toFixed(1), titans: TITANS.map((t) => t.id), ponds: pond.count, hunt: hunt && { id: hunt.titan.id, phase: hunt.phase, t: +hunt.t.toFixed(1), x: +hunt.x.toFixed(1), z: +hunt.z.toFixed(1), yaw: +hunt.yaw.toFixed(2), speed: +hunt.speed.toFixed(1), jaw: +hunt.jaw.toFixed(2), d: +nearest.toFixed(1), hidden: !!prey[0]?.hidden, safe: !!prey[0]?.safe, friends: prey.slice(1).map((p) => ({ id: p.id, safe: p.safe })), real: !!make } }),
+    state: () => ({ soul: soul && +soul.t.toFixed(1), titans: TITANS.map((t) => t.id), ponds: pond.count, felled: chase.felled, run: { m: Math.round(run.m), near: run.near, how: run.how }, goal: goal && { ...goal }, hunt: hunt && { id: hunt.titan.id, phase: hunt.phase, t: +hunt.t.toFixed(1), x: +hunt.x.toFixed(1), z: +hunt.z.toFixed(1), yaw: +hunt.yaw.toFixed(2), speed: +hunt.speed.toFixed(1), jaw: +hunt.jaw.toFixed(2), d: +nearest.toFixed(1), hidden: !!prey[0]?.hidden, safe: !!prey[0]?.safe, friends: prey.slice(1).map((p) => ({ id: p.id, safe: p.safe })), real: !!make } }),
     /** Skips ahead to phase `p` of the one that is up, for an agent's screenshot. */
     skipTo(p: Phase) { if (!hunt) return false; let s = 0; for (const [q2, len] of PHASES) { if (q2 === p) break; s += len; } hunt.t = s; return true; },
   };

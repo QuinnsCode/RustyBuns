@@ -60,7 +60,7 @@ import { FUR } from "./fur.ts";
 import { music as score, SCORE, type Cue } from "./music.ts";
 import { tutorial } from "@rustybuns/util/tutorial";
 import { accountChip, achieve, achievements, canSignIn, finishSignIn, fresh, login, ready, reportButton, SIGN_IN_FROM } from "./account.ts";
-import { asCreature, atLevel, bind, boundLine, elusive, PARTY_MAX, downed, heal, hpOf, wound, bindBelow, bindEase, logged, clearSection, cleared, shareXp, INK, loadJourney, moveUp, mythicOf, newJourney, nextUp, call, owns, OWN_MAX, PICKS, release, rest, roomLeft, SAVE_KEY, SECTIONS, sections, see, slots, STARTERS, TRAIL_REGIONS, toNext, bookSays, type Journey, mend, maul, contacted } from "./journey.ts";
+import { asCreature, atLevel, bind, boundLine, elusive, PARTY_MAX, downed, heal, hpOf, wound, bindBelow, bindEase, logged, clearSection, cleared, earnXp, shareXp, INK, loadJourney, moveUp, mythicOf, newJourney, nextUp, call, owns, OWN_MAX, PICKS, release, rest, roomLeft, SAVE_KEY, SECTIONS, sections, see, slots, STARTERS, TRAIL_REGIONS, toNext, bookSays, type Journey, mend, maul, contacted } from "./journey.ts";
 import { LORE } from "./lore.ts";
 import { Lore as LoreGuard, type Lore as LoreFile } from "./lore/corpus.ts";
 import { papersOf, sealedBy } from "./lore/papers.ts";
@@ -126,7 +126,7 @@ import { eveningDesk } from "./evening-desk.ts";
 import { eveningGoal, foughtAt } from "./world/evenings.ts";
 import { close as closeHunt, HUNTS, huntOf, isleHunts, stageOf, take, CLUES } from "./world/hunts.ts";
 import { FORAGE_MEND } from "./world/nature.ts";
-import { titanOf, TITANS, WORDS } from "./world/titans.ts";
+import { MIN_RUN, payOf, titanOf, TITANS, WORDS } from "./world/titans.ts";
 import { Online, roomCode, uid } from "./net/online.ts";
 import { COOP_MS, HURT_FULL } from "./net/party.ts";
 import { COLOURS, css as hueCss, firstColour, wornColour } from "./world/hues.ts";
@@ -938,14 +938,16 @@ const world = worldView(scene, camera, {
       if (!say("stir", { n: g?.n, regionId: g?.id })) { tell("book", WORDS[id].stir); buzz("dread"); }
     },
     omen: (id, near) => { tell("book", near ? WORDS[id].omen : WORDS[id].far); buzz(near ? "dread" : "word"); },
-    over: (id, how) => {
+    over: (id, how, run) => {
+      // a run from the ox that got away pays the whole line-up, and the longest is kept
+      const m = Math.round(run?.m ?? 0), old = journey?.titans?.[id]?.best ?? 0, away = !!run && how === "lived" && m >= MIN_RUN, xp = away ? payOf(run) : 0;
       const words = WORDS[id], was = journey?.titans?.[id] ?? { lived: 0, taken: 0 }, line = words[how][was[how] % words[how].length]!;
-      if (journey) { (journey.titans ??= {})[id] = { ...was, [how]: was[how] + 1 }; saveJourney(); }
+      if (journey) { (journey.titans ??= {})[id] = { ...was, [how]: was[how] + 1, ...(away && { best: Math.max(old, m) }) }; if (xp) for (const b of journey.party) earnXp(b, xp); saveJourney(); }
       tell("book", line);
       if (how === "taken") return `<p class="demand">${hand(line, true)}</p>`; // while it has you, there is no Book to open
       if (!was.lived) tell("book", `I have given ${words.name.replace(/^The /, "the ")} a page. It is under its region.`);
       buzz("word");
-      return "";
+      return away ? `${icon("footprints")} <span><b>You got away.</b> You ran ${m} m${run.near ? ` past ${run.near} near ${run.near === 1 ? "miss" : "misses"}` : ""}${m > old ? ", your best run" : `. Your best is ${old} m`}. Each of your line-up gets ${xp} XP.</span>` : "";
     },
   },
   book: (line, how = "soft") => { tell("book", line, how === "soft"); if (how !== "quiet") buzz(how); },
@@ -1862,7 +1864,7 @@ function drawJournal(edit = true) {
     /** The titans you lived through in region n: too big to bind, so a page is all the Book gets. */
     const titanPages = (jj: Journey, n: number) => {
       const met = TITANS.filter((t) => t.region === n && (jj.titans?.[t.id]?.lived ?? 0) > 0);
-      return met.length ? `<p class="dim">${mark("titan")}Too big to bind</p><ol class="pages">${met.map((t) => { const s = jj.titans![t.id]!; return `<li><b>${esc(WORDS[t.id].name)}</b> ${esc(WORDS[t.id].page)}${s.taken ? ` It has had you ${s.taken === 1 ? "once" : `${s.taken} times`}.` : ""}</li>`; }).join("")}</ol>` : "";
+      return met.length ? `<p class="dim">${mark("titan")}Too big to bind</p><ol class="pages">${met.map((t) => { const s = jj.titans![t.id]!; return `<li><b>${esc(WORDS[t.id].name)}</b> ${esc(WORDS[t.id].page)}${s.taken ? ` It has had you ${s.taken === 1 ? "once" : `${s.taken} times`}.` : ""}${s.best ? ` Your best run from it: ${s.best} m.` : ""}</li>`; }).join("")}</ol>` : "";
     };
     // a pack's island (src/packs.ts): its tapes found there, under its name, once you've found one
     const isles = PACKS.map((pk) => ({ pk, reels: isleTapesFound(j, pk) })).filter((i) => i.reels.length)

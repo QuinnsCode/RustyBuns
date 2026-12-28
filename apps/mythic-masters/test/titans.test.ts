@@ -2,7 +2,7 @@
 // a fire keeps you safe; and the clock brings one up a region about every third day, the same for a whole party.
 import { expect, test } from "bun:test";
 import { DAY } from "../src/world/day.ts";
-import { dueAt, EVERY, follow, LASTS, leads, newHunt, riseAt, stepHunt, tellOf, TITANS, unheard, yields, type Ground, type Prey, type Titan } from "../src/world/titans.ts";
+import { dueAt, EVERY, follow, LASTS, leads, newChase, newHunt, payOf, refugeFor, riseAt, stepChase, stepHunt, tellOf, TITANS, unheard, yields, type Ground, type Prey, type Titan } from "../src/world/titans.ts";
 
 const RUN = 5; // metres a second on foot (net/party.ts PACE.run)
 /** A straight coast: the sea where x < 0, land where x > 0; for the ox, land everywhere. */
@@ -42,6 +42,48 @@ for (const titan of TITANS) {
 test("trees hide you: it goes to where it last saw you, not to where you are", () => {
   const ox = TITANS.find((t) => t.id === "blue-ox")!;
   expect(visit(ox, (me, _h, dt) => { me.hidden = true; if (me.z < 60) me.z += RUN * dt; })).toBe(false);
+});
+
+/** Runs from the ox on open ground, going where `way` says; the run, or null when it took you. */
+function flee(way: (me: Prey, h: ReturnType<typeof newHunt>) => number, seed: number, step: (me: Prey) => void = () => {}) {
+  const ox = TITANS.find((t) => t.id === "blue-ox")!, me: Prey = { id: "you", x: 0, z: 0, hidden: false, safe: false }, h = newHunt(ox, riseAt(ox, me, land, seed)!, me), c = newChase(), dt = 1 / 60;
+  for (let t = 0; t < LASTS; t += dt) {
+    if (h.phase === "hunt") { const a = way(me, h); me.x += Math.cos(a) * RUN * dt; me.z += Math.sin(a) * RUN * dt; }
+    step(me);
+    const events = stepHunt(h, dt, [me], land);
+    if (events.some((e) => e.kind === "took")) return null;
+    if (stepChase(c, h, dt, me, events)) return { ...c, t: h.t };
+  }
+  throw new Error("it never ended");
+}
+
+test("the ox's chase: running straight off is not enough, a fire or its flank is, and the run is told once", () => {
+  for (let seed = 1; seed <= 8; seed++) {
+    expect(flee((me, h) => Math.atan2(me.z - h.z, me.x - h.x), seed)).toBeNull(); // it gets faster than you
+    const spent = flee((_me, h) => h.yaw + Math.PI / 2, seed), fire = flee((me) => Math.atan2(-me.z, 250 - me.x), seed, (me) => { me.safe = Math.hypot(me.x - 250, me.z) < 5; });
+    expect(spent?.how).toBe("spent");
+    expect(fire?.how).toBe("safe");
+    expect(fire!.t).toBeLessThan(spent!.t); // the fire ends it early
+    expect(spent!.m).toBeGreaterThan(300);
+    expect(payOf(spent!)).toBeGreaterThan(80);
+  }
+  // by the fire all along: it ends, and pays nothing
+  const sat = flee(() => 0, 1, (me) => { me.x = me.z = 0; me.safe = true; });
+  expect([sat?.how, payOf(sat!)]).toEqual(["safe", 0]);
+});
+
+test("water bogs the ox down and trees hold it back", () => {
+  const ox = TITANS.find((t) => t.id === "blue-ox")!, me: Prey = { id: "you", x: 900, z: 0, hidden: false, safe: false };
+  const went = (on: "open" | "trees" | "water") => { const h = newHunt(ox, { x: 0, z: 0 }, me, 30); for (let i = 0; i < 600; i++) stepHunt(h, 1 / 60, [me], land, () => on); return h.x; };
+  expect(went("trees")).toBeLessThan(went("open") * 0.85);
+  expect(went("water")).toBeLessThan(went("trees") * 0.75);
+});
+
+test("the refuge to run for is the nearest, unless the ox stands in the way", () => {
+  const near = { x: 200, z: 0, kind: "fire" as const }, other = { x: -300, z: 0, kind: "house" as const };
+  expect(refugeFor({ x: 0, z: 0 }, { x: 0, z: 150 }, [near, other], null)).toBe(near);
+  expect(refugeFor({ x: 0, z: 0 }, { x: 150, z: 0 }, [near, other], null)).toBe(other);
+  expect(refugeFor({ x: 0, z: 0 }, { x: 150, z: 0 }, [], null)).toBeNull();
 });
 
 test("a region's titan is up once every few days, at its own hour, the same whoever asks", () => {

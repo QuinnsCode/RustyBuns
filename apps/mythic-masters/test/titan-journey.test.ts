@@ -44,10 +44,16 @@ test.skipIf(!chromePath())("each titan comes when called; run from one and live,
     await tab.eval(`window.__run = setInterval(() => { const h = ${state}.hunt, w = mythicMasters.world.state(); if (h) mythicMasters.world.face(w.x - Math.sin(h.yaw) * 50, w.z + Math.cos(h.yaw) * 50); }, 100); mythicMasters.hold(["forward", "dash"])`);
     await waitFor(tab, "twelve seconds of the ox's hunt lived through", `(${state}.hunt?.t ?? 0) > 36`, 60_000, state);
     expect((await tab.eval<{ soul: unknown }>(state)).soul).toBeNull();
-    await tab.eval(`mythicMasters.titans.skipTo("leave")`);
+    // Then into a fire: that ends the chase, pays the line-up, keeps the run, and the ox turns to go.
+    const xp = "mythicMasters.journey.state().party.map((m) => m.level * 1e4 + m.xp)", before = await tab.eval<number[]>(xp);
+    await tab.eval(`clearInterval(window.__run); mythicMasters.hold(null); (() => { const w = mythicMasters.world.state(), p = mythicMasters.world.places(3).filter((q) => q.kind === "fire").sort((a, b) => Math.hypot(a.x - w.x, a.z - w.z) - Math.hypot(b.x - w.x, b.z - w.z))[0]; mythicMasters.world.teleport(p.x, p.z); })()`);
+    await waitFor(tab, "away by the fire", `${quiet} && ${state}.run.how === "safe" && ${state}.hunt?.phase === "leave"`, 60_000, state);
+    expect((await tab.eval<number[]>(xp)).every((n, i) => n > before[i]!)).toBe(true);
     await waitFor(tab, "the ox gone", `${quiet} && ${state}.hunt === null`, 60_000, state);
     await tab.eval("clearInterval(window.__run); mythicMasters.hold(null)");
-    expect(await tab.eval<unknown>("mythicMasters.journey.state().titans")).toEqual({ "blue-ox": { lived: 1, taken: 0 } });
+    const ran = await tab.eval<{ "blue-ox": { best: number } }>("mythicMasters.journey.state().titans");
+    expect(ran).toEqual({ "blue-ox": { lived: 1, taken: 0, best: expect.any(Number) } });
+    expect(ran["blue-ox"].best).toBeGreaterThanOrEqual(40);
 
     // A fire lit in the Pine Barrens, then the megalodon, standing still on the sand.
     const fire = await tab.eval<Spot & { id: string }>(`(() => { mythicMasters.world.travel(1); const camps = mythicMasters.believers.state().groups.map((g) => g.camp); return mythicMasters.world.places(1).find((p) => p.kind === "fire" && !camps.includes(p.id)); })()`);
