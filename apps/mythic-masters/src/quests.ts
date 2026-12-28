@@ -44,7 +44,7 @@ export const fill = (text: string, vars: Record<string, string | number>) => tex
 export interface Quest {
   /** The same from its first step to its last, so what you follow stays followed. */
   id: string; kind: Kind;
-  title: string; /** One plain line: what to do. */ line: string; /** The place, in words. */ where: string; /** What it is worth. */ get: string;
+  title: string; /** One plain line: what to do. */ line: string; /** The same, cut short for the card in the corner. */ short?: string; /** The place, in words. */ where: string; /** What it is worth. */ get: string;
   /** For the map: its region (and section), its spot, and the ring to look in. */
   n: number; k?: number; at?: Pt; ring?: Ring;
 }
@@ -63,7 +63,7 @@ const story: Source = (j) => {
   const now = next(j), f = frontier(j), n = f.n ?? now.n ?? 1, k = f.n === undefined ? undefined : cleared(j, n);
   const gets = WORDS.gets, get = now.kind === "keeper" || now.kind === "mythic" || now.kind === "case" ? gets[now.kind] : now.kind === "flier" || now.kind === "swimmer" || now.kind === "carrier" ? fill(gets.gate, { region: region(n).name }) : gets.tidy;
   const at = now.at ?? (now.n === undefined ? undefined : now.k === undefined ? arenaOf(region(n)) : TRAILS.get(n)?.stones[now.k]);
-  const out: Quest[] = [{ id: f.n !== undefined ? `story:${n}:${k}` : f.gate ? `story:gate:${n}` : "story:road", kind: "story", title: WORDS.road, line: now.line, where: place(n, now.k), get, n, ...(now.k !== undefined && { k: now.k }), ...(at && { at: { x: at.x, z: at.z } }) }];
+  const out: Quest[] = [{ id: f.n !== undefined ? `story:${n}:${k}` : f.gate ? `story:gate:${n}` : "story:road", kind: "story", title: WORDS.road, line: now.line, ...(now.short && { short: now.short }), where: place(n, now.k), get, n, ...(now.k !== undefined && { k: now.k }), ...(at && { at: { x: at.x, z: at.z } }) }];
   // the region's case, from its first clue or its first stone; once the lair is all that is left it is the road's own line
   if (f.n !== undefined && now.kind !== "case" && (k! > 0 || j.cases?.[n]?.length) && !solved(j, n) && missing(j, n)) {
     const l = lead(j, n);
