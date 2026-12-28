@@ -1,4 +1,6 @@
 import { describe, expect, test } from "bun:test";
+import * as THREE from "three";
+import { buildTown } from "../src/world/town-view.ts";
 import { hasTrail, newJourney } from "../src/journey.ts";
 import { REGIONS } from "../src/regions.ts";
 import { arrive, poiById } from "../src/world/poi.ts";
@@ -18,6 +20,34 @@ function walk(t: Town, from: Spot, ...via: Spot[]): Spot {
 const townIn = (n: number, ok: (t: Town) => boolean = () => true) => [...TOWNS.values()].find((t) => t.n === n && ok(t))!;
 
 describe("towns as pockets (#3966)", () => {
+  // The camera walks out through the walls, and the room next door's own wall used to fill the screen (#8505).
+  test("wherever you stand in two towns and whichever way you look, nothing is drawn between the camera and you", () => {
+    let blocked = 0;
+    for (const t of [townIn(1), townIn(2)]) {
+      const room = buildTown({ ...t, people: [] }), ray = new THREE.Raycaster(), from = new THREE.Vector3(), to = new THREE.Vector3();
+      room.group.position.set(40, 3, -70); room.group.rotation.y = t.yaw; room.group.updateMatrixWorld(true);
+      const solid = room.group.children.filter((o) => o instanceof THREE.Mesh);
+      const between = (at: Spot, cam: { x: number; y: number; z: number }) => {
+        from.set(cam.x, cam.y, cam.z).applyMatrix4(room.group.matrixWorld); to.set(at.x, 1.2, at.z).applyMatrix4(room.group.matrixWorld).sub(from);
+        ray.far = to.length(); ray.set(from, to.normalize());
+        return ray.intersectObjects(solid.filter((o) => o.visible), false).length > 0;
+      };
+      for (const r of t.kit.rooms) for (let x = r.x0 + 0.5; x < r.x1; x += 1.5) for (let z = r.z0 + 0.5; z < r.z1; z += 1.5) {
+        if (!free(t, x, z)) continue;
+        for (let i = 0; i < 12; i++) {
+          const a = (i / 12) * Math.PI * 2, cam = { x: x - Math.sin(a) * 4.6, y: 2.4, z: z + Math.cos(a) * 4.6 };
+          for (const o of solid) o.visible = true;
+          if (between({ x, z }, cam)) blocked++;
+          room.clearSight(cam, { x, z });
+          expect(between({ x, z }, cam)).toBe(false);
+          expect(solid.filter((o) => !o.visible).length).toBeLessThan(solid.length / 3); // the rest of the town stays
+        }
+      }
+      room.dispose();
+    }
+    expect(blocked).toBeGreaterThan(100); // it was in the way often enough to be worth the test
+  });
+
   test("every sighting board hangs in a town whose front door is the board's place, two per playable region", () => {
     for (const g of REGIONS.filter(hasTrail)) expect([g.n, [...TOWNS.values()].filter((t) => t.n === g.n).length]).toEqual([g.n, 2]);
     for (const t of TOWNS.values()) {
