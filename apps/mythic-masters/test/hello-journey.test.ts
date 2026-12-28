@@ -3,7 +3,7 @@
 import { expect, setDefaultTimeout, test } from "bun:test";
 import { chromePath, launchChrome, load, openTab, startVite, waitFor } from "./chrome-kit.ts";
 
-setDefaultTimeout(180_000); // vite serves the game cold, then the world builds in headless Chrome
+setDefaultTimeout(180_000); // slow: vite serves the game cold, then the world builds in headless Chrome
 
 test.skipIf(!chromePath())("the camera turns to a person on the trail before their page, and quickly the second time", async () => {
   const [chrome, vite] = await Promise.all([launchChrome(), startVite(new URL("..", import.meta.url).pathname)]);
@@ -21,7 +21,8 @@ test.skipIf(!chromePath())("the camera turns to a person on the trail before the
     const meet = async () => {
       await tab.eval(`mythicMasters.world.teleport(${x + 30}, ${z})`);
       await waitFor(tab, "a quiet trail, well away from them", `(${quiet}, Math.hypot(mythicMasters.world.state().x - ${x}, mythicMasters.world.state().z - ${z}) > 20)`);
-      await Bun.sleep(1500); // a few steps of the world out here, so that you have left them
+      // twenty quiet frames of the world out here, so that you have left them
+      await tab.eval(`new Promise((ok) => { let n = 0; const on = () => { ${quiet.replace(",", ";")}; if (++n < 20) requestAnimationFrame(on); else ok(true); }; on(); })`);
       await tab.eval(`(() => {
         const g = mythicMasters, met = window.__met = { from: 0, ms: 0, beside: false };
         ${quiet.replace(",", ";")}; g.world.teleport(${x + 3}, ${z});
