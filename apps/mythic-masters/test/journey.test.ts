@@ -70,6 +70,24 @@ describe("the journey", () => {
     expect(regionAt(last.me.x, last.me.z)?.n).toBe(1);
   });
 
+  test("the path to a stone never runs behind a shut curtain, and each stone keeps its own section (#8474)", () => {
+    const behind: string[] = [];
+    for (const t of TRAILS.values()) {
+      t.stones.forEach((p, k) => expect([t.n, k, bandAt(p.x, p.z)]).toEqual([t.n, k, k + 1]));
+      for (let k = 0; k < SECTIONS; k++) for (let s = Math.ceil(t.stoneAt[k - 1] ?? 0); s <= t.stoneAt[k]!; s++) {
+        const p = pointAt(t, s), b = bandAt(p.x, p.z);
+        if (b > k + 1) behind.push(`region ${t.n}, section ${k + 1}, ${s} m: section ${b}'s ground`);
+      }
+    }
+    expect(behind).toEqual([]);
+    // the Great North Woods' sixth and seventh, walked with only the sections before them cleared: no gate till the stone, and one past it
+    for (const k of [5, 6]) {
+      const t = TRAILS.get(3)!, from = t.stoneAt[k - 1]! + 1;
+      expect(hike(3, t.stoneAt[k]!, () => k, from).ev.filter((e) => e.kind === "blocked")).toEqual([]);
+      expect(hike(3, t.length, () => k, from).ev.at(-1)).toMatchObject({ kind: "blocked", why: "gate" });
+    }
+  });
+
   test("every section before the arena has wild ones to bind", () => {
     for (const t of TRAILS.values()) {
       const bands = new Set(trailWilds(t.pts[0]!.x, t.pts[0]!.z, 0, 1e5).filter((c) => c.region === t.n).map((c) => bandAt(c.x, c.z)));
