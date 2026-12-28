@@ -149,9 +149,10 @@ export function quests(j: Journey, when: When = { now: 0, night: false }): Quest
 }
 /** The same list as you read it standing at `me` in region n: what roams here is as far off as its nearest den, which is
  *  where a hunt for it would lead, and not as its section's stone. A chance meeting you are standing by needs no pointing out. */
-export const readAt = (list: readonly Quest[], j: Journey, me: Pt, n: number): Quest[] => list.filter((q) => !MEETING.test(q.id) || gap(q, me) >= IN_SIGHT).map((q) => {
+export const readAt = (list: readonly Quest[], j: Journey, me: Pt, n: number): Quest[] => list.flatMap((q) => {
+  if (MEETING.test(q.id) && gap(q, me) < IN_SIGHT) return [];
   const id = q.kind === "catch" && q.n === n && q.k !== SECTIONS - 1 ? q.id.slice("catch:".length) : undefined, den = id && nearestDen(j, id, n, me);
-  return den ? { ...q, k: den.k, where: place(n, den.k), at: { x: den.x, z: den.z }, get: fill(WORDS.gets.catch, { kind: creature(den.id).archetype, level: den.level }) } : q;
+  return [den ? { ...q, k: den.k, where: place(n, den.k), at: { x: den.x, z: den.z }, get: fill(WORDS.gets.catch, { kind: creature(den.id).archetype, level: den.level }) } : q];
 });
 const gap = (q: Quest, me: Pt) => (q.at ? Math.hypot(q.at.x - me.x, q.at.z - me.z) : 0);
 /** The road's own next step, which leads the Story however near a clue to the case lies: it is where the Book points unless told otherwise. */
