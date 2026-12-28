@@ -8,6 +8,7 @@ import { buildRock } from "./cave-view.ts";
 import { alongTunnel, chamberFloor, type P3 } from "./caves.ts";
 import { isOpen, TUNES, type Beast, type Device, type Lock, type LockEvent, type Run, type State, type Way } from "./locks.ts";
 import { lockSounds } from "./lock-sound.ts";
+import { grown } from "./formations.ts";
 import { stony } from "./stony.ts";
 
 const WOOD = 0x6a4a2c, IRON = 0x4a4844, BRASS = 0xb08a3e, STONE = 0x8a8478;
@@ -62,7 +63,11 @@ export function buildLock(l: Lock, loudness: () => number) {
       const door = new THREE.Group();
       if (w.look === "steel") { door.add(box(W2 + 0.3, 3.1, 0.24, iron, 0, 1.55)); for (const y of [0.6, 1.55, 2.5]) door.add(box(W2 + 0.3, 0.14, 0.34, mat(0x6a5a3a, { metalness: 0.4 }), 0, y)); }
       else if (w.look === "slab") door.add(box(W2 + 0.4, 3, 0.7, stone, 0, 1.5));
-      else for (let i = 0; i < 9; i++) { const c = new THREE.Mesh(new THREE.ConeGeometry(0.34, 3.3 - (i % 3) * 0.25, 7).rotateX(Math.PI), mat(i % 2 ? 0xd8c8a8 : 0xc4b28e, { flatShading: true })); c.position.set((i / 8 - 0.5) * (W2 + 0.2), 1.75, (i % 2) * 0.22); door.add(c); }
+      else {
+        // folds of stone from the roof to the floor, two deep, with drips between: nobody walks through that
+        const m = mat(0xe2d2b2, { vertexColors: true, roughness: 0.55 });
+        for (let i = 0; i < 4; i++) { const c = new THREE.Mesh(grown(i % 2 ? "cluster" : "curtain", i >> 1), m); c.scale.set(i % 2 ? 0.75 : W2 / 2 + 0.3, i % 2 ? 3.1 : 4.1, i % 2 ? 0.5 : 1.3); c.position.set(i % 2 ? (i - 2) * 0.8 : 0, 3.4, (i - 1.5) * 0.24); door.add(c); }
+      }
       g.add(door);
       const eye = w.look === "steel" ? new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 8), glow(0xff3020)) : null;
       if (eye) { eye.position.set(0, 3.25, 0.1); g.add(eye); }
@@ -210,7 +215,7 @@ export function buildLock(l: Lock, loudness: () => number) {
     },
     note: (g, d) => {
       const k = ["low", "mid", "high"].indexOf(d.word), h = 2.3 - k * 0.55;
-      const m = new THREE.Mesh(new THREE.ConeGeometry(0.42 - k * 0.07, h, 9), new THREE.MeshStandardMaterial({ color: 0xe0d0b0, emissive: NOTE_COLOR[k]!, emissiveIntensity: 0.25, roughness: 0.5 })); m.position.y = h / 2; m.castShadow = true;
+      const m = new THREE.Mesh(grown("spire", k % 2), new THREE.MeshStandardMaterial({ vertexColors: true, color: 0xe0d0b0, emissive: NOTE_COLOR[k]!, emissiveIntensity: 0.25, roughness: 0.5 })); m.scale.set(0.46 - k * 0.07, h, 0.46 - k * 0.07); m.castShadow = true;
       g.add(m, new THREE.Mesh(new THREE.TorusGeometry(0.6, 0.04, 6, 24).rotateX(Math.PI / 2).translate(0, 0.06, 0), glow(NOTE_COLOR[k]!)));
       lamps.push({ mesh: m, note: k, room: d.room, until: 0 });
     },
@@ -337,7 +342,7 @@ export function buildLock(l: Lock, loudness: () => number) {
       const u = felt / 2.6, over = u < 1 ? Math.sin(u * Math.PI) : 0;
       shadow.material.opacity = over * 0.75; shadow.visible = over > 0;
       if (over) { const x = feltIn.x + (u * 2 - 1) * feltIn.r * 0.8, z = feltIn.z + (u * 2 - 1) * feltIn.r * 0.5; shadow.position.set(x, chamberFloor(feltIn, x, z) + 0.12, z); shadow.scale.set(3.2, 1, 1.5 + Math.sin(u * 14) * 0.5); }
-      rock.tick(time, over * 0.75);
+      rock.tick(time, over * 0.75, r.at);
     },
     dispose() { rock.dispose(); },
   };
