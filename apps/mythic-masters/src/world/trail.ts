@@ -38,6 +38,12 @@ export function pointAt(t: Pick<Trail, "pts" | "at">, s: number): Pt {
 }
 
 const far = (p: Pt, q: Pt) => Math.hypot(p.x - q.x, p.z - q.z);
+const sampleAt = (p: Pt) => Math.round(p.z / STEP) * COLS + Math.round(p.x / STEP);
+/** Metres from `p` to the straight line between `a` and `b`. */
+const offLine = (p: Pt, a: Pt, b: Pt) => {
+  const dx = b.x - a.x, dz = b.z - a.z, u = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.z - a.z) * dz) / (dx * dx + dz * dz || 1)));
+  return Math.hypot(p.x - a.x - dx * u, p.z - a.z - dz * u);
+};
 const RING = new Uint8Array(COLS * ROWS); // the section band (1 to SECTIONS) of each owned sample on a trail; 0 elsewhere
 
 function build(g: Region): Trail {
@@ -72,6 +78,11 @@ function build(g: Region): Trail {
 /** By region number, for every playable region. */
 export const TRAILS = new Map<number, Trail>(REGIONS.filter(hasTrail).map((g) => [g.n, build(g)]));
 
+/** Where a stretch of path clips the ground a later section's stone stands on: that ground keeps its band, but within
+ *  PATH_SIDE metres of the path it is the path's (by sample). */
+const CLIPS = new Map<number, { a: Pt; b: Pt; band: number }>();
+const PATH_SIDE = 20; // the curtain view.ts draws cuts a sample's corner, and stands further off the path than this
+
 /** The section band (1 to SECTIONS) each sample of a trail's region lies in; 0 off every trail. */
 export const BAND: Uint8Array = (() => {
   const band = new Uint8Array(RING);
@@ -92,12 +103,24 @@ export const BAND: Uint8Array = (() => {
         if (r >= 0 && c >= 0 && r < ROWS && c < COLS && OWNER[i] === t.n && Math.hypot(c * STEP - a.x, r * STEP - a.z) <= R * STEP) band[i] = SECTIONS;
       }
   }
+  // The path to a stone never runs behind the curtain that stone's keeper holds shut (#8474): ground it crosses is no
+  // later than the section it leads to, or the first where it cuts over another region's.
+  const stones = new Set([...TRAILS.values()].flatMap((t) => t.stones.map(sampleAt)));
+  for (const t of TRAILS.values()) for (let s = 0, k = 0; s <= t.length; s++) {
+    while (s > t.stoneAt[k]!) k++;
+    const i = sampleAt(pointAt(t, s)), most = OWNER[i] === t.n ? k + 1 : 1;
+    if (band[i]! <= most) continue;
+    if (stones.has(i)) CLIPS.set(i, { a: t.pts[k]!, b: t.pts[k + 1]!, band: most });
+    else band[i] = most;
+  }
   return band;
 })();
 
 export const bandAt = (x: number, z: number) => {
   const c = Math.round(x / STEP), r = Math.round(z / STEP);
-  return c < 0 || r < 0 || c >= COLS || r >= ROWS ? 0 : BAND[r * COLS + c]!;
+  if (c < 0 || r < 0 || c >= COLS || r >= ROWS) return 0;
+  const i = r * COLS + c, clip = CLIPS.get(i);
+  return clip && offLine({ x, z }, clip.a, clip.b) < PATH_SIDE ? clip.band : BAND[i]!;
 };
 
 /** Where you stand on a trail: the section band you're in, and whether a keeper's stone may start a fight. */
