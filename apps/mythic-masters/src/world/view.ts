@@ -5,7 +5,7 @@
 // into steps and steps into pictures.
 import * as THREE from "three";
 import { b64url } from "@rustybuns/util/bytes";
-import { clamp, esc, lerp, vista } from "@rustybuns/util";
+import { clamp, esc, lerp, smoothstep, vista } from "@rustybuns/util";
 import { keyName } from "@rustybuns/game-controls";
 import { actionOf, keymap } from "../binds.ts";
 import { NO_STICK, push, type Stick } from "../controls.ts";
@@ -1184,6 +1184,16 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
     if (p) { me.x = p.x; me.z = p.z; }
     trekAt.band = bandAt(me.x, me.z); trekAt.armed = false; crumbs = [];
   }
+  /** Looks along the trail toward the next keeper, so forward is the way to go: when you first set out, and when you travel. */
+  function faceRoad() {
+    const t = TRAILS.get(me.region), stone = t?.stones[Math.min(hooks.cleared(me.region), SECTIONS - 1)]; if (!t || !stone) return;
+    const near = (p: { x: number; z: number }) => t.pts.reduce((best, q, i) => (Math.hypot(q.x - p.x, q.z - p.z) < Math.hypot(t.pts[best]!.x - p.x, t.pts[best]!.z - p.z) ? i : best), 0), from = near(me), to = near(stone), way = Math.sign(to - from) || 1;
+    let i = from; while (i !== to && Math.abs(t.at[i]! - t.at[from]!) < 40) i += way;
+    const ahead = i === from ? stone : t.pts[i]!, dx = ahead.x - me.x, dz = ahead.z - me.z;
+    if (Math.hypot(dx, dz) < 1) return;
+    yaw = Math.atan2(dx, -dz); facing = Math.atan2(dz, dx); snap = true;
+  }
+  let setOff = false; // the first look down the road is yours; after that the camera is where you left it
   let gait: Gait = "walk"; const told = new Set<Gait>(); // how you crossed the ground last frame; which carries were toasted
   let lead: Creature | null = null, yaw = 0, facing = 0, snap = true; // snap: put the camera straight there, no glide
   let shownOnce = false;
@@ -2112,7 +2122,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
     const way = COMPASS[((Math.round(Math.atan2(next.x - l.x, l.z - next.z) / (Math.PI / 4)) % 8) + 8) % 8]!;
     toast(`${says}${icon("map")} From ${l.name}: the trail goes on to the ${way}, ${far > 950 ? `${(far / 1000).toFixed(1)} km` : `${Math.round(far / 10) * 10} m`} off.`, says ? 10_000 : 6000);
   }
-  function travel(n: number) { if (!openRegions(beaten).has(n)) return; dropTown(); dropLodge(); leaveIsle(); Object.assign(me, spawn(n)); onTrail(); snap = true; look(); drawWhere(); drawMap(); arrive(regionN(n)); }
+  function travel(n: number) { if (!openRegions(beaten).has(n)) return; dropTown(); dropLodge(); leaveIsle(); Object.assign(me, spawn(n)); onTrail(); faceRoad(); snap = true; look(); drawWhere(); drawMap(); arrive(regionN(n)); }
 
   // Friends walking the same region (#3663, src/net/online.ts): each one a figure with the Book like you, told apart by
   // the colour and figure of the ground humming under them, their line-up behind and their name over them.
@@ -2223,6 +2233,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
       // your line-up poses every frame (it is right under the camera), with half the IK iterations (#3709's flame graph)
       followers = party.map((p) => { const w = new Walker3d(creature(p.id), group); w.lod(2, 3); return w; });
       onTrail();
+      if (party.length && !setOff) { setOff = true; faceRoad(); }
       scene.background = new THREE.Color(0xa8c8e8); scene.fog = new THREE.Fog(0xa8c8e8, 700, 9000);
       camera.far = 40000; camera.updateProjectionMatrix();
       group.visible = true; hud.hidden = false; snap = true;
@@ -2425,6 +2436,8 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
       followers.forEach((f, i) => {
         // on something else's land they hang back, and turn to look where it lives
         const at = alongTrail(crumbs, me.x, me.z, facing, (i + 1) * (1 + 0.67 * grounds.wary));
+        // to the left and right of your heels by turns, never straight behind you: that is where the camera stands
+        const wide = (i % 2 ? 1 : -1) * (1.25 + 0.15 * i) * smoothstep((Math.hypot(at.x - me.x, at.z - me.z) - 0.4) / 2.6); at.x -= Math.sin(at.yaw) * wide; at.z += Math.cos(at.yaw) * wide;
         f.update(at.x, (x, z) => footY(x, z, youY + 3), at.z, grounds.turn(at.x, at.z, at.yaw, !speed), dt);
       });
       if (keeper) keeper.b.update(keeper.x, Math.max(0, onFloor(keeper.x, keeper.z)), keeper.z, Math.PI / 2, dt);
@@ -2537,7 +2550,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
      * (`giant`), the lookouts, lakes, arches and waterfalls, and how high the form stands under you. */
     landform: (n = me.region) => { const g = GIANTS.get(n), at = (p: { x: number; z: number }) => ({ x: Math.round(p.x), z: Math.round(p.z) }); return { n, name: FORMS[n]?.name, rise: +(w.land?.rise(me.x, me.z) ?? 0).toFixed(1), giant: g && at(g), lookouts: LOOKOUTS.filter((l) => l.n === n).map((l) => ({ id: l.id, ...at(l) })), lakes: LAKES.filter((l) => regionAt(l.x, l.z)?.n === n).map((l) => ({ ...at(l), r: Math.round(l.r) })), arches: ARCHES.filter((a) => regionAt(a.x, a.z)?.n === n).map(at), falls: fallsOf(n).slice(0, 5).map((p) => ({ ...at(p), drop: Math.round(p.drop) })) }; },
     trails: () => [...TRAILS.values()].map((t) => ({ n: t.n, stones: t.stones.map((p) => ({ x: +p.x.toFixed(1), z: +p.z.toFixed(1) })) })),
-    reset() { innerVisits = null; beaten.clear(); save(); seen = newSeen(); saveSeen(); visited.clear(); saveVisited(); arrived.n = 0; toReveal = []; shot = null; calm.clear(); life.reset(); trailLife.reset(); titans.clear(); grounds.reset(); props.reset(); under.reset(); dayOff = 0; travel(1); refresh(); },
+    reset() { setOff = false; innerVisits = null; beaten.clear(); save(); seen = newSeen(); saveSeen(); visited.clear(); saveVisited(); arrived.n = 0; toReveal = []; shot = null; calm.clear(); life.reset(); trailLife.reset(); titans.clear(); grounds.reset(); props.reset(); under.reset(); dayOff = 0; travel(1); refresh(); },
     /** Shows or hides one drawn layer, for an agent telling them apart: "near", "mid", "far" (the ground patches), "nearWater", "midWater", "land", "plants", "precip", "sky", "sea", "volcano" (the Valley of Mexico's two). */
     layer(name: string, on: boolean) {
       const o: Record<string, THREE.Object3D | null> = { relief: relief.mesh, near: near.mesh, mid: mid.mesh, far: far.mesh, nearWater: near.water, midWater: mid.water, land, plants: plants.group, precip, sky, sea, volcano };
