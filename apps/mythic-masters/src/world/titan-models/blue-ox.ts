@@ -188,7 +188,7 @@ function weigh(g: THREE.BufferGeometry, locks: Locks) {
     const r = locks.root[i - locks.from] ?? i, x = p.getX(r), y = p.getY(r), z = p.getZ(r), given = rig.getX(i), to: [number, number][] = [];
     if (given > 0) to.push([given - 1, 1]);
     else {
-      const l = (x > 0 ? 0 : 2) + (z > 0 ? 1 : 0), leg = LEG[l]!, at = LEGS + l * 3, mid = l < 2 ? 35.5 : -34;
+      const l = (x > 0 ? 0 : 2) + (z > 0 ? 1 : 0), at = LEGS + l * 3, mid = l < 2 ? 35.5 : -34;
       const pull = ramp(60, l < 2 ? 37 : 42, y) * Math.max(ramp(2.5, 7.5, Math.abs(z)), ramp(26, 22, y)) * (1 - ramp(12, 21, Math.abs(x - mid)) * ramp(24, 32, y)), front = l < 2, low = front ? ramp(27.6, 22.4, y) : ramp(30.5, 22, y), foot = ramp(12, 7.5, y), bend = front ? ramp(51, 36, y) : ramp(50, 37, y);
       const limb: [number, number][] = [[at, pull * (1 - bend)], [ELBOWS + l, pull * bend * (1 - low)], [at + 1, pull * bend * low * (1 - foot)], [at + 2, pull * low * foot]];
       // ahead of the shoulder what is left goes to the neck, then the head
@@ -277,7 +277,7 @@ export function blueOx(): Titan {
   const V = () => new THREE.Vector3(), E = new THREE.Euler(), rest = JOINT.map((p) => new THREE.Vector3(...p));
   const feet = LEG.map((l) => ({ x: l.ankle[0], z: l.ankle[2], up: 0, k: -1, fromX: 0, fromZ: 0, high: 0 }));
   let time = 0, next = 0, wait = 0, front = 30, back = 30, dy = 0, vy = 0, lean = 0, nod = 0, vn = 0, breath = 0, gape = 0, turn = 0, shiver = 0;
-  const a = V(), b = V(), c = V(), d = V(), q = new THREE.Quaternion(), qb = new THREE.Quaternion(), r = puff.rnd;
+  const a = V(), b = V(), d = V(), q = new THREE.Quaternion(), qb = new THREE.Quaternion(), r = puff.rnd;
   /** A hoof lands: the body drops onto it, the pines whip, snow and dust go up in a ring. */
   const land = (i: number, x: number, z: number, high: number) => {
     const hard = clamp(high, 0.2, 1), l = LEG[i]!;
