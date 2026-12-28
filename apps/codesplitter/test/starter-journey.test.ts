@@ -52,6 +52,9 @@ beforeAll(async () => {
   // The UI kit (ui.dialog) is its own script, /ui.js: without it the starter dialog never opens.
   const kit = await Bun.build({ entrypoints: [join(src, "ui-global.ts")], target: "browser", format: "iife" });
   const uiKit = await kit.outputs[0].text();
+  // The file page imports its live socket (build.ts makes it an ES module). Without it the page draws the file, then
+  // swaps it for "Couldn't open this page" (#8479). This server only answers HTTP, so the socket itself is turned away.
+  const sock = await (await Bun.build({ entrypoints: [join(src, "page-socket.ts")], target: "browser", format: "esm" })).outputs[0]!.text();
   const file = (path: string, type: string) => new Response(Bun.file(path), { headers: { "content-type": type } });
   server = pageServer((req) => {
     const { pathname, search } = new URL(req.url);
@@ -59,6 +62,8 @@ beforeAll(async () => {
     if (pathname === "/vendor/lucide.min.js") return file(join(scratch, "lucide.min.js"), "text/javascript");
     if (pathname === "/ui.js") return new Response(uiKit, { headers: { "content-type": "text/javascript" } });
     if (pathname === "/commands.js") return new Response(commands, { headers: { "content-type": "text/javascript" } });
+    if (pathname === "/page-socket.js") return new Response(sock, { headers: { "content-type": "text/javascript" } });
+    if (req.headers.get("upgrade")?.toLowerCase() === "websocket") return new Response("no sockets here", { status: 503 });
     if (pathname.startsWith("/fonts/")) return file(join(src, pathname), "text/css");
     // The browser is ana, signed in.
     // This server is the site: the worker behind it is at another origin, so the browser's Origin would read as cross-site.
@@ -108,6 +113,8 @@ test.skipIf(!browser)("From the starter on your repo bar makes a new app of your
 
   // Opened, its lines are the maker's first commit: blame names ana, not "upstream" (#6995).
   await ev(`location.hash = "#/f/ana/rocket-golf/README.md"`);
-  await until(`document.querySelectorAll("#lines .ln .by").length > 5`, "the README's lines with their blame");
-  expect(await ev(`[...new Set([...document.querySelectorAll("#lines .ln .by")].map((b) => b.textContent))].join(",")`)).toBe("ana");
+  // Once the page has finished drawing, not on its first paint: a page that fails after that takes the lines away (#8479).
+  await until(`(() => { if (window.__route !== routing) { window.__route = routing; window.__drawn = false; routing.then(() => (window.__drawn = window.__route === routing)); }
+    const by = [...document.querySelectorAll("#lines .ln .by")].map((b) => b.textContent);
+    return window.__drawn && by.length > 5 && by.every((b) => b === "ana"); })()`, "every line of the README by ana on the finished page");
 });
