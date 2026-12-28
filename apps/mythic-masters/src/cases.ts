@@ -155,14 +155,18 @@ export function signs(j: Log | null, n: number, dark: boolean): { clue: Clue; at
   });
 }
 
+export interface Ring { x: number; z: number; r: number }
+/** The ring round everywhere it could still be: `pad` metres past the furthest of them, and never smaller than `least`. */
+export function ringRound(pts: readonly { x: number; z: number }[], pad: number, least: number): Ring {
+  const x = pts.reduce((s, p) => s + p.x, 0) / pts.length, z = pts.reduce((s, p) => s + p.z, 0) / pts.length;
+  return { x, z, r: Math.max(least, ...pts.map((p) => Math.hypot(p.x - x, p.z - z) + pad)) };
+}
 /** Where to look, on the map: a ring round every `where` answer still standing, and only the lair once one is left. */
-export function ringOf(j: Log | null, n: number): { x: number; z: number; r: number } | null {
+export function ringOf(j: Log | null, n: number): Ring | null {
   const g = REGIONS[n - 1], stones = TRAILS.get(n)?.stones;
   if (!j || !g || !stones || !CASES.has(n) || (j.cleared[n] ?? 0) >= SECTIONS) return null;
   if (solved(j, n)) return { ...arenaOf(g), r: 60 };
-  const pts = standing(j, n, "where").flatMap((a) => stones[a.k!] ?? arenaOf(g));
-  const x = pts.reduce((s, p) => s + p.x, 0) / pts.length, z = pts.reduce((s, p) => s + p.z, 0) / pts.length;
-  return { x, z, r: Math.max(250, ...pts.map((p) => Math.hypot(p.x - x, p.z - z) + 200)) };
+  return ringRound(standing(j, n, "where").flatMap((a) => stones[a.k!] ?? arenaOf(g)), 200, 250);
 }
 
 /** How warm the ground is for region n's ranging cryptid, 0 (gone) to 1 (it is here), and what the Book says of it. */

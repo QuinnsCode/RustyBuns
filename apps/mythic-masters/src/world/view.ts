@@ -23,7 +23,7 @@ import { REGIONS, type Biome, type Region } from "../regions.ts";
 import { SECTIONS, sections, type Journey } from "../journey.ts";
 import { ARENA_R, arenaOf, COLS, explore, explored, gateShut, setTravel, travelOf, pace, WADE_DEPTH, type Gait, FOG, FOG_H, FOG_W, isSeen, meet, NIGHT_MEET_R, newSeen, openRegions, opensRoadTo, OWNER, regionAt, onLake, ownerAt, riverAt, ROWS, sendHome, spawn, STEP, GROUND_N, scattered, surface, waterAt, wildsNear, heightAt, type Wild } from "./world.ts";
 import { FEEL_ATTR, groundFeel, groundLook, groundWeights, HEAVE_ATTR, heaveOf, loadGround, moundNoise, WEIGHT_ATTRS, LAYER_COUNT, type Cover } from "./ground.ts";
-import { BLOOD, INK, inkMap, type MapView, PAPER } from "./ink-map.ts";
+import { BLOOD, HUNT_INK, INK, inkMap, type MapView, PAPER } from "./ink-map.ts";
 import { landMarks } from "./land-view.ts";
 import { highRoadsView } from "./highroad-view.ts";
 import { inReach, LINES as TOP_LINES, lipOf, nearTop, SLIDE_V, slideAt } from "./highroad.ts";
@@ -68,6 +68,7 @@ import type { InnerLog, InnerWalk } from "./inner-walk.ts";
 import { WORDS as INNER } from "./inner.ts";
 import { lairLook, PACKS, type Pack } from "../packs.ts";
 import type { CaseHooks } from "../case-desk.ts";
+import type { Ring } from "../cases.ts";
 
 const SAVE = "mythic-masters.world.beaten", SAVE_SEEN = "mythic-masters.world.seen", SAVE_VISITED = "mythic-masters.world.visited";
 // The ground near you is drawn again, twice over: a near patch FINE metres a vertex with every octave of the fine
@@ -125,7 +126,7 @@ export const boundOf = (g: Region, owns: (id: string) => boolean) => { const fol
 const ease = (t: number) => t * t * (3 - 2 * t);
 
 /** Who you fight; `hunt` is the sighting-board contract (src/world/hunts.ts) it closes, `title` what the witnesses call it. */
-export interface Foe { id: string; level: number; hunt?: string; title?: string; /** The night's stalker had you (#4387): it strikes first. */ caught?: boolean; /** The arena look it fights in, if not its region's (a pack's lair). */ at?: string }
+export interface Foe { id: string; level: number; hunt?: string; title?: string; /** The night's stalker had you (#4387): it strikes first. */ caught?: boolean; /** You tracked it to its ring (tracks.ts): its signs are a little easier. */ tracked?: boolean; /** The arena look it fights in, if not its region's (a pack's lair). */ at?: string }
 export interface WorldHooks {
   /** Dusk on a journey's first night (night.ts): true once, so Gary walks it with you. */
   firstNight?(): boolean;
@@ -181,7 +182,7 @@ export interface WorldHooks {
   book?(line: string, how?: "quiet" | "soft" | "word" | "dread"): void;
   /** The region's case (#8224): what a place (`city:<n>:<who>`) has to tell you at this hour, or null. */
   /** The Book's one objective (src/next.ts): its line under where you are, and the region (and section) the map's ink line points at. */
-  next?(): { line: string; n?: number; k?: number; at?: { x: number; z: number } } | null;
+  next?(): { line: string; n?: number; k?: number; at?: { x: number; z: number }; /** Something you are tracking (tracks.ts): it is somewhere in here. */ ring?: Ring } | null;
 }
 
 export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, hooks: WorldHooks) {
@@ -1829,6 +1830,8 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
       ctx.strokeStyle = c.sure ? BLOOD : INK; ctx.lineWidth = 1.2; ctx.setLineDash(c.sure ? [] : [4, 3]);
       ctx.beginPath(); ctx.arc(c.x * k, c.z * k, Math.max(c.r * k, 6), 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
     }
+    // what you are tracking: a ring in the hunt's green, smaller with every sign
+    if (nx?.ring) for (const [lw, c] of [[3.4, PAPER], [1.8, HUNT_INK]] as const) { ctx.strokeStyle = c; ctx.lineWidth = lw; ctx.beginPath(); ctx.arc(nx.ring.x * k, nx.ring.z * k, Math.max(nx.ring.r * k, 6), 0, Math.PI * 2); ctx.stroke(); }
     // the stone to walk to next in each region still to win: a red ring, dark round the outside so it shows on any ground
     for (const n of open) {
       const p = beaten.has(n) ? undefined : TRAILS.get(n)?.stones[hooks.cleared(n)];
