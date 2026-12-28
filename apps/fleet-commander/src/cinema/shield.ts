@@ -16,8 +16,10 @@ float give(float a, float hold){ if (a < 0.) return 0.; float held = 1. - exp(-m
 /* Rings running out from the place for as long as it is pressed, like water under a hose, and dying away after. */
 float rings(float a, float hold, float far){ float here = a - far / (uDeep * 2.6); if (here < 0.) return 0.; return (sin(here * 13.) + .4 * sin(here * 21. + 1.)) * smoothstep(0., .5, here) * exp(-max(0., here - hold) * .8) * exp(-far / (uDeep * 4.2)) * smoothstep(0., uDeep * .5, far); }
 float push(vec3 d){
-  float h = 0.; vec3 p = d * uR;
-  for (int i = 0; i < ${MOST}; i++) { float k = uHit[i].w; if (k <= 0.) continue; float far = length(p - uHit[i].xyz * uR); k /= 1. + k * 1.3; h += k * uDeep * give(uT - uWhen[i].x - far / (uDeep * 1.9), uWhen[i].y) * exp(-far / (uDeep * 3.1)); h += k * uDeep * .15 * rings(uT - uWhen[i].x, uWhen[i].y, far); }
+  float h = 0., fine = 0.; vec3 p = d * uR;
+  for (int i = 0; i < ${MOST}; i++) { float k = uHit[i].w; if (k <= 0.) continue; float far = length(p - uHit[i].xyz * uR); h += k * uDeep * give(uT - uWhen[i].x - far / (uDeep * 1.9), uWhen[i].y) * exp(-far / (uDeep * 3.1)); fine += min(k, 1.) * uDeep * .035 * rings(uT - uWhen[i].x, uWhen[i].y, far); }
+  /* Each blow gives as deep as it is strong; many at once can't fold her skin through the hull. */
+  h = uDeep * 1.7 * tanh(h / (uDeep * 1.7)) + fine;
   if (uFell > 0.) h += uDeep * .3 * sin(d.x * 5. + d.y * 2. - uFell * 2.2) * (1. - exp(-uFell * 2.)) + uFell * uDeep * .5;
   return h + uLoad * uDeep * .16 * sin(d.x * 3.4 + uT * 1.9) * sin(d.z * 2.6 - uT * 1.3);
 }
