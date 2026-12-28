@@ -3620,8 +3620,8 @@ Object.assign(window, {
       /** The bind box the HUD shows in the current fight (odds, ink, key, note), with `word`, the Book's line on binding
        *  on its scrap under it (src/ink.ts), or null. */
       prompt: () => { if (!m) return null; const box = bindView(m); return box && { ...box, word: inkWord(m) }; },
-      /** Sets the foe's health to `frac` of full in the current fight, to try a bind without fighting it down; `side` 0 wears yours, to lose a round. */
-      wear: (frac: number, side: 0 | 1 = 1) => { if (m && !m.over) m.f[side].hp = m.f[side].b.hp * clamp(frac, 0.01, 1); },
+      /** Sets the foe's health to `frac` of full in the current fight, to try a bind without fighting it down; `side` 0 wears yours. At 0 the fight itself calls the knockout on its next step: a sure way to lose a round. */
+      wear: (frac: number, side: 0 | 1 = 1) => { if (m && !m.over) m.f[side].hp = m.f[side].b.hp * clamp(frac, 0, 1); },
       journal: (open: boolean) => openJournal(open, "journal", true), tab: (t: Tab) => { stopRiffle($("#journal"), LEAF[t]); tab = t; openFolio = null; drawJournal(); }, flip: (t: Tab) => flipTo(t),
       /** The bestiary's folio of a beast (`null` turns back), and a d-pad press while the book is open (`"up"`, `"ok"`, `"back"`, ...); `quill()` says where the quill rests. */
       folio: (id: string | null) => { showFolio(id); return openFolio; }, nav: (cmd: Dir | "ok" | "back" | "prev" | "next") => journalNav(cmd), quill: () => ({ cursor, folio: openFolio, tab }),
