@@ -46,7 +46,7 @@ import { handLamp, toolsView } from "./tools-view.ts";
 import { HUNTS, isleHunts, stageOf, waiting } from "./hunts.ts";
 import { beside, DOORSTEP, line as townLine, onLot, outside, roomAt, roomNames, step as townStep, toWorld, TOWNS, type Town } from "./towns.ts";
 import { buildTown } from "./town-view.ts";
-import { atCache, CAVES, metAt, MOUTH as CAVE_MOUTH, outside as caveOutside, pace as cavePace, step as caveStep, toWorld as caveToWorld, chamberAt, floors, landing, type Cave, type P3 } from "./caves.ts";
+import { atCache, CAVES, metAt, MOUTH as CAVE_MOUTH, outside as caveOutside, pace as cavePace, step as caveStep, toWorld as caveToWorld, chamberAt, floors, landing, type Cave, type P3, caveOf, ropeOf, ROPED, BODY as CAVE_BODY } from "./caves.ts";
 import { buildCave, type CaveRoom, glowMap } from "./cave-view.ts";
 import { HOLE_UP, holedStone, stony } from "./stony.ts";
 import { again, beastsOf, LOCKS, newRun, pass, PASSED, play, skipTo, solve, type Lock, type Run } from "./locks.ts";
@@ -66,6 +66,8 @@ import { BAND, bandAt, WORLD, newTrek, onTrailDen, trailhead, trailWilds, TRAILS
 import { buildIsland, islandFrom, type World } from "./world.ts";
 import { atSlip, isleGround, isleSlip, onDock, portSlip, REARM_R } from "./ferry.ts";
 import { isleView, portView } from "./isle-view.ts";
+import type { InnerLog, InnerWalk } from "./inner-walk.ts";
+import { WORDS as INNER } from "./inner.ts";
 import { lairLook, PACKS, type Pack } from "../packs.ts";
 import type { CaseHooks } from "../case-desk.ts";
 import type { Ring } from "../cases.ts";
@@ -945,7 +947,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
   let dark = false, shelter: Shelter | undefined;
   const EDGE = SHELTER_R + 5;
   /** In the open on the continent: not on an island, in a town, down a cave or in a lodge. */
-  const inTheOpen = () => !isle && !inside && !down && !lodge;
+  const inTheOpen = () => !isle && !inside && !down && !lodge && !below;
   const restful = () => L.night >= 0.15 && !!shelterAt(hooks.places?.log() ?? null, me);
   const woke = () => { dread = 0; stalker = null; stalkerDen = null; };
   function keepOut(c: Wild): Wild {
@@ -1487,7 +1489,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
   // --- caves (caves.ts, cave-view.ts, #7564): a cave mouth walks you down into its own scene, as a town's door does.
   // Walk into a wild one at the bottom and its fight starts; you come back out at the mouth.
   interface Down { c: Cave; at: P3; facing: number; y: number; room: CaveRoom; you: Bearer }
-  let down: Down | null = null;
+  let down: Down | null = null, roped = false; // roped: the rope at the back of the show cave has been remarked on
   /** Walks into cave `id` (its mouth's place id) at the mouth. False if there is no such cave or you are somewhere inside. */
   function enterCave(id: string): boolean {
     const c = CAVES.get(id);
@@ -1498,6 +1500,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
     scene.add(room.group);
     const mouth = poiById(id);
     if (mouth) hooks.places?.down?.(mouth);
+    if (c.n === ROPED) void import("./inner-view.ts").then((m) => { const r = m.ropeAcross(), at = ropeOf(c); r.position.set(at.x, landing(c, at.x, at.z + 1, c.chambers.at(-1)!.y) ?? c.chambers.at(-1)!.y, at.z); room.group.add(r); });
     down = { c, at: { ...CAVE_MOUTH }, facing: -Math.PI / 2, y, room, you: new Bearer(bearer?.id ?? NO_ID, room.group, (x, z) => { const h = down?.at.y ?? 0; return landing(c, x, z, h) ?? h; }, colour) };
     group.visible = false; roadEl.hidden = true;
     scene.background = new THREE.Color(c.theme.fog.color); scene.fog = new THREE.Fog(c.theme.fog.color, c.theme.fog.near, c.theme.fog.far);
@@ -1523,12 +1526,18 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
     const { fx, sx } = push(keys, stick), mx = Math.sin(yaw) * fx + Math.cos(yaw) * sx, mz = -Math.cos(yaw) * fx + Math.sin(yaw) * sx;
     if (mx || mz) {
       const co = Math.cos(c.yaw), sn = Math.sin(c.yaw), lx = mx * co - mz * sn, lz = mx * sn + mz * co, v = (on("dash") ? 3.5 : PACE.walk) * cavePace(c, s.at) * Math.min(dt, 0.05);
-      s.at = caveStep(c, s.at, lx * v, lz * v); s.facing = Math.atan2(lz, lx);
+      const was = s.at; s.at = caveStep(c, was, lx * v, lz * v); s.facing = Math.atan2(lz, lx);
       if (caveOutside(s.at)) { leaveCave(); return; }
+      if (c.n === ROPED && s.at.z < ropeOf(c).z + CAVE_BODY) s.at = was; // nobody walks through the rope
     }
     clock += dt;
     const met = metAt(c, s.at), g = REGIONS[c.n - 1];
     if (met && g) { hooks.wild(g, { id: met.id, level: met.level }); return; }
+    if (c.n === ROPED) {
+      const r = ropeOf(c), off = Math.hypot(r.x - s.at.x, r.z - s.at.z);
+      if (off < 1.7 && marked(hooks.places?.log() ?? null, c.cache.tape)) { enterInner(); return; }
+      if (off < 2.6 && !roped) { roped = true; toast(esc(INNER.rope), readMs(INNER.rope)); }
+    }
     if (atCache(c, s.at)) { const p = c.cache.tape, first = !marked(hooks.places?.log() ?? null, p), said = first && hooks.places?.reach(p, true); if (said) { toast(`${icon("clapperboard")}${esc(said)}`); s.room.took(); } else { const told = hooks.cases?.ask(`cave:${c.n}`, dark); if (told) toast(`${icon("clapperboard")}${esc(told)}`, readMs(told)); } }
     if (toastUntil && performance.now() > toastUntil) { toastEl.hidden = true; toastUntil = 0; }
     s.you.update(s.at.x, s.at.y, s.at.z, s.facing);
@@ -1537,6 +1546,36 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
     // out on the ledge and down in the great room you look up into it
     const hall = c.chambers.find((h) => h.great), vast = hall ? clamp((hall.r + 5 - Math.hypot(s.at.x - hall.x, s.at.z - hall.z)) / 5, 0, 1) : 0;
     underCam(here.x, s.y + s.at.y, here.z, dt, s.room.group, vast);
+  }
+  // --- the world under the world (inner.ts, #8482): behind the rope at the back of region 8's cave, once its tape is found.
+  // Its code comes when you first go in.
+  let below: InnerWalk | null = null, goingUnder = false, innerVisits: InnerLog | null = null; // innerVisits: what your visits left behind
+  /** Goes under the rope. False if you are somewhere it can't be reached from (a debug handle may call it from the open). */
+  function enterInner(): boolean {
+    if (below || goingUnder || inside || city || delve || lodge || isle || !(group.visible || down)) return false;
+    goingUnder = true;
+    void import("./inner-walk.ts").then((m) => {
+      goingUnder = false;
+      if (below || !(group.visible || down)) return;
+      const g = REGIONS[7]!, mouth = caveOf(8);
+      if (!down && mouth) { me.x = mouth.door.x; me.z = mouth.door.z; me.region = g.n; }
+      dropCave();
+      below = m.walkInner({
+        scene, camera, you: bearer?.id ?? null, colour, shroud: shrouded, hour: () => hourAt(tod()),
+        say: (line) => toast(esc(line), readMs(line)), met: (id, level) => hooks.wild(g, { id, level }), leave: leaveInner,
+        thanked: () => { const said = hooks.places?.reach({ id: "8:inner", n: 8, kind: "tape", name: INNER.tape.title, x: me.x, z: me.z, k: 0, play: INNER.tape }, true); if (said) toast(`${icon("clapperboard")}${esc(said)}`); },
+      }, innerVisits ??= m.innerLog());
+      group.visible = false; roadEl.hidden = true; hud.classList.add("delving"); scene.background = new THREE.Color(0x05080a); scene.fog = new THREE.FogExp2(0x16262a, 0.0042); scene.environmentIntensity = ROOM * 0.12; yaw = 0; snap = true;
+    });
+    return true;
+  }
+  function dropInner() { const s = below; if (!s) return; below = null; s.dispose(); hud.classList.remove("delving"); outdoors(); }
+  /** Back out past the rope: into the show cave's mouth on the open ground. */
+  function leaveInner() {
+    dropInner(); toast(esc(INNER.leave), readMs(INNER.leave));
+    const c = caveOf(8), out = c && caveToWorld(c, { x: 0, z: 3 }), p = c && poiById(c.id);
+    if (p) places.stand(p); // the cave doesn't take you in again until you have walked off and come back
+    if (out) { me.x = out.x; me.z = out.z; facing = Math.atan2(Math.cos(c.yaw), Math.sin(c.yaw)); yaw = Math.PI - c.yaw; }
   }
   /** The camera underground: close behind you at (x, y, z), under the rock, and closer still when a beam or a wall of
    *  `room` would stand between you and it. */
@@ -2219,16 +2258,17 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
       scene.background = new THREE.Color(0xa8c8e8); scene.fog = new THREE.Fog(0xa8c8e8, 700, 9000);
       camera.far = 40000; camera.updateProjectionMatrix();
       group.visible = true; hud.hidden = false; snap = true;
+      if (innerVisits?.back) enterInner(); // a fight down there ends down there
       // The first time in, everything is already where it stands; after that, a piece that opened rises.
       refresh(shownOnce); shownOnce = true; look(); drawWhere(); arrive(regionN(me.region));
       if (isle) onIsle(isle); // back from the island's lair: still on the island
       if (opened) { opened = false; toast(`${icon("sparkle")} ${esc(PASSED)}`, lockReadMs(PASSED)); }
     },
     // A fight keeps you on the island (its view put away until show); the boat, travel or a reset take you off it.
-    hide() { dropTown(); dropCave(); dropLodge(); dropLock(); if (isle) isle.view.group.visible = false; group.visible = false; hud.hidden = true; scene.environmentIntensity = ROOM; },
+    hide() { dropTown(); dropCave(); dropInner(); dropLodge(); dropLock(); if (isle) isle.view.group.visible = false; group.visible = false; hud.hidden = true; scene.environmentIntensity = ROOM; },
     /** A region is rising out of the mist, or about to: the camera is up over it, not with you. */
     get revealing() { return shot !== null || toReveal.length > 0; },
-    get shown() { return group.visible || inside !== null || city !== null || down !== null || delve !== null || lodge !== null || isle !== null; },
+    get shown() { return group.visible || inside !== null || city !== null || down !== null || delve !== null || lodge !== null || isle !== null || below !== null; },
     /** Walks into town `id` (a sighting board's place id) as its door does; false if you are in one already. */
     enterTown,
     /** Out of the town's front door onto the street. */
@@ -2258,6 +2298,8 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
     /** Turn the camera in a city: radians from looking in at the gate. */
     faceCity(a: number) { if (city) { yaw = a - city.c.yaw; snap = true; } },
     enterCave, leaveCave,
+    /** The world under the world (inner-walk.ts): in, out, stood at (x, z) looking along `heading` (0 is into it), and how it stands. */
+    inner: { enter: enterInner, leave: () => { if (below) leaveInner(); }, stand: (x: number, z: number, heading = 0) => { const ok = below?.stand(x, z) ?? false; if (ok) yaw = heading; return ok; }, state: () => below?.state() ?? null, hour: (h: number) => { dayOff = ((h - DAWN_HOUR) / 24) * DAY - clock; } },
     standCave(x: number, z: number) { if (!down) return false; const f = floors(down.c, x, z); if (!f.length) return false; down.at = { x, z, y: Math.max(...f) }; snap = true; return true; },
     /** Turns the camera toward (x, z) in the cave, in its own metres. */
     faceCave(x: number, z: number) { if (!down) return; const a = caveToWorld(down.c, down.at), b = caveToWorld(down.c, { x, z }); yaw = Math.atan2(b.x - a.x, -(b.z - a.z)); snap = true; },
@@ -2287,6 +2329,11 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
       POOL_LIGHT.value = lerp(1, 0.4, L.night);
       if (!group.visible) tagEl.hidden = true; // indoors: a roamer's name outside doesn't follow you in
       if (isle) { walkIsle(isle, dt, keys, stick, turn); return; }
+      if (below) {
+        const on = (k: string) => keys.has(k); yaw += ((on("turnRight") ? 1 : 0) - (on("turnLeft") ? 1 : 0)) * 1.8 * dt + turn; clock += dt;
+        if (toastUntil && performance.now() > toastUntil) { toastEl.hidden = true; toastUntil = 0; }
+        const { fx, sx } = push(keys, stick); below.tick(dt, yaw, fx, sx, on("dash") ? 5.5 : PACE.walk); return;
+      }
       if (inside || city || down || delve || lodge) walkTitans(dt, true); // what is out there goes on without you
       if (inside) { walkInside(inside, dt, keys, stick, turn); return; }
       if (city) { walkCity(city, dt, keys, stick, turn); return; }
@@ -2528,7 +2575,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
      * (`giant`), the lookouts, lakes, arches and waterfalls, and how high the form stands under you. */
     landform: (n = me.region) => { const g = GIANTS.get(n), at = (p: { x: number; z: number }) => ({ x: Math.round(p.x), z: Math.round(p.z) }); return { n, name: FORMS[n]?.name, rise: +(w.land?.rise(me.x, me.z) ?? 0).toFixed(1), giant: g && at(g), lookouts: LOOKOUTS.filter((l) => l.n === n).map((l) => ({ id: l.id, ...at(l) })), lakes: LAKES.filter((l) => regionAt(l.x, l.z)?.n === n).map((l) => ({ ...at(l), r: Math.round(l.r) })), arches: ARCHES.filter((a) => regionAt(a.x, a.z)?.n === n).map(at), falls: fallsOf(n).slice(0, 5).map((p) => ({ ...at(p), drop: Math.round(p.drop) })) }; },
     trails: () => [...TRAILS.values()].map((t) => ({ n: t.n, stones: t.stones.map((p) => ({ x: +p.x.toFixed(1), z: +p.z.toFixed(1) })) })),
-    reset() { setOff = false; beaten.clear(); save(); seen = newSeen(); saveSeen(); visited.clear(); saveVisited(); arrived.n = 0; toReveal = []; shot = null; calm.clear(); life.reset(); trailLife.reset(); titans.clear(); grounds.reset(); props.reset(); under.reset(); dayOff = 0; travel(1); refresh(); },
+    reset() { setOff = false; innerVisits = null; beaten.clear(); save(); seen = newSeen(); saveSeen(); visited.clear(); saveVisited(); arrived.n = 0; toReveal = []; shot = null; calm.clear(); life.reset(); trailLife.reset(); titans.clear(); grounds.reset(); props.reset(); under.reset(); dayOff = 0; travel(1); refresh(); },
     /** Shows or hides one drawn layer, for an agent telling them apart: "near", "mid", "far" (the ground patches), "nearWater", "midWater", "land", "plants", "precip", "sky", "sea", "volcano" (the Valley of Mexico's two). */
     layer(name: string, on: boolean) {
       const o: Record<string, THREE.Object3D | null> = { relief: relief.mesh, near: near.mesh, mid: mid.mesh, far: far.mesh, nearWater: near.water, midWater: mid.water, land, plants: plants.group, precip, sky, sea, volcano };

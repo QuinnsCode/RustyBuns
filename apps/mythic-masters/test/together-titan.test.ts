@@ -77,9 +77,11 @@ test.skipIf(!chromePath())("the hunt goes on while a friend is in the city or a 
     const t0 = (await a.eval<Here>(HERE)).t ?? NaN;
     // On the hunt's clock, not ours: a machine with no GPU runs game time behind real time (#8473).
     await waitFor(a, `3 s of the hunt from in the ${where}`, `(mythicMasters.titans.state().hunt?.t ?? 0) - ${t0} > 3`, 60_000, "mythicMasters.titans.state()");
-    const [ha, hb] = await Promise.all([a.eval<Here>(HERE), b.eval<Here>(HERE)]);
-    expect((ha.t ?? NaN) - t0).toBeGreaterThan(3);
-    expect(Math.abs((ha.t ?? NaN) - (hb.t ?? NaN))).toBeLessThan(3); // a page behind catches up once it is 1.5 s out (titans.ts LEVEL)
+    // Level (titans.ts LEVEL) at some look, not at any one: a slow page drifts between tellings, which come once a second of
+    // the teller's own game time. Before #8491 a page behind a friend in the lair was never told, and only fell further back.
+    const both = () => Promise.all([a.eval<Here>(HERE), b.eval<Here>(HERE)]);
+    await until(both, ([p, q]) => p.t !== null && q.t !== null && Math.abs(p.t - q.t) <= 1.5, 20_000);
+    const [ha, hb] = await both();
     expect(ha).toMatchObject({ phase: "hunt", safe: true, soul: null, film: false, pill: false });
     expect(hb.friends.map((f) => f.safe)).toEqual([true]);
   };
