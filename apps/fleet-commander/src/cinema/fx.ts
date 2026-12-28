@@ -7,6 +7,7 @@
 // it spreads, a faint shell racing out, sparks and plate that keep going.
 import * as THREE from "three";
 import { NOISE } from "../view/hazard-glsl.ts";
+import { SHAPES, cut, shapeOf, wreckage } from "./shards.ts";
 
 export type Vec = readonly [x: number, y: number, z: number];
 
@@ -16,7 +17,8 @@ export const PUFF = { fire: 0, flash: 1, flak: 2, shell: 3, vent: 4, dust: 5 } a
 export type Puff = { at: Vec; vel?: Vec; born: number; life: number; from: number; to: number; kind: keyof typeof PUFF; heat?: number; tint?: THREE.ColorRepresentation; seed: number };
 /** A line of light: a tracer, a bolt, a torpedo's plume or a spark. `drag` (1/s) slows a spark. */
 export type Streak = { at: Vec; vel: Vec; born: number; life: number; len: number; width: number; tint: THREE.ColorRepresentation; glow: number; drag?: number };
-/** A piece of plate, tumbling, glowing at its torn edge until it cools. */
+/** A piece of wreckage, tumbling, glowing at its torn edge until it cools. What shape it is comes from its size and seed
+ *  (`shards.ts`): big ones are structure, small ones splinters, and a cold lump is ice. */
 export type Shard = { at: Vec; vel: Vec; born: number; life: number; size: Vec; spin: number; heat: number; seed: number; tint: THREE.ColorRepresentation };
 /** Light a blast throws on the hulls round it: `peak` is how bright it is `reach` away. */
 export type Lamp = { at: Vec; vel?: Vec; born: number; life: number; peak: number; reach: number; tint: THREE.ColorRepresentation };
@@ -28,6 +30,8 @@ class Pool<K extends string> {
   readonly geo = new THREE.InstancedBufferGeometry();
   private readonly parts: { attr: THREE.InstancedBufferAttribute; n: number; key: K }[];
   private next = 0;
+  /** Slots given back, handed out again before new ones. */
+  private spare: number[] = [];
   private from = Infinity;
   private to = -1;
   used = 0;
@@ -42,11 +46,17 @@ class Pool<K extends string> {
     this.geo.instanceCount = 0;
   }
   put(values: { readonly [P in K]: readonly number[] }) {
-    const i = this.next;
+    const i = this.spare.pop() ?? this.next;
     for (const p of this.parts) p.attr.array.set(values[p.key], i * p.n);
-    this.next = (i + 1) % this.cap;
+    if (i === this.next) this.next = (i + 1) % this.cap;
     this.used = Math.max(this.used, i + 1);
     this.from = Math.min(this.from, i); this.to = Math.max(this.to, i);
+    return i;
+  }
+  /** Slot `i` is nothing now, and free. */
+  free(i: number) {
+    for (const p of this.parts) p.attr.array.fill(0, i * p.n, (i + 1) * p.n);
+    this.spare.push(i); this.from = Math.min(this.from, i); this.to = Math.max(this.to, i);
   }
   /** Sends what changed since the last draw. */
   send() {
@@ -55,7 +65,7 @@ class Pool<K extends string> {
     for (const { attr, n } of this.parts) { attr.clearUpdateRanges(); attr.addUpdateRange(this.from * n, (this.to - this.from + 1) * n); attr.needsUpdate = true; }
     this.from = Infinity; this.to = -1;
   }
-  clear() { this.next = 0; this.used = 0; this.from = Infinity; this.to = -1; }
+  clear() { this.next = 0; this.used = 0; this.spare = []; this.from = Infinity; this.to = -1; }
 }
 
 export { NOISE };
@@ -83,7 +93,10 @@ export class Fire {
   readonly lights: THREE.PointLight[] = [];
   private puffs: Pool<"aAt" | "aVel" | "aTime" | "aSize" | "aTint">;
   private streaks: Pool<"aAt" | "aVel" | "aTime" | "aTint">;
-  private shards: Pool<"aAt" | "aVel" | "aTime" | "aSize" | "aTint">;
+  /** A pool for each shape, and every piece in the order it came: past the cap the oldest goes, whatever shape it is. */
+  private shards: Pool<"aAt" | "aVel" | "aTime" | "aSize" | "aTint">[];
+  private pieces: { pool: Pool<"aAt" | "aVel" | "aTime" | "aSize" | "aTint">; slot: number }[] = [];
+  private pieceAt = 0;
   /** Trails and plumes of what is flying now, laid afresh each frame. */
   private live: Pool<"aAt" | "aVel" | "aTime" | "aTint">;
   /** Drives and thrusters burning now, laid afresh each frame. */
@@ -101,8 +114,9 @@ export class Fire {
     this.scene.add(this.mesh(this.streaks.geo, streak, 2), this.mesh(this.live.geo, streak, 2));
     this.jets = new Pool(quad, 1600, { aAt: 4, aVel: 4, aTime: 4, aTint: 3 }, ["aAt", "aVel", "aTime", "aTint"]);
     this.scene.add(this.mesh(this.jets.geo, new THREE.ShaderMaterial({ ...OVER, uniforms: this.shared, vertexShader: JET_VERT, fragmentShader: JET_FRAG }), 1));
-    this.shards = new Pool(new THREE.BoxGeometry(1, 1, 1), CAP.shards, { aAt: 4, aVel: 4, aTime: 4, aSize: 3, aTint: 3 }, ["aAt", "aVel", "aTime", "aSize", "aTint"]);
-    this.solid.add(this.mesh(this.shards.geo, plate(this.shared), 0));
+    this.shards = SHAPES.map((s) => new Pool(shapeOf(s), CAP.shards, { aAt: 4, aVel: 4, aTime: 4, aSize: 3, aTint: 3 }, ["aAt", "aVel", "aTime", "aSize", "aTint"]));
+    const torn = wreckage(this.shared.uT);
+    this.solid.add(...this.shards.map((p) => this.mesh(p.geo, torn, 0)));
     for (let i = 0; i < CAP.lights; i++) { const l = new THREE.PointLight(0xffffff, 0, 0, 2); this.lights.push(l); this.solid.add(l); }
   }
 
@@ -125,14 +139,20 @@ export class Fire {
   /** A drive burning this frame, from a nozzle `r` across at `at`, thrown along `way` for `len`. In a vacuum it opens like
    *  a bell (`open` nozzles wide by its end) and thins to nothing; the hard bright part is all at the mouth. */
   jet(at: Vec, way: Vec, len: number, r: number, tint: THREE.ColorRepresentation, glow: number, open = 5) { this.jets.put({ aAt: [...at, len], aVel: [...way, r], aTime: [open, (at[0] * 0.37 + at[2] * 0.11 + r * 9) % 7, 0, 0], aTint: rgb(tint, glow) }); }
-  shard(s: Shard) { this.shards.put({ aAt: [...s.at, s.seed], aVel: [...s.vel, s.spin], aTime: [s.born, s.life, s.heat, 0], aSize: [...s.size], aTint: rgb(s.tint) }); }
+  shard(s: Shard) {
+    const { shape, size, spin } = cut(s), kind = SHAPES.indexOf(shape), pool = this.shards[kind]!, old = this.pieces[this.pieceAt];
+    old?.pool.free(old.slot);
+    const slot = pool.put({ aAt: [...s.at, s.seed], aVel: [...s.vel, spin], aTime: [s.born, s.life, s.heat, kind], aSize: size, aTint: rgb(s.tint) });
+    this.pieces[this.pieceAt] = { pool, slot };
+    this.pieceAt = (this.pieceAt + 1) % CAP.shards;
+  }
   lamp(l: Lamp) {
     if (this.lamps.length < CAP.lamps) this.lamps.push(l);
     else { this.lamps[this.lampAt] = l; this.lampAt = (this.lampAt + 1) % CAP.lamps; }
   }
 
   /** Every pool emptied: another scene, or another battle. */
-  clear() { for (const p of [this.puffs, this.streaks, this.shards, this.live, this.jets]) p.clear(); this.lamps = []; this.lampAt = 0; }
+  clear() { for (const p of [this.puffs, this.streaks, ...this.shards, this.live, this.jets]) p.clear(); this.lamps = []; this.lampAt = 0; this.pieces = []; this.pieceAt = 0; }
   /** The frame's own lines gone, before this frame's are laid. */
   frame() { this.live.clear(); this.jets.clear(); }
 
@@ -140,7 +160,7 @@ export class Fire {
    *  at `eye` (0 to 1). */
   at(t: number, eye: THREE.Vector3): number {
     this.shared.uT.value = t;
-    for (const p of [this.puffs, this.streaks, this.shards, this.live, this.jets]) p.send();
+    for (const p of [this.puffs, this.streaks, ...this.shards, this.live, this.jets]) p.send();
     let shake = 0;
     const on = this.lamps.flatMap((l) => {
       const k = (t - l.born) / l.life;
@@ -157,7 +177,7 @@ export class Fire {
     });
     return Math.min(1, shake);
   }
-  stats() { return { puffs: this.puffs.used, streaks: this.streaks.used, shards: this.shards.used, lamps: this.lamps.length }; }
+  stats() { return { puffs: this.puffs.used, streaks: this.streaks.used, shards: this.pieces.length, lamps: this.lamps.length }; }
 }
 
 const PUFF_VERT = /* glsl */ `
@@ -274,26 +294,3 @@ void main(){
   vec3 col = vTint * bell * .55 + mix(vTint, vec3(dot(vTint, vec3(.4))), .6) * (core * 1.5 + cells * .9);
   gl_FragColor = vec4(col * smoothstep(1., .7, x) * smoothstep(0., .015, x), 0.);
 }`;
-
-/** Torn plate: three.js's own lit material, moved and turned in the vertex shader. */
-function plate(s: Shared) {
-  const m = new THREE.MeshStandardMaterial({ roughness: 0.55, metalness: 0.65, flatShading: true });
-  m.onBeforeCompile = (sh) => {
-    sh.uniforms["uT"] = s.uT;
-    sh.vertexShader = sh.vertexShader.replace("#include <common>", /* glsl */ `#include <common>
-      attribute vec4 aAt, aVel, aTime; attribute vec3 aSize, aTint; uniform float uT; varying float vHot; varying vec3 vTintS, vBox;
-      vec3 turn(vec3 v, vec3 ax, float a){ return v * cos(a) + cross(ax, v) * sin(a) + ax * dot(ax, v) * (1. - cos(a)); }`)
-      .replace("#include <begin_vertex>", /* glsl */ `float age = uT - aTime.x, k = age / max(aTime.y, 1e-4);
-      vec3 ax = normalize(vec3(sin(aAt.w * 91.), cos(aAt.w * 57.), sin(aAt.w * 23. + 1.)));
-      vec3 bent = position; float corner = position.x * 3.1 + position.z * 7.7;
-      bent.xz *= .35 + 1.1 * fract(sin(corner + aAt.w * 51.) * 91.7); bent.x += .3 * (fract(sin(corner * 1.7 + aAt.w * 17.) * 57.3) - .5); bent.y *= .5 + fract(aAt.w * 13.7 + corner);
-      bent.y += (fract(sin(corner * 2.3 + aAt.w * 29.) * 33.1) - .5) * 2.;
-      float show = age < 0. || k >= 1. ? 0. : smoothstep(1., .85, k);
-      vec3 transformed = turn(bent * aSize, ax, aAt.w * 6.28 + age * aVel.w) * show + aAt.xyz + aVel.xyz * age;
-      vHot = aTime.z * exp(-age * .55); vTintS = aTint; vBox = position;`);
-    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying float vHot; varying vec3 vTintS, vBox;")
-      .replace("#include <color_fragment>", "#include <color_fragment>\nfloat grain = fract(sin(dot(floor(vBox * 3.), vec3(12.9, 78.2, 37.7))) * 43758.5); diffuseColor.rgb *= vTintS * (.5 + .3 * grain);")
-      .replace("#include <emissivemap_fragment>", "float rim = smoothstep(.22, .5, max(abs(vBox.x), abs(vBox.z))); totalEmissiveRadiance += vec3(1., .3, .06) * vHot * rim * 5. + vec3(1., .75, .4) * pow(vHot, 3.) * rim * 6.;");
-  };
-  return m;
-}

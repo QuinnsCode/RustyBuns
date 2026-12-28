@@ -73,7 +73,7 @@ const START: Step[] = [
 ];
 
 const CHAPTERS: Step[] = [
-  { id: "book-journal", name: "Journal", why: "What the Book wants next, what you owe, what happened.", shot: tab("journal"), from: [...main("journalPage", "TABS", "bookTitle", "calm", "buzz"), "src/happenings.ts", "src/demand.ts#pageLineOf", "src/demand.ts#SIGNATURE", "index.html#journal", "src/journey.ts#bookSays", "src/dial.ts"] },
+  { id: "book-journal", name: "Journal", why: "What we are doing, in five kinds, and what happened.", shot: tab("journal"), from: ["content/quests.json", ...main("journalPage", "TABS", "bookTitle", "calm", "buzz"), "src/happenings.ts", "src/demand.ts#pageLineOf", "src/demand.ts#SIGNATURE", "index.html#journal", "src/journey.ts#bookSays", "src/dial.ts"] },
   { id: "book-lineup", name: "Line-up", why: "Who fights for you, who rests, who to let go.", shot: tab("lineup"), from: [...main("letGo", "drawJournal/rests"), "content/next.json#cryptids", "content/next.json#uses", "content/next.json#ownUses", "src/main.ts#drawJournal"] },
   { id: "book-bestiary", name: "Bestiary", why: "Every cryptid, met or not.", shot: tab("bestiary"), from: ["src/compendium.ts#entry", "src/compendium.ts#cardOf", "src/compendium.ts#marginOf", "src/ornaments.ts#GUESSES"] },
   { id: "book-folio", name: "One beast's page", why: "Open one from the Bestiary: its tale, stats and moves.", shot: tab("bestiary", 'g.journey.folio("squonk");'), from: ["src/compendium.ts#folio", "src/compendium.ts#STAT_SAYS", "src/moveline.ts", "src/lore/papers.ts"] },

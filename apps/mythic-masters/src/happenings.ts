@@ -1,21 +1,8 @@
-// The Book's first pages: what you owe (your quests, the one to do now on top) and the Journal of Happenstance (what has
-// happened to you, newest first). Read from the save; no DOM here, main.ts draws it.
+// The Journal of Happenstance: what has happened to you, newest first. Read from the save; no DOM here, main.ts draws it.
+// What there is to do stands on the page facing it (src/quests.ts).
 import { creature } from "./roster.ts";
-import { missing, solved } from "./cases.ts";
-import { ledgerOf } from "./factions/ledger.ts";
-import { BOOK_PAGE, cleared, SECTIONS, sections, TRAIL_REGIONS, type Journey } from "./journey.ts";
-import { lead, next } from "./next.ts";
+import { BOOK_PAGE, sections, type Journey } from "./journey.ts";
 import { REGIONS } from "./regions.ts";
-
-export interface Quest { kind: "now" | "case" | "faction"; title: string; line: string }
-/** What is open: the road's next step, the case of the region you are in the middle of, and each faction's next errand. */
-export function quests(j: Journey): Quest[] {
-  const now = next(j), out: Quest[] = [{ kind: "now", title: "The road", line: now.line }];
-  const g = TRAIL_REGIONS.find((r) => cleared(j, r.n) < SECTIONS && (cleared(j, r.n) > 0 || (j.cases?.[r.n]?.length ?? 0) > 0));
-  if (g && now.kind !== "case" && !solved(j, g.n) && missing(j, g.n)) out.push({ kind: "case", title: `The case in ${g.name}`, line: lead(j, g.n).line });
-  for (const l of ledgerOf(j)) if (l.next) out.push({ kind: "faction", title: l.name, line: `${l.next.title}, at ${l.next.where}.` });
-  return out;
-}
 
 export interface Happening { at: number | null; kind: "bound" | "released" | "keeper" | "lost" | "begun"; line: string }
 /** What happened, newest first. A page written before the Book kept dates has none, and stands after those that do. */

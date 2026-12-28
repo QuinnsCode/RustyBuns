@@ -14,7 +14,7 @@ export type Part = (typeof PARTS)[number];
 export const filmed = (id: string): id is Mythic => Object.hasOwn(WORDS, id);
 export const FILMED = Object.keys(WORDS).filter(filmed);
 /** The boundary legends with a film (the titans, src/world/titans.ts): an entrance only, since nobody binds one. Its line is content/titans.json's. */
-export const LEGENDS = ["blue-ox"] as const satisfies readonly TitanId[];
+export const LEGENDS = ["blue-ox", "megalodon"] as const satisfies readonly TitanId[];
 export type Legend = (typeof LEGENDS)[number];
 export const isLegend = (id: string): id is Legend => LEGENDS.some((x) => x === id);
 /** The lairs whose way in has a film (the dungeons, src/world/locks.ts), and each one's region. Its line is content/locks.json's. */
@@ -96,11 +96,15 @@ export const CUTS: Record<Mythic, Record<Part, Cuts>> = {
     loss: { cuts: [1.6, 0.8, 3], short: 0.4, say: [3.1, 5.2], sounds: [[0, "howl"], [1.6, "wind"], [2.7, "thump"]] },
   },
 };
-/** The legends' own list. The Blue Ox: a puddle, the camp, a hill too many, the hoof out of the lake, over its back, and you under it. */
+/** The legends' own list. The Blue Ox: a puddle, the camp, a hill too many, the hoof out of the lake, over its back, and you under it.
+ *  The Megalodon: the sea goes out, the bell stops, one lantern from high up, from under it, the leap, and what the sea leaves you. */
 const LEGEND_CUTS: Record<Legend, Cuts> = {
   "blue-ox": { cuts: [4.2, 4.6, 11.4, 5.4, 6.2, 5.6], short: 14.6, say: [9.3, 12.2], sounds: [
     [0, "wind"], [1.2, "step"], [3, "step"], [4.6, "tap"], [5.3, "tap"], [5.8, "step"], [6.2, "flock"], [6.4, "tap"], [8.8, "wind"],
     [11.9, "breath"], [13.4, "bellow"], [19.4, "step"], [20.9, "pour"], [22.3, "pour"], [24.2, "step"], [24.3, "splash"], [25.8, "wind"], [27.2, "step"], [29.6, "breath"], [30.6, "step"], [32.6, "wind"], [36, "step"]] },
+  megalodon: { cuts: [4.8, 4.2, 7.4, 4, 8.4, 4.8], short: 22.4, say: [9.6, 13.6], sounds: [
+    [0, "wind"], [0.6, "creak"], [1.5, "drain"], [3, "drain"], [4, "creak"], [4.25, "thump"], [5, "bell"], [6.1, "bell"], [6.3, "flock"], [8, "wind"], [9.4, "breath"], [12.4, "breath"], [16.4, "drain"], [18.6, "bellow"],
+    [21.6, "splash"], [21.9, "pour"], [23.4, "pour"], [26.4, "splash"], [26.6, "thump"], [27.2, "pour"], [29.2, "pour"], [30.6, "drain"], [32, "tap"], [33, "wind"]] },
 };
 /** The lairs'. The cedar works: black water, the wheel, the swamp going out, the lamps, the doors, and the chimney. */
 const LAIR_CUTS: Record<Lair, Cuts> = {
