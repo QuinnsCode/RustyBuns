@@ -3,12 +3,25 @@ import { describe, expect, setDefaultTimeout, test } from "bun:test";
 import { chromePath, launchChrome, load, openTab, startVite, waitFor } from "./chrome-kit.ts";
 import { Case, CASES, hear, missing, ringOf, solved, toldAt, trailSpot, warmth } from "../src/cases.ts";
 import { clearSection, loadJourney, mythicOf, newJourney, SECTIONS, TRAIL_REGIONS } from "../src/journey.ts";
-import { next } from "../src/next.ts";
+import { caseDesk } from "../src/case-desk.ts";
+import { lead, next } from "../src/next.ts";
 import { TOWNS } from "../src/world/towns.ts";
 import { arenaOf } from "../src/world/world.ts";
 
 setDefaultTimeout(180_000); // slow: vite serves the game cold, then the world builds in headless Chrome
 const fresh = () => newJourney(["hodag", "squonk", "agropelter"])!;
+
+test("a clue that rules an answer out says so and where to ask next; one that does not, does not", () => {
+  const j = fresh(), said: string[] = [], desk = caseDesk(() => j, (line) => said.push(line), () => {});
+  desk.hear(1, "crane"); desk.hear(1, "prints");
+  expect(said[0]).not.toContain("crossed out");
+  expect(said[1]).toContain("crossed out a wrong answer");
+  expect(said[1]).toEndWith(lead(j, 1).line);
+  desk.hear(2, "igloo");
+  expect(said[2]).toContain("crossed out 2 wrong answers");
+  desk.solve(1); desk.hear(1, "crane");
+  expect(said.at(-1)).not.toContain("crossed out"); // the case is closed
+});
 
 describe("cases (#8224)", () => {
   test("every trail region has a case its towns, trail and cave can solve without its city, the ring ending on the lair", () => {
