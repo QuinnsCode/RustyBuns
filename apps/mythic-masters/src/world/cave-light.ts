@@ -147,6 +147,10 @@ export function stone(mat: THREE.MeshStandardMaterial, U: CaveUniforms, as: "wal
   }` : ""}`)
       .replace("#include <lights_fragment_end>", `#include <lights_fragment_end>
   {
+    // the light that goes with you comes right up to the stone: past 0.5 it levels off, so its bands and runs still show (0.9 at most)
+    float near = max(reflectedLight.directDiffuse.r, max(reflectedLight.directDiffuse.g, reflectedLight.directDiffuse.b)) / max(0.02, max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)));
+    float held = near > 0.5 ? (0.5 + 0.4 * (1.0 - exp((0.5 - near) / 0.4))) / near : 1.0;
+    reflectedLight.directDiffuse *= held; reflectedLight.directSpecular *= held;
     vec3 from = normalize(vFrom.xyz + vec3(1e-4)), lit = vLit.rgb * uLamp + uSun * vLit.a;
     float turn = clamp((0.3 + max(0.0, dot(normal, from))) / (0.3 + max(0.0, dot(cFlat, from))), 0.25, 2.2);
     reflectedLight.directDiffuse += lit * turn * diffuseColor.rgb;

@@ -76,6 +76,7 @@
   "huntDone": "That is the {name} hunt done. Back to what we were doing. I have not forgotten what it was.",
   "opened": "That opened something. {title}, {where}.",
   "openedMore": "That opened something. {title}, {where}. And {n} more, on my first page.",
-  "openedNone": "That is finished. It opened nothing new. {next}",
+  "openedNone": "Done, and done properly. I have used the good ink. {next}",
+  "ended": "{title}: done, and done properly. I have used the good ink. {next}",
   "crewComes": "A bus has stopped just back from the stone. Three people are arguing in it. They have seen me."
 }
