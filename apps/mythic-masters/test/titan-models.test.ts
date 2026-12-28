@@ -57,3 +57,15 @@ describe("the ox", () => {
     t.dispose();
   });
 });
+
+test("the megalodon swims from its tail: the head hardly swings, the tail sweeps, and one follows the other", () => {
+  const t = titanModel("megalodon"), at: THREE.Vector4[] = t.group.getObjectByName("megalodon")!.userData.spine;
+  run(t, 14, "hunt", 12);
+  const wide = at.map(() => 0), peak = at.map(() => 0); let clock = 0;
+  run(t, 8, "hunt", 12, () => { clock++; at.forEach((j, i) => { if (Math.abs(j.z) > wide[i]!) { wide[i] = Math.abs(j.z); peak[i] = clock; } }); });
+  const tail = at.length - 1, neck = Math.round(tail * 0.2);
+  expect(wide[tail]! / wide[neck]!).toBeGreaterThan(4);
+  expect(wide[tail]!).toBeGreaterThan(5); // metres
+  expect(peak[tail]).not.toBe(peak[Math.round(tail * 0.6)]);
+  t.dispose();
+});

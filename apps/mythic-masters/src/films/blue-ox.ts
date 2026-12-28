@@ -4,9 +4,9 @@
 // looked at: the camp near, the lake in the middle, the hills far off. The sun comes up behind it.
 import * as THREE from "three";
 import { clouds } from "../world/titan-models/extras.ts";
-import { type Phase, titanModel } from "../world/titan-models/index.ts";
 import { farCountry } from "./far.ts";
 import { pourOff } from "./pour.ts";
+import { giant, type Walk } from "./giant.ts";
 import { lantern, water } from "./props.ts";
 import { type Film, group, Kit, lerp, mulberry32, over, type P, post, solid } from "./kit.ts";
 
@@ -33,22 +33,6 @@ function blob(r: number, seed: number) {
   const s = new THREE.Shape(), at = (i: number) => { const a = (i / 40) * Math.PI * 2, k = r * (1 + 0.16 * Math.sin(a * 2 + seed) + 0.09 * Math.sin(a * 5 + seed * 3)); return [Math.cos(a) * k * 1.35, Math.sin(a) * k] as const; };
   s.moveTo(...at(0)); for (let i = 1; i < 40; i++) s.lineTo(...at(i));
   return new THREE.ShapeGeometry(s, 40);
-}
-
-interface Walk { /** Metres it is sunk by, at second s: asleep, it is a hill with its feet in the ground. */ sunk?: (s: number) => number; x: number; y: number; z: number; yaw: number; v: number; phase: (s: number) => Phase; settle: number; pace?: number; jaw?: (s: number) => number; feet?: (s: number) => { x: number; z: number; up: number }[] }
-/** The titan, told where to be by the second of a shot. Its body has a memory (springs, a gait, its breath on the air), so a
- *  shot begins by letting it settle out of sight, and a jump into the middle of one runs up to there. */
-function giant(kit: Kit) {
-  const model = titanModel("blue-ox"), g = kit.prop(model.group, () => model.dispose());
-  g.traverse((o) => { if (o instanceof THREE.Mesh && (o.name === "blue ox" || o.name === "pines")) o.castShadow = o.receiveShadow = true; });
-  let on: Walk | null = null, at = 0;
-  return { group: g, play(w: Walk, s: number) {
-    const go = (dt: number, t: number) => model.update(dt, { speed: w.v, phase: w.phase(t), jaw: w.jaw?.(t) ?? 0, turn: 0, ...(w.feet && { feet: w.feet(t) }) });
-    if (on !== w || s < at - 0.05) { for (let i = 0; i < 90; i++) go(0.1, -1); for (let t = 0; t < w.settle; t += 0.1) go(0.1, 0); on = w; at = 0; }
-    const pace = w.pace ?? 1;
-    while (at < s) { const dt = Math.min(1 / 24, s - at); at += dt; go(dt * pace, at); }
-    g.on([w.x + Math.cos(w.yaw) * w.v * s, w.y - (w.sunk?.(s) ?? 0), w.z + Math.sin(w.yaw) * w.v * s], -w.yaw);
-  } };
 }
 
 export function set(env: THREE.Texture | null, low: boolean) {
@@ -121,7 +105,7 @@ export function set(env: THREE.Texture | null, low: boolean) {
   /** The air, shot by shot: clear to `near`, gone by `far`, and what colour it goes. The titan's own coat takes a haze of it early (titan-models/skin.ts), so against the sun it is a darker one. */
   const air = (near: number, far: number, color = HAZE) => { const f = kit.scene.fog; if (f instanceof THREE.Fog) { f.near = near; f.far = far; f.color.setHex(color); } };
 
-  const you = kit.you(), ox = giant(kit), lamp = lantern(kit);
+  const you = kit.you(), ox = giant(kit, "blue-ox"), lamp = lantern(kit);
   /** How far the ground has thrown the lens, \`since\` seconds after a hoof. */
   const jolt = (since: number, k: number): number => (since < 0 ? 0 : k * Math.exp(-since * 5) * Math.sin(since * 46));
 
