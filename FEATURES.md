@@ -1113,7 +1113,7 @@ The game draws all of this over the models, and thus no model is built again. On
 
 ### A game can cut to a film set of its own
 
-A scene can show a different set from the game. Mythic Masters has 24 of these films: each of its eight mythics has an entrance, a finish when you bind it, and a finish when you lose. The blue ox and the megalodon each have one film, for the first time you see them. If the computer stutters during a film, the creature carries on from where it was, and does not jump across the picture.
+A scene can show a different set from the game. Mythic Masters has 24 of these films for its mythics: each of its eight mythics has an entrance, a finish when you bind it, and a finish when you lose. The blue ox, the megalodon and the leviathan each have one film, for the first time you see them. On a phone, a film can frame a shot in its own way, so the important things stay in the picture. If the computer stutters during a film, the creature carries on from where it was, and does not jump across the picture.
 
 <details><summary>More</summary>
 
@@ -2781,7 +2781,7 @@ In Mythic Masters, each playable region has a cave mouth on its open ground. Wal
 
 ### Titans: legends too big to fight, that you run from
 
-In Mythic Masters, some legends are too big to fight. A 60 m megalodon hunts off the Pine Barrens coast, a 300 m leviathan off the Pacific Northwest, and a blue ox 90 m tall walks the Great North Woods. The birds go up, the ground shakes, and it comes. Run, or hide in the trees, at a fire, in a town or at a cave mouth. If it gets you, the Book pulls your soul back to your last fire and complains about it. You lose nothing you bound. A titan of the sea comes up only in deep water. The first time the ox finds you, it rises in a film of its own: one of the hills across the lake stands up. Running from the ox is a chase: it gets faster, the world shows you which way to run, and getting away pays.
+In Mythic Masters, some legends are too big to fight. A 60 m megalodon hunts off the Pine Barrens coast, a 300 m leviathan off the Pacific Northwest, and a blue ox 90 m tall walks the Great North Woods. The birds go up, the ground shakes, and it comes. Run, or hide in the trees, at a fire, in a town or at a cave mouth. If it gets you, the Book pulls your soul back to your last fire and complains about it. You lose nothing you bound. A titan of the sea comes up only in deep water. The first time each one finds you, it comes in a film of its own. For the ox, one of the hills across the lake stands up. For the leviathan, two lights out at sea look back at a lighthouse. Running from the ox is a chase: it gets faster, the world shows you which way to run, and getting away pays.
 
 <details><summary>More</summary>
 

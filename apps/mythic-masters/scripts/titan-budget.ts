@@ -1,5 +1,5 @@
-// The frame budget with a titan on screen, and during the two long films in the open world (#8234):
-//   bun scripts/titan-budget.ts [--only desktop|phone] [--profile dir] [--what blue-ox,megalodon,leviathan,blue-ox-entrance,cedar-works-entrance]
+// The frame budget with a titan on screen, and during three of the long films in the open world (#8234):
+//   bun scripts/titan-budget.ts [--only desktop|phone] [--profile dir] [--what blue-ox,megalodon,leviathan,blue-ox-entrance,leviathan-entrance,cedar-works-entrance]
 // Serves the build and opens a tab per row, as scripts/walk-budget.ts does. A titan: you stand in its country looking at
 // it, from its rise until it takes you or HUNT_S is up, so it comes from far off to filling the screen. A film: the
 // whole of it, once its set is built. test/budget.test.ts holds the limits with MM_BUDGET=1.
@@ -8,7 +8,7 @@ import { startProfile, stopProfile } from "../../../scripts/profile.ts";
 import { arr, bool, check, num, obj, str } from "@rustybuns/util/guard";
 import { serveBuild, VIEWS } from "./walk-budget.ts";
 
-export const TITAN_ROWS = ["blue-ox", "megalodon", "leviathan"] as const, FILM_ROWS = ["blue-ox-entrance", "cedar-works-entrance"] as const;
+export const TITAN_ROWS = ["blue-ox", "megalodon", "leviathan"] as const, FILM_ROWS = ["blue-ox-entrance", "leviathan-entrance", "cedar-works-entrance"] as const;
 export type What = (typeof TITAN_ROWS)[number] | (typeof FILM_ROWS)[number];
 const isFilm = (w: What) => FILM_ROWS.some((f) => f === w);
 const HUNT_S = 40;
