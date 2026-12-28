@@ -186,7 +186,7 @@ export interface WorldHooks {
   book?(line: string, how?: "quiet" | "soft" | "word" | "dread"): void;
   /** The region's case (#8224): what a place (`city:<n>:<who>`) has to tell you at this hour, or null. */
   /** The Book's one objective (src/next.ts): its line under where you are, and the region (and section) the map's ink line points at. */
-  next?(): { line: string; n?: number; k?: number; at?: { x: number; z: number }; /** Something you are tracking (tracks.ts): it is somewhere in here. */ ring?: Ring } | null;
+  next?(): { line: string; /** Only what to do, for the card in the corner. */ short?: string; n?: number; k?: number; at?: { x: number; z: number }; /** Something you are tracking (tracks.ts): it is somewhere in here. */ ring?: Ring } | null;
 }
 
 export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, hooks: WorldHooks) {
@@ -1509,6 +1509,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
     const mouth = poiById(id);
     if (mouth) hooks.places?.down?.(mouth);
     if (c.n === ROPED) void import("./inner-view.ts").then((m) => { const r = m.ropeAcross(), at = ropeOf(c); r.position.set(at.x, landing(c, at.x, at.z + 1, c.chambers.at(-1)!.y) ?? c.chambers.at(-1)!.y, at.z); room.group.add(r); });
+    hud.classList.add("in-cave");
     down = { c, at: { ...CAVE_MOUTH }, facing: -Math.PI / 2, y, room, you: new Bearer(bearer?.id ?? NO_ID, room.group, (x, z) => { const h = down?.at.y ?? 0; return landing(c, x, z, h) ?? h; }, colour) };
     group.visible = false; roadEl.hidden = true;
     scene.background = new THREE.Color(c.theme.fog.color); scene.fog = new THREE.Fog(c.theme.fog.color, c.theme.fog.near, c.theme.fog.far);
@@ -1517,7 +1518,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
     toast(`${icon("mountain")} ${esc(c.name)}. Mind the drop.`);
     return true;
   }
-  function dropCave() { const s = down; if (!s) return; down = null; scene.remove(s.room.group); s.you.dispose(); s.room.dispose(); outdoors(); }
+  function dropCave() { const s = down; if (!s) return; down = null; hud.classList.remove("in-cave"); scene.remove(s.room.group); s.you.dispose(); s.room.dispose(); outdoors(); }
   /** Out of the mouth, a few steps onto the open ground, facing away from it. */
   function leaveCave() {
     const s = down, p = s && poiById(s.c.id);
@@ -1802,20 +1803,21 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
     return true;
   }
   /** The Book's objective, and how far off it is when it is a place away from the trail. */
-  function goal(): string | undefined {
+  function goal(brief = false): string | undefined {
     const nx = hooks.next?.();
-    if (!nx?.at) return nx?.line;
+    const line = (brief && nx?.short) || nx?.line;
+    if (!nx?.at) return line;
     const dx = nx.at.x - me.x, dz = nx.at.z - me.z, d = Math.hypot(dx, dz);
-    return d < 50 ? nx.line : `${nx.line} ${d < 1000 ? `${Math.round(d / 50) * 50} m` : `${(d / 1000).toFixed(1)} km`} ${COMPASS[(Math.round(Math.atan2(dx, -dz) / (Math.PI / 4)) + 8) % 8]}.`;
+    return d < 50 ? line : `${line} ${d < 1000 ? `${Math.round(d / 50) * 50} m` : `${(d / 1000).toFixed(1)} km`} ${COMPASS[(Math.round(Math.atan2(dx, -dz) / (Math.PI / 4)) + 8) % 8]}.`;
   }
   let goalShown: string | undefined;
   const mapKey = hud.querySelector<HTMLElement>(".map-key")!;
   function drawWhere() {
-    goalShown = goal();
+    goalShown = goal(); const brief = goal(true);
     const g = regionN(me.region), tier = TIER[g.tier], pct = Math.round(explored(seen, g.n) * 100);
     const t = TRAILS.get(g.n), done = hooks.cleared(g.n), b = trekAt.band;
     const sec = t && b ? `<small class="sec">${icon("flag")}${b}/${SECTIONS} ${esc(sections(g)[b - 1]!.name)}${done >= SECTIONS ? "" : ` · ${done} cleared`}</small>` : "";
-    where.innerHTML = `<b>${esc(g.name)}</b>${tier ? `<span class="tier ${g.tier}">${icon("triangle-alert")}${tier}</span>` : beaten.has(g.n) ? `<span class="tier won">arena won</span>` : ""}${goalShown ? `<small class="next">${esc(goalShown)}</small>` : ""}${sec}<small class="seen">${icon("footprints")}${pct}% explored${TOOLBOX.tools.filter((q) => holds(q.id)).map((q) => `<i class="tool ${q.id}">${icon(q.icon, q.name)}</i>`).join("")}</small>`;
+    where.innerHTML = `<b>${esc(g.name)}</b>${tier ? `<span class="tier ${g.tier}">${icon("triangle-alert")}${tier}</span>` : beaten.has(g.n) ? `<span class="tier won">arena won</span>` : ""}${goalShown ? `<small class="next">${esc(goalShown)}</small>` : ""}${brief && brief !== goalShown ? `<small class="brief">${esc(brief)}</small>` : ""}${sec}<small class="seen">${icon("footprints")}${pct}% explored${TOOLBOX.tools.filter((q) => holds(q.id)).map((q) => `<i class="tool ${q.id}">${icon(q.icon, q.name)}</i>`).join("")}</small>`;
     mapKey.textContent = keymap.get("map").map(keyName).join(" ");
   }
   type MapSize = "small" | "mid" | "big";

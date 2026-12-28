@@ -186,8 +186,9 @@ export function buildRock(c: Rock, doors = false) {
   }
 
   // --- the day: the way out, and a hole in the roof with its shaft, and the dust that hangs in it
-  const sky = new THREE.MeshBasicMaterial({ color: 0xaebfcc, fog: false, side: THREE.DoubleSide }), holes = doors ? [] : holesOf(c, kit), motes: THREE.Points[] = [];
-  const panes = [new THREE.PlaneGeometry(9, 9).translate(0, 3, OUT_Z + 1.5), ...holesOf(c, kit).map((h) => new THREE.CircleGeometry(4.5, 20).rotateX(Math.PI / 2).translate(h.x, h.y + h.roof + 4.6, h.z))];
+  // seen from inside only: as you step in, the camera is still outside, and must see past the daylight to you
+  const sky = new THREE.MeshBasicMaterial({ color: 0xaebfcc, fog: false }), holes = doors ? [] : holesOf(c, kit), motes: THREE.Points[] = [];
+  const panes = [new THREE.PlaneGeometry(9, 9).rotateY(Math.PI).translate(0, 3, OUT_Z + 1.5), ...holesOf(c, kit).map((h) => new THREE.CircleGeometry(4.5, 20).rotateX(Math.PI / 2).translate(h.x, h.y + h.roof + 4.6, h.z))];
   const outside = new THREE.Mesh(mergeGeometries(panes), sky); outside.raycast = none; group.add(outside);
   const beam3 = new THREE.MeshBasicMaterial({ color: 0xcfdcf0, transparent: true, opacity: 0.13, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
   if (holes.length) {
