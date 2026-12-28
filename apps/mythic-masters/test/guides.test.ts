@@ -85,3 +85,42 @@ test.skipIf(!chromePath())("on a phone, the first card's Show me rings the move 
     chrome.stop(); vite.stop();
   }
 });
+
+// The first night on a new save: Gary talks while the walk card is up. Look all the way round him, so he passes behind the
+// card's place, and his bubble is never over or under the card (#8520).
+test.skipIf(!chromePath())("what someone says keeps clear of the guide card, on a desk and on a phone", async () => {
+  const [chrome, vite] = await Promise.all([launchChrome(), startVite(new URL("..", import.meta.url).pathname)]);
+  try {
+    for (const [w, h] of [[1280, 720], [390, 844]] as const) {
+      const tab = await openTab(chrome.cdp, { w, h }, w < 600, true);
+      await load(chrome.cdp, tab, new URL("/?world=1&a=hodag&draw=0&quality=low", vite.url).href, 3000);
+      await waitFor(tab, "the world", "!!mythicMasters.world.state()", 60_000);
+      expect(await tab.eval<boolean>(`mythicMasters.journey.begin(["hodag", "squonk", "agropelter"])`)).toBe(true);
+      await tab.eval("mythicMasters.director.skip(); mythicMasters.world.peace(true)");
+      await waitFor(tab, "the walk card", `(mythicMasters.director.skip(), mythicMasters.guides().up === "travel.walk")`, 30_000, "mythicMasters.guides()");
+      // one look a frame, sixteen to the circle, each measured on the frame after it is drawn
+      await tab.eval(`(() => {
+        const world = mythicMasters.world, looks = window.looks = [];
+        world.setHour(22);
+        const look = () => {
+          mythicMasters.director.skip();
+          const card = document.querySelector(".mm-guide:not([hidden])"), says = document.querySelector("#worldHud .toast.bubble.them:not([hidden])");
+          if (card && says) {
+            const c = card.getBoundingClientRect(), s = says.getBoundingClientRect();
+            looks.push({ apart: Math.max(s.left - c.right, c.left - s.right, s.top - c.bottom, c.top - s.bottom), wide: says.offsetWidth, inside: Math.min(s.left, s.top, innerWidth - s.right, innerHeight - s.bottom) });
+            const me = world.state(), a = looks.length / 16 * Math.PI * 2;
+            world.face(me.x + Math.cos(a) * 20, me.z + Math.sin(a) * 20);
+          }
+          if (looks.length < 17) requestAnimationFrame(look);
+        };
+        look();
+      })()`);
+      await waitFor(tab, "a look all the way round", "window.looks.length === 17", 40_000, "[window.looks.length, mythicMasters.guides(), document.querySelector('#worldHud .toast').outerHTML]");
+      const looks = await tab.eval<{ apart: number; wide: number; inside: number }[]>("window.looks");
+      expect({ w, apart: Math.min(...looks.map((l) => l.apart)) >= 0, wide: Math.max(...looks.map((l) => l.wide)) <= 320, inside: Math.min(...looks.map((l) => l.inside)) >= 0 }).toEqual({ w, apart: true, wide: true, inside: true });
+      await tab.close();
+    }
+  } finally {
+    chrome.stop(); vite.stop();
+  }
+});

@@ -1288,13 +1288,19 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
   /** You say what you see, its first sentence; what the Book makes of it goes in its Journal. */
   const outLoud = (line: string) => mine(/^.*?[.?!](?=\s|$)/.exec(line)?.[0] ?? line);
   const find = (line: string) => { outLoud(line); hooks.book?.(line, "quiet"); };
-  /** Keeps the bubble over its speaker's head, on the screen, with its tail on them. */
+  /** Keeps the bubble over its speaker's head, on the screen and off the Book's guide card (#8520), with its tail on them. */
   function hangBubble() {
     if (!speaker || toastEl.hidden) return;
     const p = speaker(); mouth.set(p.x, p.y + HEIGHT + 0.25, p.z).project(camera);
     const hw = toastEl.offsetWidth / 2, x = ((mouth.x + 1) / 2) * innerWidth, y = ((1 - mouth.y) / 2) * innerHeight, seen = mouth.z < 1;
-    const at = clamp(seen ? x : innerWidth / 2, hw + 10, Math.max(hw + 10, innerWidth - hw - 10));
-    toastEl.style.left = `${at}px`; toastEl.style.top = `${clamp(seen ? y : innerHeight * 0.4, toastEl.offsetHeight + 22, innerHeight * 0.7)}px`;
+    const h = toastEl.offsetHeight, right = Math.max(hw + 10, innerWidth - hw - 10); // its box is `h` tall and ends 14 px over `top`, for the tail (tome.css)
+    let at = clamp(seen ? x : innerWidth / 2, hw + 10, right), top = clamp(seen ? y : innerHeight * 0.4, h + 22, innerHeight * 0.7);
+    const card = document.querySelector(".mm-guide:not([hidden])")?.getBoundingClientRect();
+    if (card && at - hw < card.right + 10 && at + hw > card.left - 10 && top - 14 - h < card.bottom + 10 && top - 14 > card.top - 10) {
+      // beside the card where there is room (a desk), else just under it (a phone)
+      if (card.right + 10 + hw <= right) at = card.right + 10 + hw; else top = card.bottom + 10 + h + 14;
+    }
+    toastEl.style.left = `${at}px`; toastEl.style.top = `${top}px`;
     toastEl.style.setProperty("--tail", `${clamp(x - at, 22 - hw, hw - 22)}px`);
   }
   /** How long a line stays up: long enough to read it twice. */
