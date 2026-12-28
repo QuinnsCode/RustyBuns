@@ -56,7 +56,8 @@ describe("the book on a result note", () => {
     [{ kind: "rival", more: true }, "One down.", false], // nothing was there to bind, so nothing got away
     [{ kind: "rival", more: false }, "They lost. You won.", false],
     [{ kind: "down", next: true, deadly: false }, "This one can't fight.", false],
-    [{ kind: "down", next: false, deadly: false }, "No creatures left to fight.", false],
+    [{ kind: "down", next: false, deadly: false }, "No creatures left to fight. Back to the last stone.", false],
+    [{ kind: "down", next: false, deadly: false, near: true }, "No creatures left to fight. Try it again.", false],
     [{ kind: "versus" }, "Practice.", false],
   ] satisfies [Outcome, string, boolean][])("%o", (o, start, signed) => {
     const r = reactionOf(o, j);

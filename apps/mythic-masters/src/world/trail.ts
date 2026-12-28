@@ -9,7 +9,7 @@ import { REGIONS, type Region } from "../regions.ts";
 import { NIGHT, TIER_LEVEL, tierOf } from "../tiers.ts";
 import coarse from "./coarse.json";
 import { nightLevel, sectionPick } from "./seed.ts";
-import { ARENA_R, arenaOf, buildWorld, COLS, dry, ownerAt, OWNER, regionAt, ROWS, STEP, WAITS, walk, type WalkEvent, type Walker, type Wild } from "./world.ts";
+import { ARENA_R, arenaOf, buildWorld, COLS, dry, ownerAt, OWNER, regionAt, ROWS, spawn, STEP, WAITS, walk, type WalkEvent, type Walker, type Wild } from "./world.ts";
 
 /** The world's ground, built once here for the trails and handed to view.ts. */
 export const WORLD = buildWorld(coarse);
@@ -135,16 +135,38 @@ export type TrekEvent = WalkEvent
 export function trailhead(n: number, done: number): Pt | undefined {
   const t = TRAILS.get(n);
   if (!t) return undefined;
-  const k = Math.min(done, SECTIONS - 1), s = t.stones[k]!, back = t.stones[Math.max(0, k - 1)] ?? t.pts[0]!;
-  // a few metres short of the stone, on the way you came
-  const d = Math.hypot(back.x - s.x, back.z - s.z) || 1, off = k === 0 ? 0 : Math.min(ARENA_R * 3, d / 2);
-  if (k === 0) return t.pts[0]!;
-  // Walk back from the stone toward the way you came, stopping at the first dry spot (the stone itself is dry).
+  const k = Math.min(done, SECTIONS - 1);
+  return k === 0 ? t.pts[0]! : shortOf(n, k);
+}
+/** A few steps short of region n's stone k (the last is its arena), on the way you came: where its keeper, or its mythic,
+ *  leaves you when you lose to it. */
+export function shortOf(n: number, k: number): Pt | undefined {
+  const t = TRAILS.get(n);
+  return t && beside(t.stones[k]!, t.pts[k]!);
+}
+/** A few metres off stone `s` toward `to`, or as near that as is dry (the stone itself is). */
+function beside(s: Pt, to: Pt): Pt {
+  const d = far(s, to) || 1, off = Math.min(ARENA_R * 3, d / 2);
   for (let f = 1; f > 0; f -= 0.25) {
-    const p = { x: s.x + ((back.x - s.x) / d) * off * f, z: s.z + ((back.z - s.z) / d) * off * f };
+    const p = { x: s.x + ((to.x - s.x) / d) * off * f, z: s.z + ((to.z - s.z) / d) * off * f };
     if (dry(WORLD, p.x, p.z)) return p;
   }
   return s;
+}
+/** Where any other lost fight puts you on region n's trail with `done` sections cleared: beside the last stone you lit, on the
+ *  way on from it, or where the trail sets out before the first. Undefined once the trail is done, or without one. */
+export function litStone(n: number, done: number): Pt | undefined {
+  const t = TRAILS.get(n);
+  if (!t || done >= SECTIONS) return undefined;
+  return done === 0 ? t.pts[0]! : beside(t.stones[done - 1]!, t.stones[done]!);
+}
+/** Where Continue stands you for a saved place: there, or a few steps short of a stone or an arena that would start its
+ *  fight at once. Null when it isn't ground this save has opened: Continue then goes by the trail. */
+export function resumeAt(at: { n: number; x: number; z: number }, open: ReadonlySet<number>, done: number): Pt | null {
+  const g = regionAt(at.x, at.z), t = TRAILS.get(at.n);
+  if (g?.n !== at.n || !open.has(at.n) || (t && done < SECTIONS && bandAt(at.x, at.z) > done + 1)) return null;
+  if (t && done < SECTIONS - 1 && far(t.stones[done]!, at) <= ARENA_R * 2) return shortOf(at.n, done)!;
+  return far(arenaOf(g), at) <= ARENA_R * 2 ? { x: spawn(at.n).x, z: spawn(at.n).z } : { x: at.x, z: at.z };
 }
 
 /**

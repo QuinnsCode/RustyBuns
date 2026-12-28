@@ -640,6 +640,8 @@ interface Trip { region: Region; kind: "keeper" | "wild" | "mythic" | "deadly" |
 /** A faction's fight: a quest step's (`stage`) or a post's, its team, and which of them is up. */
 interface Rival { faction?: FactionId; stage?: string; post?: Manned; /** The Second Opinion's show in this region (src/road.ts). */ crew?: number; /** An evening's spot (src/world/evenings.ts), "story/spot". */ evening?: string; /** A leader on the rival ladder (src/ladder.ts), by id. */ leader?: string; team: FactionFoe[]; i: number }
 let trip: Trip | null = null;
+/** Its foe stays put (a stone's keeper, a lair's mythic): losing to it leaves you a few steps short of it. */
+const nearBy = (t: Trip) => t.kind === "keeper" || t.kind === "mythic";
 /** The Book's word on the fight's level gap: shown for GAP_SHOW ms once the HUD is up after the intro (src/gap.ts). */
 let weighed: { line: string; at: number | null; n: number } | null = null;
 const kindness = () => (trip && journey ? kindnessOf({ region: trip.region.n, kind: trip.kind, hunt: trip.foe.hunt, caught: trip.foe.caught }, journey.cleared[1] ?? 0) : 0);
@@ -878,6 +880,7 @@ const world = worldView(scene, camera, {
   life: (e) => online?.life(e.k, e.id, e.k === "flush" ? e.h : 0),
   stir: (id, h) => online?.stir(id, h),
   cleared: (n) => (journey ? cleared(journey, n) : 0),
+  stood: (at) => { const was = journey?.at; if (!journey || (was?.x === at.x && was.z === at.z)) return; journey.at = at; saveJourney(); },
   owns: (id) => !!journey && owns(journey, id),
   knows: (id) => !journey || owns(journey, id) || journey.seen.includes(id) || askedFor(journey, id),
   next: () => (journey ? objective(journey) : null),
@@ -1024,10 +1027,11 @@ function enterWorld() {
 }
 /** Back to a saved journey: into the world, and the Book has written where you were in its Journal (src/next.ts, #7208). */
 function comeBack() {
+  const there = !journey || world.resume(journey.at);
   enterWorld();
-  // The world opens in region 1: go on to the region the recap names, at your next stone there (#8259).
+  // No place saved: the world opens in region 1, so go on to the region the recap names, at your next stone there (#8259).
   const at = journey ? frontier(journey).n : undefined;
-  if (at !== undefined && world.pose().region !== at) world.travel(at);
+  if (!there && at !== undefined && world.pose().region !== at) world.travel(at);
   if (journey) { for (const l of recap(journey, objective(journey).line)) tell("book", l, false); buzz("word"); }
   recapUntil = performance.now() + RECAP_MS;
 }
@@ -2208,6 +2212,7 @@ window.addEventListener("keydown", (e: KeyboardEvent) => {
   if (m && !m.over && id && id !== "journal") e.preventDefault(); // Space, the arrows, ; and ' don't scroll or search the page
 });
 window.addEventListener("keyup", (e: KeyboardEvent) => { keys.delete(e.code); if (e.code === bookKey?.code) letBook(e.timeStamp); });
+addEventListener("pagehide", () => world.stood()); // where you are goes in the save as the page goes
 addEventListener("blur", () => { if (bookKey) { clearTimeout(bookKey.timer); bookKey = null; } keys.clear(); fingers.clear(); stickFinger = null; lookFinger = null; mouseLook = false; });
 /** The actions the keyboard and mouse hold now. Read through the bindings each frame, so a rebind mid-hold just works. */
 const keyActions = () => { const out = new Set<string>(); for (const c of keys) { const a = actionOf(c); if (a) out.add(a); } return out; };
@@ -2633,7 +2638,7 @@ function coopOver(m: Match, won: boolean, winner: string) {
   $("#result").innerHTML = `<div class="note paper o-${bound?.mine ? "bound" : won ? "won" : "down"}"><h2>${head}</h2>${lines.map((l) => `<p>${esc(l)}</p>`).join("")}
     <div class="row"><button class="go" id="back">${icon("map")} Back to the world</button></div>${bound?.mine ? `<i class="seal">${seal()}</i>` : ""}</div>`;
   pages.show($("#result"));
-  $("#back").onclick = () => { versus.drop(); trip = null; enterWorld(); world.afterFight(won); };
+  $("#back").onclick = () => { versus.drop(); trip = null; enterWorld(); world.afterFight(won, at.kind === "keeper" ? { n: at.region.n, k: at.k } : undefined); };
 }
 /** A duel is over (or off): who won, and a rematch, another pick, or home. */
 function duelOver(head: string, line: string) {
@@ -2736,7 +2741,7 @@ function tripOver(m: Match, bound: boolean, how: string, ringOut = false) {
     wound(me, 0);
     const next = nextUp(j, t.out);
     const left = next >= 0 && t.kind !== "deadly";
-    outcome = { kind: "down", next: left, deadly: t.kind === "deadly" };
+    outcome = { kind: "down", next: left, deadly: t.kind === "deadly", near: nearBy(t) };
     title = left || t.kind === "deadly" ? `${esc(creature(me.id).name)} is knocked out` : "Your whole team is knocked out";
     lines.push(how);
     const lost = tally(j, true), at = { n: t.region.n, regionId: t.region.id, down: creature(me.id).name };
@@ -2748,11 +2753,11 @@ function tripOver(m: Match, bound: boolean, how: string, ringOut = false) {
       go = `${icon("arrow-left-right")} Send in ${esc(up.name)}`;
       again = () => { t.slot = next; t.foeHp = m.f[1].hp; fightTrip(); };
     } else {
-      heal(j); // waking by the last stone mends the line-up, or nobody could fight again
+      heal(j); // waking mends the line-up, or nobody could fight again
       if (t.rival) lines.push(rivalSays(t.rival, false));
       lines.push(t.kind === "deadly"
         ? "You lost this fight. Your team is healed, and you are back outside the arena you came from."
-        : "None of your creatures can fight now. Your team is healed, and you are back at the last stone you lit.");
+        : `None of your creatures can fight now. Your team is healed, and you are ${nearBy(t) ? `a few steps short of the ${t.kind === "keeper" ? "keeper" : "lair"}. Try again when you like.` : "back at the last stone you lit."}`);
     }
   }
   saveJourney();
@@ -2766,12 +2771,13 @@ function tripOver(m: Match, bound: boolean, how: string, ringOut = false) {
   $("#result").classList.toggle("capture", !!went && went !== "full");
   if (went && went !== "full") captured(foe, t.foe.level, went);
   pages.show($("#result"));
-  const home = () => { trip = null; enterWorld(); world.afterFight(won); if (back) { tell("book", worldLineOf(back, journey).ask); buzz("soft"); } for (const line of behindYou) world.note(`${icon("footprints")}${esc(line)}`); };
-  $("#back").onclick = again ?? home;
+  const by = nearBy(t) ? { n: t.region.n, k: t.k } : undefined;
+  const home = (fled = false) => { trip = null; enterWorld(); world.afterFight(won || fled, by); if (back) { tell("book", worldLineOf(back, journey).ask); buzz("soft"); } for (const line of behindYou) world.note(`${icon("footprints")}${esc(line)}`); };
+  $("#back").onclick = again ?? (() => home());
   const road = onward, leave = document.querySelector<HTMLElement>("#onward");
   if (road && leave) leave.onclick = () => { home(); world.travel(road.n); };
   const flee = document.querySelector<HTMLElement>("#flee");
-  if (flee) flee.onclick = home;
+  if (flee) flee.onclick = () => home(true); // you ran: you are still where you met it
 }
 
 // --- the key hints under the picker and on the world map, and the movement card, written from the bindings as they are now ---

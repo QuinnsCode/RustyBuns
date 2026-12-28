@@ -106,7 +106,7 @@ export function signBelieved(h: string, s: number, p: Delta, kept = 0): number |
 /** Travel lands you this close to an arena's doorstep or a campfire. */
 const LAND_M = 30;
 /** Is this pose where travel lands you, in one of the regions `open` (what the page says its save has opened): an
- *  arena's doorstep or the trailhead past what you've cleared (travel, or sent home after a loss), or beside a campfire
+ *  arena's doorstep or the trailhead past what you've cleared (travel), the last stone you lit (a loss), or beside a campfire
  *  (fast travel)? A jump that lands here is one the game makes; one into a region still shut is not, wherever it lands. */
 export function landing(p: Delta, open: readonly number[]): boolean {
   if (p.x === undefined || p.z === undefined) return false;
