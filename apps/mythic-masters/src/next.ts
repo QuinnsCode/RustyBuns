@@ -99,8 +99,8 @@ function lastLine(j: Journey): string {
 }
 
 /** The Book's two or three lines when you open a saved journey: where you are on which trail, the last thing that
- *  happened, and what to do now. */
-export function recap(j: Journey): string[] {
+ *  happened, and what to do now (`now`: what you asked it to point at, src/quests.ts). */
+export function recap(j: Journey, now = next(j).line): string[] {
   const r = WORDS.recap, f = frontier(j);
   let where: string;
   if (f.n !== undefined) {
@@ -110,7 +110,7 @@ export function recap(j: Journey): string[] {
     const walked = road().filter((n) => cleared(j, n) >= SECTIONS);
     where = say(r.done, { region: regionName(walked.at(-1) ?? 1), walked: walked.length, trails: TRAIL_REGIONS.length });
   }
-  return [where, lastLine(j), say(r.now, { next: next(j).line })];
+  return [where, lastLine(j), say(r.now, { next: now })];
 }
 
 /** A bound cryptid's "use me for…" line, from its kind, and what it carries you over when it swims. */

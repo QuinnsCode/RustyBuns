@@ -9,7 +9,7 @@ import { LAKES } from "./landform.ts";
 import { TRAILS, type Pt } from "./trail.ts";
 import { COLS, OWNER, ownerAt, ROWS, STEP } from "./world.ts";
 
-export const INK = "#2a1b10", BLOOD = "#7b1d14", PAPER = "#e6d3a6", OCHRE = "#8a6420";
+export const INK = "#2a1b10", BLOOD = "#7b1d14", PAPER = "#e6d3a6", OCHRE = "#8a6420", HUNT_INK = "#3d5634";
 /** What a map shows: the world point in its middle, and how many metres one CSS pixel covers. */
 export interface MapView { x: number; z: number; m: number }
 interface Lines { areas: Map<number, Path2D>; coast: Path2D; borders: Path2D }
