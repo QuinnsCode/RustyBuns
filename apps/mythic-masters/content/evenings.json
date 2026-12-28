@@ -312,7 +312,7 @@
     ],
     "steps": [
       { "id": "tea", "goal": "Somebody has left tea by the road.", "spots": [
-        { "id": "cup", "on": "table", "who": "A tea table", "says": [
+        { "id": "cup", "on": "table", "look": "table", "who": "A tea table", "says": [
           "Four cups, one pot, nobody. A card says: TEA. HELP YOURSELF. PAY THE BOX.",
           "There is no box. There is a hole where a box was, and a lot of very small muddy hands."
         ], "replies": [
