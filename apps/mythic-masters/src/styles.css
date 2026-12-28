@@ -101,6 +101,9 @@ button.go { background: var(--hot); color: #1b1408; border-color: transparent; f
 .world-hud .lobby { pointer-events: auto; width: max-content; max-width: min(420px, 100%); margin-top: 6px; }
 .world-hud .together small { color: var(--dim); }
 .world-hud .together:not(.s-in) svg { color: var(--dim); }
+/* The tools of the road (src/world/tools.ts): yours are dim, and warm while they work. */
+.world-hud .tool { display: inline-flex; margin-left: 6px; opacity: .6; transition: opacity .4s, color .4s; }
+.world-hud.lamp-lit .tool.lamp, .world-hud.afloat .tool.canoe { opacity: 1; color: #ffc56e; }
 .world-hud .tier { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--hot); }
 .world-hud .tier.high-level { color: #ff6b6b; } .world-hud .tier.won { color: var(--hp); }
 .world-hud .arrive { position: absolute; left: 50%; top: 12%; transform: translateX(-50%); display: grid; justify-items: center; gap: 4px; width: max-content; max-width: calc(100% - 32px); text-align: center; color: #fff; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7), 0 0 18px rgba(0, 0, 0, 0.35); animation: arrive 3.2s ease both; }
@@ -120,6 +123,7 @@ button.go { background: var(--hot); color: #1b1408; border-color: transparent; f
 .titan-eye { pointer-events: auto; touch-action: none; user-select: none; position: fixed; left: 50%; bottom: calc(92px + env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; align-items: center; gap: 8px; width: max-content; padding: 8px 14px; background: #3a0d0a; color: #ffe3d6; border: 1px solid #c8412e; border-radius: 8px; pointer-events: none; }
 .titan-eye small { font-size: 12px; opacity: 0.85; } .titan-eye kbd { border: 1px solid currentColor; border-radius: 4px; padding: 0 5px; }
 @media (hover: none) and (pointer: coarse) { .titan-eye small { display: none; } } /* there, a thumb on the pill looks back */
+.titan-eye em { display: flex; align-items: center; gap: 6px; padding-left: 10px; border-left: 1px solid currentColor; font-style: normal; font-variant-numeric: tabular-nums; } .titan-eye em[hidden] { display: none; }
 .titan-eye.calm { background: #14261c; color: #d6f0dc; border-color: #4f8a62; }
 .titan-eye[hidden], .titan-soul[hidden] { display: none; }
 /* the shot of a titan rising has the screen to itself */
@@ -136,6 +140,7 @@ button.go { background: var(--hot); color: #1b1408; border-color: transparent; f
 /* down in a lair's dungeon the line stands clear of the doorway ahead */
 .world-hud.delving .place { display: none; } /* the trail and the map have nothing to say down here */
 @media (min-width: 701px) and (max-width: 1360px) { .world-hud.delving .toast { left: auto; right: 72px; transform: none; max-width: min(440px, calc(100% - 480px)); } }
+body:has(:is(.booktalk, .journal):not([hidden])) .world-hud .toast { visibility: hidden; } /* a page is open: the note waits behind it, its time stopped (view.ts), and comes back after */
 .world-hud.delving .toast { top: 16px; max-width: min(440px, calc(100vw - 24px)); }
 @media (max-width: 900px) { .world-hud.delving .toast { top: 162px; } }
 /* Over the mist of the closed piece you face: its name, and what opens the road. */
@@ -410,7 +415,14 @@ body:has(#hud[hidden]) .hud-chooser { display: none; }
 .eq-coach[hidden] { display: none; }
 .gapnote .demand .sig { display: inline; font-size: 16px; margin-left: 0.6em; }
 @keyframes gapnote-in { from { opacity: 0; transform: translateY(-10px) rotate(-3deg); } }
-@media (max-width: 640px) { .gapnote { top: 118px; width: calc(100vw - 28px); padding: 8px 12px 6px; } .gapnote .demand { font-size: 15px; } .eq-coach:not(.mm-guide) { top: 118px; left: 14px; right: 14px; width: auto; } }
+/* On a phone it lies between the bind box, a line taller when the box carries a note, and your beast's head (#8505). The
+   guide card takes the same place, so the scrap waits for it to go. */
+@media (max-width: 640px) {
+  .gapnote { top: 168px; width: calc(100vw - 28px); padding: 8px 12px 6px; } .gapnote.paper .demand { font-size: 18px; margin: 0; } .gapnote.paper .demand .sig { display: inline; font-size: 16px; margin-left: 0.5em; }
+  body:has(#hud .bind small) .gapnote { top: 191px; }
+  body:has(.mm-guide.in-fight:not([hidden])) .gapnote { visibility: hidden; }
+}
+@media (max-width: 640px) { .eq-coach:not(.mm-guide) { top: 118px; left: 14px; right: 14px; width: auto; } }
 @media (prefers-reduced-motion: reduce) { .gapnote { animation: none; } }
 /* Your ground's colour (Settings, Account): 64 swatches, 8 across; a friend's is crossed out, yours ringed. Over the tome's
    own .paper button look (tome.css), hover included. */
@@ -450,6 +462,7 @@ body:has(#hud[hidden]) .hud-chooser { display: none; }
 @media (min-width: 701px) and (max-width: 1360px) { .world-hud .arrive { top: 150px; } }
 /* On the trail, on a wide screen, the guide stands in the left margin under where you are, not over your own back. */
 @media (min-width: 900px) { .eq-coach.mm-guide:not(.in-fight) { top: 176px; left: 12px; right: auto; translate: none; transform: none; margin: 0; width: min(330px, 30vw); } }
-/* a message in the world while that card is up: in the space beside it, or under it where the card is across the top (#8259) */
-body:has(.mm-guide:not([hidden], .in-fight)) .world-hud:not(.delving) .toast { top: 62%; }
-@media (min-width: 900px) { body:has(.mm-guide:not([hidden], .in-fight)) .world-hud:not(.delving) .toast { top: 30%; left: calc(50% + 177px); max-width: calc(100% - 390px); } }
+/* a message in the world while that card is up: in the space beside it, or under it where the card is across the top (#8259);
+   a speech bubble keeps its own size and its place over a head (hangBubble in world/view.ts, #8520) */
+body:has(.mm-guide:not([hidden], .in-fight)) .world-hud:not(.delving) .toast:not(.bubble) { top: 62%; }
+@media (min-width: 900px) { body:has(.mm-guide:not([hidden], .in-fight)) .world-hud:not(.delving) .toast:not(.bubble) { top: 30%; left: calc(50% + 177px); max-width: calc(100% - 390px); } }

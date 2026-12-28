@@ -1113,13 +1113,23 @@ The game draws all of this over the models, and thus no model is built again. On
 
 ### A game can cut to a film set of its own
 
-A scene can show a different set from the game. Mythic Masters has 24 of these films: each of its eight mythics has an entrance, a finish when you bind it, and a finish when you lose. If the computer stutters during a film, the creature carries on from where it was, and does not jump across the picture.
+A scene can show a different set from the game. Mythic Masters has 24 of these films: each of its eight mythics has an entrance, a finish when you bind it, and a finish when you lose. The blue ox and the megalodon each have one film, for the first time you see them. If the computer stutters during a film, the creature carries on from where it was, and does not jump across the picture.
 
 <details><summary>More</summary>
 
 A director scene names the film and the second to show. `apps/mythic-masters/src/films/stage.ts` builds the set before the fight, prepares the shaders of every shot, and then draws the set in place of the arena. A film plays in full one time on each device. After that, the game plays only its best two seconds. Any key skips a film. With reduced motion, the camera does not move.
 
 If the set is not ready, the game plays the usual intro, and thus a fight never waits. `bun scripts/film-strips.ts <dir>` shoots each film as one page of frames, a frame for each half second. A reviewer can then read a film without playing it.
+
+</details>
+
+### The first ten minutes of Mythic Masters are easier to get into
+
+When you set out, you look down the road, and thus forward is the correct way. Your beasts walk at your sides and not in front of the camera. The first three keepers hold back while you learn. A person who only presses one button now wins most of the first fight. Near the first stone you can bind a wampus cat or a small teakettler. On a phone, you see almost all of your beast in a fight.
+
+<details><summary>More</summary>
+
+The foe stands off more, waits after it hits you and guards less, but its blows are as strong as before. After three keepers in the first region this stops. If your beast is very slow, the foe also comes a little nearer. The hodag's first fight thus takes about 25 seconds, not the full 99. `goEasy` and `KIND` in `apps/mythic-masters/src/opener.ts` hold the amounts. `bun scripts/first-fights.ts` measures them. On the page of starters, each beast fills its window and the button no longer covers the charts on a laptop.
 
 </details>
 
@@ -1203,11 +1213,21 @@ In the chase, each system opens on a short film. You follow the Commander from o
 
 Your fleet hunts. In the first film it coasts in dark and edge on, from rock to rock, while an enemy searchlight passes over the deck. Then it fires from so far off that the first beam goes wide and has to be walked onto the target. Every shot leaves a turret, a rail or a missile bay on the ship.
 
-Ships take a pounding first. The shield goes, then the plating, and only then does a shot reach something that matters. Asteroids crack, crumble and spill dust.
+Ships take a pounding first. The shield goes, then the plating, and only then does a shot reach something that matters. A ship that breaks throws torn plate, bent beams and snapped pipes, and no two pieces match. Asteroids crack, crumble and spill dust.
 
 Each weapon has one job. Beams strip a shield, iron rods and missiles finish a ship that has none, and slow shells split the rock she hides behind. A ship has one or two reactors, so she can feed her shield, her drives or her guns, but not all three. In Dead Water, five fighters go into an old war's wreckage beside a black hole, with mines, lightning and solar flares.
 
 Watch them in a row at `/?film=the-war`. Any key skips. The lines are in `apps/fleet-commander/scenes/`, and [the README](apps/fleet-commander/README.md) says when each film plays.
+
+</details>
+
+### Fleet Commander has a battle about reading the enemy
+
+Press Alkatra. Their fighters guard a carrier in one of three ways, and you have three calls. Each call beats one kind of guard. Keep a wing or two at home, or their bombers can sink your carriers. The battle never stops, so you pick your next call while your wings rearm.
+
+<details><summary>More</summary>
+
+She jumps away after five minutes. Pick a carrier to see the three calls as drawings, or press 1, 2 or 3. Press 4 to change how many wings stay home. Their guard is drawn on their fighters. You can also grab any wing by hand. The rules are in [the design notes](apps/fleet-commander/DESIGN.md), under "The call".
 
 </details>
 
@@ -1278,9 +1298,21 @@ Walk out of Agent World's common town and twelve lands we built are always there
 
 </details>
 
+### There is a world under the world in Mythic Masters
+
+At the back of the show cave in region 8 is a rope, with a warm wind behind it. Go under the rope and through a room of purple crystal. You come out on a ledge above a hall so big that a forest grows in it, under a hole in the roof. Across a river, a town is built up the far wall, and its lamps are lit.
+
+<details><summary>More</summary>
+
+Find the show cave's tape first, and then the rope lets you by. Burr waits on the ledge and has a job for you: three of the town's lamps are out. Light them, and Granny Tallow gives you a tape. Three wild beasts live down there. The way back is the way you came, about three and a half minutes each way.
+
+The sun comes through the hole at the true hour. At noon it lights the forest, and at night only the lamps are left.
+
+</details>
+
 ### Mythic Masters opens in a saucer you can look into
 
-Start a new game and you wake up strapped to a chair in a saucer. Two aliens came for someone taller and hairier. They put you back in the woods and leave you a book.
+Start a new game and you wake up strapped to a chair in a saucer. Two aliens came for someone taller and hairier. They put you back in the woods and leave you a book. Standing still they are nearly people; when the saucer calls, they run.
 
 <details><summary>More</summary>
 
@@ -1288,6 +1320,16 @@ Start a new game and you wake up strapped to a chair in a saucer. Two aliens cam
 - When you wake, one alien goes back over its form and the other cannot look. What each one says sits over its own head, at any screen size.
 - Any key still skips it, it is no longer than before, and Reduce motion holds the camera still.
 - `mythicMasters.saucer.at(t)` holds any second of it, and `bun scripts/opening-shots.ts <dir>` shoots it at desk and phone size.
+
+</details>
+
+### Climb a list of rivals, and play them against each other
+
+In Mythic Masters, the Book keeps a list of the people who want it, with the weakest first. There are eight steps, one in each region. Two groups stand on each step, and you must beat the leader of one. First you can tell one leader something about the other. The other leader then has one creature less, and remembers that you talked. The leader you told owes you a favour, and at the last step each favour makes the last team smaller.
+
+<details><summary>More</summary>
+
+The words and the teams are in `apps/mythic-masters/content/ladder.json`, and the rules are in `src/ladder.ts`. The game refuses a list that a player could not climb. The Compendium's Factions chapter shows the list. The Book's first page shows each pair that you have reached under Rivals, and you can follow it. See `docs/LADDER.md` in the app.
 
 </details>
 
@@ -1323,6 +1365,19 @@ The gear room teaches more than plugging a guitar in. At the chalkboard, **All 8
 - The steps are `SPLIT`, `LOOP`, `WALL_PLAY` and `SHEET` in `apps/fm-daw/src/studio/lessons.ts`, on `@rustybuns/gear`'s step checker, and `RIG_LESSONS` lists them for the gear room. Each starts from its own link too: `/studio.html?lesson=split`, `loop`, `wall` or `sheet`.
 - The sheet lesson reads the build sheet's own log (`shown` and `downloads` in `apps/fm-daw/src/kit/sheet.ts`). It runs only in the gear room, where B opens a sheet.
 - The tests are `apps/fm-daw/test/gear-room-lessons.test.ts` (each lesson walked on the room as it starts, with its mistake) and `apps/fm-daw/test/gear-room-lessons-journey.test.ts` (the split lesson started from the card and played through, then the sheet lesson).
+
+</details>
+
+### Qollab Studio: Learning mode, and your finished lessons follow you
+
+In the gear room and in a studio room, a switch at the top says **Live** or **Learn**. Live is the room as it always was. Learn puts the lessons you can open in a list beside the gear, with a tick on each one you finished. Pick one on this room's gear and it starts where you stand. The others open in a new tab, so you do not leave the room. Signed in, your finished lessons are kept on your account, so they are ticked on every computer you sign in on. The ones you finished before you signed in move over by themselves.
+
+<details><summary>More</summary>
+
+- Learning mode is your own view: the other people in the room do not see it. It lasts until you switch it off or close the browser tab. On a phone the switch is one button and the list is a sheet at the foot, which steps aside while a lesson runs.
+- The list follows the lesson lock (`apps/fm-daw/src/lesson-lock.ts`): signed out, it is the lessons you can still look inside.
+- Lessons are only ever added to the account, never taken away, so two computers cannot undo each other and a send that fails is sent again by the next page. If two people sign in on one browser, each has their own list.
+- The switch and the list are `apps/fm-daw/src/studio/learning-mode.ts`. The account's half is `/lessons` in `src/layout-store.ts`, the page's half `src/lessons-keep.ts`. The journey test is `apps/fm-daw/test/learning-mode-journey.test.ts`.
 
 </details>
 
@@ -1397,13 +1452,14 @@ In a studio, sitting down puts you on a track of the room's QDAW sesh, and the d
 
 ### Qollab Studio: Build, pick a room and walk in
 
-The Studio lane is now called **Build**, and it opens like a game's level select. Press a room's picture, switch its drums, keys, bass, guitar, mic or decks on or off, and press **Go**: you are standing in it. The ready-made rooms and the setups you saved are side by side. **Save** keeps what you picked, on your account when you are signed in. Anyone you invite walks into the same room.
+The Studio lane is now called **Build**, and it opens like a game's level select. Press a room's picture, switch its drums, keys, bass, guitar, mic or decks on or off, and press **Go**: you are standing in it. The ready-made rooms and the setups you saved are side by side. **Save** keeps what you picked, on your account when you are signed in. Anyone you invite walks into the same room. A setup you saved has **Take it live**: one press makes an event with that gear and gives you the link to send.
 
 <details><summary>More</summary>
 
 - It is on the front door (**Pick your room** in the Build lane), on the level select's Build page, and first on the Green Room's **Build** tab. That tab took in the old Studio tab, so your tools and the things you made are under it.
 - What you add stands on clear floor, never in a wall, on another instrument or in the doorway. In a small room with no space left, it says so.
 - The picker is `apps/fm-daw/src/build-start.ts`; what goes in a room is `outfit` in `src/studio/setup.ts`, on the studio builder's own edits. A setup is saved as a design, so Stage Builder opens it too. The lane's id is still `studio`, so old links work. The test is `test/build-start-journey.test.ts`.
+- **Take it live** needs an eqosys sign-in. The doors open when you walk in, so a guest who is early waits. If it stops half way it says so, and pressing again finishes the same event. It is in `apps/fm-daw/src/studio/take-live.ts`, and the test is `test/take-live-journey.test.ts`.
 
 </details>
 
@@ -2050,6 +2106,28 @@ The Electrical engineering path reaches the gear you play, with five lessons: wh
 
 </details>
 
+### See what we are doing, and pick one
+
+In Mythic Masters, the Book's first page now sorts everything you can do into five kinds: Story, Rivals, Side, Hunt and Catch. Tap one, and the line on the trail and the mark on the map point at it. Tap a creature you do not have, and you start to track it. Each sign you find makes the ring on your map smaller. If you meet the creature inside the ring, it is a little easier to bind.
+
+<details><summary>More</summary>
+
+- Each line says what to do, where it is, how far off it is and what you get. The nearest come first. When you finish something, the Book says in one line what that opened.
+- `src/quests.ts` reads the list from the save and keeps no copy of any quest's state. `src/world/tracks.ts` holds the hunts: a real den, three signs and a ring that goes round every den it could still be. The words are in `content/quests.json`. Agents use `mythicMasters.doing`.
+- In the Pine Barrens the Second Opinion now turn up right after your first won fight.
+
+</details>
+
+### Tools of the road
+
+In Mythic Masters, you now carry two tools that change where you can go. Wren's lamp lights itself after dark. It shows marks on the ground that point back to the lit paths, and the wild ones keep back a little. The canoe is yours after you carry it over the portage. Walk into a lake or a slow river, and you paddle across it.
+
+<details><summary>More</summary>
+
+You do not press a key to use a tool, and thus it works the same on a keyboard, a phone and a gamepad. Wren gives you the lamp after the first quest of the Lamplighters. If your saved journey already has the quest or the portage behind it, you get the tool the next time you walk. The words are in `content/tools.json`. Agents read `mythicMasters.world.state().tools`.
+
+</details>
+
 ### Evenings beside the trail
 
 In Mythic Masters, five small stories now wait beside the trail, and each one takes about five minutes. You watch for odd lights from a fire tower. You flood a cranberry bog. You settle a feud, rebuild a wooden hodag for a fair, and carry a canoe on your head. Each story leaves something behind that stays on your map.
@@ -2062,7 +2140,7 @@ A story opens when you reach its part of the trail. A gold mark on the map shows
 
 ### People and odd things on the road
 
-In Mythic Masters, three con artists called the Second Opinion wait for you once in every region. One says the Earth is hollow, one says it is flat, and one says there is no Earth. They want the Book for their show. Between the stones you also find 42 chance meetings, and your answers come back to you later on the road.
+In Mythic Masters, three con artists called the Second Opinion wait for you once in every region. In the first one, they turn up as soon as you win a fight. One says the Earth is hollow, one says it is flat, and one says there is no Earth. They want the Book for their show. Between the stones you also find 42 chance meetings, and your answers come back to you later on the road.
 
 <details><summary>More</summary>
 
@@ -2108,7 +2186,7 @@ Each region's sighting-board towns are built from that region's own buildings. T
 
 <details><summary>More</summary>
 
-- Mythic Masters keeps one building kit per region in `src/world/town-kits.ts`: the rooms, the furniture, the board, where the staff stand, and the look of the fronts. The room names and the staff's lines are in `content/towns.json`. The factions' rumours are passed on by whoever holds the same job in that town. A test walks every kit's floor and checks that the board, every person and the door can be reached.
+- Mythic Masters keeps one building kit per region in `src/world/town-kits.ts`: the rooms, the furniture, the board, where the staff stand, and the look of the fronts. The room names and the staff's lines are in `content/towns.json`. The factions' rumours are passed on by whoever holds the same job in that town. A test walks every kit's floor and checks that the board, every person and the door can be reached. The camera follows you out through a wall, and whatever would stand between it and you there isn't drawn (`clearSight` in `src/world/town-view.ts`).
 
 </details>
 
@@ -2118,7 +2196,7 @@ Each of the first eight regions has one city beside its trail, and you can see i
 
 <details><summary>More</summary>
 
-- Mythic Masters lays each city out in `src/world/city-plans.ts`, as floors, buildings and things on a plan in metres. `src/world/cities.ts` has the walking, the six and the passers-by, with no drawing in it. The names and lines are in `content/cities.json`. A test walks every plan from the gate to each of the six, by day and by night.
+- Mythic Masters lays each city out in `src/world/city-plans.ts`, as floors, buildings and things on a plan in metres. `src/world/cities.ts` has the walking, the six and the passers-by, with no drawing in it. The names and lines are in `content/cities.json`. A test walks every plan from the gate to each of the six, by day and by night. A shop's awning isn't drawn while it is between the camera and you (`src/world/sight.ts`, shared with the towns).
 - `src/world/people.ts` dresses the shared human from `packages/models` by role. The towns and the society lodges use the same people.
 
 </details>
@@ -2693,21 +2771,23 @@ In Mythic Masters, each region now has its own kind of land: mesas and arches in
 
 ### Caves you walk down into, on real underground ground
 
-In Mythic Masters, each playable region has a cave mouth on its open ground. Walk in and you go down through 3 to 6 chambers. You wade a pool, push through a squeeze and drop off a ledge into the deepest chamber, where the region's wild ones wait a level or two higher beside a cache. A long slope takes you back up.
+In Mythic Masters, each playable region has a cave mouth on its open ground. Walk in and you go down through 3 to 6 chambers. You wade a pool, push through a squeeze and follow a low passage out onto a ledge over the great room: a hall about 15 m high, where the region's wild ones wait a level or two higher beside a cache. In the desert it is 24 m high, daylight falls through a hole in its roof, and at dusk the bats leave by it. A long slope takes you back up.
 
 <details><summary>More</summary>
 
-`src/world/caves.ts` is a pure layout, seeded from the region's number. Chambers are discs and tunnels are lines, and each has its own floor height. A step climbs no more than 45 cm and drops any distance, so a ledge goes one way only. Each region has its own theme: a bog-iron mine, a coal seam with rails and carts, a talus cave, a lava tube with a skylight, a sea cave with a wreck, a slot canyon mine, a drowned sinkhole and a show cave. `src/world/cave-view.ts` draws it. Agents use `world.enterCave(id)`, `standCave(x, z)` and `state().cave`.
+`src/world/caves.ts` is a pure layout, seeded from the region's number. Chambers are discs and tunnels are lines, and each has its own floor height. A step climbs no more than 45 cm and drops any distance, so a ledge goes one way only. Each region has its own theme: a bog-iron mine, a coal seam with rails and carts, a talus cave, a lava tube with a skylight, a sea cave with a wreck, a slot canyon mine, a drowned sinkhole and a show cave. `src/world/cavity.ts` carves the whole cave as one hollow, so its walls have no gaps, and `src/world/formations.ts` grows the stalagmites, columns, curtains and rimmed pools, always off the floor you walk. `src/world/cave-light.ts` works out the lamplight once as you walk in. Agents use `world.enterCave(id)`, `standCave(x, z)`, `faceCave(x, z)` and `state().cave`.
 
 </details>
 
 ### Titans: legends too big to fight, that you run from
 
-In Mythic Masters, some legends are too big to fight. A 60 m megalodon hunts off the Pine Barrens coast, a 300 m leviathan off the Pacific Northwest, and a blue ox 90 m tall walks the Great North Woods. The birds go up, the ground shakes, and it comes. Run, or hide in the trees, at a fire, in a town or at a cave mouth. If it gets you, the Book pulls your soul back to your last fire and complains about it. You lose nothing you bound. A titan of the sea comes up only in deep water. The first time the ox finds you, it rises in a film of its own: one of the hills across the lake stands up.
+In Mythic Masters, some legends are too big to fight. A 60 m megalodon hunts off the Pine Barrens coast, a 300 m leviathan off the Pacific Northwest, and a blue ox 90 m tall walks the Great North Woods. The birds go up, the ground shakes, and it comes. Run, or hide in the trees, at a fire, in a town or at a cave mouth. If it gets you, the Book pulls your soul back to your last fire and complains about it. You lose nothing you bound. A titan of the sea comes up only in deep water. The first time the ox finds you, it rises in a film of its own: one of the hills across the lake stands up. Running from the ox is a chase: it gets faster, the world shows you which way to run, and getting away pays.
 
 <details><summary>More</summary>
 
-`src/world/titans.ts` holds the rules with no drawing: the titans as data, the phases (omen, rise, hunt, leave), and one step of a hunt. The world clock and the region decide when one rises, about one day in three, so a party sees the same one. With friends near, one page leads the hunt and tells the room once a second where the titan is, and the others follow it. So it rises in one place and goes for one of you, on every screen. Each titan is faster than you and much slower to turn. The ox aims each hoof at where you stood when it lifted, a shadow shows where it will land, and its print fills to a pond. The film plays when you walk alone, and the hunt waits for it. Any key skips it, and then you have three seconds to run. Live through one and the Book writes its page. The words are in `content/titans.json`. Agents use `mythicMasters.titans.summon(id)`, `stage(id)`, `skipTo(phase)` and `state()`; a person uses "Summon a titan" in the Cmd+K menu.
+Running from the ox is a chase you play. Smoke stands over every fire, cabin and door it can't follow you to, and birds fly past you toward the one to run for. Its hooves knock the trees down and shake the ground harder as it gets close. It gets faster twice, so running straight away is not enough. Cut through trees to slow it, cross water to bog it down, or run across its path, because it turns slowly. You get away when you reach safety, when it loses you, or when you outlast it. Every beast in your line-up gets XP for the distance you ran, and your best run is kept in the Book.
+
+`src/world/titans.ts` holds the rules with no drawing: the titans as data, the phases (omen, rise, hunt, leave), and one step of a hunt. The world clock and the region decide when one rises, about one day in three, so a party sees the same one. With friends near, one page leads the hunt and tells the room once a second where the titan is, and the others follow it. So it rises in one place and goes for one of you, on every screen. Each titan is faster than you and much slower to turn. The ox aims each hoof at where you stood when it lifted, a shadow shows where it will land, and its print fills to a pond. The film plays when you walk alone, and the hunt waits for it. Any key skips it, and then you have three seconds to run. Live through one and the Book writes its page. The words are in `content/titans.json`. The ox's chase is `stepChase`, `refugeFor` and `GAITS` in `titans.ts`, and `src/world/chase-view.ts` draws the smoke, the birds, its shadow and the falling trees. With friends near, each of you gets away alone and the ox hunts on; alone, it turns to go. Agents use `mythicMasters.titans.summon(id)`, `stage(id)`, `skipTo(phase)` and `state()` (`run` is your metres, near misses and how it ended); a person uses "Summon a titan" in the Cmd+K menu.
 
 </details>
 

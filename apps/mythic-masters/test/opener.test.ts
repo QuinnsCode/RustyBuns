@@ -2,7 +2,9 @@
 // round, and each opening does what it says: a read comes in, a guard covers up, a flying knee leaps in and swings.
 import { expect, test } from "bun:test";
 import { bot, type Bot } from "../src/bot.ts";
-import { FEEL, FEELS, opening, REACT, temper, type Opening } from "../src/opener.ts";
+import { atLevel, sections, START_LEVEL, STARTERS } from "../src/journey.ts";
+import { closeIn, FEEL, FEELS, goEasy, KIND, kindnessOf, opening, REACT, temper, type Opening } from "../src/opener.ts";
+import { REGIONS } from "../src/regions.ts";
 import { creature } from "../src/roster.ts";
 import { IDLE, newMatch, step, type Match } from "../src/sim.ts";
 
@@ -76,4 +78,47 @@ test("with no feel given, the bots fight like feel b", () => {
     return states.join();
   };
   expect(fight()).toBe(fight("b"));
+});
+
+// Someone new runs at the foe and mashes one button. Before the first fights eased off, that won 1 in 50 of them.
+test("a masher wins most of their first fight with any of the five, and the kindness is gone after three keepers", () => {
+  const first = sections(REGIONS[0]!)[0]!, foe = atLevel(creature(first.keeper), first.level, true), rounds = 16;
+  const wins = STARTERS.map((id) => {
+    let won = 0;
+    for (let seed = 1; seed <= rounds; seed++) {
+      const m = newMatch(atLevel(creature(id), START_LEVEL), foe), hand = closeIn(), b = goEasy(temper(bot(1, seed), 1, seed), 1, seed, KIND[0]);
+      while (!m.over) {
+        const me = m.f[0], o = m.f[1], dx = o.pos.x - me.pos.x, dz = o.pos.z - me.pos.z, d = Math.hypot(dx, dz) || 1;
+        step(m, [hand(m, { ...IDLE, mx: dx / d, mz: dz / d, light: m.tick % 30 < 15 }), b(m)]);
+      }
+      if (m.winner === 0) won++;
+    }
+    return won / rounds;
+  });
+  expect(Math.min(...wins)).toBeGreaterThan(0.4);
+  expect(wins.reduce((a, b) => a + b) / wins.length).toBeGreaterThan(0.7);
+  const plain: Bot = () => IDLE;
+  expect(goEasy(plain, 1, 1, 0)).toBe(plain);
+});
+
+// A foe standing off held its gap, and the hodag, under half its pace, walked after it for 93 to 98 s of a 99 s round (#8494).
+test("the hodag can walk up to its first foe: the fight ends well inside the clock", () => {
+  const first = sections(REGIONS[0]!)[0]!, foe = atLevel(creature(first.keeper), first.level, true), rounds = 16;
+  let ticks = 0;
+  for (let seed = 1; seed <= rounds; seed++) {
+    const m = newMatch(atLevel(creature("hodag"), START_LEVEL), foe), hand = closeIn(), b = goEasy(temper(bot(1, seed), 1, seed), 1, seed, KIND[0]);
+    while (!m.over) {
+      const me = m.f[0], o = m.f[1], dx = o.pos.x - me.pos.x, dz = o.pos.z - me.pos.z, d = Math.hypot(dx, dz) || 1;
+      step(m, [hand(m, { ...IDLE, mx: dx / d, mz: dz / d, light: m.tick % 10 < 5 }), b(m)]);
+    }
+    ticks += m.tick;
+  }
+  expect(ticks / rounds / 60).toBeLessThan(75);
+});
+
+test("only a keeper or a wild one on the first road holds back: a lair's hunt never does", () => {
+  const road = { region: 1, kind: "keeper" };
+  expect([0, 1, 2, 3].map((beaten) => kindnessOf(road, beaten))).toEqual([...KIND, 0]);
+  expect(kindnessOf({ region: 1, kind: "wild" }, 0)).toBe(KIND[0]);
+  for (const t of [{ region: 1, kind: "wild", hunt: "rougarou" }, { region: 1, kind: "wild", caught: true }, { region: 1, kind: "rival" }, { region: 1, kind: "mythic" }, { region: 2, kind: "keeper" }]) expect(kindnessOf(t, 0)).toBe(0);
 });

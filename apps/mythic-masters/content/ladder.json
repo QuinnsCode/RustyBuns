@@ -1,0 +1,134 @@
+{
+  "title": "People Who Want Me",
+  "intro": "I keep a list. Everyone who wants me, feeblest first. Work your way up. Try not to die near the bottom, it is embarrassing.",
+  "last": "This line is mine. Do not ask.",
+  "rungs": [
+    {
+      "n": 1, "k": 5, "size": 3, "book": "One down. That was the bottom of the list. A strong goose could have done it.",
+      "quarrel": "The crew sells the cooks' back-door plates as genuine monster food. Four dollars a plate.",
+      "sides": [
+        { "id": "level", "group": "The Second Opinion", "leader": "Captain Horace Level", "wear": "opinion", "team": ["jackalope", "squonk", "hodag"],
+          "hail": "Halt! I command three ships, two of them imaginary. Hand over that book, or face my fleet.",
+          "tip": "The cooks spit in the plates you sell.", "thanks": "In the plates? I have been EATING the plates. Right. Those cooks will rue the day. I owe you one, sailor.",
+          "grudge": "You told the cooks where we park. There is soup in the engine. SOUP.",
+          "won": "I am not beaten. The world is flat and I am lying on it.", "lost": "Victory! Quick, somebody sell a photograph of it." },
+        { "id": "brill", "group": "The Salt and Ember Society", "leader": "Head cook Ada Brill", "wear": "trade", "team": ["agropelter", "squonk", "jackalope"],
+          "hail": "Every one of these had supper at my back door. They would do anything for my gravy. Shall we find out?",
+          "tip": "The Second Opinion are selling your plates.", "thanks": "Selling them? Those plates are for the poor hungry horrors. Leave the Captain to me. There will be soup. I owe you a supper.",
+          "grudge": "So you are the one who said I spit. I have never spat in my life. I am starting today.",
+          "won": "Well fought. Sit down, you are thin as a rake. Nobody leaves here hungry.", "lost": "Told you. Gravy." }
+      ]
+    },
+    {
+      "n": 2, "k": 8, "size": 3, "book": "Two. They made a great deal of noise about it, but then they would.",
+      "quarrel": "The trains shake the bells out of tune. The bells make the cargo hum.",
+      "sides": [
+        { "id": "cole", "group": "The Bell-Founders", "leader": "Foundress Hepsy Cole", "wear": "trade", "team": ["mothman", "kongamato", "raiju"],
+          "hail": "I tune bells for creatures the size of barns. You are a triangle, dear. One small ting.",
+          "tip": "The night train goes past at ten, on purpose.", "thanks": "On purpose! I have retuned the big one nine times. I shall ring it on their track. One owed, and I never forget a note.",
+          "grudge": "Somebody told the trains when we pour. A bell cast in a shaking shed sounds like a dropped cow. Listen. That is you, that is.",
+          "won": "Hm. You rang true. I hate that.", "lost": "And that was only the dinner bell." },
+        { "id": "crane", "group": "The Unmarked Trains", "leader": "Dispatcher Hollis Crane", "wear": "trade", "team": ["wampus-cat", "hoop-snake", "splintercat"],
+          "hail": "You are not on my timetable. Things that are not on my timetable get moved to a siding.",
+          "tip": "The bell shed pours at midnight. Shaking ruins it.", "thanks": "Does it, now. The ten o'clock could be the midnight. Purely by accident. The railway owes you one ticket.",
+          "grudge": "A bell the size of a cottage is hanging over my main line. The cargo has been singing for two days. It only knows the one song.",
+          "won": "Delayed. I have never once been delayed.", "lost": "Departed on time. You did, I mean." }
+      ]
+    },
+    {
+      "n": 3, "k": 2, "size": 3, "book": "Three. I dislike them both. One sort wants to set fire to things near me, and so does the other.",
+      "quarrel": "Who lights the logging camps: oil, or beeswax.",
+      "sides": [
+        { "id": "boudreaux", "group": "The Lamp-Oil Merchants", "leader": "Merchant Delphine Boudreaux", "wear": "trade", "team": ["teakettler", "loveland-frogman", "lizard-man"],
+          "hail": "Thirty lamps in this camp and every one wants oil. That book would burn for a week. I only mention it.",
+          "tip": "The beekeepers told the camp your oil smells of fish.", "thanks": "It IS fish. That is not the point. Marigold Ash is about to have a very sticky evening. I will remember you, cher.",
+          "grudge": "Thirty candles, where my thirty lamps were. Somebody has been talking to bees.",
+          "won": "All right. You have put my light out. Politely, I will give you that.", "lost": "Do not feel bad. It is dark out here. You could not have seen it coming." },
+        { "id": "ash", "group": "Beekeepers of the Wild Comb", "leader": "Head keeper Marigold Ash", "wear": "trade", "team": ["beast-of-bray-road", "agropelter", "sasquatch"],
+          "hail": "One spoon of this honey and a bear sleeps till spring. I brought the jar. I also brought the ones who will not eat it.",
+          "tip": "The oil lady wants to burn out your wild combs.", "thanks": "She said that? Out loud? Forty thousand bees heard you too. They say thank you. They say they owe you.",
+          "grudge": "Fish oil. In my smoker. The bees have written you a letter. It is mostly stings.",
+          "won": "You are quick. The bees like quick. They have decided not to.", "lost": "Shh. Have a lie down. Everybody does in the end." }
+      ]
+    },
+    {
+      "n": 5, "k": 8, "size": 4, "book": "Halfway. The next lot have uniforms and pensions. It gets worse from here, and better dressed.",
+      "quarrel": "The things frozen in the ice came off the wrecks. So whose are they?",
+      "sides": [
+        { "id": "lind", "group": "The Ice-Cutters' Union", "leader": "Union boss Gunnar Lind", "wear": "trade", "team": ["yeti", "wolpertinger", "fur-bearing-trout", "hidebehind"],
+          "hail": "We cut it, we carry it, we own it. Whatever is inside is extra. There is room in block nine for a book.",
+          "tip": "The wreck crew saw through your ice at night to get their things back.", "thanks": "At night? Without a union card? Then we are on strike. Against them. With hooks. The union pays what it owes.",
+          "grudge": "Forty blocks, all floated off in the dark. A little bird told the wreck crew where. I have looked at the bird. It is you.",
+          "won": "Melted. By an amateur. Do not tell the lads.", "lost": "Cold, is it not? You get used to it. Then you get counted." },
+        { "id": "thorne", "group": "The Ship Graveyards", "leader": "Wreck-master Abel Thorne", "wear": "trade", "team": ["champ", "dover-demon", "kelpie", "loveland-frogman"],
+          "hail": "Eight thousand ships under this lake. I know each one by name. I have a nice quiet spot for yours.",
+          "tip": "The ice union is selling your drowned cargo by the block.", "thanks": "Some things sank for a reason. They have been putting them in DRINKS. We sail tonight. The drowned owe you one, and so do I.",
+          "grudge": "Hooks through the hull of the only boat I have that floats. You did not hold the hook. You only pointed.",
+          "won": "Down with all hands. Well. That makes eight thousand and one.", "lost": "There. Lie still. It is peaceful, being a wreck." }
+      ]
+    },
+    {
+      "n": 4, "k": 7, "size": 4, "book": "Five. That one filled in a form about it. I should like it kept for me.",
+      "quarrel": "Protocol QUIET. The Office seizes what the Institute measures.",
+      "sides": [
+        { "id": "pell", "group": "The Office", "leader": "Agent Pell", "wear": "office", "team": ["hodag", "flatwoods-monster", "beast-of-bray-road", "snallygaster"],
+          "hail": "This is a formal stop. Step 1. Put down the Book. There is no Step 2 for people who do Step 1.",
+          "tip": "The Institute keeps nine creatures it never put on a form.", "thanks": "Nine. Without a form. I must sit down. Agent Quist, bring the large stamp. The Office notes that it owes you. The note is in triplicate.",
+          "grudge": "The Institute sent us a bill for the use of our own cage. It gave your name as the reference.",
+          "won": "The Office does not lose. It adjourns. The Office has now adjourned.", "lost": "The stop is complete. Please sign for your bruises." },
+        { "id": "carrow", "group": "The Halloway Institute", "leader": "Ms. Carrow", "wear": "institute", "team": ["squonk", "splintercat", "wampus-cat", "sasquatch"],
+          "hail": "I count things for a living. I count one Book. I count four creatures that will help you give it to me.",
+          "tip": "The Office will be at your cold room by nine.", "thanks": "Then the cold room will be empty by eight. I will send the Office an invoice. You are now in the column of people we owe. It is a short column.",
+          "grudge": "The Office took nine specimens and one kettle. The kettle was mine. I have moved you to another column.",
+          "won": "The result does not support my plan. I will cut the plan.", "lost": "The result is as expected. Thank you for your data." }
+      ]
+    },
+    {
+      "n": 6, "k": 7, "size": 4, "book": "Six. My pages went warm while that was happening. We will not discuss it.",
+      "quarrel": "Deepcut blasts in the wrong-way hours. The Lodge keeps those hours, and wants them kept short.",
+      "sides": [
+        { "id": "lusk", "group": "The Deepcut Company", "leader": "Dr. Hesper Lusk", "wear": "deepcut", "team": ["olgoi-khorkhoi", "chupacabra", "grootslang", "emela-ntouka"],
+          "hail": "Hello, Claimant. Four units were kept for you. How much does it hurt when a page is torn? You do not need to answer. I will find out.",
+          "tip": "The sundial people write down every blast you make.", "thanks": "Every one? How careful of them. Their dial will be cleared. A favour has been entered against the company. Do not lose the slip.",
+          "grudge": "The Lodge turned every clock on my site by one hour. Two shifts were blasted at lunch. Nobody was hurt. I was annoyed.",
+          "won": "Interesting. That was not on the sheet. I will need a new sheet.", "lost": "As expected. Mark it down. Next." },
+        { "id": "ocampo", "group": "The Lodge of the Long Shadow", "leader": "Dialwright Inez Ocampo", "wear": "trade", "team": ["sphinx", "sasabonsam", "manticore", "chupacabra"],
+          "hail": "Your shadow is pointing the wrong way. That gives us four minutes in which nothing counts. Shall we?",
+          "tip": "Deepcut blasts in your wrong-way hours, so nobody hears.", "thanks": "In MY hours? Then their clocks and I will have a word. We keep exact accounts here. You are owed one hour. Spend it well.",
+          "grudge": "Our dial is gravel. Someone told the company that we write things down. I have written that down.",
+          "won": "Your time, then. I will make a note of when.", "lost": "And time. That was three minutes, eleven seconds." }
+      ]
+    },
+    {
+      "n": 7, "k": 4, "size": 5, "book": "Seven. One more, and it is a bad one. You may be frightened now. I will wait.",
+      "quarrel": "The boats at Barataria: what they carry, and who gets to stop them.",
+      "sides": [
+        { "id": "pell-again", "group": "The Office", "leader": "Agent Pell, with a boat", "wear": "office", "team": ["black-shuck", "gevaudan", "snallygaster", "flatwoods-monster", "ozark-howler"],
+          "hail": "This is a second formal stop. The first form was wrong. This form is longer. The creatures are also longer.",
+          "tip": "The Lamplighters sail at two, with no lights on.", "thanks": "No lights. That is a breach of nine rules. We will meet them at half past one. The Office owes you a second time. It has started a folder.",
+          "grudge": "Our boat now has a hole. The hole has a neat lamp drawn round it. The Lamplighters say that you send your regards.",
+          "won": "Agent Quist, write this down. No. Do not write this down.", "lost": "The second stop is complete. It went much better than the first stop." },
+        { "id": "ashby", "group": "The Lamplighters", "leader": "Wren Ashby", "wear": "lamplighters", "team": ["rougarou", "leshy", "kelpie", "puca", "sasquatch"],
+          "hail": "I like you, Bearer. I do not like what you carry. These five walk with me. Nobody made them. Show me that you can say the same.",
+          "tip": "The Office has a boat, and it leaks on the left.", "thanks": "On the left. Good. They will be home by breakfast, and wet. We pay what we owe. Look for a lamp when you need one.",
+          "grudge": "The suits were at the dock before we were. Someone gave them the hour. Three creatures are still out there in the reeds.",
+          "won": "You were fair to them. I saw it. Go on up, and keep a light with you.", "lost": "Sit by the lamp a minute. It was close. It was not, but sit." }
+      ]
+    },
+    {
+      "n": 8, "k": 10, "size": 6, "book": "All eight. I have crossed them out so hard that the pen went through. You did well. I will deny I said it.",
+      "quarrel": "The leases. Deepcut holds one on every cave there is, and the Underkin live in them.",
+      "sides": [
+        { "id": "slake", "group": "The Deepcut Company", "leader": "Site Director Orrin Slake", "wear": "deepcut", "team": ["ozark-howler", "grootslang", "minotaur", "olgoi-khorkhoi", "hydra", "tarasque"],
+          "hail": "Welcome to head office. Mind the step. Your claim has been reviewed. It has been cleared. Six units will now clear you.",
+          "tip": "", "thanks": "",
+          "grudge": "Water is coming up through the car park. It is singing. Somebody has been talking to the squatters.",
+          "won": "This site is closed. All leases are returned. Please leave by the way you came in. I would like to come with you.", "lost": "Your visit is complete. Please rate it on the way out." },
+        { "id": "tallow", "group": "The Underkin", "leader": "Granny Tallow", "wear": "underkin", "friend": true, "team": [],
+          "hail": "Hello, Upstairs. No, we do not fight. We have candles and knots. He has a front door. Tell us which one, and we will be in behind it.",
+          "tip": "Slake is at the front gate. The back one is open.", "thanks": "The back one. Bless you. We will go and undo a few knots. Everyone who owes you is down there already, waiting to be asked.",
+          "grudge": "", "won": "", "lost": "" }
+      ]
+    }
+  ]
+}

@@ -258,9 +258,10 @@ export async function materialize(env: Env, owner: string, repo: string, path: s
   if (!h) return { error: "no such file", status: 404 };
   const got = await readText(h.handle, h.branch, path);
   if ("error" in got) return got;
-  const r = await env.DB.prepare("INSERT OR IGNORE INTO files (owner, repo, path) VALUES (?, ?, ?)").bind(owner, repo, path).run();
-  // Two people opening it at once: only the one whose row landed seeds the DO.
-  if (r.meta?.changes) await toFile(env, owner, repo, path, "upstream", "ops", { method: "POST", body: JSON.stringify({ ops: fromText(got.text.replace(/\n$/, "")) }) });
+  // The lines before the row, so nobody reads the file empty (#8479). Two people opening it at once: `ifRev: 0` lets one seed the DO; the other's 409 says it's done.
+  const seeded = await toFile(env, owner, repo, path, "upstream", "ops", { method: "POST", body: JSON.stringify({ ops: fromText(got.text.replace(/\n$/, "")), ifRev: 0 }) });
+  if (!seeded.ok && seeded.status !== 409) return { error: "couldn't open the file, try again", status: seeded.status };
+  await env.DB.prepare("INSERT OR IGNORE INTO files (owner, repo, path) VALUES (?, ?, ?)").bind(owner, repo, path).run();
   return { ok: true };
 }
 

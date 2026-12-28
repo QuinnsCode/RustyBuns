@@ -19,6 +19,16 @@ test.each([["a desk", 16 / 9], ["a phone", 390 / 844]] as const)("both bodies ar
   }
 });
 
+// #8494: with only its middle held in, your own beast ran off the right of a phone.
+test.each([small, middling, tall])("on a phone, all but the edge of your own body is in the frame", (b) => {
+  const me = { x: 0, y: 0, z: 0 }, aspect = 390 / 844, side = Math.atan(Math.tan((55 * Math.PI) / 360) * aspect);
+  for (const d of [3, 6, 10]) {
+    const them = { x: d, y: 0, z: 0 }, cam = standAt(me, 0, frameDuel(me, them, b, middling, aspect)), { yaw } = aimFrom(cam, me, them, b, middling, aspect);
+    const off = Math.atan2(-cam.z, -cam.x) - yaw, half = Math.asin(b.radius / Math.hypot(cam.x, cam.z));
+    expect((side - (Math.abs(off) - half)) / (2 * half)).toBeGreaterThan(0.8);
+  }
+});
+
 test("near, it stands closer than when they part, and lower than your own head", () => {
   const me = { x: 0, y: 0, z: 0 }, near = frameDuel(me, { x: 2, y: 0, z: 0 }, middling, middling, 16 / 9), far = frameDuel(me, { x: 9, y: 0, z: 0 }, middling, middling, 16 / 9);
   expect(near.back).toBeLessThan(far.back);

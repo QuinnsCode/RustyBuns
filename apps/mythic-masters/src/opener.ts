@@ -8,7 +8,7 @@
 import { mulberry32 } from "@rustybuns/util";
 import { atan2, cos, hypot, sin } from "./dmath.ts";
 import type { Bot } from "./bot.ts";
-import { ARENA, IDLE, type Fighter, type Input } from "./sim.ts";
+import { ARENA, IDLE, type Fighter, type Input, type Match, sweep } from "./sim.ts";
 
 export type Opening = "read" | "guard" | "knee";
 /** The share of rounds each opening is picked for. */
@@ -66,6 +66,61 @@ export function temper(inner: Bot, side: 0 | 1, seed: number, plan?: Opening, fe
   };
   tempered.opening = open;
   return tempered;
+}
+
+/** How much a foe holds back (0 to 1) while you learn, by the keepers you have beaten in the first region: the first three
+ *  fights ease off, and from then on nobody is kind. scripts/first-fights.ts measures what it does. */
+export const KIND = [1, 0.85, 0.65] as const;
+/** How far this fight's foe holds back: only a keeper or an ordinary wild one on the first region's road, less with each
+ *  keeper `beaten` there. A lair's hunt, the night's stalker, a rival and a mythic are as hard as they ever were. */
+export const kindnessOf = (t: { region: number; kind: string; hunt?: unknown; caught?: unknown }, beaten: number): number =>
+  t.region === 1 && (t.kind === "keeper" || t.kind === "wild") && !t.hunt && !t.caught ? KIND[beaten] ?? 0 : 0;
+/** Ticks a kind foe's mind is made up for: stand off, or come on. */
+const MIND = 36;
+/** The share of its pace it walks at while it stands off. */
+const DAWDLE = 0.3;
+/** Against one of yours with under half its pace (the hodag), how much of that sideways walk goes toward you. A walk with half
+ *  or less keeps its gap (sim ORBIT), so it slid back as fast as the hodag came on, and the first fight ran out the clock. */
+const NEARER = 0.6;
+/** `inner`, holding back by `kind`: it stands off and circles for some of the time, it lets you up after it has hit you, and
+ *  its guard is down oftener. It hits as hard as ever, so what you learn is still true later. */
+export function goEasy(inner: Bot, side: 0 | 1, seed: number, kind: number): Bot {
+  if (kind <= 0) return inner;
+  const rnd = mulberry32(seed ^ 0xea57);
+  let hp = -1, rest = 0, off = false, open = false, way = 1;
+  return (m) => {
+    const me = m.f[side], o = m.f[side ? 0 : 1], said = inner(m);
+    if (hp >= 0 && o.hp < hp - 0.5) rest = Math.round((30 + 90 * rnd()) * kind);
+    hp = o.hp;
+    if (m.tick % MIND === 0) { off = rnd() < kind * 0.9; open = rnd() < kind; }
+    if (rest > 0) rest--;
+    // what it has begun it finishes, and it always saves itself from a fall
+    if (me.state !== "free" && me.state !== "guard" || !me.onGround || hypot(me.pos.x, me.pos.z) > ARENA.radius - 4) return said;
+    if (rest <= 0 && !off) return open ? { ...said, guard: false } : said;
+    // it dawdles round you and doesn't back away: the slowest of yours can walk up to it
+    const i = circle(me, o, way), dx = o.pos.x - me.pos.x, dz = o.pos.z - me.pos.z, d = hypot(dx, dz) || 1; way = i.way;
+    const round = (i.input.mz * dx - i.input.mx * dz) / d, slow = o.b.topSpeed < me.b.topSpeed / 2;
+    const near = Math.max((i.input.mx * dx + i.input.mz * dz) / d, slow ? Math.abs(round) * NEARER : 0);
+    return { ...i.input, mx: ((dx / d) * near - (dz / d) * round) * DAWDLE, mz: ((dz / d) * near + (dx / d) * round) * DAWDLE };
+  };
+}
+
+/** A press of attack is good for this many ticks while you are still running at them. */
+const WAITS = 40;
+/** Your own hand in a kind fight: attack pressed while you run at a foe out of reach waits until you are in reach. A swing
+ *  plants you, so someone who mashes swung 140 times at the air, arrived 7 times and was worn out for nine tenths of the
+ *  fight. Pressed standing still, or going any other way, it swings at once as it always does. */
+export function closeIn(): (m: Match, i: Input) => Input {
+  let waits = 0;
+  return (m, i) => {
+    const me = m.f[0], o = m.f[1], dx = o.pos.x - me.pos.x, dz = o.pos.z - me.pos.z, d = hypot(dx, dz) || 1;
+    const running = me.onGround && (me.state === "free" || me.state === "guard") && (i.mx * dx + i.mz * dz) / d > 0.5;
+    if (!running) { waits = 0; return i; }
+    if (d > sweep(me, o, "light").reach - 0.15) { waits = i.light ? WAITS : Math.max(0, waits - 1); return { ...i, light: false }; }
+    if (waits > 0 && !i.light) { waits = 0; return { ...i, light: true }; }
+    waits = 0;
+    return i;
+  };
 }
 
 const spell = (rnd: () => number) => COVER.min + Math.floor(rnd() * (COVER.max - COVER.min));

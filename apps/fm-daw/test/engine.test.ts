@@ -52,7 +52,15 @@ test("a fresh engine is silent: every track starts at gain 0", () => {
   expect(stats(out).peak).toBe(0);
 });
 
-test("worst case: every param at its max, every voice on, master full -> still under the ceiling", () => {
+// One engine's half second, a quarter per test, since a slow CI machine takes 4 to 5 s over it all. A quarter that runs
+// on its own renders the ones before it first, so each hears the same sound whatever else ran.
+const worst = { e: null as TsEngine | null, quarters: [] as Float32Array[] };
+function worstQuarter(q: number): Float32Array {
+  const e = worst.e ??= everythingAtMax();
+  while (worst.quarters.length <= q) { const out = new Float32Array(SR / 2); e.render(out, SR / 4); worst.quarters.push(out); }
+  return worst.quarters[q]!;
+}
+function everythingAtMax(): TsEngine {
   const e = new TsEngine(SR);
   e.setMaster(1);
   for (let t = 0; t < TRACKS; t++) {
@@ -60,9 +68,10 @@ test("worst case: every param at its max, every voice on, master full -> still u
     e.setParam(t, P.ALGO, 3);
     for (let v = 0; v < 8; v++) e.noteOn(t, v, 20 + v * 12, 1);
   }
-  const out = new Float32Array(SR);
-  e.render(out, SR / 2);
-  const { peak, finite } = stats(out);
+  return e;
+}
+for (const [q, when] of ["first", "second"].entries()) test(`worst case: every param at its max, every voice on, master full -> still under the ceiling, ${when} quarter second`, () => {
+  const { peak, finite } = stats(worstQuarter(q));
   expect(finite).toBe(true);
   expect(peak).toBeLessThanOrEqual(CEILING);
 });
@@ -81,14 +90,15 @@ test("garbage in (NaN, Infinity, negative, out of range) never reaches the outpu
   expect(stats(out).peak).toBeLessThanOrEqual(CEILING);
 });
 
-test("200 random patches stay finite and under the ceiling", () => {
+// 200 patches from one seed, 50 a test: each test draws the ones before its own too, but renders only its own.
+for (const from of [0, 50, 100, 150]) test(`random patches ${from + 1} to ${from + 50} of 200 stay finite and under the ceiling`, () => {
   let seed = 7;
   const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
   const p = demoProject();
-  for (let k = 0; k < 200; k++) {
+  for (let k = 0; k < from + 50; k++) {
     const t = k % TRACKS;
     p.tracks[t].params = randomPatch(p.tracks[t].kind, p.tracks[t].params, rnd);
-    if (k % 25 !== 24) continue;
+    if (k < from || k % 25 !== 24) continue;
     const e = new TsEngine(SR);
     const { peak, finite } = stats(renderPattern(e, SR, 0.5, load(e, p)));
     expect(finite).toBe(true);

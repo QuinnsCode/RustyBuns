@@ -5,7 +5,7 @@ import { REGIONS } from "../src/regions.ts";
 import { creature, ROSTER } from "../src/roster.ts";
 import { denHolds as holdsOf, holds } from "../src/net/dens.ts";
 import { oppositeOf, preyOf, stir, stirOf } from "../src/released.ts";
-import { bandAt, newTrek, pointAt, trailhead, trailWilds, TRAILS, trek, type TrekEvent } from "../src/world/trail.ts";
+import { bandAt, newTrek, onTrailDen, pointAt, trailhead, trailWilds, TRAILS, trek, type TrekEvent } from "../src/world/trail.ts";
 import { BAND, WORLD } from "../src/world/trail.ts";
 import { COLS, heightAt, OWNER, STEP } from "../src/world/world.ts";
 import { regionAt, spawn } from "../src/world/world.ts";
@@ -44,6 +44,9 @@ describe("the journey", () => {
     }
     expect(sections(REGIONS[0]!).map((s) => s.name)).toContain("Leeds Point");
     expect(mythicOf(REGIONS[0]!).id).toBe("jersey-devil");
+    // by the first stone two different ones can be bound, so the first hunt is a choice (a region's mythic is only held in its lair)
+    const stone = TRAILS.get(1)!.stones[0]!, near = trailWilds(stone.x, stone.z, 0, 60).filter((w) => w.den.startsWith("trail:1:0:")).map((w) => onTrailDen(w).id);
+    expect(new Set(near.filter((id) => !TRAIL_REGIONS.some((g) => mythicOf(g).id === id)))).toEqual(new Set(["teakettler", "wampus-cat"]));
   });
 
   test("a hike: the first keeper stops you, the bog-light gate holds until it's beaten, the mythic only answers at the end", () => {
@@ -65,6 +68,24 @@ describe("the journey", () => {
     const last = hike(1, t.length, () => done, stone(SECTIONS - 2) + 4);
     expect(last.ev.some((e) => e.kind === "arena")).toBe(true);
     expect(regionAt(last.me.x, last.me.z)?.n).toBe(1);
+  });
+
+  test("the path to a stone never runs behind a shut curtain, and each stone keeps its own section (#8474)", () => {
+    const behind: string[] = [];
+    for (const t of TRAILS.values()) {
+      t.stones.forEach((p, k) => expect([t.n, k, bandAt(p.x, p.z)]).toEqual([t.n, k, k + 1]));
+      for (let k = 0; k < SECTIONS; k++) for (let s = Math.ceil(t.stoneAt[k - 1] ?? 0); s <= t.stoneAt[k]!; s++) {
+        const p = pointAt(t, s), b = bandAt(p.x, p.z);
+        if (b > k + 1) behind.push(`region ${t.n}, section ${k + 1}, ${s} m: section ${b}'s ground`);
+      }
+    }
+    expect(behind).toEqual([]);
+    // the Great North Woods' sixth and seventh, walked with only the sections before them cleared: no gate till the stone, and one past it
+    for (const k of [5, 6]) {
+      const t = TRAILS.get(3)!, from = t.stoneAt[k - 1]! + 1;
+      expect(hike(3, t.stoneAt[k]!, () => k, from).ev.filter((e) => e.kind === "blocked")).toEqual([]);
+      expect(hike(3, t.length, () => k, from).ev.at(-1)).toMatchObject({ kind: "blocked", why: "gate" });
+    }
   });
 
   test("every section before the arena has wild ones to bind", () => {
