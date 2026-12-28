@@ -52,13 +52,13 @@ const none = () => undefined;
  *  formations, water, lamps and props. A lair's dungeon is drawn on it too (lock-view.ts): `doors` keeps its walls close
  *  and what hangs well clear of its devices. */
 export function buildRock(c: Rock, doors = false) {
-  const kit = KITS[c.n]!, th = c.theme, rnd = mulberry32(c.n * 977 + 5), group = new THREE.Group(), U = caveUniforms(kit), T = { value: 0 };
+  const kit = KITS[c.n]!, th = c.theme, bright = doors ? 1 : th.bright ?? 1, rnd = mulberry32(c.n * 977 + 5), group = new THREE.Group(), U = caveUniforms(kit), T = { value: 0 };
   const cave = hollow(c, kit, doors), forms = formationsOf(c, kit, cave, doors), lamps = lampsOf(c, kit, cave, forms, doors);
   const mat = (color: number, extra: THREE.MeshStandardMaterialParameters = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.92, ...extra });
   const lit = (color: number, extra: THREE.MeshStandardMaterialParameters = {}) => stone(mat(color, extra), U, "plain");
   const add = (gs: THREE.BufferGeometry[], m: THREE.Material) => { if (!gs.length) return; const mesh = new THREE.Mesh(bake(mergeGeometries(gs) ?? gs[0]!, cave, lamps), m); group.add(mesh); return mesh; };
   // a breath of light everywhere, cool from above: the dark is dark, not black
-  const air = new THREE.HemisphereLight(0x7f93b8, th.floor, doors ? 0.85 : 0.5); group.add(air);
+  const air = new THREE.HemisphereLight(0x7f93b8, th.floor, doors ? 0.85 : 0.5 * bright); group.add(air);
 
   // --- the walls and the roof, in lengths so what is behind you is not drawn. The camera is kept off them by the hollow
   // itself, not by their triangles: a walk along its line, and round what stands on the bank.
@@ -210,8 +210,8 @@ export function buildRock(c: Rock, doors = false) {
     /** The lamps flicker; `dim` (0 to 1) takes their light down; `at` is where you stand, and `when` the hour outside. */
     tick(time: number, dim = 0, at: P3 = { x: 0, y: 0, z: 0 }, when: Day = NOON) {
       T.value = time;
-      const flicker = (1 - dim) * (th.light === "lamps" ? 0.95 + 0.05 * Math.sin(time * 9) * Math.sin(time * 2.3) : 1), dusk = Math.max(0, 1 - Math.abs(when.hour - 18.5) / 2);
-      U.uLamp.value = flicker; day.set(0xdfeaff).lerp(new THREE.Color(0xffa060), dusk * 0.7).multiplyScalar(1 - 0.93 * when.night); U.uSun.value.copy(day);
+      const flicker = bright * (1 - dim) * (th.light === "lamps" ? 0.95 + 0.05 * Math.sin(time * 9) * Math.sin(time * 2.3) : 1), dusk = Math.max(0, 1 - Math.abs(when.hour - 18.5) / 2);
+      U.uLamp.value = flicker; day.set(0xdfeaff).lerp(new THREE.Color(0xffa060), dusk * 0.7).multiplyScalar(bright * (1 - 0.93 * when.night)); U.uSun.value.copy(day);
       sky.color.set(0xaebfcc).multiply(day); beam3.opacity = 0.13 * (1 - 0.9 * when.night); beam3.color.copy(day); if (flames) flames.opacity = 0.32 * flicker;
       look(at.x, at.z);
       gather(cave, lamps, at.x, at.y + 1.2, at.z, 0, 1, 0, here, from, 0, 1);

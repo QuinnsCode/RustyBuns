@@ -101,6 +101,21 @@ test("a masher wins most of their first fight with any of the five, and the kind
   expect(goEasy(plain, 1, 1, 0)).toBe(plain);
 });
 
+// A foe standing off held its gap, and the hodag, under half its pace, walked after it for 93 to 98 s of a 99 s round (#8494).
+test("the hodag can walk up to its first foe: the fight ends well inside the clock", () => {
+  const first = sections(REGIONS[0]!)[0]!, foe = atLevel(creature(first.keeper), first.level, true), rounds = 16;
+  let ticks = 0;
+  for (let seed = 1; seed <= rounds; seed++) {
+    const m = newMatch(atLevel(creature("hodag"), START_LEVEL), foe), hand = closeIn(), b = goEasy(temper(bot(1, seed), 1, seed), 1, seed, KIND[0]);
+    while (!m.over) {
+      const me = m.f[0], o = m.f[1], dx = o.pos.x - me.pos.x, dz = o.pos.z - me.pos.z, d = Math.hypot(dx, dz) || 1;
+      step(m, [hand(m, { ...IDLE, mx: dx / d, mz: dz / d, light: m.tick % 10 < 5 }), b(m)]);
+    }
+    ticks += m.tick;
+  }
+  expect(ticks / rounds / 60).toBeLessThan(75);
+});
+
 test("only a keeper or a wild one on the first road holds back: a lair's hunt never does", () => {
   const road = { region: 1, kind: "keeper" };
   expect([0, 1, 2, 3].map((beaten) => kindnessOf(road, beaten))).toEqual([...KIND, 0]);

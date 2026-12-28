@@ -1721,12 +1721,13 @@ function journalPage(j: Journey) {
     + (answers ? `<div class="speak later">${answers}</div>` : ""));
 }
 /** The Book writes in what it has not written yet, a line at a time at the foot of the page, and the page slides up
- * under its pen. A press on the page hurries it. */
+ * under its pen. On one leaf (a phone) that foot is a screen or two down, past what we are doing, so there the page stays
+ * where it opened, at its top, unless the Book is talking to you. A press on the page hurries it. */
 let scribing = 0, hurry = false;
 async function scribe() {
   const me = ++scribing, body = $("#journalBody"), still = stillPages();
   const here = () => me === scribing && journalOpen && tab === "journal";
-  const foot = (el: Element | null | undefined, smooth: boolean) => el?.scrollIntoView({ block: "nearest", behavior: smooth && !still ? "smooth" : "auto" });
+  const foot = (el: Element | null | undefined, smooth: boolean) => (innerWidth >= 960 || talking) && el?.scrollIntoView({ block: "nearest", behavior: smooth && !still ? "smooth" : "auto" });
   const beat = async (ms: number) => { for (const t = performance.now(); here() && !hurry && performance.now() - t < ms;) await new Promise(requestAnimationFrame); };
   hurry = still;
   const fresh = [...body.querySelectorAll<HTMLElement>(".living > .fresh")], answers = body.querySelector<HTMLElement>(".speak.later");
@@ -1752,7 +1753,7 @@ $("#journalBody").addEventListener("click", (e) => {
 let practise: ReturnType<typeof signPad> | null = null, practised: SigilId = "stone";
 function bindingPage(j: Journey) {
   const uses = (id: SigilId) => (id === "seal" ? "a region's boss, on top of its own" : ROSTER.filter((c) => (c.fields as readonly string[]).includes(id) && (j.seen.includes(c.id) || owns(j, c.id))).slice(0, 3).map((c) => c.name).join(", ") || "none you have met");
-  return spread(`<h2>${mark("bound")}The signs</h2><p class="dim">Wear a beast down, call me with ${esc(bindKey())}, and draw a sign for each of its fields. Near the line will do, nearer the stronger it is. Stray and you spill my ink.</p>
+  return spread(`<h2>${mark("bound")}The signs</h2><p class="dim">Wear a beast down, call me with ${esc(bindPress())}, and draw a sign for each of its fields. Near the line will do, nearer the stronger it is. Stray and you spill my ink.</p>
     <div class="signs">${SIGILS.map((id) => `<button type="button" data-sign="${id}" aria-pressed="${id === practised}" title="Practise the ${id} sign"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="${pathOf(id)}"/></svg><b>${id === "seal" ? "my seal" : id}</b><small>${esc(uses(id))}</small></button>`).join("")}</div>`,
     `<h2>${mark("folio")}Practise</h2><div class="pad practise"></div><p class="dim cast-says">Trace it. No ink is spent here.</p>`);
 }
@@ -2318,7 +2319,10 @@ function playerInput(): Input {
 const hudMem = { now: newMemory() };
 const plain = (id: string) => id.replace(/^wild-/, "");
 const artOf = (id: string) => { const p = ART[plain(id)]; const pic = p?.color ?? p?.bw; return pic ? `/${pic.src}` : null; };
-const bindKey = () => keymap.get("bind").map(keyName).join(" / ") || "?";
+/** What to press to bind, as its own box says it. A phone has no keys: its bind button is a chain. */
+const bindKey = () => (touchy ? "chain" : keymap.get("bind").map(keyName).join(" / ") || "?");
+/** The same, in the middle of a line the Book says. */
+const bindPress = () => (touchy ? "the chain" : bindKey());
 /** The bind box: the key, the odds and the drops left. The rules (what to do while the foe is too strong, a call to act
  *  once the ink can hold) are the Book's, on its scrap (`inkWord`). A knockout can't be bound. */
 function bindView(m: Match) {
@@ -2334,7 +2338,7 @@ function inkWord(m: Match): string {
   const mythic = trip?.kind === "mythic", ready = easeOf(m) !== null;
   if (ready && inkSaid === "early") inkSaid = ""; // worn down since: that word no longer holds
   const say: InkSay | "" = foeElusive(m) ? "elusive" : inkSaid || (!ink ? "" : ready ? "now" : "wear");
-  const c = { key: bindKey(), pct: Math.round(bindBelow(mythic) * 100), left: ink, drops: INK, max: OWN_MAX, signs: signsOf(m).length };
+  const c = { key: bindPress(), pct: Math.round(bindBelow(mythic) * 100), left: ink, drops: INK, max: OWN_MAX, signs: signsOf(m).length };
   const line = say ? inkLine(inkTake, say, c) : "";
   return inkTell ? `${inkFirst(inkTake, c)} ${line}`.trim() : line;
 }
