@@ -129,6 +129,8 @@ button.go { background: var(--hot); color: #1b1408; border-color: transparent; f
 /* the shot of a titan rising has the screen to itself */
 #worldHud > * { transition: opacity .3s; }
 #worldHud.titan-shot > *, body:has(#worldHud.titan-shot) #moveKeys { opacity: 0; pointer-events: none; }
+/* a page open beside someone: a wild creature's tag must not sit across them; the speaker's own (t-rival) and a friend's stay */
+body:has(#factionTalk.beside) #worldHud > .tag:not(.t-rival, .t-friend) { opacity: 0; }
 .titan-eye svg { width: 18px; height: 18px; display: block; }
 .titan-eye span { min-width: 48px; text-align: right; font-variant-numeric: tabular-nums; }
 /* It took you: the light goes, and the Book has hold of your soul. */

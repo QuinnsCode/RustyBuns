@@ -27,6 +27,12 @@ export interface Figure extends Spot {
   /** The tag's two lines: who ("Agent Pell"), and of what ("The Office · Form 9-C"). */ name?: string; sub?: string;
 }
 
+/** Which way a figure faces: the way it was given, else its own, the same every time. */
+export const facing = (f: Pick<Figure, "id" | "yaw">) => {
+  if (f.yaw !== undefined) return f.yaw;
+  let h = 7; for (let i = 0; i < f.id.length; i++) h = (h * 31 + f.id.charCodeAt(i)) >>> 0;
+  return ((h % 360) / 180) * Math.PI;
+};
 /** Metres: closer than this, a figure's name tag shows. */
 export const TAG_R = 40;
 /** The colour each faction's coat is, for its tag's border and its pin on the map. */
@@ -178,8 +184,6 @@ export function rivalsView(scene: THREE.Scene, groundY: (x: number, z: number) =
     tags?.append(tag);
     return (pool[i] = { group: g, body, head, mark: mk, tag, words: "" });
   };
-  /** Which way a figure faces: its own, the same every time. */
-  const yawOf = (id: string) => { let h = 7; for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) >>> 0; return ((h % 360) / 180) * Math.PI; };
 
   function drawTag(s: Slot, f: Figure, me: Spot | undefined) {
     const near = !!camera && !!f.name && !!me && Math.hypot(f.x - me.x, f.z - me.z) < TAG_R;
@@ -204,7 +208,7 @@ export function rivalsView(scene: THREE.Scene, groundY: (x: number, z: number) =
       if (camera) eye.setFromMatrixPosition(camera.matrixWorld);
       const shown = Math.min(figures.length, MAX);
       for (let i = 0; i < shown; i++) {
-        const f = figures[i]!, s = slot(i), resting = !!f.resting, yaw = f.yaw ?? yawOf(f.id);
+        const f = figures[i]!, s = slot(i), resting = !!f.resting, yaw = facing(f);
         s.group.visible = true;
         s.group.position.set(f.x, Math.max(0, groundY(f.x, f.z)), f.z);
         s.group.rotation.y = yaw;

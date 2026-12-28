@@ -193,6 +193,14 @@ export function roadView(scene: THREE.Scene, groundY: (x: number, z: number) => 
         if (show) { u.tag.style.left = `${((at.x + 1) / 2) * innerWidth}px`; u.tag.style.top = `${((1 - at.y) / 2) * innerHeight}px`; }
       }
     },
+    /** Thing `id` as built, a pedlar and their cart or a pie: its middle on the ground, how tall it stands, how far it reaches. Undefined while it is not up. */
+    size(id: string) {
+      const mesh = up.get(id)?.mesh, g = mesh?.geometry;
+      if (!g) return undefined;
+      if (!g.boundingBox) g.computeBoundingBox();
+      const { min, max } = g.boundingBox!, { x, z } = mesh.localToWorld(new THREE.Vector3((min.x + max.x) / 2, 0, (min.z + max.z) / 2));
+      return { x, z, tall: max.y, reach: Math.max(max.x - min.x, max.z - min.z) / 2 };
+    },
     hide() { group.visible = false; for (const u of up.values()) u.tag.hidden = true; },
   };
 }

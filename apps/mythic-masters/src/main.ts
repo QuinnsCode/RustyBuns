@@ -115,10 +115,10 @@ import { findTape, ISLE_N, isleTapesFound, lightFire, sight, tapeOf, tapesFound,
 import { lairLook, PACKS, type Pack } from "./packs.ts";
 import { approach as approachFaction, arrived as arrivedFactions, back as backAgain, deed, FACTION, factionsOf, fought as foughtFaction, hail as hailPost, postFought, postsIn, record as questRecord, reply as replyFaction, sectionCleared, waitingAll, type Ctx as FactionCtx, type Foe as FactionFoe, type Manned, type Scene } from "./factions/engine.ts";
 import { postSpot, stageSpot, walkedUp } from "./world/posts.ts";
-import { answer, CREW_K, crewK, crewFought, crewSpot, crewTeam, giveInk, hail, MEETINGS, meetingsIn, OPINION, showIn, type Meeting, type Show } from "./road.ts";
+import { answer, CREW_K, crewK, crewFought, crewSpot, crewTeam, giveInk, hail, MEETINGS, meetingsIn, metBefore, OPINION, showIn, type Meeting, type Show } from "./road.ts";
 import { roadView, type RoadThing } from "./world/road-view.ts";
 import { dueled, ladderPage, leaderOf, leadersIn, meetLeader, rungOf, teamOf, tellLeader, type Side } from "./ladder.ts";
-import { COAT_CSS, rivalsView, type Figure } from "./world/rivals-view.ts";
+import { COAT_CSS, facing as facingOf, rivalsView, type Figure } from "./world/rivals-view.ts";
 import { FACTIONS, type FactionId } from "./factions/model.ts";
 import { bandOf, pressure, reading, trendOf } from "./factions/read.ts";
 import { ledgerOf, type Ledger } from "./factions/ledger.ts";
@@ -1319,11 +1319,18 @@ const postAt = (id: string): Manned | undefined => (journey ? postsIn(journey, N
 /** The camera has turned to what the page is about, so the page sits beside it (.booktalk.beside) and the view holds. */
 let beside = false;
 /** Turns the camera to a thing on the trail, then opens its page beside it (src/framing.ts); `missed` when a chase began meanwhile. */
-function turnThen(to: { x: number; z: number; yaw: number }, size: { tall: number; reach: number; up: number }, page: () => void, missed: () => void) {
+function turnThen(to: { x: number; z: number; yaw: number }, size: { tall: number; reach: number; up: number }, page: () => void, missed: () => void, again = false) {
   const p = world.pose(), s = turnTo({ at: { x: to.x, y: Math.max(0, world.groundAt(to.x, to.z)), z: to.z }, tall: size.tall, reach: size.reach, yaw: Math.PI / 2 - to.yaw },
-    { yaw: 0, reach: size.reach, screen: { w: innerWidth, h: innerHeight }, you: { x: p.x, y: 0, z: p.z }, still: stillPages() }, size.up, LENS, world.groundAt);
+    { yaw: 0, reach: size.reach, screen: { w: innerWidth, h: innerHeight }, you: { x: p.x, y: 0, z: p.z }, still: stillPages() }, size.up, LENS, world.groundAt, again);
   if (!director.play(s)) { page(); return; }
   boat = { s, started: false, then: () => { if (world.hunted) { missed(); return; } beside = true; page(); if (!sheet) beside = false; } };
+}
+/** Someone on foot: their hat, and the diamond over one who waits. */
+const PERSON = { tall: 2.3, reach: 0.7, up: 0.12 };
+/** The camera turns to a faction's or a leader's person, then `page` opens: in full the first time `who` is met on this device, quickly after that (#8542). */
+function hello(who: string, f: Figure, page: () => void) {
+  const key = `hello:${who}`;
+  turnThen({ ...f, yaw: facingOf(f) }, PERSON, () => { filmsSeen.add(key, "entrance"); page(); }, () => rivalsReached.delete(f.id), filmsSeen.has(key, "entrance"));
 }
 function drawSheet() {
   factionEl.hidden = !sheet;
@@ -1474,7 +1481,9 @@ function stepRivals(now: number) {
   rivals.update(figures, now / 1000, p);
   if (sheet || talking || director.beat || world.hunted) return;
   const up = walkedUp(p, figures, rivalsReached)[0];
-  if (up?.stage) faceStage(up.stage); else if (up?.post) facePost(up.post); else if (up?.leader) faceLeader(up.leader);
+  if (!up) return;
+  const { stage, post, leader } = up;
+  if (stage) hello(`${stage}:${up.name}`, up, () => faceStage(stage)); else if (post) hello(post.id, up, () => facePost(post)); else if (leader) hello(leader.id, up, () => faceLeader(leader));
 }
 
 // Who you meet on the road (src/road.ts): the Second Opinion's show in this region, and a chance meeting in some sections.
@@ -1525,7 +1534,11 @@ function stepRoad(now: number) {
   const up = walkedUp(p, onRoad, roadReached)[0];
   if (!up) return;
   const mt = meetings.find((q) => q.m.id === up.id);
-  if (mt) { if (j.road?.met[mt.m.id] === undefined) faceMeeting(mt.m, p.region, mt.k); }
+  if (mt) {
+    if (j.road?.met[mt.m.id] !== undefined) return;
+    const { x, z, tall, reach } = road.size(up.id) ?? { ...mt.at, ...PERSON };
+    turnThen({ x, z, yaw: mt.at.yaw }, { tall: Math.max(tall, 1), reach: Math.max(reach, 0.7), up: tall < 0.6 ? 0.55 : 0.16 }, () => faceMeeting(mt.m, p.region, mt.k), () => roadReached.delete(up.id), metBefore(mt.m));
+  }
   else if (show && up.id === `crew:${show.n}` && j.road?.crew[show.n] !== "won") { const s = show; turnThen(showAt ?? { ...p, yaw: 0 }, CREW_SIZE, () => faceCrew(s), () => roadReached.delete(up.id)); }
 }
 
@@ -2586,7 +2599,7 @@ function ended(m: Match, bound = false) {
   const first = bound && journey && !owns(journey, t.foe.id) && t.kind !== "deadly" ? journey : null;
   // A mythic goes into the Book its own way, and does its own thing with you (src/films/); a first bind's name comes after it.
   const own = t.kind === "mythic" && (bound ? rollFilm(t.foe.id, "bind") : wiped && rollFilm(t.foe.id, "loss"));
-  if (first || !own) director.play(first ? memories.mark(identified(t.foe.id, creature(t.foe.id).name, boundCount(first) + 1, { ...loser.pos }, loser.b.height, askedFor(first, t.foe.id), eyeOn(loser)), { id: `identified:${t.foe.id}`, scene: "identified", title: creature(t.foe.id).name, sub: "Bound for the first time", args: { creature: t.foe.id, name: creature(t.foe.id).name, n: boundCount(first) + 1, k: t.k } }) : freeze(bound ? "bound" : won ? "won" : "lost", { ...loser.pos }, t.k));
+  if (first || !own) director.play(first ? memories.mark(identified(t.foe.id, creature(t.foe.id).name, boundCount(first) + 1, { ...loser.pos }, loser.b.height, askedFor(first, t.foe.id), eyeOn(loser)), { id: `identified:${t.foe.id}`, scene: "identified", title: creature(t.foe.id).name, sub: "Bound for the first time", args: { creature: t.foe.id, name: creature(t.foe.id).name, n: boundCount(first) + 1, k: t.k } }) : freeze(bound ? "bound" : won ? "won" : "lost", { ...loser.pos, y: shownY(loser) }, t.k, loser.b.height, { ...eyeOn(loser), you: { ...m.f[won ? 0 : 1]!.pos } }));
   pending = { m, bound };
 }
 function finish(m: Match, bound = false) {
