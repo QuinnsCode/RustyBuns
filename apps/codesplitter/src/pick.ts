@@ -21,7 +21,7 @@ import { blobBytesOf, blobOn, createOn, deleteOn, materializeOn, openBranch } fr
 import { fromDisk } from "./agent-run.ts";
 import { branchEdited, startChecks } from "./checks.ts";
 import { deployOnCommit } from "./deploy.ts";
-import { code, fail, json, type ArtifactsRepo, type CommitMeta, type Env, type TreeEntry } from "./env.ts";
+import { copying, fail, json, stillCopying, type ArtifactsRepo, type CommitMeta, type Env, type TreeEntry } from "./env.ts";
 import { emit } from "./hooks.ts";
 import { kickMirror, landPushes, mirrorsOn, pushHolds } from "./mirror.ts";
 import { policyClosed } from "./protect.ts";
@@ -131,7 +131,7 @@ export async function pickRoute(env: Env, owner: string, repo: string, user: str
   if (!/^[0-9a-f]{4,64}$/.test(sha)) return fail("BadInput", "sha: a commit hash");
   let h: Awaited<ReturnType<typeof handleFor>>, crew: typeof h = null;
   try { [h, crew] = await Promise.all([handleFor(env, owner, repo), handleFor(env, owner, repo, true)]); } catch (e) {
-    if (code(e) === "FORK_IN_PROGRESS" || code(e) === "IMPORT_IN_PROGRESS") return fail("StillCopying", "this repo is still being copied in");
+    if (copying(e)) return stillCopying();
     throw e;
   }
   if (!h) return fail("NoGit", "this repo has no git yet");
