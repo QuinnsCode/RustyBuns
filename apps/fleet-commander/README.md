@@ -28,6 +28,9 @@ against their reinforcements, and burn their base on the world below. Or play th
 fog of war, where you hunt a Lumidian fleet hiding in rifts and in the star's heat, slingshot round gravity wells, and
 hold strongpoints for supply.
 
+Start with *Alkatra*: read the cover their fighters fly, pick a carrier, choose one of three plays (or press 1 2 3) and how many wings stay home (4),
+and break the Open Hand before she jumps.
+
 **Play:** not online yet. Run it yourself: `bun install --frozen-lockfile` at the repo root, then
 `cd apps/fleet-commander && bun run dev`.
 
@@ -416,6 +419,10 @@ written once with the second it is born, so a scene can be held at any second (`
 with it. A story scene asks for it by listing the asset `set.war`; its staging is `src/cinema/films/<name>.ts`, and
 `war.<scene>.<actor>` is an anchor for the camera.
 
+**What flies off a breaking ship is torn metal** (`shards.ts`): hull plate with its ribs on, crumpled skin, bent beams, snapped
+pipes and splinters, and ice off a shelled rock. A piece's size and seed pick its shape, and the shader bends and tears each one
+by that seed, so no two match and the same second always draws the same piece. Callers only say `fire.shard(...)`.
+
 **Ships are hard to kill** (the owner's rule). An actor that breaks in a film has a `shield` until one second, then
 `armor` (whole plating) until a later one: rounds that land before that spark, scorch and glance off. Only then does a hit
 reach what is behind the plate, and she `breaks`. `test/pounding.test.ts` holds every war film to it: at least four hits
@@ -509,6 +516,7 @@ cues. Test: `test/sound-journey.test.ts`.
 | `src/sim/theater.ts` | the Theater: sensors and the fog (rifts, heat shear, pings, firing gives you away outside a rift), mines, strongpoints paying supply, thermal sensors, the Pyre system. Gravity wells are `wellAt` in `world.ts`. |
 | `src/view/fog.ts`, `minimap.ts` | the fog of war over the table (explored, seen, the veils) and the minimap |
 | `src/sim/scenarios.ts` | the battles: the assault on a base, a picket, a strike on a half-built base, the Armada |
+| `src/sim/alkatra.ts`, `src/view/calls.ts`, `src/view/rocks.ts` | Alkatra: the three calls, the three covers, their captain and the wings kept home; its strip, drawn plays and lines on the table; its asteroid belt (a look only). `scripts/calls.ts` is its balance table (DESIGN.md, "The call") |
 | `src/chase/campaign.ts` | Chase to the Core between battles: the chain of systems, caught, crippled and escaped, what carries over, and the race (`refitAt`, `rallyAt`, `mark`). Plain data |
 | `src/chase/phases.ts` | a system's three phases as data on the sim (`PHASE`, `phaseWorld`), the patch and reinforce clocks, mines, the kite, and two commanders (`commander`, `sharp` on `sharpMicro`) that the tests and `scripts/balance.ts` play it with |
 | `src/chase/mission.ts` | the bonus mission between systems: the convoy raid and the rescue, their rules and what they leave (`missionSetup`, `missionRules`) |

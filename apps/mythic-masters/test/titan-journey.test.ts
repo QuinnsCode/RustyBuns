@@ -32,8 +32,8 @@ test.skipIf(!chromePath())("each titan comes when called; run from one and live,
     await call("leviathan");
     await tab.eval("mythicMasters.titans.clear()");
 
-    // The ox rises on its film the first time, and waits for it. A key skips it, and the hunt is on: run across its path
-    // until it has had enough.
+    // The ox rises on its film the first time, and waits for it. A key skips it, and the hunt is on: run where the
+    // game says to. Its open ground is by the edge of the world, so across the ox's path can be into the sea.
     await call("blue-ox");
     await waitFor(tab, "the ox's set", "mythicMasters.films.state().ready === 'blue-ox'", 90_000, "mythicMasters.films.state()");
     await tab.eval(`mythicMasters.titans.skipTo("rise")`);
@@ -41,13 +41,19 @@ test.skipIf(!chromePath())("each titan comes when called; run from one and live,
     expect((await tab.eval<Hunt>(`${state}.hunt`))?.phase).toBe("rise");
     await tab.eval("mythicMasters.director.skip()");
     await waitFor(tab, "the hunt after the film", `mythicMasters.films.state().playing === null && ${state}.hunt?.phase === "hunt"`, 60_000, state);
-    await tab.eval(`window.__run = setInterval(() => { const h = ${state}.hunt, w = mythicMasters.world.state(); if (h) mythicMasters.world.face(w.x - Math.sin(h.yaw) * 50, w.z + Math.cos(h.yaw) * 50); }, 100); mythicMasters.hold(["forward", "dash"])`);
-    await waitFor(tab, "twelve seconds of the ox's hunt lived through", `(${state}.hunt?.t ?? 0) > 36`, 60_000, state);
+    await tab.eval(`window.__run = setInterval(() => { const to = ${state}.goal; if (to) mythicMasters.world.face(to.x, to.z); }, 100); mythicMasters.hold(["forward", "dash"])`);
+    await waitFor(tab, "twelve seconds of the ox's hunt lived through, and a run long enough to pay", `(${state}.hunt?.t ?? 0) > 36 && ${state}.run.m > 45`, 60_000, state);
     expect((await tab.eval<{ soul: unknown }>(state)).soul).toBeNull();
-    await tab.eval(`mythicMasters.titans.skipTo("leave")`);
+    // Then into a fire: that ends the chase, pays the line-up, keeps the run, and the ox turns to go.
+    const xp = "mythicMasters.journey.state().party.map((m) => m.level * 1e4 + m.xp)", before = await tab.eval<number[]>(xp);
+    await tab.eval(`clearInterval(window.__run); mythicMasters.hold(null); (() => { const w = mythicMasters.world.state(), p = mythicMasters.world.places(3).filter((q) => q.kind === "fire").sort((a, b) => Math.hypot(a.x - w.x, a.z - w.z) - Math.hypot(b.x - w.x, b.z - w.z))[0]; mythicMasters.world.teleport(p.x, p.z); })()`);
+    await waitFor(tab, "away by the fire", `${quiet} && ${state}.run.how === "safe" && ${state}.hunt?.phase === "leave"`, 60_000, state);
+    expect((await tab.eval<number[]>(xp)).every((n, i) => n > before[i]!)).toBe(true);
     await waitFor(tab, "the ox gone", `${quiet} && ${state}.hunt === null`, 60_000, state);
     await tab.eval("clearInterval(window.__run); mythicMasters.hold(null)");
-    expect(await tab.eval<unknown>("mythicMasters.journey.state().titans")).toEqual({ "blue-ox": { lived: 1, taken: 0 } });
+    const ran = await tab.eval<{ "blue-ox": { lived: number; taken: number; best: number } }>("mythicMasters.journey.state().titans");
+    expect(ran).toEqual({ "blue-ox": { lived: 1, taken: 0, best: expect.any(Number) } });
+    expect(ran["blue-ox"].best).toBeGreaterThanOrEqual(40);
 
     // A fire lit in the Pine Barrens, then the megalodon, standing still on the sand.
     const fire = await tab.eval<Spot & { id: string }>(`(() => { mythicMasters.world.travel(1); const camps = mythicMasters.believers.state().groups.map((g) => g.camp); return mythicMasters.world.places(1).find((p) => p.kind === "fire" && !camps.includes(p.id)); })()`);

@@ -1,0 +1,17 @@
+{
+  "name": "The world under the world",
+  "rope": "The rope says NO ENTRY. There is a warm wind coming from behind it. Ropes do not usually have wind.",
+  "enter": "Dark. Then darker. Something up ahead is glittering at you, which is forward of it.",
+  "geode": "You are standing inside a rock that spent four hundred million years decorating and never had one guest.",
+  "ledge": "Oh. That is a jungle. That is a jungle with a ceiling.",
+  "shaft": "The roof fell in, a wood grew on the rubble, and nobody upstairs noticed a thing.",
+  "beach": "A beach. No sea, no sky, no ice cream. Still technically a beach.",
+  "leave": "Back out past the rope. You decide not to mention it. Nobody would believe this one either.",
+  "lamp": ["One lamp awake. It coughs, then remembers its job.", "Two. The dark takes a step back and pretends it meant to.", "Three. Somebody far off starts singing, and then a lot of somebodies."],
+  "burr": ["Burr: You came in the front! Nobody comes in the front. It has a rope.", "Burr: Three of our road lamps went out. Stand by each one and it wakes up. They like company.", "Burr: I would do it, but I am twelve, and it is after bedtime. It is always after bedtime. We have no clocks."],
+  "burrWaits": "Burr: Down the path, through the trees, along the sand. Three lamps. I am counting on my fingers and I have loads left.",
+  "granny": ["Granny Tallow: We counted the lamps, and then we counted you. Everybody is in.", "Granny Tallow: That is all we do down here, love. We count, and we do not stop until it comes out right.", "Granny Tallow: Take this. It is a tape. We do not have a player. We have been using it as a coaster."],
+  "grannyWaits": "Granny Tallow: Mind the dark ones on the road. We do not leave a lamp out. It is rude, and also things get in.",
+  "delve": ["Dr. Delve: ...", "Dr. Delve: I said this. For thirty years I said this. Four dollars a ticket.", "Dr. Delve: I was making it UP."],
+  "tape": { "title": "The coaster", "lines": ["Burr: Is it going? It has a red light. Hello, upstairs.", "Granny Tallow: Tell them we have the Weeping One, and Old Cinders, and the twins. All warm. All counted.", "Burr: And tell them about the men in the clean hats.", "Granny Tallow: No, love. That one we tell them to their face."] }
+}

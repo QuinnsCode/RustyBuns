@@ -20,7 +20,7 @@ const Reply = obj({ id: str(16), say: str(60), said: str(300), /** Not this one:
 const Fight = obj({ id: str(40), /** Levels over the section's own. */ up: int(0, 6), title: opt(str(40)), won: str(300), lost: str(300) });
 const Spot = obj({
   id: str(16), /** The thing that stands there, by id, when it is one of `things`. */ on: opt(str(16)),
-  at: opt(At), prop: opt(oneOf(PROPS)), who: str(60), says: arr(str(300), 4, { min: 1 }),
+  at: opt(At), prop: opt(oneOf(PROPS)), /** The thing the camera turns to before the page opens, by id. */ look: opt(str(16)), who: str(60), says: arr(str(300), 4, { min: 1 }),
   replies: opt(arr(Reply, 4)), fight: opt(Fight), ink: opt(int(1, 3)),
 });
 const Step = obj({
@@ -52,6 +52,7 @@ export function readEvenings(json: unknown): Evening[] {
     for (const s of [...spots, e.after]) if (s.on && !things.has(s.on)) bad(`nothing called "${s.on}" stands there`);
     for (const s of spots) {
       if (!s.on && !(s.at && s.prop)) bad(`${s.id} is nowhere`);
+      if (s.look && !things.has(s.look)) bad(`${s.id} looks at "${s.look}", which is not there`);
       if (s.replies?.every((r) => r.wrong)) bad(`${s.id} has no right answer`);
     }
   }

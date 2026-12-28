@@ -200,6 +200,8 @@ export interface Flora {
   shown: number;
   /** Each near plant's and far card's mesh, with everything planted in it, picked down to what is in view before each render. */
   culled: Map<THREE.InstancedMesh, Culled>;
+  /** Ground something huge has trodden (chase-view.ts): no tree is planted there again. The last `TRODDEN`. */
+  trodden: { x: number; z: number; r: number }[];
   /** Where you stand: a plant between the camera and you is cut away so it never hides you. */
   you: THREE.Vector3;
   /** Where the near plants are centred (x, z) and how far they reach (z): a far card inside that ring is hidden. */
@@ -539,7 +541,7 @@ const made = (): Map<Kind, THREE.BufferGeometry> => new Map<Kind, THREE.BufferGe
 /** The plants' meshes, empty until the scenery set loads (a moment after the world first shows); then `loaded`. */
 export function flora(loaded: () => void): Flora {
   const time = { value: 0 }, gust = { value: 0.3 };
-  const f: Flora = { group: new THREE.Group(), meshes: new Map(), lo: new Map(), cards: new Map(), turf: [], farJob: null, turfJob: null, spots: 0, far: 0, tufts: 0, shown: 0, culled: new Map(), you: new THREE.Vector3(0, -1e6, 0), near: new THREE.Vector3(0, 0, -1), tick(t, w) { time.value = t; gust.value = w; hook(); } };
+  const f: Flora = { group: new THREE.Group(), meshes: new Map(), lo: new Map(), cards: new Map(), turf: [], farJob: null, turfJob: null, spots: 0, far: 0, tufts: 0, shown: 0, culled: new Map(), trodden: [], you: new THREE.Vector3(0, -1e6, 0), near: new THREE.Vector3(0, 0, -1), tick(t, w) { time.value = t; gust.value = w; hook(); } };
   // The pick runs as the scene starts to render, with the camera it renders with, before three uploads the instances.
   let hooked = false;
   const hook = () => {
@@ -581,6 +583,18 @@ export function flora(loaded: () => void): Flora {
     void grown(LATER).then((later) => { for (const [kind, g] of later) add(kind, g.near, g.far); stale = true; });
   });
   return f;
+}
+
+const TRODDEN = 60;
+const isTrodden = (f: Flora, x: number, z: number) => f.trodden.some((t) => Math.hypot(t.x - x, t.z - z) < t.r);
+/** Takes the trees within `r` metres of (x, z) out of the wood, and gives each back to be drawn coming down. */
+export function fellTrees(f: Flora, x: number, z: number, r: number): { geometry: THREE.BufferGeometry; material: THREE.Material | THREE.Material[]; stood: THREE.Matrix4; color: THREE.Color }[] {
+  f.trodden.push({ x, z, r });
+  if (f.trodden.length > TRODDEN) f.trodden.shift();
+  const cut = [f.meshes, f.lo].flatMap((kinds) => [...kinds].flatMap(([kind, m]) => (TALL.has(kind) ? (f.culled.get(m)?.take(x, z, r) ?? []).map((t) => ({ ...t, geometry: m.geometry, material: m.material })) : [])));
+  for (const m of f.cards.values()) f.culled.get(m)?.take(x, z, r); // too far off to see one go
+  stale = true;
+  return cut;
 }
 
 const o = new THREE.Object3D(), tintC = new THREE.Color();
@@ -653,6 +667,7 @@ export function scatterFlora(f: Flora, cx: number, cz: number, radius: number, r
       if ((cold > TREELINE && TALL.has(kind)) || (slope > 0.6 && kind !== "rock")) { if (hash(gx, gz, 6) > 0.3) continue; kind = "rock"; lo = 0.5; hi = 2; }
       const far = f.lo.has(kind) && Math.hypot(x - cx, z - cz) > budget.lod, m = far ? f.lo.get(kind) : f.meshes.get(kind), key = far ? `${kind}-lo` : kind, n = counts.get(key) ?? 0;
       if (!m || n >= CAP) continue;
+      if (TALL.has(kind) && isTrodden(f, x, z)) continue;
       const size = lo + (hi - lo) * hash(gx, gz, 5), girth = kind === "rock" ? 1.2 + hash(gx, gz, 7) : TALL.has(kind) ? (0.85 + 0.3 * hash(gx, gz, 7)) * (GIRTH[kind] ?? 1) : kind === "log" ? 0.6 : 1.1;
       o.position.set(x, y - (kind === "rock" || kind === "boulder" ? size * (0.2 + 0.5 * Math.min(1, slope)) : 0.05), z);
       // A tree stands up; a rock, a log and a tuft lie with the ground.
@@ -734,7 +749,7 @@ export function scatterFar(f: Flora, cx: number, cz: number, inner: number, oute
       const y = yAt(x, z);
       if (y - waterAt(x, z) < 0.3 || coldAt(x, z, y) > TREELINE || slopeAt(yAt, x, z, y, 6) > 0.6) continue;
       const mats = j.mats.get(kind), n = counts.get(kind) ?? 0;
-      if (!mats || n >= FAR_CAP) continue;
+      if (!mats || n >= FAR_CAP || isTrodden(f, x, z)) continue;
       const size = lo + (hi - lo) * hash(gx, gz, 25), girth = (0.9 + 0.3 * hash(gx, gz, 26)) * (GIRTH[kind] ?? 1);
       o.position.set(x, y - 0.3, z); o.rotation.set(0, hash(gx, gz, 27) * Math.PI, 0); o.scale.set(size * girth, size, size * girth);
       o.updateMatrix();

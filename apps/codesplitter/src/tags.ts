@@ -12,7 +12,7 @@
 //   DELETE /api/repos/:o/:r/tags/:name    (owner)
 
 import { access, handleFor } from "./archive.ts";
-import { branchNameError, code, fail, json, need, readBody, type Env } from "./env.ts";
+import { branchNameError, copying, fail, json, need, readBody, stillCopying, type Env } from "./env.ts";
 import { obj, opt, str } from "@rustybuns/util/guard";
 import { remoteRefs, setRef, ZERO } from "./git.ts";
 
@@ -84,7 +84,7 @@ export async function tagRoutes(req: Request, env: Env, p: string[], owner: stri
     const release = VERSION.test(tag) && await (await import("./checks.ts")).cutRelease(env, owner, repo, commit, user, tag).catch(() => null);
     return json({ name: tag, commit, ...(release && { release }) }, 201);
   } catch (e) {
-    if (code(e) === "FORK_IN_PROGRESS" || code(e) === "IMPORT_IN_PROGRESS") return fail("StillCopying", "this repo is still being copied in");
+    if (copying(e)) return stillCopying();
     throw e;
   }
 }

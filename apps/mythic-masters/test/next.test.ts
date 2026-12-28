@@ -42,6 +42,9 @@ test("the trail's corners: a flat line-up, the mythic, the gorge that wants a fl
   expect(next(j).line).toContain("what it is, when it walks and where it sleeps");
   // and it names the next place that can help: the city, then the mine a kilometre off the road
   expect(next(j).line).toContain("Quillpoint");
+  // the card in the corner has room for what to do, not for all of it (on a phone it covered you and the run button)
+  expect(next(j).short).toBe("Somebody in Quillpoint knows. Ask.");
+  expect(next(j).line).toEndWith(next(j).short!);
   for (const c of CASES.get(1)!.clues) if (!c.at.startsWith("cave:")) hear(j, 1, c.id);
   expect(next(j).line).toContain("the old bog-iron mine");
   hear(j, 1, "swim");

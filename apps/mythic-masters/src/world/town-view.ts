@@ -1,9 +1,10 @@
 // A town (towns.ts) drawn: its kit's three rooms inside (town-kits.ts), and its row of fronts on the open ground. The
 // inside is its own small scene, lit by its own lamps, shown while you are in it and dropped when you walk out
-// (view.ts). Walls face in, so a camera behind one still sees into the room, like a doll's house. No words on any of
-// it: a room's sign is a lit pictogram of what it is (a pump, a plate, a bed, a hook), the same inside and out.
+// (view.ts). Walls face in, so a camera behind one still sees into the room, like a doll's house; what stands between it
+// and you in the next room (that room's own wall, a shelf) isn't drawn (clearSight, #8505). No words on any of it: a room's sign is a lit pictogram of what it is (a pump, a plate, a bed, a hook), the same inside and out.
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { inTheWay } from "./sight.ts";
 import { CEILING, DEEP, FRONT, type Prop, type Room, type Town, type TownKit } from "./towns.ts";
 import type { Extra, Look, Pictogram } from "./town-kits.ts";
 import { folkInto, type Folk } from "./people.ts";
@@ -92,7 +93,7 @@ const box = (p: Prop) => new THREE.BoxGeometry(p.x1 - p.x0, p.h, p.z1 - p.z0).tr
 
 /** The inside of town `t`, in its own local metres (the front door at the origin, the street toward +z), and the tick
  * that hums its lights. */
-export function buildTown(t: Town): { group: THREE.Group; tick: (time: number, dt: number, you: { x: number; z: number }) => void; dispose: () => void } {
+export function buildTown(t: Town): { group: THREE.Group; clearSight: (from: { x: number; y: number; z: number }, you: { x: number; z: number }) => void; tick: (time: number, dt: number, you: { x: number; z: number }) => void; dispose: () => void } {
   const group = new THREE.Group(), lamps: THREE.PointLight[] = [], k = t.kit;
   group.add(new THREE.HemisphereLight(0xfff4e0, 0x2a2420, 0.6));
   k.rooms.forEach((r, i) => {
@@ -125,12 +126,13 @@ export function buildTown(t: Town): { group: THREE.Group; tick: (time: number, d
     tube.position.copy(lamp.position).setY(CEILING - 0.04);
     group.add(tube);
   });
-  // the furniture
-  const byKind = new Map<string, THREE.BufferGeometry[]>();
-  for (const p of k.props) byKind.set(p.what, [...(byKind.get(p.what) ?? []), box(p)]);
-  for (const [what, gs] of byKind) {
-    const lit = what === "cooler" || what === "tank" || what === "case";
-    const m = new THREE.Mesh(mergeGeometries(gs) ?? gs[0]!, new THREE.MeshStandardMaterial({ color: PROP_COLOR[what] ?? 0x888888, roughness: 0.7, emissive: lit ? 0x3a5a6a : 0 }));
+  // the furniture, each piece its own so one in the camera's way can go without the rest
+  const looks = new Map<string, THREE.Material>();
+  for (const p of k.props) {
+    const { what } = p, lit = what === "cooler" || what === "tank" || what === "case";
+    let look = looks.get(what);
+    if (!look) looks.set(what, (look = new THREE.MeshStandardMaterial({ color: PROP_COLOR[what] ?? 0x888888, roughness: 0.7, emissive: lit ? 0x3a5a6a : 0 })));
+    const m = new THREE.Mesh(box(p), look);
     m.castShadow = m.receiveShadow = true;
     group.add(m);
   }
@@ -141,6 +143,7 @@ export function buildTown(t: Town): { group: THREE.Group; tick: (time: number, d
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
   for (let i = 0; i < papers.count; i++) papers.setMatrixAt(i, m4.compose(new THREE.Vector3(B.x - 0.8 + i * 0.4, 1.6 + ((i * 37) % 5 - 2) * 0.1, B.z + 0.1), q.setFromEuler(e.set(0, 0, ((i * 53) % 7 - 3) * 0.05)), new THREE.Vector3(1, 1, 1)));
   group.add(board, papers);
+  const solid = group.children.filter((o) => o instanceof THREE.Mesh);
   // the people, dressed for their work in their coat's colour (people.ts)
   const folks: { f: Pick<Folk, "update" | "dispose">; at: { x: number; z: number }; yaw: number }[] = [];
   for (const p of t.people) {
@@ -150,6 +153,13 @@ export function buildTown(t: Town): { group: THREE.Group; tick: (time: number, d
   const shared = new Set<THREE.Material>(glow.values());
   return {
     group,
+    /** Leaves out whatever a camera at `from` (in the town's metres) would see in front of you: it stands in the next
+     *  room, whose own wall faces it. */
+    clearSight: (from, you) => {
+      group.updateMatrixWorld();
+      const out = inTheWay(solid, group.matrixWorld, from, you);
+      for (const o of solid) o.visible = !out.has(o);
+    },
     // the strip lights hum: a flicker you only half see
     tick: (time, dt, you) => { for (const p of folks) { const d = Math.hypot(you.x - p.at.x, you.z - p.at.z); p.f.update(dt, { ...p.at, y: 0, yaw: d < 4 ? Math.atan2(you.x - p.at.x, you.z - p.at.z) : p.yaw, speed: 0 }, d); } lamps.forEach((l, i) => { l.intensity = k.rooms[i]!.look.power * (0.96 + 0.04 * Math.sin(time * 40 + i * 7) * Math.sin(time * 3.3 + i)); }); },
     dispose: () => { for (const p of folks) p.f.dispose(); group.traverse((o) => { if (o instanceof THREE.Mesh) { o.geometry.dispose(); const ms = Array.isArray(o.material) ? o.material : [o.material]; for (const m of ms) if (!shared.has(m)) m.dispose(); } }); },

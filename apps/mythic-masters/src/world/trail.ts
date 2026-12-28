@@ -9,7 +9,7 @@ import { REGIONS, type Region } from "../regions.ts";
 import { NIGHT, TIER_LEVEL, tierOf } from "../tiers.ts";
 import coarse from "./coarse.json";
 import { nightLevel, sectionPick } from "./seed.ts";
-import { ARENA_R, arenaOf, buildWorld, COLS, dry, ownerAt, OWNER, regionAt, ROWS, STEP, WAITS, walk, type WalkEvent, type Walker, type Wild } from "./world.ts";
+import { ARENA_R, arenaOf, buildWorld, COLS, dry, ownerAt, OWNER, regionAt, ROWS, spawn, STEP, WAITS, walk, type WalkEvent, type Walker, type Wild } from "./world.ts";
 
 /** The world's ground, built once here for the trails and handed to view.ts. */
 export const WORLD = buildWorld(coarse);
@@ -38,6 +38,12 @@ export function pointAt(t: Pick<Trail, "pts" | "at">, s: number): Pt {
 }
 
 const far = (p: Pt, q: Pt) => Math.hypot(p.x - q.x, p.z - q.z);
+const sampleAt = (p: Pt) => Math.round(p.z / STEP) * COLS + Math.round(p.x / STEP);
+/** Metres from `p` to the straight line between `a` and `b`. */
+const offLine = (p: Pt, a: Pt, b: Pt) => {
+  const dx = b.x - a.x, dz = b.z - a.z, u = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.z - a.z) * dz) / (dx * dx + dz * dz || 1)));
+  return Math.hypot(p.x - a.x - dx * u, p.z - a.z - dz * u);
+};
 const RING = new Uint8Array(COLS * ROWS); // the section band (1 to SECTIONS) of each owned sample on a trail; 0 elsewhere
 
 function build(g: Region): Trail {
@@ -72,6 +78,11 @@ function build(g: Region): Trail {
 /** By region number, for every playable region. */
 export const TRAILS = new Map<number, Trail>(REGIONS.filter(hasTrail).map((g) => [g.n, build(g)]));
 
+/** Where a stretch of path clips the ground a later section's stone stands on: that ground keeps its band, but within
+ *  PATH_SIDE metres of the path it is the path's (by sample). */
+const CLIPS = new Map<number, { a: Pt; b: Pt; band: number }>();
+const PATH_SIDE = 20; // the curtain view.ts draws cuts a sample's corner, and stands further off the path than this
+
 /** The section band (1 to SECTIONS) each sample of a trail's region lies in; 0 off every trail. */
 export const BAND: Uint8Array = (() => {
   const band = new Uint8Array(RING);
@@ -92,12 +103,24 @@ export const BAND: Uint8Array = (() => {
         if (r >= 0 && c >= 0 && r < ROWS && c < COLS && OWNER[i] === t.n && Math.hypot(c * STEP - a.x, r * STEP - a.z) <= R * STEP) band[i] = SECTIONS;
       }
   }
+  // The path to a stone never runs behind the curtain that stone's keeper holds shut (#8474): ground it crosses is no
+  // later than the section it leads to, or the first where it cuts over another region's.
+  const stones = new Set([...TRAILS.values()].flatMap((t) => t.stones.map(sampleAt)));
+  for (const t of TRAILS.values()) for (let s = 0, k = 0; s <= t.length; s++) {
+    while (s > t.stoneAt[k]!) k++;
+    const i = sampleAt(pointAt(t, s)), most = OWNER[i] === t.n ? k + 1 : 1;
+    if (band[i]! <= most) continue;
+    if (stones.has(i)) CLIPS.set(i, { a: t.pts[k]!, b: t.pts[k + 1]!, band: most });
+    else band[i] = most;
+  }
   return band;
 })();
 
 export const bandAt = (x: number, z: number) => {
   const c = Math.round(x / STEP), r = Math.round(z / STEP);
-  return c < 0 || r < 0 || c >= COLS || r >= ROWS ? 0 : BAND[r * COLS + c]!;
+  if (c < 0 || r < 0 || c >= COLS || r >= ROWS) return 0;
+  const i = r * COLS + c, clip = CLIPS.get(i);
+  return clip && offLine({ x, z }, clip.a, clip.b) < PATH_SIDE ? clip.band : BAND[i]!;
 };
 
 /** Where you stand on a trail: the section band you're in, and whether a keeper's stone may start a fight. */
@@ -112,16 +135,38 @@ export type TrekEvent = WalkEvent
 export function trailhead(n: number, done: number): Pt | undefined {
   const t = TRAILS.get(n);
   if (!t) return undefined;
-  const k = Math.min(done, SECTIONS - 1), s = t.stones[k]!, back = t.stones[Math.max(0, k - 1)] ?? t.pts[0]!;
-  // a few metres short of the stone, on the way you came
-  const d = Math.hypot(back.x - s.x, back.z - s.z) || 1, off = k === 0 ? 0 : Math.min(ARENA_R * 3, d / 2);
-  if (k === 0) return t.pts[0]!;
-  // Walk back from the stone toward the way you came, stopping at the first dry spot (the stone itself is dry).
+  const k = Math.min(done, SECTIONS - 1);
+  return k === 0 ? t.pts[0]! : shortOf(n, k);
+}
+/** A few steps short of region n's stone k (the last is its arena), on the way you came: where its keeper, or its mythic,
+ *  leaves you when you lose to it. */
+export function shortOf(n: number, k: number): Pt | undefined {
+  const t = TRAILS.get(n);
+  return t && beside(t.stones[k]!, t.pts[k]!);
+}
+/** A few metres off stone `s` toward `to`, or as near that as is dry (the stone itself is). */
+function beside(s: Pt, to: Pt): Pt {
+  const d = far(s, to) || 1, off = Math.min(ARENA_R * 3, d / 2);
   for (let f = 1; f > 0; f -= 0.25) {
-    const p = { x: s.x + ((back.x - s.x) / d) * off * f, z: s.z + ((back.z - s.z) / d) * off * f };
+    const p = { x: s.x + ((to.x - s.x) / d) * off * f, z: s.z + ((to.z - s.z) / d) * off * f };
     if (dry(WORLD, p.x, p.z)) return p;
   }
   return s;
+}
+/** Where any other lost fight puts you on region n's trail with `done` sections cleared: beside the last stone you lit, on the
+ *  way on from it, or where the trail sets out before the first. Undefined once the trail is done, or without one. */
+export function litStone(n: number, done: number): Pt | undefined {
+  const t = TRAILS.get(n);
+  if (!t || done >= SECTIONS) return undefined;
+  return done === 0 ? t.pts[0]! : beside(t.stones[done - 1]!, t.stones[done]!);
+}
+/** Where Continue stands you for a saved place: there, or a few steps short of a stone or an arena that would start its
+ *  fight at once. Null when it isn't ground this save has opened: Continue then goes by the trail. */
+export function resumeAt(at: { n: number; x: number; z: number }, open: ReadonlySet<number>, done: number): Pt | null {
+  const g = regionAt(at.x, at.z), t = TRAILS.get(at.n);
+  if (g?.n !== at.n || !open.has(at.n) || (t && done < SECTIONS && bandAt(at.x, at.z) > done + 1)) return null;
+  if (t && done < SECTIONS - 1 && far(t.stones[done]!, at) <= ARENA_R * 2) return shortOf(at.n, done)!;
+  return far(arenaOf(g), at) <= ARENA_R * 2 ? { x: spawn(at.n).x, z: spawn(at.n).z } : { x: at.x, z: at.z };
 }
 
 /**

@@ -117,7 +117,7 @@ export const ellipsoid = (c: V3, r: V3, tilt = 0): Field => {
   const cs = Math.cos(tilt), sn = Math.sin(tilt); // tilted in the x-y plane, nose up
   return (x, y, z) => {
     const dx = x - c[0], dy = y - c[1], a = (dx * cs + dy * sn) / r[0], b = (dy * cs - dx * sn) / r[1], d = (z - c[2]) / r[2];
-    const k0 = Math.sqrt(a * a + b * b + d * d), k1 = Math.hypot(a / r[0], b / r[1], d / r[2]);
+    const k0 = Math.sqrt(a * a + b * b + d * d), e = a / r[0], f = b / r[1], g = d / r[2], k1 = Math.sqrt(e * e + f * f + g * g); // not hypot: half of a titan's build was that
     return k1 < 1e-9 ? -Math.min(...r) : (k0 * (k0 - 1)) / k1;
   };
 };
@@ -126,7 +126,8 @@ export const cone = (a: V3, b: V3, ra: number, rb: number, flat = 1): Field => {
   const bx = b[0] - a[0], by = b[1] - a[1], bz = b[2] - a[2], l2 = bx * bx + by * by + bz * bz;
   return (x, y, z) => {
     const px = x - a[0], py = y - a[1], pz = z - a[2], t = clamp((px * bx + py * by + pz * bz) / l2, 0, 1);
-    return Math.hypot(px - bx * t, py - by * t, (pz - bz * t) / flat) - (ra + (rb - ra) * t);
+    const e = px - bx * t, f = py - by * t, g = (pz - bz * t) / flat;
+    return Math.sqrt(e * e + f * f + g * g) - (ra + (rb - ra) * t);
   };
 };
 /** The blobs joined into one, blended over `k` metres where they meet. */
@@ -243,8 +244,8 @@ ${o.sea ? `  float wave = ( tNoise( vec3( vRest.x * 0.35, uTime * 0.7, vRest.z *
   diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.02, 0.1, 0.14 ), under * 0.85 );
   float lace = tFbm( vec3( vRest.x, vRest.y - uTime * 1.5, vRest.z ), 0.5, px );
   float foam = smoothstep( 0.42, 0.62, lace + 0.42 * ( 1.0 - smoothstep( 0.0, 2.6, abs( wet ) ) ) - 0.24 ) * ( 1.0 - smoothstep( 0.6, 3.2, abs( wet ) ) );
-  float run = smoothstep( 0.6, 0.75, tNoise( vec3( vRest.x * 1.1, vRest.y * 0.12 + uTime * 0.35, vRest.z * 1.1 ) ) ) * ( 1.0 - smoothstep( 4.0, 34.0, wet ) ) * step( 0.0, wet );
-  diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.86, 0.93, 0.95 ), max( foam * 0.9, run * 0.12 ) );
+  float thread = abs( tNoise( vec3( vRest.x * 1.7 + 0.5 * tNoise( vRest * 0.8 ), vRest.y * 0.16 + uTime * 0.5, vRest.z * 1.7 ) ) - 0.5 ), run = ( 1.0 - smoothstep( 0.0, 0.035 + px * 0.2, thread ) ) * ( 1.0 - smoothstep( 0.5, 8.0, wet ) ) * step( 0.0, wet ) * ( 1.0 - smoothstep( 0.25, 0.7, px ) );
+  diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.86, 0.93, 0.95 ), max( foam * 0.9, run * 0.2 ) );
   tRough = mix( tRough, 0.4, ( 1.0 - smoothstep( 0.0, 9.0, abs( wet ) ) ) * 0.7 ); tRough = max( tRough, foam * 0.9 );` : ""}
 }`)
       .replace("#include <roughnessmap_fragment>", "float roughnessFactor = tRough;")
@@ -255,7 +256,7 @@ ${o.sea ? `  float wave = ( tNoise( vec3( vRest.x * 0.35, uTime * 0.7, vRest.z *
 #ifdef USE_FOG
 { // the sky in its edges, whatever the hour: against a low sun its near side is all shade, and was one flat dark shape
   vec3 eye = normalize( vViewPosition ); float edge = pow( 1.0 - clamp( dot( normal, eye ), 0.0, 1.0 ), 2.6 ), over = 0.35 + 0.65 * clamp( dot( normal, normalize( ( viewMatrix * vec4( 0.0, 1.0, 0.0, 0.0 ) ).xyz ) ) * 0.5 + 0.5, 0.0, 1.0 );
-  gl_FragColor.rgb += fogColor * over * ( 0.42 * edge + 0.05 ) * ( 1.0 - 0.6 * tRough )${o.sea ? " * step( 0.0, vHigh )" : ""}; }
+  gl_FragColor.rgb += fogColor * over * ( ${o.sea ? "0.2" : "0.42"} * edge + 0.05 ) * ( 1.0 - 0.6 * tRough )${o.sea ? " * step( 0.0, vHigh )" : ""}; }
 gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor, 0.6 * ( 1.0 - exp( - max( vFogDepth - uLength * 0.35, 0.0 ) / ( uLength * 3.0 ) ) ) );
 #endif`);
   };

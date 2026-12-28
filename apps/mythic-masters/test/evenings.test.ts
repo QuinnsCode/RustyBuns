@@ -92,6 +92,21 @@ test.skipIf(!chromePath())("carry the canoe up the portage: walk past a spruce, 
     await press('[data-r="wait"]');
     expect(await next()).toContain("one hundred and one steps");
     await press("[data-go]"); await tab.eval("mythicMasters.world.setHour(11)");
+    // the wooden hodag is built after dark: a note waits behind its page, and you see the lamps come on before Fair night
+    const fair = eveningOf("fair-hodag")!, bare = spotAt(fair, fair.steps[2]!.spots[0]!)!, note = `getComputedStyle(document.querySelector("#worldHud .toast"))`;
+    await tab.eval(`(() => { const j = mythicMasters.journey.state(); j.factions.done = [${JSON.stringify(fair.needs)}]; j.evenings = { [${JSON.stringify(fair.id)}]: ${JSON.stringify(fair.steps.slice(0, 2).flatMap((s) => s.spots.map((q) => q.id)))} }; mythicMasters.world.setHour(22); mythicMasters.world.teleport(${bare.x}, ${bare.z}); })()`);
+    await waitFor(tab, "the wires", `${sheet}.includes("How many times do you pull?")`, 30_000, sheet);
+    await press('[data-r="one"]');
+    expect(await tab.eval<string>(`(mythicMasters.world.note("A long note about what you found.", 8000), ${note}.visibility)`)).toBe("hidden");
+    await tab.eval(`(() => { const page = document.querySelector("#factionTalk"), f = window.__fair = { from: performance.now(), looked: 0, lit: false, noted: false };
+      page.querySelector("[data-go]").click();
+      const see = () => { mythicMasters.director.skip(); if (!page.hidden) { f.looked = performance.now() - f.from; return; }
+        f.lit ||= mythicMasters.evenings.state().find((e) => e.id === "fair-hodag").stands.includes("fair-hodag/lamp-a"); f.noted ||= ${note}.display !== "none" && ${note}.visibility === "visible"; requestAnimationFrame(see); };
+      see(); })()`);
+    await waitFor(tab, "Fair night", `window.__fair.looked > 0 && ${sheet}.includes("The lamps are lit")`, 60_000, `JSON.stringify([window.__fair, ${sheet}])`);
+    const seen = await tab.eval<{ looked: number; lit: boolean; noted: boolean }>("window.__fair");
+    expect([seen.lit, seen.noted, seen.looked > 3000]).toEqual([true, true, true]);
+    await press("[data-go]"); await tab.eval("mythicMasters.world.setHour(11)");
     await walk("job", "a thousand lakes"); await press('[data-r="yes"]'); await press("[data-go]");
     await walk("two", "You have gone past one"); await press("[data-go]");
     await walk("one", "as high as a house"); await press("[data-go]");
