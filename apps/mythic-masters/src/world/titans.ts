@@ -7,7 +7,7 @@
 // No three.js and no DOM: titan-view.ts draws it, view.ts feeds it the ground and the walkers, the tests run from it.
 import { clamp } from "@rustybuns/util";
 import { arr, obj, opt, str, type Of } from "@rustybuns/util/guard";
-import type { TitanTold } from "../net/party.ts";
+import { titanNear, type TitanTold } from "../net/party.ts";
 import { DAWN_HOUR, DAY } from "./day.ts";
 import raw from "../../content/titans.json";
 
@@ -46,6 +46,8 @@ export const titanOf = (id: string): Titan | undefined => TITANS.find((t) => t.i
 /** Seconds each phase lasts, in order. */
 export const PHASES: readonly (readonly [Phase, number])[] = [["omen", 15], ["rise", 9], ["hunt", 75], ["leave", 16]];
 export const LASTS = PHASES.reduce((a, [, s]) => a + s, 0);
+/** Seconds in when `phase` begins. */
+const startOf = (phase: Phase) => PHASES.slice(0, PHASES.findIndex(([p]) => p === phase)).reduce((a, [, s]) => a + s, 0);
 /** The phase `t` seconds after its omens began, and how far through it is (0 to 1); null before and after. */
 export function phaseAt(t: number): { phase: Phase; k: number } | null {
   if (t < 0) return null;
@@ -153,11 +155,17 @@ const LEVEL = 1.5;
 const SNAP = 60;
 /** Whose hunt the party goes by: one further along (a page held up by a fight is behind), then the lowest id. */
 export const leads = (a: { id: string; s: number }, b: { id: string; s: number }): boolean => a.s > b.s + LEVEL || (a.id < b.id && a.s > b.s - LEVEL);
+/** Too far from the titan for the room to pass on where this page has it (party.ts titanNear): in a lair across the region, say. */
+export const unheard = (h: Hunt, me: Spot): boolean => !titanNear(tellOf(h), { x: me.x * 10, z: me.z * 10 });
+/** Does the page of `me` go by `friend`'s hunt? One nobody hears can't lead: a page that fell behind it would stay behind (#8491). */
+export const yields = (h: Hunt, me: Spot & { id: string }, friend: { id: string; s: number }): boolean => unheard(h, me) || leads(friend, { id: me.id, s: h.t });
 /** What the page that leads tells the room. */
 export const tellOf = (h: Hunt): TitanTold => ({ w: h.titan.id, s: +h.t.toFixed(2), x: +h.x.toFixed(1), z: +h.z.toFixed(1), y: +h.yaw.toFixed(3), p: +(h.stride % 1).toFixed(3) });
-/** Brings hunt `h` onto what the leader told: at once when it is new here (`fresh`), still out of sight or a long way out, else eased. */
-export function follow(h: Hunt, told: TitanTold, fresh = false) {
-  if (told.s > h.t + LEVEL) h.t = told.s; // never back: its phases would play twice
+/** Brings hunt `h` onto what the leader told: at once when it is new here (`fresh`), still out of sight or a long way out, else eased.
+ *  `mute`: this page is `unheard`, so it takes the leader's clock as told, back too: the leader can't come level with it. */
+export function follow(h: Hunt, told: TitanTold, fresh = false, mute = false) {
+  if (told.s > h.t + LEVEL) h.t = told.s;
+  else if (mute) h.t = Math.max(told.s, startOf(h.phase)); // never back past its phase, which would play twice
   const step = (told.p - h.stride) % 1, stride = step > 0.5 ? step - 1 : step < -0.5 ? step + 1 : step;
   h.pull = { x: told.x - h.x, z: told.z - h.z, yaw: wrap(told.y - h.yaw), stride };
   if (!fresh && h.phase !== "omen" && far(told, h) < SNAP) return;

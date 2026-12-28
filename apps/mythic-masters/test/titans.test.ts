@@ -2,7 +2,7 @@
 // a fire keeps you safe; and the clock brings one up a region about every third day, the same for a whole party.
 import { expect, test } from "bun:test";
 import { DAY } from "../src/world/day.ts";
-import { dueAt, EVERY, follow, LASTS, leads, newHunt, riseAt, stepHunt, tellOf, TITANS, type Ground, type Prey, type Titan } from "../src/world/titans.ts";
+import { dueAt, EVERY, follow, LASTS, leads, newHunt, riseAt, stepHunt, tellOf, TITANS, unheard, yields, type Ground, type Prey, type Titan } from "../src/world/titans.ts";
 
 const RUN = 5; // metres a second on foot (net/party.ts PACE.run)
 /** A straight coast: the sea where x < 0, land where x > 0; for the ox, land everywhere. */
@@ -69,6 +69,29 @@ for (const titan of TITANS) test(`${titan.id}: two pages that see their friend l
     if (ada.phase !== "omen") worst = Math.max(worst, Math.hypot(ada.x - bo.x, ada.z - bo.z));
   }
   expect(worst).toBeLessThan(20);
+});
+
+test("a friend across the region, whose tellings the room drops, never leaves a slower page behind (#8491)", () => {
+  const titan = TITANS.find((t) => t.id === "blue-ox")!, at = { x: 9000, z: 9000 };
+  // Ada has the lowest id but is in a lair 5 km off; Bo is by the ox, on a page that plays 6 s of game in every 10.
+  const ada = { id: "a", x: at.x + 5250, z: at.z }, bo = { id: "b", x: at.x + 100, z: at.z };
+  const page = (me: typeof ada, rate: number) => ({ me, rate, h: newHunt(titan, at, bo, 30), clock: 0, toldAt: -9, heard: null as { told: ReturnType<typeof tellOf>; at: number; news: boolean } | null });
+  const a = page(ada, 1), b = page(bo, 0.6);
+  let worst = 0;
+  // As titan-view.ts does it: tell once a second of your own clock when you lead, and a telling counts for three.
+  for (let i = 0; i < 40 * 30; i++) {
+    for (const [p, o] of [[a, b], [b, a]] as const) {
+      const dt = p.rate / 30, e = p.heard && p.clock - p.heard.at < 3 ? p.heard : null;
+      p.clock += dt;
+      const led = !!e && yields(p.h, p.me, { id: o.me.id, s: e.told.s + p.clock - e.at });
+      if (led && e.news) { e.news = false; follow(p.h, e.told, false, unheard(p.h, p.me)); }
+      if (!led && p.clock - p.toldAt >= 1) { p.toldAt = p.clock; if (!unheard(p.h, p.me)) o.heard = { told: tellOf(p.h), at: o.clock, news: true }; }
+      stepHunt(p.h, dt, [{ ...bo, hidden: false, safe: true }], land);
+    }
+    worst = Math.max(worst, Math.abs(a.h.t - b.h.t));
+  }
+  expect([unheard(a.h, ada), unheard(b.h, bo)]).toEqual([true, false]);
+  expect(worst).toBeLessThan(3);
 });
 
 test("the party goes by one page's hunt: the lowest id, unless a fight held that page up", () => {
