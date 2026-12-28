@@ -1113,13 +1113,23 @@ The game draws all of this over the models, and thus no model is built again. On
 
 ### A game can cut to a film set of its own
 
-A scene can show a different set from the game. Mythic Masters has 24 of these films: each of its eight mythics has an entrance, a finish when you bind it, and a finish when you lose. If the computer stutters during a film, the creature carries on from where it was, and does not jump across the picture.
+A scene can show a different set from the game. Mythic Masters has 24 of these films: each of its eight mythics has an entrance, a finish when you bind it, and a finish when you lose. The blue ox and the megalodon each have one film, for the first time you see them. If the computer stutters during a film, the creature carries on from where it was, and does not jump across the picture.
 
 <details><summary>More</summary>
 
 A director scene names the film and the second to show. `apps/mythic-masters/src/films/stage.ts` builds the set before the fight, prepares the shaders of every shot, and then draws the set in place of the arena. A film plays in full one time on each device. After that, the game plays only its best two seconds. Any key skips a film. With reduced motion, the camera does not move.
 
 If the set is not ready, the game plays the usual intro, and thus a fight never waits. `bun scripts/film-strips.ts <dir>` shoots each film as one page of frames, a frame for each half second. A reviewer can then read a film without playing it.
+
+</details>
+
+### The first ten minutes of Mythic Masters are easier to get into
+
+When you set out, you look down the road, and thus forward is the correct way. Your beasts walk at your sides and not in front of the camera. The first three keepers hold back while you learn. A person who only presses one button now wins most of the first fight.
+
+<details><summary>More</summary>
+
+The foe stands off more, waits after it hits you and guards less, but its blows are as strong as before. After three keepers in the first region this stops. `goEasy` and `KIND` in `apps/mythic-masters/src/opener.ts` hold the amounts. `bun scripts/first-fights.ts` measures them. On the page of starters, each beast fills its window and the button no longer covers the charts on a laptop.
 
 </details>
 
@@ -1203,11 +1213,21 @@ In the chase, each system opens on a short film. You follow the Commander from o
 
 Your fleet hunts. In the first film it coasts in dark and edge on, from rock to rock, while an enemy searchlight passes over the deck. Then it fires from so far off that the first beam goes wide and has to be walked onto the target. Every shot leaves a turret, a rail or a missile bay on the ship.
 
-Ships take a pounding first. The shield goes, then the plating, and only then does a shot reach something that matters. Asteroids crack, crumble and spill dust.
+Ships take a pounding first. The shield goes, then the plating, and only then does a shot reach something that matters. A ship that breaks throws torn plate, bent beams and snapped pipes, and no two pieces match. Asteroids crack, crumble and spill dust.
 
 Each weapon has one job. Beams strip a shield, iron rods and missiles finish a ship that has none, and slow shells split the rock she hides behind. A ship has one or two reactors, so she can feed her shield, her drives or her guns, but not all three. In Dead Water, five fighters go into an old war's wreckage beside a black hole, with mines, lightning and solar flares.
 
 Watch them in a row at `/?film=the-war`. Any key skips. The lines are in `apps/fleet-commander/scenes/`, and [the README](apps/fleet-commander/README.md) says when each film plays.
+
+</details>
+
+### Fleet Commander has a battle about reading the enemy
+
+Press Alkatra. Their fighters guard a carrier in one of three ways, and you have three calls. Each call beats one kind of guard. Keep a wing or two at home, or their bombers hurt your ships. The battle never stops, so you pick your next call while your wings rearm.
+
+<details><summary>More</summary>
+
+She jumps away after five minutes. Pick a carrier to see the three calls as drawings, or press 1, 2 or 3. Press 4 to change how many wings stay home. Their guard is drawn on their fighters. You can also grab any wing by hand. The rules are in [the design notes](apps/fleet-commander/DESIGN.md), under "The call".
 
 </details>
 
@@ -1280,7 +1300,7 @@ Walk out of Agent World's common town and twelve lands we built are always there
 
 ### Mythic Masters opens in a saucer you can look into
 
-Start a new game and you wake up strapped to a chair in a saucer. Two aliens came for someone taller and hairier. They put you back in the woods and leave you a book.
+Start a new game and you wake up strapped to a chair in a saucer. Two aliens came for someone taller and hairier. They put you back in the woods and leave you a book. Standing still they are nearly people; when the saucer calls, they run.
 
 <details><summary>More</summary>
 
@@ -1288,6 +1308,16 @@ Start a new game and you wake up strapped to a chair in a saucer. Two aliens cam
 - When you wake, one alien goes back over its form and the other cannot look. What each one says sits over its own head, at any screen size.
 - Any key still skips it, it is no longer than before, and Reduce motion holds the camera still.
 - `mythicMasters.saucer.at(t)` holds any second of it, and `bun scripts/opening-shots.ts <dir>` shoots it at desk and phone size.
+
+</details>
+
+### Climb a list of rivals, and play them against each other
+
+In Mythic Masters, the Book keeps a list of the people who want it, with the weakest first. There are eight steps, one in each region. Two groups stand on each step, and you must beat the leader of one. First you can tell one leader something about the other. The other leader then has one creature less, and remembers that you talked. The leader you told owes you a favour, and at the last step each favour makes the last team smaller.
+
+<details><summary>More</summary>
+
+The words and the teams are in `apps/mythic-masters/content/ladder.json`, and the rules are in `src/ladder.ts`. The game refuses a list that a player could not climb. The Compendium's Factions chapter shows the list. See `docs/LADDER.md` in the app.
 
 </details>
 
@@ -2064,6 +2094,18 @@ The Electrical engineering path reaches the gear you play, with five lessons: wh
 
 </details>
 
+### See what we are doing, and pick one
+
+In Mythic Masters, the Book's first page now sorts everything you can do into five kinds: Story, Rivals, Side, Hunt and Catch. Tap one, and the line on the trail and the mark on the map point at it. Tap a creature you do not have, and you start to track it. Each sign you find makes the ring on your map smaller. If you meet the creature inside the ring, it is a little easier to bind.
+
+<details><summary>More</summary>
+
+- Each line says what to do, where it is, how far off it is and what you get. The nearest come first. When you finish something, the Book says in one line what that opened.
+- `src/quests.ts` reads the list from the save and keeps no copy of any quest's state. `src/world/tracks.ts` holds the hunts: a real den, three signs and a ring that goes round every den it could still be. The words are in `content/quests.json`. Agents use `mythicMasters.doing`.
+- In the Pine Barrens the Second Opinion now turn up right after your first won fight.
+
+</details>
+
 ### Tools of the road
 
 In Mythic Masters, you now carry two tools that change where you can go. Wren's lamp lights itself after dark. It shows marks on the ground that point back to the lit paths, and the wild ones keep back a little. The canoe is yours after you carry it over the portage. Walk into a lake or a slow river, and you paddle across it.
@@ -2086,7 +2128,7 @@ A story opens when you reach its part of the trail. A gold mark on the map shows
 
 ### People and odd things on the road
 
-In Mythic Masters, three con artists called the Second Opinion wait for you once in every region. One says the Earth is hollow, one says it is flat, and one says there is no Earth. They want the Book for their show. Between the stones you also find 42 chance meetings, and your answers come back to you later on the road.
+In Mythic Masters, three con artists called the Second Opinion wait for you once in every region. In the first one, they turn up as soon as you win a fight. One says the Earth is hollow, one says it is flat, and one says there is no Earth. They want the Book for their show. Between the stones you also find 42 chance meetings, and your answers come back to you later on the road.
 
 <details><summary>More</summary>
 
@@ -2717,11 +2759,11 @@ In Mythic Masters, each region now has its own kind of land: mesas and arches in
 
 ### Caves you walk down into, on real underground ground
 
-In Mythic Masters, each playable region has a cave mouth on its open ground. Walk in and you go down through 3 to 6 chambers. You wade a pool, push through a squeeze and drop off a ledge into the deepest chamber, where the region's wild ones wait a level or two higher beside a cache. A long slope takes you back up.
+In Mythic Masters, each playable region has a cave mouth on its open ground. Walk in and you go down through 3 to 6 chambers. You wade a pool, push through a squeeze and follow a low passage out onto a ledge over the great room: a hall about 15 m high, where the region's wild ones wait a level or two higher beside a cache. In the desert it is 24 m high, daylight falls through a hole in its roof, and at dusk the bats leave by it. A long slope takes you back up.
 
 <details><summary>More</summary>
 
-`src/world/caves.ts` is a pure layout, seeded from the region's number. Chambers are discs and tunnels are lines, and each has its own floor height. A step climbs no more than 45 cm and drops any distance, so a ledge goes one way only. Each region has its own theme: a bog-iron mine, a coal seam with rails and carts, a talus cave, a lava tube with a skylight, a sea cave with a wreck, a slot canyon mine, a drowned sinkhole and a show cave. `src/world/cave-view.ts` draws it. Agents use `world.enterCave(id)`, `standCave(x, z)` and `state().cave`.
+`src/world/caves.ts` is a pure layout, seeded from the region's number. Chambers are discs and tunnels are lines, and each has its own floor height. A step climbs no more than 45 cm and drops any distance, so a ledge goes one way only. Each region has its own theme: a bog-iron mine, a coal seam with rails and carts, a talus cave, a lava tube with a skylight, a sea cave with a wreck, a slot canyon mine, a drowned sinkhole and a show cave. `src/world/cavity.ts` carves the whole cave as one hollow, so its walls have no gaps, and `src/world/formations.ts` grows the stalagmites, columns, curtains and rimmed pools, always off the floor you walk. `src/world/cave-light.ts` works out the lamplight once as you walk in. Agents use `world.enterCave(id)`, `standCave(x, z)`, `faceCave(x, z)` and `state().cave`.
 
 </details>
 

@@ -78,7 +78,7 @@ export function sparStep(m: Match, d: Drill, hold: Stat | null): Match {
   return m;
 }
 
-interface Slot { c: Creature; m: Match; d: Drill; p: Puppet | null; height: number; el: () => HTMLElement | null }
+interface Slot { c: Creature; m: Match; d: Drill; p: Puppet | null; height: number; /** Nose to tail (m). */ long: number; el: () => HTMLElement | null }
 
 /** The five on their cards. `windows(id)` is the card's window element, re-found each frame (the sheet redraws). */
 export function sparring(roster: readonly Creature[], windows: (id: string) => HTMLElement | null) {
@@ -100,7 +100,7 @@ export function sparring(roster: readonly Creature[], windows: (id: string) => H
   for (const mat of [floor.material].flat()) { mat.transparent = true; mat.opacity = 0.55; }
   scene.add(floor);
   const slots: Slot[] = roster.map((c, i) => ({
-    c, m: sparMatch(c), p: null, height: c.heightM,
+    c, m: sparMatch(c), p: null, height: c.heightM, long: c.heightM,
     d: { stat: STATS[i % STATS.length]!, beat: 0, left: DRILLS[STATS[i % STATS.length]!][0]![1] },
     el: () => windows(c.id),
   }));
@@ -108,7 +108,8 @@ export function sparring(roster: readonly Creature[], windows: (id: string) => H
     if (!b) return;
     s.p = new Puppet(b, s.m.f[0].b, s.c.archetype, s.c.fields, FX_AMOUNT[tierOf(s.c.id)]);
     s.p.wearTile(s.c.fields);
-    s.height = b.sheet.height;
+    const size = new THREE.Box3().setFromObject(s.p.group).getSize(new THREE.Vector3());
+    s.height = Math.max(b.sheet.height, size.y); s.long = Math.max(size.x, size.z);
     scene.add(s.p.group);
   }).catch(() => {});
   let on = false, acc = 0, tick = 0, last = 0, hold: { id: string; stat: Stat } | null = null;
@@ -120,21 +121,21 @@ export function sparring(roster: readonly Creature[], windows: (id: string) => H
     while (acc >= 1 / HZ) { acc -= 1 / HZ; tick++; for (const s of slots) s.m = sparStep(s.m, s.d, hold?.id === s.c.id ? hold.stat : null); }
     if (canvas.width !== Math.round(innerWidth * renderer.getPixelRatio())) size();
     renderer.setScissorTest(false); renderer.clear(); renderer.setScissorTest(true);
-    // one framing for all five, by the tallest, so a small one looks small next to a big one
-    const tall = Math.max(...slots.map((s) => s.height), 1);
+    // each fills its own window, and a small one still looks a little smaller next to a big one
+    const need = (s: Slot, aspect: number) => Math.max(s.height, s.long / aspect), biggest = Math.max(...slots.map((s) => need(s, 16 / 9)), 1);
     // a dialog or the Book's own words over the page: the beasts stay under it
     const covered = !!document.querySelector(":popover-open, dialog[open]");
     for (const s of slots) {
       const el = covered ? null : s.el(), r = el?.getBoundingClientRect();
       if (s.p) s.p.group.visible = false;
       if (!s.p || !r || r.width < 8 || r.bottom < 0 || r.top > innerHeight) continue;
-      const f = s.m.f[0];
+      const f = s.m.f[0], tall = biggest * 0.25 + need(s, r.width / r.height) * 0.75;
       s.p.group.visible = true;
       for (const o of slots) if (o !== s && o.p) o.p.group.visible = false;
       camera.aspect = r.width / r.height;
-      // the window follows it along the floor, at one distance for all five
-      camera.position.set(f.pos.x, tall * 0.55 + 0.25, tall * 1.7 + 1.4);
-      camera.lookAt(f.pos.x, tall * 0.4, 0);
+      // the window follows it along the floor
+      camera.position.set(f.pos.x, tall * 0.6 + 0.15, tall * 1.7 + 0.35);
+      camera.lookAt(f.pos.x, tall * 0.42, 0);
       camera.updateProjectionMatrix();
       s.p.update(f, dt, tick, { x: f.pos.x + 30, y: 1, z: 0 });
       const y = innerHeight - r.bottom;

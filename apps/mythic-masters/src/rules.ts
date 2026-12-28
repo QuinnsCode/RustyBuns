@@ -14,7 +14,7 @@ import { FIELDS, STRONG, typeMul } from "./fields.ts";
 import { GAP_FAR, GAP_OVER } from "./gap.ts";
 import {
   atLevel, baseLevel, bindBelow, gainXp, INK, MAULED, OUTNUMBERED, OWN_MAX, PARTY_FIRST, PARTY_MAX, PICKS, SAVE_KEY, SECTIONS, sectionLevel,
-  START_LEVEL, STARTERS, toNext, TRAIL_REGIONS, WATCH_SHARE, type Member,
+  START_LEVEL, STARTERS, toNext, TRACKED, TRAIL_REGIONS, WATCH_SHARE, type Member,
 } from "./journey.ts";
 import { MAX_PLAYERS } from "./net/party.ts";
 import { REGIONS } from "./regions.ts";
@@ -122,12 +122,13 @@ export const RULES: Rule[] = [
   },
   {
     n: 7, title: "Binding", from: "src/journey.ts INK, bindBelow, bindEase, elusive; src/sigils.ts signsFor, reach, ENOUGH; src/ink.ts",
-    numbers: { INK, "bindBelow(false) %": pc(bindBelow(false)), "bindBelow(true) %": pc(bindBelow(true)), "ENOUGH %": pc(ENOUGH) },
+    numbers: { INK, "TRACKED %": pc(TRACKED), "bindBelow(false) %": pc(bindBelow(false)), "bindBelow(true) %": pc(bindBelow(true)), "ENOUGH %": pc(ENOUGH) },
     says: [
       `You can try to bind a creature when its health is under ${pc(bindBelow(false))}%. For a region's boss it must be under ${pc(bindBelow(true))}%. Press ${key("bind")}.`,
       "You can meet a region's boss before you reach its lair, in the wild or on a trail's stone. You can fight it there, but you cannot bind it until you have beaten it in its own lair.",
       `The Book opens at its middle and you trace the creature's signs, one for each of its fields. A region's boss needs the Book's seal too. Trace ${pc(ENOUGH)}% of each sign close enough and the creature is bound. No dice are rolled.`,
       `The weaker the creature is, the further off the line your hand may be, and the longer the ink lasts. A boss forgives less.`,
+      `If you tracked it first, and you meet it inside the ring on your map, its signs are ${pc(TRACKED)}% easier to trace. You still have to wear it down as far.`,
       `You get ${INK} tries of ink in each fight. Ink runs out slowly while you draw and fast when you stray. If it runs dry, the creature tears free and the try is gone. The fight waits while you draw, except in a co-op fight, where your friends hold it off.`,
       `You cannot bind a creature that is knocked out. If you knock it out first, it gets away.`,
       `In a fight the Book says this itself, on its scrap of paper under the bind box: how far to wear the foe down, how many signs it takes, that a knocked-out one can't be bound, when to press, and how a try went. On a journey's first fight with ink, it says what ink is.`,

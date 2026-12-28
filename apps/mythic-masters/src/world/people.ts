@@ -36,7 +36,7 @@ function dressed(role: string, seed: number, coat?: number): Look {
   switch (role) {
     case "doctor": return over({ kit: "bag" }, cloth("#efece2", "#4a5260"));
     case "editor": case "clerk": return over({ kit: "book", hat: "cap" }, { ...cloth(c ?? "#c79a3e", "#3a3a40"), hat: "#3f5a4a", hatDark: "#2a3e34" });
-    case "barkeep": case "cook": return over({ kit: "apron" }, cloth(c ?? "#a8483a", "#3a3430"));
+    case "barkeep": case "cook": case "trade": return over({ kit: "apron" }, cloth(c ?? "#a8483a", "#3a3430"));
     case "fisher": return over({ kit: "rod", hat: "bucket", top: "puffer" }, { ...cloth("#dba62e", "#46503e"), hat: "#b8862a", hatDark: "#8a641e", boot: "#2f4a3a" });
     case "kid": return over({ child: true, top: "tee", build: { ...BUILDS.petite, height: 1.24, bust: 0, legs: -0.35 } }, { ...cloth(pick(mulberry32(seed), ["#d8503a", "#3a8aa0", "#e0a030", "#6a9a4a"]), "#4a5a78"), ...(GREY.includes(a.palette.hair ?? "") ? { hair: HAIR[0]!, brow: dark(HAIR[0]!) } : {}) });
     // the factions (rivals-view.ts): a grey suit, a white coat with a clipboard, a brown coat and boots; and the Frog Watch, in waders
