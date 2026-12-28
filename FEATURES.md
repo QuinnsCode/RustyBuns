@@ -1113,7 +1113,7 @@ The game draws all of this over the models, and thus no model is built again. On
 
 ### A game can cut to a film set of its own
 
-A scene can show a different set from the game. Mythic Masters has 24 of these films: each of its eight mythics has an entrance, a finish when you bind it, and a finish when you lose. If the computer stutters during a film, the creature carries on from where it was, and does not jump across the picture.
+A scene can show a different set from the game. Mythic Masters has 24 of these films: each of its eight mythics has an entrance, a finish when you bind it, and a finish when you lose. The blue ox and the megalodon each have one film, for the first time you see them. If the computer stutters during a film, the creature carries on from where it was, and does not jump across the picture.
 
 <details><summary>More</summary>
 
