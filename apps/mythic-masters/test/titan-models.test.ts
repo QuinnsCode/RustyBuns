@@ -56,6 +56,23 @@ describe("the ox", () => {
     expect(stretch).toBeLessThan(0.001);
     t.dispose();
   });
+
+  test("a back leg bends forward at the stifle and back at the hock all the way through a step, and stretches no bone", () => {
+    const t = titanModel("blue-ox"), at = (i: number) => t.group.getObjectByName(`ox-${i}`)!.position; // hip, stifle, hock, fetlock
+    const legs = [[15, 23, 16, 17], [18, 24, 19, 20]] as const, bones = (l: (typeof legs)[number]) => [0, 1, 2].map((k) => at(l[k]!).distanceTo(at(l[k + 1]!))), long = legs.map(bones);
+    /** Metres `b` stands ahead of the line from a to c. */
+    const ahead = (a: number, b: number, c: number) => at(b).x - at(a).x - (at(c).x - at(a).x) * (at(b).y - at(a).y) / (at(c).y - at(a).y);
+    run(t, 14, "rise", 0);
+    let stifle = 90, hock = -90, stretch = 0;
+    run(t, 20, "hunt", 7, () => legs.forEach((l, i) => {
+      stifle = Math.min(stifle, ahead(l[0], l[1], l[2])); hock = Math.max(hock, ahead(l[1], l[2], l[3]));
+      bones(l).forEach((m, k) => { stretch = Math.max(stretch, Math.abs(m / long[i]![k]! - 1)); });
+    }));
+    expect(stifle).toBeGreaterThan(5);
+    expect(hock).toBeLessThan(-3);
+    expect(stretch).toBeLessThan(0.001);
+    t.dispose();
+  });
 });
 
 test("the megalodon swims from its tail: the head hardly swings, the tail sweeps, and one follows the other", () => {
