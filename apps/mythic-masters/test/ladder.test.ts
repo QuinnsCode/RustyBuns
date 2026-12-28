@@ -60,7 +60,7 @@ test("the Book's quest list has the pair you reached, points at the other side o
   const was = markOf(j);
   dueled(j, who("brill"), true);
   expect([listed().map((q) => q.id), followed(j)]).toEqual([["rivals:rung:2"], undefined]);
-  expect(openedSince(was, j)).not.toBeNull(); // a finish, like any other
+  expect(openedSince(was, j)).toStartWith("The Second Opinion v. The Salt and Ember Society: done"); // a finish, like any other
 });
 
 test("a ladder nobody could climb is refused", () => {

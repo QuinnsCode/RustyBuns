@@ -132,7 +132,10 @@ test("a finish says what it opened, once, and the next stone is left to the Book
   was = markOf(j);
   expect(openedSince(was, j)).toBeNull();
   crewFought(j, 1, true);
-  expect(openedSince(was, j)).toContain(next(j).line); // it opened nothing: back to the road
+  const beat = openedSince(was, j); // it opened nothing: what you finished, by name, then back to the road
+  expect(beat).toStartWith("The Second Opinion: done");
+  expect(beat).toContain(next(j).line);
+  expect(beat).not.toContain("nothing");
   // some stones in the pines open somebody new, and the line names them
   const said: (string | null)[] = [];
   for (let k = 0; k < SECTIONS - 1; k++) { was = markOf(j); clearSection(j, 1, k); said.push(openedSince(was, j)); }

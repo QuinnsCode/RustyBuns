@@ -53,6 +53,8 @@ describe("the book on a result note", () => {
     [{ kind: "bound", item: 4, repeat: true }, "You already have one of these.", true],
     [{ kind: "won", foe: "keeper" }, "A keeper is not an item. Item 4:", true],
     [{ kind: "won", foe: "wild" }, "You beat it, then you let it go.", true],
+    [{ kind: "rival", more: true }, "One down.", false], // nothing was there to bind, so nothing got away
+    [{ kind: "rival", more: false }, "They lost. You won.", false],
     [{ kind: "down", next: true, deadly: false }, "This one can't fight.", false],
     [{ kind: "down", next: false, deadly: false }, "No creatures left to fight.", false],
     [{ kind: "versus" }, "Practice.", false],
