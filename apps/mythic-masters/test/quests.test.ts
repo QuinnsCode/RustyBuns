@@ -77,8 +77,11 @@ test("a hunt in every region: each sign shrinks the ring, the ring always holds 
     const j = reached(g.n, 0), t = TRAILS.get(g.n)!, me = pointAt(t, t.stoneAt[0]! - 200);
     for (const { id } of catchable(j, g.n)) {
       expect([g.n, id, start(j, id, g.n, me)]).toEqual([g.n, id, true]);
+      // begun close by, it starts with the signs it has no room for already counted; only then
+      const { s0, den } = trackOf(j, id)!;
+      expect([g.n, id, s0 > 0]).toEqual([g.n, id, far(den, me) < 52]);
       let was = Infinity;
-      for (let s = 0; s <= SIGNS; s++) {
+      for (let s = s0; s <= SIGNS; s++) {
         const t = trackOf(j, id)!;
         expect([g.n, id, s, t.s, !!t.ring, !!t.sign]).toEqual([g.n, id, s, s, s > 0, s < SIGNS]);
         if (t.ring) {
@@ -86,7 +89,7 @@ test("a hunt in every region: each sign shrinks the ring, the ring always holds 
           expect(far(t.ring, t.den)).toBeLessThan(t.ring.r);
           was = t.ring.r;
         }
-        expect([g.n, id, s, trackedTo(j, id, t.den)]).toEqual([g.n, id, s, s > 0]);
+        expect([g.n, id, s, trackedTo(j, id, t.den)]).toEqual([g.n, id, s, s > s0]);
         found(j, id);
       }
       expect(densOf(j, id, g.n).some((d) => d.den === trackOf(j, id)!.den.den)).toBe(true);
