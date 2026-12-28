@@ -72,9 +72,9 @@ export function chaseView(group: THREE.Group, plants: Flora, ground: (x: number,
       if (goal) {
         const dx = goal.x - me.x, dz = goal.z - me.z, d = Math.hypot(dx, dz) || 1, ux = dx / d, uz = dz / d;
         for (let i = 0; i < BIRDS; i++) {
-          // from behind you, over your shoulder and on ahead, and round again
-          const s = ((clock * 17 + i * 18.7) % STREAM) - 18, side = Math.sin(i * 7.3) * 6 + Math.sin(clock * 1.3 + i) * 1.2, x = me.x + ux * s - uz * side, z = me.z + uz * s + ux * side;
-          const size = 0.9 * clamp((s + 18) / 8, 0, 1) * clamp((STREAM - 18 - s) / 20, 0, 1) * (s < d ? 1 : 0);
+          // up from beside you and on ahead, and round again: any nearer the camera and one fills the screen
+          const s = ((clock * 17 + i * 18.7) % STREAM) + 3, side = Math.sin(i * 7.3) * 6 + Math.sin(clock * 1.3 + i) * 1.2, x = me.x + ux * s - uz * side, z = me.z + uz * s + ux * side;
+          const size = 0.9 * clamp((s - 3) / 6, 0, 1) * clamp((STREAM + 3 - s) / 20, 0, 1) * (s < d ? 1 : 0);
           q.setFromAxisAngle(up, -Math.atan2(uz, ux));
           birds.setMatrixAt(i, m4.compose(at.set(x, Math.max(0, ground(x, z)) + 4.5 + (i % 5) * 0.9 + Math.max(0, s) * 0.05, z), q, sc.set(size, size * Math.sin(clock * 15 + i * 2), size)));
         }
