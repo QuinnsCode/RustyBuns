@@ -44,7 +44,7 @@ import { darkSounds, glow as lampGlow, lantern, LANTERN_OUT, lightsNear, nightOf
 import { floats, handed, has, LAMP_MEET_R, TOOLBOX } from "./tools.ts";
 import { handLamp, toolsView } from "./tools-view.ts";
 import { HUNTS, isleHunts, stageOf, waiting } from "./hunts.ts";
-import { beside, DOORSTEP, line as townLine, onLot, outside, roomAt, roomNames, step as townStep, toWorld, TOWNS, type Town } from "./towns.ts";
+import { beside, DOORSTEP, line as townLine, onLot, outside, roomAt, roomNames, step as townStep, toLocal, toWorld, TOWNS, type Town } from "./towns.ts";
 import { buildTown } from "./town-view.ts";
 import { atCache, CAVES, metAt, MOUTH as CAVE_MOUTH, outside as caveOutside, pace as cavePace, step as caveStep, toWorld as caveToWorld, chamberAt, floors, landing, type Cave, type P3, caveOf, ropeOf, ROPED, BODY as CAVE_BODY } from "./caves.ts";
 import { buildCave, type CaveRoom, glowMap } from "./cave-view.ts";
@@ -1401,6 +1401,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
     const kept = { x: here.x - Math.sin(yaw) * back, z: here.z + Math.cos(yaw) * back };
     follow.lerp(new THREE.Vector3(kept.x, s.y + (eye?.up ?? 2.4), kept.z), snap ? 1 : clamp(dt * 6, 0, 1)); snap = false;
     camera.position.copy(follow);
+    s.room.clearSight({ ...toLocal(t, follow), y: follow.y - s.y }, s.at);
     camera.lookAt(followLook.set(here.x, s.y + (eye?.look ?? 1.3), here.z));
     camera.updateMatrixWorld();
   }

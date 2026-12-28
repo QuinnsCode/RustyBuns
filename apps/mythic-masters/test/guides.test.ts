@@ -65,6 +65,22 @@ test.skipIf(!chromePath())("on a phone, the first card's Show me rings the move 
     const box = await tab.eval<{ key: string; word: string }>("mythicMasters.journey.prompt()");
     expect(box.key).toBe("chain");
     expect(box.word).toContain("press the chain");
+    // the Book's scrap lies between the bind box and your beast's head, and waits while a guide card has that place (#8505)
+    const measure = (noted: boolean) => `(() => {
+      mythicMasters.director.skip(); document.querySelector(".mm-guide.in-fight:not([hidden]) [data-g=ok]")?.click();
+      const bind = document.querySelector("#hud .bind"), scrap = document.querySelector("#gapNote");
+      if (${noted} && bind && !bind.querySelector("small")) bind.append(Object.assign(document.createElement("small"), { textContent: "It had you in the dark: Hodag starts hurt." }));
+      if (!bind || !scrap.checkVisibility({ visibilityProperty: true }) || scrap.getAnimations().some((a) => a.playState === "running")) return false;
+      const b = bind.getBoundingClientRect(), s = scrap.getBoundingClientRect();
+      window.scrapAt = { under: s.top - b.bottom, bottom: s.bottom };
+      return true;
+    })()`;
+    await waitFor(tab, "the scrap", measure(false), 40_000);
+    const plain = await tab.eval<{ under: number; bottom: number }>("window.scrapAt");
+    expect(plain.under).toBeGreaterThanOrEqual(0);
+    expect(plain.bottom).toBeLessThan(345); // where the hodag's horns start on this screen
+    await waitFor(tab, "the scrap under a box with a note", measure(true), 20_000);
+    expect((await tab.eval<{ under: number }>("window.scrapAt")).under).toBeGreaterThanOrEqual(0);
   } finally {
     chrome.stop(); vite.stop();
   }
