@@ -50,12 +50,13 @@ export const KITS: Record<number, Kit> = {
 // --- the shapes: each about 1 across from its middle and 1 tall, standing on 0 or hanging from it --------------------
 export type Shape = "dome" | "spire" | "stub" | "column" | "cluster" | "fringe" | "straws" | "curtain" | "rimstone" | "rock";
 type Ring = { y: number; r: (a: number) => number; drop?: (a: number) => number; shade: number };
-/** A skin over rings from the bottom up (or the top down), each with how light it is: the creases are dark. */
-function turned(rings: Ring[], seg: number, cap = true): THREE.BufferGeometry {
+/** A skin over rings from the bottom up (or the top down), each with how light it is: the creases are dark. `point`: the
+ *  last ring is all one spot, so only one triangle of each pair to it has any size. */
+function turned(rings: Ring[], seg: number, cap = true, point = false): THREE.BufferGeometry {
   const pos: number[] = [], color: number[] = [], index: number[] = [];
   for (const g of rings) for (let s = 0; s <= seg; s++) { const a = (s / seg) * Math.PI * 2, r = g.r(a); pos.push(Math.cos(a) * r, g.y + (g.drop?.(a) ?? 0), Math.sin(a) * r); color.push(g.shade, g.shade, g.shade); }
   const up = rings[rings.length - 1]!.y > rings[0]!.y, w = seg + 1;
-  for (let i = 0; i < rings.length - 1; i++) for (let s = 0; s < seg; s++) { const a = i * w + s, b = a + 1, c = a + w, d = c + 1; if (up) index.push(a, c, b, b, c, d); else index.push(a, b, c, b, d, c); }
+  for (let i = 0; i < rings.length - 1; i++) for (let s = 0; s < seg; s++) { const a = i * w + s, b = a + 1, c = a + w, d = c + 1; if (up) index.push(a, c, b); else index.push(a, b, c); if (point && i === rings.length - 2) continue; if (up) index.push(b, c, d); else index.push(b, d, c); }
   if (cap) { const top = rings[rings.length - 1]!, k = pos.length / 3; pos.push(0, top.y + (up ? 0.012 : -0.012), 0); color.push(1, 1, 1); for (let s = 0; s < seg; s++) { const a = (rings.length - 1) * w + s; if (up) index.push(a, k, a + 1); else index.push(a, a + 1, k); } }
   return shaped(pos, color, index);
 }
@@ -90,12 +91,12 @@ const crowned = (u: number, top: number) => (u > top ? Math.sqrt(Math.max(0.02, 
 /** What hangs: thick at the roof, ribbed, thinning to a wet point, a little off straight. */
 function hanging(seed: number, x: number, z: number, long: number, r: number, seg = 7, rows = 7): THREE.BufferGeometry {
   const rnd = mulberry32(seed), p = rnd() * TAU, bend = (rnd() - 0.5) * 0.12 * long, rings: Ring[] = [];
-  for (let i = 0; i < rows; i++) { const u = i / (rows - 1), t = r * (0.13 + 0.87 * (1 - u) ** 1.25) * (1 + 0.16 * Math.sin(u * 17 + p)) + (i === 0 ? r * 0.55 : 0); rings.push({ y: -u * long, shade: 0.62 + 0.38 * u, r: (a) => t * (1 + 0.2 * Math.sin(a * 3 + p) + 0.1 * Math.sin(a * 2 - p)) }); }
-  const g = turned(rings, seg), at = g.getAttribute("position");
+  for (let i = 0; i < rows; i++) { const u = i / (rows - 1), t = r * (0.13 + 0.87 * (1 - u) ** 1.25) * (1 + 0.16 * Math.sin(u * 17 + p)) + (i === 0 ? r * 0.55 : 0); rings.push({ y: -u * long, shade: 0.62 + 0.38 * u, r: (a) => (i === rows - 1 ? 0 : t * (1 + 0.2 * Math.sin(a * 3 + p) + 0.1 * Math.sin(a * 2 - p))) }); }
+  const g = turned(rings, seg, false, true), at = g.getAttribute("position"); // it ends in a point: a cap a few centimetres across is never seen
   for (let i = 0; i < at.count; i++) { const u = -at.getY(i) / long; at.setXYZ(i, at.getX(i) + x + bend * u * u, at.getY(i), at.getZ(i) + z); }
   return g;
 }
-const bunch = (seed: number, n: number, seg: number, rows: number, thick: number) => { const rnd = mulberry32(seed); return joined(Array.from({ length: n }, (_, i) => { const a = rnd() * TAU, d = i ? 0.25 + rnd() * 0.75 : 0, long = i ? 0.16 + rnd() ** 1.7 * 0.62 : 1; return hanging(seed * 31 + i, Math.cos(a) * d, Math.sin(a) * d, long, thick * (0.45 + 0.65 * long), seg, rows); })); };
+const bunch = (seed: number, n: number, seg: number, rows: number, thick: number) => { const rnd = mulberry32(seed); return joined(Array.from({ length: n }, (_, i) => { const a = rnd() * TAU, d = i ? 0.25 + rnd() * 0.75 : 0, long = i ? 0.16 + rnd() ** 1.7 * 0.62 : 1; return hanging(seed * 31 + i, Math.cos(a) * d, Math.sin(a) * d, long, thick * (0.45 + 0.65 * long), i && rows > 4 ? seg - 1 : seg, i && rows > 4 ? rows - 1 : rows); })); }; // the small ones round the long one take fewer sides and rings
 /** A curtain: a sheet folded along a wandering line, its folds deeper as it falls and its foot in points. Along x, 1 either way. */
 function curtain(seed: number, cols = 34, rows = 5): THREE.BufferGeometry {
   const rnd = mulberry32(seed), p = rnd() * TAU, q = rnd() * TAU, folds = 7 + Math.floor(rnd() * 5), pos: number[] = [], color: number[] = [], index: number[] = [];
@@ -131,7 +132,7 @@ export function grown(shape: Shape, v: number): THREE.BufferGeometry {
   if (shape === "column") return turned(tiered(s + 120, 13 + v * 2, 18, (u) => 0.4 + 0.6 * Math.abs(2 * Math.min(1, u) - 1 + (v ? 0.12 : -0.1)) ** 3.4, 0.055), 18, false);
   if (shape === "cluster") return bunch(s + 160, 9, 5, 5, 0.24);
   if (shape === "fringe") return bunch(s + 200, 13, 4, 3, 0.15);
-  if (shape === "straws") { const rnd = mulberry32(s); return joined(Array.from({ length: 26 }, () => { const a = rnd() * TAU, d = Math.sqrt(rnd()), r = 0.012, y = 0.15 + rnd() ** 2 * 0.85; return turned([{ y: 0, r: () => r * 1.4, shade: 0.8 }, { y: -y, r: () => r, shade: 1 }], 3).translate(Math.cos(a) * d, 0, Math.sin(a) * d); })); }
+  if (shape === "straws") { const rnd = mulberry32(s); return joined(Array.from({ length: 26 }, () => { const a = rnd() * TAU, d = Math.sqrt(rnd()), r = 0.012, y = 0.15 + rnd() ** 2 * 0.85; return turned([{ y: 0, r: () => r * 1.4, shade: 0.8 }, { y: -y, r: () => r, shade: 1 }], 3, false).translate(Math.cos(a) * d, 0, Math.sin(a) * d); })); }
   if (shape === "curtain") return curtain(s);
   return shape === "rimstone" ? rimstone(v) : boulder(s);
 }

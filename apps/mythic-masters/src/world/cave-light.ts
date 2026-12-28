@@ -94,16 +94,15 @@ export type CaveUniforms = ReturnType<typeof caveUniforms>;
 
 /** Dresses `mat` to take the baked light: as the cave's `wall`, its `ground`, what has `grown` on it or fallen (`rubble`), both instanced, or anything `plain`. */
 export function stone(mat: THREE.MeshStandardMaterial, U: CaveUniforms, as: "wall" | "ground" | "grown" | "rubble" | "plain"): THREE.MeshStandardMaterial {
-  const grown = as === "grown", many = grown || as === "rubble", rock = as !== "plain";
+  const grown = as === "grown", rock = as !== "plain";
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, U);
     sh.vertexShader = sh.vertexShader.replace("#include <common>", `#include <common>
   varying vec3 vStone; varying vec4 vLit; varying vec4 vFrom; varying float vFlat;
-  ${many ? "attribute vec4 iLo; attribute vec4 iHi; attribute vec4 iFrom;" : "attribute vec4 aLit; attribute vec4 aDir;"}`)
+  attribute vec4 aLit; attribute vec4 aDir;`)
       .replace("#include <project_vertex>", `#include <project_vertex>
   vFlat = abs(objectNormal.y);
-  ${many ? "vStone = (instanceMatrix * vec4(transformed, 1.0)).xyz; vLit = mix(iLo, iHi, clamp(abs(position.y), 0.0, 1.0)); vFrom = vec4((modelViewMatrix * vec4(iFrom.xyz, 0.0)).xyz, iFrom.w);"
-    : "vStone = transformed; vLit = aLit; vFrom = vec4((modelViewMatrix * vec4(aDir.xyz, 0.0)).xyz, aDir.w);"}`);
+  vStone = transformed; vLit = aLit; vFrom = vec4((modelViewMatrix * vec4(aDir.xyz, 0.0)).xyz, aDir.w);`);
     sh.fragmentShader = sh.fragmentShader.replace("#include <common>", `#include <common>
   varying vec3 vStone; varying vec4 vLit; varying vec4 vFrom; varying float vFlat;
   uniform float uLamp; uniform vec3 uSun; uniform vec3 uStone; uniform vec3 uBand; uniform vec4 uLook;
