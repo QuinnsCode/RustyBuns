@@ -23,7 +23,7 @@ import { bot, type Bot } from "./bot.ts";
 import { closeIn, DEFAULT_FEEL, FEELS, goEasy, kindnessOf, temper } from "./opener.ts";
 import { DEFAULT_GAP, GAP_TAKES, gapLine, gapTag } from "./gap.ts";
 import { frontier, cryptidLines, next as nextStep, recap, usesOf } from "./next.ts";
-import { WORDS as QUESTS } from "./quests.ts";
+import { metAt, WORDS as QUESTS } from "./quests.ts";
 import { askedFor, drop as dropTrack } from "./world/tracks.ts";
 import { DEFAULT_INK, INK_TAKES, inkFirst, inkLine, type InkSay } from "./ink.ts";
 import { coopTeams, mountVersus } from "./versus.ts";
@@ -1497,7 +1497,7 @@ function faceMeeting(m: Meeting, n: number, k: number): boolean {
   sheet = { who: m.who, said: [...m.says], replies: m.replies, team: null, rival: {}, n, k, take: (id) => {
     const got = journey && answer(journey, m, id);
     if (!got) return [];
-    saveJourney(); murmur(m.book);
+    metAt(journey!, n, k); saveJourney(); murmur(m.book);
     return spoken(got.said, got.ink ? `You have ${got.ink === 1 ? "a drop" : `${got.ink} drops`} more ink for your next fight.` : null);
   } };
   drawSheet();

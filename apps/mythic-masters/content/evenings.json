@@ -263,5 +263,82 @@
       ] }
     ],
     "book": "You carried a boat over dry land because someone asked you to. I am making a note of that. It is a very useful thing to know about a person.",
-    "after": { "on": "post", "who": "The landing", "says": ["The canoe is where you left it. There are cat hairs on one side of it, at about head height."] } }
+    "after": { "on": "post", "who": "The landing", "says": ["The canoe is where you left it. There are cat hairs on one side of it, at about head height."] } },
+
+  { "id": "lost-dog", "n": 1, "k": 1, "title": "Biscuit is missing",
+    "things": [
+      { "id": "owner", "at": { "along": 0.16, "off": 5.4 }, "prop": "person", "name": "Somebody with a lead" },
+      { "id": "dog", "at": { "along": 0.32, "off": -3.4 }, "prop": "dog", "name": "Biscuit", "from": "find", "to": "end" },
+      { "id": "dog-home", "at": { "along": 0.1625, "off": 5 }, "prop": "dog", "from": "end" }
+    ],
+    "steps": [
+      { "id": "meet", "goal": "Somebody is holding a lead with no dog on it.", "spots": [
+        { "id": "job", "on": "owner", "who": "Somebody with a lead", "says": [
+          "Have you seen a dog? Black and white, answers to Biscuit. He also answers to cheese.",
+          "Something came by that whistled like a kettle and walked backwards. Biscuit went to have a word with it."
+        ], "replies": [
+          { "id": "yes", "say": "I will find him", "said": "Oh, good. He went up the road. If he brings you anything, say thank you. He notices." },
+          { "id": "kettle", "say": "A kettle?", "said": "Not a real one. A real one goes in a kitchen. Do go and look, he is only small." }
+        ] }
+      ] },
+      { "id": "prints", "goal": "Look for paw prints up the road.", "spots": [
+        { "id": "paws", "at": { "along": 0.24, "off": 3 }, "prop": "prints", "who": "Two lots of prints", "says": [
+          "Small paws, going up the road. Beside them, bigger ones, with the toes pointing the other way.",
+          "Which ones do you follow?"
+        ], "replies": [
+          { "id": "big", "say": "The big ones, where they point", "said": "They point at where it has been. That is the trouble with walking backwards. Try again.", "wrong": true },
+          { "id": "small", "say": "The small ones", "said": "Up the road, then. He stopped twice to smell a post. He is a busy dog." }
+        ] }
+      ] },
+      { "id": "find", "goal": "Follow the small paws.", "spots": [
+        { "id": "biscuit", "on": "dog", "who": "Biscuit", "says": [
+          "Biscuit is sitting by the road. He has a tuft of grey fur in his mouth, and he looks like someone who has won an argument.",
+          "He puts something at your feet. It is a little bottle of ink. You do not ask."
+        ], "replies": [
+          { "id": "good", "say": "Good dog", "said": "He knows. A long way back, somebody shouts CHEESE. He is gone before you can say goodbye." },
+          { "id": "thanks", "say": "Thank you, Biscuit", "said": "He notices. A long way back, somebody shouts CHEESE. He is gone before you can say goodbye." }
+        ], "ink": 1 }
+      ] }
+    ],
+    "book": "One dog, found. He has bitten a cryptid and he is the size of a loaf. I want you to think about that.",
+    "after": { "on": "owner", "who": "Somebody with a lead", "says": ["He is back! He smells of kettle and he will not say why. Thank you. He says thank you too, but he is saying it to the cheese."] } },
+
+  { "id": "tea-table", "n": 1, "k": 1, "title": "Pay the box",
+    "things": [
+      { "id": "table", "at": { "along": 0.66, "off": 5.4 }, "prop": "table", "name": "A tea table" },
+      { "id": "box", "at": { "along": 0.74, "off": -4 }, "prop": "box", "name": "A box on a post" },
+      { "id": "thieves", "at": { "along": 0.82, "off": 3.2 }, "prop": "pie", "name": "Two raccoons", "from": "own-up", "to": "end" },
+      { "id": "staff", "at": { "along": 0.6635, "off": 5.4 }, "prop": "pie", "from": "end" }
+    ],
+    "steps": [
+      { "id": "tea", "goal": "Somebody has left tea by the road.", "spots": [
+        { "id": "cup", "on": "table", "look": "table", "who": "A tea table", "says": [
+          "Four cups, one pot, nobody. A card says: TEA. HELP YOURSELF. PAY THE BOX.",
+          "There is no box. There is a hole where a box was, and a lot of very small muddy hands."
+        ], "replies": [
+          { "id": "drink", "say": "Have some tea", "said": "It is still hot. Now you owe a box some money, and the box has gone up the road." },
+          { "id": "look", "say": "Look for the box", "said": "A line in the sand goes up the road. Somebody dragged it. Somebody stopped a lot." }
+        ] }
+      ] },
+      { "id": "box", "goal": "Find the box.", "spots": [
+        { "id": "pay", "on": "box", "who": "The box", "says": [
+          "Here it is, standing up very straight, as if it had always lived here.",
+          "Inside are two buttons, an acorn and a note. The note says: SORRY. WE HAD NO COINS."
+        ], "replies": [
+          { "id": "leave", "say": "Leave it all in", "said": "Fair is fair. It is quite a good acorn." },
+          { "id": "add", "say": "Put in a button too", "said": "Now it is three buttons. The tea business is doing well." }
+        ] }
+      ] },
+      { "id": "own-up", "goal": "See who paid with an acorn.", "spots": [
+        { "id": "caught", "on": "thieves", "who": "Two raccoons", "says": [
+          "Two raccoons, one pie. They see you. They see that you have come from the box. One of them stops chewing.",
+          "The other one slides a bottle of ink across to you, very slowly, without looking at it."
+        ], "replies": [
+          { "id": "take", "say": "Take it and say nothing", "said": "Nobody saw anything. When you look up, there is nobody left to have seen it." },
+          { "id": "pie", "say": "Ask for some pie", "said": "They think about it for a long time. You get the ink. They leave, quite fast, with the pie." }
+        ], "ink": 1 }
+      ] }
+    ],
+    "book": "You took a bribe from a raccoon. I am not cross. I am writing it down in my best hand.",
+    "after": { "on": "table", "who": "The tea table", "says": ["Two raccoons run it now. Tea is one acorn. They are very strict about it."] } }
 ] }
