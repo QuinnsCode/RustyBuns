@@ -11,3 +11,15 @@ for (const [id, clip, most] of [["squonk", "backstep", 0.17], ["nue", "run", 0.1
 
 for (const id of ["jersey-devil", "agropelter", "sasabonsam"])
   test(`a strong blow doesn't snap the ${id} into its next pose`, async () => { expect((await played(id, "struck")).pop).toBeLessThan(1.8); });
+
+test("the hodag's teeth, mouth and eyes turn with its head alone, the same on both sides", async () => {
+  const { model, rig, sheet } = await beast("hodag"), head = sheet.names!.indexOf("head");
+  for (const p of model.parts) {
+    if (Array.isArray(p.material) || !/^(fang|mouth|eye|pupil)$/.test(p.material.name)) continue;
+    for (let v = p.start * 4; v < (p.start + p.count) * 4; v += 4) {
+      let own = 0;
+      for (let n = 0; n < 4; n++) if (rig.skinIndex[v + n] === head) own += rig.skinWeight[v + n]!;
+      expect(own, p.material.name).toBeGreaterThan(0.99);
+    }
+  }
+});

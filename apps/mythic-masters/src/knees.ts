@@ -4,6 +4,7 @@
 // files stay as they are.
 import type { RigResult } from "@rustybuns/rig";
 import type { Beast, BeastRig } from "./beasts.ts";
+import { firmFace } from "./skull.ts";
 
 type P3 = [number, number, number];
 /** Where down the leg (0 the hip, 1 the ankle) the knee goes, and over how much of it either side the skin goes from the thigh to the shin. */
@@ -58,8 +59,9 @@ function strongest(rig: RigResult, v: number) {
 /** Kept on the legs their files give them: a fish that stands on its fins, and a hare whose hop is set for legs hung from one joint. */
 const AS_BUILT = new Set(["fur-bearing-trout", "jackalope"]);
 /** The beast with a hip and a knee in every leg. The same beast back when none is missing. */
-export function jointed(beast: Beast): Beast {
-  if (AS_BUILT.has(beast.model.name)) return beast;
+export function jointed(built: Beast): Beast {
+  if (AS_BUILT.has(built.model.name)) return built;
+  const beast = firmFace(built);
   const { rig, sheet, model } = beast, at0: Float32Array = new Float32Array(rig.skinIndex.length / 4 * 3);
   for (const { geometry, start, count } of model.parts) {
     const at = geometry.getAttribute("position");
