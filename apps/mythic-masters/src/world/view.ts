@@ -2267,7 +2267,6 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
     startle: () => life.flushAll(me),
     /** A line in the world's toast: the party's (src/net/online.ts), the Book's; `ms` keeps a long one up longer. */
     note: (html: string, ms?: number) => toast(html, ms),
-    /** Walk as the line-up's lead, the rest of it following; an empty line-up is you alone (a new game's Tape 1). */
     /** A saved place, before the first `show`: you stand there, every door, fire and keeper there waits until you have
      *  walked off, and what roamed near is scattered. False when it can't be stood on; true once you are out already. */
     resume(at: Place | undefined): boolean {
@@ -2281,6 +2280,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
       return true;
     },
     stood,
+    /** Walk as the line-up's lead, the rest of it following; an empty line-up is you alone (a new game's Tape 1). */
     show(party: Creature[]) {
       noise = fought;
       fought = null;

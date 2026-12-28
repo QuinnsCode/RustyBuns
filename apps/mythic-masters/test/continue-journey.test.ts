@@ -23,7 +23,7 @@ test.skipIf(!chromePath())("Continue puts you back where you left, and a loss be
     await waitFor(tab, "Continue", "!!window.mythicMasters && document.querySelector('#continue').checkVisibility()", 60_000);
     await tab.eval("document.querySelector('#continue').click()");
     await waitFor(tab, "the world again", "!!mythicMasters.world.state() && !document.querySelector('#worldHud').hidden", 60_000);
-    expect(await off(road)).toBeLessThan(5);
+    const left = await off(road);
 
     // One stone lit, and the second keeper puts all three down.
     await tab.eval(`mythicMasters.director.skip(); mythicMasters.world.peace(true); mythicMasters.journey.clearTo(1, 0); mythicMasters.world.teleport(${next.x + 20}, ${next.z}); mythicMasters.journey.fight("keeper", 1)`);
@@ -33,7 +33,7 @@ test.skipIf(!chromePath())("Continue puts you back where you left, and a loss be
       await tab.eval("document.querySelector('#back').click()");
     }
     await waitFor(tab, "back in the world", "!document.querySelector('#worldHud').hidden", 30_000);
-    expect(await off(lit)).toBeLessThan(20);
+    expect({ fromWhereYouLeft: left < 5, fromTheLitStone: (await off(lit)) < 20 }).toEqual({ fromWhereYouLeft: true, fromTheLitStone: true });
   } finally {
     chrome.stop(); vite.stop();
   }
