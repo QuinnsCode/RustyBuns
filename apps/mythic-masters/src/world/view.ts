@@ -44,7 +44,7 @@ import { darkSounds, glow as lampGlow, lantern, LANTERN_OUT, lightsNear, nightOf
 import { HUNTS, isleHunts, stageOf, waiting } from "./hunts.ts";
 import { beside, DOORSTEP, line as townLine, onLot, outside, roomAt, roomNames, step as townStep, toWorld, TOWNS, type Town } from "./towns.ts";
 import { buildTown } from "./town-view.ts";
-import { atCache, CAVES, metAt, MOUTH as CAVE_MOUTH, outside as caveOutside, pace as cavePace, step as caveStep, toWorld as caveToWorld, chamberAt, floors, landing, type Cave, type P3, caveOf } from "./caves.ts";
+import { atCache, CAVES, metAt, MOUTH as CAVE_MOUTH, outside as caveOutside, pace as cavePace, step as caveStep, toWorld as caveToWorld, chamberAt, floors, landing, type Cave, type P3, caveOf, ropeOf, ROPED, BODY as CAVE_BODY } from "./caves.ts";
 import { buildCave, type CaveRoom, glowMap } from "./cave-view.ts";
 import { HOLE_UP, holedStone, stony } from "./stony.ts";
 import { again, beastsOf, LOCKS, newRun, pass, PASSED, play, skipTo, solve, type Lock, type Run } from "./locks.ts";
@@ -1469,7 +1469,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
     scene.add(room.group);
     const mouth = poiById(id);
     if (mouth) hooks.places?.down?.(mouth);
-    if (c.n === 8) void import("./inner-view.ts").then((m) => { const r = m.ropeAcross(), at = ropeOf(c); r.position.set(at.x, landing(c, at.x, at.z + 1, c.chambers.at(-1)!.y) ?? c.chambers.at(-1)!.y, at.z); room.group.add(r); });
+    if (c.n === ROPED) void import("./inner-view.ts").then((m) => { const r = m.ropeAcross(), at = ropeOf(c); r.position.set(at.x, landing(c, at.x, at.z + 1, c.chambers.at(-1)!.y) ?? c.chambers.at(-1)!.y, at.z); room.group.add(r); });
     down = { c, at: { ...CAVE_MOUTH }, facing: -Math.PI / 2, y, room, you: new Bearer(bearer?.id ?? NO_ID, room.group, (x, z) => { const h = down?.at.y ?? 0; return landing(c, x, z, h) ?? h; }, colour) };
     group.visible = false; roadEl.hidden = true;
     scene.background = new THREE.Color(c.theme.fog.color); scene.fog = new THREE.Fog(c.theme.fog.color, c.theme.fog.near, c.theme.fog.far);
@@ -1495,13 +1495,14 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
     const { fx, sx } = push(keys, stick), mx = Math.sin(yaw) * fx + Math.cos(yaw) * sx, mz = -Math.cos(yaw) * fx + Math.sin(yaw) * sx;
     if (mx || mz) {
       const co = Math.cos(c.yaw), sn = Math.sin(c.yaw), lx = mx * co - mz * sn, lz = mx * sn + mz * co, v = (on("dash") ? 3.5 : PACE.walk) * cavePace(c, s.at) * Math.min(dt, 0.05);
-      s.at = caveStep(c, s.at, lx * v, lz * v); s.facing = Math.atan2(lz, lx);
+      const was = s.at; s.at = caveStep(c, was, lx * v, lz * v); s.facing = Math.atan2(lz, lx);
       if (caveOutside(s.at)) { leaveCave(); return; }
+      if (c.n === ROPED && s.at.z < ropeOf(c).z + CAVE_BODY) s.at = was; // nobody walks through the rope
     }
     clock += dt;
     const met = metAt(c, s.at), g = REGIONS[c.n - 1];
     if (met && g) { hooks.wild(g, { id: met.id, level: met.level }); return; }
-    if (c.n === 8) {
+    if (c.n === ROPED) {
       const r = ropeOf(c), off = Math.hypot(r.x - s.at.x, r.z - s.at.z);
       if (off < 1.7 && marked(hooks.places?.log() ?? null, c.cache.tape)) { enterInner(); return; }
       if (off < 2.6 && !roped) { roped = true; toast(esc(INNER.rope), readMs(INNER.rope)); }
@@ -1545,8 +1546,6 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
     if (p) places.stand(p); // the cave doesn't take you in again until you have walked off and come back
     if (out) { me.x = out.x; me.z = out.z; facing = Math.atan2(Math.cos(c.yaw), Math.sin(c.yaw)); yaw = Math.PI - c.yaw; }
   }
-  /** The rope stands at the back of the show cave's last chamber. */
-  const ropeOf = (c: Cave) => { const d = c.chambers.at(-1)!; return { x: d.x, z: d.z - d.r + 1.6 }; };
   /** The camera underground: close behind you at (x, y, z), under the rock, and closer still when a beam or a wall of
    *  `room` would stand between you and it. */
   const sightline = new THREE.Raycaster(), sightTo = new THREE.Vector3();

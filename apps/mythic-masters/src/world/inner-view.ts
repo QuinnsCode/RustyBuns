@@ -358,15 +358,15 @@ void main() {
 }
 export type InnerRoom = ReturnType<typeof buildInner>;
 
-/** The rope across the back of the show cave, with its sign and the dark behind it: the way in, facing +z. */
+/** The rope across the passage at the back of the show cave (ropeOf), with its sign and the dark further in: the way in, facing +z. */
 export function ropeAcross(): THREE.Group {
   const g = new THREE.Group(), wood = new THREE.MeshStandardMaterial({ color: 0x5a4028, roughness: 0.9 }), c = document.createElement("canvas"), x = c.getContext("2d");
   c.width = 256; c.height = 96;
   if (x) { x.fillStyle = "#e8dcc0"; x.fillRect(0, 0, 256, 96); x.fillStyle = "#8a1f18"; x.font = "700 44px Georgia, serif"; x.textAlign = "center"; x.fillText("NO ENTRY", 128, 62); }
-  for (const s of [-1, 1]) { const post = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 1.15, 8), wood); post.position.set(s * 1.5, 0.57, 0); g.add(post); }
-  const line = new THREE.Mesh(new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(V(-1.5, 1, 0), V(0, 0.45, 0), V(1.5, 1, 0)), 16, 0.035, 6), new THREE.MeshStandardMaterial({ color: 0x9a2a22, roughness: 0.8 }));
-  const board = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 0.36), new THREE.MeshStandardMaterial({ map: new THREE.CanvasTexture(c), side: THREE.DoubleSide, roughness: 0.8 })), dark = new THREE.Mesh(new THREE.CircleGeometry(1.5, 20).scale(1, 1.15, 1), new THREE.MeshBasicMaterial({ color: 0x020203 }));
-  board.position.set(0, 0.58, 0.05); board.rotation.z = 0.06; dark.position.set(0, 1.35, -0.9);
+  for (const s of [-1, 1]) { const post = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 1.15, 8), wood); post.position.set(s * 1.2, 0.57, 0); g.add(post); }
+  const line = new THREE.Mesh(new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(V(-1.2, 1, 0), V(0, 0.45, 0), V(1.2, 1, 0)), 16, 0.035, 6), new THREE.MeshStandardMaterial({ color: 0x9a2a22, roughness: 0.8 }));
+  const board = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 0.36), new THREE.MeshStandardMaterial({ map: new THREE.CanvasTexture(c), side: THREE.DoubleSide, roughness: 0.8 })), dark = new THREE.Mesh(new THREE.PlaneGeometry(5, 5), new THREE.MeshBasicMaterial({ color: 0x020203 }));
+  board.position.set(0, 0.58, 0.05); board.rotation.z = 0.06; dark.position.set(0, 1.35, -2.2);
   g.add(line, board, dark);
   return g;
 }

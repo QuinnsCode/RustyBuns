@@ -66,6 +66,11 @@ export interface Cave extends Rock {
 /** Where you stand when you walk in (and where an agent's `cave(id)` puts you). */
 export const MOUTH: P3 = { x: 0, z: -0.5, y: 0 };
 
+/** The region whose cave has a rope at the back, and the world under the world behind it (inner.ts). */
+export const ROPED = 8;
+/** Where the rope hangs: in the passage out of the great room's back, just inside the rock. */
+export const ropeOf = (c: Rock): Spot => { const d = c.chambers.at(-1)!; return { x: d.x, z: d.z - d.r * 1.5 - 0.6 }; };
+
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 /** The point `d` metres from chamber c's middle toward (x, z). */
 export function toward(c: Chamber, x: number, z: number, d: number): P3 {
@@ -108,6 +113,8 @@ function layout(n: number, p: Poi): Cave | null {
       tunnels.push(i === 1 ? { kind: "squeeze", w: 1.3, h: 1.7, pts: [from, to] } : { kind: "way", w: 2.6 + rnd() * 0.6, h: 3, pts: [from, to] });
     }
   }
+  // The show cave goes on: a passage through the great room's back wall to the world under the world, a rope across it.
+  if (n === ROPED) { const b = chambers[count - 1]!; tunnels.push({ kind: "way", w: 2.6, h: 3, pts: [{ x: b.x, z: b.z - b.r + 1, y: b.y }, { x: b.x, z: b.z - b.r * 1.5 - 3.5, y: b.y }] }); }
   // The deepest chamber: two of the region's wild ones from its last sections, a level or two over them, and the cache.
   const deep = chambers[count - 1]!, secs = sections(g), late = [...new Set(secs.slice(6, 11).flatMap((s) => s.wilds))].sort();
   const level = (secs[10]?.level ?? 1) + 1;

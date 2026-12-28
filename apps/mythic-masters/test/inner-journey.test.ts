@@ -2,7 +2,7 @@
 // three lamps, Granny Tallow's tape kept in the journey, a wild one met, and back out to the open.
 import { expect, setDefaultTimeout, test } from "bun:test";
 import { chromePath, launchChrome, load, openTab, startVite, waitFor } from "./chrome-kit.ts";
-import { caveOf } from "../src/world/caves.ts";
+import { caveOf, ropeOf } from "../src/world/caves.ts";
 import { LAMPS, PEOPLE, WILDS } from "../src/world/inner.ts";
 
 setDefaultTimeout(180_000); // slow: vite serves the game cold and the world builds in headless Chrome
@@ -18,13 +18,13 @@ test.skipIf(!chromePath())("light the three lamps under the world, get the tape,
     const quiet = "mythicMasters.director.skip()", at = "mythicMasters.world.inner.state()";
 
     // region 8's show cave: its tape first, then the rope at the back lets you by
-    const cave = caveOf(8)!, last = cave.chambers.at(-1)!, inCave = (p: { x: number; z: number }) => tab.eval<boolean>(`mythicMasters.world.standCave(${p.x}, ${p.z})`);
+    const cave = caveOf(8)!, rope = ropeOf(cave), inCave = (p: { x: number; z: number }) => tab.eval<boolean>(`mythicMasters.world.standCave(${p.x}, ${p.z})`);
     expect(await tab.eval<boolean>("mythicMasters.journey.goTo(8, 0)")).toBe(true);
     await waitFor(tab, "in the show cave", `(${quiet}, mythicMasters.world.enterCave("${cave.id}"))`, 30_000);
     expect(await inCave(cave.cache.at)).toBe(true);
     await waitFor(tab, "the show cave's tape", `JSON.stringify(mythicMasters.journey.state()).includes("${cave.cache.tape.id}")`, 30_000);
     await tab.eval(quiet);
-    expect(await inCave({ x: last.x, z: last.z - last.r + 2.8 })).toBe(true);
+    expect(await inCave({ x: rope.x, z: rope.z + 1.2 })).toBe(true);
     await waitFor(tab, "in past the rope", `(${quiet}, !!${at})`, 60_000);
 
     // forward is a real key: the passage goes by underfoot
