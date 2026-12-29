@@ -10,14 +10,16 @@ export const standsOff = (half: Vec): Vec => { const off = Math.min(100, half[0]
 
 /** Where the skin is, for a way out from the middle. Both shaders ask: the mesh for its place, each pixel for its slope. */
 const SKIN = /* glsl */ `
-uniform float uT, uLoad, uFell, uDeep; uniform vec3 uR; uniform vec4 uHit[${MOST}]; uniform vec2 uWhen[${MOST}];
+uniform float uT, uLoad, uFell, uDeep; uniform vec3 uR; uniform vec4 uHit[${MOST}]; uniform vec3 uWhen[${MOST}];
 /* A place pushed in for a while and let go: it gives, comes back too far, and swings itself still. */
 float give(float a, float hold){ if (a < 0.) return 0.; float held = 1. - exp(-min(a, hold) * 1.5); if (a < hold) return held * (1. + .09 * sin(a * 5.)); a -= hold; return held * exp(-a * .5) * cos(a * 2.3); }
 /* Rings running out from the place for as long as it is pressed, like water under a hose, and dying away after. */
 float rings(float a, float hold, float far){ float here = a - far / (uDeep * 2.6); if (here < 0.) return 0.; return (sin(here * 13.) + .4 * sin(here * 21. + 1.)) * smoothstep(0., .5, here) * exp(-max(0., here - hold) * .8) * exp(-far / (uDeep * 4.2)) * smoothstep(0., uDeep * .5, far); }
+/* Something narrow went through it: a dimple no wider than a hand, and then the skin leaps back out after it in a spike and drops. */
+float spike(float a, float far){ if (a < 0.) return 0.; float w = uDeep * .2; return uDeep * (1.1 * exp(-a * 7.) * exp(-far * far / (2. * w * w)) - 1.7 * smoothstep(.12, .4, a) * exp(-max(0., a - .4) * 2.6) * exp(-far * far / (w * w * .8))) + uDeep * .05 * sin(far / (uDeep * .16) - a * 9.) * exp(-a * 1.5) * exp(-far / (uDeep * .9)) * smoothstep(0., .1, a); }
 float push(vec3 d){
   float h = 0., fine = 0.; vec3 p = d * uR;
-  for (int i = 0; i < ${MOST}; i++) { float k = uHit[i].w; if (k <= 0.) continue; float far = length(p - uHit[i].xyz * uR); h += k * uDeep * give(uT - uWhen[i].x - far / (uDeep * 1.9), uWhen[i].y) * exp(-far / (uDeep * 3.1)); fine += min(k, 1.) * uDeep * .035 * rings(uT - uWhen[i].x, uWhen[i].y, far); }
+  for (int i = 0; i < ${MOST}; i++) { float k = uHit[i].w; if (k <= 0.) continue; float far = length(p - uHit[i].xyz * uR); if (uWhen[i].z > .5) { fine += k * spike(uT - uWhen[i].x, far); continue; } h += k * uDeep * give(uT - uWhen[i].x - far / (uDeep * 1.9), uWhen[i].y) * exp(-far / (uDeep * 3.1)); fine += min(k, 1.) * uDeep * .035 * rings(uT - uWhen[i].x, uWhen[i].y, far); }
   /* Each blow gives as deep as it is strong; many at once can't fold her skin through the hull,
      nor, letting go together, throw it out into a second bubble. */
   float most = uDeep * (h > 0. ? 1.7 : .7); h = most * tanh(h / most) + fine;
@@ -31,6 +33,7 @@ void main(){
   vec3 d = normalize(position), p = out3(d), rest = normalize(d / uR);
   float stirred = 0., touch = 0.;
   for (int i = 0; i < ${MOST}; i++) { float k = uHit[i].w; if (k <= 0.) continue; float age = uT - uWhen[i].x, far = length(d * uR - uHit[i].xyz * uR), here = age - far / (uDeep * 1.9); if (here < 0.) continue;
+    if (uWhen[i].z > .5) { float near = exp(-far * far / (uDeep * uDeep * 1.4)) * exp(-age * .9); stirred += k * near; touch += k * exp(-far * far / (uDeep * uDeep * .05)) * exp(-age * 5.); continue; }
     float after = max(0., here - uWhen[i].y); stirred += min(1., k) * smoothstep(0., .5, here) * exp(-after * .55) * exp(-far * far / (uDeep * uDeep * 20.)); touch += min(1.2, k) * smoothstep(0., .45, here) * exp(-max(0., age - uWhen[i].y) * 2.6) * exp(-far * far / (uDeep * uDeep * .5)); }
   float side = exp(-pow((d.z * uTuned.y + 1. - uTuned.x * .5) * 2.2, 2.)) * step(uTuned.x, 6.);
   vShown = clamp(stirred + side * .1, 0., 1.); vTouch = touch;
@@ -65,7 +68,7 @@ let ball: THREE.BufferGeometry | null = null;
 export class Shield {
   readonly mesh: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
   private hits = Array.from({ length: MOST }, () => new THREE.Vector4());
-  private when = Array.from({ length: MOST }, () => new THREE.Vector2(1e9, 0));
+  private when = Array.from({ length: MOST }, () => new THREE.Vector3(1e9, 0, 0));
   constructor(shared: Shared, half: Vec) {
     const r = standsOff(half);
     this.mesh = new THREE.Mesh((ball ??= new THREE.SphereGeometry(1, 144, 96)), new THREE.ShaderMaterial({
@@ -79,7 +82,7 @@ export class Shield {
     this.mesh.visible = root.visible && fell < 5;
     this.mesh.position.copy(root.position); this.mesh.quaternion.copy(root.quaternion);
     const on = strikes.filter((k) => k.at <= t && t - k.at - (k.hold ?? 0) < 9).slice(-MOST), u = this.mesh.material.uniforms;
-    this.hits.forEach((h, i) => { const k = on[i]; h.set(...(k?.now?.(t) ?? k?.where ?? [0, 0, 0]), k?.size ?? 0); this.when[i]!.set(k?.at ?? 1e9, k?.hold ?? 0); });
+    this.hits.forEach((h, i) => { const k = on[i]; h.set(...(k?.now?.(t) ?? k?.where ?? [0, 0, 0]), k?.size ?? 0); this.when[i]!.set(k?.at ?? 1e9, k?.hold ?? 0, k?.through ? 1 : 0); });
     u["uLoad"]!.value = load; u["uFell"]!.value = Math.max(0, fell); u["uTuned"]!.value.set(tuned ? t - tuned.at : 1e9, tuned?.to ?? 1);
   }
 }

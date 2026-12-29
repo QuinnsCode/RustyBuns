@@ -16,7 +16,7 @@ export type Vec = readonly [x: number, y: number, z: number];
 export const PUFF = { fire: 0, flash: 1, flak: 2, shell: 3, vent: 4, dust: 5 } as const;
 export type Puff = { at: Vec; vel?: Vec; born: number; life: number; from: number; to: number; kind: keyof typeof PUFF; heat?: number; tint?: THREE.ColorRepresentation; seed: number };
 /** A line of light: a tracer, a bolt, a torpedo's plume or a spark. `drag` (1/s) slows a spark. */
-export type Streak = { at: Vec; vel: Vec; born: number; life: number; len: number; width: number; tint: THREE.ColorRepresentation; glow: number; drag?: number };
+export type Streak = { at: Vec; vel: Vec; born: number; life: number; len: number; width: number; tint: THREE.ColorRepresentation; glow: number; drag?: number; /** Its whole length is there from the start: it is a line left hanging, and hasn't had to fly it. */ laid?: true };
 /** A piece of wreckage, tumbling, glowing at its torn edge until it cools. What shape it is comes from its size and seed
  *  (`shards.ts`): big ones are structure, small ones splinters, and a cold lump is ice. */
 export type Shard = { at: Vec; vel: Vec; born: number; life: number; size: Vec; spin: number; heat: number; seed: number; tint: THREE.ColorRepresentation };
@@ -130,7 +130,7 @@ export class Fire {
     const v = p.vel ?? [0, 0, 0];
     this.puffs.put({ aAt: [...p.at, p.seed], aVel: [...v, PUFF[p.kind]], aTime: [p.born, p.life, p.heat ?? 1, 0], aSize: [p.from, p.to], aTint: rgb(p.tint ?? 0xffffff) });
   }
-  streak(s: Streak) { this.streaks.put({ aAt: [...s.at, s.len], aVel: [...s.vel, s.width], aTime: [s.born, s.life, s.drag ?? 0, 0], aTint: rgb(s.tint, s.glow) }); }
+  streak(s: Streak) { this.streaks.put({ aAt: [...s.at, s.len], aVel: [...s.vel, s.width], aTime: [s.born, s.life, s.drag ?? 0, s.laid ? 1 : 0], aTint: rgb(s.tint, s.glow) }); }
   /** One line of light for this frame alone, from `at` back along `back` (its length is the line's). */
   trail(at: Vec, back: Vec, width: number, tint: THREE.ColorRepresentation, glow: number) {
     const len = Math.hypot(...back) || 1;
@@ -254,7 +254,7 @@ void main(){
   if (age < 0. || k >= 1.) { gl_Position = vec4(2., 2., 2., 1.); return; }
   float go = aTime.z > 0. ? (1. - exp(-aTime.z * age)) / aTime.z : age, slow = aTime.z > 0. ? exp(-aTime.z * age) : 1.;
   vec3 v = aVel.xyz, dir = normalize(v + vec3(1e-6)), head = aAt.xyz + (now ? vec3(0.) : v * go);
-  float len = now ? aAt.w : min(aAt.w * slow, length(v) * age + .01);
+  float len = now || aTime.w > .5 ? aAt.w : min(aAt.w * slow, length(v) * age + .01);
   vec4 A = viewMatrix * vec4(head, 1.), B = viewMatrix * vec4(head - dir * len, 1.);
   float nz = -.5 ; if (A.z > nz && B.z > nz) { gl_Position = vec4(2., 2., 2., 1.); return; }
   if (A.z > nz) A = mix(B, A, (nz - B.z) / (A.z - B.z)); if (B.z > nz) B = mix(A, B, (nz - A.z) / (B.z - A.z));

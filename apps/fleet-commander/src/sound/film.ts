@@ -6,7 +6,7 @@
 // very little left.
 import type { Compiled } from "@rustybuns/util/lab/shotlist";
 import type { Vec } from "../cinema/fx.ts";
-import { along, craftOf, diesAt, poseOf, powerOf, present, shotsOf, type Mark, type Staging, type Tip, type Volley } from "../cinema/staging.ts";
+import { along, bowed, craftOf, diesAt, poseOf, powerOf, present, shotsOf, viaOf, type Mark, type Staging, type Tip, type Volley } from "../cinema/staging.ts";
 import { RATE } from "../cinema/bake.ts";
 import { heightOf, beamOf, lengthOf } from "../cinema/hull.ts";
 import { arrives } from "../cinema/missiles.ts";
@@ -93,9 +93,9 @@ export function filmSound(c: Compiled, staging: Staging | undefined, /** A set p
         for (const t of shotsOf(v)) { out("launch", t, spot(v.from, t)); const then = t + arrives(gap(v, t)); if (!v.miss) out("on" in v.to && then < (actors.get(v.to.on)?.shield?.until ?? -1) ? "give" : LANDS[tip], then, spot(v.to, then), tip === "nova" ? 1.8 : 1.2); }
         continue;
       }
-      // The shockwave gun is heard going, and again when it arrives: a shield wallows in it, bare plate takes the whole of it.
-      if (v.gun === "boom") {
-        for (const t of shotsOf(v)) { out("boom", t, spot(v.from, t), 1.4); const then = t + gap(v, t) / (v.fast ?? RATE.boom), up = "on" in v.to && then < (actors.get(v.to.on)?.shield?.until ?? -1); if (!v.miss) { seen("boom", then, spot(v.to, then), 1.5); seen(up ? "give" : "hull", then + 0.05, spot(v.to, then), 1.6); } }
+      // A slung slug is a thump of coils, a long quiet while it bows round, and then plate: her shield never slows it.
+      if (v.gun === "sling") {
+        shotsOf(v).forEach((t, n) => { const via = viaOf(v, n), p = spot(v.from, t), q = spot(v.to, t + 3), then = t + (via ? bowed([...p], via, [...q]) : gap(v, t)) / (v.fast ?? RATE.sling); if (!n) out("boom", t, p, 1.2); if (!v.miss) seen("hull", then, spot(v.to, then), n ? 1.1 : 1.6); });
         continue;
       }
       if (v.gun === "heat") { out("heat", v.start, spot(v.from, v.start), 1.1); continue; }

@@ -60,8 +60,9 @@ export type Mark = Vec | { on: string; where?: Vec };
  *  a shield, and only warms plate. `ballista`: a long iron rod thrown so hard it goes in one side of a ship and out of the
  *  other; a shield stops it dead, so it is for when the shield is down. `heat`, its slow cousin, melts and splits rock.
  *  `missile`: it steers, and its `tip` says what it is for.
- *  `boom`: a knot of pressure out of one very long gun (boom.ts). It shakes a shield to bits, and then what is under it. */
-export const GUNS = ["bolt", "pdc", "flak", "torp", "lance", "heat", "phase", "ballista", "missile", "boom"] as const;
+ *  `sling`: slugs thrown by a long gun's coils while the ship swings, so they fly in a bow round what is in the way. Each
+ *  is so narrow that a shield can't gather against it: it goes through like a needle, and through the ship. */
+export const GUNS = ["bolt", "pdc", "flak", "torp", "lance", "heat", "phase", "ballista", "missile", "sling"] as const;
 /** What a missile has on its nose: it breaches a plate, shorts out what it lands on, bursts into many, sticks and burns, or is a sun for a moment. */
 export type Tip = "breach" | "ion" | "cluster" | "thermite" | "nova";
 export interface Volley {
@@ -74,6 +75,8 @@ export interface Volley {
   size?: number;
   /** How fast its rounds go, battle units a second, when the range is too long for their usual. */
   fast?: number;
+  /** A `sling`'s slugs leave toward this point and bend round to their mark, each one this much further on than the last. */
+  via?: { at: Vec; fan: Vec };
   /** They go past instead of striking. */
   miss?: boolean;
   /** A missile's nose (a breaching charge if left out), and the share of them shot down on the way. */
@@ -89,6 +92,11 @@ export function shotsOf(v: Volley): number[] {
   for (let t = v.start, n = 0; t < v.end; n++) { out.push(t); t += v.every * (0.6 + 0.8 * chance(v.start * 7.31 + n, 71)); }
   return out;
 }
+/** Where a slung slug is, `k` of the way (0 to 1) from its gun, off toward `via` and round to its mark; and how long that way is. */
+export const bow = (a: Vec, via: Vec, b: Vec, k: number): Vec => { const u = (1 - k) ** 2, v = 2 * k * (1 - k), w = k * k; return [a[0] * u + via[0] * v + b[0] * w, a[1] * u + via[1] * v + b[1] * w, a[2] * u + via[2] * v + b[2] * w]; };
+export const bowed = (a: Vec, via: Vec, b: Vec): number => { let far = 0, p = a; for (let i = 1; i <= 16; i++) { const q = bow(a, via, b, i / 16); far += Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]); p = q; } return far; };
+/** What slug `n` of a volley leaves toward. */
+export const viaOf = (v: Volley, n: number): Vec | null => v.via ? [v.via.at[0] + v.via.fan[0] * n, v.via.at[1] + v.via.fan[1] * n, v.via.at[2] + v.via.fan[2] * n] : null;
 export interface Blast { at: number; where: Mark; size: number; kind?: "hit" | "kill" | "nuke" | "pop" }
 
 export interface Sky { deep: string; dust: string; glow: string; /** Which way the sun is. */ sun: Vec; sunTint: string; sunSize?: number; fill?: number; /** How bright the stars are (1). */ stars?: number }
@@ -127,6 +135,8 @@ export interface Staging {
   hazards?: Hazards;
   /** How much the camera is held by hand, 0 to 1. */
   hand?: number;
+  /** Nothing that goes off shakes the camera. */
+  still?: boolean;
 }
 
 /** A black hole (its shadow's radius and its disc), clouds with lightning in them, the sun flaring, and mines left by somebody else's war. */
@@ -147,7 +157,7 @@ export interface Bridge { from: number; to: number; tall: number | readonly [num
 export interface Rank { id: string; kind: ShipKind; at: readonly Vec[]; yaw: number; vel?: Vec; lamps?: { from: number; over: number; /** Bigger lamps than its own. */ k?: number }; out?: { from: number; over: number; share: number }; leaves?: { from: number; over: number }; drive?: { from: number; k: number; wave: number } }
 export interface Rock { at: Vec; r: number; seed: number; /** Shells that land on it: when, and which way from its middle. */ shelled?: readonly { at: number; way: Vec }[]; /** The second it comes apart. */ gone?: number; /** Times as hard as its pieces are thrown (1: they part and drift). */ hard?: number }
 /** A push on a shield: when, where (a direction from its middle, each axis over its own reach), how hard (about 1), and for how long. */
-export interface Strike { at: number; where: Vec; size: number; hold?: number; /** Where it is now, for a beam that is held on her while she moves. */ now?: (t: number) => Vec }
+export interface Strike { at: number; where: Vec; size: number; hold?: number; /** It went through: a pinhole, and the skin leaping back out after it in a thin spike. */ through?: boolean; /** Where it is now, for a beam that is held on her while she moves. */ now?: (t: number) => Vec }
 
 /** From 0 to 1 with no jolt at either end. */
 export const smooth = (u: number) => { const k = Math.min(1, Math.max(0, u)); return k * k * k * (k * (k * 6 - 15) + 10); };

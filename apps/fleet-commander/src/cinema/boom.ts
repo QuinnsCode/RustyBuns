@@ -1,10 +1,10 @@
-// A shot you see only by what it does to the light: a knot of pressure thrown out of a long gun, wobbling like jelly, with
-// rings running after it and rings left hanging where it has been. Nothing in it burns. It bends whatever is behind it.
+// Space shoved out of the way in front of a big gun's lenses as it lights: a knot of pressure wobbling like jelly, with rings
+// running after it. Nothing in it burns. It bends whatever is behind it.
 import * as THREE from "three";
 import type { Shared, Vec } from "./fx.ts";
 
-/** One on its way: from the gun's mouth to what it strikes. */
-export type Boom = { from: Vec; to: Vec; born: number; ends: number; size: number; /** A shield took it, and does its own rippling. */ held?: boolean };
+/** One, from the gun's mouth to where it is spent. */
+export type Boom = { from: Vec; to: Vec; born: number; ends: number; size: number };
 const MOST = 160;
 const VERT = /* glsl */ `
 uniform float uT; attribute vec4 aRing; varying vec3 vN, vEye; varying float vZ, vK;
@@ -60,9 +60,8 @@ export class Booms {
       }
       // Left hanging where it went by, spreading and thinning.
       for (let s = Math.max(1, Math.ceil((age - 1.3) / 0.07)); s * 0.07 < Math.min(age, long); s++) { const old = age - s * 0.07, k = 1 - old / 1.3; if (k > 0) this.put(spot((s * 0.07 / long) * far), R * (2.6 + old * 2.4), R * 0.24 * (0.3 + k), 0.16 * k * k, i + s * 0.2); }
-      // Off the mouth of the gun, and round what it hits.
+      // Off the mouth of the gun.
       for (let k = 0; k < 4; k++) { const old = age - k * 0.12, fade = 1 - old / 1.5; if (old > 0 && fade > 0) this.put(spot(3 + k * 5), R * (0.5 + old * (3.4 - k * 0.6)), R * 0.42, fade * 0.9, k); }
-      if (!b.held) for (let k = 0; k < 4; k++) { const old = age - long - k * 0.22, fade = 1 - old / 2; if (old > 0 && fade > 0) this.put(spot(far - 2), R * (0.5 + old * 6), R * (0.12 + old * 0.55), 0.8 * fade * fade, k + 5); }
     }
     this.mesh.count = this.n; this.mesh.visible = this.n > 0; this.mesh.instanceMatrix.needsUpdate = true; this.ring.needsUpdate = true;
   }

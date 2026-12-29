@@ -17,7 +17,7 @@ import { chance, smooth, type Tip, type Volley } from "./staging.ts";
 /** Three beams that meet on the mark; a pair of long rails; a pair of heavy barrels; a missile bay under doors; four small barrels; a box of torpedo tubes; one very long ribbed gun with a bell for a mouth, that is only there on a ship that uses it. */
 export type Works = "phase" | "rail" | "heavy" | "bay" | "guard" | "slag" | "box" | "horn";
 /** What throws each kind of shot. The lance has the whole ship for a barrel. */
-export const WORKS: { readonly [G in Volley["gun"]]: Works | null } = { phase: "phase", ballista: "rail", heat: "heavy", bolt: "heavy", missile: "bay", pdc: "guard", flak: "slag", torp: "box", boom: "horn", lance: null };
+export const WORKS: { readonly [G in Volley["gun"]]: Works | null } = { phase: "phase", ballista: "rail", heat: "heavy", bolt: "heavy", missile: "bay", pdc: "guard", flak: "slag", torp: "box", sling: "horn", lance: null };
 
 /** A seat: how far along the hull and out from its middle (metres, one to each side unless `z` is 0), on its back or its belly. */
 type Seat = readonly [works: Works, x: number, z: number, belly?: true];

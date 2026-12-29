@@ -449,8 +449,7 @@ export class WarStage {
       const lens = shot.fov ?? 45;
       c.fov = aspect < 1.3 ? (Math.atan(Math.tan((lens * Math.PI) / 360) * (1.3 / aspect)) * 360) / Math.PI : lens;
     }
-    const shake = this.calm?.matches ? 0 : this.fire.at(t, c.position), k = this.calm?.matches ? 0 : (hand * 0.0065 * c.fov) / 45;
-    if (this.calm?.matches) this.fire.at(t, c.position);
+    const shook = this.fire.at(t, c.position), shake = this.calm?.matches || this.staged?.s.still ? 0 : shook, k = this.calm?.matches ? 0 : (hand * 0.0065 * c.fov) / 45;
     c.rotateX(sway(1.1) * k + Math.sin(t * 19) * shake * 0.005); c.rotateY(sway(0.83) * k + Math.sin(t * 16 + 1) * shake * 0.006); c.rotateZ(sway(0.6) * k * 0.7 + Math.sin(t * 13) * shake * 0.003);
     c.aspect = aspect; c.updateProjectionMatrix(); c.updateMatrixWorld();
     this.far.position.copy(c.position);
