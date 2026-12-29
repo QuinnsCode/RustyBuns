@@ -144,9 +144,10 @@ const WAVE = 96, HIGH = 14.2, ROPE = 0.72; // metres of body to a coil, half its
 /** The coils along its way, no two alike: some higher, some longer, each fixed where it stands in the sea. */
 const swell = (k: number) => (1 + 0.2 * Math.sin(k * 2.33 + 1)) * Math.sin(k * Math.PI * 2 + 0.55 * Math.sin(k * 1.71)) - 0.08;
 
-export function leviathan(): Titan {
+/** `like` is another one whose shape this one shares: the shape is most of what one costs. */
+export function leviathan(like?: Titan): Titan {
   const lit = { value: 1 }, group = new THREE.Group(), skin = titanSkin({ pelt: PELT, helpers: HELPERS, length: LENGTH, sea: true, uniforms: { uLit: lit } });
-  const mesh = new THREE.Mesh(body(), skin.material), foam = wake(420, 260), spray = clouds(170, 301), birds = gulls(30, [-20, 42, 0], [70, 20, 60], 302), mouth = new THREE.Object3D();
+  const twin = like?.group.children[0], mesh = new THREE.Mesh(twin instanceof THREE.Mesh ? twin.geometry as THREE.BufferGeometry : body(), skin.material), foam = wake(420, 260), spray = clouds(170, 301), birds = gulls(30, [-20, 42, 0], [70, 20, 60], 302), mouth = new THREE.Object3D();
   mesh.name = "leviathan"; mesh.frustumCulled = false; mouth.name = "mouth";
   // its eyes seen through the water: the sea is drawn over the body, so while they are under their light is drawn over the sea
   const lamps = new THREE.BufferGeometry(), lamp = { uOn: { value: 0 }, uTime: skin.uniforms.uTime! };
@@ -180,16 +181,13 @@ export function leviathan(): Titan {
       look = ease(look, p === "leave" ? -0.7 : p === "omen" ? 0 : -0.2 - 0.1 * lunge, dt, 0.8);
       sway = ease(sway, clamp(s.turn * 2.2, -0.6, 0.6), dt, 1.2);
       u.uTime!.value = time; u.uJaw!.value = gape * 0.62; u.uFlap!.value = Math.sin(time * 0.9) * 2.6 * coil; u.uPump!.value = time;
-      const { line } = s, own = (d: number) => line ? clamp(s.own?.(d) ?? 1, 0, 1) : 0;
-      const coils = (d: number) => base + HIGH * coil * ramp(72, 118, d) * lerp(1, 0.55, ramp(200, 295, d)) * swell((d - run) / WAVE);
-      const wave = (d: number) => line ? lerp(coils(d), line(d), own(d)) : coils(d);
+      const { line } = s, wave = (d: number) => line ? line(d) : base + HIGH * coil * ramp(72, 118, d) * lerp(1, 0.55, ramp(200, 295, d)) * swell((d - run) / WAVE);
       // back from the origin: the height is the coil's, and what is left of each joint's length goes along the path
       let x = 0, z = 0, y = wave(NOSE);
       spine.at[ROOT]!.set(0, y, 0, 0);
       for (let i = ROOT + 1; i < JOINTS; i++) {
         const d = i * RUN, next = wave(d), flat = Math.sqrt(Math.max(RUN * RUN - (next - y) ** 2, 4)), h = heading((d - NOSE) * ROPE) - yaw + 0.13 * Math.sin((d - run) / 31) * ramp(72, 120, d);
-        // the tail stands up in a hook, and leans as it does
-        const up = (s.tail ?? 0) * (1.45 * ramp(LENGTH - 135, LENGTH - 85, d) + 1.05 * ramp(LENGTH - 70, LENGTH, d));
+        const up = s.hook?.(d) ?? 0;
         if (up > 0) { const a = Math.cos(up) * RUN; x -= Math.cos(h) * a; z -= Math.sin(h) * a; y = lerp(next, y + Math.sin(up) * RUN, Math.min(up * 3, 1)); }
         else { x -= Math.cos(h) * flat; z -= Math.sin(h) * flat; y = next; }
         spine.at[i]!.set(x, y, z, 0);
@@ -198,7 +196,7 @@ export function leviathan(): Titan {
       x = z = 0; y = wave(NOSE); let climb = 0;
       const slow = (Math.sin(time * 0.5) * 0.12 + Math.sin(time * 0.23) * 0.07) * ramp(0.35, 0.9, coil), side = Math.sin(time * 0.31) * 0.3;
       for (let i = ROOT - 1; i >= 0; i--) {
-        const d = (i + 0.5) * RUN, neck = ramp(72, 58, d) * (1 - ramp(38, 25, d)), pitch = neck * (rear * (1 - 0.24 * lunge) + slow) + ramp(36, 24, d) * (look + slow * 0.6), h = (sway + side + (s.face ?? 0)) * ramp(70, 10, d), nod = line ? lerp(pitch, Math.asin(clamp((line(d - RUN / 2) - line(d + RUN / 2)) / RUN, -0.95, 0.95)), own(d)) : pitch;
+        const d = (i + 0.5) * RUN, neck = ramp(72, 58, d) * (1 - ramp(38, 25, d)), pitch = neck * (rear * (1 - 0.24 * lunge) + slow) + ramp(36, 24, d) * (look + slow * 0.6), h = (sway + side + (s.face ?? 0)) * ramp(70, 10, d), nod = line ? Math.asin(clamp((line(d - RUN / 2) - line(d + RUN / 2)) / RUN, -0.95, 0.95)) : pitch;
         climb = Math.cos(nod) * RUN; x += climb * Math.cos(h); z += climb * Math.sin(h); y += Math.sin(nod) * RUN;
         spine.at[i]!.set(x, y, z, -h * 0.35 * ramp(60, 20, d));
       }

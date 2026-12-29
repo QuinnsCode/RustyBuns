@@ -105,11 +105,11 @@ const LEGEND_CUTS: Record<Legend, Cuts> = {
   megalodon: { cuts: [4.8, 4.2, 7.4, 4, 8.4, 4.8], short: 22.4, say: [9.6, 13.6], sounds: [
     [0, "wind"], [0.6, "creak"], [1.5, "drain"], [3, "drain"], [4, "creak"], [4.25, "thump"], [5, "bell"], [6.1, "bell"], [6.3, "flock"], [8, "wind"], [9.4, "breath"], [12.4, "breath"], [16.4, "drain"], [18.6, "bellow"],
     [21.6, "splash"], [21.9, "pour"], [23.4, "pour"], [26.4, "splash"], [26.6, "thump"], [27.2, "pour"], [29.2, "pour"], [30.6, "drain"], [32, "tap"], [33, "wind"]] },
-  leviathan: { cuts: [5.5, 7.2, 5.1, 5.6, 6.8, 1.8, 6, 1.7, 5.2], short: 32, say: [15.4, 18.2], sounds: [
+  leviathan: { cuts: [5.5, 7.2, 5.1, 5.6, 6.8, 1.8, 8.4, 4, 1.5, 5.5], short: 32, say: [15.4, 18.2], sounds: [
     [0, "wind"], [1.4, "bell"], [3.6, "creak"], [6, "bell"], [8.4, "hum"], [10, "creak"], [13.1, "tap"], [14, "tap"], [15.2, "drain"], [16.4, "wind"],
     [18, "drain"], [19.2, "thump"], [20, "bell"], [20.6, "creak"], [21.2, "thump"], [21.5, "bell"], [22.2, "creak"], [22.8, "thump"],
-    [24, "hum"], [26.2, "breath"], [27.6, "drain"], [28, "pour"], [32.1, "splash"], [32.4, "pour"], [33.7, "bellow"], [34.2, "thump"], [34.8, "splash"], [35.4, "splash"], [36, "splash"], [36.2, "creak"], [37.7, "wing"],
-    [38, "snap"], [38.02, "clap"], [38.98, "step"], [39, "thump"], [39.1, "wind"], [39.8, "drain"], [40.6, "pour"], [40.2, "breath"], [41.6, "pour"], [42, "breath"], [42.8, "pour"], [43.6, "splash"], [44, "pour"]] },
+    [24, "hum"], [26.2, "breath"], [27.6, "drain"], [28, "pour"], [32.3, "splash"], [32.6, "pour"], [33, "breath"], [34.1, "splash"], [34.3, "pour"], [34.9, "splash"], [36, "pour"], [36.5, "splash"], [37.8, "pour"], [38.3, "splash"], [38.6, "hum"], [40.2, "pour"],
+    [40.8, "drain"], [41.8, "creak"], [42.8, "pour"], [43.3, "creak"], [44.12, "wing"], [44.4, "snap"], [44.42, "clap"], [44.8, "step"], [44.84, "thump"], [45, "wind"], [45.6, "drain"], [46.4, "breath"], [46.8, "pour"], [47.8, "pour"], [48.4, "breath"], [49.2, "pour"], [50, "splash"], [50.5, "pour"]] },
 };
 /** The lairs'. The cedar works: black water, the wheel, the swamp going out, the lamps, the doors, and the chimney. */
 const LAIR_CUTS: Record<Lair, Cuts> = {
