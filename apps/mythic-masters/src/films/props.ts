@@ -6,17 +6,17 @@ import { group, type Kit, post, solid } from "./kit.ts";
 const bow = (x: number) => 5 * Math.sin(x * 0.031 + 1) + 2.4 * Math.sin(x * 0.083), crest = (x: number) => 0.9 + 0.1 * Math.sin(x * 0.047 + 2) + 0.06 * Math.sin(x * 0.12);
 /** How far the water stands up at (x, z): `s` a round swell (its middle, its reach, its height), `w` a wall across the whole sea,
  *  steep on the side it is going (+z): where it is, how thick, how high. The shader has the same sum. */
-const heave = (s: THREE.Vector4, w: THREE.Vector3, x: number, z: number) => { const k = (z - w.x - bow(x)) / w.y; return s.w * Math.exp(-((x - s.x) ** 2 + (z - s.y) ** 2) / (s.z * s.z)) + w.z * crest(x) * Math.exp(-k * k * (k > 0 ? 5 : 0.7)); };
+const heave = (s: THREE.Vector4, w: THREE.Vector3, a: THREE.Vector2, x: number, z: number) => { const off = (x - a.x) ** 2, k = (z - w.x - bow(x) + 0.0015 * off) / w.y; return s.w * Math.exp(-((x - s.x) ** 2 + (z - s.y) ** 2) / (s.z * s.z)) + w.z * crest(x) * Math.exp(-off / a.y ** 2) * Math.exp(-k * k * (k > 0 ? 5 : 0.7)); };
 /** The long low swell of an open sea, metres: three trains of it, no two the same way. The shader has the same sum. */
 const ROLL = [[0.105, 0.045, 0.62, 0.34], [-0.06, 0.13, 0.74, 0.22], [0.19, -0.11, 1.05, 0.12]] as const, roll = (x: number, z: number, t: number) => ROLL.reduce((h, [a, b, w, k]) => h + k * Math.sin(a * x + b * z + w * t), 0);
 const SEA = `uniform float uSea, uSeaTime; float roll(vec2 p) { return uSea * (${ROLL.map(([a, b, w, k]) => `${k} * sin(dot(p, vec2(${a}, ${b})) + ${w} * uSeaTime)`).join(" + ")}); }`;
-const HEAVE = "uniform vec4 uSwell; uniform vec3 uWall; float heave(vec2 p) { vec2 d = p - uSwell.xy; float k = (p.y - uWall.x - 5.0 * sin(p.x * 0.031 + 1.0) - 2.4 * sin(p.x * 0.083)) / uWall.y; return uSwell.w * exp(-dot(d, d) / (uSwell.z * uSwell.z)) + uWall.z * (0.9 + 0.1 * sin(p.x * 0.047 + 2.0) + 0.06 * sin(p.x * 0.12)) * exp(-k * k * (k > 0.0 ? 5.0 : 0.7)); }";
+const HEAVE = "uniform vec4 uSwell; uniform vec3 uWall; uniform vec2 uAim; float heave(vec2 p) { vec2 d = p - uSwell.xy; float off = (p.x - uAim.x) * (p.x - uAim.x), k = (p.y - uWall.x - 5.0 * sin(p.x * 0.031 + 1.0) - 2.4 * sin(p.x * 0.083) + 0.0015 * off) / uWall.y; return uSwell.w * exp(-dot(d, d) / (uSwell.z * uSwell.z)) + uWall.z * (0.9 + 0.1 * sin(p.x * 0.047 + 2.0) + 0.06 * sin(p.x * 0.12)) * exp(-off / (uAim.y * uAim.y)) * exp(-k * k * (k > 0.0 ? 5.0 : 0.7)); }";
 
 /** Still water with the world in it upside down. `ring(i, x, z, age, size)` sends a ring over it, metres of the world. It can
  *  stand up as well (`swell`, `wall`), if its plane has enough corners to. */
 export function water(g: THREE.BufferGeometry, px: number, o: { deep: number; chop: number; scale: number; fog: THREE.Color; far: number;
   /** An open sea, not a pond: it rolls, it is broken up small, and what it mirrors is smeared down it. The moon's way, for the light on it. */ moon?: THREE.Vector3 }) {
-  const rings = Array.from({ length: 4 }, () => new THREE.Vector4(0, 0, -1, 0)), uTime = { value: 0 }, uChop = { value: o.chop }, uSwell = { value: new THREE.Vector4(0, 0, 1, 0) }, uWall = { value: new THREE.Vector3(0, 1, 0) }, sea = o.moon ? 1 : 0, uMoon = { value: (o.moon ?? new THREE.Vector3(0, 1, 0)).clone().normalize() };
+  const rings = Array.from({ length: 4 }, () => new THREE.Vector4(0, 0, -1, 0)), uTime = { value: 0 }, uChop = { value: o.chop }, uSwell = { value: new THREE.Vector4(0, 0, 1, 0) }, uWall = { value: new THREE.Vector3(0, 1, 0) }, uAim = { value: new THREE.Vector2(0, 1e4) }, sea = o.moon ? 1 : 0, uMoon = { value: (o.moon ?? new THREE.Vector3(0, 1, 0)).clone().normalize() };
   const w = new Reflector(g, { textureWidth: px, textureHeight: px, clipBias: 0.001, shader: {
     name: "film-water", uniforms: { color: { value: null }, tDiffuse: { value: null }, textureMatrix: { value: null } },
     vertexShader: `uniform mat4 textureMatrix; varying vec4 vUv; varying vec3 vW; ${HEAVE} ${SEA}
@@ -51,13 +51,13 @@ export function water(g: THREE.BufferGeometry, px: number, o: { deep: number; ch
           sky = all / w;
         }
         // a wall stands between this water and the sky behind it, so what the water in front shows is the wall
-        sky = mix(sky, vec3(0.006, 0.03, 0.038), smoothstep(2.0, 14.0, uWall.z) * smoothstep(-2.0, 4.0, vW.z - uWall.x));
+        sky = mix(sky, vec3(0.006, 0.03, 0.038), smoothstep(2.0, 14.0, uWall.z) * exp(-pow((vW.x - uAim.x) / uAim.y, 2.0)) * smoothstep(-2.0, 4.0, vW.z - uWall.x));
         vec3 col = mix(uDeep, sky, fres) + sky * 0.35 * clamp(dot(n, vec2(0.3, -0.9)), 0.0, 1.0);
         if (uSea > 0.5) {
           vec3 up3 = normalize(vec3(-n.x * 0.55, 1.0, -n.y * 0.55)); float f2 = 0.03 + 0.97 * pow(1.0 - clamp(dot(up3, eye), 0.0, 1.0), 4.0), wide = clamp(px * 0.12, 0.0, 1.0);
           col = mix(uDeep * (0.55 + 0.5 * lump(vW.xz * 0.05)), sky, clamp(f2, 0.0, 0.8));
           float glint = pow(max(dot(reflect(-eye, up3), uMoon), 0.0), mix(520.0, 60.0, wide)) * mix(smoothstep(0.42, 0.78, lump(vW.xz * vec2(1.3, 3.4) + vec2(uTime * 0.7, -uTime * 0.5))), 0.6, wide); col += vec3(0.55, 0.66, 0.84) * glint * mix(0.95, 0.35, wide); // the moon's road
-          float cap = smoothstep(0.7, 0.86, lump(vW.xz * vec2(0.16, 0.34) + uTime * 0.12) * gust) * smoothstep(0.12, 0.2, uChop); col += vec3(0.1, 0.12, 0.14) * cap * smoothstep(0.4, 0.75, lump(vW.xz * 1.9 + uTime * 0.4));
+          float cap = smoothstep(0.7, 0.86, lump(vW.xz * vec2(0.16, 0.34) + uTime * 0.12) * gust) * smoothstep(0.12, 0.2, uChop) * (1.0 - smoothstep(0.2, 2.0, up)); col += vec3(0.1, 0.12, 0.14) * cap * smoothstep(0.4, 0.75, lump(vW.xz * 1.9 + uTime * 0.4));
         }
         // stood up it is dark glass, a little green where it is thin at the top, and it breaks white along its edge
         if (up > 0.3) {
@@ -72,12 +72,13 @@ export function water(g: THREE.BufferGeometry, px: number, o: { deep: number; ch
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }` } });
-  if (w.material instanceof THREE.ShaderMaterial) Object.assign(w.material.uniforms, { uTime, uSeaTime: uTime, uSea: { value: sea }, uMoon, uChop, uSwell, uWall, uScale: { value: o.scale }, uFar: { value: o.far }, uDeep: { value: new THREE.Color(o.deep) }, uFog: { value: o.fog }, uRing: { value: rings } });
+  if (w.material instanceof THREE.ShaderMaterial) Object.assign(w.material.uniforms, { uTime, uSeaTime: uTime, uSea: { value: sea }, uMoon, uChop, uSwell, uWall, uAim, uScale: { value: o.scale }, uFar: { value: o.far }, uDeep: { value: new THREE.Color(o.deep) }, uFog: { value: o.fog }, uRing: { value: rings } });
   w.rotation.x = -Math.PI / 2;
   return Object.assign(w, { /** The water at second `t`, no rings on it; `chop` is how rough it is. */
     still(t: number, chop = o.chop) { uTime.value = t; uChop.value = chop; for (const r of rings) r.z = -1; uSwell.value.w = uWall.value.z = 0; },
-    swell(x: number, z: number, reach: number, high: number) { uSwell.value.set(x, z, reach, high); }, wall(z: number, thick: number, high: number) { uWall.value.set(z, thick, high); },
-    /** How high it stands at (x, z) now. */ up: (x: number, z: number) => heave(uSwell.value, uWall.value, x, z) + sea * roll(x, z, uTime.value), ring(i: number, x: number, z: number, age: number, size: number) { rings[i]!.set(x, z, age, size); } });
+    swell(x: number, z: number, reach: number, high: number) { uSwell.value.set(x, z, reach, high); }, /** A wall of it across the whole sea, or thrown at `x`: highest there, its middle leading, gone `wide` metres to each side. */
+    wall(z: number, thick: number, high: number, x = 0, wide = 1e4) { uWall.value.set(z, thick, high); uAim.value.set(x, wide); },
+    /** How high it stands at (x, z) now. */ up: (x: number, z: number) => heave(uSwell.value, uWall.value, uAim.value, x, z) + sea * roll(x, z, uTime.value), ring(i: number, x: number, z: number, age: number, size: number) { rings[i]!.set(x, z, age, size); } });
 }
 
 /** A lantern, lit: its light and its glow. */

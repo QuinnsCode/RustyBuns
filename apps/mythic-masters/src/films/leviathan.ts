@@ -131,11 +131,12 @@ export function set(env: THREE.Texture | null, low: boolean) {
     const x = lerp(-46, LANE, over(t, T.drift, T.turn[0] + 0.6)), a = (Math.PI / 2) * over(t, ...T.turn), down = over(t, T.sink, T.sink + 2);
     eyes.forEach((e, i) => { const side = i ? 1 : -1; e.on([x - side * 3.6 * Math.sin(a), lerp(6.8, -2.5, down) + 0.12 * Math.sin(t * 1.2), FAR + side * 3.6 * Math.cos(a)]); dot(e); e.material.opacity = 0.9 * seen(a, side, e.position) * (1 - over(down, 0.8, 1)); e.scale.y *= Math.max(0.04, open(t)); });
   };
+  /** The wave: it gets up on your side of the boats, with none of them in it, and it is thrown at you. */
+  const wave = (t: number) => { const k = over(t, T.felt - 0.4, T.end + 1.4) ** 1.5; return { z: lerp(-122, -7, k), high: 27 * over(t, T.felt - 0.4, T.felt + 5.6), x: lerp(34, 3, over(k, 0, 0.7)), wide: lerp(62, 125, k) }; };
   /** In the wave: the same two dots, looking at you through it, until it is too big and too near to see into. */
-  const wave = (t: number) => ({ z: lerp(-270, -7, over(t, T.felt - 0.4, T.end + 1.4) ** 1.15), high: 27 * over(t, T.felt - 0.4, T.felt + 5.6) });
   const inside = (t: number) => {
-    const { z, high } = wave(t), k = over(t, T.felt + 0.9, T.felt + 1.9) * (1 - over(t, T.up - 0.3, T.run + 1.6)); for (const e of eyes) e.material.depthTest = k < 0.01; if (k < 0.01) return;
-    eyes.forEach((e, i) => { e.on([LANE + (i ? 5 : -5), high * 0.56 + 0.3 * Math.sin(t * 1.4), z + 10]); dot(e); e.scale.multiplyScalar(tallNow ? 2.3 : 1.35); e.material.opacity = 0.9 * k; });
+    const { z, high, x } = wave(t), k = over(t, T.felt + 0.9, T.felt + 1.9) * (1 - over(t, T.up - 0.3, T.run + 1.6)); for (const e of eyes) e.material.depthTest = k < 0.01; if (k < 0.01) return;
+    eyes.forEach((e, i) => { e.on([x - 8 + (i ? 3.2 : -3.2), high * 0.56 + 0.3 * Math.sin(t * 1.4), z + 10]); dot(e); e.scale.multiplyScalar(tallNow ? 2.3 : 1.35); e.material.opacity = 0.9 * k; });
   };
 
   // the smack. The air it lets go of gets to a thing when it gets to it: the lamps go out one after another
@@ -203,7 +204,7 @@ export function set(env: THREE.Texture | null, low: boolean) {
     const rough = lerp(0.06, 0.12, over(t, T.bump, T.flat)) * (1 - 0.55 * over(t, T.flat, T.flat + 1) * (1 - over(t, T.out, T.out + 1))) + 0.1 * over(t, T.felt - 0.4, T.felt + 1.5); swell(t, rough); shine(turning(t), 1 - 0.7 * hit(t, LAMP[0], LAMP[2]) * (1 - over(t, T.run, T.run + 0.6)), 0.105);
     const z = lerp(FAR + 6, -70, over(t, T.bump - 1, T.flat + 0.2)), hump = 6.5 * over(t, T.bump - 0.6, T.bump + 1.6) * (1 - over(t, T.flat - 0.9, T.flat + 0.6)); if (hump > 0.01) sea.swell(LANE, z, 22, hump);
     if (t > T.sink + 1.3 && t < T.sink + 6) sea.ring(0, LANE, FAR, t - T.sink - 1.3, 30);
-    if (t > T.felt - 0.4) { const w = wave(t); sea.wall(w.z, 13, w.high); inside(t); }
+    if (t > T.felt - 0.4) { const w = wave(t); sea.wall(w.z, 13, w.high, w.x, w.wide); inside(t); }
     crack(t); sail(t, z);
     if (t < T.sink + 2.2) two(t);
     for (const b of beasts) b(t);
