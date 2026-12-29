@@ -196,7 +196,7 @@ export function leviathan(): Titan {
       x = z = 0; y = wave(NOSE); let climb = 0;
       const slow = (Math.sin(time * 0.5) * 0.12 + Math.sin(time * 0.23) * 0.07) * ramp(0.35, 0.9, coil), side = Math.sin(time * 0.31) * 0.3;
       for (let i = ROOT - 1; i >= 0; i--) {
-        const d = (i + 0.5) * RUN, neck = ramp(72, 58, d) * (1 - ramp(38, 25, d)), pitch = neck * (rear * (1 - 0.24 * lunge) + slow) + ramp(36, 24, d) * (look + slow * 0.6), h = (sway + side) * ramp(70, 10, d);
+        const d = (i + 0.5) * RUN, neck = ramp(72, 58, d) * (1 - ramp(38, 25, d)), pitch = neck * (rear * (1 - 0.24 * lunge) + slow) + ramp(36, 24, d) * (look + slow * 0.6), h = (sway + side + (s.face ?? 0)) * ramp(70, 10, d);
         climb = Math.cos(pitch) * RUN; x += climb * Math.cos(h); z += climb * Math.sin(h); y += Math.sin(pitch) * RUN;
         spine.at[i]!.set(x, y, z, -h * 0.35 * ramp(60, 20, d));
       }

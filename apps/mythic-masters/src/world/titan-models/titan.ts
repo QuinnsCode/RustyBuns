@@ -16,6 +16,8 @@ export interface TitanState {
   jaw: number;
   /** A serpent's tail, up out of the water: 0 lying in it, 1 standing over it. */
   tail?: number;
+  /** How far a serpent looks round to its side, radians; without it, it looks where it is going. */
+  face?: number;
   /** Yaw rate, rad/s, positive toward +z. */
   turn: number;
   /** The ox's hooves, front-left, front-right, back-left, back-right. Without them it walks by itself. */
