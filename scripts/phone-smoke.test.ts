@@ -100,6 +100,22 @@ test("the audit calls a button covered when something sits on it, not when its l
   } finally { chrome.stop(); }
 }, chromeStartMs + 30_000); // past Chrome's own start-or-explain budget, so a stall on a cold CI runner says why (#4915)
 
+test("controls under a full-screen page count as covered while live, and as not there once inert", async () => {
+  const chrome = await launchChrome();
+  try {
+    const tab = await openTab(chrome.cdp, { w: 375, h: 667 }, true);
+    const html = `<!doctype html><meta name=viewport content="width=device-width"><main><button>End turn</button></main>
+      <div style="position:fixed;inset:0;background:#000"><button style="margin-top:200px">Play</button></div>`;
+    await load(chrome.cdp, tab, `data:text/html,${encodeURIComponent(html)}`, 100);
+    const look = () => tab.eval<Audit>(`(${pageAudit})()`);
+    expect(analyze(await look(), undefined).filter((f) => f.kind === "covered").map((f) => f.detail.split('"')[1])).toEqual(["End turn"]);
+    await tab.eval("document.querySelector('main').inert = true");
+    const inert = await look();
+    expect(kinds(analyze(inert, undefined))).not.toContain("covered");
+    expect(inert.controls.filter((c) => c.shown).map((c) => c.label)).toEqual(["Play"]);
+  } finally { chrome.stop(); }
+}, chromeStartMs + 30_000);
+
 test("a menu that comes in after the load is waited for, not called gone", async () => {
   const chrome = await launchChrome();
   try {
