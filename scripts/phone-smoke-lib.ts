@@ -56,7 +56,8 @@ export function pageAudit(): Audit {
   };
   const controls = [...document.querySelectorAll(sel)].map((el) => {
     const r = el.getBoundingClientRect(), cs = getComputedStyle(el);
-    const shown = r.width > 0 && r.height > 0 && cs.visibility !== "hidden" && cs.display !== "none" && +cs.opacity > 0.01;
+    // Inert (the game under a full-screen page) is not there to tap, on the laptop or on a phone.
+    const shown = !el.closest("[inert]") && r.width > 0 && r.height > 0 && cs.visibility !== "hidden" && cs.display !== "none" && +cs.opacity > 0.01;
     let obscured = false;
     const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
     // A control scrolled out of its list (a level list with a max-height) is a scroll away, not covered.
