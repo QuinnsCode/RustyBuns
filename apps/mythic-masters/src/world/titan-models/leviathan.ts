@@ -180,7 +180,9 @@ export function leviathan(): Titan {
       look = ease(look, p === "leave" ? -0.7 : p === "omen" ? 0 : -0.2 - 0.1 * lunge, dt, 0.8);
       sway = ease(sway, clamp(s.turn * 2.2, -0.6, 0.6), dt, 1.2);
       u.uTime!.value = time; u.uJaw!.value = gape * 0.62; u.uFlap!.value = Math.sin(time * 0.9) * 2.6 * coil; u.uPump!.value = time;
-      const wave = (d: number) => base + HIGH * coil * ramp(72, 118, d) * lerp(1, 0.55, ramp(200, 295, d)) * swell((d - run) / WAVE);
+      const { line } = s, own = (d: number) => line ? clamp(s.own?.(d) ?? 1, 0, 1) : 0;
+      const coils = (d: number) => base + HIGH * coil * ramp(72, 118, d) * lerp(1, 0.55, ramp(200, 295, d)) * swell((d - run) / WAVE);
+      const wave = (d: number) => line ? lerp(coils(d), line(d), own(d)) : coils(d);
       // back from the origin: the height is the coil's, and what is left of each joint's length goes along the path
       let x = 0, z = 0, y = wave(NOSE);
       spine.at[ROOT]!.set(0, y, 0, 0);
@@ -196,8 +198,8 @@ export function leviathan(): Titan {
       x = z = 0; y = wave(NOSE); let climb = 0;
       const slow = (Math.sin(time * 0.5) * 0.12 + Math.sin(time * 0.23) * 0.07) * ramp(0.35, 0.9, coil), side = Math.sin(time * 0.31) * 0.3;
       for (let i = ROOT - 1; i >= 0; i--) {
-        const d = (i + 0.5) * RUN, neck = ramp(72, 58, d) * (1 - ramp(38, 25, d)), pitch = neck * (rear * (1 - 0.24 * lunge) + slow) + ramp(36, 24, d) * (look + slow * 0.6), h = (sway + side + (s.face ?? 0)) * ramp(70, 10, d);
-        climb = Math.cos(pitch) * RUN; x += climb * Math.cos(h); z += climb * Math.sin(h); y += Math.sin(pitch) * RUN;
+        const d = (i + 0.5) * RUN, neck = ramp(72, 58, d) * (1 - ramp(38, 25, d)), pitch = neck * (rear * (1 - 0.24 * lunge) + slow) + ramp(36, 24, d) * (look + slow * 0.6), h = (sway + side + (s.face ?? 0)) * ramp(70, 10, d), nod = line ? lerp(pitch, Math.asin(clamp((line(d - RUN / 2) - line(d + RUN / 2)) / RUN, -0.95, 0.95)), own(d)) : pitch;
+        climb = Math.cos(nod) * RUN; x += climb * Math.cos(h); z += climb * Math.sin(h); y += Math.sin(nod) * RUN;
         spine.at[i]!.set(x, y, z, -h * 0.35 * ramp(60, 20, d));
       }
       spine.point(NOSE - 13.6, P); const eyes = P.y + 3;

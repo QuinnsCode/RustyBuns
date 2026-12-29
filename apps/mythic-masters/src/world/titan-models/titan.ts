@@ -18,6 +18,9 @@ export interface TitanState {
   tail?: number;
   /** How far a serpent looks round to its side, radians; without it, it looks where it is going. */
   face?: number;
+  /** A serpent's own shape for a while: how high its middle is `d` metres behind its nose, and how much of that it does there, 0 to 1. */
+  line?: (d: number) => number;
+  own?: (d: number) => number;
   /** Yaw rate, rad/s, positive toward +z. */
   turn: number;
   /** The ox's hooves, front-left, front-right, back-left, back-right. Without them it walks by itself. */
