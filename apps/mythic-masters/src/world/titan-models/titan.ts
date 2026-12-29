@@ -14,8 +14,6 @@ export interface TitanState {
   phase: Phase;
   /** 0 shut to 1 wide open. */
   jaw: number;
-  /** How far a serpent looks round to its side, radians; without it, it looks where it is going. */
-  face?: number;
   /** A serpent's own shape for a while: how high its middle is `d` metres behind its nose. `hook` lifts its tail out of that: how steeply it goes up there, radians. */
   line?: (d: number) => number;
   hook?: (d: number) => number;

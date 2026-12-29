@@ -1,8 +1,8 @@
 // The Leviathan: night on the Pacific coast, one take from the beach. The lighthouse turns over the fishing fleet's lamps. One
 // of them is a little quicker than the rest; it turns, and it is two; they blink; they sink. A bump in the water shoves the
-// boats aside. A croc's eyes, right in front of you, and a back that slides by. Then it goes over like a dolphin, and the rest of it
-// follows, and there is more of it further out, and more; and its tail stands up like a scorpion's, and comes down. You run.
-// It is the world's own titan (src/world/titan-models/leviathan.ts), at its own size.
+// boats aside, and nothing. Then, further off, it goes over once like a dolphin, low, and the rest of it goes on over, further out and
+// further. The end of it is a long way off, and it comes down so fast that the air cracks: the lamps go out, the wind sits you down on the
+// sand, and the sea gets up with two lights in it. You run.
 import * as THREE from "three";
 import { giant, type Walk } from "./giant.ts";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
@@ -90,39 +90,36 @@ export function set(env: THREE.Texture | null, low: boolean) {
   // the fleet: a hull, a mast, a sail each, and a lamp at the masthead
   const FLEET: readonly P[] = [[-30, 0, -238], [52, 0, -188], [-10, 0, -168], [34, 0, -146], [92, 0, -226], [-4, 0, -262], [30, 0, -214], [70, 0, -152], [118, 0, -190], [-64, 0, -252], [66, 0, -264], [150, 0, -246]];
   const fleet = FLEET.slice(0, low ? 9 : 12).map((at, i) => ({ at, way: 0.5 + 0.7 * Math.sin(i * 2.3), boat: kit.prop(new THREE.Mesh(sailboat(i), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: THREE.DoubleSide }))), lamp: kit.prop(kit.glow(0xff9a3a, 3.4, 0.9)) }));
-  const spit = mulberry32(9), burst = kit.puffs(0x8fa3b4, [
-    ...Array.from({ length: low ? 6 : 10 }, (): [number, P] => [34.1 + spit() * 0.4, [2 + 12 * (spit() - 0.5), 0.5 + 3 * spit(), -86 + 12 * (spit() - 0.5)]]),
-    ...Array.from({ length: low ? 10 : 18 }, (): [number, P] => { const x = spit() * 2 - 1; return [44.38 + spit() * 0.16, [2 + 26 * x, 1 + 10 * (1 - x * x) * spit(), -86 - 24 * x + 10 * spit()]]; })], 12, 2);
+  // the splash of the dive, the smack far out, and the sand that the wind brings
+  const spit = mulberry32(9), about = (n: number, t: number, late: number, f: () => P) => Array.from({ length: low ? Math.ceil(n * 0.55) : n }, (): [number, P] => [t + spit() * late, f()]);
+  const dive = kit.puffs(0x8fa3b4, [...about(6, 26.75, 0.35, () => [22 + 8 * (spit() - 0.5), 0.3, -168 + 8 * (spit() - 0.5)]), ...about(9, 27.7, 0.5, () => [-14 + 9 * (spit() - 0.5), 0.3 + spit(), -138 + 9 * (spit() - 0.5)])], 5, 1.4);
+  const smack = kit.puffs(0x8fa3b4, about(22, 36.4, 0.16, () => { const x = spit() * 2 - 1; return [211 + 46 * x, 2 + 18 * (1 - x * x) * spit(), -353 - 30 * x]; }), 26, 2.6);
+  const grit = kit.puffs(0x4a4d55, about(34, 38.2, 0.4, () => [1.5 + 9 * (spit() - 0.5), 0.05 + 0.5 * spit(), -3.5 + 5 * spit()]), 0.8, 0.8);
   const gaze = new THREE.SpotLight(0xffb040, 0, 160, 0.16, 0.8, 0.5); gaze.castShadow = !low; gaze.shadow.mapSize.set(1024, 1024); gaze.shadow.bias = -0.002; kit.scene.add(gaze, gaze.target);
 
-  const beast = giant(kit, "leviathan"), [hide, foam, spray, birds, pool, mouth] = beast.group.children, eyes = [-1, 1].map(() => kit.prop(kit.glow(0xff9a3a, 7, 0)));
-  const bare = (on: boolean) => { for (const o of [foam, spray]) if (o) o.visible = on; if (hide) hide.visible = true; if (birds) birds.visible = false; };
+  const beast = giant(kit, "leviathan"), eyes = [-1, 1].map(() => kit.prop(kit.glow(0xff9a3a, 7, 0)));
   // --- when things happen, in seconds of the film
-  const T = { drift: 5.5, turn: [11, 12.6], blink: [13.1, 14], sink: 15, bump: 17.8, croc: 23.4, by: 27, gone: 30.2, out: 32, far: [34.3, 35.9, 37.6], tail: 40.4, snap: 44.4, run: 45.9, end: 51.4 } as const;
-  const SEA = -27, LANE = 14, FAR = -225;
-  // the croc: the brow and the eyes, no more, with no ripple; then it slides by, and rolls over once like a dolphin as it goes
-  const BY = T.by - T.croc, slid = (s: number) => 3 * s + (s < BY ? 0 : s < BY + 0.8 ? 17 * (s - BY) ** 2 : 27.2 * (s - BY - 0.4));
-  const croc: Walk = { x: 58, y: 0, z: -72, yaw: Math.PI - 0.06, v: 0.001, settle: 6, phase: () => "hunt", ahead: slid, face: (s) => -0.55 * (1 - over(s, BY - 0.9, BY + 0.5)),
-    line: (s, d) => { const up = lerp(-20, -1.3, over(s, -0.6, 2.1)) * (1 - over(s, BY - 0.2, BY + 0.7)) + SEA * over(s, BY - 0.2, BY + 0.7), roll = over(s, BY - 0.3, BY + 0.4) * (1 - over(s, BY + 2.1, BY + 3.1));
-      return lerp(lerp(up - 1.6 * over(d, 16, 40), SEA, over(d, 44, 92)), 3, roll * Math.exp(-(((slid(s) - d - 14) / 30) ** 2))); } };
+  const T = { drift: 5.5, turn: [11, 12.6], blink: [13.1, 14], sink: 15, bump: 17.8, flat: 23.4, out: 25.6, tail: 33.4, snap: 36.4, felt: 38.3, up: 41.4, run: 42, end: 48.2 } as const;
+  const LANE = 14, FAR = -225;
   /** A way through the water that stands still while the body runs along it: under, then up over a hump `high` and `wide`, and under again. */
   const hump = (x: number, high: number, wide: number, low = -18) => low + (high - low) * Math.exp(-((x / wide) ** 2));
   /** How far along the sea that way has got by metre `x` of it (it goes up and down as well): counted from the top of the hump. */
   const along = (x: number, high: number, wide: number) => { let m = 0; const step = x / 24; for (let i = 0; i < 24; i++) { const a = step * i, rise = (hump(a + step, high, wide) - hump(a, high, wide)) / Math.max(0.01, Math.abs(step)); m += step * Math.sqrt(Math.max(0.1, 1 - rise * rise)); } return m; };
-  // the breach: over like a dolphin, back arched, its head in again at once; and then the rest of it, and the rest of it
-  const HIP = 70.2, OVER: P = [12, 0, -112], YAW = 2.3, leap = 2.5, noseAt = (s: number) => s < leap ? -52 + 42 * s : 53 + 112 * (1 - (1 - Math.min(1, (s - leap) / 7.4)) ** 1.35);
-  const S = { tail: T.tail - T.out, snap: T.snap - T.out }, highAt = (s: number) => lerp(lerp(27, 14, over(s, leap, leap + 2)), -22, over(s, S.tail + 0.6, S.tail + 2.2));
-  /** The tail, by how steeply it stands: up, its tip curled right over like a scorpion's; a breath back; and then all of it at once, forward and flat. */
-  const hook = (s: number, d: number) => { const up = over(s, S.tail - 0.4, S.tail + 2.2), hit = over(s, S.snap - 0.3, S.snap), back = 0.2 * over(s, S.snap - 1, S.snap - 0.35) * (1 - hit);
-    return lerp(1.42 * up - back, 3.16, hit) * over(d, 200, 226) + lerp(2.5 * over(s, S.tail + 0.5, S.tail + 3) + back, 0, hit) * over(d, 236, 304); };
-  const breach: Walk = { x: OVER[0], y: 0, z: OVER[2], yaw: YAW, v: 0.001, settle: 4, phase: () => "hunt", ahead: (s) => along(noseAt(s) - HIP, highAt(s), 39), sunk: (s) => 60 * over(s, S.snap + 0.35, S.snap + 2.2), jaw: (s) => over(s, 0.3, 0.8) * (1 - over(s, 1.3, 1.9)),
-    line: (s, d) => hump(noseAt(s) - d, highAt(s), 39), hook };
-  // and further out, and further, and further than that: more of it, each hump the same back running through. The last one up is the first one done
-  const rest = ([[112, -196, 25, 2.4], [214, -282, 28, 2.45], [338, -372, 34, 2.5]] as const).slice(0, low ? 2 : 3).map(([x, z, high, yaw], i) => {
-    const more = giant(kit, "leviathan", leviathan(beast.model)), at = T.far[i]!, gone = T.tail + 0.9 - i * 0.75, up = (s: number) => lerp(-18, high, over(s, 0, 1.5) * (1 - over(s, gone - at, gone - at + 1.5))), p = (s: number) => 92 + 21 * s;
-    const walk: Walk = { x, y: 0, z, yaw, v: 0.001, settle: 3, phase: () => "hunt", ahead: (s) => along(p(s) - HIP, up(s), 40), line: (s, d) => hump(p(s) - d, up(s), 40) };
-    return (t: number) => { if (t < at || t > gone + 1.5) return; more.play(walk, t - at); for (const o of more.group.children.slice(3, 5)) o.visible = false; };
-  });
+  // further off, and low: over like a dolphin and in again, and then its back, and its back. Then more of it further out, and further, and further
+  // than that. The last of them is the end of it: that one slides through and what comes after it is the tail
+  const HIP = 70.2, HUMPS = [[10, -160, 5, 2.5, T.out], [55, -205, 6.5, 2.45, 27.6], [100, -250, 8, 2.45, 29.2], [140, -300, 10, 2.5, 30.8]] as const, [TX, TZ, , TURN] = HUMPS[3];
+  /** How steeply the tail stands, `m` metres back from where it leaves the water, `s` seconds of the film: up, no more than it has to be to be the tallest part of it; a breath; and flat. */
+  const hook = (t: number, m: number) => (0.82 * over(t, T.tail, T.tail + 2) + 0.16 * over(t, T.snap - 1, T.snap - 0.35)) * (1 - over(t, T.snap - 0.26, T.snap)) * (over(m, -4, 22) + 0.45 * over(m, 40, 100));
+  const beasts = HUMPS.map(([x, z, high, yaw, at], i) => {
+    const end = i === 3, it = i ? giant(kit, "leviathan", leviathan(beast.model)) : beast, gone = end ? T.tail + 0.3 : T.tail - 1.5 + i * 0.6, up = (t: number) => lerp(-20, high, (i ? over(t, at, at + 1.5) : 1) * (1 - over(t, gone, gone + 1.7)));
+    const nose = (t: number) => i ? (end ? Math.min(165, 100 + 25 * (t - at)) : 92 + 21 * (t - at)) : t - at < 2.4 ? -56 + 40 * (t - at) : 40 + 19 * (t - at - 2.4);
+    const walk: Walk = { x, y: 0, z, yaw, v: 0.001, settle: 3, phase: () => "hunt", ahead: (s) => along(nose(at + s) - HIP, up(at + s), 39), sunk: (s) => end ? 60 * over(at + s, T.snap + 0.4, T.snap + 2) : 0, line: (s, d) => hump(nose(at + s) - d, up(at + s), 39), ...(end && { hook: (s: number, d: number) => hook(at + s, d - 204) }) };
+    // the end of it is a black shape on the sky, however far off: haze would hide it
+    const hide = it.group.children[0]; if (end && hide instanceof THREE.Mesh && hide.material instanceof THREE.Material) Object.assign(hide.material, { fog: false });
+    const last = end ? T.snap + 2 : gone + 1.8;
+    // each is drawn once under the water as the film opens, so that none of them costs a frame when it is wanted
+    return (t: number) => { if (t > 0.2 && (t < at || t > last)) return; it.play(walk, Math.max(0, t - at)); it.group.children.forEach((o, k) => { if (k > (i ? 2 : 1)) o.visible = false; }); };
+  }).filter((_, i) => !low || i !== 2);
 
   /** A light as big as it looks from the camera: every one on the water is the same dot, however far out it is. */
   const eye = new THREE.Vector3(), dot = (m: THREE.Sprite) => m.scale.setScalar(Math.max(2.4, 0.022 * m.position.distanceTo(eye)));
@@ -134,15 +131,19 @@ export function set(env: THREE.Texture | null, low: boolean) {
     const x = lerp(-46, LANE, over(t, T.drift, T.turn[0] + 0.6)), a = (Math.PI / 2) * over(t, ...T.turn), down = over(t, T.sink, T.sink + 2);
     eyes.forEach((e, i) => { const side = i ? 1 : -1; e.on([x - side * 3.6 * Math.sin(a), lerp(6.8, -2.5, down) + 0.12 * Math.sin(t * 1.2), FAR + side * 3.6 * Math.cos(a)]); dot(e); e.material.opacity = 0.9 * seen(a, side, e.position) * (1 - over(down, 0.8, 1)); e.scale.y *= Math.max(0.04, open(t)); });
   };
-  /** Close to: its own two eyes alight, `k` as bright as they go, `size` across, its head turned to `a`. */
-  const stare = (k: number, a: number, size: number) => { if (!mouth) return; beast.group.updateMatrixWorld(true); eyes.forEach((e, i) => { const side = i ? 1 : -1; e.on(); mouth.getWorldPosition(e.position); e.position.add(new THREE.Vector3(-6 * Math.cos(a) - side * 4 * Math.sin(a), 3.9, -6 * Math.sin(a) + side * 4 * Math.cos(a))); e.scale.setScalar(size); e.material.opacity = k * seen(a, side, e.position); }); };
+  /** In the wave: the same two dots, looking at you through it, until it is too big and too near to see into. */
+  const wave = (t: number) => ({ z: lerp(-270, -7, over(t, T.felt - 0.4, T.end + 1.4) ** 1.15), high: 27 * over(t, T.felt - 0.4, T.felt + 5.6) });
+  const inside = (t: number) => {
+    const { z, high } = wave(t), k = over(t, T.felt + 0.9, T.felt + 1.9) * (1 - over(t, T.up - 0.3, T.run + 1.6)); for (const e of eyes) e.material.depthTest = k < 0.01; if (k < 0.01) return;
+    eyes.forEach((e, i) => { e.on([LANE + (i ? 5 : -5), high * 0.56 + 0.3 * Math.sin(t * 1.4), z + 10]); dot(e); e.scale.multiplyScalar(tallNow ? 2.3 : 1.35); e.material.opacity = 0.9 * k; });
+  };
 
   // the smack. The air it lets go of gets to a thing when it gets to it: the lamps go out one after another
-  const CRACK: P = [OVER[0] + Math.cos(YAW) * 34, 0, OVER[2] + Math.sin(YAW) * 34], reach = (t: number) => (t - T.snap) * 190, hit = (t: number, x: number, z: number, wide = 10) => over(reach(t) - Math.hypot(x - CRACK[0], z - CRACK[2]), 0, wide);
-  /** Where the tail is, `m` metres back from where it leaves the water, at breach second `s`. */
-  const tailAt = (s: number, m: number, out: THREE.Vector3) => { let f = -34, y = hump(-34, highAt(s), 39); for (let q = 0; q < m; q += 6) { const a = hook(s, 204 + q); f -= Math.cos(a) * Math.min(6, m - q); y += Math.sin(a) * Math.min(6, m - q); } return out.set(OVER[0] + Math.cos(YAW) * f, y, OVER[2] + Math.sin(YAW) * f); };
+  const CRACK: P = [TX - Math.cos(TURN) * 89, 0, TZ - Math.sin(TURN) * 89], reach = (t: number) => (t - T.snap) * Math.hypot(CRACK[0] - YOU[0], CRACK[2] - YOU[2]) / (T.felt - T.snap), hit = (t: number, x: number, z: number, wide = 10) => over(reach(t) - Math.hypot(x - CRACK[0], z - CRACK[2]), 0, wide);
+  /** Where the tail is, `m` metres back from where it leaves the water. */
+  const tailAt = (t: number, m: number, out: THREE.Vector3) => { let f = -39, y = -16; for (let q = 0; q < m; q += 6) { const a = hook(t, q), l = Math.min(6, m - q); f -= Math.cos(a) * l; y += Math.sin(a) * l; } return out.set(TX + Math.cos(TURN) * f, y, TZ + Math.sin(TURN) * f); };
   // so fast that the air behind its edges turns to cloud, as off a wing in a hard turn: two sheets of it, that hang in the arc it came down
-  const SEEDS = low ? 420 : 1100, seed = mulberry32(77), wisps = Array.from({ length: SEEDS }, () => ({ m: 28 + 72 * Math.sqrt(seed()), s: S.snap - 0.3 + 0.31 * seed() ** 0.8, side: seed() < 0.5 ? -1 : 1, edge: seed() ** 3, size: 0.7 + 0.8 * seed(), spin: seed() * 6.28 }));
+  const SEEDS = low ? 420 : 1100, seed = mulberry32(77), wisps = Array.from({ length: SEEDS }, () => ({ m: 28 + 72 * Math.sqrt(seed()), s: T.snap - 0.27 + 0.28 * seed() ** 0.8, side: 2 * seed() - 1, edge: seed() ** 3, size: 0.7 + 0.8 * seed(), spin: seed() * 6.28 }));
   const quad = new THREE.InstancedBufferGeometry(); quad.setAttribute("position", new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); quad.setIndex([0, 1, 2, 0, 2, 3]);
   const spots = new THREE.InstancedBufferAttribute(new Float32Array(SEEDS * 4), 4), looks = new THREE.InstancedBufferAttribute(new Float32Array(SEEDS * 2), 2); quad.setAttribute("aAt", spots); quad.setAttribute("aLook", looks); quad.instanceCount = SEEDS;
   const LUMP = "float dot_(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); } float lump(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); vec2 e = vec2(1.0, 0.0); return mix(mix(mix(dot_(i), dot_(i + e.xyy), f.x), mix(dot_(i + e.yxy), dot_(i + e.xxy), f.x), f.y), mix(mix(dot_(i + e.yyx), dot_(i + e.xyx), f.x), mix(dot_(i + e.yxx), dot_(i + 1.0), f.x), f.y), f.z); }";
@@ -152,17 +153,17 @@ export function set(env: THREE.Texture | null, low: boolean) {
   // and the blow itself: a shell of the same cloud, there and gone, torn at the edges
   const skinOf = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { uAge: { value: 0 } },
     vertexShader: "varying float vRim; varying vec3 vP; void main() { vP = position; vec4 at = modelViewMatrix * vec4(position, 1.0); vRim = 1.0 - abs(dot(normalize(normalMatrix * normal), normalize(-at.xyz))); gl_Position = projectionMatrix * at; }",
-    fragmentShader: `${LUMP} varying float vRim; varying vec3 vP; uniform float uAge; void main() { float n = 0.55 * lump(vP * 5.0 + uAge) + 0.3 * lump(vP * 13.0) + 0.15 * lump(vP * 31.0), foot = 1.0 - smoothstep(0.05, 0.7, vP.y); float a = (0.22 * vRim * vRim + 0.7 * foot * foot * vRim) * (1.0 - smoothstep(0.72, 1.0, vRim)) * smoothstep(0.42 + 0.4 * uAge, 0.75 + 0.25 * uAge, n + 0.22 * foot) * (1.0 - smoothstep(0.1, 0.62, uAge)); gl_FragColor = vec4(vec3(0.44, 0.52, 0.62), a); }` });
+    fragmentShader: `${LUMP} varying float vRim; varying vec3 vP; uniform float uAge; void main() { float n = 0.55 * lump(vP * 5.0 + uAge) + 0.3 * lump(vP * 13.0) + 0.15 * lump(vP * 31.0), foot = 1.0 - smoothstep(0.0, 0.32 - 0.2 * uAge, vP.y); float a = (0.05 * vRim * vRim + 1.25 * foot * foot * foot) * (1.0 - smoothstep(0.72, 1.0, vRim)) * smoothstep(0.42 + 0.4 * uAge, 0.75 + 0.25 * uAge, n + 0.22 * foot) * (1.0 - smoothstep(0.55, 1.0, uAge)); gl_FragColor = vec4(vec3(0.44, 0.52, 0.62), a); }` });
   const shell = kit.prop(new THREE.Mesh(new THREE.SphereGeometry(1, 72, 28, 0, Math.PI * 2, 0, Math.PI / 2), skinOf)), W = new THREE.Vector3(), W2 = new THREE.Vector3();
   const crack = (t: number) => {
-    const s = t - T.out, after = t - T.snap; if (after < -0.32 || after > 2.6) return;
+    const after = t - T.snap; if (after < -0.32 || after > 2.6) return;
     wisps.forEach((w, i) => {
-      const age = s - w.s; if (age < 0) { spots.setXYZW(i, 0, -99, 0, 0.01); looks.setXY(i, 0, 0); return; }
-      tailAt(w.s, w.m, W); tailAt(w.s - 0.02, w.m, W2); const fast = Math.min(1, W.distanceTo(W2) / 9), wide = (4 + 9 * over(w.m, 60, 88)) * (1 - 0.7 * w.edge) * w.side; // out along the edges of it, across the way it swings
-      spots.setXYZW(i, W.x - Math.sin(YAW) * wide, Math.max(1.5, W.y - 2.2 * age), W.z + Math.cos(YAW) * wide, (1.5 + 3.6 * Math.sqrt(age)) * w.size); looks.setXY(i, 0.6 * fast * over(age, 0, 0.04) * Math.exp(-age / 0.42), w.spin + age * 0.6);
+      const age = t - w.s; if (age < 0) { spots.setXYZW(i, 0, -99, 0, 0.01); looks.setXY(i, 0, 0); return; }
+      tailAt(w.s, w.m, W); tailAt(w.s - 0.02, w.m, W2); const fast = Math.min(1, W.distanceTo(W2) / 4), wide = (4 + 9 * over(w.m, 60, 88)) * (1 - 0.7 * w.edge) * w.side; // out along the edges of it, across the way it swings
+      spots.setXYZW(i, W.x - Math.sin(TURN) * wide, Math.max(1.5, W.y - 2.2 * age), W.z + Math.cos(TURN) * wide, (2.6 + 7 * Math.sqrt(age)) * w.size); looks.setXY(i, 0.6 * fast * over(age, 0, 0.04) * Math.exp(-age / 0.6), w.spin + age * 0.6);
     });
     spots.needsUpdate = looks.needsUpdate = true; vapour.on();
-    if (after > 0 && after < 1.3) { shell.on(CRACK); shell.scale.set(Math.max(1, reach(t)), Math.max(1, reach(t) * 0.8), Math.max(1, reach(t))); skinOf.uniforms.uAge!.value = after / 1.3; sea.ring(1, CRACK[0], CRACK[2], after, 340); }
+    if (after > 0 && after < 2) { shell.on(CRACK); shell.scale.set(Math.max(1, reach(t)), Math.max(1, reach(t) * 0.8), Math.max(1, reach(t))); skinOf.uniforms.uAge!.value = after / 2; sea.ring(1, CRACK[0], CRACK[2], after, 340); }
   };
 
   /** The fleet at film second `t`, the hump got as far as `z` along x = LANE: each boat lies on the water as it stands, is shoved to its own side as that goes by, and loses its lamp to the crack. */
@@ -172,40 +173,40 @@ export function set(env: THREE.Texture | null, low: boolean) {
     const y = 0.1 + 0.12 * Math.sin(t * 1.1 + i * 1.7) + sea.up(px, bz); boat.on([px, y, bz], way + side * 0.8 * k * by); boat.rotation.x = roll;
     lamp.on([px + 7.2 * Math.sin(roll) * Math.sin(way), y + 7.2 * Math.cos(roll), bz + 7.2 * Math.sin(roll) * Math.cos(way)]); dot(lamp); lamp.material.opacity = 0.9 * (1 - hit(t, px, bz));
   });
-  /** You: watching, until the crack gets to you. Then you turn round and run, up the beach. The lantern stays. */
+  /** You: watching, until the wind of it gets to you and sits you down. You see what is in the wave, and you are up, round and off up the beach. The lantern stays. */
   const legs = (t: number) => Math.max(0, t - T.run) * 6.6, person = (t: number) => {
-    const z = YOU[2] + legs(t), x = YOU[0] + 0.03 * legs(t), y = beach(YOU[0], YOU[2]); you.at([x, beach(x, z), z], lerp(-Math.PI / 2, Math.PI / 2, over(t, T.run - 0.45, T.run + 0.1)), t < T.run ? "idle" : "run", t < T.run ? t : t - T.run);
-    lamp.on([YOU[0] + 0.55, y + 0.02, YOU[2] + 0.2]); lamp.shine(2.6, 1 - 0.85 * hit(t, 0, 0, 20) * (1 - over(t, T.run, T.run + 1)));
+    const back = 1.1 * (1 - (1 - over(t, T.felt, T.felt + 0.7)) ** 2), z = YOU[2] + back + legs(t), x = YOU[0] + 0.03 * legs(t), sat = over(t, T.felt, T.felt + 0.34) * (1 - over(t, T.up, T.run + 0.15));
+    you.at([x, beach(x, z), z], lerp(-Math.PI / 2, Math.PI / 2, over(t, T.up + 0.1, T.run + 0.25)), t < T.run ? "idle" : "run", t < T.run ? t : t - T.run, sat * (0.2 + 0.5 * Math.max(0, 1 - Math.abs(t - T.felt - 0.36) / 0.42)), sat);
+    lamp.on([YOU[0] + 0.55, beach(YOU[0], YOU[2]) + 0.02, YOU[2] + 0.2]); lamp.shine(2.6, 1 - 0.85 * hit(t, 0, 0, 20) * (1 - over(t, T.run, T.run + 1)));
   };
   /** The beam goes round once in ten seconds. */
   const turning = (t: number) => -2.05 + t * 0.628;
 
   // --- one take, from the beach: where the camera is by the second
   type Key = readonly [t: number, from: P, at: P, fov: number];
-  const WIDE: readonly Key[] = [[0, [7.5, 4.2, 13], [-3, 9, -90], 48], [5.5, [6.4, 3.6, 10], [2, 7.5, -90], 44], [11.4, [2.5, 2.1, 3.4], [11, 5.5, -120], 26], [17, [2.4, 2, 3.1], [13, 4, -120], 22], [20, [5, 11, 9], [14, 0, -110], 40], [22.8, [4.4, 8, 8], [10, -2, -80], 44], [25, [2.4, 1.6, 3.6], [11, 2.5, -58], 32], [27, [2.4, 1.5, 3.4], [9, 2.5, -58], 30], [28.8, [2.4, 1.6, 3.4], [-10, 3.5, -60], 40], [30, [2.4, 1.7, 3.4], [-8, 4, -60], 44], [31.9, [2.6, 1.8, 3.2], [2, 5, -70], 44],
-    [32.9, [3.4, 1.5, 6.4], [12, 17, -100], 54], [34.4, [3.4, 1.5, 6.5], [20, 13, -100], 50], [36.2, [3.4, 1.5, 6.6], [44, 12, -100], 46], [38.4, [3.4, 1.5, 6.7], [58, 10, -100], 40], [40.2, [3.4, 1.5, 6.7], [54, 10, -100], 42], [42.6, [3.4, 1.5, 6.9], [22, 33, -100], 60], [44.1, [3.4, 1.5, 7], [18, 34, -100], 60], [44.6, [3.4, 1.5, 7], [8, 18, -100], 60], [46.4, [3.2, 1.8, 9], [6, 9, -90], 56], [T.end, [3.2, 5.2, 37], [2.4, 6, -20], 56]];
-  const TALL: readonly Key[] = [[0, [7.5, 4.2, 13], [-20, 11, -90], 60], [5.5, [6.4, 3.6, 10], [-4, 8, -90], 54], [11.4, [2, 2.1, 3.4], [10, 5.5, -120], 34], [17, [1.9, 2, 3.1], [12, 4, -120], 30], [20, [5, 13, 9], [14, 0, -110], 50], [22.8, [4.4, 9, 8], [10, -2, -80], 56], [25, [2, 1.6, 3.6], [13, 2.5, -58], 44], [27, [2, 1.5, 3.4], [12, 2.5, -58], 42], [28.6, [1.9, 1.6, 3.4], [-14, 4, -60], 52], [30, [1.9, 1.7, 3.4], [-10, 4, -60], 54], [31.9, [1.9, 1.8, 3.2], [2, 5, -70], 48],
-    [32.9, [3, 1.5, 6.6], [12, 18, -100], 66], [34.4, [3, 1.5, 6.7], [20, 14, -100], 60], [36.2, [3, 1.5, 6.8], [48, 14, -100], 56], [38.4, [3, 1.5, 6.9], [62, 13, -100], 52], [40.2, [3, 1.5, 6.9], [58, 13, -100], 52], [42.6, [3, 1.5, 7], [30, 34, -100], 68], [44.1, [3, 1.5, 7], [28, 34, -100], 68], [44.6, [3, 1.5, 7], [6, 22, -100], 68], [46.4, [2.9, 1.8, 9.6], [2, 12, -90], 66], [T.end, [2.8, 5.2, 38], [2.2, 9, -20], 66]];
+  const WIDE: readonly Key[] = [[0, [7.5, 4.2, 13], [-3, 9, -90], 48], [5.5, [6.4, 3.6, 10], [2, 7.5, -90], 44], [11.4, [2.5, 2.1, 3.4], [11, 5.5, -120], 26], [17, [2.4, 2, 3.1], [13, 4, -120], 22], [20, [5, 11, 9], [14, 0, -110], 40], [22.8, [4.4, 8, 8], [10, -2, -80], 44], [24.6, [2.6, 1.7, 4.6], [14, 2.5, -100], 38], [26.4, [2.6, 1.6, 5], [9, 5, -100], 32], [28.2, [2.7, 1.6, 5.2], [20, 5, -100], 34],
+    [30.4, [2.8, 1.6, 5.4], [31, 6, -100], 34], [33, [2.8, 1.6, 5.6], [40, 7, -100], 32], [35.6, [2.8, 1.6, 5.7], [48, 7.5, -100], 28], [36.9, [2.8, 1.6, 5.8], [44, 7.5, -100], 32], [38, [2.8, 1.5, 6], [22, 4, -100], 46], [39.4, [2.7, 1.3, 5.6], [12, 3, -100], 46], [41.4, [2.7, 1.3, 5.2], [12, 6, -100], 36], [42.7, [3.1, 1.9, 11], [6, 8, -90], 52], [T.end, [3.4, 6.2, 47], [2.6, 7, -20], 54]];
+  const TALL: readonly Key[] = [[0, [7.5, 4.2, 13], [-20, 11, -90], 60], [5.5, [6.4, 3.6, 10], [-4, 8, -90], 54], [11.4, [2, 2.1, 3.4], [10, 5.5, -120], 34], [17, [1.9, 2, 3.1], [12, 4, -120], 30], [20, [5, 13, 9], [14, 0, -110], 50], [22.8, [4.4, 9, 8], [10, -2, -80], 56], [24.6, [2.2, 1.7, 4.8], [12, 2.5, -100], 52], [26.4, [2.2, 1.6, 5.2], [6, 6, -100], 46], [28.2, [2.3, 1.6, 5.4], [18, 6, -100], 46],
+    [30.4, [2.3, 1.6, 5.6], [30, 7, -100], 46], [33, [2.3, 1.6, 5.8], [41, 8, -100], 44], [35.6, [2.3, 1.6, 6], [50, 9, -100], 40], [36.9, [2.3, 1.6, 6], [46, 9, -100], 44], [38, [2.3, 1.5, 6.4], [12, 4, -100], 58], [39.4, [2.2, 1.3, 6], [8, 4, -100], 58], [41.4, [2.2, 1.3, 5.6], [11, 8, -100], 48], [42.7, [2.6, 1.9, 11.5], [2, 11, -90], 62], [T.end, [2.9, 6.2, 48], [2.4, 10, -20], 64]];
   const mix = (a: P, b: P, k: number): P => [lerp(a[0], b[0], k), lerp(a[1], b[1], k), lerp(a[2], b[2], k)];
   const shot = (t: number, tall: boolean) => {
     const keys = tall ? TALL : WIDE, n = keys.findIndex((k) => k[0] > t), i = n < 0 ? keys.length - 2 : n - 1, a = keys[i]!, b = keys[i + 1]!, k = i === keys.length - 2 ? Math.min(1, (t - a[0]) / (b[0] - a[0])) : over(t, a[0], b[0]);
-    const felt = T.snap + 0.42, jolt = 0.12 * Math.max(0, 1 - Math.abs(t - T.out - 0.7) / 0.9) + 0.34 * (t < felt ? 0 : Math.max(0, 1 - (t - felt) / 0.9)), [x, y, z] = mix(a[1], b[1], k);
+    const jolt = 0.3 * (t < T.felt ? 0 : Math.max(0, 1 - (t - T.felt) / 0.9)), [x, y, z] = mix(a[1], b[1], k);
     return { from: [x, y + jolt * Math.sin(t * 52) + 0.07 * over(t, T.run, T.run + 0.5) * Math.sin(t * 15), z] as const, at: mix(a[2], b[2], k), fov: lerp(a[3], b[3], k) };
   };
   let tallNow = false;
   const all = (t: number) => {
-    eye.set(...shot(t, tallNow).from); gaze.intensity = 0; shore.on(); person(t); burst(t);
-    if (t < T.croc) kit.lit([0, 0, -2], 14); else if (t < T.run + 0.5) kit.lit([4, 0, -50], 95); else {
+    eye.set(...shot(t, tallNow).from); gaze.intensity = 0; shore.on(); person(t); dive(t); smack(t); grit(t);
+    if (t < T.run + 0.5) kit.lit([0, 0, -2], 14); else {
       const z = YOU[2] + legs(t); kit.lit([2, 0, z], 26); gaze.position.set(5, beach(5, z + 9) + 4, z + 9); gaze.target.position.set(2, beach(2, z) + 1, z); gaze.intensity = 9 * over(t, T.run + 0.5, T.run + 1.2);
     }
-    const rough = lerp(0.06, 0.12, over(t, T.bump, T.croc)) * (1 - 0.75 * over(t, T.croc, T.croc + 1.5) * (1 - over(t, T.by, T.by + 0.6))) * (1 - 0.6 * over(t, T.gone, T.out - 0.5)) + 0.1 * over(t, T.out, T.out + 0.5); swell(t, rough); shine(turning(t), 1 - 0.7 * hit(t, LAMP[0], LAMP[2]) * (1 - over(t, T.run, T.run + 0.6)), 0.105);
-    const z = lerp(FAR + 6, -70, over(t, T.bump - 1, T.croc + 0.2)), hump = 6.5 * over(t, T.bump - 0.6, T.bump + 1.6) * (1 - over(t, T.croc - 0.9, T.croc + 0.6)); if (hump > 0.01) sea.swell(LANE, z, 22, hump);
+    const rough = lerp(0.06, 0.12, over(t, T.bump, T.flat)) * (1 - 0.55 * over(t, T.flat, T.flat + 1) * (1 - over(t, T.out, T.out + 1))) + 0.1 * over(t, T.felt - 0.4, T.felt + 1.5); swell(t, rough); shine(turning(t), 1 - 0.7 * hit(t, LAMP[0], LAMP[2]) * (1 - over(t, T.run, T.run + 0.6)), 0.105);
+    const z = lerp(FAR + 6, -70, over(t, T.bump - 1, T.flat + 0.2)), hump = 6.5 * over(t, T.bump - 0.6, T.bump + 1.6) * (1 - over(t, T.flat - 0.9, T.flat + 0.6)); if (hump > 0.01) sea.swell(LANE, z, 22, hump);
     if (t > T.sink + 1.3 && t < T.sink + 6) sea.ring(0, LANE, FAR, t - T.sink - 1.3, 30);
-    if (t > T.snap + 0.2) sea.wall(lerp(-150, -7, over(t, T.snap + 0.2, T.end + 1.4) ** 0.95), 13, 27 * over(t, T.snap + 0.3, T.snap + 4.6));
+    if (t > T.felt - 0.4) { const w = wave(t); sea.wall(w.z, 13, w.high); inside(t); }
     crack(t); sail(t, z);
     if (t < T.sink + 2.2) two(t);
-    else if (t >= T.croc && t < T.gone + 0.6) { const s = t - T.croc; beast.play(croc, s); bare(false); if (pool) pool.visible = false; }
-    else if (t >= T.out && t < T.snap + 2.2) { const s = t - T.out; beast.play(breach, s); bare(true); if (pool) pool.visible = false; stare(0.5 * (1 - over(s, 1.7, 2.4)), YAW, 4.5); for (const r of rest) r(t); }
+    for (const b of beasts) b(t);
   };
   let from = 0;
   const film: Pick<Film, "entrance"> = { entrance: [
@@ -213,12 +214,12 @@ export function set(env: THREE.Texture | null, low: boolean) {
     7.2, // one is quicker than the rest; it turns, and it is two
     5.1, // they blink, and they sink
     5.6, // a bump in the water, and the boats get out of its way
-    6.8, // a croc's eyes, right in front of you; and it slides by
-    1.8, // gone
-    8.4, // over it goes, like a dolphin; and there is more of it, further out; and more
-    4, // the end of it, up, and curled over like a scorpion's
-    1.5, // down
-    5.5, // and the sea gets up, and you run
+    2.2, // gone
+    7.8, // further off: over it goes, low, like a dolphin; and there is more of it, further out; and more
+    3, // the end of it, as far as you can see, a little higher than the rest
+    1.9, // down; and a cloud, and the lamps going out one by one, nearer and nearer
+    3.7, // the wind, and you are sitting down; and there are two lights in the wave
+    6.2, // up, and you run
   ].map((long): Take => { const at = from; from += long; return { cam: (_, s, tall) => { tallNow = tall; return shot(at + s, tall); }, act: (_, s) => all(at + s) }; }) };
   return { kit, film };
 }

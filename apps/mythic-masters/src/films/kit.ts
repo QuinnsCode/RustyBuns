@@ -341,6 +341,8 @@ export class Actor {
 }
 
 export type Clip = "idle" | "look" | "walk" | "run" | "cast";
+/** Sat down hard: which way each limb goes, ahead, up and out to its own side. */
+const SEAT = [["UpLeg", "Leg", 0.86, 0.5, 0.2], ["Leg", "Foot", 0.72, -0.69, 0.05], ["Arm", "ForeArm", -0.55, -0.78, 0.32], ["ForeArm", "Hand", -0.35, -0.93, 0.12]] as const;
 export class You {
   private readonly body = new THREE.Group();
   /** You are dark, and so are most of these places: a light at your back keeps your edge in the picture. */
@@ -358,12 +360,25 @@ export class You {
   }
   hide() { this.body.visible = false; this.rim.intensity = 0; }
   dispose() { this.mixer?.stopAllAction(); }
-  /** Stands you on a spot facing `yaw` (0 is +x), `clip` at its second `s`; `lie` tips you onto your back, 0 to 1. */
-  at([x, y, z]: P, yaw: number, clip: Clip, s: number, lie = 0) {
+  /** Stands you on a spot facing `yaw` (0 is +x), `clip` at its second `s`; `lie` tips you onto your back, 0 to 1; `sit` puts you on your backside, knees up, propped on your hands. */
+  at([x, y, z]: P, yaw: number, clip: Clip, s: number, lie = 0, sit = 0) {
     this.rim.position.set(x + 0.5, y + 2.3, z - 1.1); this.rim.intensity = 4;
     this.body.visible = true; this.body.position.set(x, y + 0.14 * lie, z); this.body.rotation.set(0, -yaw, (lie * Math.PI) / 2, "YXZ");
     for (const [n, a] of this.acts) { a.setEffectiveWeight(n === clip ? 1 : 0); if (n === clip) a.time = s % a.getClip().duration; }
     this.mixer?.update(0);
+    if (sit > 0) this.seat(yaw, y, sit);
+  }
+  private seat(yaw: number, floor: number, k: number) {
+    const bone = (n: string) => this.body.getObjectByName(n), hips = bone("Hips"); if (!hips) return;
+    for (const [name, out] of [["Left", -1], ["Right", 1]] as const) for (const [from, to, ahead, up, side] of SEAT) {
+      const a = bone(name + from), b = bone(name + to); if (!a?.parent || !b) continue;
+      this.body.updateMatrixWorld(true);
+      const is = b.getWorldPosition(new THREE.Vector3()).sub(a.getWorldPosition(new THREE.Vector3())).normalize(), want = new THREE.Vector3(ahead, up, side * out).normalize().applyAxisAngle(UP, -yaw);
+      const turn = new THREE.Quaternion().slerp(new THREE.Quaternion().setFromUnitVectors(is, want), k), frame = a.parent.getWorldQuaternion(new THREE.Quaternion());
+      a.quaternion.premultiply(frame.clone().invert().multiply(turn).multiply(frame));
+    }
+    // whatever is lowest is what it rests on
+    this.body.updateMatrixWorld(true); const low = Math.min(...([["Hips", 0.13], ["LeftFoot", 0.1], ["RightFoot", 0.1]] as const).map(([n, r]) => (bone(n)?.getWorldPosition(new THREE.Vector3()).y ?? 9) - r)); this.body.position.y += floor - low;
   }
 }
 

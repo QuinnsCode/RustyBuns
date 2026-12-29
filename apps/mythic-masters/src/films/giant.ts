@@ -10,7 +10,7 @@ export interface Walk {
   sunk?: (s: number) => number;
   x: number; y: number; z: number; yaw: number;
   /** Metres a second, and what it is up to at second s (negative while it settles). */
-  v: number; phase: (s: number) => Phase; settle: number; pace?: number; jaw?: (s: number) => number; face?: (s: number) => number;
+  v: number; phase: (s: number) => Phase; settle: number; pace?: number; jaw?: (s: number) => number;
   /** Metres it is ahead of that at second s, and a serpent's own shape (titan.ts `line`, `hook`), `d` metres behind the nose. */
   ahead?: (s: number) => number; line?: (s: number, d: number) => number; hook?: (s: number, d: number) => number;
   feet?: (s: number) => readonly Hoof[];
@@ -21,7 +21,7 @@ export function giant(kit: Kit, id: TitanId, model = titanModel(id)) {
   g.traverse((o) => { if (o instanceof THREE.Mesh && (o.name === "blue ox" || o.name === "pines")) o.castShadow = o.receiveShadow = true; });
   let on: Walk | null = null, at = 0;
   return { group: g, model, play(w: Walk, s: number) {
-    const go = (dt: number, t: number) => model.update(dt, { speed: w.v + (w.ahead && dt > 0 && t > dt ? (w.ahead(t) - w.ahead(t - dt)) / dt : 0), phase: w.phase(t), jaw: w.jaw?.(t) ?? 0, face: w.face?.(t) ?? 0, ...(w.line && { line: (d: number) => w.line?.(t, d) ?? 0, hook: (d: number) => w.hook?.(t, d) ?? 0 }), turn: 0, ...(w.feet && { feet: w.feet(t) }) });
+    const go = (dt: number, t: number) => model.update(dt, { speed: w.v + (w.ahead && dt > 0 && t > dt ? (w.ahead(t) - w.ahead(t - dt)) / dt : 0), phase: w.phase(t), jaw: w.jaw?.(t) ?? 0, ...(w.line && { line: (d: number) => w.line?.(t, d) ?? 0, hook: (d: number) => w.hook?.(t, d) ?? 0 }), turn: 0, ...(w.feet && { feet: w.feet(t) }) });
     if (on !== w || s < at - 0.05) { for (let i = 0; i < 90; i++) go(0.1, -1); for (let t = 0; t < w.settle; t += 0.1) go(0.1, 0); on = w; at = 0; }
     const pace = w.pace ?? 1;
     while (at < s) { const dt = Math.min(1 / 24, s - at); at += dt; go(dt * pace, at); }
