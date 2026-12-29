@@ -68,7 +68,7 @@ export function set(env: THREE.Texture | null, low: boolean) {
   const HAZE = 0x22364a, kit = new Kit({ top: 0x070d1c, low: HAZE, fog: [90, 860], key: [9, 10, -14], keyColor: 0xb8ccf0, keyPower: 2.1, fill: 0.85, fillColor: 0x5f7fa8, stars: true, disc: { at: MOON, size: 17, color: 0xe8eefc, glow: 0.3 } }, env, low);
   const haze = new THREE.Color(HAZE); kit.add(overcast());
   const sand = kit.ground("sand", 0x6c675f, beach, 180, 5); sand.material.roughness = 0.62; const shore = kit.prop(sand);
-  const sea = kit.prop(water(new THREE.PlaneGeometry(1100, 900, low ? 110 : 220, low ? 180 : 360), low ? 512 : 1024, { deep: 0x081a26, chop: 0.12, scale: 7, fog: haze, far: 560 }));
+  const sea = kit.prop(water(new THREE.PlaneGeometry(1100, 900, low ? 110 : 220, low ? 180 : 360), low ? 512 : 1024, { deep: 0x04101a, chop: 0.12, scale: 7, fog: haze, far: 560, moon: new THREE.Vector3(...MOON) }));
   const swell = (t: number, chop = 0.12) => { sea.on([0, 0, -440]); sea.still(t, chop); };
   // the rocks: the lighthouse's own, and four stacks out in the water
   const rock = kit.layer("rock", 0x59606a, 6);
@@ -102,9 +102,9 @@ export function set(env: THREE.Texture | null, low: boolean) {
   const SEA = -27, LANE = 14, FAR = -225;
   // the croc: the brow and the eyes, no more, with no ripple; then it slides by, and rolls over once like a dolphin as it goes
   const BY = T.by - T.croc, slid = (s: number) => 3 * s + (s < BY ? 0 : s < BY + 0.8 ? 17 * (s - BY) ** 2 : 27.2 * (s - BY - 0.4));
-  const croc: Walk = { x: 64, y: 0, z: -72, yaw: Math.PI - 0.06, v: 0.001, settle: 6, phase: () => "hunt", ahead: slid, face: (s) => -0.95 * (1 - over(s, BY - 0.9, BY + 0.5)),
-    line: (s, d) => { const up = lerp(-20, -3, over(s, -0.4, 2.6)) * (1 - over(s, BY - 0.2, BY + 0.7)) + SEA * over(s, BY - 0.2, BY + 0.7), roll = over(s, BY - 0.3, BY + 0.4) * (1 - over(s, BY + 2.1, BY + 3.1));
-      return lerp(lerp(up, SEA, over(d, 32, 62)), 0.5, roll * Math.exp(-(((slid(s) - d - 14) / 30) ** 2))); } };
+  const croc: Walk = { x: 58, y: 0, z: -72, yaw: Math.PI - 0.06, v: 0.001, settle: 6, phase: () => "hunt", ahead: slid, face: (s) => -0.55 * (1 - over(s, BY - 0.9, BY + 0.5)),
+    line: (s, d) => { const up = lerp(-20, -1.3, over(s, -0.6, 2.1)) * (1 - over(s, BY - 0.2, BY + 0.7)) + SEA * over(s, BY - 0.2, BY + 0.7), roll = over(s, BY - 0.3, BY + 0.4) * (1 - over(s, BY + 2.1, BY + 3.1));
+      return lerp(lerp(up - 1.6 * over(d, 16, 40), SEA, over(d, 44, 92)), 3, roll * Math.exp(-(((slid(s) - d - 14) / 30) ** 2))); } };
   /** A way through the water that stands still while the body runs along it: under, then up over a hump `high` and `wide`, and under again. */
   const hump = (x: number, high: number, wide: number, low = -18) => low + (high - low) * Math.exp(-((x / wide) ** 2));
   /** How far along the sea that way has got by metre `x` of it (it goes up and down as well): counted from the top of the hump. */
@@ -135,7 +135,7 @@ export function set(env: THREE.Texture | null, low: boolean) {
     eyes.forEach((e, i) => { const side = i ? 1 : -1; e.on([x - side * 3.6 * Math.sin(a), lerp(6.8, -2.5, down) + 0.12 * Math.sin(t * 1.2), FAR + side * 3.6 * Math.cos(a)]); dot(e); e.material.opacity = 0.9 * seen(a, side, e.position) * (1 - over(down, 0.8, 1)); e.scale.y *= Math.max(0.04, open(t)); });
   };
   /** Close to: its own two eyes alight, `k` as bright as they go, `size` across, its head turned to `a`. */
-  const stare = (k: number, a: number, size: number) => { if (!mouth) return; beast.group.updateMatrixWorld(true); eyes.forEach((e, i) => { const side = i ? 1 : -1; e.on(); mouth.getWorldPosition(e.position); e.position.add(new THREE.Vector3(-4.2 * Math.cos(a) - side * 5.4 * Math.sin(a), 4.9, -4.2 * Math.sin(a) + side * 5.4 * Math.cos(a))); e.scale.setScalar(size); e.material.opacity = k * seen(a, side, e.position); }); };
+  const stare = (k: number, a: number, size: number) => { if (!mouth) return; beast.group.updateMatrixWorld(true); eyes.forEach((e, i) => { const side = i ? 1 : -1; e.on(); mouth.getWorldPosition(e.position); e.position.add(new THREE.Vector3(-6 * Math.cos(a) - side * 4 * Math.sin(a), 3.9, -6 * Math.sin(a) + side * 4 * Math.cos(a))); e.scale.setScalar(size); e.material.opacity = k * seen(a, side, e.position); }); };
 
   // the smack. The air it lets go of gets to a thing when it gets to it: the lamps go out one after another
   const CRACK: P = [OVER[0] + Math.cos(YAW) * 34, 0, OVER[2] + Math.sin(YAW) * 34], reach = (t: number) => (t - T.snap) * 190, hit = (t: number, x: number, z: number, wide = 10) => over(reach(t) - Math.hypot(x - CRACK[0], z - CRACK[2]), 0, wide);
@@ -204,7 +204,7 @@ export function set(env: THREE.Texture | null, low: boolean) {
     if (t > T.snap + 0.2) sea.wall(lerp(-150, -7, over(t, T.snap + 0.2, T.end + 1.4) ** 0.95), 13, 27 * over(t, T.snap + 0.3, T.snap + 4.6));
     crack(t); sail(t, z);
     if (t < T.sink + 2.2) two(t);
-    else if (t >= T.croc && t < T.gone + 0.6) { const s = t - T.croc; beast.play(croc, s); bare(false); if (pool) pool.visible = false; stare(0.4 * (1 - over(s, BY - 0.4, BY + 0.4)), croc.yaw + (croc.face?.(s) ?? 0), 3); }
+    else if (t >= T.croc && t < T.gone + 0.6) { const s = t - T.croc; beast.play(croc, s); bare(false); if (pool) pool.visible = false; }
     else if (t >= T.out && t < T.snap + 2.2) { const s = t - T.out; beast.play(breach, s); bare(true); if (pool) pool.visible = false; stare(0.5 * (1 - over(s, 1.7, 2.4)), YAW, 4.5); for (const r of rest) r(t); }
   };
   let from = 0;
