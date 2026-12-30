@@ -6,7 +6,7 @@
 import { Fragment, useEffect, useState, type CSSProperties } from "react";
 import { check } from "@rustybuns/util/guard";
 import { AMPS } from "../circuit/amps.ts";
-import { BOARD_W, boardH, newBoard, route, type Board } from "../amp/pedals.ts";
+import { BOARD_W, boardH, BOXES, newBoard, route, type Board } from "../amp/pedals.ts";
 import { TrackAmp } from "../amp/track-amp.ts";
 import { withValue, type PluginChoice } from "../plugin-track.ts";
 import type { TrackDoc } from "../project.ts";
@@ -74,6 +74,9 @@ export interface StackActs {
   undo(): void;
 }
 
+/** Pedals a mix wants on their own: each goes on in one press, a board with just it. */
+const STUDIO = ["exciter", "opto"] as const;
+
 /** The + in a gap: what can go there. */
 function Add(props: { at: number; effects: PluginChoice[]; onAdd(d: StackDevice, at: number): void; onLink(at: number): void }) {
   const setups = useSetups();
@@ -85,6 +88,8 @@ function Add(props: { at: number; effects: PluginChoice[]; onAdd(d: StackDevice,
         if (kind === "link") return props.onLink(props.at);
         const setup = kind === "saved" ? setups[Number(id)] : undefined;
         if (kind === "pedals") return props.onAdd(freshPedals(), props.at);
+        const unit = kind === "studio" ? STUDIO.find((b) => b === id) : undefined;
+        if (unit) return props.onAdd(freshPedals(newBoard(BOXES[unit].name, [unit], newId)), props.at);
         if (setup) return props.onAdd(fromSetup(setup), props.at);
         const amp = kind === "amp" ? freshAmp(id) : null, fx = kind === "web" ? props.effects.find((c) => c.path === id) : undefined;
         if (amp) props.onAdd({ id: newId(), on: true, kind: "amp", amp }, props.at);
@@ -92,6 +97,7 @@ function Add(props: { at: number; effects: PluginChoice[]; onAdd(d: StackDevice,
       }}>
         <option value="" disabled>Add a device…</option>
         <optgroup label="QPedals"><option value="pedals">New pedalboard</option></optgroup>
+        <optgroup label="Studio effects">{STUDIO.map((b) => <option key={b} value={`studio|${b}`} title={BOXES[b].is}>{BOXES[b].name}</option>)}</optgroup>
         <optgroup label="QAmps">{AMPS.map((a) => <option key={a.id} value={`amp|${a.id}`}>{a.name}</option>)}</optgroup>
         {setups.length > 0 && <optgroup label="Saved">{setups.map((x, i) => <option key={`${x.device.kind}:${x.name}`} value={`saved|${i}`}>{x.name}</option>)}</optgroup>}
         <optgroup label="Web plugins">

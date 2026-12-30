@@ -8,6 +8,7 @@ export * from "./power.ts";
 export * from "./cab.ts";
 export * from "./filters.ts";
 export * from "./machines.ts";
+export * from "./outboard.ts";
 export * from "./linear.ts";
 export * from "./heads.ts";
 export * from "./power-chips.ts";
