@@ -15,7 +15,7 @@ import type { Lens } from "../film/grade.ts";
 import { marine } from "../film/marine.ts";
 import { moon } from "../film/moon.ts";
 import { cabin, crystals, hearth as fire, holdMap, sparks, stump } from "../film/sets.ts";
-import { cruiser, dropship, fighter } from "../film/ships.ts";
+import { cruise, dropship } from "../film/ships.ts";
 import { wooka } from "../film/wooka.ts";
 import { startBattle, type Trooper, type WookaRole } from "./sim.ts";
 import { buildWorld } from "./terrain.ts";
@@ -194,7 +194,7 @@ export const OPENING: Shot[] = [
   {
     id: "quiet-moon", faction: "marines", dur: 6, still: 0.7, who: S.who1, line: S.line1, say: [0.9, 5.7], black: (t) => 1 - over(t, 0, 1.1),
     build({ renderer, scene, camera }) {
-      const { planet, clouds, air, glowTex } = buildOrbit(renderer, scene, 7), at = new THREE.Group(), fleet = new THREE.Group();
+      const { planet, clouds, air } = buildOrbit(renderer, scene, 7), at = new THREE.Group(), fleet = new THREE.Group();
       // Seen with the sun over the shoulder, so the moon is in daylight and green.
       const K = 0.62;
       planet.scale.setScalar(K), air.scale.setScalar(K), planet.rotation.z = 0.35, planet.rotation.y = 2.2;
@@ -205,29 +205,25 @@ export const OPENING: Shot[] = [
       const globe = moon(new THREE.Vector3(-0.35, 0.62, -0.7).normalize(), out.clone().applyQuaternion(planet.quaternion.clone().invert()));
       Object.assign(planet, { material: globe }), clouds.visible = air.visible = false;
       at.rotation.y = Math.PI, at.add(fleet), scene.add(at);
-      // Left to right: the flagship across half the sky, the line behind it, and fighters off its bow.
-      const COURSE = -1.78;
-      const ships = ([[-16, 13, -92, 1.3], [-150, 58, -250, 1.2], [40, 104, -400, 1.2], [-330, 20, -470, 1.2], [-250, 150, -640, 1.2]] as const).map(([x, y, z, s]) => {
-        const ship = stand(fleet, cruiser(), x, y, z, COURSE, s), glow = halo(0x5ab8ff, 36, 0.7);
-        ship.rotation.order = "YXZ", ship.rotation.z = -0.5; // banked, to show its deck
-        glow.material.map = glowTex, joint(ship, "flame")?.add(glow);
-        return ship;
-      });
-      const WING = [[44, 2, -92], [36, -4, -98], [54, -6, -108], [40, 10, -116]] as const;
-      const wing = WING.map(([x, y, z]) => stand(fleet, fighter(), x, y, z, COURSE, 1.3));
+      // The landing: wave behind wave of the same craft that puts Drop Two down, the near one across half the sky.
+      const COURSE = -2.2, r = seeded(14), boats: { g: THREE.Group; x: number; y: number; z: number; i: number; lead: number }[] = [];
+      const boat = (x: number, y: number, z: number, lead: number) => { boats.push({ g: stand(fleet, cruise(dropship(), 1), x, y, z, COURSE, 3.8), x, y, z, i: boats.length, lead }); };
+      boat(-11, 11, -70, 0);
+      for (let wave = 0; wave < 9; wave++) for (let k = -4; k <= 4; k++) boat(4 + k * 58 + (wave % 2) * 29 + (r() - 0.5) * 14, 22 + wave * 17 + (r() - 0.5) * 16 - k * 4, -150 - wave * 62 + k * 9, (k + 4) / 8);
+      const sun = new THREE.DirectionalLight(0xfff2e0, 3.2);
+      sun.position.set(-0.5, 0.75, 0.75), at.add(sun, sun.target);
       return (t) => {
         camera.userData.lens = undefined;
         camera.fov = 42, camera.near = 1, camera.updateProjectionMatrix();
         camera.position.set(0, 0, 0), camera.lookAt(-20 - (t - 4.2) * 9, 20 - (t - 4.2) * 5, 1000);
-        const slide = (4.2 - t) * 26;
+        const slide = (4.2 - t) * 15;
         fleet.position.set(Math.sin(COURSE) * slide, 0, Math.cos(COURSE) * slide);
         globe.uniforms.t!.value = t;
-        for (const s of [...ships, ...wing]) still(s, t);
-        // The fighters pull ahead of the flagship, each rocking in its own time, and tip over towards the moon.
-        for (const [i, s] of wing.entries()) {
-          const ahead = (t - 4.2) * (5 + i * 1.5), dive = over(t, 4.4, 6.4);
-          s.position.set(WING[i]![0] - Math.sin(COURSE) * ahead, WING[i]![1] + Math.sin(t * 1.3 + i * 2) * 0.7 * clamp01(Math.abs(t - 4.2)) - dive * (5 + i), WING[i]![2] - Math.cos(COURSE) * ahead);
-          s.rotation.set(-dive * 0.35, COURSE, Math.sin(t * 1.1 + i * 1.9) * 0.16 - dive * 0.7, "YXZ");
+        // Each rides in its own time. Then they tip over towards the moon, the leaders first.
+        for (const { g, x, y, z, i, lead } of boats) {
+          still(g, t), cruise(g, 1), bend(g, "ramp", -0.86);
+          const dive = i ? over(t, 4.6 - lead * 0.6, 6.6) : over(t, 5, 7);
+          g.position.set(x, y + Math.sin(t * 1.1 + i * 2) * 0.8 - dive * 9, z), g.rotation.set(-dive * 0.3, COURSE, -0.36 + Math.sin(t * 0.9 + i * 1.9) * 0.07 - dive * 0.35, "YXZ");
         }
       };
     },
@@ -282,7 +278,7 @@ export const OPENING: Shot[] = [
       const trunks = Array.from({ length: 70 }, (_, i): V3 => [(r() - 0.5) * 120, -14 - r() * 110 + (i % 5), 2 + r() * 1.6]).filter(([x, z]) => Math.abs(x) > 9 || z < -46);
       const { at, shoot } = woods(studio, DOREN_STORM, trunks, CLEARING);
       const ship = stand(at, dropship(), 1.5, TOP + 6, -25, 0);
-      ship.rotation.set(-0.3, 0.95, 0.24, "YXZ");
+      ship.rotation.set(-0.3, 0.95, 0.24, "YXZ"), cruise(ship, 0.3);
       torch(ship, [0, -1.2, -4.2], [0, -14, -26], 0xe8f6ff, 900, 0.2, 0.5, 34);
       key(at, 0xb8dcf0, 900, 0.5, [-6, TOP + 14, -4], ship);
       // Lightning: forked down behind the trees, and the whole cloud lit from inside by it.
