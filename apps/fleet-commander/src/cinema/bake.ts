@@ -167,7 +167,7 @@ export function round(f: Fire, d: Dice, gun: Volley["gun"], side: Side, from: Ve
     // An iron rod down a pair of rails: a white crack along the barrel, the gun's gas thrown out to both sides, and the rod itself glowing from the rubbing.
     f.streak({ at: from, vel: add([0, 0, 0], n, v), born: t, life, len: 30 * big, width: 0.55 * big, tint: side === "navy" ? 0xdfeaff : 0xffd8b0, glow: 15 });
     f.streak({ at: from, vel: add([0, 0, 0], n, v), born: t, life, len: 120 * big, width: 0.18 * big, tint: c.bolt, glow: 5 });
-    f.streak({ at: add(from, n, 30 * big), vel: add([0, 0, 0], n, 500), born: t - 0.03, life: 0.12, len: 60 * big, width: 1.1 * big, tint: 0xffffff, glow: 14 });
+    f.streak({ at: add(from, n, 60 * big), vel: add([0, 0, 0], n, 500), born: t, life: 0.12, len: 60 * big, width: 1.1 * big, tint: 0xffffff, glow: 14, laid: true });
     f.puff({ at: add(from, n, 5), vel, born: t, life: 0.2, from: 5 * big, to: 16 * big, kind: "flash", heat: 0.9, tint: c.bolt, seed: d.next() });
     const across: Vec = Math.abs(n[1]) < 0.9 ? [n[2], 0, -n[0]] : [1, 0, 0];
     for (let i = 0; i < 12; i++) f.puff({ at: add(from, n, d.span(-4, 8)), vel: add(add(vel, across, (i % 2 ? 1 : -1) * d.span(9, 26)), d.way(), 3), born: t + 0.01, life: d.span(0.8, 2.2), from: 1.5, to: d.span(6, 13) * big, kind: "vent", heat: 0.6, tint: 0xcfd8e4, seed: d.next() });
