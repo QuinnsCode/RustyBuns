@@ -12,7 +12,7 @@ if (every) mkdirSync(out, { recursive: true });
 const [chrome, vite] = await Promise.all([launchChrome(), startVite(resolve(import.meta.dir, ".."))]);
 try {
   const tab = await openTab(chrome.cdp, { w, h });
-  await load(chrome.cdp, tab, new URL("/film.html?play=0&quality=high", vite.url).href, 200);
+  await load(chrome.cdp, tab, new URL(`/film.html?play=0&fine=${process.env.FINE ?? 1.5}`, vite.url).href, 200);
   await until(tab, "document.documentElement.dataset.ready === '1'", "the film built", 90_000);
   const mp4 = every ? undefined : Bun.spawn(["ffmpeg", "-v", "error", "-y", "-f", "image2pipe", "-framerate", String(fps), "-c:v", "mjpeg", "-i", "-", "-c:v", "libx264", "-crf", "20", "-pix_fmt", "yuv420p", "-movflags", "+faststart", out], { stdin: "pipe", stderr: "inherit" });
   const t0 = performance.now(), n = Math.round((to - from) / step);

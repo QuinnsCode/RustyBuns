@@ -11,7 +11,7 @@ const [chrome, vite] = await Promise.all([launchChrome(), startVite(resolve(impo
 try {
   for (const n of only) {
     const tab = await openTab(chrome.cdp, { w, h }), t0 = performance.now();
-    await load(chrome.cdp, tab, new URL(`/film.html?shot=${n}&quality=high&words=${process.env.WORDS ?? 1}`, vite.url).href, 200);
+    await load(chrome.cdp, tab, new URL(`/film.html?shot=${n}&fine=${process.env.FINE ?? 1.5}&words=${process.env.WORDS ?? 1}`, vite.url).href, 200);
     await until(tab, "document.documentElement.dataset.ready === '1'", `scene ${n} drawn`, 45_000).catch((e: unknown) => console.log(String(e)));
     const { data } = await tab.call("Page.captureScreenshot", { format: "png" });
     writeFileSync(join(out, `${n}.png`), Buffer.from(data, "base64"));

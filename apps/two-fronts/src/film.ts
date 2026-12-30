@@ -3,12 +3,15 @@
 // through it, &words=0 leaves the lettering off. The game doesn't open this page or link to it.
 import * as THREE from "three";
 import { OPENING, type Shot } from "./battle/film.ts";
+import { camera35 } from "./film/grade.ts";
 
 const q = new URLSearchParams(location.search), host = document.getElementById("film")!, canvas = host.querySelector("canvas")!, one = q.get("shot");
 const words = q.get("words") !== "0", starts = OPENING.map((_, i) => OPENING.slice(0, i).reduce((n, s) => n + s.dur, 0)), total = OPENING.reduce((n, s) => n + s.dur, 0);
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+const renderer = new THREE.WebGLRenderer({ canvas });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.shadowMap.enabled = true;
+// ?fine=2 draws every pixel from four, for stills and the final render.
+const film = camera35(renderer, Number(q.get("fine") ?? 1));
 
 const ui = document.createElement("div");
 ui.innerHTML = `<div class="film-black"></div><div class="cut-bar top"></div><div class="cut-bar bottom"></div><div class="cut-title"><b></b></div><div class="cut-caption"><b></b><span></span></div>`;
@@ -30,7 +33,7 @@ function ready(shot: Shot) {
       if (t < was || t - was > 0.2) for (let s = Math.max(0, t - 0.8); s < t; s += 1 / 30) pose(s);
       pose(was = t);
       camera.updateProjectionMatrix();
-      renderer.render(scene, camera);
+      film.shoot(scene, camera, t, toneMappingExposure);
     },
   };
 }
@@ -53,7 +56,7 @@ function seek(at: number) {
   const i = Math.max(0, starts.findLastIndex((s) => s <= at)), shot = OPENING[i]!;
   show(shot, Math.min(shot.dur, at - starts[i]!));
 }
-const size = () => renderer.setSize(innerWidth, innerHeight, false);
+const size = () => { renderer.setSize(innerWidth, innerHeight, false), film.size(canvas.width, canvas.height); };
 
 size();
 await document.fonts.ready;
