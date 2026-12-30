@@ -1667,6 +1667,19 @@ QDAW's editor has three tabs over it. **Notes** is the piano roll: a note goes e
 
 </details>
 
+### The face you make is the face in the room
+
+The character maker and Qollab Studio's rooms show the same person. Pick a face shape, eyes, brows, a nose or a mouth, move a slider, and the 3D figure changes with it. The shapes are pushed far enough to see across a room. What the 3D body can't wear yet says **soon**.
+
+<details><summary>More</summary>
+
+- `avatarBody(avatar, seed)` in `packages/models/src/human.ts` builds the person: the maker (`picker.ts`), the rooms, the menu's crowd and the trailer all use it. The seed only sets how someone stands. The face and the eye colour come from the avatar.
+- A face has an optional `cast` (`Cast`, same file): shares and centimetres past a measured face. A face with none is the mesh it always was, so other games' people don't change.
+- `wearsAsIs(part, choice)` says what the body wears itself. Facial hair, glasses, blush and freckles show on the 2D card only. Skin colour never changes a shape.
+- To look: `packages/models/scratch/humans/serve.ts`, then `__humans.view("heads")` and `__humans.cast([{ nose: "pointy" }, { nose: "wide" }])`. The tests are `packages/models/test/human.test.ts` and `apps/fm-daw/test/maker-and-room.test.ts`.
+
+</details>
+
 ### Qollab people are painted, and never stand still
 
 The people in Qollab Studio's rooms, the trailer and the menu are drawn like a comic over their real shapes: flat bands of light, cool violet shade, a warm line on skin where light turns, halftone in the dark and an ink line round them. Standing about, they breathe, look around and shift their weight.

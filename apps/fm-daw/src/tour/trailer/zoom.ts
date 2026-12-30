@@ -9,7 +9,7 @@ import * as THREE from "three";
 import { pnJunction } from "@rustybuns/models/atoms";
 import { boulder, joshua } from "@rustybuns/models/flora";
 import { STOMP_SIZE, type GearId } from "@rustybuns/models/gear";
-import { fromAvatar, human, paintedLook } from "@rustybuns/models/human";
+import { avatarBody } from "@rustybuns/models/human";
 import { heightmapTerrain, slope, type ZoneData } from "@rustybuns/terrain";
 import { mulberry32 } from "@rustybuns/util";
 import { defaultAvatar, randomAvatar } from "@rustybuns/util/avatar";
@@ -341,9 +341,7 @@ function gatheringLayer(cut: Cut, zones: Readonly<Record<string, ZoneData>>): { 
   // the crowd: real people up front, painted and alive like the studio's, thousands more out across the field
   const rnd = mulberry32(23), front: { root: THREE.Object3D; k: number }[] = [];
   for (let i = 0; i < 60; i++) {
-    const { build, outfit, palette } = fromAvatar(randomAvatar(rnd));
-    const h = human(build, outfit, palette, i + 3);
-    paintedLook(h);
+    const h = avatarBody(randomAvatar(rnd), i + 3);
     h.pose({ speed: 0 }, 0);
     const x = (rnd() - 0.5) * 30, z = 2.5 + rnd() * 9;
     h.root.position.set(x, ground, z); h.root.rotation.y = Math.PI + Math.atan2(x, z) * 0.6 + (rnd() - 0.5) * 0.4;
