@@ -38,7 +38,7 @@
     { "at": 79.94, "line": { "who": "Captain Marrow", "text": "Maximum deflectors forward!" }, "seconds": 2.95 },
     { "at": 84.59, "line": { "who": "Fleet Admiral Brann", "text": "Reposition to wing three!" }, "seconds": 2.8 },
     { "at": 101.19, "line": { "who": "Sensors", "text": "They are firing some new warhead, sir!" }, "seconds": 3.76 },
-    { "at": 105.5, "line": { "who": "Sensors", "text": "Whatever it is, her shields are nearly drained already!" }, "seconds": 5.02 },
+    { "at": 105.5, "line": { "who": "Sensors", "text": "It's going straight through her shields!" }, "seconds": 5.02 },
     { "at": 112.23, "line": { "who": "Recruit Arvale", "text": "How did they get the equipment to target us so precisely?" }, "seconds": 5.17 },
     { "at": 117.95, "line": { "who": "Recruit Arvale", "text": "Find them!" }, "seconds": 1.8 },
     { "at": 131.55, "line": { "who": "Fleet Admiral Brann", "text": "Close up on her gap." }, "seconds": 2.43 },
