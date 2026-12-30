@@ -1504,13 +1504,15 @@ Every QDAW track has a **Stack**: amps and effects in a row, in any order, with 
 
 <details><summary>More</summary>
 
-- 19 pedals: fuzz, drive, compressor, wah, chorus, tape echo, spring reverb and more. Click a pedal for its knobs, or its footswitch to turn it off.
+- 21 pedals: fuzz, drive, compressor, wah, chorus, tape echo, spring reverb and more. Click a pedal for its knobs, or its footswitch to turn it off.
+- **Exciter** and **Leveler**, two studio effects for any track: press **+**, then pick one under Studio effects. The Exciter adds new sparkle above the point you set with Tune. The Leveler is a light-driven compressor: it lets go of a short hit fast and a long phrase slowly, so a voice or a bass sits at one level. Both work on a pedalboard too.
 - Pedals next to an amp are wired straight into it, so a boost really does push the amp harder.
 - **Your own circuit:** a tscircuit board on Q Amp's bench goes on a pedalboard as a pedal, with a knob for each pot. It is saved in the song, so everyone in the sesh hears it.
 - **A web plugin inside the amp:** open QAmps and add one after the preamp and before the power tubes, with pedalboards on either side of it.
 - Save a pedalboard or an amp by name and put it on another track. Signed in, it's saved to your account: it is in the **+** menu on your other computers, and on a shelf in the Green Room. Signed out, it stays in this browser.
 - **QPedals & QAmps** on the front door opens it. Q Amp's own page is still there for the lessons.
 - Not yet: the 3D studio plays the first amp without its pedals.
+- The Exciter and the Leveler are in `packages/gear/src/circuit/outboard.ts`. They play in mono, as every pedal on a track does.
 - Built in `apps/fm-daw/src/amp/pedals.ts`, `src/amp/stack-rig.ts`, `src/amp/own-circuit.ts`, `src/ui/PedalsWindow.tsx` and `src/ui/AmpWindow.tsx`; the journey tests are `apps/fm-daw/test/qpedals-journey.test.ts` and `qpedals-own-journey.test.ts`.
 
 </details>
