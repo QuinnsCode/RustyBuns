@@ -6,13 +6,16 @@ import { APP, accountChip, canSignIn, finishSignIn, loadProgress, login, party, 
 import { addCommands, howToPlay } from "@rustybuns/util/commands";
 import { mountPalette } from "@rustybuns/util/palette";
 import { bool, check, obj, opt, str, type Of } from "@rustybuns/util/guard";
+import { drawScene, type Scene } from "./scene.ts";
 import copy from "../content/first-screen.json";
+import place from "../content/world.json";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const canvas = $<HTMLCanvasElement>("stage"), ctx = canvas.getContext("2d")!;
 canvas.width = W; canvas.height = H;
 
 const world: World = newWorld(Date.now() >>> 0);
+const scene: Scene = place;
 let aim = W / 2;
 const keys = new Set<string>();
 
@@ -75,10 +78,13 @@ canvas.addEventListener("pointermove", (e) => { const r = canvas.getBoundingClie
 document.addEventListener("keydown", (e) => keys.add(e.key));
 document.addEventListener("keyup", (e) => keys.delete(e.key));
 
+addEventListener("hashchange", () => menu());
+
 function play() { start(world); aim = W / 2; menu(); }
 
 function menu() {
-  $("menu").hidden = world.phase === "play";
+  // #look: the place with the menu out of the way, for the World panel of whoever is making the game.
+  $("menu").hidden = world.phase === "play" || location.hash === "#look";
   $("title").textContent = world.phase === "over" ? copy.score.replace("{score}", String(world.score)) : copy.title;
   $("best").textContent = progress.best ? `Best ${progress.best}` : "";
   $("play").textContent = world.phase === "over" ? copy.again : copy.play;
@@ -98,7 +104,7 @@ function menu() {
 }
 
 function draw() {
-  ctx.fillStyle = "#101826"; ctx.fillRect(0, 0, W, H);
+  drawScene(ctx, scene, W, H);
   ctx.fillStyle = "#ffd166";
   for (const s of world.stars) { ctx.beginPath(); ctx.arc(s.x, s.y, 8, 0, Math.PI * 2); ctx.fill(); }
   ctx.fillStyle = "#4cc9f0"; ctx.fillRect(world.x - 35, H - 32, 70, 14);
@@ -192,6 +198,7 @@ declare global { interface Window { starterGame: typeof harness } }
 const harness = {
   state: () => ({
     phase: world.phase, score: world.score, lives: world.lives, t: Math.round(world.t * 10) / 10, x: Math.round(world.x), stars: world.stars.length,
+    place: { hour: scene.hour ?? null, things: scene.things.map((t) => t.kind) },
     signedIn: !!login(), progress: { ...progress },
     party: crew.code ? { code: crew.code, members: crew.members.length, names: names(), host: crew.host, ready: crew.ready, room: crew.room || null, seat: crew.seat >= 0 ? crew.seat : null, link: inviteLink() } : null,
   }),

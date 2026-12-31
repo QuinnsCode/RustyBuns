@@ -9,6 +9,7 @@ may never have made a game. Talk in plain words, make one change at a time, and 
 | --- | --- |
 | the rules, speeds, lives, what falls | `src/game.ts`: plain data and one `step(world, dt, aim)`. No page or drawing in it. Start here |
 | how it looks, and the mouse, touch and keys | `src/main.ts`: `draw()` is the picture |
+| the place behind it: the hour, the houses and trees | `content/world.json` says what stands where; `src/scene.ts` draws it. The person moves these themselves in their World panel, so read the file again before you save it |
 | the words on the menu | `content/first-screen.json` |
 | the page around it | `src/style.css`, `index.html` |
 | sign-in, saves, parties | `src/eqosys.ts`: use it, leave it as it is |
