@@ -70,6 +70,7 @@ export function settle(h: Human, s: Spot, floor = 0): number {
   root.updateWorldMatrix(true, true);
   const mine = new Map<"R" | "L", THREE.Vector3>();
   for (const p of s.hands ?? []) { const v = V(...p), x = v.clone().sub(at).dot(left), n = x < 0 ? "R" : "L"; mine.set(mine.has(n) ? (n === "R" ? "L" : "R") : n, v); }
+  const busy = new Set(mine.keys());
   // a hand with nothing to hold lies on its own thigh
   const onThigh = () => { for (const n of ["R", "L"] as const) if (!mine.has(n)) { const v = where(b[`thigh${n}`]).lerp(where(b[`shin${n}`]), 0.72).addScaledVector(UP, 0.085 * k); mine.set(n, root.parent ? root.parent.worldToLocal(v) : v); } };
   if (s.does === "sit") onThigh();
@@ -85,6 +86,6 @@ export function settle(h: Human, s: Spot, floor = 0): number {
   }
   if (waist > 0.35) onThigh();
   let off = 0;
-  for (const [n, v] of mine) off = Math.max(off, lay(h, n, inRoom(v.clone()), down, UP.clone().negate(), left.clone().multiplyScalar(n === "R" ? -0.7 : 0.7).addScaledVector(UP, -1).addScaledVector(fwd, -0.5)));
+  for (const [n, v] of mine) { const miss = lay(h, n, inRoom(v.clone()), down, UP.clone().negate(), left.clone().multiplyScalar(n === "R" ? -0.7 : 0.7).addScaledVector(UP, -1).addScaledVector(fwd, -0.5)); if (busy.has(n)) off = Math.max(off, miss); }
   return off;
 }

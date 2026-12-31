@@ -23,9 +23,9 @@ export const KITCHEN = {
   },
   "cooker-hood": {
     bits({ w, far }) {
-      const d = 0.45, out: Bit[] = [board("steel", [w, 0.045, d], [0, 0.0225, 0], { edge: far ? 0 : 0.003 }), board("steel", [0.24, 0.52, 0.22], [0, 0.54, d / 2 - 0.11], { edge: far ? 0 : 0.003 })];
+      const d = 0.45, out: Bit[] = [board("steel", [w, 0.045, d], [0, 0.0225, 0], { edge: far ? 0 : 0.003 }), board("enamel", [0.24, 0.52, 0.22], [0, 0.54, d / 2 - 0.11], { edge: far ? 0 : 0.003 })];
       // the slope from the wide canopy in to the flue
-      const g = cast("steel", [[0.045, w / 2, d / 2, 0], [0.29, 0.12, 0.11, d / 2 - 0.11]], { seg: 4, square: 60 });
+      const g = cast("enamel", [[0.045, w / 2, d / 2, 0], [0.29, 0.12, 0.11, d / 2 - 0.11]], { seg: 4, square: 60 });
       g.geo.computeVertexNormals(); out.push(g);
       if (far) return out;
       out.push(board("shadow", [w - 0.05, 0.004, d - 0.05], [0, 0.001, 0], { edge: 0 }));
