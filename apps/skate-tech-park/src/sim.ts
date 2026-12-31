@@ -5,7 +5,6 @@
 // under the corners, two at the nose) fire in time with what the board does, as if the rockets did
 // the tricks. `firing` is derived from the board's state after each step and never feeds back, so
 // swapping skins changes nothing in the ride.
-import { wrapAngle as wrap } from "@rustybuns/util/angle";
 import { clamp, clamp01 } from "@rustybuns/util";
 import { across, GRIND_NAME, GRIND_POINTS, type GrindKind, grindFor, LEDGE_NAME, landing, leanStep, type Nose, restOf, STALL_NAME, STALL_POINTS, stallFor, tippiness } from "./grinds.ts";
 import { BOARD, FOOT, hitObstacle, type Level, nextRail, onRail, type Rail, railY } from "./level.ts";
@@ -365,6 +364,7 @@ export function start(x = 0, z = -20, yaw = 0, level: Level = plaza, planted = f
   };
 }
 
+const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
 /** How far the board's nose is up over its path from an ollie's pop: up fast as the tail snaps, then eased level. A nollie is the same pop the other way: the tail kicks up (negative). */
 /** The board's speed in km/h: along its wheels on the ground, its whole flight in the air (rising, it slows; falling, it speeds up),
