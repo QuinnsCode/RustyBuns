@@ -42,9 +42,9 @@ export function verdictText(calls: Call[]): string | undefined {
 }
 
 /** One verdict as her card shows it. */
-export const cardLine = (calls: Call[]) => {
+export const cardLine = (calls: Call[], repo: string) => {
   const not = calls.filter((c) => !c.yours);
-  return `#${calls[0]!.pr} red: ${not.length ? `${not.length} of ${calls.length} not yours (${not.slice(0, 2).map((c) => c.test).join(", ")}${not.length > 2 ? ", ..." : ""})` : "yours"}`;
+  return `${repo} #${calls[0]!.pr} red: ${not.length ? `${not.length} of ${calls.length} not yours (${not.slice(0, 2).map((c) => c.test).join(", ")}${not.length > 2 ? ", ..." : ""})` : "yours"}`;
 };
 
 const gh: Gh = (dir, args) => new Promise((resolve, reject) =>
@@ -55,14 +55,14 @@ const gh: Gh = (dir, args) => new Promise((resolve, reject) =>
 export function notYoursWatch(o: { gh?: Gh; watch?: Pick<ReturnType<typeof spreadWatch>, "recent" | "issueFor"> } = {}) {
   const run = o.gh ?? gh, watch = o.watch ?? spread;
   let lines: string[] = [];
-  const verdict: VerdictOf = async (dir, pr, reds) => {
+  const verdict: VerdictOf = async (dir, pr, reds, repo) => {
     const got = check(Files, json(await run(dir, ["pr", "view", String(pr), "--json", "files"])));
     if (!got) return undefined;
     // 100 files is GraphQL's cap: there may be more, so none is called untouched
     const files = got.files.length >= 100 ? undefined : got.files.map((f) => f.path);
     const calls = callsOf(pr, reds, files, await watch.recent(dir), appsUsing(dir), dir);
     for (const c of calls) if (!c.yours) c.issue = await watch.issueFor(dir, c.test).catch(() => undefined);
-    if (calls.length) lines = [cardLine(calls), ...lines.filter((l) => !l.startsWith(`#${pr} `))].slice(0, 10);
+    if (calls.length) lines = [cardLine(calls, repo), ...lines.filter((l) => !l.startsWith(`${repo} #${pr} `))].slice(0, 10);
     return verdictText(calls);
   };
   return { verdict, lines: () => lines };

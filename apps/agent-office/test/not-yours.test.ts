@@ -41,16 +41,16 @@ const files = (...paths: string[]) => JSON.stringify({ files: paths.map((p) => (
 
 test("a red test the PR didn't touch and another PR shares is not yours; one only this PR breaks is", async () => {
   const { watch, calls } = repo({ 7301: files("apps/qcrm/src/deal.ts"), 7302: files("apps/fm-daw/src/mixer.ts") });
-  expect(await watch.verdict(ROOT, 7301, [{ job: "test fm-daw 1/3", tests: [SLOW] }]))
+  expect(await watch.verdict(ROOT, 7301, [{ job: "test fm-daw 1/3", tests: [SLOW] }], "RustyBuns"))
     .toBe(`${SLOW} is not yours (red on #7250 too; #7301 changes nothing test fm-daw 1/3 tests; #7300), don't rerun or fix it`);
-  expect(await watch.verdict(ROOT, 7302, [{ job: "test fm-daw 1/3", tests: ["mixer > pans"] }])).toBe("yours: nothing else is red on it");
-  expect(watch.lines()).toEqual(["#7302 red: yours", `#7301 red: 1 of 1 not yours (${SLOW})`]);
+  expect(await watch.verdict(ROOT, 7302, [{ job: "test fm-daw 1/3", tests: ["mixer > pans"] }], "RustyBuns")).toBe("yours: nothing else is red on it");
+  expect(watch.lines()).toEqual(["RustyBuns #7302 red: yours", `RustyBuns #7301 red: 1 of 1 not yours (${SLOW})`]);
   // it only reads: nothing rerun, commented, filed or merged
   expect(calls.filter(([a, b]) => !(["pr list", "pr view", "run view", "issue list"].includes(`${a} ${b}`) || a === "api"))).toEqual([]);
 });
 
 test("a gh reply in the wrong shape gives no verdict, never a 'not yours'", async () => {
   const { watch } = repo({ 7301: JSON.stringify({ files: [{ name: "apps/qcrm/src/deal.ts" }] }) });
-  expect(await watch.verdict(ROOT, 7301, [{ job: "test fm-daw 1/3", tests: [SLOW] }])).toBeUndefined();
+  expect(await watch.verdict(ROOT, 7301, [{ job: "test fm-daw 1/3", tests: [SLOW] }], "RustyBuns")).toBeUndefined();
   expect(watch.lines()).toEqual([]);
 });

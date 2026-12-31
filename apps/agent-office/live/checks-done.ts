@@ -1,15 +1,21 @@
-// Ester's checks watch (#7264, the invariant of #7937): for every open PR, the office keeps one state per head commit
+// Ester's checks watch (#7264, the invariant of #7937): for every open PR of each floor's repo, the office keeps one state per head commit
 // and says what it comes to, so a red PR never sits unnoticed and a green one never sits unmerged. Nothing here waits on
 // an agent reading a rule: it is all this code, run on every pass.
 //
 //   red        a check failed (and the rest finished, or typecheck/apps itself failed): its owners and the PR agent hear
-//              "#N red: <job> › <test>"; an office PR nobody sits on gets a fixer on the task queue.
+//              "<repo> #N red: <job> › <test>"; an office PR nobody sits on gets a fixer on its floor's task queue,
+//              unless it is a draft or on hold.
 //   green      typecheck and apps passed, nothing failed: owners hear "green"; the PR agent hears "#N green, merge"
 //              unless it is a draft or its title starts with a hold. The office never merges.
 //   no-checks  3 minutes after the push, typecheck or apps never started (a bot's push, a run waiting on approval):
-//              owners and the PR agent hear it, with the fix, `bun run kick N`.
+//              owners and the PR agent hear it, with the fix, `bun run kick N` where the repo has it. Only for a check
+//              some PR of that repo has shown, and never for a draft: a repo may have neither, or skip drafts.
 //   stuck      red 15 minutes with no new head: an alarm on the board, a toast on the floor, a word to the PR agent.
 //   the watch  no pass for 5 minutes, or GitHub's answer failed: an alarm too. Silence never looks like "all fine".
+//
+// Each floor is another repository, and two repositories share PR numbers: each has its own watch and state (`floorWatch`),
+// its words go to that floor's desks and queue only, and every one names the repo. (Before, the first floor's PRs were told
+// to every floor as bare numbers, and no other floor's repo was read.)
 //
 // Owners are found from the desks, never from branch names: a seated worker whose worktree has the PR's head branch
 // checked out (`git worktree list`), or whose PR the office links to it. A head is said once to each seat (by id and
@@ -19,11 +25,12 @@
 // backstop); whichever sees a result first says it. She never merges, reruns or skips anything.
 // AGENT_OFFICE_CHECKS_WATCH=off turns it off.
 import { execFile } from "node:child_process";
+import { existsSync } from "node:fs";
 import path from "node:path";
 import { arr, bool, check, int, obj, opt, str, type Of } from "@rustybuns/util/guard";
 import { jobOf, outcomes, type Outcome } from "../../../scripts/pr.ts";
 import { notYours } from "./not-yours.ts";
-import { failedTests } from "./spread.ts";
+import { failedTests, repoName } from "./spread.ts";
 
 export const EVERY_MS = 60_000;
 /** The deadlines: no checks after a push, red with no new head, a watch that stopped looking. */
@@ -49,13 +56,15 @@ export interface Red { job: string; tests: string[] }
  * not yours (red on #7250 too; #7300), don't rerun or fix it"), or nothing. The plain message goes out when it answers
  * nothing or throws.
  */
-export type VerdictOf = (dir: string, pr: number, reds: Red[]) => Promise<string | undefined>;
+export type VerdictOf = (dir: string, pr: number, reds: Red[], repo: string) => Promise<string | undefined>;
 
 /** A desk as the office lists it (upstream's worker info). */
 export interface Seat { id: string; name: string; board?: string; hiredAt?: string; pr?: { number?: number }; worktree?: { path?: string; branch?: string } }
 
 export interface ChecksFloor {
   dir: string;
+  /** The office's record of the floor: `repo` is its GitHub repository, owner/name; none for a folder with no GitHub. */
+  def?: { repo?: string };
   workers?: { list(): Seat[]; prompt(id: string, text: string, by?: string): string | undefined };
   queue?: { state(): { tasks: { title?: string; status: string }[] }; add(prompt: string, by: string, title?: string): string | undefined };
 }
@@ -91,26 +100,30 @@ export function headsOf(json: string): Head[] | null {
   });
 }
 
-/** A title that starts with a hold: the PR agent isn't told to merge it. */
-export const HOLD = /^\W*(hold|don'?t merge|do not merge|wip|draft)\b/i;
+/** A title that starts with a hold: the PR agent isn't told to merge it, and no fixer is queued for it. */
+export const HOLD = /^\W*(hold|don'?t merge|do not merge|wip|draft|waiting on owner)\b/i;
 
 export type Phase = "pending" | "red" | "green" | "no-checks";
 export interface Judged { phase: Phase; failed: Outcome[]; missing: string[]; redAt: number }
 
-/** Where a head stands at `now`, given when its clock started (`since`: the push, or the watch's start if later). */
-export function judge(h: Head, now: number, since: number): Judged {
+/** The workflow a check ran in, or the check's own name when it has none. */
+const workflowOf = (c: Head["checks"][number]) => c.checkSuite?.workflowRun?.workflow.name ?? c.name;
+
+/** Where a head stands at `now`, given when its clock started (`since`: the push, or the watch's start if later) and
+ *  which of the REQUIRED checks its repo `has`: only one of those can be missing, and none is on a draft. */
+export function judge(h: Head, now: number, since: number, has: readonly string[] = REQUIRED): Judged {
   const outs = outcomes({ statusCheckRollup: h.checks });
   const failed = outs.filter((x) => x.outcome === "fail" && !/ACTION_REQUIRED/i.test(conclusionOf(h, x.name)));
   const pending = outs.some((x) => x.outcome === "pending");
-  const ran = (wf: string) => h.checks.some((c) => (c.checkSuite?.workflowRun?.workflow.name ?? c.name) === wf && !/ACTION_REQUIRED/i.test(c.conclusion ?? ""));
-  const missing = REQUIRED.filter((wf) => !ran(wf));
+  const ran = (wf: string) => h.checks.some((c) => workflowOf(c) === wf && !/ACTION_REQUIRED/i.test(c.conclusion ?? ""));
+  const missing = h.draft ? [] : has.filter((wf) => !ran(wf));
   const outOf = (n: string) => outs.find((x) => x.name === n)?.outcome;
   const redAt = Math.max(0, ...h.checks.filter((c) => /FAILURE|TIMED_OUT|ERROR|CANCELLED|STARTUP_FAILURE/i.test(c.conclusion ?? c.state ?? "")).map((c) => Date.parse(c.completedAt ?? c.createdAt ?? "") || 0));
   if (failed.length && (!pending || REQUIRED.some((n) => outOf(n) === "fail"))) return { phase: "red", failed, missing, redAt };
   if (!pending && REQUIRED.every((n) => outOf(n) === "pass")) return { phase: "green", failed, missing, redAt };
   // a summary job (apps) shows up only at the end of its run: missing is "never started" once the clock ran out and
   // nothing of that workflow is going, or everything else has finished
-  if (missing.length && now - since >= NO_CHECKS_MS && (!pending || missing.length === REQUIRED.length)) return { phase: "no-checks", failed, missing, redAt };
+  if (missing.length && now - since >= NO_CHECKS_MS && (!pending || missing.length === has.length)) return { phase: "no-checks", failed, missing, redAt };
   return { phase: "pending", failed, missing, redAt };
 }
 const conclusionOf = (h: Head, name: string) => h.checks.find((c) => (c.name ?? c.context) === name)?.conclusion ?? "";
@@ -122,12 +135,19 @@ export function verdictLine(reds: Red[] | null): string | null {
   return `red: ${reds.slice(0, 3).map((r) => r.tests.length ? r.tests.slice(0, 3).map((t) => `${r.job} › ${t}`).join("; ") : r.job).join("; ")}${reds.length > 3 ? ` (+${reds.length - 3} more)` : ""}`;
 }
 
-export const tellLine = (pr: number, line: string, verdict?: string) =>
-  `From Ester, not your person: #${pr} ${line}${verdict ? ` (${verdict})` : ""}. No need to poll; this is the one word on this head.`;
+/** How long `ms` is, as a person says it: "3 minutes", "5 hours", "2 days". */
+export function span(ms: number): string {
+  const min = Math.round(ms / 60_000), h = Math.round(min / 60);
+  return min < 120 ? `${min} minute${min === 1 ? "" : "s"}` : h < 48 ? `${h} hours` : `${Math.round(h / 24)} days`;
+}
+
+/** `pr` names the repo too: "RustyBuns #7937". */
+export const tellLine = (pr: string, line: string, verdict?: string) =>
+  `From Ester, not your person: ${pr} ${line}${verdict ? ` (${verdict})` : ""}. No need to poll; this is the one word on this head.`;
 
 /** What the fixer the office queues for a red office PR nobody sits on is told. */
-export const fixerPrompt = (h: Head, line: string) => `PR #${h.number} (branch ${h.branch}) is ${line}, and no worker sits on it.
-Read AGENTS.md. Then \`gh pr checkout ${h.number}\` in your worktree, find the failing test (\`bun run pr ${h.number}\`), fix the cause, commit and push to that branch with --force-with-lease only if you rebased.
+export const fixerPrompt = (h: Head, line: string, repo: string) => `PR #${h.number} in ${repo} (branch ${h.branch}) is ${line}, and no worker sits on it.
+Read AGENTS.md. Then \`gh pr checkout ${h.number}\` in your worktree, find the failing test (\`bun run pr ${h.number}\`, or \`gh pr checks ${h.number}\` in a repo without it), fix the cause, commit and push to that branch with --force-with-lease only if you rebased.
 End your turn after the push: the office tells you "green" or "red" when the checks finish. Don't merge it; the PR agent does.`;
 
 /** An alarm on the board: `key` is stable while it lasts. */
@@ -151,10 +171,12 @@ export function worktreesOf(porcelain: string): { path: string; branch: string }
 const isPrAgent = (s: Seat) => s.board === "PR agent" || s.name === "PR agent";
 const seatKey = (s: Seat) => `${s.id}:${s.hiredAt ?? ""}`;
 
-interface Track { oid: string; since: number; logFirstEmptyAt?: number; reds?: Red[]; verdict?: string; verdictAsked?: boolean }
+interface Track { oid: string; since: number; /** When its commit went up, as near as we know: what the words count from. */ pushed: number; logFirstEmptyAt?: number; reds?: Red[]; verdict?: string; verdictAsked?: boolean }
 
-/** The watch: `pass` is one look over the floors; `nudge` is an event's look (at once, coalesced). */
-export function checksWatch(o: { gql?: Gql; log?: JobLog; verdict?: VerdictOf; worktrees?: Worktrees; now?: () => number; everyMs?: number; nudgeMs?: number; toast?: (floor: ChecksFloor, text: string) => void } = {}) {
+interface WatchOpts { gql?: Gql; log?: JobLog; verdict?: VerdictOf; worktrees?: Worktrees; now?: () => number; everyMs?: number; nudgeMs?: number; toast?: (floor: ChecksFloor, text: string) => void }
+
+/** One floor's watch over its own repository; `ended` hears each look end. */
+function floorWatch(repo: string, o: WatchOpts, ended: (sent: number) => void) {
   const gql = o.gql ?? ghGql, log = o.log ?? ghLog, trees = o.worktrees ?? gitWorktrees, now = o.now ?? Date.now, everyMs = o.everyMs ?? EVERY_MS, nudgeMs = o.nudgeMs ?? NUDGE_MS;
   const born = now();
   const tracks = new Map<number, Track>();
@@ -164,13 +186,14 @@ export function checksWatch(o: { gql?: Gql; log?: JobLog; verdict?: VerdictOf; w
   const logs = new Map<string, string>(); // a finished job's log, once it had something in it
   const toasted = new Set<string>();
   const stuck = new Map<number, Alarm>();
+  const has = new Set<string>(); // the REQUIRED checks a PR of this repo has shown
   let lastPass = born, lastError = "", last = -Infinity, going: Promise<number> | undefined, goingSince = 0, again = false;
-  const listeners = new Set<(e: { at: number; alarms: Alarm[]; sent: number }) => void>();
+  const ref = (n: number) => `${repo} #${n}`;
 
   const alarms = (): Alarm[] => {
     const t = now(), out: Alarm[] = [...stuck.values()];
-    if (lastError) out.unshift({ key: "watch-error", text: `The checks watch couldn't read GitHub: ${lastError}`, since: lastPass });
-    if (t - lastPass >= SILENT_MS) out.unshift({ key: "watch-silent", text: `The checks watch hasn't looked at GitHub for ${Math.round((t - lastPass) / 60_000)} minutes`, since: lastPass });
+    if (lastError) out.unshift({ key: `watch-error:${repo}`, text: `The checks watch couldn't read ${repo} on GitHub: ${lastError}`, since: lastPass });
+    if (t - lastPass >= SILENT_MS) out.unshift({ key: `watch-silent:${repo}`, text: `The checks watch hasn't looked at ${repo} on GitHub for ${Math.round((t - lastPass) / 60_000)} minutes`, since: lastPass });
     return out;
   };
 
@@ -194,39 +217,35 @@ export function checksWatch(o: { gql?: Gql; log?: JobLog; verdict?: VerdictOf; w
     return { reds: [...reds.filter((r) => r.tests.length), ...reds.filter((r) => !r.tests.length)], empty };
   };
 
-  const once = async (floors: ChecksFloor[]): Promise<number> => {
-    const floor = floors[0];
-    if (!floor) return 0;
-    const t = now();
+  const once = async (floor: ChecksFloor): Promise<number> => {
+    const t = now(), before = last === -Infinity ? undefined : lastPass;
     let heads: Head[] | null;
     try {
       heads = headsOf(await gql(floor.dir, QUERY));
       if (!heads) throw new Error("GitHub's answer wasn't the shape asked for");
     } catch (e) {
       lastError = (e as Error).message.split("\n")[0]!.slice(0, 200);
-      for (const f of floors) if (!toasted.has(`err:${lastError}`)) o.toast?.(f, alarms()[0]!.text);
+      if (!toasted.has(`err:${lastError}`)) o.toast?.(floor, alarms().find((a) => a.key.startsWith("watch-error"))!.text);
       toasted.add(`err:${lastError}`);
       throw e;
     }
     lastPass = t; lastError = ""; last = t;
     for (const k of toasted) if (k.startsWith("err:")) toasted.delete(k);
 
-    // who sits where: every floor's desks, the branch each one's worktree has checked out
-    const desks = (await Promise.all(floors.map(async (f) => {
-      const wt = await trees(f.dir).catch(() => []);
-      const branchAt = new Map(wt.map((w) => [path.resolve(w.path), w.branch]));
-      return (f.workers?.list() ?? []).map((s) => ({ f, s, branch: (s.worktree?.path && branchAt.get(path.resolve(f.dir, s.worktree.path))) || s.worktree?.branch || "" }));
-    }))).flat();
+    // who sits where: the floor's desks, the branch each one's worktree has checked out
+    const branchAt = new Map((await trees(floor.dir).catch(() => [])).map((w) => [path.resolve(w.path), w.branch]));
+    const desks = (floor.workers?.list() ?? []).map((s) => ({ s, branch: (s.worktree?.path && branchAt.get(path.resolve(floor.dir, s.worktree.path))) || s.worktree?.branch || "" }));
     const prAgents = desks.filter((d) => isPrAgent(d.s));
     let sent = 0;
 
     const tell = (d: (typeof desks)[number], h: Head, kind: string, words: string) => {
       const k = `${seatKey(d.s)}|${h.number}@${h.oid}|${kind}`;
-      if (said.has(k) || !d.f.workers) return;
+      if (said.has(k) || !floor.workers) return;
       // undefined: it reached the terminal; an error leaves it unsaid, for the next pass
-      if (!d.f.workers.prompt(d.s.id, words, BY)) { said.add(k); sent++; }
+      if (!floor.workers.prompt(d.s.id, words, BY)) { said.add(k); sent++; }
     };
 
+    for (const wf of REQUIRED) if (heads.some((h) => h.checks.some((c) => workflowOf(c) === wf))) has.add(wf);
     const open = new Set<number>();
     for (const h of heads) {
       open.add(h.number);
@@ -238,13 +257,16 @@ export function checksWatch(o: { gql?: Gql; log?: JobLog; verdict?: VerdictOf; w
           fixers.delete(`${h.number}@${tr.oid}`);
           stuck.delete(h.number);
         }
-        tr = { oid: h.oid, since: Math.max(h.pushedAt, born) };
+        // a head the last look didn't see was pushed since then, however old its commit is; on the first look (a restart)
+        // only the commit's own time is known, and the clock still gives GitHub its 3 minutes from here
+        const since = Math.max(h.pushedAt, before ?? born);
+        tr = { oid: h.oid, since, pushed: before === undefined ? h.pushedAt || since : since };
         tracks.set(h.number, tr);
       }
       const owners = desks.filter((d) => !isPrAgent(d.s) && ((d.branch && d.branch === h.branch) || d.s.pr?.number === h.number));
       if (owners.length && h.branch) officeBranches.add(h.branch);
       const office = officeBranches.has(h.branch) || h.branch.startsWith("office/");
-      const j = judge(h, t, tr.since);
+      const j = judge(h, t, tr.since, REQUIRED.filter((wf) => has.has(wf)));
       const who = owners.length ? owners.map((d) => d.s.name).join(", ") : office ? "no worker seated" : "not an office PR";
 
       if (j.phase === "red") {
@@ -255,36 +277,39 @@ export function checksWatch(o: { gql?: Gql; log?: JobLog; verdict?: VerdictOf; w
           if (empty && t - tr.logFirstEmptyAt! < LOG_WAIT_MS) continue;
           tr.reds = reds;
         }
-        if (!tr.verdictAsked) { tr.verdictAsked = true; tr.verdict = await o.verdict?.(floor.dir, h.number, tr.reds).catch(() => undefined); }
+        if (!tr.verdictAsked) { tr.verdictAsked = true; tr.verdict = await o.verdict?.(floor.dir, h.number, tr.reds, repo).catch(() => undefined); }
         const line = verdictLine(tr.reds)!;
-        for (const d of owners) tell(d, h, "red", tellLine(h.number, line, tr.verdict));
+        for (const d of owners) tell(d, h, "red", tellLine(ref(h.number), line, tr.verdict));
+        const held = h.draft ? "a draft" : HOLD.test(h.title) ? "on hold" : "";
         let fixer = "";
-        if (!owners.length && office && !fixers.has(`${h.number}@${h.oid}`)) {
-          const q = floor.queue, title = `Fix red PR #${h.number}`;
+        if (!owners.length && office && held) fixer = `; ${held}, so no fixer`;
+        else if (!owners.length && office && !fixers.has(`${h.number}@${h.oid}`)) {
+          const q = floor.queue, title = `Fix red PR: ${ref(h.number)}`;
           const has = q?.state().tasks.some((x) => x.title === title && x.status !== "done");
-          const err = has ? undefined : q?.add(fixerPrompt(h, line), BY, title) ?? "no task queue";
+          const err = has ? undefined : q ? q.add(fixerPrompt(h, line, repo), BY, title) : "no task queue"; // add answers nothing when it took it
           if (!err) {
             fixers.add(`${h.number}@${h.oid}`);
             fixer = has ? "; a fixer is already queued" : "; the office queued a fixer";
-            for (const d of prAgents) tell(d, h, "fixer", `From Ester, not your person: #${h.number} is ${line} and no worker sits on it: the office queued a fixer (task "${title}").`);
+            for (const d of prAgents) tell(d, h, "fixer", `From Ester, not your person: ${ref(h.number)} is ${line} and no worker sits on it: the office queued a fixer (task "${title}").`);
           }
-          else console.warn(`[rb] checks watch: #${h.number}: ${err}`);
+          else console.warn(`[rb] checks watch: ${ref(h.number)}: ${err}`);
         } else if (fixers.has(`${h.number}@${h.oid}`)) fixer = "; the office queued a fixer";
-        for (const d of prAgents) tell(d, h, "red", `From Ester, not your person: #${h.number} ${line} (${who}${fixer}).`);
+        for (const d of prAgents) tell(d, h, "red", `From Ester, not your person: ${ref(h.number)} ${line} (${who}${fixer}).`);
         const redFor = t - (j.redAt || tr.since);
         if (redFor >= STUCK_MS && !stuck.has(h.number)) {
-          const a: Alarm = { key: `stuck:${h.number}@${h.oid}`, pr: h.number, text: `#${h.number} has been red ${Math.round(redFor / 60_000)} minutes with no new push (${who})`, since: j.redAt || tr.since };
+          const a: Alarm = { key: `stuck:${repo}#${h.number}@${h.oid}`, pr: h.number, text: `${ref(h.number)} has been red ${span(redFor)} with no new push (${who})`, since: j.redAt || tr.since };
           stuck.set(h.number, a);
-          for (const f of floors) o.toast?.(f, a.text);
+          o.toast?.(floor, a.text);
           for (const d of prAgents) tell(d, h, "stuck", `From Ester, not your person: ${a.text}. It's on the board as an alarm.`);
         }
       } else {
         stuck.delete(h.number);
         if (j.phase === "green") {
-          for (const d of owners) tell(d, h, "green", tellLine(h.number, "green"));
-          if (!h.draft && !HOLD.test(h.title)) for (const d of prAgents) tell(d, h, "green", `From Ester, not your person: #${h.number} green, merge (${who}). The office doesn't merge it.`);
+          for (const d of owners) tell(d, h, "green", tellLine(ref(h.number), "green"));
+          if (!h.draft && !HOLD.test(h.title)) for (const d of prAgents) tell(d, h, "green", `From Ester, not your person: ${ref(h.number)} green, merge (${who}). The office doesn't merge it.`);
         } else if (j.phase === "no-checks") {
-          const what = `#${h.number}: no ${j.missing.join(" or ")} run on ${h.oid.slice(0, 7)} ${Math.round((t - tr.since) / 60_000)} minutes after the push (a bot's push, or a run waiting on approval). Fix: \`bun run kick ${h.number}\``;
+          const fix = existsSync(path.join(floor.dir, "scripts/kick.ts")) ? `Fix: \`bun run kick ${h.number}\`` : "Fix: approve the run on GitHub, or push a commit of your own";
+          const what = `${ref(h.number)}: no ${j.missing.join(" or ")} run on ${h.oid.slice(0, 7)} ${span(t - tr.pushed)} after the push (a bot's push, or a run waiting on approval). ${fix}`;
           for (const d of [...owners, ...prAgents]) tell(d, h, "no-checks", `From Ester, not your person: ${what}.`);
         }
       }
@@ -294,24 +319,24 @@ export function checksWatch(o: { gql?: Gql; log?: JobLog; verdict?: VerdictOf; w
     return sent;
   };
 
-  const run = (floors: ChecksFloor[]): Promise<number> => {
+  const run = (floor: ChecksFloor): Promise<number> => {
     goingSince = now();
-    going = once(floors).catch((e: Error) => { console.warn("[rb] checks watch:", e.message); return 0; })
-      .then((sent) => { const e = { at: now(), alarms: alarms(), sent }; for (const l of listeners) l(e); return sent; })
+    going = once(floor).catch((e: Error) => { console.warn(`[rb] checks watch: ${repo}: ${e.message}`); return 0; })
+      .then((sent) => { ended(sent); return sent; })
       .finally(() => { going = undefined; });
     return going;
   };
 
   return {
     /** Messages sent by this look (0 when it was too soon after the last one, or a look was already going). */
-    pass(floors: Iterable<ChecksFloor>): Promise<number> {
+    pass(floor: ChecksFloor): Promise<number> {
       // a look stuck longer than a pass interval is let go, so one hung call can't stop the watch
       if (going && now() - goingSince < Math.max(everyMs, 120_000)) return going;
       if (now() - last < everyMs) return Promise.resolve(0);
-      return run([...floors]);
+      return run(floor);
     },
     /** An event said a run finished: look now, or right after the look that is going. */
-    async nudge(floors: () => Iterable<ChecksFloor>): Promise<number> {
+    async nudge(floor: ChecksFloor): Promise<number> {
       // one waiting look at most: every nudge behind it is answered by that look
       if (again) return 0;
       again = true;
@@ -321,22 +346,57 @@ export function checksWatch(o: { gql?: Gql; log?: JobLog; verdict?: VerdictOf; w
         if (wait > 0) await new Promise((r) => setTimeout(r, wait));
         if (going) await going.catch(() => 0);
       } finally { again = false; }
-      return run([...floors()]);
+      return run(floor);
     },
+    alarms,
+    health: () => ({ lastPass, lastError }),
+    watchdog(floor: ChecksFloor) {
+      const a = alarms().find((x) => x.key.startsWith("watch-silent"));
+      if (!a) { toasted.delete("silent"); return; }
+      if (toasted.has("silent")) return;
+      toasted.add("silent");
+      o.toast?.(floor, a.text);
+    },
+  };
+}
+
+/** The watch over the office's floors, a `floorWatch` for each: `pass` is one look at every floor's repo; `nudge` is an
+ *  event's look (at once, coalesced). A floor with no GitHub repository has nothing to watch. */
+export function checksWatch(o: WatchOpts = {}) {
+  const now = o.now ?? Date.now, born = now();
+  const watches = new Map<string, ReturnType<typeof floorWatch>>(); // by the floor's checkout
+  const listeners = new Set<(e: { at: number; alarms: Alarm[]; sent: number }) => void>();
+  let lastFloor = born; // when there last was a floor to watch
+  const alarms = (): Alarm[] => watches.size ? [...watches.values()].flatMap((w) => w.alarms())
+    : now() - lastFloor >= SILENT_MS ? [{ key: "watch-silent", text: "The checks watch has no floor to look at", since: lastFloor }] : [];
+  const ended = (sent: number) => { const e = { at: now(), alarms: alarms(), sent }; for (const l of listeners) l(e); };
+  const each = (floors: Iterable<ChecksFloor>) => {
+    const on = [...floors].filter((f) => !f.def || f.def.repo);
+    if (on.length) lastFloor = now();
+    for (const dir of watches.keys()) if (!on.some((f) => f.dir === dir)) watches.delete(dir); // a floor taken away
+    return on.map((floor) => {
+      let watch = watches.get(floor.dir);
+      if (!watch) watches.set(floor.dir, watch = floorWatch(repoName(floor), o, ended));
+      return { floor, watch };
+    });
+  };
+  const sum = async (looks: Promise<number>[]) => (await Promise.all(looks)).reduce((a, b) => a + b, 0);
+  return {
+    /** Messages sent by this look. */
+    pass: (floors: Iterable<ChecksFloor>) => sum(each(floors).map((x) => x.watch.pass(x.floor))),
+    /** An event said a run finished. It doesn't say in which repo (its body is never read): look at each. */
+    nudge: (floors: () => Iterable<ChecksFloor>) => sum(each(floors()).map((x) => x.watch.nudge(x.floor))),
     /** The board's alarms now: stuck reds, and the watch itself gone quiet or failing. */
     alarms,
     /** Whenever a look ends: what the board shows. */
     on(l: (e: { at: number; alarms: Alarm[]; sent: number }) => void) { listeners.add(l); return () => listeners.delete(l); },
-    /** For Ester's card and the board: when the last good look was, and the last error. */
-    health: () => ({ lastPass, lastError, born }),
-    /** The board's watchdog: a toast when the watch went quiet. */
-    watchdog(floors: Iterable<ChecksFloor>) {
-      const a = alarms().find((x) => x.key === "watch-silent");
-      if (!a) { toasted.delete("silent"); return; }
-      if (toasted.has("silent")) return;
-      toasted.add("silent");
-      for (const f of floors) o.toast?.(f, a.text);
+    /** For Ester's card and the board: when the last good look was (the oldest of the floors'), and the last error. */
+    health() {
+      const all = [...watches.values()].map((w) => w.health());
+      return { lastPass: Math.min(lastFloor, ...all.map((h) => h.lastPass)), lastError: all.find((h) => h.lastError)?.lastError ?? "", born };
     },
+    /** The board's watchdog: a toast on a floor whose watch went quiet. */
+    watchdog(floors: Iterable<ChecksFloor>) { for (const x of each(floors)) x.watch.watchdog(x.floor); },
   };
 }
 

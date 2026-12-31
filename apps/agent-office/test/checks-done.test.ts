@@ -1,6 +1,6 @@
 import { afterAll, beforeEach, expect, setDefaultTimeout, test } from "bun:test";
 import { STAGE_NUDGE_SECRET, startStage } from "../demo/stage.ts";
-import { headsOf } from "../live/checks-done.ts";
+import { checksWatch, headsOf, type ChecksFloor, type Seat } from "../live/checks-done.ts";
 
 setDefaultTimeout(30_000);
 
@@ -20,6 +20,7 @@ const look = () => post("/__stage/look");
 const min = (n: number) => post(`/__stage/clock?add=${n * 60_000}`);
 const BYTE = "office/byte-7936-one-you-menu";
 const RED = "red: test fm-daw 1/10 › room setup > opens the door";
+const said = (pr: number, words: string) => `From Ester, not your person: RustyBuns #${pr}${words}`;
 
 beforeEach(() => post("/__stage/go?scenario=checks-done"));
 
@@ -30,8 +31,8 @@ test("#7937 replayed: a run finishes, GitHub's event comes in, and Byte and the 
   const t = Date.now();
   expect(await nudged()).toEqual({ sent: 2 });
   expect(Date.now() - t).toBeLessThan(5_000);
-  expect(await heard("Byte")).toEqual([`From Ester, not your person: #7937 ${RED}. No need to poll; this is the one word on this head.`]);
-  expect(await heard("PR agent")).toEqual([`From Ester, not your person: #7937 ${RED} (Byte).`]);
+  expect(await heard("Byte")).toEqual([`From Ester, not your person: RustyBuns #7937 ${RED}. No need to poll; this is the one word on this head.`]);
+  expect(await heard("PR agent")).toEqual([said(7937, ` ${RED} (Byte).`)]);
   // the backstop poll sees the same head: quiet
   expect(await look()).toEqual({ sent: 0 });
   expect((await state()).tasks).toEqual([]); // Byte sits on it: no fixer
@@ -51,9 +52,9 @@ test("green: the worker hears green and the PR agent hears merge; a draft or a h
   await post("/__stage/checks?pr=201&to=green");
   await post("/__stage/checks?pr=7937&to=green&branch=office/byte-7936-one-you-menu&title=DON'T MERGE yet: one You menu");
   expect(await look()).toEqual({ sent: 3 });
-  expect(await heard("Gizmo")).toEqual(["From Ester, not your person: #201 green. No need to poll; this is the one word on this head."]);
-  expect(await heard("Byte")).toEqual(["From Ester, not your person: #7937 green. No need to poll; this is the one word on this head."]);
-  expect(await heard("PR agent")).toEqual(["From Ester, not your person: #201 green, merge (Gizmo). The office doesn't merge it."]);
+  expect(await heard("Gizmo")).toEqual([said(201, " green. No need to poll; this is the one word on this head.")]);
+  expect(await heard("Byte")).toEqual([said(7937, " green. No need to poll; this is the one word on this head.")]);
+  expect(await heard("PR agent")).toEqual([said(201, " green, merge (Gizmo). The office doesn't merge it.")]);
 });
 
 test("no checks 3 minutes after a push: the worker and the PR agent hear it with the kick", async () => {
@@ -62,9 +63,9 @@ test("no checks 3 minutes after a push: the worker and the PR agent hear it with
   expect(await look()).toEqual({ sent: 0 });
   await min(1.1);
   expect(await look()).toEqual({ sent: 2 });
-  const said = "From Ester, not your person: #7937: no typecheck or apps run on b0b0b0b 3 minutes after the push (a bot's push, or a run waiting on approval). Fix: `bun run kick 7937`.";
-  expect(await heard("Byte")).toEqual([said]);
-  expect(await heard("PR agent")).toEqual([said]);
+  const words = "From Ester, not your person: RustyBuns #7937: no typecheck or apps run on b0b0b0b 3 minutes after the push (a bot's push, or a run waiting on approval). Fix: `bun run kick 7937`.";
+  expect(await heard("Byte")).toEqual([words]);
+  expect(await heard("PR agent")).toEqual([words]);
 });
 
 test("red 15 minutes with no new push: an alarm on the board, a toast, a word to the PR agent; a new head clears it", async () => {
@@ -75,9 +76,9 @@ test("red 15 minutes with no new push: an alarm on the board, a toast, a word to
   expect(await alarms()).toEqual([]);
   await min(1);
   await look();
-  expect((await alarms()).map((a) => a.text)).toEqual(["#7937 has been red 15 minutes with no new push (Byte)"]);
-  expect((await state()).log).toContain("Toast: #7937 has been red 15 minutes with no new push (Byte)");
-  expect((await heard("PR agent")).at(-1)).toBe("From Ester, not your person: #7937 has been red 15 minutes with no new push (Byte). It's on the board as an alarm.");
+  expect((await alarms()).map((a) => a.text)).toEqual(["RustyBuns #7937 has been red 15 minutes with no new push (Byte)"]);
+  expect((await state()).log).toContain("Toast: RustyBuns #7937 has been red 15 minutes with no new push (Byte)");
+  expect((await heard("PR agent")).at(-1)).toBe("From Ester, not your person: RustyBuns #7937 has been red 15 minutes with no new push (Byte). It's on the board as an alarm.");
   await post("/__stage/checks?pr=7937&to=pending&head=c0ffee1");
   await look();
   expect(await alarms()).toEqual([]);
@@ -88,13 +89,13 @@ test("the watch is watched: a failed GitHub look and 5 quiet minutes are alarms,
   expect(await alarms()).toEqual([]);
   await post("/__stage/github?down=1");
   await look();
-  expect((await alarms()).map((a) => a.key)).toEqual(["watch-error"]);
-  expect((await state()).log.some((l) => l.startsWith("Toast: The checks watch couldn't read GitHub"))).toBe(true);
+  expect((await alarms()).map((a) => a.key)).toEqual(["watch-error:RustyBuns"]);
+  expect((await state()).log.some((l) => l.startsWith("Toast: The checks watch couldn't read RustyBuns on GitHub"))).toBe(true);
   await post("/__stage/github?down=0");
   await look();
   expect(await alarms()).toEqual([]);
   await min(5);
-  expect((await alarms()).map((a) => a.text)).toEqual(["The checks watch hasn't looked at GitHub for 5 minutes"]);
+  expect((await alarms()).map((a) => a.text)).toEqual(["The checks watch hasn't looked at RustyBuns on GitHub for 5 minutes"]);
 });
 
 test("handoffs: a fixer on someone else's branch, and a second worker on the same branch, hear it; the gone author doesn't", async () => {
@@ -115,8 +116,8 @@ test("handoffs: the worker goes home on a red office PR: a fixer is queued once;
   await post("/__stage/seat?who=Byte&home=1");
   await look();
   await look();
-  expect((await state()).tasks).toEqual(["Fix red PR #7937"]);
-  expect((await heard("PR agent")).slice(1)).toEqual([`From Ester, not your person: #7937 is ${RED} and no worker sits on it: the office queued a fixer (task "Fix red PR #7937").`]);
+  expect((await state()).tasks).toEqual(["Fix red PR: RustyBuns #7937"]);
+  expect((await heard("PR agent")).slice(1)).toEqual([said(7937, ` is ${RED} and no worker sits on it: the office queued a fixer (task "Fix red PR: RustyBuns #7937").`)]);
   // the queued fixer sits down and checks the branch out: the latest state, not the next change
   await post(`/__stage/seat?who=Cosmo&branch=${BYTE}`);
   expect(await look()).toEqual({ sent: 1 });
@@ -126,7 +127,7 @@ test("handoffs: the worker goes home on a red office PR: a fixer is queued once;
 test("handoffs: a PR from outside the office goes to the PR agent only, with no fixer", async () => {
   await post("/__stage/checks?pr=7960&to=red&branch=someone/feature");
   await look();
-  expect(await heard("PR agent")).toEqual([`From Ester, not your person: #7960 ${RED} (not an office PR).`]);
+  expect(await heard("PR agent")).toEqual([said(7960, ` ${RED} (not an office PR).`)]);
   expect((await state()).tasks).toEqual([]);
   expect(await heard("Byte")).toEqual([]);
 });
@@ -170,4 +171,84 @@ test("round 23b: a fork's PR, even on an office/ branch, isn't watched: no fixer
     ...(isCrossRepository === undefined ? {} : { isCrossRepository }), commits: { nodes: [] } });
   const reply = JSON.stringify({ data: { repository: { pullRequests: { nodes: [node(1, false), node(2, true), node(3)] } } } });
   expect(headsOf(reply)?.map((h) => h.number)).toEqual([1]);
+});
+
+// 2026-12-30: the watch read the first floor's repo only and told every floor. Two floors, two repositories, the same PR
+// numbers; GitHub's answers and the clock are given, the desks and queues only take down what they are told.
+interface Pr { number: number; draft?: boolean; title?: string; branch?: string; oid?: string; at: number; runs: [workflow: string, name: string, conclusion: string][] }
+function office(start: number) {
+  const clock = { now: start }, prs: Record<string, Pr[]> = {}, asked: string[] = [];
+  const make = () => checksWatch({ everyMs: 0, nudgeMs: 0, now: () => clock.now, log: async () => "", worktrees: async () => [], gql: async (dir) => {
+    asked.push(dir);
+    return JSON.stringify({ data: { repository: { pullRequests: { nodes: prs[dir]!.map((p) => ({ number: p.number, headRefOid: p.oid ?? "a1b2c3d", headRefName: p.branch ?? `office/pr-${p.number}`,
+      isCrossRepository: false, isDraft: p.draft ?? false, title: p.title ?? "A change", commits: { nodes: [{ commit: { committedDate: new Date(p.at).toISOString(), statusCheckRollup: { contexts: { nodes:
+        p.runs.map(([workflow, name, conclusion]) => ({ __typename: "CheckRun", name, status: "COMPLETED", conclusion, completedAt: new Date(p.at).toISOString(), checkSuite: { workflowRun: { workflow: { name: workflow } } } })) } } } }] } })) } } } });
+  } });
+  const floor = (dir: string, repo: string, seats: Seat[], list: Pr[]) => {
+    const heard: Record<string, string[]> = {}, tasks: { title?: string; status: string }[] = [];
+    prs[dir] = list;
+    const f: ChecksFloor = { dir, def: { repo }, workers: { list: () => seats, prompt: (id, text) => { (heard[id] ??= []).push(text); return undefined; } },
+      queue: { state: () => ({ tasks }), add: (_p, _by, title) => { tasks.push({ title, status: "queued" }); return undefined; } } };
+    return { f, heard, tasks, prs: list };
+  };
+  return { clock, asked, make, floor };
+}
+const T0 = Date.parse("2026-12-30T12:00:00Z"), MIN = 60_000, DAY = 86_400_000;
+const PASS: Pr["runs"] = [["typecheck", "typecheck", "SUCCESS"], ["apps", "apps", "SUCCESS"]], FAIL: Pr["runs"] = [["typecheck", "typecheck", "FAILURE"], ["apps", "apps", "SUCCESS"]];
+const agent = (id: string): Seat => ({ id, name: "PR agent", board: "PR agent" });
+
+test("two floors with a red #12 each: each floor hears of its own repo's by name, and only the one that is no draft and not held gets a fixer", async () => {
+  const o = office(T0);
+  const games = o.floor("/f/games", "o/games", [agent("ga"), { id: "gw", name: "Bolt", pr: { number: 40 } }], [{ number: 12, draft: true, at: T0 - MIN, runs: FAIL }]);
+  const tools = o.floor("/f/tools", "o/tools", [agent("ta"), { id: "tw", name: "Byte", pr: { number: 40 } }], [
+    { number: 12, at: T0 - MIN, runs: FAIL }, { number: 13, title: "WAITING ON OWNER, look at the pictures: a ship", at: T0 - MIN, runs: FAIL }, { number: 40, at: T0 - MIN, runs: FAIL }]);
+  const watch = o.make(), floors = [games.f, tools.f];
+  await watch.pass(floors);
+  expect(games.heard).toEqual({ ga: ["From Ester, not your person: games #12 red: typecheck (no worker seated; a draft, so no fixer)."] });
+  expect(games.tasks).toEqual([]);
+  expect(tools.tasks.map((t) => t.title)).toEqual(["Fix red PR: tools #12"]);
+  expect(tools.heard.ta).toContain('From Ester, not your person: tools #12 is red: typecheck and no worker sits on it: the office queued a fixer (task "Fix red PR: tools #12").'); // on the look that queued it
+  expect(tools.heard.tw).toEqual([expect.stringContaining("tools #40 red: typecheck")]);
+  expect(tools.heard.ta).toContain("From Ester, not your person: tools #13 red: typecheck (no worker seated; on hold, so no fixer).");
+  expect(JSON.stringify(tools.heard)).not.toContain("games");
+  expect(o.asked).toEqual(["/f/games", "/f/tools"]); // each repo once a look
+
+  // both stay red; then the first floor's #12 closes, and the other floor's alarm stands
+  o.clock.now += 15 * MIN;
+  await watch.pass(floors);
+  expect(watch.alarms().filter((a) => a.pr === 12).map((a) => a.text)).toEqual(["games", "tools"].map((r) => `${r} #12 has been red 16 minutes with no new push (no worker seated)`));
+  games.prs.length = 0;
+  await watch.pass(floors);
+  expect(watch.alarms().filter((a) => a.pr === 12).map((a) => a.text)).toEqual(["tools #12 has been red 16 minutes with no new push (no worker seated)"]);
+});
+
+test("a repo whose one workflow skips drafts raises no 'no checks' alarm, for its drafts or for checks it doesn't have", async () => {
+  const o = office(T0);
+  const games = o.floor("/f/games", "o/games", [agent("ga")], [
+    ...[761, 770, 777].map((number) => ({ number, draft: true, at: T0 - DAY, runs: [["check", "check", "SKIPPED"]] as Pr["runs"] })), { number: 780, at: T0 - DAY, runs: [["check", "check", "SUCCESS"]] }]);
+  const tools = o.floor("/f/tools", "o/tools", [agent("ta")], [{ number: 1, at: T0, runs: PASS }, { number: 2, draft: true, at: T0, runs: [] }]);
+  const watch = o.make();
+  for (let i = 0; i < 3; i++, o.clock.now += 4 * MIN) await watch.pass([games.f, tools.f]);
+  expect(games.heard).toEqual({});
+  expect(JSON.stringify(tools.heard)).not.toContain("tools #2");
+});
+
+test("no checks after a restart: said with the push's real age, and with no kick in a repo that hasn't got it", async () => {
+  const o = office(T0);
+  const tools = o.floor("/f/tools", "o/tools", [agent("ta")], [{ number: 1, draft: true, at: T0, runs: PASS }, { number: 2, at: T0 - 2 * DAY, runs: [] }]);
+  const watch = o.make(); // the office starts two days after #2's push
+  await watch.pass([tools.f]);
+  expect(tools.heard).toEqual({});
+  o.clock.now += 3 * MIN;
+  await watch.pass([tools.f]);
+  expect(tools.heard.ta).toEqual([expect.stringMatching(/tools #2: no typecheck or apps run on a1b2c3d 2 days after the push .*Fix: approve the run on GitHub/)]);
+
+  // a commit made an hour ago and pushed only now gets its 3 minutes too
+  Object.assign(tools.prs[1]!, { oid: "b2c3d4e", at: o.clock.now - 60 * MIN });
+  o.clock.now += MIN;
+  await watch.pass([tools.f]);
+  expect(tools.heard.ta).toHaveLength(1);
+  o.clock.now += 3 * MIN;
+  await watch.pass([tools.f]);
+  expect(tools.heard.ta!.at(-1)).toContain("b2c3d4e 4 minutes after the push");
 });

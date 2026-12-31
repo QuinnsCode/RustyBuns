@@ -63,7 +63,7 @@ function floor() {
   const queued: { prompt: string; issue?: number }[] = [], told: { id: string; text: string }[] = [];
   const workers = [{ id: "w1", name: "A", pr: { number: 5879 } }, { id: "w2", name: "B", pr: { number: 5880 } }, { id: "w3", name: "C", pr: { number: 5884 } }, { id: "w4", name: "D", pr: { number: 5887 } }];
   const f: SpreadFloor = {
-    id: "f", dir,
+    id: "f", dir, def: { repo: "o/tools" },
     queue: { add: (prompt, _by, _title, issue) => { queued.push({ prompt, issue }); return undefined; } },
     workers: { list: () => workers, prompt: (id, text) => { told.push({ id, text }); return undefined; } },
   };
@@ -93,8 +93,8 @@ test("a test red on three PRs gets one issue, one hire and a word to each PR's w
   expect(blockerOf(r.issues[0]!)).toMatchObject({ test: SLOW, prs: [5879, 5880, 5884, 5887], checks: ["test fm-daw"], issue: r.issues[0]!.number });
   expect(queued).toEqual([{ prompt: expect.stringContaining("Fixes #6000"), issue: 6000 }]);
   // 5887 is red on another test too, so its worker isn't told to just wait
-  expect(told).toEqual(["w1", "w2", "w3"].map((id) => ({ id, text: waitLine(SLOW, 6000) })));
-  expect(lines).toEqual([`${SLOW}: 4 PRs, held by #6000`]);
+  expect(told).toEqual(["w1", "w2", "w3"].map((id) => ({ id, text: waitLine(SLOW, 6000, "tools") })));
+  expect(lines).toEqual([`tools: ${SLOW}: 4 PRs, held by #6000`]);
   expect(watch.lines()).toEqual(lines);
 
   // ten minutes on: the same runs, nothing new filed, hired, said or read again
@@ -118,12 +118,12 @@ test("an open issue that names the test is commented on, not filed again, and no
     throw new Error(`unexpected gh ${args.join(" ")}`);
   };
 
-  expect(await spreadWatch(gh, () => NOW).pass([f])).toEqual([`${SLOW}: 4 PRs, held by #5893`]);
+  expect(await spreadWatch(gh, () => NOW).pass([f])).toEqual([`tools: ${SLOW}: 4 PRs, held by #5893`]);
   // the comment names only the PRs the issue doesn't have yet
   expect(comments).toEqual([expect.stringContaining("#5884, #5887")]);
   expect(comments[0]).not.toContain("#5879");
   expect(queued).toEqual([]);
-  expect(told.map((t) => t.text)).toEqual(Array(3).fill(waitLine(SLOW, 5893)));
+  expect(told.map((t) => t.text)).toEqual(Array(3).fill(waitLine(SLOW, 5893, "tools")));
 });
 
 test("the hourly run and one PR is spreading; two PRs alone is not", async () => {
@@ -132,9 +132,20 @@ test("the hourly run and one PR is spreading; two PRs alone is not", async () =>
   expect(await spreadWatch(r.gh, () => NOW).pass([f])).toEqual([]);
   r.runs["desktop-hourly.yml"] = [{ databaseId: 9, headBranch: "main", createdAt: ago(0.5), url: "https://x/runs/9", event: "schedule" }];
   r.logs[9] = log(SLOW);
-  expect(await spreadWatch(r.gh, () => NOW).pass([f])).toEqual([`${SLOW}: 2 PRs + hourly, held by #6000`]);
+  expect(await spreadWatch(r.gh, () => NOW).pass([f])).toEqual([`tools: ${SLOW}: 2 PRs + hourly, held by #6000`]);
   expect(r.issues[0]!.title).toContain("and the hourly run");
   expect(queued).toHaveLength(1);
+});
+
+test("two floors' repos with the same PR numbers: each floor's workers and queue hear only of their own", async () => {
+  const tools = repo(), games = repo(), a = floor(), b = floor();
+  games.runs["apps.yml"] = []; // the first floor's repo is all green, with a worker on a #5879 of its own
+  b.f.def = { repo: "o/games" };
+  const gh: Gh = (dir, args) => (dir === a.f.dir ? tools : games).gh(dir, args);
+  const watch = spreadWatch(gh, () => NOW);
+  expect(await watch.pass([b.f, a.f])).toEqual([`tools: ${SLOW}: 4 PRs, held by #6000`]);
+  expect([games.issues.length, b.queued.length, b.told.length]).toEqual([0, 0, 0]);
+  expect([tools.issues.length, a.queued.length, a.told.length]).toEqual([1, 1, 3]);
 });
 
 test("the log parser takes each (fail) line's name, without its time, with the lines before it", () => {

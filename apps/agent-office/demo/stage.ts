@@ -59,6 +59,7 @@ async function waiting(w: World): Promise<string[]> {
 async function build(name: string, now = Date.now()): Promise<World> {
   const sc = SCENARIOS[name]!;
   const dir = mkdtempSync(path.join(tmpdir(), "office-demo-"));
+  await Bun.write(path.join(dir, "scripts/kick.ts"), ""); // the floor's repo has `bun run kick`, which the watch looks for
   const clock = { ahead: 0 }, at = () => Date.now() + clock.ahead;
   const gh = fakeGitHub(at), secrets = fileSecrets(dir);
   const setup = connections({ dir, clientId: sc.signIn ? "Iv1.demo" : "", secrets, fetch: (u, i) => fetch(u, i), web: gh.base, api: gh.base, wait: () => Bun.sleep(400) });
@@ -97,7 +98,7 @@ const deskOf = (x: DemoWorker) => `/demo/worktrees/${x.name.toLowerCase()}`;
 
 /** The floor the checks watch sees: the desks, their prompts landing in the log, and the task queue. */
 function floorOf(w: World) {
-  return { dir: w.dir,
+  return { dir: w.dir, def: { repo: "QuinnsCode/RustyBuns" },
     workers: { list: () => w.workers.map((x) => ({ id: x.name, name: x.name, board: x.board, hiredAt: x.hiredAt, pr: x.pr ? { number: x.pr } : undefined, worktree: { path: deskOf(x) } })),
       prompt: (id: string, text: string) => { if (w.deaf.has(id)) return "its terminal isn't up"; w.log.push(`${id} heard: ${text}`); return undefined; } },
     queue: { state: () => ({ tasks: w.tasks }), add: (prompt: string, _by: string, title?: string) => { w.tasks.push({ title, status: "queued", prompt }); return undefined; } } };
