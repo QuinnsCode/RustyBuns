@@ -1,12 +1,13 @@
 // Arranging the room by hand: right-click, Ctrl-click or hold a finger on something added (addables.ts) and it's picked,
 // with a small bar over it: move, turn, lift, copy, remove. Picked, it also just drags across the floor, and a scroll
 // turns it. The same on bare floor offers to add something right there. You can still walk while a thing is picked. A
-// drag moves the model on this page alone, and the room gets one edit when you let go. arrange-plan.ts does the sums.
+// drag moves the model on this page alone, and the room gets one edit when you let go. A gamepad picks the thing you face
+// and walks the same bar (`pad` below). arrange-plan.ts does the sums.
 import * as THREE from "three";
 import "./arrange.css";
 import { icon } from "../amp/icons.ts";
 import { ADDABLES, MAX_ADDED, type Added } from "./addables.ts";
-import { copied, nextTurn, posed, poseOf, samePose, settle, type Bounds, type Pose } from "./arrange-plan.ts";
+import { copied, faced, nextTurn, posed, pushed, poseOf, samePose, settle, type Bounds, type Pose } from "./arrange-plan.ts";
 
 export interface ArrangeDeps {
   canvas: HTMLCanvasElement;
@@ -39,11 +40,18 @@ interface Drag {
   from: Pose | null;
   /** Picked up by a press of Move: it follows the mouse until the next press. */
   carry?: boolean;
+  /** In a gamepad's hands: the left stick pushes it until A sets it down. */
+  pad?: boolean;
 }
 /** How far a press may wander and still be a press, px. */
 const PRESS_PX = 6;
 /** How far off a thing or a bit of floor can be reached, metres. */
 const REACH_M = 25;
+/** The buttons a gamepad arranges with: A, B and the d-pad. While `pad` answers true they do nothing else. */
+export const PAD_TAKES: readonly number[] = [0, 1, 12, 13, 14, 15];
+const [A, B, UP, DOWN, LEFT, RIGHT] = [0, 1, 12, 13, 14, 15];
+/** How fast a stick pushes a thing, metres a second, and how far one press lifts it. */
+const PUSH = 2, LIFT = 0.25;
 const ARROWS: Partial<Record<string, readonly [number, number]>> = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
 
 export type Arrange = ReturnType<typeof mountArrange>;
@@ -60,6 +68,8 @@ export function mountArrange(d: ArrangeDeps) {
   let picked: string | null = null, spot: [number, number] | null = null, gone: Added | null = null, goneTimer = 0;
   /** A thing just put in the room, picked once its model is up. */
   let next: string | null = null;
+  /** The bar's button a gamepad is on, or null when it isn't a gamepad's bar. */
+  let chosen: string | null = null;
   let pose: Pose | null = null, drag: Drag | null = null, tall = 1, settleTimer = 0, told = false;
   const ray = new THREE.Raycaster(), v = new THREE.Vector3(), floor = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
   ray.far = REACH_M;
@@ -129,7 +139,7 @@ export function mountArrange(d: ArrangeDeps) {
     bar.replaceChildren(...(a ? [
       grip("Move: drag, or press and it follows the mouse", "move", "floor", () => d.say("Drag it across the floor")),
       grip("Turn: press for an eighth, or drag", "rotate-ccw", "turn", () => alter((p) => ({ ...p, yaw: nextTurn(p.yaw) }))),
-      grip("Lift: press to raise it, or drag up and down", "arrow-up-down", "lift", () => alter((p) => ({ ...p, y: p.y + 0.25 }))),
+      grip("Lift: press to raise it, or drag up and down", "arrow-up-down", "lift", () => alter((p) => ({ ...p, y: p.y + LIFT }))),
       act("Duplicate", "copy", "copy", copy),
       act("Remove", "trash-2", "remove", remove),
     ] : spot ? [
@@ -149,10 +159,11 @@ export function mountArrange(d: ArrangeDeps) {
     ring.scale.setScalar(Math.max(0.35, Math.hypot(box.max.x - box.min.x, box.max.z - box.min.z) / 2));
     draw();
     if (!was) d.onToggle(true, false);
-    if (!told) { told = true; d.say(matchMedia("(pointer: coarse)").matches ? "Drag it to move it" : "Drag it to move it. Scroll turns it"); }
+    if (!told && chosen === null) { told = true; d.say(matchMedia("(pointer: coarse)").matches ? "Drag it to move it" : "Drag it to move it. Scroll turns it"); }
   }
   /** What can be done here: the thing under the pointer is picked, or the floor gets its own two buttons. True for a thing. */
   function open(x: number, y: number): boolean {
+    chosen = null;
     const no = d.barred();
     if (no) { d.say(no); return false; }
     cancel();
@@ -172,7 +183,7 @@ export function mountArrange(d: ArrangeDeps) {
     if (!on()) return;
     cancel();
     flush();
-    picked = spot = pose = null;
+    picked = spot = pose = chosen = null;
     draw();
     frame();
     d.onToggle(false, back);
@@ -199,7 +210,7 @@ export function mountArrange(d: ArrangeDeps) {
   }
   /** Do something to the thing picked, if you still may. */
   function onPicked(does: (a: Added) => void) {
-    if (drag?.carry) end(); else cancel();
+    if (drag?.carry || drag?.pad) end(); else cancel();
     flush();
     const a = thing(), no = d.barred();
     if (no) return d.say(no);
@@ -237,7 +248,7 @@ export function mountArrange(d: ArrangeDeps) {
 
   // ---- the pointer ----
   function start(e: { pointerId: number; clientX: number; clientY: number }, hold: Hold) {
-    if (drag?.carry) end();
+    if (drag?.carry || drag?.pad) end();
     flush();
     drag = { hold, pointer: e.pointerId, x: e.clientX, y: e.clientY, lastX: e.clientX, lastY: e.clientY, far: 0, from: pose };
   }
@@ -271,6 +282,48 @@ export function mountArrange(d: ArrangeDeps) {
   function cancel() {
     if (drag?.from && drag.hold !== "look") pose = drag.from;
     drag = null;
+  }
+
+  // ---- a gamepad: the same bar, walked with the d-pad ----
+  const stops = () => [...bar.querySelectorAll<HTMLButtonElement>("[data-arr]")];
+  const hinted = new Set<string>();
+  /** What the pad's buttons do, said the first time it matters. */
+  const hint = (text: string) => { if (!hinted.has(text)) { hinted.add(text); d.say(text); } };
+  /** Pick the added thing you face, or let go of the one picked. */
+  function padPick(me: { x: number; z: number; yaw: number }) {
+    if (on()) return close(false);
+    const no = d.barred(), a = faced(d.added(), me);
+    if (no) return d.say(no);
+    if (!a) return d.say("Nothing you've added is in front of you");
+    chosen = "floor";
+    pick(a.key);
+    if (picked) hint("D-pad: left and right choose, up and down lift. A does it, B lets go"); else chosen = null; // its model isn't up yet
+  }
+  /** Once a frame, with the pad as it reads now and the way you look. True: A, B and the d-pad are the bar's this frame. */
+  function pad(gp: { raw: readonly number[]; left: { x: number; y: number } }, yaw: number, dt: number): boolean {
+    if (chosen === null) return false;
+    if (next && d.added().some((a) => a.key === next)) return true; // put back or copied, and picked once its model is up
+    // just taken out, the bar offers it back until you walk off or it goes
+    if (bar.hidden || (!on() && Math.hypot(gp.left.x, gp.left.y) > 0.5)) { chosen = null; return false; }
+    const hit = (b: number | undefined) => b !== undefined && gp.raw.includes(b);
+    if (drag?.pad) {
+      const p = pose;
+      if (p && (gp.left.x || gp.left.y)) pose = settle({ ...p, at: pushed(p.at, gp.left, yaw, PUSH * dt) }, d.bounds());
+      if (hit(A)) end(); else if (hit(B)) cancel();
+      return true;
+    }
+    const all = stops(), at = Math.max(0, all.findIndex((b) => b.dataset.arr === chosen)), step = (hit(RIGHT) ? 1 : 0) - (hit(LEFT) ? 1 : 0), up = (hit(UP) ? LIFT : 0) - (hit(DOWN) ? LIFT : 0);
+    const now = all[(at + step + all.length) % all.length];
+    chosen = now?.dataset.arr ?? null;
+    if (up) alter((p) => ({ ...p, y: p.y + up }), true);
+    if (hit(B)) {
+      if (on()) close(false); else { gone = chosen = null; draw(); }
+    } else if (hit(A)) {
+      if (chosen !== "floor") now?.click();
+      else if (d.barred()) d.say(d.barred() ?? "");
+      else { start({ pointerId: -1, clientX: 0, clientY: 0 }, "floor"); if (drag) drag.pad = true; hint("Left stick moves it. A sets it down, B puts it back"); }
+    }
+    return true;
   }
 
   // ahead of the room's own listeners: while something is picked, the canvas is for arranging
@@ -325,7 +378,7 @@ export function mountArrange(d: ArrangeDeps) {
     ring.visible = !!at;
     if (at) ring.position.set(at[0], 0.03, at[1]);
     if (bar.hidden) return;
-    for (const b of bar.querySelectorAll<HTMLElement>("[data-arr]")) b.classList.toggle("on", b.dataset.arr === drag?.hold);
+    for (const b of stops()) { b.classList.toggle("on", b.dataset.arr === drag?.hold); b.classList.toggle("pad", b.dataset.arr === chosen); }
     const over = at ?? gone?.at;
     if (!over) return;
     const p = toPage(v.set(over[0]!, pose ? pose.y + tall + 0.1 : 0.6, over[1]!));
@@ -336,7 +389,9 @@ export function mountArrange(d: ArrangeDeps) {
   }
 
   return {
-    on, open, close, pick, frame,
+    on, open, close, pick, frame, pad, padPick,
+    /** A gamepad's left stick is moving the thing, so it isn't yours to walk with. */
+    pushing: () => !!drag?.pad,
     /** A finger held still: the thing under it is picked and in hand, so the same touch drags it. True: the finger is ours now. */
     hold(x: number, y: number, pointer: number): boolean {
       if (!open(x, y)) return false;
@@ -345,7 +400,7 @@ export function mountArrange(d: ArrangeDeps) {
       return true;
     },
     /** For the harness: what's picked, the bare spot, how it stands, what's in hand, and an added thing's place on the page. */
-    state: () => ({ picked, spot, pose, undo: !!gone, drag: drag?.hold ?? null }),
+    state: () => ({ picked, spot, pose, undo: !!gone, drag: drag?.hold ?? null, pad: chosen }),
     onPage(key: string): [number, number] | null {
       const m = model(key);
       return m ? toPage(new THREE.Box3().setFromObject(m).getCenter(new THREE.Vector3())) : null;

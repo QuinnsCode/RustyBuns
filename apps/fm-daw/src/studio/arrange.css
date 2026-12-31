@@ -5,4 +5,4 @@
 .qs-arr button { display: flex; align-items: center; justify-content: center; gap: 8px; min-width: 44px; height: 44px; padding: 0 12px; border: 0; border-radius: 10px; background: none; color: inherit; font: inherit; white-space: nowrap; cursor: pointer; touch-action: none; }
 .qs-arr button:is(:hover, .on) { background: var(--qs-bg); }
 .qs-arr button.on { color: var(--qs-main-text, var(--qs-main)); }
-.qs-arr button:focus-visible { outline: 2px solid var(--qs-main-text, var(--qs-main)); outline-offset: -2px; }
+.qs-arr button:is(:focus-visible, .pad) { outline: 2px solid var(--qs-main-text, var(--qs-main)); outline-offset: -2px; }

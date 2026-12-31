@@ -79,7 +79,7 @@ import { ADDABLE_IDS, ADDABLES, MAX_ADDED, addableNamed, firstForm, formsOf, FOR
 import { VideoScreens, mountVideoPanel, sourceOf, toggled } from "./video-screen.ts";
 import { addedThing, dropAdded, screenMiddle } from "./added-3d.ts";
 import { mountAddCard, mountAddPanel } from "./add-panel.ts";
-import { mountArrange, type Arrange } from "./arrange.ts";
+import { mountArrange, PAD_TAKES, type Arrange } from "./arrange.ts";
 import { copied, posed, poseOf, settle, type Bounds } from "./arrange-plan.ts";
 import { bassReach, bassSynth, keysKind, keysSynth, madeKind, seedOf } from "./gear-models.ts";
 import { mountSeatBar, type SeatState } from "./seat-bar.ts";
@@ -255,7 +255,7 @@ const netWords = (s: NetStatus) => s.state === "online" ? `${s.peers} in the ses
 const keysSpot = def.spots.find((s) => s.kind === "keys" && !s.made && (s.id === "keys" || /keys/i.test(s.track ?? ""))) ?? def.spots.find((s) => s.kind === "keys" && !s.made);
 let project: Project = withKeysVoice(withMonoBass(newProject(), def.bass), keysSpot ? keysKind(keysSpot, keysAsked, def.keys) : null);
 const keys = new Set<string>();
-const pad = loadPad(CONTROLS, [{ id: "sit", label: "Sit / stand up", button: 0 }, { id: "cam", label: "Camera", button: 3 }, { id: "show", label: "Show me: a lesson's next step", button: 2 }, { id: "rec", label: "Jam / Record", button: 9 }, ...RUN_PAD]);
+const pad = loadPad(CONTROLS, [{ id: "sit", label: "Sit / stand up", button: 0 }, { id: "cam", label: "Camera", button: 3 }, { id: "show", label: "Show me: a lesson's next step", button: 2 }, { id: "rec", label: "Jam / Record", button: 9 }, { id: "arrange", label: "Arrange the thing you face", button: 4 }, ...RUN_PAD]);
 
 // ---- the scene ----
 const canvas = $("stage");
@@ -2801,6 +2801,12 @@ function frame(now: number) {
   if (phase === "play") {
     const k = 2.4 * dt;
     jam.me.pitch = clamp(jam.me.pitch - gp.right.y * k * ctl.lookY * (ctl.invertY ? -1 : 1), -1.2, 1.1);
+    // a thing you're arranging has A, B and the d-pad, and the left stick while you move it
+    if (!panelOpen()) {
+      if (arrange?.pad(gp, jam.me.yaw, dt)) { for (const id of gp.pressed) if (PAD_TAKES.includes(pad.binds.get(id))) gp.pressed.delete(id); }
+      if (gp.pressed.has("arrange")) arrange?.padPick(jam.me);
+    }
+    const walk = arrange?.pushing() ? { x: 0, y: 0 } : gp.left;
     if (gp.pressed.has("sit")) sitOrStand();
     if (gp.pressed.has("cam")) toggleCam(jam);
     if (gp.pressed.has("rec")) toggleTake();
@@ -2818,9 +2824,9 @@ function frame(now: number) {
       jam.me.pitch = clamp(jam.me.pitch - drag.y * s * ctl.lookY * (ctl.invertY ? -1 : 1), -1.2, 1.1);
     }
     // your own hands (or a tapped spot) take over from an agent's trip
-    if (tapGoal || on("KeyW") || on("KeyS") || on("KeyA") || on("KeyD") || gp.left.x || gp.left.y || thumb.x || thumb.y) walker.stop("you took over");
+    if (tapGoal || on("KeyW") || on("KeyS") || on("KeyA") || on("KeyD") || walk.x || walk.y || thumb.x || thumb.y) walker.stop("you took over");
     const trip = tapGoal ? null : walker.input(dt), goal = tapGoal ? towardGoal(dt) : trip;
-    step(jam, dt, { forward: on("KeyW") - on("KeyS") || -gp.left.y || -thumb.y || (goal?.forward ?? 0), right: on("KeyD") - on("KeyA") || gp.left.x || thumb.x || (goal?.right ?? 0), turn: -gp.right.x * k * ctl.lookX, run: runHeld(keys, gp.held) || stickRuns(thumb) || !!trip?.run });
+    step(jam, dt, { forward: on("KeyW") - on("KeyS") || -walk.y || -thumb.y || (goal?.forward ?? 0), right: on("KeyD") - on("KeyA") || walk.x || thumb.x || (goal?.right ?? 0), turn: -gp.right.x * k * ctl.lookX, run: runHeld(keys, gp.held) || stickRuns(thumb) || !!trip?.run });
   }
   const beat = musicOn() && band.synced ? band.beat() : null;
   dancers?.tick(t, beat);
