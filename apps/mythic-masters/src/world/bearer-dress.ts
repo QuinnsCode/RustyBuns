@@ -11,7 +11,7 @@ type Bone = "Hips" | "Spine02" | "Spine01" | "Spine" | "neck" | "Head" | `${"Lef
 type Weights = [Bone, number][];
 interface Paint { hex: number; /** Glows this much of its own colour. */ lit?: number; /** Worn in the player's colour: always, or only in a room, this much of it. */ mark?: true | number }
 type Vary = (p: THREE.Vector3) => Paint;
-const mix = (a: number, b: number, k: number) => a + (b - a) * clamp(k, 0, 1), smooth = (a: number, b: number, x: number) => { const k = clamp((x - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
+const smooth = (a: number, b: number, x: number) => { const k = clamp((x - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
 const bump = (x: number, z: number, y: number) => Math.sin(x * 31 + y * 9) * 0.5 + Math.sin(z * 37 - y * 13 + 1) * 0.5;
 
 /** Cloth and kit, piece by piece, in the figure's own space at rest: metres, facing +z, the soles on 0. */
