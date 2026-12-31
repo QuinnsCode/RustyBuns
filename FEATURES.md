@@ -1593,7 +1593,7 @@ QDAW's **Kit** menu has three new kits: **808** (kick, snare, hat, clap, cowbell
 
 ### QDAW: 808 knobs on the 808 and 909 sounds
 
-A drum track with an 808 or 909 drum has the old machine's knobs above its patch. The kick has **Tune**, **Decay** and **Tone** (the click). The snare has **Tune**, **Tone** and **Snappy**. The hats and the ride have **Decay** and **Tone**. **808 bass** has **Tune**, **Length** and **Drive**. **808 glide** has **Length**, **Glide** and **Drive**. Accent is the step's velocity (X in the groove).
+A drum track with an 808 or 909 drum has the old machine's knobs above its patch. The kick has **Tune**, **Decay** and **Tone** (the click). The snare has **Tune**, **Tone** and **Snappy**. The hats and the ride have **Decay** and **Tone**. **808 bass** has **Tune**, **Length** and **Drive**. **808 glide** has **Length**, **Glide** and **Drive**. Accent is the step's velocity (X in the groove). One move of a knob is one undo, also when you stop in the middle of a drag.
 
 <details><summary>More</summary>
 
