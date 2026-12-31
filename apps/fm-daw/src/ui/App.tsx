@@ -102,6 +102,8 @@ const UNDO_LIMIT = 100;
 const bounceLoops = (p: Project) => (p.bars > 32 ? 1 : 4);
 /** The jam room this page was opened from (its Open in QDAW), for Back to the room. */
 const roomBack = backToRoom(location.search);
+/** lucide (ISC) door-open: the way to the 3D room, where a phone's bar has no place for the words. */
+const DOOR = ["M11 20H2", "M11 4.562v16.157a1 1 0 0 0 1.242.97L19 20V5.562a2 2 0 0 0-1.515-1.94l-4-1A2 2 0 0 0 11 4.561z", "M11 4H8a2 2 0 0 0-2 2v14", "M14 12h.01", "M22 20h-3"];
 /** The 3D room of this sesh, for Walk in when the page wasn't opened from it. */
 const roomDoor = doors("desk", location.search).find((d) => d.to === "jam")?.href;
 
@@ -1454,8 +1456,8 @@ export function App({ scheme }: { scheme?: SchemeKeeper } = {}) {
           <h1>QDAW</h1>
           <span className={`dot ${solo ? "online" : netStatus.state}`} role="img" aria-label={statusText} title={statusText} />
           {roomBack
-            ? <a className="room-back" href={roomBack} title="Back to the studio, at the instrument you left">Back to the room</a>
-            : roomName() && !solo && roomDoor && <a className="room-back" href={roomDoor} title="This sesh as a 3D room: walk about, and sit at an instrument to play its track">Walk in</a>}
+            ? <a className="room-back" href={roomBack} title="Back to the studio, at the instrument you left"><Glyph d={DOOR} /><span>Back to the room</span></a>
+            : roomName() && !solo && roomDoor && <a className="room-back" href={roomDoor} title="This sesh as a 3D room: walk about, and sit at an instrument to play its track"><Glyph d={DOOR} /><span>Walk in</span></a>}
         </div>, shell.menu.mid)}
       {narrow ? <div className="phone-bar">{transport}</div> : createPortal(transport, shell.menu.mid)}
       {createPortal(
