@@ -4,38 +4,19 @@
 // reads what needs sign-in, then opens the chat: half the screen, all of it (above the keyboard) while typing. The letters
 // walk nobody, the laptop sees the line pop up and then deleted by the phone (the room's maker), and with its chat open but the room pressed, its keys walk again. Then, with the walk-through's
 // test set on the PA, walking off makes it quieter, and tuned in to the stage it stays at full level wherever they stand.
-import { afterAll, expect, setDefaultTimeout, test } from "bun:test";
+import { expect, setDefaultTimeout, test } from "bun:test";
 import { load, openTab, until } from "../../../scripts/chrome.ts";
 import { fadeSlice } from "../src/studio/hear.ts";
 import { chrome, hasChrome, noDraws, useBrowser, vite } from "./browser-kit.ts";
-import { setup, useWorld, type Sock } from "./world-kit.ts";
+import { worldBridge } from "./world-bridge.ts";
+import { useWorld } from "./world-kit.ts";
 
 setDefaultTimeout(240_000); // two jam rooms in software GL on CI's runners
 useBrowser("--autoplay-policy=no-user-gesture-required");
 useWorld();
 
-/** The room's World behind a real socket: each page's /ws is sent here. */
-let room: ReturnType<typeof setup> | null = null;
-let joined: Promise<unknown> = Promise.resolve(), people = 0;
-const bridge = Bun.serve<{ query: string; sock: Promise<Sock> | null }, never>({
-  port: 0, hostname: "127.0.0.1",
-  fetch: (req, server) => (server.upgrade(req, { data: { query: new URL(req.url).search.slice(1), sock: null } }) ? undefined : new Response("no", { status: 400 })),
-  websocket: {
-    open(ws) {
-      // one join at a time: the newest socket the World holds is this one
-      ws.data.sock = joined.then(async () => {
-        const { join } = await (room ??= setup({}, "social-hear")), { ws: sock } = await join({ "X-User-Id": `u${++people}` }, "", ws.data.query);
-        for (const m of sock.sent) ws.send(JSON.stringify(m));
-        sock.send = (m: string) => void ws.send(m);
-        return sock;
-      });
-      joined = ws.data.sock;
-    },
-    async message(ws, raw) { const sock = await ws.data.sock; if (sock && room) (await room).world.webSocketMessage(sock, typeof raw === "string" ? raw : new Uint8Array(raw).buffer); },
-    async close(ws) { const sock = await ws.data.sock; if (sock && room) (await room).leave(sock); },
-  },
-});
-afterAll(() => void bridge.stop(true));
+/** The World behind a real socket: each page's /ws is sent here. */
+const bridge = worldBridge();
 
 type Chat = { open: boolean; unread: number; lines: { mine: boolean; text: string }[] };
 type Me = { x: number; z: number };

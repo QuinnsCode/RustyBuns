@@ -21,7 +21,7 @@ export const WEAVE: Weave = Weave(weave);
 /** What a moment knows that the save does not: the time, where you stand, the hour, how many of you there are. */
 export interface Ctx { now: number; n: number; k: number; night?: boolean; party?: number }
 /** One of a team as the fight needs it. */
-export interface Foe { id: string; level: number; title?: string }
+export interface Foe { id: string; level: number; title?: string; /** The arena it is in, when not the region's (regions.ts ALL_SKINS). */ at?: string }
 
 const HOUR = 3_600_000, DAY = 24 * HOUR;
 /** A beaten post asks for another go after this long. */
