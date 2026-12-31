@@ -8,12 +8,12 @@ import type { Body } from "./wardrobe.ts";
 export type Stance = NonNullable<Body["stance"]>;
 
 /**
- * Where a wrist goes. `front`, `back`: off the front or the back of the trunk at (x, y); `side`: off its side; `out`: free of
+ * Where a wrist goes. `front`, `back`: off the front or the back of the trunk at (x, y); `side`: off its side; `hang`: at the end of a straight arm, whatever its length; `out`: free of
  * it, from the middle. x is in half shoulder-widths towards the hand's own side (negative crosses over), y is 0 at the
  * waist and 1 at the shoulder, off is metres from the cloth on a 1.75 m body. `elbow` is which way it points, and
  * `point` is where the fingers point; left out, they follow the forearm.
  */
-interface Hand { on: "front" | "back" | "side" | "out"; x?: number; y: number; off: number; elbow: [out: number, up: number, ahead: number]; point?: [out: number, up: number, ahead: number] }
+interface Hand { on: "front" | "back" | "side" | "hang" | "out"; x?: number; y?: number; off: number; elbow: [out: number, up: number, ahead: number]; point?: [out: number, up: number, ahead: number] }
 interface Pose {
   R?: Hand; L?: Hand;
   /** Radians: chin up (+) or down, the head turned and tipped to their left, the chest thrown out (-) or bowed (+), and turned. */
@@ -26,11 +26,11 @@ interface Pose {
 
 const both = (h: Hand): Pick<Pose, "R" | "L"> => ({ R: h, L: h });
 const onHip: Hand = { on: "side", y: 0.03, off: 0.1, elbow: [1, 0, -0.45], point: [-0.9, -0.4, 0.15] };
-const atSide: Hand = { on: "side", y: -0.72, off: 0.055, elbow: [0.3, 0, -1], point: [-0.05, -1, 0.1] };
+const atSide: Hand = { on: "hang", off: 0.02, elbow: [0.3, 0, -1], point: [-0.05, -1, 0.1] };
 const inBelt: Hand = { on: "front", x: 0.86, y: 0.02, off: 0.05, elbow: [1, 0, -0.55], point: [-0.75, -0.6, 0] };
 
 const POSES: Record<Stance, Pose> = {
-  attention: { ...both({ on: "side", y: -0.73, off: 0.045, elbow: [0.1, 0, -1] }), grip: [1, 1], chin: 0.05, bow: -0.05, feet: -0.02, toes: 0.3 },
+  attention: { ...both({ on: "hang", off: 0.01, elbow: [0.1, 0, -1] }), grip: [1, 1], chin: 0.05, bow: -0.05, feet: -0.02, toes: 0.3 },
   imperious: { R: { on: "front", x: 0.3, y: 0.16, off: 0.05, elbow: [1, 0, -0.5], point: [-0.95, 0.15, 0.1] }, L: { on: "back", x: 0.05, y: 0.05, off: 0.05, elbow: [1, 0, -0.4] }, chin: 0.2, bow: -0.09, look: -0.12, toes: 0.25 },
   behindBack: { ...both({ on: "back", x: 0.04, y: 0.02, off: 0.05, elbow: [1, 0, -0.6] }), chin: -0.02, bow: -0.05, feet: 0.05, toes: 0.2 },
   clasped: { R: { on: "front", x: 0.3, y: -0.14, off: 0.095, elbow: [1, 0, -0.6], point: [-0.9, -0.35, 0] }, L: { on: "front", x: 0.24, y: -0.2, off: 0.05, elbow: [1, 0, -0.6], point: [-0.9, -0.25, 0] }, grip: [0.45, 0.3], chin: 0.04, bow: -0.03, toes: 0.2 },
@@ -49,7 +49,7 @@ const POSES: Record<Stance, Pose> = {
   helmetUnderArm: { L: { on: "out", x: 1.02, y: 0.02, off: 0.1, elbow: [0.7, 0, -1], point: [-0.35, 0.35, 1] }, R: onHip, grip: [1, 0.45], chin: 0.08, look: -0.18, tip: 0.05, bow: -0.05, feet: 0.09, toes: 0.3 },
   braced: { ...both({ on: "side", y: -0.3, off: 0.17, elbow: [1, 0, -0.5] }), grip: [1, 1], chin: -0.06, bow: 0.04, feet: 0.17, toes: 0.35 },
   openHands: { ...both({ on: "out", x: 1.35, y: 0.02, off: 0.27, elbow: [0.4, -1, -0.8], point: [0.45, -0.1, 1] }), grip: [0.12, 0.12], chin: -0.05, tip: 0.06, toes: 0.2 },
-  fistOnHeart: { R: { on: "front", x: 0.02, y: 0.62, off: 0.06, elbow: [1, -0.3, 0.1], point: [-1, 0.15, -0.1] }, L: { on: "side", y: -0.72, off: 0.055, elbow: [0.3, 0, -1], point: [-0.05, -1, 0.1] }, grip: [1, 1], chin: -0.14, bow: 0.07, look: 0.1, feet: 0.1, toes: 0.25 },
+  fistOnHeart: { R: { on: "front", x: 0.02, y: 0.62, off: 0.06, elbow: [1, -0.3, 0.1], point: [-1, 0.15, -0.1] }, L: { on: "hang", off: 0.02, elbow: [0.3, 0, -1], point: [-0.05, -1, 0.1] }, grip: [1, 1], chin: -0.14, bow: 0.07, look: 0.1, feet: 0.1, toes: 0.25 },
   thumbsInBelt: { ...both(inBelt), grip: [0.85, 0.85], chin: 0.08, tip: -0.13, bow: -0.09, feet: 0.1, toes: 0.4 },
   handToChin: { R: { on: "out", x: 0.14, y: 1.12, off: 0.15, elbow: [0.5, -1, 0.2] }, L: { on: "front", x: -0.25, y: 0.28, off: 0.07, elbow: [1, -0.7, 0.2] }, grip: [0.6, 0.4], chin: -0.12, look: 0.2, tip: 0.08, bow: 0.05, toes: 0.2 },
   datapadUnderArm: { L: { on: "side", y: 0.1, off: 0.065, elbow: [1, 0, -0.9], point: [-0.15, -0.35, 1] }, R: inBelt, grip: [0.85, 0.15], chin: -0.02, tip: 0.12, bow: 0.05, turn: -0.1, feet: 0.05, toes: 0.4 },
@@ -73,15 +73,16 @@ function trunk(d: Dims, y: number) {
 
 /** A hand's wrist on this body, from the chest's joint; `s` is 1 on their left. */
 export function wristAt(d: Dims, hand: Hand, s: number): THREE.Vector3 {
-  const y = d.torso.waist.y + (d.shoulderY - d.torso.waist.y) * hand.y, at = trunk(d, y), off = hand.off * d.k;
+  const c = d.joints.chest;
+  if (hand.on === "hang") return new THREE.Vector3((Math.max(d.shoulderX, d.torso.hip.w + 0.04 * d.k) + hand.off * d.k) * s - c[0], d.shoulderY - (d.upper + d.fore) * 0.985 - c[1], 0.03 * d.k - c[2]);
+  const y = d.torso.waist.y + (d.shoulderY - d.torso.waist.y) * (hand.y ?? 0), at = trunk(d, y), off = hand.off * d.k;
   let x = (hand.x ?? 0) * d.shoulderX, z = off;
-  if (hand.on === "side") { x = Math.max(at.w, hand.y < -0.3 ? d.shoulderX * 0.9 : 0) + off; z = 0.01 * d.k; }
+  if (hand.on === "side") { x = Math.max(at.w, (hand.y ?? 0) < -0.3 ? d.shoulderX * 0.9 : 0) + off; z = 0.01 * d.k; }
   else if (hand.on !== "out") {
     // the trunk is rounder than a box: it falls away to its sides
     const round = Math.sqrt(1 - Math.min(0.96, Math.abs(x) / at.w) ** 2.3), mid = (at.f + at.b) / 2;
     z = hand.on === "front" ? mid + (at.f - mid) * round + off : mid + (at.b - mid) * round - off;
   } else z = Math.max(0, at.f * 0.4) + off;
-  const c = d.joints.chest;
   return new THREE.Vector3(x * s - c[0], y - c[1], z - c[2]);
 }
 

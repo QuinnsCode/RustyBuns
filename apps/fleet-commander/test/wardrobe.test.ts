@@ -77,6 +77,11 @@ test("a stance puts the hands where it says on every body, holds at any second, 
     if (p.body.stance === "behindBack") expect(Math.max(R.z, L.z)).toBeLessThan(chest.z - 0.08);
     if (p.body.stance === "folded") { expect(R.x).toBeGreaterThan(0); expect(L.x).toBeLessThan(0); expect(Math.min(R.z, L.z)).toBeGreaterThan(chest.z + 0.1); }
     if (p.body.stance === "fistsOnHips") expect([p.id, R.x < -0.12 && L.x > 0.12 && Math.abs(R.y - L.y) < 0.04]).toEqual([p.id, true]);
+    if (p.body.stance === "attention") for (const n of ["R", "L"]) {
+      // seen from the side too: the elbow is all but straight
+      const elbow = at(`fore${n}`), up = at(`arm${n}`).sub(elbow), down = at(`hand${n}`).sub(elbow);
+      expect(up.angleTo(down)).toBeGreaterThan(2.7);
+    }
     crew.at(walk, 2);
     const free = at("handR");
     expect([p.id, Math.abs(free.x) > 0.12 && free.y < at("spine").y + 0.1]).toEqual([p.id, true]);
