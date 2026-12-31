@@ -98,9 +98,9 @@ In the films a ship is worn down properly before she burns: shield, then plating
 No film is rendered in full until the owner has approved its stills, one a shot, with the line under each. Fewer, longer shots. The gun and its target share a frame.
 
 ## The Alkatra film is final
-`ruling` · also: finished film, change Alkatra, script · see: scenes/alkatra.json · ruled: 2026-12-30
+`ruling` · also: finished film, change Alkatra, script, more realism, realistic · see: scenes/alkatra.json · ruled: 2026-12-30
 
-Don't change its script or its staging. This is about the film, not the Alkatra battle.
+Its script and staging are final. More realism is still wanted, in it and in Byrne: the owner said both "were fine they just need more and more realism". The plan is on #8459. This is about the film, not the Alkatra battle.
 
 ## Byrne's sniper
 `ruling` · also: stealth ship, ice, needle, camera shake, beacon, slug, hidden enemy · see: scenes/byrne.json · ruled: 2026-12-29
