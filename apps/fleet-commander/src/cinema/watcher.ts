@@ -23,6 +23,10 @@ function figure(who: string, wears: string | undefined, pose: Pose, coarse = 1):
   return f;
 }
 
+const seated = (who: string) => figure(who, undefined, "seated", 2.3);
+/** Whoever stands on his deck. The first is always him, his hands behind his back. */
+const stood = (s: { who?: string | undefined; wears?: string | undefined }, him: boolean) => figure(s.who ?? HIM, s.wears, him ? "clasped" : s.who === "cast.flagcaptain" ? "slate" : "hang");
+
 /** The room: posts, sill and head of the window, the rail he stands at, and the stations below it. */
 function room(): Clay {
   const c = new Clay(), rnd = seeded(77), C = (h: number) => new THREE.Color(h);
@@ -116,9 +120,16 @@ export class Watcher {
     const glass = new THREE.Mesh(new THREE.PlaneGeometry(12, GLASS.head - GLASS.sill).translate(0, (GLASS.head + GLASS.sill) / 2, GLASS.z + 0.01), new THREE.ShaderMaterial({ uniforms: { ...this.light }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexShader: "varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }", fragmentShader: PANE }));
     for (const m of [walls, screens, glass]) { m.frustumCulled = false; this.root.add(m); this.set.push(m); }
     CREW.forEach(({ who, x, tint: hue }, i) => {
-      const p = this.person(`crew ${i}`, figure(who, undefined, "seated", 2.3), 0.8, 1.6);
+      const p = this.person(`crew ${i}`, seated(who), 0.8, 1.6);
       p.own.uGlow.value.set(hue).multiplyScalar(0.12); p.own.uGlowAt.value.set(x, 0.32, PIT.z - 0.6);
     });
+  }
+
+  /** Everybody this film's bridge will show, modelled before it starts: at the first look it stopped the film for most of a
+   *  second. One at a time, so the page still answers in between, and no more once nobody is `waiting` for them. */
+  static async ready(bridges: readonly Bridge[], waiting: () => boolean) {
+    const all = [...CREW.map(({ who }) => () => seated(who)), ...bridges.flatMap((b) => [b, ...(b.others ?? [])].map((s, i) => () => stood(s, i === 0)))];
+    for (const one of all) { await new Promise((r) => setTimeout(r)); if (!waiting()) return; one(); }
   }
 
   private person(key: string, f: Figure, shade: number, fill: number) {
@@ -148,7 +159,7 @@ export class Watcher {
     CREW.forEach(({ x }, i) => { const p = this.people.get(`crew ${i}`); if (p) this.stand(p, x, PIT.drop + (1 - low) * 0.9, PIT.z, 0.05 * Math.sin(t * 0.13 + i * 2), t, i * 5.3 + 2, 0.22 * Math.sin(t * 0.21 + i * 1.9), 0.12); });
     for (const [i, s] of [{ ...on, side, ahead: on.ahead ?? 0 }, ...(on.others ?? [])].entries()) {
       // The first is always him: his hands behind his back, and in the dark whatever is lit.
-      const who = s.who ?? HIM, him = i === 0, key = `${him} ${who} ${s.wears}`, p = this.people.get(key) ?? this.person(key, figure(who, s.wears, him ? "clasped" : who === "cast.flagcaptain" ? "slate" : "hang"), him ? 0.42 : 1, him ? 1 : 1.5);
+      const who = s.who ?? HIM, him = i === 0, key = `${him} ${who} ${s.wears}`, p = this.people.get(key) ?? this.person(key, stood(s, him), him ? 0.42 : 1, him ? 1 : 1.5);
       p.mesh.visible = true;
       p.own.uGlow.value.setRGB(0.012, 0.024, 0.032).multiplyScalar(him ? 1.4 : 1.6); p.own.uGlowAt.value.set(s.side * 0.8, 0.75, -1.3 - s.ahead);
       // How far round the camera already sees them: he turns his back into it, and nobody comes past three-quarters.

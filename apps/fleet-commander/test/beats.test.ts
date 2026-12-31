@@ -146,14 +146,24 @@ test("the story by system: at Corvanth the flag captain's first question comes t
 });
 
 test("a chase plays its first system's film, and the battle that loses your flagship ends it on our death", async () => {
-  const tab = await openTab(chrome.cdp, { w: 1000, h: 700 });
+  // Which film comes up, not its picture: a small window is quick to draw in software.
+  const tab = await openTab(chrome.cdp, { w: 480, h: 320 });
   await load(chrome.cdp, tab, `${vite.url}?scenes=on`, 0);
   await waitFor(tab, "the game", "!!window.fleetCommander?.state().battle", 60_000);
 
-  // Seed 9, fought with no orders given: the flagship falls at the first system's anchorage. Every scene on the way is skipped.
+  // Seed 9, fought with no orders given: two battles won, and the flagship falls in the third, at the first system's
+  // anchorage. Every scene on the way is skipped. Each battle is waited for by what it leaves behind, so a miss names it.
   await tab.eval("(fleetCommander.campaign(9), 0)");
-  await waitFor(tab, "our death", await stepper(tab, "up === 'our-end'"), 60_000);
-  const seen = await tab.eval<string[]>("window.__seen");
+  const seen: string[] = [];
+  for (const [what, done] of [
+    ["the first battle won", "s.chase.phase === 1"],
+    ["the second battle won", "s.chase.phase === 2"],
+    ["the flagship lost", "s.chase.outcome === 'lost'"],
+    ["our death", "up === 'our-end'"],
+  ] as const) {
+    await waitFor(tab, what, await stepper(tab, done), 30_000);
+    seen.push(...await tab.eval<string[]>("window.__seen"));
+  }
   expect(seen).toContain("alkatra");
   expect(seen.at(-1)).toBe("our-end");
   expect(await tab.eval<string | null>("fleetCommander.state().chase.outcome")).toBe("lost");
