@@ -85,7 +85,7 @@ import { VideoScreens, mountVideoPanel, sourceOf, toggled } from "./video-screen
 import { addedThing, dropAdded, screenMiddle } from "./added-3d.ts";
 import { mountAddCard, mountAddPanel } from "./add-panel.ts";
 import { mountArrange, type Arrange } from "./arrange.ts";
-import { copied, posed, poseOf, settle, type Bounds } from "./arrange-plan.ts";
+import { copied, posed, poseOf, settle, stepsOf, undone, type Bounds, type Step } from "./arrange-plan.ts";
 import { bassReach, bassSynth, keysKind, keysSynth, madeKind, seedOf } from "./gear-models.ts";
 import { mountSeatBar, type SeatState } from "./seat-bar.ts";
 import { designDesk } from "./design-desk.ts";
@@ -1483,10 +1483,33 @@ function addThing(id: AddableId, want?: Form, setup?: PlacedSetup): { ok: true; 
   const added: Added = { key: `${id.slice(0, 20)}-${Date.now().toString(36)}`, id, form, at: [at[0], at[1]], yaw, ...(setup && { setup }) };
   const full = tooMuch([...now, added]);
   if (full) return { ok: false, why: full };
-  player.edit({ t: "added", added: [...now, added] });
+  editAdded([...now, added]);
   addSpot = null;
   flash = { text: touch ? "Hold a finger on it to move it" : "Right-click it to move it", until: performance.now() + 4000 };
   return { ok: true, added };
+}
+/** Your edits to what's added, oldest first, for undo. This page's own: it takes back nobody else's. */
+const addedSteps: Step[][] = [];
+/** Everything you do to what's added goes through here: the room is told, and undo can take it back. */
+function editAdded(added: Added[]) {
+  const steps = stepsOf(project.added ?? [], added);
+  if (!steps.length) return;
+  addedSteps.push(steps);
+  if (addedSteps.length > 100) addedSteps.shift();
+  player.edit({ t: "added", added });
+}
+/** Take back the last thing you did to what's added that still stands. Why not, or null. */
+function undoAdded(): string | null {
+  if (!may(player).play) return "Listen only: the leader hasn't let you play";
+  for (let steps = addedSteps.pop(); steps; steps = addedSteps.pop()) {
+    const list = undone(project.added ?? [], steps);
+    if (!list) continue;
+    const full = tooMuch(list);
+    if (full) { addedSteps.push(steps); return full; }
+    player.edit({ t: "added", added: list });
+    return null;
+  }
+  return "Nothing to undo in this room";
 }
 /** The room what's added stays inside. */
 const addBounds = (): Bounds => ({ w: def.size.w, d: def.size.d, up: def.outdoor ? MAX_LIFT : clamp(def.size.h - 0.5, 0, MAX_LIFT) });
@@ -1503,7 +1526,7 @@ function arrangeThing(g: { key: string; at?: number[]; turn?: number; up?: numbe
   if (!a) return { ok: false, why: "That isn't in the room" };
   const was = poseOf(a);
   list = posed(list, key, settle({ at: [g.at?.[0] ?? was.at[0], g.at?.[1] ?? was.at[1]], yaw: g.turn === undefined ? was.yaw : (g.turn * Math.PI) / 180, y: g.up ?? was.y }, addBounds()));
-  player.edit({ t: "added", added: list });
+  editAdded(list);
   return { ok: true, added: list.find((x) => x.key === key) ?? a };
 }
 /** The added thing nearest you, or null. */
@@ -1512,7 +1535,7 @@ function removeThing(key: string): string | null {
   if (!may(player).play) return "Listen only: the leader hasn't let you play";
   const now = project.added ?? [];
   if (!now.some((x) => x.key === key)) return "That isn't in the room";
-  player.edit({ t: "added", added: now.filter((x) => x.key !== key) });
+  editAdded(now.filter((x) => x.key !== key));
   return null;
 }
 /** Change a video screen's video for everyone in the room: `change` gives the new one, or why not. */
@@ -1522,7 +1545,7 @@ function editVideo(key: string, change: (v: ScreenVideo | undefined) => ScreenVi
   if (!a || !ADDABLES[a.id].video) return "That isn't a video screen in this room";
   const v = change(a.video);
   if (typeof v === "string") return v;
-  player.edit({ t: "added", added: now.map((x) => (x.key === key ? { ...x, video: v } : x)) });
+  editAdded(now.map((x) => (x.key === key ? { ...x, video: v } : x)));
   return null;
 }
 /** Put a pasted YouTube link (or id) or a video file's address on a screen, playing from its start. */
@@ -1619,6 +1642,8 @@ addCommands([
       const g = check(obj({ key: str(32), at: opt(arr(num(-1000, 1000), 2, { min: 2 })), turn: opt(num(-3600, 3600)), up: opt(num(0, 100)), copy: opt(bool()) }), args);
       return g ? arrangeThing(g) : { ok: false, why: "key: a string; at: [x, z]; turn, up: numbers; copy: true or false" };
     } },
+  { group: "Add", name: "studio_undo_added", icon: "undo-2", title: "Undo in this room", description: "Take back the last thing you added, moved, turned, lifted or took out in this room, for everyone in it (needs play). Again takes back the one before. Nobody else's changes are touched.",
+    execute: () => { const why = undoAdded(), r = why ? { ok: false as const, why } : { ok: true as const }; say(r); return r; } },
   { group: "Add", name: "studio_remove", palette: false, title: "Take a thing out of the room",
     description: "Take an added thing away by its key (studio_added lists them), for everyone in the room (needs play).",
     inputSchema: { type: "object", properties: { key: { type: "string" } }, required: ["key"] },
@@ -2643,7 +2668,7 @@ if (here) arrange = mountArrange({
   canvas, camera, scene, group: addedGroup, bounds: addBounds,
   added: () => project.added ?? [],
   barred: () => (may(player).play ? null : "Listen only: the leader hasn't let you play"),
-  change: (added) => player.edit({ t: "added", added }),
+  change: editAdded, undo: undoAdded, undoable: () => addedSteps.length > 0,
   addAt: (at) => { addPanel?.toggle(true); addSpot = at; },
   rebuild: () => (owner() ? () => void openBuild() : null),
   look: (dx, dy) => { jam.me.yaw -= dx * 0.004 * ctl.lookX; jam.me.pitch = clamp(jam.me.pitch - dy * 0.004 * ctl.lookY * (ctl.invertY ? -1 : 1), -1.2, 1.1); },
