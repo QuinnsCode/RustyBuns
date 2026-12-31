@@ -162,13 +162,14 @@ function cut(rest: THREE.Object3D): Dressed | undefined {
 }
 
 /** The player's own colour, and whether others are there to be told apart from. */
-export interface Mark { hex: number; room: boolean }
+export interface Mark { hex: number; room: boolean; /** How much light the clothes take, 0 to 1 (1 if left out): a film's night can be brighter than the world's. */ dim?: number }
 const cloths = new Map<string, THREE.MeshStandardMaterial>();
 /** The cloth, with `mark` for the pieces that are in the player's own colour: one material a colour. */
 function cloth(mark: Mark) {
-  const key = `${mark.hex}:${mark.room}`; let m = cloths.get(key);
+  const dim = mark.dim ?? 1, key = `${mark.hex}:${mark.room}:${dim}`; let m = cloths.get(key);
   if (!m) {
     m = new THREE.MeshStandardMaterial({ name: "bearer", vertexColors: true, roughness: 0.88, metalness: 0, side: THREE.DoubleSide });
+    m.color.setScalar(dim);
     // its own colour, a little, so it is never a black shape at night; more where a piece is lit
     // a dye is deeper than the light the ground hums in, or daylight washes it out
     const dye = new THREE.Color(mark.hex), hsl = dye.getHSL({ h: 0, s: 0, l: 0 }, THREE.SRGBColorSpace); if (mark.room) dye.setHSL(hsl.h, Math.min(1, hsl.s * 1.25), hsl.l * 0.72, THREE.SRGBColorSpace);

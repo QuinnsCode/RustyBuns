@@ -86,7 +86,7 @@ export function set(env: THREE.Texture | null, low: boolean) {
     spot.intensity = 260 * k * cast; spot.target.position.set(LAMP[0] + Math.cos(a) * 100, LAMP[1] - 100 * Math.tan(dip), LAMP[2] + Math.sin(a) * 100);
     flare.on(LAMP); flare.material.opacity = 0.85 * k; if (lit.glass.material instanceof THREE.MeshStandardMaterial) lit.glass.material.emissiveIntensity = 0.02 + 1.6 * k;
   };
-  const you = kit.you(true), lamp = lantern(kit);
+  const you = kit.you(0.4), lamp = lantern(kit);
   // the fleet: a hull, a mast, a sail each, and a lamp at the masthead
   const FLEET: readonly P[] = [[-30, 0, -238], [52, 0, -188], [-10, 0, -168], [34, 0, -146], [92, 0, -226], [-4, 0, -262], [30, 0, -214], [70, 0, -152], [118, 0, -190], [-64, 0, -252], [66, 0, -264], [150, 0, -246]];
   const fleet = FLEET.slice(0, low ? 9 : 12).map((at, i) => ({ at, way: 0.5 + 0.7 * Math.sin(i * 2.3), boat: kit.prop(new THREE.Mesh(sailboat(i), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: THREE.DoubleSide }))), lamp: kit.prop(kit.glow(0xff9a3a, 3.4, 0.9)) }));

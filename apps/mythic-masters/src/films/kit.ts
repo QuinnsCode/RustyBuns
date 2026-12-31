@@ -206,9 +206,8 @@ export class Kit {
   private join<T extends { hide: () => void; dispose?: () => void }>(o: T): T { this.cast.push(o); return o; }
   /** The beast the game ships, `size` times its own height. */
   beast(id: string, size = 1): Actor { return this.join(new Actor(this, id, size)); }
-  /** You, the bearer, the Book in your hand. */
-  /** You: `dressed` as you are in the world when you walk alone, or the black figure. */
-  you(dressed = false): You { return this.join(new You(this, dressed)); }
+  /** You, the bearer, the Book in your hand: the black figure, or with `light` in what you wear in the world when you walk alone, its colours that much as bright. */
+  you(light = 0): You { return this.join(new You(this, light)); }
   person(build: keyof typeof BUILDS, outfit: Outfit, palette: Palette, seed: number): Person { return this.join(new Person(this, build, outfit, palette, seed)); }
   book(size = 1): Tome { return this.join(new Tome(this, size)); }
   /** A piece of the set only some shots have: hidden until `on()` in that frame. `dispose` frees what the set can't see is its own. */
@@ -354,11 +353,11 @@ export class You {
   private readonly rim = new THREE.PointLight(0xc4d4ff, 0, 3, 1.6);
   private mixer: THREE.AnimationMixer | null = null;
   private readonly acts = new Map<string, THREE.AnimationAction>();
-  constructor(kit: Kit, dressed: boolean) {
+  constructor(kit: Kit, light: number) {
     kit.scene.add(this.body, this.rim);
     kit.jobs.push(bearerModel().then((m) => {
       if (!m) return;
-      const fig = cloneRig(m.scene); fig.rotation.y = Math.PI / 2; if (dressed) dress(m.scene, fig, { hex: BLOOD_HEX, room: false }); fig.traverse((o) => { if (o instanceof THREE.Mesh) o.frustumCulled = false; });
+      const fig = cloneRig(m.scene); fig.rotation.y = Math.PI / 2; if (light) dress(m.scene, fig, { hex: BLOOD_HEX, room: false, dim: light }); fig.traverse((o) => { if (o instanceof THREE.Mesh) o.frustumCulled = false; });
       this.body.add(fig); this.mixer = new THREE.AnimationMixer(fig);
       for (const c of m.clips) { const a = this.mixer.clipAction(c); a.play(); this.acts.set(c.name, a); }
     }));
