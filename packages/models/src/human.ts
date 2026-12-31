@@ -1701,8 +1701,10 @@ reflectedLight.directSpecular += hEye * (hGlint * 2.2 + 0.12 * pow(1.0 - saturat
 /** The painted look's bands and its range of light (below), in GLSL: wants `pBrush`, `hSkin`, `hHair`, `hEye` and `hOil`. */
 const BANDS = `
 const vec3 pY = vec3(0.299, 0.587, 0.114);
-vec3 pBase = diffuseColor.rgb;
-float pD = dot(reflectedLight.directDiffuse, pY), pI = dot(reflectedLight.indirectDiffuse, pY);
+// smoothing at a figure's edge can carry a colour just below zero, and a root or power of that is one broken pixel, which
+// the studio's glow spreads into a black block: so colour and light stop at zero
+vec3 pBase = max(diffuseColor.rgb, vec3(0.0));
+float pD = max(dot(reflectedLight.directDiffuse, pY), 0.0), pI = max(dot(reflectedLight.indirectDiffuse, pY), 0.0);
 float pS = pD / (pD + pI + 0.0001) + pBrush;
 float pT = sqrt((pD + pI) / (dot(pBase, pY) + 0.001));
 // skin's light, held between the least and the most this tone still shows its own colour in (pY0: how light the tone is)
