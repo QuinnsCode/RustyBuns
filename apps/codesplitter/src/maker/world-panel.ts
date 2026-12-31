@@ -40,6 +40,8 @@ export function worldPanel(files: Files, say: (words: string) => void, redraw: (
   }));
 
   const button = (text: string, onclick: () => void, className = "") => el("button", { type: "button", textContent: text, onclick, className });
+  /** Puts one more in: a plus before its name, so it isn't taken for the one already there. */
+  const adder = (kind: string, onclick: () => void) => { const b = button(kind, onclick, "add"); b.ariaLabel = `Put in a ${kind}`; return b; };
   const row = (...kids: Node[]) => el("div", { className: "row" }, ...kids);
   /** A slider that says its value as it moves and saves when it is let go. */
   function slider(name: string, now: number, o: { min: number; max: number; step: number; says: (v: number) => string }, done: (v: number) => void) {
@@ -68,7 +70,7 @@ export function worldPanel(files: Files, say: (words: string) => void, redraw: (
     return [
       slider("Time of day", hour ?? 22, { min: 0, max: 24, step: 0.5, says: clock }, (h) => void change({ do: "hour", hour: h })),
       el("h3", { textContent: "Put one in" }),
-      row(...shown.map((k) => button(k, () => void change({ do: "add", thing: { kind: k, x: Math.round((0.15 + ((things.length * 0.37) % 0.7)) * 100) / 100 } }))),
+      row(...shown.map((k) => adder(k, () => void change({ do: "add", thing: { kind: k, x: Math.round((0.15 + ((things.length * 0.37) % 0.7)) * 100) / 100 } }))),
         ...(kinds.length > shown.length ? [button("More", () => { more = true; redraw(); })] : [])),
       ...(things.length ? [el("h3", { textContent: "What is there" }), row(...things.map((x, i) => button(called(things, i), () => { picked = i; say(""); redraw(); })))] : []),
     ];

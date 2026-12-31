@@ -150,7 +150,10 @@ test.skipIf(!browser)("World shows itself when the game has a place: put a house
   await until(`document.querySelector(".said").textContent.startsWith("Saved")`, "saved");
   expect((await file()).things).toEqual([{ kind: "house", x: 0.1 }, { kind: "tree", x: 0.8 }]);
   await press("Done");
-  await press("tree");
+  // Two buttons say tree now: one puts another in, and this one is the tree that stands there.
+  await until(`document.querySelectorAll("#next .row button:not(.add)").length === 2`, "what is there");
+  await ev(`[...document.querySelectorAll("#next .row button:not(.add)")][1].click()`);
+  await until(`document.querySelector("#next h2")?.textContent === "The tree"`, "the tree, picked");
   await press("Take it out");
   await until(`window.maker.state().world.things.length === 1`, "the tree gone");
   expect((await file()).things).toEqual([{ kind: "house", x: 0.1 }]);
