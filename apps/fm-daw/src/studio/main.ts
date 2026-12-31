@@ -2556,7 +2556,7 @@ const social = here ? mountSocial({
   opened: () => { chatBox?.open(false); releaseAll(); keys.clear(); document.exitPointerLock?.(); },
 }) : null;
 const chatBox = here ? mountChat({
-  send: (text) => net?.chat({ t: "say", text }), online: () => status.state === "online", maySpeak: () => may(player).speak,
+  send: (text) => net?.chat({ t: "say", text }), unsay: (id) => net?.chat({ t: "unsay", id }), online: () => status.state === "online", maySpeak: () => may(player).speak,
   opened: () => { social?.open(false); releaseAll(); keys.clear(); document.exitPointerLock?.(); },
 }) : null;
 addCommands([

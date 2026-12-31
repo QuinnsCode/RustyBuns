@@ -48,7 +48,9 @@ What this round did not do, and where it would go next:
   `--profile <dir>` writes a CPU and a heap flame graph of each walk (`.cpuprofile`, `.heapprofile`: DevTools or
   speedscope open them) and prints the hottest functions, so a round can say where its frames went. The first one said
   it: a beast's IK (`closed-chain-ik`'s solver) is most of a frame, about 2 ms each, so a friend's line-up poses every
-  other frame with half the iterations (`Walker3d.lod`).
+  other frame with half the iterations (`Walker3d.lod`). Most of what the solver multiplied was zeros;
+  `packages/rig/src/solver-math.ts` skips them, with the very same poses (#8282). `--dev` measures on the dev server, for a
+  Mac that must not build.
 
 ## The plan in one line
 

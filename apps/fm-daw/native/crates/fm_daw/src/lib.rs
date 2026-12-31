@@ -580,9 +580,12 @@ impl Engine {
     /// Interleaved stereo into `out`; with `send`, also the Space send bus
     /// (each track times its SEND, after pan, its insert and master), and with `send2` the desk's
     /// aux 2 bus the same way (each track times its SEND2). `keys` (laid out as `taps`) is each track's sound the
-    /// engine doesn't play, for the sidechain's follower only.
-    pub fn render(&mut self, out: &mut [f32], mut send: Option<&mut [f32]>, mut taps: Option<&mut [f32]>, mut send2: Option<&mut [f32]>, keys: Option<&[f32]>, frames: usize) {
+    /// engine doesn't play, for the sidechain's follower only. `sides`: the two sides of each track tapped out of the
+    /// sum, before pan and as loud as its tap (engine.ts `render`).
+    #[allow(clippy::too_many_arguments)]
+    pub fn render(&mut self, out: &mut [f32], mut send: Option<&mut [f32]>, mut taps: Option<&mut [f32]>, mut send2: Option<&mut [f32]>, keys: Option<&[f32]>, mut sides: Option<&mut [f32]>, frames: usize) {
         let mut n = frames.min(out.len() / 2);
+        if let Some(s) = sides.as_deref() { n = n.min(s.len() / TRACKS / 2); }
         if let Some(s) = keys { n = n.min(s.len() / TRACKS); }
         if let Some(s) = send.as_deref() { n = n.min(s.len() / 2); }
         if let Some(s) = send2.as_deref() { n = n.min(s.len() / 2); }
@@ -601,6 +604,8 @@ impl Engine {
                 for t in 0..TRACKS {
                     let gain_target = if self.tracks[t].muted { 0.0 } else { self.tracks[t].params[P_GAIN] };
                     self.tracks[t].gain_now += (gain_target - self.tracks[t].gain_now) * GAIN_SMOOTH;
+                    // a track tapped out of the sum is panned at its tap, so its two sides come out whole
+                    let (pl, pr) = if self.tap_now[t] == 1 { (1.0, 1.0) } else { (self.tracks[t].pan_l, self.tracks[t].pan_r) };
                     let algo = self.tracks[t].params[P_ALGO] as usize;
                     let carriers = CARRIERS[algo];
                     let nc = (carriers[0] + carriers[1] + carriers[2] + carriers[3]) as f64;
@@ -979,12 +984,12 @@ impl Engine {
                         let mut q = cp + CH_RATE[cm] / sr; q -= q.floor(); tr.ch_ph = q;
                         if cm == 7 {
                             let s = (TAU * cp).sin();
-                            ml = mono * (1.0 - PAN_DEPTH * (0.5 + 0.5 * s)) * tr.pan_l;
-                            mr = mono * (1.0 - PAN_DEPTH * (0.5 - 0.5 * s)) * tr.pan_r;
+                            ml = mono * (1.0 - PAN_DEPTH * (0.5 + 0.5 * s)) * pl;
+                            mr = mono * (1.0 - PAN_DEPTH * (0.5 - 0.5 * s)) * pr;
                         } else if cm == 6 {
                             let qr = cp + 0.25 - (cp + 0.25).floor();
-                            ml = (mono * ROT_DRY + rot_tap(&self.ch_buf, cb, cw, sr, cp) * ROT_WET) * tr.pan_l;
-                            mr = (mono * ROT_DRY + rot_tap(&self.ch_buf, cb, cw, sr, qr) * ROT_WET) * tr.pan_r;
+                            ml = (mono * ROT_DRY + rot_tap(&self.ch_buf, cb, cw, sr, cp) * ROT_WET) * pl;
+                            mr = (mono * ROT_DRY + rot_tap(&self.ch_buf, cb, cw, sr, qr) * ROT_WET) * pr;
                         } else if cm == 5 {
                             let g = ((PI * PH_LO * (PH_HI / PH_LO).powf(0.5 + 0.5 * tri)) / sr).tan();
                             let a = (g - 1.0) / (g + 1.0);
@@ -996,7 +1001,7 @@ impl Engine {
                             }
                             tr.ph_y = y;
                             let w = 0.5 * (mono + y);
-                            ml = w * tr.pan_l; mr = w * tr.pan_r;
+                            ml = w * pl; mr = w * pr;
                         } else {
                             let d = (CH_MIN[cm] + (CH_MAX[cm] - CH_MIN[cm]) * (0.5 + 0.5 * tri)) * sr * 0.001;
                             let rp = cw as f64 - d + CH_LEN as f64;
@@ -1009,15 +1014,15 @@ impl Engine {
                             if cm == 4 {
                                 self.ch_buf[cb + cw] = mono + FL_FB * (raw - mono);
                                 let w = 0.5 * (mono + raw);
-                                ml = w * tr.pan_l; mr = w * tr.pan_r;
+                                ml = w * pl; mr = w * pr;
                             } else {
                                 let wet = tr.ch_lp + self.ch_k * (raw - tr.ch_lp);
                                 tr.ch_lp = wet;
-                                ml = (mono + wet * CH_WET) * tr.pan_l;
-                                mr = (mono - wet * CH_WET) * tr.pan_r;
+                                ml = (mono + wet * CH_WET) * pl;
+                                mr = (mono - wet * CH_WET) * pr;
                             }
                         }
-                    } else { ml = mono * tr.pan_l; mr = mono * tr.pan_r; }
+                    } else { ml = mono * pl; mr = mono * pr; }
                     // a track with a Shape waits in its own chunk; the rest go straight into the sum
                     if self.ins_live[t] || self.tap_now[t] != 0 { let o = (t * CHUNK + j) * 2; self.tb[o] = ml; self.tb[o + 1] = mr; continue; }
                     l += ml;
@@ -1053,11 +1058,19 @@ impl Engine {
             if let Some(tp) = taps.as_deref_mut() {
                 for t in 0..TRACKS {
                     let o = t * CHUNK * 2;
+                    let out1 = self.tap_now[t] == 1;
+                    let (pl, pr) = if out1 { (self.tracks[t].pan_l, self.tracks[t].pan_r) } else { (1.0, 1.0) };
+                    let g = (pl + pr) * std::f64::consts::FRAC_1_SQRT_2;
                     for j in 0..k {
-                        let mut y = if self.tap_now[t] != 0 { (self.tb[o + j * 2] + self.tb[o + j * 2 + 1]) * std::f64::consts::FRAC_1_SQRT_2 } else { 0.0 };
+                        let mut y = if self.tap_now[t] != 0 { (self.tb[o + j * 2] * pl + self.tb[o + j * 2 + 1] * pr) * std::f64::consts::FRAC_1_SQRT_2 } else { 0.0 };
                         // the NaN guard, for a track the master never sees (a listened one's copy is only zeroed: the master counts it)
-                        if !y.is_finite() { if self.tap_now[t] == 1 { self.nans += 1.0; self.panic(); } y = 0.0; }
+                        if !y.is_finite() { if self.tap_now[t] == 1 { self.nans += 1.0; self.panic(); self.tb[o + j * 2] = 0.0; self.tb[o + j * 2 + 1] = 0.0; } y = 0.0; }
                         tp[(at + j) * TRACKS + t] = y as f32;
+                        if let Some(sd) = sides.as_deref_mut() {
+                            let i = ((at + j) * TRACKS + t) * 2;
+                            sd[i] = if out1 { (self.tb[o + j * 2] * g) as f32 } else { 0.0 };
+                            sd[i + 1] = if out1 { (self.tb[o + j * 2 + 1] * g) as f32 } else { 0.0 };
+                        }
                     }
                 }
             }
@@ -1158,13 +1171,25 @@ pub extern "C" fn fm_click(e: *mut Engine, accent: u32) { with!(e, e.click(accen
 /// null to `frames * TRACKS`.
 #[no_mangle]
 pub unsafe extern "C" fn fm_render(e: *mut Engine, out: *mut f32, send: *mut f32, taps: *mut f32, send2: *mut f32, keys: *const f32, frames: u32) {
+    fm_render_sides(e, out, send, taps, send2, keys, std::ptr::null_mut(), frames)
+}
+
+/// `fm_render`, with the tapped tracks' two sides. A call of its own, so a page and a library from different days still
+/// play together (wasm.ts goes without the sides when the library has none).
+///
+/// # Safety
+/// As `fm_render`; `sides` unless null must point to at least `frames * TRACKS * 2` f32s.
+#[no_mangle]
+#[allow(clippy::too_many_arguments)]
+pub unsafe extern "C" fn fm_render_sides(e: *mut Engine, out: *mut f32, send: *mut f32, taps: *mut f32, send2: *mut f32, keys: *const f32, sides: *mut f32, frames: u32) {
     if out.is_null() { return; }
     let buf = std::slice::from_raw_parts_mut(out, frames as usize * 2);
     let snd = if send.is_null() { None } else { Some(std::slice::from_raw_parts_mut(send, frames as usize * 2)) };
     let tp = if taps.is_null() { None } else { Some(std::slice::from_raw_parts_mut(taps, frames as usize * TRACKS)) };
     let snd2 = if send2.is_null() { None } else { Some(std::slice::from_raw_parts_mut(send2, frames as usize * 2)) };
     let ks = if keys.is_null() { None } else { Some(std::slice::from_raw_parts(keys, frames as usize * TRACKS)) };
-    with!(e, e.render(buf, snd, tp, snd2, ks, frames as usize))
+    let sd = if sides.is_null() { None } else { Some(std::slice::from_raw_parts_mut(sides, frames as usize * TRACKS * 2)) };
+    with!(e, e.render(buf, snd, tp, snd2, ks, sd, frames as usize))
 }
 
 #[no_mangle]
@@ -1525,7 +1550,7 @@ mod tests {
         let mut e = Engine::new(48000.0);
         let mut out = vec![0f32; 1024];
         e.note_on(0, 1, 60.0, 1.0);
-        e.render(&mut out, None, None, None, None, 512);
+        e.render(&mut out, None, None, None, None, None, 512);
         assert!(out.iter().all(|x| *x == 0.0));
         for t in 0..TRACKS {
             e.set_param(t, P_GAIN, 1e9);
@@ -1534,6 +1559,6 @@ mod tests {
             for k in 0..VOICES as u32 { e.note_on(t, k, 30.0 + k as f64, 1.0); }
         }
         e.set_master(1.0);
-        for _ in 0..200 { e.render(&mut out, None, None, None, None, 512); assert!(out.iter().all(|x| x.abs() as f64 <= CEILING + 1e-6)); }
+        for _ in 0..200 { e.render(&mut out, None, None, None, None, None, 512); assert!(out.iter().all(|x| x.abs() as f64 <= CEILING + 1e-6)); }
     }
 }
