@@ -13,6 +13,7 @@ declare function registerProcessor(name: string, ctor: unknown): void;
 class AmpProcessor extends AudioWorkletProcessor {
   private head = new Head(sampleRate);
   private input = new Float32Array(128);
+  private inputR = new Float32Array(128);
   private done = false;
   private busyMs = 0;
   private frames = 0;
@@ -34,10 +35,11 @@ class AmpProcessor extends AudioWorkletProcessor {
     const t0 = Date.now();
     const [left, right] = outputs[0];
     const n = left.length;
-    if (this.input.length < n) this.input = new Float32Array(n);
-    const src = inputs[0]?.[0];
+    if (this.input.length < n) { this.input = new Float32Array(n); this.inputR = new Float32Array(n); }
+    const src = inputs[0]?.[0], srcR = inputs[0]?.[1];
     if (src) this.input.set(src.subarray(0, n)); else this.input.fill(0, 0, n);
-    const blockPeak = this.head.play(this.input, left, right, n);
+    if (srcR) this.inputR.set(srcR.subarray(0, n));
+    const blockPeak = this.head.play(this.input, left, right, n, srcR && this.inputR);
     if (this.head.heard !== this.peakV) { this.peakV = this.head.heard; this.peak = blockPeak; } else this.peak = Math.max(this.peak, blockPeak);
     // Date.now() ticks in whole milliseconds, but summed over a report it averages out.
     this.busyMs += Date.now() - t0;

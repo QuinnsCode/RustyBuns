@@ -64,6 +64,8 @@ test.skipIf(!hasChrome)("add a MIDI track, play it, change its instrument and ke
 
     // the recorded grand is in the same list, and picking a bank sound after it takes it off again
     const plays = () => page<string>(`document.querySelector(".track.sel .kind").textContent`);
+    // plugins join the list once the server has looked for them, after the bank's own sounds are up
+    await until("the grand in the list", `!!(${named(".add-pick > .ghost", "Grand piano (sampled)")})`);
     await press(named(".add-pick > .ghost", "Grand piano (sampled)"));
     await until("the grand", `document.querySelector(".track.sel .kind").textContent === "plugin"`);
     expect(await page<unknown>(`fmdaw.notes(${track})`)).toEqual(part);

@@ -1,6 +1,6 @@
 // A web effect's return into the mix (#5551): each inserted track's sound, back from its Insert (src/ui/wam.ts), panned
 // by the track's PAN, under the master, and that times its SEND into the Space bus. The track left the engine's sum
-// at its tap (after its fader, mono), so the fader is already in it: the return only adds what the tap dropped.
+// at its tap (after its fader, before its pan), so the fader is already in it: the return only adds what the tap dropped.
 // The audio thread mixes the page's returns here (src/engine/worklet.ts) and the bounce mixes the offline ones
 // (src/engine/offline.ts), so both pan and send the same.
 import type { Strip } from "./plugin-route.ts";

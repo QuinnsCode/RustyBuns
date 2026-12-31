@@ -304,13 +304,13 @@ export class Sequencer {
   }
 
   /** Render `frames` of interleaved stereo into out, firing events on the way. */
-  /** The engine's render in QUANTUM steps, events between; `taps` and `keys` as FmEngine.render's (frames * TRACKS). */
-  process(out: Float32Array, frames: number, send?: Float32Array, taps?: Float32Array, send2?: Float32Array, keys?: Float32Array) {
+  /** The engine's render in QUANTUM steps, events between; `taps` and `keys` as FmEngine.render's (frames * TRACKS), `sides` too (twice that). */
+  process(out: Float32Array, frames: number, send?: Float32Array, taps?: Float32Array, send2?: Float32Array, keys?: Float32Array, sides?: Float32Array) {
     this.engine.setTempo(this.bpm);
     for (let at = 0; at < frames; at += QUANTUM) {
       const n = Math.min(QUANTUM, frames - at);
       this.tick(n);
-      this.engine.render(out.subarray(at * 2, (at + n) * 2), n, send?.subarray(at * 2, (at + n) * 2), taps?.subarray(at * TRACKS, (at + n) * TRACKS), send2?.subarray(at * 2, (at + n) * 2), keys?.subarray(at * TRACKS, (at + n) * TRACKS));
+      this.engine.render(out.subarray(at * 2, (at + n) * 2), n, send?.subarray(at * 2, (at + n) * 2), taps?.subarray(at * TRACKS, (at + n) * TRACKS), send2?.subarray(at * 2, (at + n) * 2), keys?.subarray(at * TRACKS, (at + n) * TRACKS), sides?.subarray(at * TRACKS * 2, (at + n) * TRACKS * 2));
     }
   }
 
@@ -433,9 +433,9 @@ export function renderPattern(
   send?: Float32Array,
   /**
    * Runs on each block once it's rendered, before the next: Shape, so its automation lands in time. With
-   * `tapping`, the block's taps (FmEngine.render's) come too, for the tracks' Amp inserts.
+   * `tapping`, the block's taps and sides (FmEngine.render's) come too, for the tracks' stacks.
    */
-  post?: (block: Float32Array, frames: number, taps?: Float32Array) => void,
+  post?: (block: Float32Array, frames: number, taps?: Float32Array, sides?: Float32Array) => void,
   tapping = false,
   /** The desk's aux 2 bus, as `send`. */
   send2?: Float32Array,
@@ -448,11 +448,11 @@ export function renderPattern(
   const frames = Math.round(seconds * sampleRate);
   const out = new Float32Array(frames * 2);
   const BLOCK = 128;
-  const taps = tapping ? new Float32Array(BLOCK * TRACKS) : undefined;
+  const taps = tapping ? new Float32Array(BLOCK * TRACKS) : undefined, sides = tapping ? new Float32Array(BLOCK * TRACKS * 2) : undefined;
   for (let at = 0; at < frames; at += BLOCK) {
     const n = Math.min(BLOCK, frames - at);
-    seq.process(out.subarray(at * 2, (at + n) * 2), n, send?.subarray(at * 2, (at + n) * 2), taps, send2?.subarray(at * 2, (at + n) * 2), keys?.(n));
-    post?.(out.subarray(at * 2, (at + n) * 2), n, taps);
+    seq.process(out.subarray(at * 2, (at + n) * 2), n, send?.subarray(at * 2, (at + n) * 2), taps, send2?.subarray(at * 2, (at + n) * 2), keys?.(n), sides);
+    post?.(out.subarray(at * 2, (at + n) * 2), n, taps, sides);
   }
   return out;
 }
