@@ -203,7 +203,7 @@ export function made(name: string, bits: readonly Bit[], look: HomeLook): THREE.
   const g = new THREE.Group(); g.name = name;
   for (const b of bits) metres(b);
   for (const slot of new Set(bits.map((b) => b.slot))) {
-    const geo = mergeGeometries(bits.filter((b) => b.slot === slot).map((b) => b.geo));
+    const geo = mergeGeometries(bits.flatMap((b) => b.slot === slot ? [b.geo] : []));
     if (!geo) throw new Error(`${name}: its ${slot} pieces don't fit together`);
     const m = new THREE.Mesh(geo, look[slot]); m.name = `${name}-${slot}`; g.add(m);
   }
