@@ -3,7 +3,7 @@
 What the story data (`content/story.json`, read in by `facts.ts`) leaves to be put in one place.
 
 ## The Book
-`lore` · also: Eldritch Compendium, voice, talking book, narrator, contacts · see: docs/MARGIN-NOTES.md, src/demand.ts · ruled: 2026-11-10
+`lore` · also: Eldritch Compendium, what the Book really is, voice, talking book, narrator, contacts · see: docs/MARGIN-NOTES.md, src/demand.ts · ruled: 2026-11-10
 
 A possessed book that wants the earth's cryptids, and asks like a mob boss keeping accounts: numbered items, receipts, no thanks. There is no wizard. Its secret: an eldritch being passed over the earth, and the magic in the land is what it dropped. The Book is that being's contacts list, and each region's boss is a name in it. Every line may only hint, until all eight northern bosses are beaten; then one scene says so and its title reads *Contacts*. Nobody else in the game knows: every faction's theory is wrong.
 
@@ -58,7 +58,7 @@ Each region with a trail has a cave, with a tape in its deepest room. In the fir
 Behind the rope in the Ozarks' show cave, once its tape is found: a crystal room, a ledge, a forest under a hole in the roof, a river, a beach with no sea and a town of lamps. Three lamps to light, a tape, and beasts to meet.
 
 ## The road south
-`place` · also: far south, southern islands, later regions, level lock, after region nine, regions 10 to 16, gates · see: docs/ROAD-SOUTH.md, src/world/world.ts#GATES
+`place` · also: far south, across the sea, southern islands, later regions, level lock, after region nine, regions 10 to 16, gates · see: docs/ROAD-SOUTH.md, src/world/world.ts#GATES
 
 Past the Valley of Mexico the world opens by who walks with you, never by your level. Yucatán, Central America, the Caribbean, the Amazon and the pampas need a swimmer; the high Andes need a flier. The {regions.far} regions there are built, but have only strong wild ones: no trail, no keepers, no boss, nothing to bind. Towns, bosses and a gate for diggers are a plan. The other {regions.soon} regions are coming soon.
 

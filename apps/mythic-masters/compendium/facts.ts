@@ -81,6 +81,8 @@ const and = (xs: string[]) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).
 const entry = (title: string, kind: string, text: string, more: { also?: string[]; see?: string[] } = {}) =>
   `## ${title}\n\`${kind}\`${more.also?.length ? ` · also: ${more.also.map((a) => a.replaceAll(",", "")).join(", ")}` : ""}${more.see?.length ? ` · see: ${more.see.join(", ")}` : ""}\n\n${plain(text)}\n`;
 
+/** A doc's tables, a row at a time, cells as plain words. */
+const rows = (doc: string) => doc.split("\n").filter((l) => l.startsWith("|") && !/^\|[\s|:-]+$/.test(l)).map((l) => l.split("|").slice(1, -1).map((c) => c.replace(/[`*]/g, "").trim()));
 const regionOf = (n: number): Region | undefined => REGIONS.find((g) => g.n === n);
 const nameOf = (n: number) => regionOf(n)?.name ?? `region ${n}`;
 
@@ -172,11 +174,12 @@ function threads(): string[] {
 const TITLES = new Set<string>([...ROSTER.map((c) => c.name), ...REGIONS.map((g) => g.name), ...TITANS.map((t) => WORDS[t.id].name)]);
 
 /** What you would call the Office, the Institute and the Lamplighters if you had only seen them. */
+const DOES = (rows(factionsDoc).find((r) => r[0] === "What they do with a cryptid") ?? []).slice(1);
 const KNOWN = [["government agents", "grey suits"], ["scientists", "research team"], ["locals", "rangers", "who lights the paths"]];
 const ABOUT = new Map(cities.cities.map((c) => [c.n, c.about]));
 function people(): string[] {
   const groups = [office, institute, lamplighters].map((f, i) => entry(f.name, "person",
-    `One of the three factions. They call you ${f.calls}. ${f.people.map((p) => `${p.name}: ${short(p.role, 12)}`).join(" ")} What they think the Book is (they are wrong): ${short(f.theory, 40)}`,
+    `One of the three factions. They call you ${f.calls}. What they do with a creature: ${DOES[i]} ${f.people.map((p) => `${p.name}: ${short(p.role, 12)}`).join(" ")} What they think the Book is (they are wrong): ${short(f.theory, 40)}`,
     { also: [f.short, "faction", ...KNOWN[i]!], see: [`content/faction-${["office", "institute", "lamplighters"][i]}.json`, "docs/FACTIONS.md"] }));
   const friends = believers.groups.map((g) => entry(g.name, "person", `Friendly believers at the first campfire of ${nameOf(g.n)}. ${short(g.meet, 70)}`, { also: ["believers"], see: ["content/believers.json"] }));
   const lodges = SOCIETIES.map((s) => entry(s.name, "person", `The secret society of ${nameOf(s.n)}. ${short(s.want, 60)} Their lodge looks like this: ${s.disguise.name}. It opens when you use the things outside it in the order its sign says.`, { also: ["society", "lodge"], see: [`content/society-${s.id}.json`] }));
@@ -188,8 +191,6 @@ function people(): string[] {
   return [con, ...towns, ...groups, ...friends, ...lodges, ...rungs, ...pens, ...titans];
 }
 
-/** A doc's tables, a row at a time, cells as plain words. */
-const rows = (doc: string) => doc.split("\n").filter((l) => l.startsWith("|") && !/^\|[\s|:-]+$/.test(l)).map((l) => l.split("|").slice(1, -1).map((c) => c.replace(/[`*]/g, "").trim()));
 /** The factions' steps, and everyone named in a "People" row of their pages. */
 function cast(): string[] {
   const named = [factionsDoc, undergroundDoc].flatMap((doc) => {

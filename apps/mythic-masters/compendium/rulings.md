@@ -23,7 +23,7 @@ The game has no wizard. The Book itself speaks and demands, like a mob boss keep
 Work on creature models goes to the faces first, aimed at the middle between cute and horrifying: it could be frightening, but it is actually nice.
 
 ## Rebuild from references, one at a time
-`ruling` · also: beast models, agropelter, looks before movement · see: docs/ART-STYLE.md · ruled: 2026-12-05
+`ruling` · also: beast models, redo, redoing, remake, agropelter, looks before movement · see: docs/ART-STYLE.md · ruled: 2026-12-05
 
 The worst models are rebuilt in code from reference pictures, one creature at a time (#7198). Looks first; movement is redone on the new model after. The plan to rebuild the whole roster on one kit was closed the next day.
 
