@@ -96,9 +96,9 @@ test.skipIf(!browser)("a maker's first minutes: the game plays, one line to copy
   await until(`window.maker?.state().light === "none"`, "the game's page");
   expect((await state()).title).toBe("Moon Golf");
   expect(await ev(`document.querySelector("#game").getAttribute("src")`)).toBe(`${at}/play/`);
-  // One thing to do, and nothing about code.
+  // One thing to do, and nothing about code (the name of the maker's own AI aside).
   expect(await ev(`[...document.querySelectorAll("#next button")].map((b) => b.textContent).join()`)).toBe("Copy the line");
-  expect(await ev(`/\\b(code|repo|git|commit|branch|token)\\b/i.test(document.body.innerText)`)).toBe(false);
+  expect(await ev(`/\\b(code|repo|git|commit|branch|token)\\b/i.test(document.body.innerText.replaceAll("Claude Code", ""))`)).toBe(false);
 
   await press("Copy the line");
   await until(`window.maker.state().light === "waiting" && !!window.copied`, "waiting for the agent");
