@@ -1,5 +1,5 @@
-// Plants (and a boulder), built from a seed: shrubs, saguaros, barrel cacti, prickly pear, and the high desert's
-// Joshua trees and creosote. Each is one flat-shaded
+// Plants and rocks, built from a seed: shrubs, saguaros, barrel cacti, prickly pear, the high desert's Joshua trees
+// and creosote, and Chiricahua's oaks, junipers, agaves and rhyolite columns. Each is one flat-shaded
 // BufferGeometry with its colours in a `color` attribute, origin at the foot, y up, in metres, so an app draws
 // every copy of one in a single instanced mesh (vertexColors on, instance colours to tint each copy).
 // The same seed always grows the same plant.
@@ -12,6 +12,12 @@
 //   joshua    a Joshua tree 4-6 m tall: a shaggy forking trunk, a ball of spiked leaves on every tip
 //   creosote  a creosote bush about 1.5 m tall: thin stems fanning out, loose olive tufts
 //   boulder   a round granite boulder about a metre across (scale each copy)
+//   oak       an evergreen oak about 5 m tall: a crooked forking trunk under rounded grey-green clumps
+//   juniper   a juniper about 3.5 m tall: a stout trunk, a ragged blue-green cone
+//   agave     a rosette of stiff pointed leaves about 1.2 m across; `bloom` sends up its 4 m flower stalk
+//   column    a rhyolite column 10 m tall and about 1 m in radius, cracked across into blocks, lichen on its ledges
+//             (scale width and height apart); its foot goes 2 m down, so it stands on a slope
+//   balanced  a boulder about 1.6 m in radius on a narrow rhyolite neck, 5 m tall in all, with the same deep foot
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { mulberry32 } from "@rustybuns/util";
@@ -20,6 +26,8 @@ export const FLORA_COLORS = {
   leaf: "#5f8a3a", leafLit: "#86a948", leafDeep: "#3a5a2a", twig: "#5a4030", berry: "#b8323a",
   cactus: "#5f8a52", bloom: "#f4ecd0", bloomEye: "#e6b93a", pad: "#7aa457", fruit: "#b0306a",
   bark: "#6e5b47", spike: "#7c8d52", thatch: "#8a7654", stem: "#77706a", creosote: "#6b7438", creosoteLit: "#8a9148", granite: "#b39a7e",
+  oak: "#5d6b3c", oakLit: "#7d8a4e", oakBark: "#5b4f45", juniper: "#4f6a55", juniperLit: "#6d8767", agave: "#7f9a86", agaveTip: "#5c7563", stalk: "#b8923f",
+  rhyolite: "#a69886", rhyolitePink: "#b09a88", rhyolitePale: "#c2b5a2", lichen: "#a3a062",
 };
 type Hue = keyof typeof FLORA_COLORS;
 
@@ -259,4 +267,112 @@ export function boulder(seed: number): THREE.BufferGeometry {
   const rand = mulberry32(seed);
   const w = 0.55 + rand() * 0.25, h = 0.45 + rand() * 0.3, d = 0.5 + rand() * 0.25;
   return blob(rand, "granite", V(0, h * 0.62, 0), V(w, h, d), 2, 0.2, 0.05, 0);
+}
+
+/** An evergreen oak of the Arizona mountains: low and wide, on a crooked trunk that forks early. */
+export function oak(seed: number): THREE.BufferGeometry {
+  const rand = mulberry32(seed);
+  const lean = (rand() - 0.5) * 0.5, fork = 1.2 + rand() * 0.4;
+  const parts = [tube("oakBark", [[0, -0.3, 0, 0.3], [lean * 0.4, fork * 0.5, 0, 0.21], [lean, fork, 0, 0.19]], 6, 0, 0, false)];
+  const limbs = 3 + Math.floor(rand() * 2), turn = rand() * Math.PI * 2;
+  for (let k = 0; k < limbs; k++) {
+    const a = turn + (k * 2 * Math.PI) / limbs + (rand() - 0.5) * 0.5, out = 1 + rand() * 0.5, h = 2.7 + rand() * 0.7;
+    const x = lean + Math.cos(a) * out, z = Math.sin(a) * out;
+    parts.push(tube("oakBark", [[lean, fork - 0.1, 0, 0.15], [lean + Math.cos(a) * out * 0.6, fork + 0.6, Math.sin(a) * out * 0.6, 0.1], [x, h, z, 0.06]], 5, 0, 0, false));
+    parts.push(blob(rand, "oak", V(x, h, z), V(1.15, 0.8, 1.15), 1, 0.2, 0.12));
+    parts.push(blob(rand, "oakLit", V(x * 0.8, h + 0.6, z * 0.8), V(0.75, 0.5, 0.75), 1, 0.2, 0.12));
+  }
+  parts.push(blob(rand, "oakLit", V(lean, 3.9, 0), V(1.25, 0.8, 1.25), 1, 0.2, 0.12));
+  return merge(parts);
+}
+
+/** A juniper: a stout trunk and a ragged cone of tufts, close to the ground. */
+export function juniper(seed: number): THREE.BufferGeometry {
+  const rand = mulberry32(seed);
+  const parts = [tube("bark", [[0, -0.3, 0, 0.28], [0, 0.5, 0, 0.2], [(rand() - 0.5) * 0.3, 1.6, 0, 0.12]], 6, 0, 0, false)];
+  for (let k = 0; k < 7; k++) {
+    const t = k / 6, a = k * 2.4 + rand() * 0.6, out = (1 - t) * 0.55, r = 0.95 - t * 0.5;
+    parts.push(blob(rand, k % 3 === 1 ? "juniperLit" : "juniper", V(Math.cos(a) * out, 0.95 + t * 2.1, Math.sin(a) * out), V(r, r * 0.8, r), 1, 0.2, 0.22));
+  }
+  return merge(parts);
+}
+
+/** An agave: stiff leaves out of one crown, each ending in a dark spine; `bloom` adds the flower stalk it grows once. */
+export function agave(seed: number, { bloom = false } = {}): THREE.BufferGeometry {
+  const rand = mulberry32(seed);
+  const parts: THREE.BufferGeometry[] = [];
+  for (let k = 0; k < 22; k++) {
+    const a = k * 2.39996, up = k / 21, len = 0.62 - up * 0.12 + rand() * 0.06, tilt = 0.3 + up * 1.05;
+    const cx = Math.cos(a) * Math.cos(tilt), sz = Math.sin(a) * Math.cos(tilt), y = Math.sin(tilt);
+    parts.push(tube("agave", [[0, 0.04, 0, 0.05], [cx * len * 0.45, 0.04 + y * len * 0.42, sz * len * 0.45, 0.065], [cx * len * 0.85, 0.04 + y * len * 0.85, sz * len * 0.85, 0.025]], 3, 0, 0, false));
+    parts.push(tube("agaveTip", [[cx * len * 0.85, 0.04 + y * len * 0.85, sz * len * 0.85, 0.025], [cx * len, 0.04 + y * len, sz * len, 0.003]], 3, 0, 0, false));
+  }
+  if (bloom) {
+    parts.push(tube("stalk", [[0, 0.1, 0, 0.055], [0, 2.4, 0, 0.04], [0, 4, 0, 0.02]], 5));
+    for (let k = 0; k < 9; k++) {
+      const a = k * 2.4, y = 2.5 + k * 0.17, out = 0.5 - k * 0.04;
+      parts.push(blob(rand, k % 2 ? "bloomEye" : "stalk", V(Math.cos(a) * out, y, Math.sin(a) * out), V(0.17, 0.08, 0.17), 0, 0.1));
+      parts.push(tube("stalk", [[0, y - 0.1, 0, 0.015], [Math.cos(a) * out, y, Math.sin(a) * out, 0.01]], 3, 0, 0, false));
+    }
+  }
+  return merge(parts);
+}
+
+/**
+ * A pillar of rhyolite: one rough many-sided shaft, [height, radius] at each crack across it. The cracks tilt, the
+ * blocks between them bulge, slip and wear by their own amounts, and lichen grows on the odd ledge.
+ */
+function pillar(rand: () => number, cuts: [y: number, r: number][]) {
+  const SEG = 8, turn = rand() * 6.28, side = Array.from({ length: SEG }, () => 0.8 + rand() * 0.34);
+  const stone: Hue = rand() < 0.5 ? "rhyolite" : "rhyolitePink", parts: THREE.BufferGeometry[] = [];
+  const tilts = cuts.map(([y], i) => (i && i < cuts.length - 1 ? { y, a: rand() * 6.28, k: rand() * 0.16 } : { y, a: 0, k: 0 }));
+  let ox = 0, oz = 0;
+  for (let i = 0; i + 1 < cuts.length; i++) {
+    const lo = tilts[i], hi = tilts[i + 1], r0 = cuts[i][1], r1 = cuts[i + 1][1], worn = 0.9 + rand() * 0.07, belly = 1 + rand() * 0.07;
+    if (i) { ox += (rand() - 0.5) * 0.13; oz += (rand() - 0.5) * 0.13; }
+    const own = side.map((k) => k * (0.96 + rand() * 0.08));
+    const ring = (t: number, k: number) => own.map((s, j) => {
+      const a = (j * 2 * Math.PI) / SEG, at = (c: typeof lo) => c.y + Math.cos(a - c.a) * c.k, r = (r0 + (r1 - r0) * t) * s * k;
+      return V(ox + Math.cos(turn + a) * r, at(lo) + (at(hi) - at(lo)) * t, oz + Math.sin(turn + a) * r);
+    });
+    const lip = 0.08 + rand() * 0.06, rings = [ring(0, worn), ring(lip, 1), ring(0.5, belly), ring(1 - lip, 0.99), ring(1, worn)];
+    const band = (hue: Hue, from: number, to: number) => {
+      const v: number[] = [];
+      const tri = (...p: THREE.Vector3[]) => { for (const q of p) v.push(q.x, q.y, q.z); };
+      for (let n = from; n < to; n++) for (let j = 0; j < SEG; j++) {
+        const a = rings[n][j], b = rings[n][(j + 1) % SEG], c = rings[n + 1][(j + 1) % SEG], d = rings[n + 1][j];
+        tri(a, c, b); tri(a, d, c);
+      }
+      const mid = V(ox, hi.y + 0.05, oz);
+      if (to === 4) for (let j = 0; j < SEG; j++) tri(rings[4][j], mid, rings[4][(j + 1) % SEG]);
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute("position", new THREE.Float32BufferAttribute(v, 3));
+      parts.push(finish(geo, hue));
+    };
+    band(rand() < 0.75 ? stone : "rhyolitePale", 0, 3);
+    band(rand() < 0.3 ? "lichen" : stone, 3, 4);
+  }
+  return { parts, top: V(ox, cuts.at(-1)![0], oz) };
+}
+
+export function column(seed: number): THREE.BufferGeometry {
+  const rand = mulberry32(seed);
+  // Thick at the foot, then in and out: a waist somewhere, and often a head wider than the neck under it.
+  const n = 4 + Math.floor(rand() * 3), gaps = Array.from({ length: n }, () => 0.35 + rand() ** 1.5 * 2), all = gaps.reduce((a, b) => a + b, 0);
+  const waist = 0.45 + rand() * 0.4;
+  let y = 0;
+  const cuts: [number, number][] = [[-2, 1.12]];
+  for (const g of gaps) {
+    y += (g / all) * 10;
+    cuts.push([y, 0.98 - 0.26 * Math.exp(-(((y / 10 - waist) / 0.2) ** 2)) - (y / 10) * 0.12 + (rand() - 0.5) * 0.12]);
+  }
+  return merge(pillar(rand, cuts).parts);
+}
+
+export function balanced(seed: number): THREE.BufferGeometry {
+  const rand = mulberry32(seed);
+  const { parts, top } = pillar(rand, [[-2, 1.05], [0.9, 0.92], [1.6, 0.7], [2.2, 0.5]]);
+  parts.push(blob(rand, "rhyolitePink", V(top.x, 3.55, top.z), V(1.55, 1.42, 1.45), 2, 0.1, 0.04));
+  parts.push(blob(rand, "lichen", V(top.x + 0.1, 4.5, top.z), V(0.95, 0.42, 0.9), 1, 0.12, 0.05));
+  return merge(parts);
 }

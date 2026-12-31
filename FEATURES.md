@@ -2828,6 +2828,20 @@ Q Builder has a rail of four modes on the left: Signal (the scope), Circuit (the
 
 </details>
 
+### Hide among the stone columns of the newest national park
+
+Park Hide & Seek has all 64 US national parks. The new one is Chiricahua, in Arizona, a national park since October 2026. You land in Echo Canyon, on its real ground, between tall columns of volcanic rock and boulders that balance on thin necks.
+
+<details><summary>More</summary>
+
+- A column hides you. A ranger can't see through it, so you can keep it between you and them and move round it.
+- Oaks, junipers, pines and agaves grow between the rocks, and there is always room to walk between two columns.
+- The columns are props, not ground: `rocks: "columns"` on a zone's row in `apps/park-hide-seek/src/zones/index.ts` turns on `raiseColumns` in `src/zones/zone.ts`.
+- `column`, `balanced`, `oak`, `juniper` and `agave` are in `packages/models/src/flora.ts`, built from a seed, for any app.
+- The test is `apps/park-hide-seek/tests/chiricahua.test.ts`: the columns block sight, every bush can be walked to, and bots play a whole match there.
+
+</details>
+
 ### A Sound Guy Simulator night runs from load-in to the truck
 
 On tour, every venue's Enter opens the doors and puts the night's pay in the bank, from the first gig to the red-rock amphitheatre. The night isn't over at doors. L strikes the rig, and T shuts the truck. If the truck shuts after curfew, the venue's fine comes off that night's pay. Then you are back at home base, and its last line names the fine.
