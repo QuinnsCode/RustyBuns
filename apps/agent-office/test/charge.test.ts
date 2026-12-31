@@ -77,4 +77,4 @@ pinnedTest("the pinned release still has the places in cli.js the guard goes int
   const cli = read(path.join(pkg, "dist/server/server/cli.js"));
   for (const [from] of CLI_PATCHES) expect([from, cli.split(from).length - 1]).toEqual([from, 1]);
   rmSync(path.dirname(pkg), { recursive: true, force: true });
-}, 60_000);
+}, 30_000);

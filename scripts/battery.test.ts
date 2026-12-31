@@ -1,5 +1,5 @@
 import { afterAll, expect, test } from "bun:test";
-import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -8,13 +8,20 @@ const dir = mkdtempSync(join(tmpdir(), "battery-"));
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
 const reads = (source: string, pct: number, doing: string) =>
   writeFileSync(join(dir, "says"), `Now drawing from '${source}'\n -InternalBattery-0 (id=1)\t${pct}%; ${doing}; 0:10 remaining present: true\n`);
-writeFileSync(join(dir, "pmset"), `#!/bin/sh\ncat "${dir}/says"\n`);
+writeFileSync(join(dir, "pmset"), `#!/bin/sh\ncat "${dir}/says"\necho >> "${dir}/looks"\n`);
+writeFileSync(join(dir, "looks"), "");
 chmodSync(join(dir, "pmset"), 0o755);
 const job = () => Bun.spawn(["bun", "-e", `
   const { stopWhenFlat } = await import(${JSON.stringify(join(import.meta.dir, "battery.ts"))});
   await stopWhenFlat("the job", 50);
   console.log(Bun.spawn(["sleep", "120"]).pid);
-  await Bun.sleep(120_000);`], { env: { PATH: `${dir}:${process.env.PATH}` }, stdout: "pipe", stderr: "pipe" });
+  setInterval(() => {}, 60_000);`], { env: { PATH: `${dir}:${process.env.PATH}` }, stdout: "pipe", stderr: "pipe" });
+const until = async (ready: () => boolean) => {
+  while (!ready()) await Bun.sleep(20); // sleep: another process gets there in its own time; the test's limit is the end of it
+};
+/** Two more whole looks at the battery, the second one begun after this was called. */
+const looks = () => readFileSync(join(dir, "looks"), "utf8").length;
+const twoLooks = () => { const seen = looks(); return until(() => looks() >= seen + 2); };
 const alive = (pid: number) => { try { process.kill(pid, 0); return true; } catch { return false; } };
 
 test("a long job runs at 6%, and at 5% while charging; at 5% on battery it stops with what it started, and won't start again", async () => {
@@ -23,15 +30,14 @@ test("a long job runs at 6%, and at 5% while charging; at 5% on battery it stops
   const first = await running.stdout.getReader().read();
   const child = Number(new TextDecoder().decode(first.value));
   expect(child).toBeGreaterThan(1);
-  await Bun.sleep(400);
+  await twoLooks();
   reads("AC Power", 5, "charging");
-  await Bun.sleep(400);
+  await twoLooks();
   expect([running.exitCode, alive(child)]).toEqual([null, true]);
 
   reads("Battery Power", 5, "discharging");
   expect(await running.exited).toBe(125);
-  for (let i = 0; i < 50 && alive(child); i++) await Bun.sleep(20);
-  expect(alive(child)).toBe(false);
+  await until(() => !alive(child));
   expect(await new Response(running.stderr).text()).toBe("the job: stopping, the battery is at 5% and not charging.\n");
 
   const refused = job();
