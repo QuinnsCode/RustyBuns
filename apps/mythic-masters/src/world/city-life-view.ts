@@ -55,7 +55,7 @@ function puddle(g: Bags, w: number, earth: number, r: () => number) {
     for (let i = 1; i < p.count; i++) { const t = Math.atan2(p.getZ(i), p.getX(i)), d = w * k * (1 + 0.2 * Math.sin(t * 2 + a) + 0.12 * Math.sin(t * 3 + b)); p.setXYZ(i, Math.cos(t) * d, 0, Math.sin(t) * d * long); }
     return q.translate(0, y, 0);
   };
-  g.solid.add(pool(1.13, 0.046), shade(earth, 0.74), 0.03); g.wet.add(pool(1, 0.05), 0xc4d2da, 0.03);
+  g.solid.add(pool(1.13, 0.046), shade(earth, 0.74), 0.03); g.wet.add(pool(1, 0.05), 0x8a959c, 0.03);
 }
 /** What the wind leaves along each city's ground. */
 const DRIFT: Record<number, readonly [number, number] | undefined> = { 1: [0x8a6a44, 0x9a7a4c], 2: [0x2e2a2a, 0x3c3836], 3: [0xd8b078, 0xc89a60], 6: [0xe0c08a, 0xd0a870], 8: [0xb07a3a, 0x9a8a4a], 9: [0xd86a9a, 0xe8903a] };

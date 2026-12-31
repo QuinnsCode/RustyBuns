@@ -529,7 +529,7 @@ function skyline(g: Bags, p: Plan, r: () => number) {
 }
 
 // --- a city, walked ---------------------------------------------------------------------------------------------------------------
-let mats: { solid: THREE.MeshStandardMaterial; wet: THREE.MeshStandardMaterial; /** Standing water: next to all you see of it is the sky. */ water: THREE.MeshStandardMaterial; pool: THREE.ShaderMaterial; blob: THREE.ShaderMaterial } | null = null;
+let mats: { solid: THREE.MeshStandardMaterial; wet: THREE.MeshStandardMaterial; /** Standing water, and what else shines by day. */ water: THREE.MeshStandardMaterial; pool: THREE.ShaderMaterial; blob: THREE.ShaderMaterial } | null = null;
 /** A soft round patch: a lamp's light on the ground (added), or someone's shadow (under them). */
 const patch = (color: number, add: boolean) => new THREE.ShaderMaterial({
   transparent: true, depthWrite: false, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
@@ -537,7 +537,14 @@ const patch = (color: number, add: boolean) => new THREE.ShaderMaterial({
   vertexShader: "#include <common>\n#include <logdepthbuf_pars_vertex>\nvarying vec2 vP; varying vec3 vC; void main() { vP = uv * 2.0 - 1.0; vC = vec3(1.0);\n#ifdef USE_INSTANCING_COLOR\nvC = instanceColor;\n#endif\ngl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0);\n#include <logdepthbuf_vertex>\n}",
   fragmentShader: "#include <common>\n#include <logdepthbuf_pars_fragment>\nuniform vec3 uColor; uniform float uPower; varying vec2 vP; varying vec3 vC; void main() {\n#include <logdepthbuf_fragment>\nfloat a = max(0.0, 1.0 - length(vP)); gl_FragColor = vec4(uColor * vC, a * a * uPower); }",
 });
-const shared = () => mats ??= { solid: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92 }), wet: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.06, metalness: 0.35 }), water: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.04, metalness: 0.9 }), pool: patch(0xffffff, true), blob: patch(0x000000, false) };
+const SKY_DAY = new THREE.Color(0xa6bccb), SKY_DARK = new THREE.Color(0x1d2a40);
+/** Water that shows the sky's own colour, more of it the lower you look across it: the scene has no sky to mirror. */
+function skyWater() {
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, color: 0x6a6a6a, roughness: 0.16, emissive: SKY_DAY });
+  m.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace("#include <emissivemap_fragment>", "float low = 1.0 - abs(dot(normal, normalize(vViewPosition))); totalEmissiveRadiance *= vColor * mix(0.12, 1.0, low * low * low);"); };
+  return m;
+}
+const shared = () => mats ??= { solid: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92 }), wet: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.06, metalness: 0.35 }), water: skyWater(), pool: patch(0xffffff, true), blob: patch(0x000000, false) };
 
 /** What else throws light down the desert strip: the big star, and the dinosaur where the road ends. */
 const stripLights = (p: Plan) => [
@@ -632,6 +639,7 @@ export function buildCity(c: City) {
     update(clock: number, dt: number, night: number, dark: boolean, you: P3, cam: P3, met: ReadonlySet<string>) {
       if (wasDark !== dark) { wasDark = dark; day.visible = !dark; dusk.visible = lit.visible = damp.visible = dark; for (const f of (dark ? working : homing).values()) f.root.visible = false; }
       lampMat.color.setScalar(lerp(0.75, 1.6, night)); litMat.color.setScalar(lerp(0.5, 1.15, night));
+      M.water.emissive.lerpColors(SKY_DAY, SKY_DARK, night);
       M.pool.uniforms.uPower!.value = 0.5 * night; M.blob.uniforms.uPower!.value = lerp(0.6, 0.35, night); pools.visible = night > 0.02;
       smoke?.(clock);
       if (L.kind === "wheel") mover.rotation.z = clock * 0.09; else if (L.kind === "tipple") mover.rotation.z = clock * 0.7; else if (L.kind === "steamer") mover.rotation.x = clock * 0.25;
