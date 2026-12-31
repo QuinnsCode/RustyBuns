@@ -339,10 +339,10 @@ export class WarStage {
     for (const a of this.staged?.s.actors ?? []) {
       const h = this.hulls.get(a.id);
       if (!a.veil || !h) continue;
-      this.bare ??= new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType });
+      this.bare ??= new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 });
       let v = this.veils.get(a.id);
       if (!v) { v = new Veil(this.fire.shared, h.root, this.half(wornBy(a)), this.bare.texture); this.veils.set(a.id, v); this.fire.scene.add(v.root); }
-      v.at(h.root, Math.min(1, Math.max(0, (t - a.veil.from) / a.veil.over)), a.veil.show);
+      v.at(h.root, this.camera.position, t - a.veil.from, a.veil.over, a.veil.show);
     }
     this.fly(crafts); this.dangers?.lines(t);
     if (this.missiles.length && !this.rounds) { this.rounds = new Missiles(); this.scene.add(this.rounds.mesh); }
@@ -541,12 +541,12 @@ export class WarStage {
   private render() {
     const r = this.renderer, was = { tone: r.toneMapping, clear: r.autoClear, shadow: r.shadowMap.enabled, colour: r.getClearColor(new THREE.Color()), alpha: r.getClearAlpha() };
     r.toneMapping = THREE.NoToneMapping; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap; r.autoClear = true;
-    const gone = [...this.veils].flatMap(([id, v]) => (v.whole ? [this.hulls.get(id)!.root] : [])).filter((h) => h.visible);
+    const gone = [...this.veils].flatMap(([id, v]) => (v.root.visible && v.whole ? [this.hulls.get(id)!.root] : [])).filter((h) => h.visible);
     for (const h of gone) h.visible = false;
     r.setRenderTarget(this.solid); r.setClearColor(0x000000, 1); r.render(this.scene, this.camera);
     for (const h of gone) h.visible = true;
     this.fire.shared.uDepth.value = this.solid.depthTexture; this.fire.shared.uSolid.value = this.solid.texture;
-    const hid = [...this.veils].flatMap(([id, v]) => (v.root.visible ? [this.hulls.get(id)!.root] : []));
+    const hid = [...this.veils].flatMap(([id, v]) => (v.root.visible && !v.whole ? [this.hulls.get(id)!.root] : []));
     if (hid.length && this.bare) { this.bare.setSize(this.solid.width, this.solid.height); for (const h of hid) h.visible = false; r.setRenderTarget(this.bare); r.setClearColor(0x000000, 1); r.render(this.scene, this.camera); for (const h of hid) h.visible = true; }
     r.setRenderTarget(this.over); r.setClearColor(0x000000, 0); r.clear(); r.render(this.fire.scene, this.camera);
     this.quad.material = this.mixer; r.setRenderTarget(this.mixed); r.render(this.quad, this.flat);

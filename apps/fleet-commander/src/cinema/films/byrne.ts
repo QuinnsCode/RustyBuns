@@ -104,7 +104,9 @@ const swept = (r: Rock): Rock => {
   for (const { rock } of DOWNS) { const d = [r.at[0] - rock.at[0], r.at[1] - rock.at[1], r.at[2] - rock.at[2]] as const, n = Math.hypot(...d) || 1, reach = 420 + rock.r; if (n > reach) continue; const late = rock.gone! + n / 520; if (near && near.at < late) continue; const k = (70 + 130 * (1 - n / reach)) / (1 + r.r / 150); near = { at: late, way: [(d[0] / n) * k * 0.6, (Math.sign(d[1]) || 1) * k * (0.7 + chance(r.seed, 9) * 0.6), (d[2] / n) * k * 0.6] }; }
   return near ? { ...r, blown: near } : r;
 };
-const ICE = [...PEAKS, ...LOOSE].map(swept);
+/** One far mountain stood with its foot through the ring, right behind the second sniper, and the ring cut a straight line across it. */
+const lifted = PEAKS.findIndex((r) => r.r > 265 && Math.hypot(r.at[0] - 850, r.at[2] + 5839) < 5);
+const ICE = [...PEAKS, ...LOOSE].map((r, i) => swept(i === lifted ? { ...r, at: [r.at[0], r.at[1] + 175, r.at[2]] } : r));
 
 /** Three slugs down one swing, each let go a little further round it, and all of them come in at one place. */
 const sling = (s: ReturnType<typeof sent>): Volley => ({ from: { on: "eel", where: [0.2, 0.6, 0] }, to: s.on ? { on: s.on, where: [s.x, 0.1, 0] } : { on: "anselm", where: [s.x, 0.05, -0.5] }, gun: "sling", side: "rim", start: s.t, end: s.t + EACH * 2.1, every: EACH, spread: [1.5, 1, 1], size: s.on ? 1.6 : 0.5, held: Boolean(s.on), via: { at: s.at, fan: s.fan } });
