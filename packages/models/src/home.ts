@@ -4,11 +4,14 @@
 // the same thing from across a room: the same outline and colours for a few hundred triangles.
 import * as THREE from "three";
 import { mulberry32 } from "@rustybuns/util";
+import { BATH } from "./home-bath.ts";
+import { KITCHEN } from "./home-kitchen.ts";
+import { both, cupboards, legs, Q, type Spot, type Thing } from "./home-kit.ts";
 import { bar, bent, board, bowed, homeLook, lathed, made, piping, ring, soft, type Bit, type HomeColors, type HomeLook, type HomeSlot, type V3 } from "./home-look.ts";
+import { HOME, type HomeId } from "./home-ids.ts";
+export type { Spot } from "./home-kit.ts";
+export * from "./home-ids.ts";
 
-/** Where a body goes: `sit` at the top of the seat, under the thighs; `lie` at the top of the bed under the hips, with
- *  the head toward `yaw`'s back; `stand` at the feet. `yaw` 0 looks toward -z. `hands`: what they hold or touch there. */
-export interface Spot { does: "sit" | "lie" | "stand"; at: V3; yaw: number; hands?: readonly V3[] }
 export interface HomeOptions {
   /** Metres across, for a thing that comes in sizes; held to what it can be. */
   wide?: number;
@@ -18,38 +21,6 @@ export interface HomeOptions {
   far?: boolean;
   seed?: number;
 }
-interface Making { w: number; far: boolean; rnd: () => number; tone(): number }
-interface Thing {
-  /** How wide it can be: least, usual, most. */
-  wide: readonly [number, number, number];
-  /** The slot its first colour choice paints. */
-  main: HomeSlot;
-  /** Triangles it may cost, near and far. */
-  budget: readonly [near: number, far: number];
-  bits(m: Making): Bit[];
-  spots(w: number): Spot[];
-}
-
-const both = [-1, 1] as const, Q = Math.PI / 2;
-/** Four legs at the corners of `w` by `d`, tapering to the floor and leaning out by `out`. */
-const legs = (slot: HomeSlot, w: number, d: number, top: number, r: number, { out = 0.03, seg = 10 } = {}): Bit[] =>
-  both.flatMap((x) => both.map((z) => bar(slot, [x * (w / 2 + out), 0, z * (d / 2 + out)], [x * w / 2, top, z * d / 2], r * 0.6, { r2: r, seg })));
-/** A cupboard's front in its frame: a flat panel set back in four rails, and its handle. */
-function front(w: number, h: number, at: V3, far: boolean, handle: "bar" | "knob" | "none", side: -1 | 1 = 1): Bit[] {
-  const [x, y, z] = at, t = 0.02, rail = Math.min(0.07, h * 0.24);
-  if (far) return [board("paint", [w, h, t], at, { edge: 0 })];
-  const out: Bit[] = [board("paint", [w - rail, h - rail, t * 0.5], [x, y, z + t * 0.25], { edge: 0.001 })];
-  for (const s of both) out.push(board("paint", [w, rail, t], [x, y + s * (h - rail) / 2, z], { edge: 0.002 }), board("paint", [rail, h - rail * 2, t], [x + s * (w - rail) / 2, y, z], { edge: 0.002 }));
-  const f = z - t / 2;
-  if (handle === "knob") out.push(lathed("brass", [[0.006, 0], [0.006, 0.012], [0.014, 0.018], [0.014, 0.026], [0, 0.029]], [x, y, f], { rot: [-Q, 0, 0], seg: 12 }));
-  if (handle === "bar") {
-    const hx = x + side * (w / 2 - rail / 2), hy = y + h / 2 - rail - 0.07;
-    out.push(bar("steel", [hx, hy - 0.07, f - 0.028], [hx, hy + 0.07, f - 0.028], 0.005, { seg: 8 }));
-    for (const s of both) out.push(bar("steel", [hx, hy + s * 0.05, f], [hx, hy + s * 0.05, f - 0.028], 0.004, { seg: 6 }));
-  }
-  return out;
-}
-
 const SOFA = { arm: 0.17, seat: 0.43, d: 0.92 };
 const cushionsOf = (w: number) => Math.max(1, Math.round((w - SOFA.arm * 2) / 0.62));
 const BED = { l: 2.05, top: 0.54 };
@@ -57,7 +28,6 @@ const COOK = { w: 0.6, d: 0.6, h: 0.91 }, BURNERS: readonly (readonly [number, n
 
 const THINGS = {
   sofa: {
-    wide: [1.5, 2.1, 2.8], main: "cloth", budget: [9000, 500],
     bits({ w, far, rnd }) {
       const { arm, seat, d } = SOFA, n = cushionsOf(w), inner = w - arm * 2, cw = inner / n, cut = far ? 1 : 7, out: Bit[] = [];
       for (const x of both) for (const z of both) out.push(bar("woodDark", [x * (w / 2 - 0.09), 0, z * (d / 2 - 0.09)], [x * (w / 2 - 0.1), 0.13, z * (d / 2 - 0.1)], 0.016, { r2: 0.026, seg: far ? 4 : 10 }));
@@ -82,7 +52,6 @@ const THINGS = {
     },
   },
   armchair: {
-    wide: [0.7, 0.74, 0.85], main: "cloth", budget: [4500, 420],
     bits({ w, far }) {
       const x0 = w / 2 - 0.03, seg = far ? 4 : 10, out: Bit[] = [];
       for (const x of both) {
@@ -101,7 +70,6 @@ const THINGS = {
     spots: (w) => [{ does: "sit", at: [0, 0.42, -0.09], yaw: 0, hands: both.map((x): V3 => [x * (w / 2 - 0.03), 0.59, -0.25]) }],
   },
   "coffee-table": {
-    wide: [0.8, 1.1, 1.4], main: "wood", budget: [1600, 200],
     bits({ w, far, tone }) {
       const d = 0.58, out = legs("wood", w - 0.2, d - 0.16, 0.37, 0.021, { out: 0.035, seg: far ? 4 : 12 });
       out.push(far ? board("wood", [w, 0.032, d], [0, 0.386, 0], { edge: 0 }) : soft("wood", [w, 0.034, d], [0, 0.385, 0], { r: 0.016, puff: 0, n: 5 }));
@@ -116,7 +84,6 @@ const THINGS = {
     spots: (w) => [{ does: "stand", at: [0, 0, -0.62], yaw: Math.PI, hands: [[-0.18, 0.41, -0.15], [Math.min(0.18, w / 2), 0.41, -0.15]] }],
   },
   "dining-chair": {
-    wide: [0.42, 0.45, 0.52], main: "cloth", budget: [2200, 260],
     bits({ w, far }) {
       const seg = far ? 4 : 10, x0 = w / 2 - 0.035, out: Bit[] = [];
       for (const x of both) {
@@ -135,7 +102,6 @@ const THINGS = {
     spots: (w) => [{ does: "sit", at: [0, 0.475, -0.05], yaw: 0 }, { does: "stand", at: [0, 0, 0.62], yaw: 0, hands: both.map((x): V3 => [x * (w / 2 - 0.06), 0.8, 0.24]) }],
   },
   "dining-table": {
-    wide: [1.2, 1.6, 2.4], main: "wood", budget: [1200, 160],
     bits({ w, far, tone }) {
       const d = 0.88, h = 0.74, out = legs("wood", w - 0.24, d - 0.22, h - 0.035, 0.034, { out: 0.03, seg: far ? 4 : 14 });
       if (far) out.push(board("wood", [w, 0.035, d], [0, h - 0.0175, 0], { edge: 0 }));
@@ -150,11 +116,10 @@ const THINGS = {
     /** Where the chairs go: each spot is the person's, facing the table, the seat's height a dining chair's. */
     spots(w) {
       const n = Math.max(2, Math.floor((w - 0.1) / 0.6));
-      return both.flatMap((s) => Array.from({ length: n }, (_, i): Spot => { const x = ((i + 0.5) / n - 0.5) * (w - 0.1); return { does: "sit", at: [x, 0.475, s * 0.62], yaw: s > 0 ? 0 : Math.PI, hands: both.map((k): V3 => [x + k * 0.17, 0.75, s * 0.34]) }; }));
+      return both.flatMap((s) => Array.from({ length: n }, (_, i): Spot => { const x = ((i + 0.5) / n - 0.5) * (w - 0.1); return { does: "sit", at: [x, 0.475, s * 0.62], yaw: s > 0 ? 0 : Math.PI, bring: true, hands: both.map((k): V3 => [x + k * 0.17, 0.75, s * 0.34]) }; }));
     },
   },
   bed: {
-    wide: [0.9, 1.6, 1.9], main: "duvet", budget: [9000, 420],
     bits({ w, far, tone }) {
       const { l, top } = BED, head = l / 2 + 0.03, fw = w + 0.08, out: Bit[] = [];
       // the frame: rails, a headboard of three boards between two posts, legs
@@ -178,7 +143,6 @@ const THINGS = {
     },
   },
   "bedside-table": {
-    wide: [0.38, 0.45, 0.55], main: "wood", budget: [900, 200],
     bits({ w, far }) {
       const d = 0.38, h = 0.52, y0 = 0.15, out = legs("wood", w - 0.1, d - 0.1, y0 + 0.01, 0.017, { out: 0.015, seg: far ? 4 : 10 }), e = far ? 0 : 0.003, bh = h - y0 - 0.02;
       out.push(board("wood", [w + 0.02, 0.02, d + 0.02], [0, h - 0.01, 0], { edge: far ? 0 : 0.005, tone: 1.03 }), board("wood", [w, 0.018, d], [0, y0 + 0.009, 0], { edge: e }), board("wood", [w, bh, 0.012], [0, y0 + bh / 2, d / 2 - 0.006], { edge: 0, grain: 0 }));
@@ -192,7 +156,6 @@ const THINGS = {
     spots: () => [{ does: "stand", at: [0, 0, -0.55], yaw: Math.PI, hands: [[0, 0.53, -0.05], [0, 0.256, -0.21]] }],
   },
   fridge: {
-    wide: [0.55, 0.6, 0.7], main: "enamel", budget: [2600, 200],
     bits({ w, far }) {
       const d = 0.6, h = 1.8, split = 0.66, z = -d / 2 - 0.028, n = far ? 1 : 5, out: Bit[] = [];
       const slab = (hh: number, y: number) => far ? board("enamel", [w, hh, 0.055], [0, y, z], { edge: 0 }) : soft("enamel", [w, hh, 0.058], [0, y, z], { r: 0.02, puff: 0.004, n });
@@ -209,7 +172,6 @@ const THINGS = {
     spots: (w) => [{ does: "stand", at: [0, 0, -0.85], yaw: Math.PI, hands: [[-(w / 2 - 0.055), 1.02, -0.4]] }],
   },
   cooker: {
-    wide: [0.6, 0.6, 0.6], main: "enamel", budget: [5200, 320],
     bits({ far }) {
       const { w, d, h } = COOK, z = -d / 2, e = far ? 0 : 0.004, out: Bit[] = [];
       out.push(board("enamel", [w, h - 0.11, d], [0, 0.08 + (h - 0.11) / 2, 0], { edge: e }), board("iron", [w - 0.04, 0.08, d - 0.06], [0, 0.04, 0.02], { edge: 0 }));
@@ -232,14 +194,8 @@ const THINGS = {
     spots: () => [{ does: "stand", at: [0, 0, -0.62], yaw: Math.PI, hands: [[BURNERS[0]![0], COOK.h + 0.1, -0.3], [0.2, 0.825, -0.35]] }],
   },
   "sink-unit": {
-    wide: [0.8, 1.2, 2.4], main: "paint", budget: [4200, 320],
     bits({ w, far }) {
-      const d = 0.6, h = 0.91, t = 0.035, bw = 0.5, bd = 0.38, deep = 0.18, bz = -0.03, y = h - t / 2, e = far ? 0 : 0.004, out: Bit[] = [];
-      const n = Math.max(2, Math.round(w / 0.6)), fw = w / n;
-      out.push(board("paint", [w - 0.004, h - t - 0.1, 0.018], [0, 0.1 + (h - t - 0.1) / 2, d / 2 - 0.01], { edge: 0 }), board("paint", [w - 0.004, 0.018, d - 0.04], [0, 0.11, 0.01], { edge: 0 }), board("iron", [w - 0.02, 0.1, 0.018], [0, 0.05, -d / 2 + 0.075], { edge: 0 }));
-      for (const x of both) out.push(board("paint", [0.018, h - t - 0.0, d - 0.03], [x * (w / 2 - 0.009), (h - t) / 2, 0.005], { edge: 0 }));
-      out.push(board("shadow", [w - 0.04, h - t - 0.13, 0.004], [0, 0.12 + (h - t - 0.13) / 2, -d / 2 + 0.03], { edge: 0 }));
-      for (let i = 0; i < n; i++) out.push(...front(fw - 0.006, h - t - 0.115, [-w / 2 + fw * (i + 0.5), 0.105 + (h - t - 0.115) / 2, -d / 2 + 0.012], far, "bar", i % 2 ? -1 : 1));
+      const d = 0.6, h = 0.91, t = 0.035, bw = 0.5, bd = 0.38, deep = 0.18, bz = -0.03, y = h - t / 2, e = far ? 0 : 0.004, out = cupboards(w, d, h - t, far);
       // the worktop is four slabs round the bowl
       const side = (w - bw) / 2, fz = bz - bd / 2 + d / 2 + 0.015, back = d / 2 - (bz + bd / 2);
       for (const x of both) out.push(board("stone", [side, t, d + 0.015], [x * (w - side) / 2, y, -0.0075], { edge: e }));
@@ -261,19 +217,16 @@ const THINGS = {
     },
     spots: () => [{ does: "stand", at: [0, 0, -0.58], yaw: Math.PI, hands: [[-0.1, 0.82, -0.05], [0.1, 0.82, -0.05]] }],
   },
-} as const satisfies Record<string, Thing>;
-export type HomeId = keyof typeof THINGS;
-export const HOME_IDS = Object.keys(THINGS) as HomeId[];
+  ...KITCHEN, ...BATH,
+} satisfies Record<HomeId, Thing>;
 
-/** What there is to choose about a thing once it is picked: how wide it can be, and the slot its colour paints. */
-export const homeChoices = (id: HomeId): { wide: readonly [number, number, number]; main: HomeSlot; budget: readonly [near: number, far: number] } => THINGS[id];
-const widthOf = (t: Thing, wide?: number) => Math.min(t.wide[2], Math.max(t.wide[0], wide ?? t.wide[1]));
+const widthOf = (id: HomeId, wide?: number) => { const [least, usual, most] = HOME[id].wide; return Math.min(most, Math.max(least, wide ?? usual)); };
 /** Where people use it, at this width. */
-export const homeSpots = (id: HomeId, wide?: number): Spot[] => { const t: Thing = THINGS[id]; return t.spots(widthOf(t, wide)); };
+export const homeSpots = (id: HomeId, wide?: number): Spot[] => { const t: Thing = THINGS[id]; return t.spots(widthOf(id, wide)); };
 /** One thing for a home, on y = 0, its front toward -z. */
 export function home(id: HomeId, { wide, colors, look = homeLook(colors), far = false, seed = 1 }: HomeOptions = {}): THREE.Group {
   const t: Thing = THINGS[id], rnd = mulberry32(seed * 7919 + id.length * 31);
-  return made(id, t.bits({ w: widthOf(t, wide), far, rnd, tone: () => 0.93 + rnd() * 0.12 }), look);
+  return made(id, t.bits({ w: widthOf(id, wide), far, rnd, tone: () => 0.93 + rnd() * 0.12 }), look);
 }
 /** The same thing near and far, swapped by distance on its own. */
 export function homeLod(id: HomeId, o: Omit<HomeOptions, "far"> = {}, away = 9): THREE.LOD {

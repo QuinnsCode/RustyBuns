@@ -4,7 +4,7 @@
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { gear, GEAR_IDS } from "../src/gear.ts";
-import { home, HOME_IDS, homeSpots, type Spot } from "../src/home.ts";
+import { home, HOME_IDS, homeChoices, homeSpots, type Spot } from "../src/home.ts";
 import { human, paintedLook, seatOf, sit } from "../src/human.ts";
 
 const q = new URLSearchParams(location.search), cell = Number(q.get("cell") ?? 320), cols = Number(q.get("cols") ?? 5), blind = q.has("blind");
@@ -21,12 +21,12 @@ const room = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(),
 
 type View = "used" | "alone" | "behind" | "far";
 /** The thing, and where a person is at it. What isn't one of home.ts's is somebody else's gear, stood in front of. */
-function thing(id: string, far: boolean): { it: THREE.Object3D; spot: Spot } {
+function thing(id: string, far: boolean): { it: THREE.Object3D; spot: Spot; up: number } {
   const h = HOME_IDS.find((x) => x === id), g = GEAR_IDS.find((x) => x === id);
-  if (h) return { it: home(h, { far }), spot: homeSpots(h)[0]! };
+  if (h) return { it: home(h, { far }), spot: homeSpots(h)[0]!, up: homeChoices(h).up ?? 0 };
   if (!g) throw new Error(`no ${id}`);
   const it = gear(g); it.rotation.y = Math.PI;
-  return { it, spot: { does: "stand", at: [0, 0, -0.7], yaw: Math.PI } };
+  return { it, spot: { does: "stand", at: [0, 0, -0.7], yaw: Math.PI }, up: 0 };
 }
 function person(s: Spot): THREE.Object3D {
   const h = human("average", { top: "tee", hair: "short", hat: "none" }), out = new THREE.Group();
@@ -34,6 +34,10 @@ function person(s: Spot): THREE.Object3D {
   // a body looks along +z, a spot's yaw 0 along -z
   out.rotation.y = s.yaw + Math.PI; out.position.set(...s.at);
   if (s.does === "sit") { sit(h, false); out.position.y -= seatOf(h).seat; }
+  if (s.does === "recline") {
+    // sat back in it, legs out along the bottom
+    sit(h, false); h.bones.shinL.quaternion.identity(); h.bones.shinR.quaternion.identity(); h.root.rotation.x = -0.3; h.root.position.y = -seatOf(h).seat; out.position.y += 0.02;
+  }
   if (s.does === "lie") { const back = new THREE.Group(); back.rotation.x = -Math.PI / 2; h.root.position.y = -h.height * 0.52; back.position.y = 0.11; back.add(h.root); out.add(back); } else out.add(h.root);
   return out;
 }
@@ -41,10 +45,14 @@ const labels: HTMLDivElement[] = [];
 function draw(view: View) {
   for (const l of labels.splice(0)) l.remove();
   ids.forEach((id, i) => {
-    const s = new THREE.Scene(), { it, spot } = thing(id, view === "far"), box = new THREE.Box3().setFromObject(it);
+    const s = new THREE.Scene(), { it, spot, up } = thing(id, view === "far"), whole = new THREE.Group(), box = new THREE.Box3();
     s.background = new THREE.Color(0xb9ab98); s.environment = room; s.environmentIntensity = 0.6;
-    s.add(it, new THREE.HemisphereLight(0xfff4e4, 0x7a6450, 0.5));
-    if (view === "used") { const p = person(spot); s.add(p); box.expandByPoint(new THREE.Vector3(...spot.at).setY(spot.does === "stand" ? 1.78 : spot.does === "sit" ? 1.38 : 0.8)).expandByPoint(new THREE.Vector3(...spot.at)); }
+    whole.position.y = up; whole.add(it); whole.updateMatrixWorld(true); box.setFromObject(whole);
+    s.add(whole, new THREE.HemisphereLight(0xfff4e4, 0x7a6450, 0.5));
+    if (view === "used") {
+      const foot = new THREE.Vector3(...spot.at).setY(spot.at[1] + up); whole.add(person(spot));
+      box.expandByPoint(foot).expandByPoint(foot.clone().setY(spot.does === "stand" ? 1.78 : spot.does === "sit" ? 1.38 : 0.8));
+    }
     const ball = box.getBoundingSphere(new THREE.Sphere()), back = view === "behind" ? -1 : 1;
     const floor = new THREE.Mesh(new THREE.CircleGeometry(30, 48).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x8f7355, roughness: 0.8 }));
     floor.receiveShadow = true; s.add(floor); s.fog = new THREE.Fog(0xb9ab98, 8, 22);

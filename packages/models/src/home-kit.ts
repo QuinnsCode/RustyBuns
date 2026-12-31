@@ -1,0 +1,49 @@
+// What every room's things are written with (home.ts, and a file a room): what a thing says about itself, and the parts
+// more than one of them has, legs, cupboard fronts and base cupboards.
+import { bar, board, lathed, type Bit, type HomeSlot, type V3 } from "./home-look.ts";
+
+/** Where a body goes: `sit` at the top of the seat, under the thighs; `lie` at the top of the bed under the hips, with
+ *  the head toward `yaw`'s back; `stand` at the feet; `recline` is lying back
+ *  in something, legs out ahead, `at` under the seat. `yaw` 0 looks toward -z. `hands`: what they hold or touch there. */
+export interface Spot { does: "sit" | "lie" | "recline" | "stand"; at: V3; yaw: number; hands?: readonly V3[]; /** The seat is another thing, drawn up to this one. */ bring?: true }
+export interface Making { w: number; far: boolean; rnd: () => number; tone(): number }
+/** How a thing is made and used; its numbers are in home-ids.ts. */
+export interface Thing {
+  bits(m: Making): Bit[];
+  spots(w: number): Spot[];
+}
+
+export const both = [-1, 1] as const, Q = Math.PI / 2;
+/** Four legs at the corners of `w` by `d`, tapering to the floor and leaning out by `out`. */
+export const legs = (slot: HomeSlot, w: number, d: number, top: number, r: number, { out = 0.03, seg = 10 } = {}): Bit[] =>
+  both.flatMap((x) => both.map((z) => bar(slot, [x * (w / 2 + out), 0, z * (d / 2 + out)], [x * w / 2, top, z * d / 2], r * 0.6, { r2: r, seg })));
+/** A cupboard's front in its frame: a flat panel set back in four rails, and its handle (`low`: down where
+ *  you reach up to it). */
+export function front(w: number, h: number, at: V3, far: boolean, handle: "bar" | "low" | "knob" | "none", side: -1 | 1 = 1): Bit[] {
+  const [x, y, z] = at, t = 0.02, rail = Math.min(0.07, h * 0.24);
+  if (far) return [board("paint", [w, h, t], at, { edge: 0 })];
+  const out: Bit[] = [board("paint", [w - rail, h - rail, t * 0.5], [x, y, z + t * 0.25], { edge: 0.001 })];
+  for (const s of both) out.push(board("paint", [w, rail, t], [x, y + s * (h - rail) / 2, z], { edge: 0.002 }), board("paint", [rail, h - rail * 2, t], [x + s * (w - rail) / 2, y, z], { edge: 0.002 }));
+  const f = z - t / 2;
+  if (handle === "knob") out.push(lathed("brass", [[0.006, 0], [0.006, 0.012], [0.014, 0.018], [0.014, 0.026], [0, 0.029]], [x, y, f], { rot: [-Q, 0, 0], seg: 12 }));
+  if (handle === "bar" || handle === "low") {
+    const hx = x + side * (w / 2 - rail / 2), hy = y + (handle === "low" ? -1 : 1) * (h / 2 - rail - 0.07);
+    out.push(bar("steel", [hx, hy - 0.07, f - 0.028], [hx, hy + 0.07, f - 0.028], 0.005, { seg: 8 }));
+    for (const s of both) out.push(bar("steel", [hx, hy + s * 0.05, f], [hx, hy + s * 0.05, f - 0.028], 0.004, { seg: 6 }));
+  }
+  return out;
+}
+
+/** A row of base cupboards `w` wide without their top: carcass, plinth and fronts, up to `h`. `drawers`: a row over them. */
+export function cupboards(w: number, d: number, h: number, far: boolean, drawers = false): Bit[] {
+  const n = Math.max(1, Math.round(w / 0.5)), fw = w / n, foot = 0.1, dh = drawers ? 0.16 : 0, z = -d / 2 + 0.012, tall = h - foot - 0.015 - dh;
+  const out: Bit[] = [board("paint", [w - 0.004, h - foot, 0.018], [0, foot + (h - foot) / 2, d / 2 - 0.01], { edge: 0 }), board("paint", [w - 0.004, 0.018, d - 0.04], [0, foot + 0.01, 0.01], { edge: 0 }), board("iron", [w - 0.02, foot, 0.018], [0, foot / 2, -d / 2 + 0.075], { edge: 0 })];
+  for (const x of both) out.push(board("paint", [0.018, h, d - 0.03], [x * (w / 2 - 0.009), h / 2, 0.005], { edge: 0 }));
+  out.push(board("shadow", [w - 0.04, h - foot - 0.03, 0.004], [0, foot + 0.02 + (h - foot - 0.03) / 2, -d / 2 + 0.03], { edge: 0 }));
+  for (let i = 0; i < n; i++) {
+    const x = -w / 2 + fw * (i + 0.5);
+    out.push(...front(fw - 0.006, tall, [x, foot + 0.005 + tall / 2, z], far, "bar", i % 2 ? -1 : 1));
+    if (drawers) out.push(...front(fw - 0.006, dh - 0.006, [x, h - 0.007 - dh / 2, z], far, "knob"));
+  }
+  return out;
+}

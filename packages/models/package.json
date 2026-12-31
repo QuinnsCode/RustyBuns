@@ -39,6 +39,7 @@
     "./fire": "./src/fire.ts",
     "./places": "./src/places.ts",
     "./home": "./src/home.ts",
+    "./home-ids": "./src/home-ids.ts",
     "./home-list": "./src/home-list.ts",
     "./drums": "./src/drums.ts",
     "./pedals": "./src/pedals.ts",

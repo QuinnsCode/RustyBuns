@@ -4,7 +4,7 @@
 import * as THREE from "three";
 import { mulberry32 } from "@rustybuns/util";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { box as chamfered, type Piece } from "./shapes.ts";
+import { box as chamfered, loft, R, type Piece } from "./shapes.ts";
 
 /** What a slot is. `map` is the picture laid on it, `tile` how many metres one repeat covers. */
 interface Stuff { color: string; rough: number; metal?: number; map?: MapName; tile?: number; bump?: number; opacity?: number; glow?: number; coat?: number }
@@ -21,7 +21,7 @@ const STUFF = {
   woodDark: { color: "#6b4630", rough: 0.6, map: "grain", tile: 0.9, bump: 0.25 },
   /** Painted fronts, and enamel on steel. */
   paint: { color: "#e4ddcd", rough: 0.5, coat: 0.15 },
-  enamel: { color: "#d9d3c4", rough: 0.24, coat: 0.6 },
+  enamel: { color: "#e4ddcd", rough: 0.24, coat: 0.6 },
   steel: { color: "#c3c6c8", rough: 0.36, metal: 1, map: "brushed", tile: 0.35 },
   chrome: { color: "#dfe2e4", rough: 0.1, metal: 1 },
   brass: { color: "#c09a58", rough: 0.28, metal: 1 },
@@ -107,11 +107,13 @@ export const homeLook = (colors: HomeColors = {}): HomeLook => {
   return out as HomeLook;
 };
 
+export const tinted = (b: Bit, tint: string): Bit => ({ ...b, tint });
+
 // ---- the shapes ---------------------------------------------------------------------------------------------------------
 export type V3 = THREE.Vector3Tuple;
 /** A piece in its slot. `tone`: a little lighter or darker than the rest (one board beside another). `grain`: the way
- *  its fibres run; left out, they run the long way. */
-export type Bit = Piece & { slot: HomeSlot; tone?: number; grain?: 0 | 1 | 2 };
+ *  its fibres run; left out, they run the long way. `tint`: a colour of its own over the slot's (a bottle, a lemon). */
+export type Bit = Piece & { slot: HomeSlot; tone?: number; tint?: string; grain?: 0 | 1 | 2 };
 const turned = (at: V3, rot: V3) => new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(...rot)).setPosition(...at);
 const loose = (geo: THREE.BufferGeometry, slot: HomeSlot): Bit => { const g = geo.index ? geo.toNonIndexed() : geo; g.deleteAttribute("uv"); g.clearGroups(); return { geo: g, slot }; };
 
@@ -132,6 +134,10 @@ export const lathed = (slot: HomeSlot, profile: readonly (readonly [r: number, y
   loose(new THREE.LatheGeometry(profile.map(([r, y]) => new THREE.Vector2(r, y)), seg).applyMatrix4(turned(at, rot)), slot);
 export const ring = (slot: HomeSlot, R: number, r: number, at: V3, { seg = 20, tube = 6, rot = [Math.PI / 2, 0, 0] }: { seg?: number; tube?: number; rot?: V3 } = {}): Bit =>
   loose(new THREE.TorusGeometry(R, r, tube, seg).applyMatrix4(turned(at, rot)), slot);
+
+/** A cast shape (a basin, a bath): rings from the foot up, over the rim and down the inside; `square`: 2 is an oval, more is boxier. */
+export const cast = (slot: HomeSlot, rings: readonly (readonly [y: number, rx: number, rz: number, cz?: number])[], { seg = 28, square = 2 }: { seg?: number; square?: number } = {}): Bit =>
+  ({ ...loft(slot, rings.map(([y, rx, rz, cz = 0]) => R(y, rx, rz, { cz })), { seg, p: square, smooth: true }), slot });
 
 export interface Soft {
   /** How round its edges are, in metres. */
@@ -196,7 +202,9 @@ function metres(b: Bit) {
     for (let j = 0; j < 3; j++) uv.set([get(p, i + j, u), get(p, i + j, v)], (i + j) * 2);
   }
   b.geo.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
-  b.geo.setAttribute("color", new THREE.BufferAttribute(new Float32Array(p.count * 3).fill(b.tone ?? 1), 3));
+  const c = new THREE.Color(b.tint ?? "#ffffff").multiplyScalar(b.tone ?? 1), col = new Float32Array(p.count * 3);
+  for (let i = 0; i < p.count; i++) col.set([c.r, c.g, c.b], i * 3);
+  b.geo.setAttribute("color", new THREE.BufferAttribute(col, 3));
 }
 /** Pieces as one object, a mesh for each slot: what a thing costs to draw is how many stuffs it is made of. */
 export function made(name: string, bits: readonly Bit[], look: HomeLook): THREE.Group {

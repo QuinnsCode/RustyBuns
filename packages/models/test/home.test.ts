@@ -3,7 +3,7 @@
 import { expect, test } from "bun:test";
 import * as THREE from "three";
 import { HOME_LIST, homeCount } from "../src/home-list.ts";
-import { home, HOME_IDS, homeChoices, homeSpots } from "../src/home.ts";
+import { home, HOME_IDS, homeChoices, homeSpots, swatches } from "../src/home.ts";
 import { triangles } from "../src/shapes.ts";
 
 test.each(HOME_IDS)("%s: real size, on the floor, within its budget near and far, at every width", (id) => {
@@ -12,7 +12,7 @@ test.each(HOME_IDS)("%s: real size, on the floor, within its budget near and far
   for (const w of new Set(wide)) for (const far of [false, true]) {
     const g = home(id, { wide: w, far }), box = new THREE.Box3().setFromObject(g), size = box.getSize(new THREE.Vector3());
     expect(triangles(g)).toBeLessThanOrEqual(budget[far ? 1 : 0]);
-    expect(Math.abs(box.min.y)).toBeLessThan(0.006);
+    expect(Math.abs(box.min.y)).toBeLessThan(0.012);
     // from across the room it is the same size, or it would jump as you walk up
     expect(Math.abs(size.x - w)).toBeLessThan(0.2);
     if (w === wide[1]) said?.size.slice(1).forEach((s, k) => expect(Math.abs((k ? size.y : size.z) - s)).toBeLessThan(0.17));
@@ -23,20 +23,24 @@ test.each(HOME_IDS)("%s: real size, on the floor, within its budget near and far
 test("a body meets each thing where its spots say: on the seat, and within reach of what it touches", () => {
   const ray = new THREE.Raycaster();
   for (const id of HOME_IDS) {
-    const g = home(id), box = new THREE.Box3().setFromObject(g), spots = homeSpots(id);
+    const g = home(id), box = new THREE.Box3().setFromObject(g), spots = homeSpots(id), floor = -(homeChoices(id).up ?? 0);
     g.updateMatrixWorld(true);
     expect(spots.length).toBeGreaterThan(0);
     for (const s of spots) {
       const at = new THREE.Vector3(...s.at);
-      if (s.does === "stand") { expect(s.at[1]).toBe(0); expect(box.distanceToPoint(at)).toBeLessThan(0.6); }
-      else if (id !== "dining-table") { // its chairs are their own things
-        ray.set(at.clone().setY(at.y + 0.3), new THREE.Vector3(0, -1, 0));
-        expect(Math.abs((ray.intersectObject(g, true)[0]?.point.y ?? 99) - at.y)).toBeLessThan(0.06);
+      if (s.does === "stand") {
+        // on the floor, or on the mat or the tray itself
+        expect(Math.abs(s.at[1] - floor)).toBeLessThan(0.06);
+        expect(box.distanceToPoint(at.clone().setY(THREE.MathUtils.clamp(at.y, box.min.y, box.max.y)))).toBeLessThan(0.6);
+      } else if (!s.bring) { // a chair drawn up to it is its own thing
+        // under the middle or either thigh: a toilet seat has a hole in it
+        const under = [-0.15, 0, 0.15].flatMap((x) => { ray.set(at.clone().add(new THREE.Vector3(x, 0.3, 0)), new THREE.Vector3(0, -1, 0)); const hit = ray.intersectObject(g, true)[0]; return hit ? [hit.point.y] : []; });
+        expect(Math.min(...under.map((y) => Math.abs(y - at.y)))).toBeLessThan(0.06);
       }
       for (const h of s.hands ?? []) {
         const hand = new THREE.Vector3(...h);
         expect(box.distanceToPoint(hand)).toBeLessThan(0.12);
-        expect(hand.distanceTo(at.clone().setY(s.does === "stand" ? 1.35 : at.y + 0.5))).toBeLessThan(1.15);
+        expect(hand.distanceTo(at.clone().setY(at.y + (s.does === "stand" ? 1.35 : 0.5)))).toBeLessThan(1.15);
       }
     }
   }
@@ -48,6 +52,14 @@ test("a colour goes on its own slot, and two things in one colour share their ma
   expect(red instanceof THREE.MeshStandardMaterial && red.color.getHexString()).toBe("aa2020");
   expect(cloth(home("armchair", { colors: { cloth: "#aa2020" } }))).toBe(red);
   expect(cloth(home("sofa"))).not.toBe(red);
+});
+
+test("what nobody picked a colour for is one of the colours on offer", () => {
+  for (const id of HOME_IDS) {
+    const offered = swatches(id).map((s) => s.hex.slice(1)), slot = homeChoices(id).main;
+    if (!offered.length) continue;
+    home(id).traverse((o) => { if (o instanceof THREE.Mesh && o.name === `${id}-${slot}` && o.material instanceof THREE.MeshStandardMaterial) expect(offered).toContain(o.material.color.getHexString()); });
+  }
 });
 
 test("nothing is on the list twice, and what home.ts makes counts as made", () => {

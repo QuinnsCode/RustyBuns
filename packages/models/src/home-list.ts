@@ -1,7 +1,7 @@
 // Everything a place people live in needs (#8640): by room, by what people do there, and where a person stands, sits or
-// puts their hands. `bun packages/models/scripts/home-list.ts` prints it with the counts. A thing home.ts builds counts
+// puts their hands. `bun packages/models/scripts/home-list.ts` prints it with the counts. It is plain data, no three.js. A thing home.ts builds counts
 // as made by itself, so the number missing goes down with each batch and nobody keeps it by hand.
-import { HOME_IDS } from "./home.ts";
+import { HOME_IDS } from "./home-ids.ts";
 
 export const ROOMS = {
   living: "Living room", kitchen: "Kitchen", dining: "Dining corner", bedroom: "Bedroom", bathroom: "Bathroom", laundry: "Laundry",
@@ -65,7 +65,7 @@ const LIST: Record<Room, readonly Row[]> = {
     ["cooker-hood", "Cooker hood", "cook", 0.6, 0.45, 0.8, 2, "Reach up to its front edge"],
     ["kitchen-island", "Kitchen island", "cook", 1.6, 0.8, 0.92, 2, "Stand on the far side to cook, sit on a stool on the near side"],
     ["bar-stool", "Kitchen stool", "sit", 0.4, 0.4, 0.66, 1, "Sit, heels on the foot rail"],
-    ["pans", "Pans", "cook", 0.45, 0.26, 0.14, 1, "One hand on the handle, over a burner"],
+    ["pans", "Pans", "cook", 0.56, 0.42, 0.15, 1, "One hand on the handle, over a burner"],
     ["kettle", "Kettle", "cook", 0.24, 0.17, 0.25, 1, "One hand on the handle, pouring"],
     ["toaster", "Toaster", "cook", 0.3, 0.18, 0.2, 2, "A finger on the lever"],
     ["coffee-maker", "Coffee maker", "cook", 0.26, 0.34, 0.36, 2, "One hand on the jug, one on the switch"],
@@ -99,9 +99,9 @@ const LIST: Record<Room, readonly Row[]> = {
     ["clothes-rail", "Clothes rail", "keep", 1, 0.45, 1.6, 2, "Stand in front, a hand sliding a hanger"],
   ],
   bathroom: [
-    ["toilet", "Toilet", "wash", 0.38, 0.68, 0.8, 1, "Sit, facing out; a hand back to the flush"],
+    ["toilet", "Toilet", "wash", 0.38, 0.68, 0.84, 1, "Sit, facing out; a hand back to the flush"],
     ["basin", "Basin", "wash", 0.55, 0.45, 0.86, 1, "Stand in front, both hands under the tap"],
-    ["bath", "Bath", "wash", 1.7, 0.75, 0.58, 1, "Lie back in it, arms on the rims; sit on the edge"],
+    ["bath", "Bath", "wash", 1.7, 0.75, 0.88, 1, "Lie back in it, arms on the rims; sit on the edge"],
     ["shower", "Shower", "wash", 0.9, 0.9, 2.05, 1, "Stand inside, face up; a hand on the lever"],
     ["bathroom-mirror", "Mirror cupboard", "wash", 0.6, 0.14, 0.7, 1, "Stand at the basin and look; a hand on its edge"],
     ["towel-rail", "Towel rail and towels", "wash", 0.6, 0.1, 0.8, 1, "Both hands on a towel"],
