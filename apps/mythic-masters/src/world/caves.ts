@@ -6,6 +6,7 @@
 // Like a town (towns.ts): local metres, the mouth at the origin, the open ground toward +z, the cave running off to -z,
 // stood at its place and turned to face `yaw`. Unlike a town the floor has a height: you climb at most STEP in a step
 // and drop any amount, so a ledge is one way. No three.js and no DOM: cave-view.ts draws it, view.ts walks you in and out.
+import { wrapAngle } from "@rustybuns/util/angle";
 import { mulberry32 } from "@rustybuns/util";
 import { sections } from "../journey.ts";
 import { REGIONS } from "../regions.ts";
@@ -141,7 +142,7 @@ function layout(n: number, p: Poi): Cave | null {
   // The pen: against the wall as far round as it goes from the ways in and out and the cache, the crew between it and you.
   let pen: Cave["pen"];
   if (crew) {
-    const angle = (q: Spot) => Math.atan2(q.z - deep.z, q.x - deep.x), gap = (a: number, b: number) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
+    const angle = (q: Spot) => Math.atan2(q.z - deep.z, q.x - deep.x), gap = (a: number, b: number) => Math.abs(wrapAngle(a - b));
     const kept = [ca, ...tunnels.flatMap((t) => (t.kind === "drop" ? [angle(t.pts[1]!)] : t.kind === "slope" ? [angle(t.pts[0]!)] : [])), ...(n === ROPED ? [-Math.PI / 2] : [])];
     const clear = (a: number) => Math.min(...kept.map((k) => gap(a, k)));
     const pa = Array.from({ length: 72 }, (_, i) => (i / 72) * Math.PI * 2).reduce((a, b) => (clear(b) > clear(a) ? b : a));

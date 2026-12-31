@@ -24,6 +24,7 @@
   },
   "exports": {
     ".": "./src/index.ts",
+    "./angle": "./src/angle.ts",
     "./avatar": "./src/avatar.ts",
     "./board": "./src/board.ts",
     "./bytes": "./src/bytes.ts",

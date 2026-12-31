@@ -6,6 +6,7 @@
 // gap, engines leave trails, hits throw sparks, a hurt cruiser burns and smokes, and a ship that
 // goes up leaves a fireball, debris and a shock ring (space-fx.ts). Arrows at the screen's edge
 // point to the enemy's cruisers out of sight, and a bracket marks what your guns would hit.
+import { wrapAngle } from "@rustybuns/util/angle";
 import * as THREE from "three";
 import { FACTION_COLORS, type Side, type SpaceBattleResult, type SpaceBattleSpec } from "./contract.ts";
 import { animate, cruiser, fighter } from "./models.ts";
@@ -308,7 +309,7 @@ export function playSpaceBattle(spec: SpaceBattleSpec, canvas: HTMLCanvasElement
         seen.add(u.id);
         let m = meshes.get(u.id);
         if (!m) meshes.set(u.id, (m = makeMesh(u)));
-        const turn = Math.atan2(Math.sin(u.yaw - (m.userData.yaw ?? u.yaw)), Math.cos(u.yaw - (m.userData.yaw ?? u.yaw)));
+        const turn = wrapAngle(u.yaw - (m.userData.yaw ?? u.yaw));
         m.userData.yaw = u.yaw;
         m.position.set(u.x, u.y, u.z);
         const swell = u.kind === "cruiser" ? Math.sin(now / 1700 + u.id) * 0.025 : m.rotation.z * 0.9 + Math.max(-0.9, Math.min(0.9, turn * 12)) * 0.1;

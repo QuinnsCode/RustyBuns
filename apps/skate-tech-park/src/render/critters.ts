@@ -2,6 +2,7 @@
 // bolt, and a few gliders wheeling overhead. Everything runs from whoever comes near (the rider, the camera)
 // and is never caught: a runner outpaces them for the first stretch, then they settle again somewhere farther off.
 // Like the scenery they are only for looking at, so they pass through pieces and take no part in the sim.
+import { turnToward } from "@rustybuns/util/angle";
 import { mulberry32 } from "@rustybuns/util";
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
@@ -135,7 +136,7 @@ export class Critters {
         const step = SPEED[c.species] * dt, nx = c.x + dx * step, nz = c.z + dz * step, nr = Math.hypot(nx, nz);
         if (nr > lim) { const rx = nx / nr, rz = nz / nr, out = dx * rx + dz * rz; dx -= out * rx; dz -= out * rz; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l; }
         c.x += dx * step; c.z += dz * step;
-        c.yaw += Math.atan2(Math.sin(Math.atan2(dx, dz) - c.yaw), Math.cos(Math.atan2(dx, dz) - c.yaw)) * Math.min(1, dt * 12);
+        c.yaw = turnToward(c.yaw, Math.atan2(dx, dz), Math.min(1, dt * 12));
         const g = this.ground.height(c.x, c.z);
         if (c.species === "bird") c.y = Math.min(Math.max(c.y, g) + CLIMB * dt, g + CEILING);
         else c.y = g + Math.abs(Math.sin(c.t * 11)) * 0.25 * c.size; // hop, hop, hop
