@@ -1,7 +1,7 @@
 // The Sound and mixing lessons' numbers (#8185): the song's parts rendered by the desk's engine, and what the lessons
 // say of them. A lesson's worked example that stops matching its figure fails here.
 import { expect, setDefaultTimeout, test } from "bun:test";
-import { band, BANDS, BASS_HITS, clipped, curve, farOff, gainOf, loudness, measure, mixdown, mono, noteSpread, PARTS, RATE, ringLeft, roomed, spectrum, squeeze, squeezedTo, tailDb, turned, under, uneven, type PartId, type Squeeze, type Strip } from "../src/learn/figures/mix-maths.ts";
+import { band, BANDS, BASS_HITS, clipped, curve, driven, echoed, echoesTo60, echoStep, farOff, gainOf, loudness, measure, mixdown, mono, leftOf, noteMs, NOTES_LONG, noteSpread, onPhone, PARTS, PHONE, RATE, ringLeft, roomed, roundBass, spectrum, squeeze, squeezedTo, swing, tailDb, turned, under, uneven, type PartId, type Squeeze, type Strip } from "../src/learn/figures/mix-maths.ts";
 import { bakeSong } from "../src/learn/figures/mix-song.ts";
 import { liftFor } from "../src/learn/figures/mix-ear.ts";
 import { combDb } from "../src/learn/figures/mix-pan.ts";
@@ -122,6 +122,44 @@ test("Reverb and depth: the room dies away in the time set, as loud as its part 
   expect(beat).toBeCloseTo(0.508, 3);
   expect(tailDb(beat, 1.5)).toBeCloseTo(-20.3, 1);
   expect(tailDb(beat, 4)).toBeCloseTo(-7.6, 1);
+});
+
+test("Delay in time: the note lengths, the steps down, and echoes that land where they are set", () => {
+  expect(noteMs(NOTES_LONG.dotted, 118)).toBeCloseTo(381.4, 1);
+  expect(noteMs(NOTES_LONG.sixteenth, 118)).toBeCloseTo(127, 0);
+  expect([noteMs(NOTES_LONG.eighth, 120), noteMs(NOTES_LONG.dotted, 100)]).toEqual([250, 450]);
+  expect(echoStep(0.5)).toBeCloseTo(-6.02, 2);
+  expect([echoesTo60(0), echoesTo60(0.5)]).toEqual([1, 10]);
+  const click = new Float32Array(RATE * 2);
+  click[0] = click[1] = 1;
+  const { l } = echoed(click, 250, 0.5), quarter = RATE / 4;
+  // a one second loop: the fifth echo lands back on the first, a sixteenth as tall, and so on round
+  [1, 0.5, 0.25, 0.125].forEach((tall, i) => expect(l[(quarter * (i + 1)) % RATE]! / l[quarter]!).toBeCloseTo(tall, 2));
+  expect(l[quarter]!).toBeCloseTo(1 / (1 - 0.5 ** 4), 2);
+  expect(l[quarter + 1]!).toBe(0);
+});
+
+test("Buses and glue: on the bus the pad moves with the drums, on its own it hardly does", () => {
+  const glue: Squeeze = { threshold: -24, ratio: 2, attackMs: 25, releaseMs: 300 };
+  expect(swing(squeeze(alone("pad"), glue).down)).toBeCloseTo(1.5, 1);
+  expect(swing(squeeze(all(), glue).down)).toBeCloseTo(4.2, 1);
+  const bus = 10 * Math.log10(10 ** -1.2 + 10 ** -2.6);
+  expect(bus).toBeCloseTo(-11.8, 1);
+  expect(bus - squeezedTo(bus, glue)).toBeCloseTo(6.1, 1);
+});
+
+test("A finished mix on small speakers: a phone loses a round bass, drive brings it back, and ours needs Mid instead", () => {
+  const knob = STRIP_SHAPE[1]!, phone = curve(PHONE), kept = (part: Float32Array, mid = 0) => { const eq = curve([band(knob.kind, knob.f, mid, knob.q)]); return leftOf(spectrum(part), phone.map((d, i) => d + eq[i]!)); };
+  const round = roundBass(song.bass), dirty = driven(round, 12), played = (bass: Float32Array<ArrayBuffer>) => measure(mixdown({ ...song, bass }, { bass: { db: 0 } })).rms;
+  expect(kept(round)).toBeCloseTo(-38.6, 1);
+  expect(kept(dirty)).toBeCloseTo(-22.5, 1);
+  expect(played(dirty)).toBeCloseTo(played(round), 2);
+  expect([kept(song.bass), kept(driven(song.bass, 12)), kept(song.bass, 6)].map((x) => x.toFixed(1))).toEqual(["-9.1", "-9.1", "-5.9"]);
+  // on a full pair the same Mid does far less
+  expect(leftOf(spectrum(song.bass), curve([band(knob.kind, knob.f, 6, knob.q)]))).toBeLessThan(1);
+  expect(80 * Math.log10(110 / 400)).toBeCloseTo(-45, 0);
+  // and what the figure plays loses what its curve says
+  expect(Math.abs(measure(onPhone(alone("bass"))).rms - measure(alone("bass")).rms - kept(song.bass))).toBeLessThan(1);
 });
 
 /** The demo song with one track heard, through the desk's own Leveler at Squeeze 5 or without it: its second time round. */

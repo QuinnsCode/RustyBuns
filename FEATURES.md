@@ -1411,15 +1411,15 @@ Qollab Studio's Learn shows paths: Set up the gear (the 18-lesson course), Elect
 
 </details>
 
-### Learn Sound and mixing: nine lessons on a song you mix yourself
+### Learn Sound and mixing: twelve lessons on a song you mix yourself
 
-A Learn path about making a song clear: what a mix is, level and headroom, pan and width, the ear and frequency, EQ to cut, EQ to shape, what a compressor does, compressing drums and a bass, and reverb and depth. Each lesson opens on a figure that plays QDAW's own demo beat in four parts. You move the faders, clip it, pan it, find a ring and cut it, flatten the hits and free them again, send the pad to the back of the room, and hear every change in place. Then the maths, a worked example, problems, and a check on the real desk.
+A Learn path about making a song clear: what a mix is, level and headroom, pan and width, the ear and frequency, EQ to cut, EQ to shape, what a compressor does, compressing drums and a bass, reverb and depth, delay in time, buses and glue, and a finished mix on small speakers. Each lesson opens on a figure that plays QDAW's own demo beat in four parts. You move the faders, clip it, pan it, find a ring and cut it, flatten the hits and free them again, send the pad to the back of the room, play the mix on a phone, and hear every change in place. Then the maths, a worked example, problems, and a check on the real desk.
 
 <details><summary>More</summary>
 
 - The song is `demoProject()`, each part rendered by the desk's engine in a worker once a page (`mix-song.ts`, `mix-worker.ts` in `apps/fm-daw/src/learn/figures/`), about 1.5 s. The EQ, the pan law and the strip's three knobs are the desk's own (`TsEq`, `STRIP_SHAPE`).
-- `mixBench` (`mix-bench.ts`) is the frame the nine figures share: a new figure says how to mix, draw and read. `mix-maths.ts` holds the numbers. The host's `data-mixed` says `baking` or `ready`.
-- The compressor with a threshold, ratio, attack and release (`squeeze`) and the room with a decay and a pre-delay (`roomed`) are the lessons' own small sums in `mix-maths.ts`. The desk has neither: its compressor is the Leveler and its reverb is Space, and the checks use those.
+- `mixBench` (`mix-bench.ts`) is the frame the twelve figures share: a new figure says how to mix, draw and read. `mix-maths.ts` holds the numbers. The host's `data-mixed` says `baking` or `ready`.
+- The compressor with a threshold, ratio, attack and release (`squeeze`) and the room with a decay and a pre-delay (`roomed`) are the lessons' own small sums in `mix-maths.ts`. So are the echoes (`echoed`) and the phone (`onPhone`). The desk's own compressor is the Leveler and its reverb is Space, and the checks use those.
 - The numbers the lessons quote are checked against the song in `test/mix-maths.test.ts`. The journey is `test/mix-lessons-journey.test.ts`.
 
 </details>
@@ -2160,7 +2160,7 @@ You do not press a key to use a tool, and thus it works the same on a keyboard, 
 
 ### Evenings beside the trail
 
-In Mythic Masters, eight small stories now wait beside the trail. Two are short and start just after the first stone: a lost dog called Biscuit, and a tea table with no one at it. The other six take about five minutes each. You watch for odd lights from a fire tower. You flood a cranberry bog. You settle a feud, rebuild a wooden hodag for a fair, and carry a canoe on your head. You also ride a slow steam train up a mountain, and fight a snallygaster on its flatcar. Each story leaves something behind that stays on your map.
+In Mythic Masters, eight small stories now wait beside the trail. Two are short and start just after the first stone: a lost dog called Biscuit, and a tea table with no one at it. When you find Biscuit he is sitting by the road, with a tuft of grey fur in his mouth. The other six take about five minutes each. You watch for odd lights from a fire tower. You flood a cranberry bog. You settle a feud, rebuild a wooden hodag for a fair, and carry a canoe on your head. You also ride a slow steam train up a mountain, and fight a snallygaster on its flatcar. Each story leaves something behind that stays on your map.
 
 <details><summary>More</summary>
 

@@ -121,6 +121,9 @@ export const FIGURES = {
   "mix-comp": () => import("./mix-comp.ts"),
   "mix-comp-two": () => import("./mix-comp-two.ts"),
   "mix-room": () => import("./mix-room.ts"),
+  "mix-delay": () => import("./mix-delay.ts"),
+  "mix-bus": () => import("./mix-bus.ts"),
+  "mix-small": () => import("./mix-small.ts"),
 } satisfies Record<string, () => Promise<{ mount: MountFigure }>>;
 
 export type FigureId = keyof typeof FIGURES;
