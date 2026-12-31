@@ -341,8 +341,10 @@ The game plays each scene once a run at its moment (`beat()` in `src/story/mount
 
 People are dressed from `src/story/wardrobe.json`, one uniform per rank per side
 ([how to re-dress someone](public/assets/README.md#wardrobe)). Until a person has a GLB, `src/story/crew.ts` draws them:
-the shared human in the heroic build their `body` names, with their coat, rank and hat on its bones. They stand, breathe
-and walk by the second, so any second of a scene draws the same. `FACING` in `src/story/anchors.ts` says which way
+the shared human in the heroic build their `body` names, with their coat, rank and hat on its bones. `stance` on
+their `body` says how they stand (`src/story/stances.ts`: a hand is put at a place on their own body, so one stance fits
+every build) and `marks` what tells them apart across a room (`src/story/faces.ts`: a beard, a scar, glasses, what they
+carry). A stance lets go when they walk. They stand, breathe and walk by the second, so any second of a scene draws the same. `FACING` in `src/story/anchors.ts` says which way
 someone at an anchor looks. `bun run wardrobe lineup` shows everyone at one height line.
 
 | Scene | When |
