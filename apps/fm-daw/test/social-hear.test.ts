@@ -2,7 +2,7 @@
 // phone and someone on a laptop in one gathering, signed out, joined through the real World (world-kit.ts, behind a
 // socket here: plain vite has none). The phone opens the people panel and
 // reads what needs sign-in, then opens the chat: half the screen, all of it (above the keyboard) while typing. The letters
-// walk nobody, the laptop sees the line pop up, and with its chat open but the room pressed, its keys walk again. Then, with the walk-through's
+// walk nobody, the laptop sees the line pop up and then deleted by the phone (the room's maker), and with its chat open but the room pressed, its keys walk again. Then, with the walk-through's
 // test set on the PA, walking off makes it quieter, and tuned in to the stage it stays at full level wherever they stand.
 import { afterAll, expect, setDefaultTimeout, test } from "bun:test";
 import { load, openTab, until } from "../../../scripts/chrome.ts";
@@ -90,6 +90,11 @@ test.skipIf(!hasChrome)("people, then chat as a sheet and a box, then walk away 
     await click(laptop, "#chat-peek");
     expect((await page<Chat>(laptop, "qjam.chat()")).lines).toMatchObject([{ mine: false, text: "who there" }]);
     expect(await page<string>(laptop, "document.querySelector('#chat .chat-lines').textContent")).toContain("who there");
+    // the phone opened this room, so it alone has a delete on the line: gone for both, its place kept
+    expect(await page<number>(laptop, "document.querySelectorAll('#chat .chat-del').length")).toBe(0);
+    await click(phone, "#chat .chat-del");
+    await until(laptop, "document.querySelector('#chat .chat-lines').textContent.includes('message deleted')", "the line gone from the laptop's", 30_000);
+    expect((await page<Chat>(laptop, "qjam.chat()")).lines).toEqual([]);
     await page(phone, "(document.querySelector('#chat input').blur(), true)");
     expect((await sheet()).top).toBeCloseTo(422, 0);
     await click(phone, "#chat header [aria-label='Close chat']");
