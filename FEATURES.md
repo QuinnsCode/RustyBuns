@@ -1123,6 +1123,16 @@ If the set is not ready, the game plays the usual intro, and thus a fight never 
 
 </details>
 
+### The caves of Mythic Masters have people in them
+
+At the bottom of the first eight caves, a mining company keeps creatures in a pen. Beat the team of its crew and the pen opens. Then one of the cave people waits there and speaks to you.
+
+<details><summary>More</summary>
+
+The fight is the same team fight that the three factions use. After you win, you are still at the bottom of the cave, and the pen stays open in your save. The words and the teams are in `apps/mythic-masters/content/under-roads.json`. The game refuses a file that puts a sacred being in a pen or in a team.
+
+</details>
+
 ### The first ten minutes of Mythic Masters are easier to get into
 
 When you set out, you look down the road, and thus forward is the correct way. Your beasts walk at your sides and not in front of the camera. The first three keepers hold back while you learn, and so do the rivals of the first region. In your first fight only one card teaches you at a time. A person who only presses one button now wins most of the first fight. Near the first stone you can bind a wampus cat or a small teakettler. On a phone, you see almost all of your beast in a fight.

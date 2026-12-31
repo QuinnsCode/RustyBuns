@@ -10,6 +10,7 @@ import { asCreature, atLevel, hpOf, newJourney, sections, shareXp, START_LEVEL, 
 import { LADDER, teamOf } from "../src/ladder.ts";
 import { closeIn, DEFAULT_FEEL, goEasy, KIND, kindnessOf, temper } from "../src/opener.ts";
 import { REGIONS } from "../src/regions.ts";
+import { crewOf, penTeam } from "../src/under-roads.ts";
 import { crewTeam, OPINION } from "../src/road.ts";
 import { creature } from "../src/roster.ts";
 import { IDLE, type Input, type Match, newMatch, step, sweep } from "../src/sim.ts";
@@ -74,6 +75,8 @@ if (import.meta.main) {
     const walked = (k: number) => (r: { ids: string[] }) => { const p = fresh(r.ids); for (const f of [...secs.slice(0, k), ...crew]) shareXp(p, p[0]!, f.level); heal(p); return p; };
     // the leaders open at the sixth stone: five keepers and the crew beaten, slept at a fire
     for (const s of rung.sides) stop(s.leader, teamOf({}, s), rung.k, walked(rung.k));
+    // the crew at the bottom of the bog-iron mine, its level the last section's: ten keepers beaten first
+    stop("the pen under Batsto", penTeam(crewOf(1)!), 10, walked(10));
     // a faction's first step waits at its stone once the stone is lit; its posts, and the Bather, are met from the stone after
     const j = newJourney(STARTERS.slice(0, 3))!;
     for (const f of Object.values(FACTION)) {

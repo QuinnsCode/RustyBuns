@@ -22,9 +22,9 @@ Open `docs/story.html` for the map: regions as columns, the four kinds as rows, 
 | S1 | every playable region has 1 main, 2 sub, 3 side, 1 unlock | 100% | 1.00 |
 | S2 | every playable region's world names all 7 senses (place, life, weather, sound, people, history, craft) | 100% | 1.00 |
 | S3 | written beats tied to another arc (40% is full marks) | 100% | 1.00 |
-| S4 | written beats the game plays (built) | 51% | 0.51 |
+| S4 | written beats the game plays (built) | 61% | 0.61 |
 | S5 | world wants the game has (built) | 38% | 0.38 |
-| | **total** | | **3.89 of 5** |
+| | **total** | | **3.99 of 5** |
 
 ## Threads
 
@@ -49,7 +49,7 @@ Open `docs/story.html` for the map: regions as columns, the four kinds as rows, 
 | Over the gulf | unlock | 1 | 1 | The south opens by who walks with you: the ahuizotl swims, and past the valley the road is water. |
 | Evenings in the south | side | 4 | 0 | A faith healer, a smugglers' bay, a diamond field, a storm chase. |
 | Tools of the road | unlock | 8 | 3 | What you carry decides where you can go: a lamp for the night, a radio for rumours, a canoe for the lakes, a bicycle for the island, a second pen for the Book. Each comes from someone you meet, at a level. |
-| The under-roads | sub | 8 | 0 | Under every cave on the road the Underkin hide cryptids, and the Deepcut Company is buying the caves out from under them to clear the cryptids off a humming seam. Each region's cave is a pen to empty and a lease to break, and the last cave opens a road south that no faction follows. Bible: docs/UNDERGROUND.md. |
+| The under-roads | sub | 8 | 8 | Under every cave on the road the Underkin hide cryptids, and the Deepcut Company is buying the caves out from under them to clear the cryptids off a humming seam. Each region's cave is a pen to empty and a lease to break, and the last cave opens a road south that no faction follows. Bible: docs/UNDERGROUND.md. |
 
 ## 1. Pine Barrens
 
@@ -66,13 +66,13 @@ Region 1, from level 2.
 **sub**
 
 - **A letter in foil** (The Hatters of Ong's Hat; built). The Hatters of Ong's Hat give you a letter wrapped in tin foil for the Porchlight Vigil, 'so the mothmen can't read it'.
-- **The candle shop under Batsto** (Pine Barrens; idea). A candle stub burning at the back of the bog-iron mine leads to Granny Tallow's shop, the first Underkin house. She counts the Book's three as 'safe for now' and pulls a Deepcut surveyor's stake from the mouth. She calls you Upstairs.
 - **Gary and the cedar water** (Pine Barrens: Batsto Village, level 2; built). The first Gary tape, in a stump at Batsto: cedar water, tannins, 'the water just moved'. Nobody knows who Gary is; the Lamplighters have heard of a man with a camera.
 - **First Lamp** (Lamplighters: First Lamp, level 3; built, from the game). Wren Ashby stopped me at a path light in Wharton Forest and asked why I carry the Book.
 - **Form 9-C** (the Office: Form 9-C, level 4; built, from the game). The Office stopped you under the fire tower on Apple Pie Hill and opened a file.
 - **Apple Pie Hill** (Pine Barrens: Apple Pie Hill, level 4; built). Agent Quist's first reel, dropped under the fire tower: the file on you opens, the Pine Barrens' iron and glass are read into it, and off the record nobody stands under the tower after dark. *After: Form 9-C.*
 - **Baseline** (the Institute: Baseline, level 6; built, from the game). Toby Reyes of the Halloway Institute asked for a baseline at Blue Hole.
 - **The hat in the pine** (Pine Barrens: Ong's Hat, level 7; idea). Ong's Hat is named for a hat thrown into a pine that never came down. It is still up there. Climb for it and the hat band has a rust thumbprint inside. *After: Item 1.*
+- **The candle shop under Batsto** (The old bog-iron mine, level 10; built). Granny Tallow keeps the first Underkin house at the back of the bog-iron mine, and Foreman Grist's crew has moved in on it with a pen. Beat them at the bottom and the pen is open. She counts the Book's three as 'safe for now' and pulls a Deepcut surveyor's stake from the mouth. She calls you Upstairs.
 
 **side**
 
@@ -130,12 +130,12 @@ Region 2, from level 10.
 **sub**
 
 - **A moth-wing seal** (The Porchlight Vigil; built). The Porchlight Vigil reads the letter by porch light and writes back, sealed with a moth wing, to the Backwards Lodge. *After: A letter in foil.*
-- **Seam 2** (Appalachian hollows; idea). The played-out coal seam is Deepcut's first clearance site: carts of sedative going down, crates coming up, a lamp tower that glows like the Flatwoods light. Beat the clearance crew at the bottom and the Underkin walk what is left in the pens down the river road, the way they walked Old Brights. *After: The candle shop under Batsto.*
 - **Quiet Zone** (the Office: Quiet Zone, level 13; built, from the game). At Green Bank the Office ordered the Book switched off, and Agent Quist asked about the mothman. *After: Form 9-C.*
 - **Hold the shot** (Appalachian hollows: New River Gorge, level 13; built). Gary at the New River Gorge bridge: something on the far cliff waves. If you go to that cliff, his tripod marks are still in the moss and there is a dropped lens cap with a name scratched on it. *After: Gary and the cedar water.*
 - **Green Bank** (Appalachian hollows: Green Bank, level 13; built). In the Radio Quiet Zone the Book makes a sound nothing should make; Pell files it as wind. The hollows' raid and feud go into the file, and Quist's question about the mothman gets an answer from the Book, not from you. *After: Quiet Zone.*
 - **Dead Drop** (Lamplighters: Dead Drop, level 14; built, from the game). Pip asked me to carry a paper message past the Office cordon on the Tug Fork. *After: First Lamp.*
 - **Cold Room** (the Institute: Cold Room, level 15; built, from the game). Dr. Vale offered Reagent 12 at the McClintic igloos, for data on the Book. *After: Baseline.*
+- **Seam 2** (The played-out coal seam, level 18; built). The played-out coal seam is Deepcut's first clearance site: carts of sedative going down, crates coming up, a lamp tower that glows like the Flatwoods light. Beat the clearance crew at the bottom and the Underkin walk what is left in the pens down the river road, the way they walked Old Brights. *After: The candle shop under Batsto.*
 
 **side**
 
@@ -178,13 +178,13 @@ Region 3, from level 18.
 **sub**
 
 - **Written backwards** (The Backwards Lodge; built). The Backwards Lodge answers in mirror writing. Hold it to your lamp at the Frog Watch's landing to read it. *After: A moth-wing seal.*
-- **The Weeping House** (Great North Woods; idea). In the talus cave, shelves of sealed jars of squonk tears keep Deepcut's dogs off the trail. A dog handler waits at the bottom. Win, and Granny's count of the hidden ones goes up by one. *After: Seam 2.*
 - **The Wooden One** (the Office: The Wooden One, level 18; built, from the game). At Rhinelander, Agent Pell guarded a crate that holds the wired wooden hodag of the 1896 fair. *After: Quiet Zone.*
 - **Tall Tales** (Lamplighters: Tall Tales, level 19; built, from the game). Old Dutch asked me at the logging camp to leave the hidebehind alone. *After: Dead Drop.*
 - **Gary walks first** (Great North Woods: Logging camp, level 19; built). A Gary tape on a stump at the logging camp. Old Dutch told him never to walk last on a north-woods trail, so he walked first, alone, and heard a second set of boots stop when his did. He left the camera running for whoever came next. *After: Hold the shot, Tall Tales.*
 - **Wisconsin River** (Great North Woods: Wisconsin River, level 19; built). Agent Pell's reel on the river the logs came down: the white pine boom and the hodag hoax, read aloud like procedure, and the crate that moved in the night from the inside. *After: The Wooden One.*
 - **The camp ledger** (Great North Woods: Logging camp, level 19; idea, owner writes). The logging camp's 1908 ledger has one man paid in cryptids: hodag, squonk, agropelter, the Book's own starters, with the same thumbprint by his mark. *After: The hat in the pine, Tall Tales.*
 - **Field Guide** (the Institute: Field Guide, level 24; built, from the game). Dr. Vale asked for squonk tears at Cox's field guide. *After: Cold Room.*
+- **The Weeping House** (The talus cave, level 26; built). In the talus cave, shelves of sealed jars of squonk tears keep Deepcut's dogs off the trail. A dog handler waits at the bottom. Win, and Granny's count of the hidden ones goes up by one. *After: Seam 2.*
 
 **side**
 
@@ -227,12 +227,12 @@ Region 5, from level 26.
 **sub**
 
 - **A wet letter** (The Frog Watch; built). The Frog Watch dry the letter by their torches and add a pressed frog (rubber) for the Blurry Society. *After: Written backwards.*
-- **The house under the keel** (Great Lakes and Lake Champlain; idea). The wreck in the sea cave is a shared house for the Ship Graveyards and the Underkin, and Champ's young sleep against its warm barrels. Pruitt the surveyor is down there asking what it carried in 1871. Beat his escort and he gives you a page of his second map. *After: The Weeping House.*
 - **The tripod at Niagara** (Great Lakes and Lake Champlain: Niagara, level 26; idea). Gary's tripod stands on the Canadian side of the falls, still running. The tape in it is of you, from the day before. He is ahead of you on purpose. *After: Gary walks first.*
 - **The Frames** (the Office: The Frames, level 29; built, from the game). The Office called your camcorder evidence and asked for the tape. *After: The Wooden One.*
 - **The Count** (the Institute: The Count, level 29; built, from the game). Ms. Carrow counted deliverables on Isle Royale: twelve needed, nine held. *After: Field Guide.*
 - **The Road Shut** (Lamplighters: The Road Shut, level 30; built, from the game). Wren Ashby shut the road west at Lake Champlain and asked me for a promise about the giant. *After: Tall Tales.*
 - **Valcour Island** (Great Lakes and Lake Champlain: Valcour Island, level 32; built). The Office wanted your camcorder tape and did not get it. Quist's reel from Valcour Island reads the lake's battles, wrecks and one photograph into the file. *After: The Frames.*
+- **The house under the keel** (The sea cave and the wreck, level 34; built). The wreck in the sea cave is a shared house for the Ship Graveyards and the Underkin, and Champ's young sleep against its warm barrels. Pruitt the surveyor is down there asking what it carried in 1871. Beat his escort and he hands over a page of his second map, and says you have not seen him. *After: The Weeping House.*
 
 **side**
 
@@ -274,12 +274,12 @@ Region 4, from level 34.
 **sub**
 
 - **A blurry photograph** (The Blurry Society; built). The Blurry Society send their best photograph, which shows nothing at all, to the Antler Choir. *After: A wet letter.*
-- **Tall Aunt's skylight** (Pacific Northwest rainforest; idea). The lava tube: Deepcut has blasted the lower tube shut and a Sasquatch holds the skylight of the upper. A larger crew is coming for it. Turn them back at the bottom; whether you bind the giant decides whether the company walks in the next morning. *After: The house under the keel.*
 - **The Long Study** (the Institute: The Long Study, level 36; built, from the game). Toby Reyes asked for one specimen out of the cold room at Mount St. Helens. *After: The Count.*
 - **Bluff Creek** (Pacific Northwest rainforest: Bluff Creek, level 37; built). Control starts Protocol QUIET over the radio while Quist reads the road crew's 1958 tracks and the 1967 film into the file, then asks the question nobody answers: what does the Book do with them? *After: The Tandem.*
 - **The Tandem** (the Office: The Tandem, level 38; built, from the game). At Bluff Creek Control started Protocol QUIET, and Agent Quist asked what the Book does with them. *After: The Frames.*
 - **Night Boat** (Lamplighters: Night Boat, level 38; built, from the game). Pip asked me to ride the night boat down Redwood Creek with three passengers. *After: The Road Shut.*
 - **Gary at the sandbar** (Pacific Northwest rainforest: The film, level 38; built). Gary stands where the 1967 film was shot at Bluff Creek, after one frame nobody can argue with. Two Office agents ask for his camera, and ask if he has seen you. *After: The tripod at Niagara, The Tandem.*
+- **Tall Aunt's skylight** (The lava tube, level 42; built). The lava tube: Deepcut has blasted the lower tube shut, and Tall Aunt, a Sasquatch nobody has penned, holds the skylight of the upper. A larger crew has come for it. Turn them back at the bottom and she keeps her skylight. *After: The house under the keel.*
 
 **side**
 
@@ -320,12 +320,12 @@ Region 6, from level 42.
 **sub**
 
 - **A sung letter** (The Antler Choir; built). The Antler Choir can't write; they sing the answer, and you carry the tune to the Thirteen Counters. *After: A blurry photograph.*
-- **The Assay** (Southwest desert; idea). Behind Annex 9's second door, Dr. Lusk's pens hold thirty-four chupacabras. The Lamplighters' raid carried six. Beat Lusk's team at the bottom of the slot canyon mine and the Underkin take the rest down the road; 'in transfer' on an Office form now means somewhere safe. *After: Tall Aunt's skylight.*
 - **Annex 9** (the Office: Annex 9, level 42; built, from the game). You stood inside Annex 9, the Office store at Roswell, and the cordon showed you out. *After: The Tandem.*
 - **Annex Raid** (Lamplighters: Annex Raid, level 43; built, from the game). Wren Ashby led a night raid on Annex 9 from the dunes at White Sands. *After: Night Boat.*
 - **Footprints at White Sands** (Southwest desert: White Sands, level 43; built). At White Sands the gypsum keeps tracks for days. Gary's boot prints walk beside something with three toes, then the boot prints run. *After: Gary at the sandbar, Annex Raid.*
 - **Field Strength** (the Institute: Field Strength, level 44; built, from the game). Dr. Vale read the Book with her meter at Meteor Crater and did not say the result. *After: The Long Study.*
 - **Douglas** (Southwest desert: Douglas, level 47; built). After Annex 9, Pell insists on tape that the place does not exist. The desert's crash, its goat deaths and its jackalopes go into the file, and a postcard goes onto Pell's desk. *After: Annex 9.*
+- **The Assay** (The slot canyon mine, level 50; built). Behind Annex 9's second door, Dr. Lusk's pens hold thirty-four chupacabras. The Lamplighters' raid carried six. Beat Lusk's team at the bottom of the slot canyon mine and the Underkin take the rest down the road; 'in transfer' on an Office form now means somewhere safe. *After: Tall Aunt's skylight.*
 
 **side**
 
@@ -365,13 +365,13 @@ Region 7, from level 50.
 **sub**
 
 - **Thirteen beans** (The Thirteen Counters; built). The Thirteen Counters send a jar of beans, counted. Don't spill it on the way to the Ozarks. *After: A sung letter.*
-- **The drowned pen** (Bayou and Everglades; idea). Deepcut drilled into a salt dome and the lake fell in. The Wicks pole the drowned sinkhole by the Lamp-Oil Merchants' lamps, looking for the rougarou from Pen 7, and for the crew man who drew its blood. *After: The Assay.*
 - **Jurisdiction** (the Office: Jurisdiction, level 52; built, from the game). In Barataria the Office chased Lamplighter boats in a pirogue and asked you where they go. *After: Annex 9.*
 - **Smugglers' Bay** (Lamplighters: Smugglers' Bay, level 52; built, from the game). Old Dutch and I held the bay at Barataria against an Office boat. *After: Annex Raid.*
 - **Barataria** (Bayou and Everglades: Barataria, level 52; built). The Office loses a Lamplighter boat in the marsh cuts in five minutes. Quist reads the Acadians and Lafitte's smugglers into the file, and Pell sleeps in the boat with the lamp on. *After: Jurisdiction.*
 - **Grant Review** (the Institute: Grant Review, level 53; built, from the game). At Okeechobee the grant review needed a tagged rougarou, and Toby Reyes was the lure. *After: Field Strength.*
 - **Gary heads north** (Bayou and Everglades: Big Cypress, level 54; built). Gary's last tape before you meet him, in Big Cypress: he has stopped filming animals, the Office has asked after him at every motel desk, and he is going to a town in Arkansas with one monster and one film about it. *After: Footprints at White Sands, Jurisdiction.*
 - **A pirogue in the cypress** (Bayou and Everglades: Big Cypress, level 54; idea, owner writes). In Big Cypress a sunk pirogue has a tin box under its seat. In it, the bearer's last note. Owner writes the note. *After: The camp ledger, Margin notes, 1910.*
+- **The drowned pen** (The drowned sinkhole, level 58; built). Deepcut drilled into a salt dome and the lake fell in. The crew man who drew the rougarou's blood has been sent back down for Pen 7. Beat him and the Wicks pole it home through the drowned sinkhole, by the Lamp-Oil Merchants' lamps. *After: The Assay.*
 
 **side**
 
@@ -410,12 +410,12 @@ Region 8, from level 58.
 **sub**
 
 - **The first convention** (The Howl-Back Club; built). All eight groups at the Howl-Back Club's ridge, one big fire, hats, capes, mirrors, goggles, waders, antlers, beans and earmuffs. They tell you where a cryptid you don't hold yet roams, in every region at once. *Opens: every believer's hint at once, on the big map.* *After: Thirteen beans.*
-- **Behind the rope** (Ozarks and the southern plains; idea). The show cave is the head office's front door: tours by day, clearance by night, and the Ozark Howler chained in the last chamber so the tours can hear it. Beat Foreman Grist's crew past the No Entry rope and the road south opens, under the ground, where no faction follows. *After: The drowned pen.*
 - **The Long Haul** (Lamplighters: The Long Haul, level 61; built, from the game). Wren Ashby and the four who walk with her met me at Old Dutch's truck on Route 66. *After: Smugglers' Bay.*
 - **Two Forms** (the Office: Two Forms, level 62; built, from the game). In Texarkana, Section Chief Brandt came in person with two forms and Asset 0. *After: Jurisdiction.*
 - **Final Report** (the Institute: Final Report, level 62; built, from the game). On the plains Dr. Vale ran her last test: the Book on the scale. *After: Grant Review.*
 - **Texarkana** (Ozarks and the southern plains: Texarkana, level 62; built). Brandt comes in person with two forms, Fouke's 1971 night and its drive-in film go into the file, and Quist says off the record where every reel is kept. *After: Two Forms.*
 - **Gary in person** (Ozarks and the southern plains: Fouke, level 63; idea). In Fouke, Arkansas, Gary is editing his film in a motel room. He is not a hunter; he wants one true shot so people believe him. Show him the Book, or don't. Either way he joins the believers' fire at the Howl-Back Club's ridge. *After: Gary heads north, Two Forms.*
+- **Behind the rope** (The show cave, level 66; built). The show cave is the head office's front door: tours by day, clearance by night, and the Ozark Howler penned in the last chamber so the tours can hear it. Beat Foreman Grist's crew and Granny Tallow tells you where the No Entry rope goes: the road south, under the ground, where no faction follows. *After: The drowned pen.*
 
 **side**
 
