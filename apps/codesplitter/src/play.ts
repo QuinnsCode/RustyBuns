@@ -263,10 +263,11 @@ const PLAYED = `## While it plays from its repo
   the install, build and deploy steps the game's own files mention. Those are for a copy on your own machine, and for putting it online.
 - You can't see the game or run its tests from here. An empty "problems" means a file can be read and what it imports is there, not that
   the game works: say what you couldn't check, and ask the person what they see.
-- There is no undo. Keep each file as it was before you save over it, so you can put it back when they don't like a change.
+- There is no undo. Before every change, not only the first, keep a copy of the files it touches, so you can put that one change back.
+- When you build one of the first asks, put a new one in its place: the person is shown them.
 - The game reloads after each save. When a change needs several files, have them all ready, then send them one straight after another.
-- \`files\` leaves out the README, AGENTS.md and the tests. Add \`?source\` to read any file as it was written:
-  \`/play/README.md?source\`. Without it a script comes back with its types gone, so never save that copy.
+- \`files\` has each file as it was written, all but the README, AGENTS.md and the tests. Read one of those, or any file again, with
+  \`?source\` on its address: \`/play/README.md?source\`. Without it a script comes back with its types gone, so never save that copy.
 - When the game has an \`AGENTS.md\`, everything above this part is that file. To add to it, send all of it back with your part in it.
 - Every new game starts as the same star game, whatever it is called. When its name says something else, ask if they want that instead.
 - Write TypeScript or JavaScript.
