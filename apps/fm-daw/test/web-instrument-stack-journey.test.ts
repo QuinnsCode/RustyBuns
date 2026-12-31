@@ -44,7 +44,7 @@ test.skipIf(!hasChrome)("a friend hears a web instrument through its player's st
     await player.eval(`document.querySelector(".transport .play").click()`);
 
     /** The loudest the page plays in a pass of the loop, once it has settled. */
-    const loudest = (tab: Tab) => tab.eval<number>(`(async () => { let top = 0; for (const end = performance.now() + 4_500; performance.now() < end; await new Promise((r) => requestAnimationFrame(r))) top = Math.max(top, fmdaw.state().out); return top; })()`);
+    const loudest = (tab: Tab) => tab.eval<number>(`(async () => { let top = 0; for (const end = performance.now() + 4_500; performance.now() < end; await new Promise((r) => setTimeout(r, 15))) top = Math.max(top, fmdaw.state().out); return top; })()`); // sleep: samples a level that keeps moving for one pass of the loop
     const both = async () => { const [p, f] = await Promise.all([loudest(player), loudest(friend)]); return { player: p, friend: f }; };
     for (const [tab, who] of [[player, "player"], [friend, "friend"]] as const) await waitFor(tab, `the ${who} hearing it`, "fmdaw.state().out > 0.01", 10_000, LOOK);
     const open = await both();
