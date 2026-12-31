@@ -142,7 +142,7 @@ export type Shot = {
 
 /** A still, added up from many frames. */
 export class Camera {
-  private gl: THREE.WebGLRenderer;
+  readonly gl: THREE.WebGLRenderer;
   private quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2));
   private flat = new THREE.Scene();
   private ortho = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
@@ -155,10 +155,20 @@ export class Camera {
     this.quad.material = m; this.gl.setRenderTarget(to); this.gl.autoClear = clear; this.gl.render(this.flat, this.ortho); this.gl.autoClear = true;
   }
 
-  async take(scene: THREE.Scene, s: Shot, w: number, h: number) {
+  /** `behind`: what stands far off in the same light, taken by itself (its own shadows, its own depths) and laid under `scene`. */
+  async take(scene: THREE.Scene, s: Shot, w: number, h: number, behind?: { scene: THREE.Scene; focus: THREE.Vector3; reach: number; near: number }) {
+    if (behind) { const far = new THREE.WebGLRenderTarget(w, h, { type: THREE.FloatType, depthBuffer: false }), front = new THREE.WebGLRenderTarget(w, h, { type: THREE.FloatType, depthBuffer: false }), both = new THREE.WebGLRenderTarget(w, h, { type: THREE.FloatType, depthBuffer: false });
+      await this.gather(behind.scene, { ...s, focus: behind.focus, reach: behind.reach }, w, h, far, behind.near); const cam = await this.gather(scene, s, w, h, front);
+      this.pass(new THREE.ShaderMaterial({ uniforms: { a: { value: front.texture }, b: { value: far.texture }, n: { value: s.frames } }, vertexShader: PLATE, depthTest: false, blending: THREE.NoBlending, fragmentShader: "uniform sampler2D a, b; uniform float n; varying vec2 vUv; void main(){ vec4 p = texture2D(a, vUv), q = texture2D(b, vUv); gl_FragColor = p + q * (1. - clamp(p.a / n, 0., 1.)); }" }), both);
+      this.develop(both, cam, s, w, h); for (const t of [far, front, both]) t.dispose(); return; }
+    const sum = new THREE.WebGLRenderTarget(w, h, { type: THREE.FloatType, depthBuffer: false }), cam = await this.gather(scene, s, w, h, sum); this.develop(sum, cam, s, w, h); sum.dispose();
+  }
+
+  /** Adds up the frames of one scene in `sum`: light, and how much of each pixel it covers. */
+  private async gather(scene: THREE.Scene, s: Shot, w: number, h: number, sum: THREE.WebGLRenderTarget, near = 0) {
     const { gl } = this; gl.setPixelRatio(1); gl.setSize(w, h, false);
-    const rt = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: 4 }), sum = new THREE.WebGLRenderTarget(w, h, { type: THREE.FloatType, depthBuffer: false });
-    const dist = s.from.distanceTo(s.at), cam = new THREE.PerspectiveCamera(s.fov, w / h, Math.max(0.5, dist * 0.02), 60000); cam.position.copy(s.from); cam.lookAt(s.at); cam.updateMatrixWorld();
+    const rt = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: 4 });
+    const dist = s.from.distanceTo(s.at), cam = new THREE.PerspectiveCamera(s.fov, w / h, near || Math.max(0.5, dist * 0.02), near ? near * 200 : Math.max(3000, dist * 40)); cam.position.copy(s.from); cam.lookAt(s.at); cam.updateMatrixWorld();
     const lamp = (size: number) => { const l = new THREE.DirectionalLight(0xffffff, 1); l.castShadow = true; l.shadow.mapSize.set(size, size); const c = l.shadow.camera; c.left = c.bottom = -s.reach; c.right = c.top = s.reach; c.near = 10; c.far = 16000; l.shadow.normalBias = (s.reach * 2 / size) * 1.1; l.shadow.bias = -0.00004; scene.add(l, l.target); return l; };
     const sun = lamp(4096), sky = lamp(2048), basis = new THREE.Matrix4(), v = new THREE.Vector3(), q = new THREE.Quaternion();
     let seed = 11; const r = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
@@ -179,8 +189,7 @@ export class Camera {
       if (i % 12 === 11) await new Promise((f) => setTimeout(f));
     }
     scene.remove(sun, sun.target, sky, sky.target); sun.dispose(); sky.dispose();
-    this.develop(sum, cam, s, w, h);
-    rt.dispose(); sum.dispose();
+    rt.dispose(); return cam;
   }
 
   /** Divides, blooms, grades and shows it. */
