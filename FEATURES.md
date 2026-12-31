@@ -2567,7 +2567,7 @@ On every Qollab Studio page the logo at the top left opens that app's menu. It n
 
 ### The studio room shows one thing at a time; the logo holds the menus
 
-In the studio room, walking around shows only the Qollab logo at the top left, the faces of who is here and your You chip at the top right, and one prompt at the bottom ("E or click: sit at the bass synth"). Press the logo to open one panel with everything else, in two tabs. **Studio** has this room's tools (Add, Sources, Mixer, Decks, Mic, Guitar), then Keep that and Record. **Apps** has every app under its heading, and the remotes. The Green Room, Search and Keys stay along the bottom. Esc or a click on the room closes it. Sit at an instrument and a small dock comes up at the bottom with the instrument's name, your mic and guitar, the instrument's own button and Keep that / Record. Stand up and it goes.
+In the studio room, walking around shows only the Qollab logo at the top left, the faces of who is here and your You chip at the top right, and one prompt at the bottom ("E or click: sit at the bass synth"). Press the logo to open one panel with everything else, in two tabs. **Studio** has this room's tools (Add, Sources, Mixer, Decks, Mic, Guitar), then Keep that and Record. **Apps** has every app under its heading, and the remotes. The Green Room, Search and Keys stay along the bottom. Esc or a click on the room closes it. Sit at an instrument and a small dock comes up at the bottom with the instrument's name, your mic and guitar, the instrument's own button and Keep that / Record. Stand up and it goes. While someone else is at an instrument, or has a mic or guitar in, the dock stays up as you walk, with just Record and Keep that.
 
 <details><summary>More</summary>
 

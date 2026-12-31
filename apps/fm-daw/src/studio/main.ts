@@ -1089,6 +1089,8 @@ function mySeat(): Seat | null {
   const s = spotOf(jam, jam.me.seat);
   return s && phase === "play" ? { label: s.label, drums: s.kind === "drums", track: trackFor(s, project) } : null;
 }
+/** Someone else is at an instrument (the kit, or a seat that plays a track: not the couch or the desk), or has a mic or guitar in. */
+const othersPlay = () => plugged.size > 0 || [...jam.others.values()].some((o) => { const s = spotOf(jam, o.seat); return !!s && (s.kind === "drums" || trackFor(s, project) >= 0); });
 // sat down, QDAW's own Play, Rec, BPM and your track's M and S, in the dock (curate.ts)
 const strip = mountStrip({
   project: () => project, seat: mySeat, may: () => may(player), edit: (op) => player.edit(op),
@@ -2902,7 +2904,7 @@ function frame(now: number) {
   setText($("hint"), now < flash.until ? flash.text : away() ? "Click to look around. Esc: pause" : roomTubes.note() ?? videos?.note() ?? hint());
   help.frame(phase === "play");
   seatBar.sync(phase === "play" && !desk.isOpen() && !decks?.isOpen() && !lane?.isOpen() && !help.isOpen());
-  curated?.frame({ playing: phase === "play", seat: jam.me.seat ? spotOf(jam, jam.me.seat)?.label ?? null : null, busy: myGuitar !== null || seatBar.isOpen() }, now);
+  curated?.frame({ playing: phase === "play", seat: jam.me.seat ? spotOf(jam, jam.me.seat)?.label ?? null : null, busy: myGuitar !== null || seatBar.isOpen(), jam: othersPlay() }, now);
   if (++lessonTick % 6 === 0) { lessonCard.frame(); xoPanel.frame(); lessonMark = lessons.state()?.mark ?? null; sayLesson(); classCard.frame(); }   // a few times a second: the steps read the whole patch
   gearScene.mark(lessonMark && markAt(atWall.room, lessonMark), t, lessonMark?.from ? markAt(atWall.room, lessonMark.from) : null);   // every frame: it follows a box in your hands
   watch.frame();
