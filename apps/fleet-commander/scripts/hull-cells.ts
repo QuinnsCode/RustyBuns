@@ -37,7 +37,7 @@ const rim = (p: Part): Skin => {
   switch (p.paint) {
     case "rim-rust": return across(p) > 320 ? { cell: "rust plate", m: 300 } : { cell: p.id % 3 ? "rust plate" : "rust plate, patched", m: 300 };
     case "rim-ochre": return { cell: "ochre tank", m: 260 };
-    case "rim-iron": return p.fire < 40 && across(p) < 200 ? { cell: "soot", m: 120 } : { cell: "iron girder", m: across(p) > 200 ? 170 : 110 };
+    case "rim-iron": return p.fire < 40 && across(p) < 200 ? { cell: "soot", m: 120 } : { cell: "iron girder", m: across(p) > 200 ? 320 : 220 };
     case "rim-plate": return { cell: "salvage plate", m: 340 };
     default: return { cell: "red paint", m: 170 };
   }

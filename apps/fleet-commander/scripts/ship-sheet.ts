@@ -56,7 +56,8 @@ const plating = (paint: number, bare: number, o: { rows: number; cols: number; s
   if (o.tint && big.id > 0.86) c = lerp(c, rgb(o.tint), 0.75);
   c = lerp(c, rgb(bare), wear);
   const grime = clamp((1 - step(0, 0.012, big.edge)) * 0.16 + step(0.45, 0.8, 1 - n) * 0.2 + (fine - 0.5) * 0.18);
-  c = times(c, (1 - grime) * (1 - seam * 0.55) * (1 - thin * 0.22) * (1 + head * 0.16));
+  // (a touch up, so that with its grime a cell is as light as its paint alone)
+  c = times(c, 1.1 * (1 - grime) * (1 - seam * 0.55) * (1 - thin * 0.22) * (1 + head * 0.16));
   return { c, h: 0.5 - seam * 0.32 - thin * 0.12 + head * 0.28 + (big.id - 0.5) * 0.16 + (fine - 0.5) * 0.05, r: clamp(o.r + (n - 0.5) * 0.24 + grime * 0.2 - rub * 0.08), m: clamp(o.m + wear * 0.35 - grime * 0.2) };
 };
 /** Machinery: boxes, pipes and slots, dark. */
