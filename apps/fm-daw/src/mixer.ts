@@ -93,11 +93,14 @@ export const seshShape = (p: Project, players: readonly Player[], at: ShapeAt): 
 
 /**
  * What the audio thread plays of the sesh's desk: which tracks, and each of these players' channels with every
- * solo already worked out (a solo on any strip, a track's or a player's, leaves only the soloed ones).
+ * solo already worked out (a solo on any strip, a track's or a player's, leaves only the soloed ones). `soloedOut`: the
+ * players' channels only someone else's solo quiets, not their own mute. A plugin's track still plays there (its own
+ * track's solo decides), and a guitar doesn't.
  */
-export function deskPlays(p: Project, players: readonly Player[]): { mask: boolean[]; players: Channel[] } {
+export function deskPlays(p: Project, players: readonly Player[]): { mask: boolean[]; players: Channel[]; soloedOut: string[] } {
   const d = seshDesk(p, players), on = audible(d);
-  return { mask: p.tracks.map((_, ti) => on[ti] ?? false), players: d.channels.flatMap((c, i) => (c.source === "player" ? [{ ...c, mute: !on[i], solo: false }] : [])) };
+  return { mask: p.tracks.map((_, ti) => on[ti] ?? false), players: d.channels.flatMap((c, i) => (c.source === "player" ? [{ ...c, mute: !on[i], solo: false }] : [])),
+    soloedOut: d.channels.flatMap((c, i) => (c.source === "player" && !on[i] && !c.mute ? [c.id] : [])) };
 }
 
 /**

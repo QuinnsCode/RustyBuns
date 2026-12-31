@@ -4,6 +4,7 @@
 // (DropLayer lofts the drop out of the vent in an arc), so the basin visibly
 // drinks from it. Nothing here touches the game's rules.
 import * as THREE from "three";
+import { Steps } from "@rustybuns/util/steps";
 import { GOLD } from "../../sim/rules.ts";
 import { CAP, FluidTS, STRIDE, type Fluid } from "./fluid.ts";
 import { Smoke } from "./industry.ts";
@@ -25,7 +26,7 @@ export class Geyser {
   private drops: THREE.InstancedMesh;
   private surge = 0;
   private goldFor = 0;
-  private acc = 0;
+  private steps = new Steps(STEP, 0.1);
   private emitAcc = 0;
   private steam: Smoke;
   private m = new THREE.Matrix4();
@@ -69,9 +70,8 @@ export class Geyser {
   update(_t: number, dt: number) {
     this.surge *= Math.pow(0.04, dt);                       // settles in about a second
     this.goldFor = Math.max(0, this.goldFor - dt);
-    this.acc += Math.min(dt, 0.1);
-    while (this.acc >= STEP) {
-      this.acc -= STEP;
+    this.steps.add(dt);
+    while (this.steps.next()) {
       this.emitAcc += 0.5 + this.surge * 5;                 // a steady bubble, and a gush on every shot
       const emit = Math.min(Math.floor(this.emitAcc), Math.max(0, this.cap - this.fluid.count)); this.emitAcc -= Math.floor(this.emitAcc);
       this.fluid.step(STEP, emit, 4.6 + this.surge * 5.6, this.goldFor > 0 ? 1 : 0);   // a surge throws the jet ~7 m up
