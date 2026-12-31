@@ -78,7 +78,7 @@ export const LIVING = {
       if (!far) out.push(lathed("brass", [[0.012, 0], [0.012, 0.09], [0, 0.09]], [0, 0.198, 0], { seg: 12 }), bar("brass", [0, 0.222, -0.01], [0, 0.222, -0.034], 0.004, { seg: 8 }));
       return out;
     },
-    spots: () => [{ does: "stand", at: [0, -0.52, -0.4], yaw: Math.PI, hands: [[0, 0.222, -0.035]] }],
+    spots: () => [{ does: "stand", at: [0, -0.52, -0.42], yaw: Math.PI, hands: [[0, 0.222, -0.035]] }],
   },
   bookcase: {
     bits(m) {
