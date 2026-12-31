@@ -37,13 +37,23 @@ for (const [name, w, h] of [["phone", 390, 844], ["tablet", 820, 1180], ["laptop
       expect(await page<boolean>(`document.getElementById("keystrip").hidden`), "the key strip had its visit").toBe(true);
       expect(await page<boolean>(WIDE)).toBe(true);
 
-      // the logo menu: the room's tools, Keep that, then the apps as the Green Room's rows; Esc closes it
+      // the logo menu: this room's row and Home's plates at once, the room in sight behind; the rest is a tab away; Esc closes it
       await page(`document.querySelector(".qs-logo-menu").click()`);
       await until(tab, `qjam.screen().menu`, "the menu open");
       expect(await page<string[]>(`qjam.screen().apps`)).toEqual(["learn", "planner", "speakers", "playground", "event", "daw", "instruments", "amps", "builder"]);
-      // the room's own tools open first; the apps, which leave it, wait behind the second tab
+      // the mixer's own button looks on a timer whether you're in the room yet
+      await until(tab, `[...document.querySelectorAll(".qs-pm-here .qs-tile")].filter((e) => e.getClientRects().length).map((e) => e.textContent.trim()).join() === "Add,Decks,Mixer,Invite,Room setup"`, "this room's row", 10_000);
+      const press = (sel: string) => page<boolean>(`(() => { const e = document.querySelector(${JSON.stringify(sel)}), r = e.getBoundingClientRect(), on = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return e.contains(on); })()`);
+      expect(await press('#qs-pm-apps [data-app="amps"]'), "Q Amps is there to press, with nothing else opened").toBe(true);
+      expect(await page<boolean>(`(() => { const p = document.querySelector(".qs-panel").getBoundingClientRect(); return innerWidth * innerHeight > p.width * p.height && document.elementFromPoint(innerWidth - 2, innerHeight - 2) !== null && !document.querySelector(".qs-panel").contains(document.elementFromPoint(innerWidth - 2, innerHeight - 2)); })()`), "the room round it").toBe(true);
+      // Invite is this room's link and friends, over the room; Room setup is the maker's
+      await page(`document.querySelector('[data-tile="invite"]').click()`);
+      await until(tab, `qjam.social() === true && !qjam.screen().menu`, "the people panel, with the link to share");
+      await page(`qjam.social(false)`);
+      await page(`document.querySelector(".qs-logo-menu").click()`);
+      await page(`document.querySelector("[aria-controls=qs-pm-app]").click()`);
       expect(await page<string[]>(`qjam.screen().sections`)).toEqual(["In this room", "This jam"]);
-      expect(await page<boolean>(`!!document.querySelector(".qs-pm-jam #take-bar .tb-keep") && !!document.querySelector(".qs-panel #sources-open") && !!document.querySelector(".qs-panel .rs-pause-btn")`)).toBe(true);
+      expect(await page<boolean>(`!!document.querySelector(".qs-pm-jam #take-bar .tb-keep") && ["#sources-open", ".rs-pause-btn"].every((q) => !!document.querySelector("#qs-pm-app " + q)?.getClientRects().length)`)).toBe(true);
       expect(await page<boolean>(WIDE)).toBe(true);
       await page(`document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))`);
       await until(tab, `!qjam.screen().menu`, "the menu shut");
@@ -68,6 +78,16 @@ for (const [name, w, h] of [["phone", 390, 844], ["tablet", 820, 1180], ["laptop
       // Stand up: the dock goes, and Keep that is back in the menu
       await page(`document.querySelector(".dock-stand").click()`);
       await until(tab, `!qjam.screen().docked && document.getElementById("qs-dock").hidden && !!document.querySelector(".qs-pm-jam #take-bar")`, "the dock gone");
+
+      // Room setup from the row, back in, and Q Amps in one press from the open menu
+      await page(`document.querySelector(".qs-logo-menu").click()`);
+      await page(`document.querySelector('[data-tile="setup"]').click()`);
+      await until(tab, `!!document.getElementById("settings").getClientRects().length`, "this room's setup");
+      await page(`document.getElementById("play").click()`);
+      await page(`document.querySelector(".qs-logo-menu").click()`);
+      const amps = await page<string>(`document.querySelector('#qs-pm-apps [data-app="amps"]').pathname`);
+      await page(`(setTimeout(() => document.querySelector('#qs-pm-apps [data-app="amps"]').click()), 1)`);
+      await until(tab, `location.pathname === ${JSON.stringify(amps)}`, "Q Amps", 30_000);
     } finally { await tab.close(); }
   });
 }

@@ -805,7 +805,8 @@ lessonShown();
 tapTips(document);
 // the shared bar (shell.ts), see-through over the room and folded into the logo menu, as in the studio (#7512): the
 // speakers' mute and Controls are in its panel, the scope in Cmd+K, so the room has the screen
-const shell = mountShell({ see: true, slim: true, search: "Search the gear room", menu: { word: "Qollab Studio", room: "Gear room" } });
+const shell = mountShell({ see: true, slim: true, search: "Search the gear room", menu: { word: "Qollab Studio", room: "Gear room", plates: true } });
+shell.menu.row(shell.menu.tile("add", "Add", "plus", () => openModules(true)), shell.menu.tile("mixer", "Mixer", "sliders-horizontal", () => openDesk(true)));
 shell.menu.onToggle((open) => { if (open) { keys.clear(); document.exitPointerLock?.(); } });
 mountScope({ into: ".qs-faces" });
 const letters = mountKeyMode({

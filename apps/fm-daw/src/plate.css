@@ -1,0 +1,26 @@
+/* The plates (plate.ts): a coloured plate, small blocks, a word under each. The page names --bg, --text and --soft;
+   --plate-ink is what its headings lean to: white on graphite, dark on a light page. */
+.gr-map { display: flex; flex-wrap: wrap; gap: 10px; }
+.gr-plate { --c: var(--qs-main); box-sizing: border-box; max-width: 100%; padding: 8px 10px 10px; border-radius: 12px; background: color-mix(in srgb, var(--c) 26%, var(--bg)); }
+.gr-plate[data-plate="learn"] { --c: color-mix(in srgb, var(--qs-main) 45%, #fff); }
+.gr-plate:is([data-plate="event"], [data-plate="music"]) { --c: var(--qs-accent); }
+.gr-plate[data-plate="circuits"] { --c: color-mix(in srgb, var(--qs-main) 50%, var(--qs-accent)); }
+.gr-plate[data-plate="yours"] { --c: var(--qs-soft); }
+.gr-plate h3 { margin: 0 0 7px; font: 400 13px var(--qs-head); color: color-mix(in srgb, var(--c) 40%, var(--plate-ink, #fff)); }
+.gr-plate :is(ul, ol) { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 4px; }
+.gr-plate li { position: relative; width: 76px; }
+.gr-plate :is(a, button) { display: flex; flex-direction: column; align-items: center; gap: 10px; width: 100%; padding: 0; border: 0; background: none; color: inherit; text-align: center; text-decoration: none; border-radius: 8px; }
+.gr-plate .w { font-size: 12px; line-height: 1.15; overflow-wrap: anywhere; color: var(--text); }
+.gr-plate .blk { position: relative; z-index: 1; display: grid; place-items: center; width: 38px; height: 34px; border-radius: 8px; background: color-mix(in srgb, var(--c) 18%, #f3efe9); color: #17181a; box-shadow: 0 5px 0 color-mix(in srgb, var(--c) 60%, #2b2e31); transition: transform .12s, box-shadow .12s; }
+.gr-plate .blk svg { width: 19px; height: 19px; }
+.gr-plate :is(a, button):hover .blk { transform: translateY(-2px); box-shadow: 0 7px 0 color-mix(in srgb, var(--c) 60%, #2b2e31); }
+.gr-plate :is(a, button):active .blk { transform: translateY(4px); box-shadow: 0 1px 0 color-mix(in srgb, var(--c) 60%, #2b2e31); }
+/* an app's own name, under what it is */
+.gr-plate small { margin-top: -8px; font-size: 11px; line-height: 1.1; color: color-mix(in srgb, var(--c) 30%, var(--soft)); }
+/* a journey's blocks are joined, first to last */
+.gr-plate.walk li + li::before { content: ""; position: absolute; top: 17px; right: calc(50% + 19px); width: 42px; border-top: 2px dotted color-mix(in srgb, var(--c) 55%, var(--plate-ink, #fff)); }
+@media (max-width: 700px) { .gr-plate { flex: 1 1 auto; } }
+.gr-plate .blk svg { fill: none; stroke: currentColor; stroke-width: 2.1; stroke-linecap: round; stroke-linejoin: round; }
+/* where you are now */
+.gr-plate [aria-current] .blk { outline: 2px solid var(--qs-main); outline-offset: 3px; }
+.gr-plate [aria-current] .w { font-weight: 700; }
