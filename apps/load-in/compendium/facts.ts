@@ -162,7 +162,7 @@ function venues(): string[] {
         `Holds ${r.people} people; about ${start} come on a new tour.`,
         `A full room pays $${v.fee}.`,
         `Doors open ${mins(v.window)} after you arrive on Sim, and curfew is ${v.curfew === null ? "none" : mins(v.curfew)} after the show, at $${v.fine} a minute late.`,
-        `A real crew would bring ${and([r.tops ? `${r.tops} tops` : "", r.subs ? `${r.subs} subs` : "", `${r.wedges} wedge${r.wedges === 1 ? "" : "s"}`].filter(Boolean))}, ${r.amps} amp channels and ${r.kw} kW, on ${r.power}, with ${r.crew} on sound.`,
+        `A real crew would bring ${and([r.tops ? `${r.tops} tops` : "", r.subs ? `${r.subs} subs` : "", `${r.wedges} wedge${r.wedges === 1 ? "" : "s"}`].filter(Boolean))}, ${r.amps} amp channel${r.amps === 1 ? "" : "s"} and ${r.kw} kW, on ${r.power}, with ${r.crew === 1 ? "one person" : `${r.crew} people`} on sound.`,
         `You bring ${owned} kinds of gear yourself.`,
       ]), { also: ["how much do I earn", "how long", "how many people", "capacity", "fee", "time limit", ...j.also.slice(0, 1)], see: ["src/clock.ts#VENUES", "src/tour.ts#RIGS"] }),
     ];
