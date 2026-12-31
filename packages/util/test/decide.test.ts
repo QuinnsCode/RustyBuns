@@ -21,12 +21,15 @@ test("the reasons it gives are the score it made, strongest first", () => {
   expect(why.reduce((a, r) => a + r.by, 0)).toBeCloseTo(c?.score ?? NaN, 12);
 });
 
-test("a network's scores stay whole and inside 32 bits, even with every weight at its largest", () => {
-  const reads: Reads = { see: Array.from({ length: 16 }, (_, i) => `s${i}`), kinds: ["run", "hide"], facts: ["near"], hidden: 16 };
-  const c = network(reads, new Int8Array(weights(reads)).fill(127))(Object.fromEntries(reads.see.map((s) => [s, 5])), can);
-  expect(Number.isInteger(c?.score)).toBe(true);
-  expect(Math.abs(c?.score ?? Infinity)).toBeLessThan(2 ** 31);
-  expect(c?.option.id).toBe("hide:7");
+test("the biggest network allowed stays whole and inside 32 bits at its largest, and a bigger one is refused", () => {
+  const see = Array.from({ length: 20 }, (_, i) => `s${i}`), reads: Reads = { see, kinds: ["run", "hide"], facts: ["near"], hidden: 89 }; // 89 * 23 = 2047
+  const all = Object.fromEntries(see.map((s) => [s, 5])), near: Option[] = [{ id: "run", kind: "run", facts: { near: 1 } }];
+  const w = new Int8Array(weights(reads)).fill(127);
+  const top = network(reads, w)(all, near)?.score ?? NaN;
+  const low = network(reads, w.fill(-128, 89 * 24))(all, near)?.score ?? NaN; // the outgoing weights, after 89 rows of 24
+  for (const s of [top, low]) { expect(Number.isInteger(s)).toBe(true); expect(Math.abs(s)).toBeLessThan(2 ** 31); expect(Math.abs(s)).toBeGreaterThan(2 ** 30); }
+  const over: Reads = { ...reads, hidden: 90 };
+  expect(() => network(over, new Int8Array(weights(over)))).toThrow("too big");
 });
 
 test("nothing to do is no choice, not a crash", () => {

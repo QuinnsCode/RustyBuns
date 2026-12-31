@@ -51,9 +51,17 @@ const inputs = (r: Reads) => r.see.length + r.kinds.length + r.facts.length + 1;
 /** How many weights it has: a byte each. */
 export const weights = (r: Reads) => inputs(r) * r.hidden + r.hidden + 1;
 
+/** The biggest network: `hidden` times (every fact it reads, plus 2) may be this and no more. The 2 are the one kind that
+ *  is on and the constant. At worst each of those adds 128 * 64 to a hidden sum, and each hidden sum is multiplied by 128,
+ *  so 2047 * 128 * 64 * 128, and 128 * 64 * 64 for the last weight, stays under 2^31. One more passes it. */
+const MOST = 2047;
+
 /** One hidden layer over whole numbers, a byte a weight. It scores one option at a time, so it takes any number of
- *  them. No sum passes 2^31, so 32-bit integers in another language give the same scores. */
+ *  them. No sum in a score passes 2^31, so 32-bit integers in another language give the same scores: a network big
+ *  enough to pass it is refused (`MOST`). With 20 facts, that is 93 hidden. */
 export function network(r: Reads, w: Int8Array): Mind {
+  const size = r.hidden * (r.see.length + r.facts.length + 2);
+  if (size > MOST) throw new Error(`This network is too big for 32-bit sums: hidden * (facts + 2) is ${size}, and ${MOST} is the most.`);
   const n = inputs(r), read = [...r.see.map((f) => `me: ${f}`), ...r.kinds.map((k) => `it is: ${k}`), ...r.facts.map((f) => `it: ${f}`)];
   if (w.length !== weights(r)) throw new Error(`This network needs ${weights(r)} weights, not ${w.length}.`);
   const whole = (v: number | undefined) => Math.round(Math.min(1, Math.max(0, v ?? 0)) * FULL);
