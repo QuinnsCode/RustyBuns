@@ -91,7 +91,7 @@ const maps = () => GALAXY_IDS.map((id) => {
   ]), { also: [...MAP_CALLED[id], "how long is a war", "how many turns", "points to win", "how many planets"], see: ["src/war/galaxy.ts#GALAXIES", "src/war/objectives.ts#WARS"] });
 });
 
-/** What each kind of ground does, by hand; what it pays is the code's. A new kind needs a line: the types say so. */
+/** What each kind of ground does, by hand; what it pays is the code's. A new kind needs a line here. */
 const GROUND: Record<Ground, { t: string; also: string[]; does: string }> = {
   capital: { t: "Capital", also: ["ruined city", "city", "main city", "where to raise troops", "main sector"], does: "You raise armies here, and ships too on a world with no spaceport. Supply runs out from capitals, and holding every one in a region pays its bonus. One energy a turn." },
   spaceport: { t: "Spaceport", also: ["space station", "shipyard", "where to build ships", "landing pad"], does: "You build ships here. Troops can land on it. Two energy a turn." },

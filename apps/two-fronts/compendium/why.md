@@ -84,9 +84,9 @@ For feel. Any wait from none to 90 seconds changed nothing measurable. After a m
 Past about 10 tickets a minute a ship, landing them faster doesn't raise the chance to win. Pods decide only the close battles, and those last long enough to land the lot at any speed. The rate was set at {pods.minute}.
 
 ## What pods do for the outnumbered
-`mechanic` · also: fewer troops, two against three, underdog, chances when smaller, odds with the sky, win chance · see: docs/INTERPLAY.md
+`mechanic` · also: equal armies, how much better are my chances on the ground with two ships overhead, half as many troops, attacking a bigger army, did anyone win, fewer troops, two against three, underdog, chances when smaller, odds with the sky, win chance · see: docs/INTERPLAY.md
 
-At two against three, the sky about doubles the chance to win: from about 10% to 20%. At one against two it stays poor, near one in ten. At even numbers it goes from 50% to about 70%. One ship brings an army's worth of tickets, two or more bring two.
+At two against three, the sky about doubles the chance to win: from about 10% to 20%. At one against two it stays poor, near one in ten at best, and in the 60 real battles no attacker with two armies against four ever won. At even numbers it goes from 50% to about 70%. One ship brings an army's worth of tickets, two or more bring two.
 
 ## The dig-in's own drop
 `mechanic` · also: small delivery, eight tickets, did we scrap it, kept, earned on the ground, either side · see: docs/INTERPLAY.md, src/battle/sim.ts
@@ -94,7 +94,7 @@ At two against three, the sky about doubles the chance to win: from about 10% to
 It stayed when the pods came in. Holding a dig-in still drops {surge.drop} tickets, to whichever side earns it, sky or no sky.
 
 ## Why landing rules barely matter to the AI
-`mechanic` · also: trying different landing numbers, no difference, computer against itself, variants, thinnest sector, tested settings · see: docs/INTERPLAY.md, src/war/landing.ts
+`mechanic` · also: computer played itself, trying different landing numbers, no difference, computer against itself, variants, thinnest sector, tested settings · see: docs/INTERPLAY.md, src/war/landing.ts
 
 Over 1,200 AI wars, no other set of landing numbers changed anything. The AI puts every transport into the one thinnest sector, behind a fleet it just won with, so it hardly ever lands through an enemy's sky. They are a lever for people, to judge by feel.
 
@@ -104,7 +104,7 @@ Over 1,200 AI wars, no other set of landing numbers changed anything. The AI put
 Try `SEALED_BY` at 2 first (it is {land.sealed}): one enemy ship then cuts a landing to one, and two seal the world. It is one line, and a war can carry its own landing rules, so it can be tried without touching the rest.
 
 ## How AI wars go
-`mechanic` · also: average war length, how many turns, who wins the war, first fight over the Narrows, statistics of campaigns, how often do they land · see: docs/INTERPLAY.md
+`mechanic` · also: after somebody grabs the sky, how often do their troops get down there soon after, average war length, how many turns, who wins the war, first fight over the Narrows, statistics of campaigns, how often do they land · see: docs/INTERPLAY.md
 
 On the short map, about ten turns, and the Thunder Marines win about half. Every war had a fight over the Narrows, and whoever lost the first lost the war 60% of the time. After 93% of won orbits, the winner had landed by the next turn.
 
@@ -114,7 +114,7 @@ On the short map, about ten turns, and the Thunder Marines win about half. Every
 One line on every screen: year, turn, your side, the phase and what you are doing in it, and who the turn waits on. It folds up on a phone. The redesign's version also named the season; that part isn't built.
 
 ## The redesign's old phase names
-`lore` · also: Fleets, Commit, renamed, phase three, phase four, which name is right, documents disagree · see: docs/REDESIGN.md, src/war/phases.ts
+`lore` · also: steps in a turn got new names, two of them, after the plan was written, Fleets, Commit, renamed, phase three, phase four, which name is right, documents disagree · see: docs/REDESIGN.md, src/war/phases.ts
 
 Its tables say Fleets and Commit. The game says Armada and Invasion: the owner wanted the two plainly apart. Trust the game's names.
 
@@ -129,9 +129,9 @@ Season names, a star on the battle that moves the most points, a third party on 
 A war used to be won by holding 75% of the key sectors. Points, counted once a year, end it at a known time and give both sides somewhere to fight. On the short map a side makes about six a year, so a close war ends between turn 12 and 16.
 
 ## A turn, step by step
-`mechanic` · also: example turn, worked example, walk me through, what a good turn looks like, sample · see: docs/REDESIGN.md
+`mechanic` · also: which fight does the player take on in person, example turn, worked example, walk me through, what a good turn looks like, sample · see: docs/REDESIGN.md
 
-Collect energy. Buy a card or two. Raise troops at a capital, ships at a spaceport. Play a Shelter where the storm is. Move the new troops next to what you want. Send ships at their orbit, bombard with the ones that stay. Attack the crystal field from the warren beside it. Pick your hero's battle, answer the retreats, fight, then move up.
+Collect energy. Buy a card or two. Raise troops at a capital, ships at a spaceport. Play a Shelter where the storm is. Move the new troops next to what you want. Send ships at their orbit, bombard with the ones that stay. Attack the crystal field from the warren beside it. Pick your hero's battle, answer the retreats, fight, then move up. In the redesign's own example the hero takes the ground fight for Lumen's crystal field, at 55% odds, over the sky at Kessa, because the field pays points every year.
 
 ## Cards the AI never buys
 `mechanic` · also: computer leaves these, never bothers with, ignores, AI market, which cards does it skip · see: src/war/ai.ts, docs/REDESIGN.md

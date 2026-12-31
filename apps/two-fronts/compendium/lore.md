@@ -39,7 +39,7 @@ The Marines' official word for the Wooka: furry and ferocious, above red on the 
 What the Wooka call the Thunder Marines.
 
 ## The Thunder Marines
-`person` · also: who are the soldiers, armour, what do they look like, black and white, snorkel masks, helmets, backpacks, good guys, humans · see: docs/LORE.md, src/battle/models.ts
+`person` · also: human troopers, what do they wear, paint one, uniform, clothes, who are the soldiers, armour, what do they look like, black and white, snorkel masks, helmets, backpacks, good guys, humans · see: docs/LORE.md, src/battle/models.ts
 
 The good guys, the radio keeps saying. Black armour with white trim, full helmets with snorkel masks, and backpacks far too big for anyone, bristling with antennas. They came to clear out a few locals. None of them has met a Wooka at home, and all of them have a word for them.
 
@@ -69,7 +69,7 @@ A warren is a Wooka den under the canopy and, to a fleet, a hidden place to land
 The storm over Doren and the worlds the war touches. The Wooka smell it three days out, move the rugs in and shut the warrens. The Marines have instruments, and fewer dropships. They believe the Wooka trained it to come when they whistle, and that it waits for them. The Wooka have not been asked.
 
 ## Drop Two
-`lore` · also: dropship, ride down, benches, transport, the seat across, what is the ship called, stories on the way · see: docs/LORE.md, src/battle/cutscenes.ts
+`lore` · also: what do the soldiers ride down to the ground in, how do they sit, seats, dropship, ride down, benches, transport, the seat across, what is the ship called, stories on the way · see: docs/LORE.md, src/battle/cutscenes.ts
 
 The Marines' dropship, mostly flying: two benches facing each other, and the seat across always has a story. Each battle it is the next seat and the next story, bad, weird, scary or a revenge one, and a note on the seat says who sat there last.
 
@@ -109,7 +109,7 @@ It panics, and it never understands. When it hears the domestic truth, a ring ro
 One: every Marine story escalates, and is taken as plain fact: three short lines, the bench answers, a dry tag. Two: every Wooka scene is domestic; the subtitle gives the dull truth under the yelling. Three: the radio never notices. Deadpan throughout. Nobody ever puts two and two together.
 
 ## House words
-`lore` · also: vocabulary, names to use, terms, glossary, what do we call it, spelling · see: docs/LORE.md
+`lore` · also: keep out of the text when I write, forbidden, not allowed, must not say, vocabulary, names to use, terms, glossary, what do we call it, spelling · see: docs/LORE.md
 
 Crystal fields, warrens, the Gale, objective points, command cards, Doren, Drop Two, the shiny ones, furrocious. Use these and no others. No real brands, no commercial games or their words, no emojis.
 

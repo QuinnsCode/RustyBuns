@@ -14,7 +14,7 @@ A turn-based war in space and on the ground: tough armoured space marines agains
 *Hold the line* is a fight at once: a Thunder Marine guarding the shield generator in the redwoods. *Be the horde* is the same fight as a Wooka chieftain. The rocket button holds an orbit. The round arrow starts a campaign, the long game. No account is needed.
 
 ## Who you can play against
-`mechanic` · also: multiplayer, two players, single player, solo, hotseat, same screen, share a laptop, versus, opponents, with a friend · see: src/war/table.ts, src/net.ts, src/friends.ts
+`mechanic` · also: three of us, each run our own side, how many players in one war, multiplayer, two players, single player, solo, hotseat, same screen, share a laptop, versus, opponents, with a friend · see: src/war/table.ts, src/net.ts, src/friends.ts
 
 Four ways. The AI. Hotseat: two at one screen, handing it over so neither sees the other's orders. Online: send the other player a link and hand in orders whenever you like; the turn resolves once both are in. With friends: signed in through eqosys, a party link seats each of you. There are two seats, never more.
 
@@ -104,12 +104,12 @@ Three decks, Fleet, Ground and Gale, each show their top {market}, the same for 
 Three cards are never played. They sit in your hand, taking one of its places, and pay at the war's end if you hold what they ask for then.
 
 ## Fog of war
-`mechanic` · also: see through, spy, blind, can they see me, hidden, question mark, why can't I see how many, enemy numbers, reveal, unknown strength · see: src/war/rules.ts#fogged
+`mechanic` · also: can't see into a place, see through, spy, blind, can they see me, hidden, question mark, why can't I see how many, enemy numbers, reveal, unknown strength · see: src/war/rules.ts#fogged
 
 You always see who holds every world. You see how many only where you have someone of your own; elsewhere it is a question mark. A Read the weather card, or a Clear skies year, lifts it.
 
 ## Open, Held and Contested
-`mechanic` · also: map colours, crossed swords, shield sign, what do the icons mean, legend, hatch · see: src/war/states.ts
+`mechanic` · also: can't see into a place, tell that the enemy owns it, who owns it, map colours, crossed swords, shield sign, what do the icons mean, legend, hatch · see: src/war/states.ts
 
 Every orbit and sector is one of three. Open: nobody of the enemy's is there, so moving in is a plain move. Held: theirs, so moving in is an attack. Contested: both sides are there, or a fight is coming this turn. Fog hides counts, never the state.
 
@@ -164,7 +164,7 @@ A shore cannon knocks ships out of the orbit. A shield generator softens bombard
 If your fleet holds the orbit, pods land every {pods.every} seconds after the first {pods.after}: {pods.minute} tickets a minute a ship, up to {pods.ship} a ship and {pods.most} in all, at your post nearest the front. Hold no post and they wave off until you retake one.
 
 ## Why drop pods trickle
-`mechanic` · also: reason, balance test, interplay, one drop, cap, overrun, simulated wars · see: docs/INTERPLAY.md, scripts/interplay.ts
+`mechanic` · also: what was wrong with the old way, all the help came down in one go, in one lump, reason, balance test, interplay, one drop, cap, overrun, simulated wars · see: docs/INTERPLAY.md, scripts/interplay.ts
 
 The old way was one drop at the start, and it was not felt: a tenth of a side's tickets. A trickle with a cap is worth about 20 points of win chance. The cap decides how much, not the speed. It stops when you hold no post, so a fast rush that takes them all still wins 96 times in 100.
 
@@ -194,7 +194,7 @@ A hero battle on the storm's sector has no strikes and no gunships, and everyone
 Before turn 1 you spend a pool worth the same for each preset: Armada is mostly ships, Horde mostly troops, Battle line the map's own mix, Vanguard the same mix all at the front. Or build your own. Then place it on your worlds. Both sides do it blind. What you don't place goes into the treasury.
 
 ## The hero battle
-`mechanic` · also: can I play every fight, how many fights can I play myself, leave it to the computer, one battle a turn, fight it myself, which battle should I choose, my hero, pick a fight, both pick · see: src/war/table.ts, src/war/rules.ts
+`mechanic` · also: more than one of the fights myself each turn, can I play every fight, how many fights can I play myself, leave it to the computer, one battle a turn, fight it myself, which battle should I choose, my hero, pick a fight, both pick · see: src/war/table.ts, src/war/rules.ts
 
 Each turn you may play one battle: a ground fight for a sector or the fight for an orbit. It needs a hero who isn't hurt. If both sides pick one, the Thunder Marines' pick goes first. You can also leave it to the AI from the briefing or partway through.
 
@@ -219,9 +219,9 @@ A win gives two experience, a loss one, and every three is a level. It carries f
 A side with armies on a world and no ships over it can send its hero up alone: one ship against the whole blockade. It is meant to be very hard, and it is the same for either side.
 
 ## What comes back from a battle
-`mechanic` · also: survivors, losses, do my troops come back, result, after I win, army left · see: src/war/rules.ts#applyBattleResult
+`mechanic` · also: worth fighting hard, a battle I'm going to lose anyway, too few left after a short fight, survivors, losses, do my troops come back, result, after I win, army left · see: src/war/rules.ts#applyBattleResult
 
-The winner keeps armies in proportion to the tickets left, pods that landed counted in. The loser's army there is gone. In space it is ships, by the hull left. You also get a recap: the odds you had, how it went, what changed.
+The winner keeps armies in proportion to the tickets left, pods that landed counted in. The loser's army there is gone, but every ticket it drained first leaves the winner weaker, so a lost battle is worth fighting hard. In space it is ships, by the hull left. You also get a recap: the odds you had, how it went, what changed.
 
 ## Tickets
 `mechanic` · also: how many respawns, what decides how many lives each side has, starts with, how do I win a ground battle, number at the top, bleed, run out, lives of my army, score in a fight · see: src/battle/sim.ts, src/war/rules.ts#TICKETS_PER_ARMY
@@ -259,7 +259,7 @@ You start with {nades.start} and hold {nades.most} at most. Crates on the field 
 Press {key.strike} where you aim. You have three if your side holds the orbit, one if the enemy holds the world's shield generator, none without the sky or in the storm. Holding a dig-in can earn one more.
 
 ## Squad orders
-`mechanic` · also: command my troops, tell them where to go, follow me, focus fire, forward, hold, fall back, keys 1 to 4, how long do orders last · see: src/battle/sim.ts#ORDER_FOR
+`mechanic` · also: boss my own troops around in the middle of a fight, give orders, tell them, command my troops, tell them where to go, follow me, focus fire, forward, hold, fall back, keys 1 to 4, how long do orders last · see: src/battle/sim.ts#ORDER_FOR
 
 Keys 1 to 4 order everyone of yours within {squad.near} m: forward to where you point, hold, fall back, or focus fire on what is round your aim. An order lasts {squad.last} seconds, then they fight their own way.
 
@@ -296,7 +296,7 @@ Don't be alone: stay near your squad, who feel less of each hit close to you. Ke
 ## Big battles
 `mechanic` · also: larger map, six armies, bigger field, huge fight, big map · see: src/battle/contract.ts#BIG_BATTLE
 
-With {battle.big} or more armies between the two sides, five of the six kinds of ground use a different, mostly bigger field with three or four posts. The beach has none. The usual field is {battle.across} m across.
+With {battle.big} or more armies between the two sides, five of the six kinds of ground use another field, with three or four posts. The station's, the desert's and the jungle's are about half as wide again. The forest's and the city's are no bigger than the usual {battle.across} m, though they are called big maps too. The beach has none.
 
 ## The vote after a battle
 `mechanic` · also: choose the next mode, rematch, vote, how do I change mode, pointer, split vote · see: src/ui/vote.ts, src/war/table.ts#castVote

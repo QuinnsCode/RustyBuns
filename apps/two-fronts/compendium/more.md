@@ -54,3 +54,13 @@ Trunks, buildings and rock block movement, sight and shots. Walls below eye heig
 `mechanic` · also: what happens after I win in orbit, landings after, lose the sky, blockaded below, result screen, what did I lose · see: src/war/rules.ts#applySpaceResult
 
 Win and this turn's landings come down under your sky, theirs turn back, and every ground fight there gets your cover. Lose and you see it at once: armies bombarded below, a blockade, and their troops landing, often on a garrison already emptied.
+
+## The five kinds of ground battle
+`mechanic` · also: match modes, is every fight on foot the same, different kinds, game types, which mode, list of modes · see: src/ui/vote.ts#MODE_INFO, src/battle/sim.ts
+
+Conquest: every post at once. Assault: one at a time, in order. King of the hill: one post, and it moves. Hold-out: live through growing waves. Escort: walk the champion to the keep. The first is Conquest; after each battle you vote for the next.
+
+## Is this somebody else's world?
+`lore` · also: film, book, licence, licensed universe, permission, copyright, based on, original, set in, who owns it · see: notes/game-ideas/2-two-fronts.md, docs/LORE.md
+
+No. All its sides, ships and worlds are our own, with no licensed universe, so nobody's permission is needed. Keep it so: no real brands, and no commercial game's names or words.

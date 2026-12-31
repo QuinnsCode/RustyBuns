@@ -8,7 +8,7 @@ Dated, and where it was said. These win over any note that disagrees.
 The strategy layer is turn-based, not real-time with a pause (#1053).
 
 ## Ruling: one hero battle a turn
-`ruling` · also: why only one battle, limit, one hero, decision · see: notes/game-ideas/2-two-fronts.md · ruled: 2026-10-12
+`ruling` · also: why can't I play more than one of the fights myself each turn, why only one battle, limit, one hero, decision · see: notes/game-ideas/2-two-fronts.md · ruled: 2026-10-12
 
 You have one hero, who can only be in one place. Every other fight that turn is settled by dice (#1076). It can be a space battle instead of a ground one (#1083).
 
@@ -43,7 +43,7 @@ Space decides how many can land, and a side without it lands in one place and fi
 A hero on a capital ship can be lost with it, and breaking out of a blockade is very hard, the same for either side (#2409).
 
 ## Ruling: you may land on an enemy's hold
-`ruling` · also: assault landing, enemy warren, redesign decision, dislodge · see: docs/REDESIGN.md · ruled: 2026-10-29
+`ruling` · also: drop troops right on top of the enemy's landing spot, why did we let people, already has, assault landing, enemy warren, redesign decision, dislodge · see: docs/REDESIGN.md · ruled: 2026-10-29
 
 Yes. Otherwise the first side down on a world could never be thrown off from the sky (#2693).
 
