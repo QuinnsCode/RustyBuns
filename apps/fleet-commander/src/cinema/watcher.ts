@@ -5,7 +5,7 @@
 import * as THREE from "three";
 import { dressOf, personOf, wardrobe } from "../story/wardrobe.ts";
 import { Clay, GLASS, lights, material, sculpt, seeded, type Figure, type Pose, type Stuff, type V3 } from "./people.ts";
-import { type Bridge, minds } from "./staging.ts";
+import { type Bridge, minds, type Stood } from "./staging.ts";
 
 const HIM = "cast.strategist", EYE = 1.5;
 /** Who sits at the sunken stations, left to right, where, and their screens' colour. */
@@ -94,6 +94,18 @@ void main(){
   gl_FragColor = vec4(c, 1.);
 }`;
 
+/** The furthest something outside turns a head past its back, in radians as the camera sees it: the back of the head and a sliver of beard, never a face. The commander's hardly goes at all. */
+export const TURNS = 0.5, HIS = 0.15;
+/** How somebody on the bridge stands (`yaw`) and how far their head is turned on that (`look`), `far` metres from the camera. `seen`: how far past the back of their head the camera sees. The first (`i` 0) is the one we look over the shoulder of. */
+export function headOf(on: Bridge, s: Stood, i: number, far: number, t: number) {
+  // How far round the camera already sees them: he turns his back into it, and nobody comes past three-quarters.
+  const him = i === 0, most = (s.who ?? HIM) === HIM ? HIS : TURNS, round = Math.atan2(-s.side, far + s.ahead), yaw = him ? round * 0.4 : Math.sign(s.side) * 0.05 + round * 0.3;
+  const idle = him ? 0.05 * Math.sin(t * 0.17 + 1) + 0.02 * Math.sin(t * 0.61) : 0.12 * Math.sign(s.side) * (0.35 + 0.65 * Math.sin(t * 0.23 + i * 2)) + 0.03 * Math.sin(t * 0.5 + i);
+  // Something out there: their heads go to it, as far as they may.
+  const look = (on.stirs ?? []).reduce((was, w) => { const to = Math.atan2(s.side - w.across, -GLASS.z - s.ahead) * 0.8; return was + (Math.max(-most, Math.min(most, to - round)) + round - yaw - was) * minds(w.at, t, (i * 0.61) % 1); }, Math.max(-0.95 - yaw + round, Math.min(0.95 - yaw + round, idle)));
+  return { yaw, look, seen: yaw + look - round };
+}
+
 export class Watcher {
   readonly root = new THREE.Group();
   private light = lights();
@@ -151,11 +163,8 @@ export class Watcher {
       const who = s.who ?? HIM, him = i === 0, key = `${him} ${who} ${s.wears}`, p = this.people.get(key) ?? this.person(key, figure(who, s.wears, him ? "clasped" : who === "cast.flagcaptain" ? "slate" : "hang"), him ? 0.42 : 1, him ? 1 : 1.5);
       p.mesh.visible = true;
       p.own.uGlow.value.setRGB(0.012, 0.024, 0.032).multiplyScalar(him ? 1.4 : 1.6); p.own.uGlowAt.value.set(s.side * 0.8, 0.75, -1.3 - s.ahead);
-      // How far round the camera already sees them: he turns his back into it, and nobody comes past three-quarters.
-      const round = Math.atan2(-s.side, far + s.ahead), yaw = him ? round * 0.4 : Math.sign(s.side) * 0.05 + round * 0.3, look = him ? 0.05 * Math.sin(t * 0.17 + 1) + 0.02 * Math.sin(t * 0.61) : 0.12 * Math.sign(s.side) * (0.35 + 0.65 * Math.sin(t * 0.23 + i * 2)) + 0.03 * Math.sin(t * 0.5 + i);
-      // Something out there: their heads go to it, the commander's least.
-      const eyes = (on.stirs ?? []).reduce((was, w) => was + (Math.atan2(s.side - w.across, -GLASS.z - s.ahead) * (who === HIM ? 0.25 : 0.8) - yaw - was) * minds(w.at, t, (i * 0.61) % 1), look);
-      this.stand(p, s.side, 0, -s.ahead, yaw, t, i * 3.7, Math.max(-0.95 - yaw + round, Math.min(0.95 - yaw + round, eyes)), him ? 0.03 : 0);
+      const { yaw, look } = headOf(on, s, i, far, t);
+      this.stand(p, s.side, 0, -s.ahead, yaw, t, i * 3.7, look, him ? 0.03 : 0);
     }
   }
 
