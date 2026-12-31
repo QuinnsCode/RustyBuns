@@ -18,6 +18,7 @@ import { execFile } from "node:child_process";
 import { existsSync, statfsSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
+import { readBattery } from "../../../scripts/battery.ts";
 import { every } from "./every.ts";
 
 const GB = 1024 ** 3;
@@ -108,12 +109,6 @@ export interface Deps {
   onBattery: () => Promise<boolean>;
 }
 
-/** Whether this Mac runs on its battery now. Anything else, or no answer, counts as plugged in. */
-export function onBattery(platform = process.platform): Promise<boolean> {
-  if (platform !== "darwin") return Promise.resolve(false);
-  return new Promise((done) => execFile("pmset", ["-g", "batt"], { timeout: 5000 }, (_err, out) => done(String(out ?? "").includes("'Battery Power'"))));
-}
-
 const gb = (b: number) => `${(b / GB).toFixed(1)} GB`;
 const short = (p: string) => p.replace(homedir(), "~");
 
@@ -198,7 +193,7 @@ export function storageGuard(
     alert: (text) => floor.ctx.toast(floor, text, "warn"),
     settings: () => settings(vars),
     now: () => performance.now(),
-    onBattery,
+    onBattery: async () => !(await readBattery()).onPower,
   });
   guard.start();
   return guard;
