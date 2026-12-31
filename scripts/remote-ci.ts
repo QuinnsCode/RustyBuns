@@ -249,17 +249,37 @@ function alive(dir: string) {
   try { process.kill(pid, 0); return true; } catch (e) { return e instanceof Error && "code" in e && e.code === "EPERM"; }
 }
 
+/**
+ * What runs on Bob before a push into the repo at `path` (#8180). A push packs all that repo's refs don't reach: with
+ * its refs 160 commits behind main that was 650 MB, killed at PUSH_MS and sent again, forever. slot-1 has nearly all of
+ * it from ordinary runs, so the newest of `commits` (the pushed one and its ancestors, newest first) that slot-1 holds is
+ * fetched from there and kept at refs/cache/slot-1. And what killed pushes left in the repo (131 folders, 85 GB) goes
+ * once a day old, only while no push is being received (pgrep's exit 1: it looked and found none).
+ */
+const catchUp = (path: string, commits: string[]) => `pgrep -f '[r]eceive-pack|[i]ndex-pack|[u]npack-objects' >/dev/null; [ $? -eq 1 ] && `
+  + `find ${q(path)}/.git/objects -mindepth 1 -maxdepth 1 -type d -name 'tmp_objdir-incoming-*' -mmin +1440 -exec rm -rf {} +; `
+  + `c=$(printf '%s\\n' ${commits.join(" ")} | git -C slot-1 cat-file --batch-check='%(objecttype) %(objectname)' | awk '$1 == "commit" { print $2; exit }'); `
+  + `[ -z "$c" ] || git -C ${q(path)} -c gc.auto=0 fetch -q --no-tags "$PWD/slot-1" "+$c:refs/cache/slot-1"`;
+
 /** Push `sha` to `ref` in the repo at `path` under Bob's builder folder, one push at a time from this Mac (pushLock),
- *  given up after PUSH_MS. Answers git's exit code: not 0 means Bob went away or the push hung. */
+ *  once Bob has caught that repo up from his slot-1 (`catchUp`; the push goes on if he couldn't). Both together are given
+ *  up after PUSH_MS. Answers git's exit code: not 0 means Bob went away or the push hung. */
 export async function pushTo(b: Builder, path: string, sha: string, ref: string, cwd: string): Promise<number> {
+  const commits = (await Bun.$`git rev-list -n 500 ${sha}`.cwd(cwd).quiet().text()).trim().split("\n");
   const unlock = await pushLock();
-  const push = Bun.spawn(["nice", "git", "push", "-q", `${b.host}:${b.dir}/${path}`, `+${sha}:${ref}`], {
+  let going: { kill(): void } | undefined, late = false;
+  const hung = setTimeout(() => { late = true; console.error(`the push to ${path} hung for ${PUSH_MS / 60_000} minutes; giving up`); going?.kill(); }, PUSH_MS);
+  try {
+    const caught = remote(b, catchUp(path, commits));
+    going = caught;
+    await stream(caught, "catch up", true);
+    if (late) return 1;
+    const push = Bun.spawn(["nice", "git", "push", "-q", `${b.host}:${b.dir}/${path}`, `+${sha}:${ref}`], {
     cwd, stdout: "inherit", stderr: "inherit", env: { ...process.env, GIT_SSH_COMMAND: b.ssh.join(" ") },
   });
-  const hung = setTimeout(() => { console.error(`the push to ${path} hung for ${PUSH_MS / 60_000} minutes; giving up`); push.kill(); }, PUSH_MS);
-  const code = await push.exited.finally(unlock);
-  clearTimeout(hung);
-  return code;
+    going = push;
+    return await push.exited;
+  } finally { clearTimeout(hung); unlock(); }
 }
 
 /** The file `bun run builder serve` keeps fresh in Bob's builder folder while he takes runs, and how often. */

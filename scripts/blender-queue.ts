@@ -18,7 +18,8 @@
 // A job runs in its own checkout (blender/repo, cloned from slot-1, with its own node_modules) at the commit `add`
 // pushed. One past its time limit (--minutes, default 60) is killed and marked failed, and the next one starts. One
 // cut short by Bob going away (serve stopped, Bob off or asleep) goes back in line and runs again from the start.
-// While Bob is off, `add` and `wait` wait for him.
+// While Bob is off, `add` and `wait` wait for him. When he answers but the push of the job's commit fails PUSH_TRIES times
+// in a row, `add` says so and stops (#8180).
 //
 // A build script calls `await queued()` first thing (like `offload()` in remote-ci.ts): on the office Mac (BUILDER_HOST
 // set) it sends itself through the queue and exits with the job's code; on Bob, in a job, it returns and the script runs.
@@ -261,14 +262,26 @@ export type Talk = {
   onTail?: (text: string) => void; lines?: number;
 };
 
-/** Queue a job on the tree at `sha`: waits while Bob is away, then answers its id and place in line. */
+/** How many pushes in a row may fail while Bob answers before `add` gives up: each can take five minutes. */
+export const PUSH_TRIES = 3;
+
+/** Queue a job on the tree at `sha`: waits while Bob is away, then answers its id and place in line. Throws after
+ *  PUSH_TRIES failed pushes to a Bob who answers: more of the same won't get through. */
 export async function add(bob: Bob, root: string, sha: string, a: AddOpts, t: Talk = {}): Promise<{ id: string; place: string }> {
   const log = t.log ?? console.log, every = t.every ?? 30_000;
   const id = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
   const job: Add = { who: a.who ?? process.env.BUILDER_WHO ?? basename(root), dir: a.dir, py: a.py, cmd: a.cmd, out: a.out, minutes: a.minutes ?? 60, sha };
-  for (let said = false; ; said = true) {
-    if ((await sh(bob, `[ -d ${REPO}/.git ]`)).code === 0 && (await bob.push(sha, `refs/blender/${id}`, root)) === 0) break;
-    if (!said) log("Bob isn't taking Blender jobs (off, asleep, or not serving: `bun run builder serve` on him); waiting");
+  for (let said = false, failed = 0; ;) {
+    if ((await sh(bob, `[ -d ${REPO}/.git ]`)).code === 0) {
+      if ((await bob.push(sha, `refs/blender/${id}`, root)) === 0) break;
+      if (++failed === PUSH_TRIES) throw new Error(`not queued: Bob answers, but ${failed} pushes in a row to his ${REPO} failed. `
+        + "If they ran out of time, his copies are too far behind yours: `bun run builder run . true` brings a slot of his up to date, then add the job again");
+      log(`the push to Bob failed (${failed} of ${PUSH_TRIES} tries); trying again`);
+    } else {
+      if (!said) log("Bob isn't taking Blender jobs (off, asleep, or not serving: `bun run builder serve` on him); waiting");
+      said = true;
+      failed = 0;
+    }
     await Bun.sleep(every);
   }
   const line = JSON.stringify({ id, at: Date.now(), add: job } satisfies Event);
