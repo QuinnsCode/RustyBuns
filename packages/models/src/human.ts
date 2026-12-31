@@ -1708,6 +1708,9 @@ float pT = sqrt((pD + pI) / (dot(pBase, pY) + 0.001));
 // skin's light, held between the least and the most this tone still shows its own colour in (pY0: how light the tone is)
 float pY0 = max(dot(pBase, pY), 0.02), pDark = hSkin * (1.0 - smoothstep(0.02, 0.35, pY0)), pPale = hSkin * smoothstep(0.35, 0.7, pY0), pX = pT * sqrt(pT);
 float pLow = 0.18 * mix(0.5, 0.8, pDark) * inversesqrt(pY0) / mix(0.41, 0.76, pDark), pHigh = (1.3 + 0.65 * pDark) * (0.76 + 0.5 * (1.0 - smoothstep(0.03, 0.13, pY0)) + 0.28 * pPale);
+// the middle tones sit higher and the one below them lower, so neighbours stay apart in shade as well as in light
+float pTan = smoothstep(0.4, 0.62, pY0), pUp = smoothstep(0.08, 0.33, pY0) * (1.0 - pTan), pDown = 0.1 * smoothstep(0.04, 0.1, pY0) * (1.0 - smoothstep(0.1, 0.2, pY0));
+pLow *= 1.0 + 0.3 * pUp + 0.15 * pTan - pDown; pHigh *= 1.0 + 0.36 * pUp - pDown;
 pT = mix(pT, mix(pLow, pHigh, pX / (1.0 + pX)) * smoothstep(0.0, 0.12, pT), hSkin);
 // hair and brows stop brightening before they are as light as a dark skin, or the brows go from its face
 pT = mix(pT, pT / sqrt(1.0 + pT * pT / 1.96), hHair);
