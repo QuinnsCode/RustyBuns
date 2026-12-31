@@ -4,18 +4,20 @@ name: deciders
 on:
   push:
     branches: [office/deciders]
-    paths: ["apps/fleet-commander/scripts/decide/**", ".github/workflows/deciders.yml"]
+    paths: ["apps/fleet-commander/scripts/decide/*.ts", ".github/workflows/deciders.yml"]
 
 concurrency: { group: deciders, cancel-in-progress: true }
 
 permissions:
   contents: read
 
+defaults: { run: { working-directory: apps/fleet-commander } }
+
 jobs:
-  train:
+  # What today's code and the hand-written mind do, in a few minutes.
+  quick:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
-    defaults: { run: { working-directory: apps/fleet-commander } }
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
@@ -23,8 +25,37 @@ jobs:
       - run: bash scripts/ci-install.sh
         working-directory: .
       - run: bun scripts/decide/bench.ts --seeds 60 | tee -a "$GITHUB_STEP_SUMMARY"
-      - run: bun scripts/decide/train.ts --minutes 25 --seed 1 --out net.json
+      - run: bun scripts/decide/bench.ts --show 1
+
+  # The same choices on Intel, on ARM, on a Mac, and in a second JavaScript engine.
+  same:
+    strategy:
+      fail-fast: false
+      matrix: { os: [ubuntu-latest, ubuntu-24.04-arm, macos-latest] }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with: { bun-version: "1.4.3" }
+      - run: bash scripts/ci-install.sh
+        working-directory: .
+      - run: uname -m && bun scripts/decide/same.ts
+      - run: bun build --target node scripts/decide/same.ts --outfile "$RUNNER_TEMP/same.mjs" && node --version && node "$RUNNER_TEMP/same.mjs"
+
+  train:
+    strategy:
+      fail-fast: false
+      matrix: { seed: [1, 2, 3] }
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with: { bun-version: "1.4.3" }
+      - run: bash scripts/ci-install.sh
+        working-directory: .
+      - run: bun scripts/decide/train.ts --minutes 25 --seed ${{ matrix.seed }} --out net.json
       - run: bun scripts/decide/bench.ts --seeds 60 --net net.json | tee -a "$GITHUB_STEP_SUMMARY"
-      - run: bun scripts/decide/bench.ts --same --net net.json
       - run: bun scripts/decide/bench.ts --show 1 --net net.json
       - run: cat net.json

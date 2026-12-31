@@ -1,0 +1,35 @@
+# Issue #8639, the third way: small language models given the same wing decisions, on GitHub's free runners' processors.
+# The models are open and downloaded here only. No key, no paid service.
+name: deciders-lm
+on:
+  push:
+    branches: [office/deciders]
+    paths: ["apps/fleet-commander/scripts/decide/lm.mjs", ".github/workflows/deciders-lm.yml"]
+
+concurrency: { group: deciders-lm, cancel-in-progress: true }
+
+permissions:
+  contents: read
+
+jobs:
+  ask:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        model: [HuggingFaceTB/SmolLM2-135M-Instruct, HuggingFaceTB/SmolLM2-360M-Instruct, onnx-community/Qwen3-0.6B-ONNX]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with: { bun-version: "1.4.3" }
+      - run: bash scripts/ci-install.sh
+      - run: bun scripts/decide/bench.ts --asks "$RUNNER_TEMP/asks.json"
+        working-directory: apps/fleet-commander
+      - run: |
+          mkdir "$RUNNER_TEMP/lm" && cp apps/fleet-commander/scripts/decide/lm.mjs "$RUNNER_TEMP/lm/" && cd "$RUNNER_TEMP/lm"
+          npm init -y > /dev/null && npm install --no-audit --no-fund @huggingface/transformers@4.4.0
+          head -c 900 ../asks.json; echo
+          node lm.mjs "$MODEL" q4 ../asks.json | tee -a "$GITHUB_STEP_SUMMARY"
+        env:
+          MODEL: ${{ matrix.model }}

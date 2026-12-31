@@ -1,6 +1,6 @@
 // Compares ways of flying the wings on battles nobody trained or tuned on. Writes a table to the screen.
 //   bun scripts/decide/bench.ts --seeds 60 [--net net.json]   who wins, what each choice costs, how settled it is
-//   bun scripts/decide/bench.ts --same [--net net.json]       one number for every choice made: the same on every machine
+//   bun scripts/decide/bench.ts --asks asks.json              forty moments in words, for a language model (lm.mjs)
 //   bun scripts/decide/bench.ts --show 7 [--net net.json]     one battle told, choice by choice, with the reasons
 import { obj, str } from "@rustybuns/util/guard";
 import { network, weights, type Facts, type Mind, type Option } from "./decide.ts";
@@ -20,22 +20,30 @@ const minds: { name: string; who: Who; mind: Mind }[] = [{ name: "written by han
 if (net) minds.push({ name: "tiny network", who: net, mind: network(READS, net) });
 
 const at = (i: number, strength: number): Fight => ({ seed: FROM + i, strength, temper: TEMPERS[i % 3] ?? "zealot" });
-const label = (o: Option) => o.id;
 
-if (has("same")) {
-  for (const { name, mind } of minds) {
-    let h = 0x811c9dc5, n = 0;
-    const eat = (s: string) => { for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193) >>> 0; };
-    for (let i = 0; i < 6; i++) { const r = fight(at(i, 2 + (i % 2)), mind, mind, (t) => { n++; eat(`${t.choice.option.id}=${t.choice.score}`); }); eat(`${r.outcome}${r.t}`); }
-    console.log(`SAME ${name}: ${h.toString(16).padStart(8, "0")} over ${n} choices`);
-  }
+/** The same facts in words, for a language model. */
+const WORDS: Record<string, string> = { strike: "attack an enemy ship head on with torpedoes", stern: "attack an enemy ship from behind with torpedoes", hunt: "attack an enemy wing", guard: "guard your own ship", band: "hold a line round your own ship", ride: "escort your own bombers", home: "go home to repair and rearm", wait: "wait on deck" };
+const much = (v: number) => (v > 0.66 ? "high" : v > 0.33 ? "medium" : v > 0 ? "low" : "none");
+const inWords = (f: Facts) => Object.entries(f).map(([k, v]) => `${k} ${much(v)}`).join(", ");
+const says = (o: Option) => `${WORDS[o.kind] ?? o.kind} (${inWords(o.facts)})`;
+
+if (has("asks")) {
+  // One moment in twenty-five, so they come from all through a battle, and only where there is something to choose.
+  const asks: { see: string; can: { id: string; says: string }[]; pick: string; hand: string }[] = [];
+  let n = 0;
+  for (let i = 0; asks.length < 40 && i < 12; i++) fight(at(i, 2), byHand, "book", (t) => {
+    if (t.can.length < 3 || n++ % 25 || asks.length >= 40) return;
+    asks.push({ see: `You fly ${t.wing.role}s. About you: ${inWords(t.see)}.`, can: t.can.map((o) => ({ id: o.id, says: says(o) })), pick: t.choice.option.id, hand: WORDS[t.choice.option.kind] ?? t.choice.option.kind });
+  });
+  await Bun.write(arg("asks", "asks.json"), JSON.stringify(asks));
+  console.log(`${asks.length} moments, ${(asks.reduce((a, x) => a + x.can.length, 0) / Math.max(1, asks.length)).toFixed(1)} options each`);
 } else if (has("show")) {
   for (const { name, mind } of minds) {
     console.log(`\n### ${name}`);
     const say = (t: Thought) => {
       if (!t.changed || t.wing.side !== "navy") return;
       const why = t.choice.why().slice(0, 3).map((r) => `${r.why} ${r.by > 0 ? "+" : ""}${Math.abs(r.by) > 50 ? Math.round(r.by / 1000) : r.by.toFixed(2)}`).join(", ");
-      console.log(`${t.t.toFixed(0).padStart(4)}s ${t.wing.name} (${t.wing.role}): ${label(t.choice.option)} of ${t.can.length} | ${why}`);
+      console.log(`${t.t.toFixed(0).padStart(4)}s ${t.wing.name} (${t.wing.role}): ${t.choice.option.id} of ${t.can.length} | ${why}`);
     };
     const r = fight(at(Number(arg("show", "0")), 2), mind, "book", say);
     console.log(`${r.outcome} at ${r.t.toFixed(0)}s`);
