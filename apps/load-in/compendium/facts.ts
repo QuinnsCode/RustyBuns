@@ -2,7 +2,7 @@
 // name in braces, and `pages()`, the entries written from the game's data (gear, cables, speaker families, venues, the
 // dial, the shop, ink). Ask it with `bun run compendium load-in "..."`.
 import { GEAR, SYSTEMS, type Gear } from "@rustybuns/gear";
-import { fit, written } from "@rustybuns/util/compendium";
+import { written } from "@rustybuns/util/compendium";
 import { DIAL_NAMES, DIALS, RULES } from "../src/assists.ts";
 import { DEAD_AIR_S } from "../src/audio/set-mood.ts";
 import { PITCH_RANGE, TRACKS } from "../src/audio/decks.ts";
@@ -30,6 +30,7 @@ import { SHOE_COLOURS } from "../src/you/shoes.ts";
 const pc = (x: number) => Math.round(x * 100);
 const and = (xs: readonly string[]) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}`);
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+const say = (xs: readonly string[]) => xs.join(" ");
 const mins = (s: number) => `${Math.round(s / 60)} minutes`;
 
 export const facts = {
@@ -55,10 +56,10 @@ export const facts = {
 /** What players call things here, after the word the entries use. */
 export const same = [
   ["speaker", "loudspeaker"], ["sub", "subwoofer", "bass bin", "bass speaker"], ["wedge", "monitor", "floor monitor"], ["desk", "mixer", "mixing desk", "sound board", "console", "soundboard"],
-  ["cable", "wire", "cord", "lead"], ["mic", "microphone"], ["gig", "show", "concert"], ["crowd", "audience", "people", "fans"], ["truck", "van", "vehicle"],
+  ["cable", "wire", "cord", "lead"], ["mic", "microphone"], ["gig", "show", "concert"], ["crowd", "audience", "punters", "fans"], ["truck", "van", "vehicle"],
   ["pay", "money", "cash", "earn", "wage"], ["doors", "opening time"], ["curfew", "closing time"], ["feedback", "howl", "squeal", "screech", "whistling"], ["hum", "buzz", "humming", "buzzing"],
-  ["breaker", "fuse", "trip", "blackout"], ["generator", "genny"], ["ramp", "cable cover"], ["strike", "pack up", "tear down", "load out"], ["venue", "place", "level", "map"],
-  ["friend", "multiplayer", "co-op", "crew", "together"], ["ink", "tattoo"], ["heavy", "weight", "weigh"], ["loud", "volume", "noise"],
+  ["breaker", "fuse", "blackout"], ["power", "electricity", "electric", "mains"], ["turntable", "record player", "vinyl"], ["bass", "low end", "low rumble"], ["generator", "genny"], ["ramp", "cable cover"], ["strike", "pack up", "tear down", "load out"], ["venue", "level", "map"], ["bar", "pub"], ["arena", "hall", "stadium"], ["sign in", "sign up", "register", "log in"],
+  ["friend", "mate", "buddy", "multiplayer", "co-op"], ["ink", "tattoo"], ["heavy", "weight", "weigh"], ["loud", "volume", "noise"],
 ].map((group) => group.map((w) => w.toLowerCase()));
 
 // --- entries ----------------------------------------------------------------------------------------------------------
@@ -93,7 +94,7 @@ const CALLED: Record<string, { also?: string[]; for?: string }> = {
   "line-array-box": { also: ["flown speaker", "hanging speaker"], for: "Hangs in a column from the roof. Two people or a crew carry it." },
   "line-array-10": { also: ["flown speaker", "hanging speaker"], for: "Hangs in a column from the roof." },
   "fill-8-powered": { also: ["front fill"], for: "Covers the front rows the arrays shoot over." },
-  turntable: { also: ["vinyl", "record player"], for: "Goes into a phono input, with its ground wire on the mixer's post, or it hums." },
+  turntable: { also: ["drone"], for: "Goes into a phono input, with its ground wire on the mixer's post, or it hums." },
   "deck-media": { also: ["CD player"], for: "Goes into a line input. A phono input distorts it." },
   "mixer-dj": { also: ["DJ mixer"] },
   "horn-sub-21": { also: ["bass bin", "dance stack"], for: "Bins shoulder to shoulder add up over the whole floor." },
@@ -108,7 +109,7 @@ const inch = (s: string) => s.replaceAll('"', "-inch");
 function gearEntry(g: Gear): string {
   const s = g.speaker, called = CALLED[g.id], price = PRICES[g.id], jacks = Object.entries(g.jacks).map(([k, n]) => (n === 1 ? JACK[k] ?? k : `${n} ${JACK[k] ?? k}`));
   const venues = LADDER.filter((r) => r.level.items.some((i) => i.gear === g.id)).map((r) => r.name);
-  return written(cap(inch(g.what)), "mechanic", fit([
+  return written(cap(inch(g.what)), "mechanic", say([
     called?.for ?? "",
     `It weighs ${Math.round(g.kg * 10) / 10} kg${g.wheels ? " and rolls" : g.kg > MAX_LIFT ? ", too much for one person" : g.kg >= TEAM_KG ? ", quicker with two" : ""}.`,
     s ? `${s.coverage.h >= 360 ? "It plays all round" : `It covers ${s.coverage.h} by ${s.coverage.v} degrees`}, from ${s.lowCut} Hz${s.highCut < 5000 ? ` to ${s.highCut} Hz` : " up"}, ${s.maxSpl} dB at most at 1 m.` : "",
@@ -137,16 +138,16 @@ const CABLE_FOR: Record<CableKind, string> = {
 const about = (t: string, also: string[], job: string) => ({ t, also, job });
 /** Each level's job in a crew's words. A new rung needs a line here: the check says which is missing. */
 const JOB: Record<string, { t: string; also: string[]; job: string }> = {
-  "first-gig": about("The first gig", ["first level", "tutorial", "start", "singer", "wire a sound board"], "A small room and one singer. Rack by the stage, power to the rack and the desk, mic into the desk with 48 V on (V), desk to amp, amp to wedge. Desk on first, amp last. Enter is doors."),
+  "first-gig": about("The first gig", ["first level", "tutorial", "start of a career", "where do I start", "singer", "wire a sound board"], "A small room and one singer. Rack by the stage, power to the rack and the desk, mic into the desk with 48 V on (V), desk to amp, amp to wedge. Desk on first, amp last. Enter is doors."),
   "band-night": about("Band night", ["three-piece", "input list", "second level"], "A three-piece in a bar, and the job is their inputs: each mic and the DI on its tape mark, into the stage box, the snake to the desk, then a line check (L) to find tonight's faults."),
   "dive-bar": about("The dive bar", ["small bar", "dive", "brick"], "A narrow brick room with neon. Put two tops on their stands, aim them at the crowd and keep the bar quiet enough for the staff to hear orders. H shows the heat map."),
-  "bigger-bar": about("The bigger bar", ["club", "cooler", "circuits"], "Passive tops off an amp rack, two powered subs and two wedges, on four wall circuits. The bar's cooler is always on circuit 3, so keep the rack off it. Reset a tripped breaker at the panel on the right wall with B."),
+  "bigger-bar": about("The bigger bar", ["club", "cooler", "circuits", "second bar", "larger bar"], "Passive tops off an amp rack, two powered subs and two wedges, on four wall circuits. The bar's cooler is always on circuit 3, so keep the rack off it. Reset a tripped breaker at the panel on the right wall with B."),
   park: about("The community event in the park", ["park", "outdoors", "neighbours", "Saturday"], "A tent on the grass with no wall power. Push the generator in, fuel it for the day, ramp the paths, add a third speaker for the back rows, and keep the houses across the road quiet."),
   desert: about("Desert Gathering", ["desert", "sand", "sunrise", "moon", "party all night"], "A full moon in the Mojave. Everything crosses 30 m of sand, and the wall is four horn stacks on dollies. The fuel has to last until sunrise, and the camp has to sleep."),
   festival: about("The local festival", ["two stages", "tent", "field"], "A field with two stages 120 m apart: a dance tent on horn stacks and an open stage on sculpted arrays. Share the power over three phases, run each snake, lift the tops, then turn the stages away from each other and the houses."),
   "small-arena": about("The small arena", ["hang speakers", "fly"], "The first room where speakers hang. Hang the boxes one by one, set the pins, check the weight, stand clear and run the motor. Then front fills on the stage lip and the desk out front."),
   arena: about("The arena", ["big arena", "hired hands", "biggest room"], "Sixteen boxes too heavy for one person, so hired hands carry what you send them. Fly the hangs, time the delay towers, pair the subs, and spread the load over three power legs."),
-  amphitheatre: about("The red-rock amphitheatre", ["last level", "top venue", "canyon", "outdoor bowl", "final"], "An open bowl between two sandstone walls, seventy rows climbing 30 m. Pin the hangs for the rake, aim them off the rock, brighten the long throw in the thin dry air, time the towers, and keep the houses in the valley quiet."),
+  amphitheatre: about("The red-rock amphitheatre", ["last level", "top venue", "grandest", "giant rocks", "canyon", "outdoor bowl", "final"], "An open bowl between two sandstone walls, seventy rows climbing 30 m. Pin the hangs for the rake, aim them off the rock, brighten the long throw in the thin dry air, time the towers, and keep the houses in the valley quiet."),
 };
 const levelNames = new Set(LADDER.map((r) => r.level.name));
 
@@ -157,7 +158,7 @@ function venues(): string[] {
     const see = [`src/venues/${level.name}.ts`, "src/tour.ts#LADDER"], owned = Object.keys(kit(level)).length, start = crowd(newTour(), level).heads;
     return [
       written(j.t, "place", `Rung ${i + 1} of ${LADDER.length}. ${j.job} Play it with \`?level=${level.name}\`.`, { also: j.also, see }),
-      written(`${j.t}: pay, clock and rig`, "mechanic", fit([
+      written(`${j.t}: pay, clock and rig`, "mechanic", say([
         `Holds ${r.people} people; about ${start} come on a new tour.`,
         `A full room pays $${v.fee}.`,
         `Doors open ${mins(v.window)} after you arrive on Sim, and curfew is ${v.curfew === null ? "none" : mins(v.curfew)} after the show, at $${v.fine} a minute late.`,
@@ -171,7 +172,7 @@ function venues(): string[] {
 function dial(): string[] {
   return DIALS.map((d) => {
     const r = RULES[d];
-    return written(`${DIAL_NAMES[d]} mode`, "mechanic", fit([
+    return written(`${DIAL_NAMES[d]} mode`, "mechanic", say([
       r.weight === 1 ? "Gear has its real weight." : `Gear weighs ${pc(r.weight)}% of the real thing.`,
       r.clock ? `A clock runs to doors${r.doorsScale > 1 ? `, ${r.doorsScale} times the real window,` : ""} with ${r.grace ? `${r.grace / 60} minutes'` : "no"} grace.` : "No clock.",
       r.breakersTrip ? "Breakers trip." : "Breakers never trip.",
@@ -180,7 +181,7 @@ function dial(): string[] {
       r.jackGlow ? "Jacks that fit light up." : "No jack lights up.",
       r.cableSlack ? `A cable reaches ${r.cableSlack} m past its length.` : "A short cable is short.",
       `At the show the band waits ${r.cueSeconds} seconds for you, and ${r.ringNamed ? "the desk names the note that rings" : "you find the ring by ear"}.`,
-    ]), { also: ["difficulty", d === "cozy" ? "easy, relaxed, no timer" : d === "crew" ? "normal, medium" : "hard, realistic"], see: ["src/assists.ts#RULES"] });
+    ]), { also: ["difficulty", ...(d === "cozy" ? ["easy", "relaxed", "no timer"] : d === "crew" ? ["normal", "medium"] : ["hard", "realistic"])], see: ["src/assists.ts#RULES"] });
   });
 }
 
@@ -188,7 +189,7 @@ export function pages(): string {
   const gear = Object.values(GEAR).filter((g) => g.id !== "sculpted-3way-lh").map(gearEntry);
   const cables = (Object.keys(CABLE) as CableKind[]).map((k) =>
     written(cap(CABLE[k].what), "mechanic", `${CABLE_FOR[k]} It weighs ${CABLE[k].kgPerM} kg a metre, so a 20 m roll is ${Math.round(CABLE[k].kgPerM * 200) / 10} kg.`, { also: CABLE_ALSO[k], see: ["src/cables/roll.ts#CABLE"] }));
-  const families = Object.values(SYSTEMS).map((s) => written(`${s.name}: a family of speakers`, "mechanic", fit([s.about, s.setup]), { also: ["wall of speakers", "sound system", "rig", "stack"], see: [`packages/gear/src/systems.ts#${s.id}`] }));
+  const families = Object.values(SYSTEMS).map((s) => written(`${s.name}: a family of speakers`, "mechanic", say([s.about, s.setup]), { also: ["wall of speakers", "sound system", "rig", "stack"], see: [`packages/gear/src/systems.ts#${s.id}`] }));
   const extra = Object.keys(JOB).filter((n) => !levelNames.has(n));
   if (extra.length) throw new Error(`JOB names ${extra.join(", ")}, which the ladder doesn't have`);
   return [

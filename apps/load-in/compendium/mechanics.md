@@ -39,9 +39,9 @@ One piece at a time. The heavier it is, the slower you walk. One person lifts up
 Anything of {lift.team} kg or more can take two. Your F takes one end, your friend's F the other. It moves at the pace of half its weight, and neither of you can walk off from the other.
 
 ## Playing together
-`mechanic` · also: multiplayer, party, code, join, online, invite, how many players · see: src/crew/room.ts#MAX_CREW, README.md
+`mechanic` · also: multiplayer, same game, group game, alone in a party, party, code, join, online, invite, how many players · see: src/crew/room.ts#MAX_CREW, README.md
 
-Sign in, press Make a party and hand out the code; friends type it in Join. Start puts up to {crew} of you in one room on the host's level. Gear, cables, switches and the decks are shared. You don't need an account to play alone.
+Sign in, press Make a party and hand out the code; friends type it in Join. Start puts up to {crew} of you in one room on the host's level. Gear, cables, switches and the decks are shared. You don't need an account to play alone. On your own machine `bun run dev` has no crew room: use `bun run edge:dev`.
 
 ## Running a cable
 `mechanic` · also: plug in, connect, wire up, roll, bowl, throw, unroll · see: src/cables/cables.ts, src/cables/roll.ts
@@ -84,7 +84,7 @@ A mic, guitar or snake line that lies within {hum.near} cm of a mains cord for {
 A cable across a walkway is a trip hazard until a cable ramp goes over it. Your card names them.
 
 ## Tripping a breaker
-`mechanic` · also: power went out, blackout, overload, too much on one circuit, reset, amps · see: src/venues/bigger-bar.ts#resetBreaker
+`mechanic` · also: power keeps cutting out, power went out, blackout, overload, too much on one circuit, reset, amps · see: src/venues/bigger-bar.ts#resetBreaker
 
 Each circuit has a 15 or 20 A breaker. Too much on one and it trips, and everything on it goes quiet. In the bigger bar walk to the panel on the right wall, press B, then move a plug to another circuit. On Cozy they never trip.
 
@@ -114,12 +114,12 @@ In the dive bar the crowd should hear {bar.target} dB, within {bar.window}, and 
 Bodies soak up the highs and block the way to the back, a full room rings less, and the crowd makes its own noise. So what passed at soundcheck can be too quiet after the doors. Raise the tops over the heads and add a little fader.
 
 ## What the crowd does
-`mechanic` · also: people leaving, walking out, dancing, stepping back, mood, too loud · see: src/crowd/crowd.ts#moodOf
+`mechanic` · also: do they move to the music, people leaving, walking out, dancing, stepping back, mood, too loud · see: src/crowd/crowd.ts#moodOf
 
 Where the sound is right they dance. Too quiet and they drift forward, far too quiet and they leave. Over about {tooLoud} dB the front steps back. They move every few seconds after the doors open.
 
 ## Opening late
-`mechanic` · also: doors, clock, timer, ran out of time, penalty · see: src/clock.ts#PAY_PER_MIN
+`mechanic` · also: not ready in time, doors, clock, timer, what do I lose, ran out of time, penalty · see: src/clock.ts#PAY_PER_MIN
 
 Each minute late costs {late.pay}% of the pay and {late.mood} points of the crowd's mood, which scales your score. Crew gives {late.grace} minutes of grace, Sim none, and Cozy has no clock.
 
@@ -151,12 +151,12 @@ Before doors at the show, O sets a measuring mic out front, V at the desk opens 
 ## The guitar amp at soundcheck
 `mechanic` · also: gain, tone, knobs, guitar sound · see: src/audio/amp.ts, src/venues/show.ts
 
-At the show's guitar amp 1 to 5 pick a knob (gain, bass, mid, treble, master) and [ and ] turn it. The guitar you hear all night is a clean recording run through that amp's real circuit.
+At the show's guitar amp 1 to 5 pick a knob (gain, bass, mid, treble, master) and [ and ] turn it. The guitar you hear all night is a clean recording run through that amp's real circuit, in a Web Worker so the picture never stutters.
 
 ## Fuel
-`mechanic` · also: petrol, generator ran out, jerry can, power died, how long will it run · see: src/venues/park.ts#pour, src/venues/desert.ts
+`mechanic` · also: petrol, music died in the night, generator ran out, jerry can, power died, how long will it run · see: src/venues/park.ts#pour, src/venues/desert.ts
 
-The card shows the hours left at the load you have plugged in; more load burns faster. F on the generator with a can in your hands pours it in. The park's day is {park.hours} hours, the desert's night {desert.hours}. Out of fuel, the music stops and the score drops.
+The card shows the hours left at the load you have plugged in; more load burns faster. F on the generator with a can in your hands pours it in. The park's day is {park.hours} hours, the desert's night {desert.hours}. Out of fuel, the music stops and the score drops: the desert's own tank dies at about 3 am.
 
 ## Neighbours
 `mechanic` · also: noise complaint, houses, too loud outside, limit, spill · see: src/venues/park.ts#SPILL_LIMIT, src/venues/festival.ts, src/venues/desert.ts
@@ -179,14 +179,14 @@ At the desert a plugged joint within {desert.dust} cm of the sand fills with dus
 It makes about {desert.gen} dB at 7 m, falling 6 dB each time you double the distance. Keep it under {desert.quiet} dB at the dance floor, or it drones in every quiet part.
 
 ## Quiet behind the subs
-`mechanic` · also: cardioid, bass on stage, boomy, flip polarity, second sub · see: src/venues/arena.ts, src/venues/festival.ts
+`mechanic` · also: cardioid, bass off the musicians, keep the lows off the band, bass on stage, boomy, flip polarity, second sub · see: src/venues/arena.ts, src/venues/festival.ts
 
 Put a second sub behind the first, flip its polarity (I) and delay it by the gap (2.3 ms for 0.8 m). The bass cancels behind and adds in front. The arena wants the stage {arena.gap} dB quieter in the lows. K does it at the festival, V at the amphitheatre.
 
 ## Delay towers
 `mechanic` · also: echo, speakers halfway back, out of time, timing · see: src/venues/arena.ts#LAG, src/venues/amphitheatre.ts
 
-Speakers down the floor for the back rows. Sound takes time to reach them, so delay them to land just after the mains: 0 to {arena.lag} ms after. At the arena comma and full stop step it; at the amphitheatre the crew puts them up at row {amphi.row} with G and U and J time them.
+Speakers down the floor for the back rows. Sound takes time to reach them, so delay them to land 0 to {arena.lag} ms after the mains: about 65 ms on the arena's towers. At the arena comma and full stop step it; at the amphitheatre the crew puts them up at row {amphi.row} with G and U and J time them.
 
 ## Hanging speakers
 `mechanic` · also: fly, rigging, motor, chain, pins, splay, weight limit, stand clear · see: src/venues/small-arena.ts
@@ -196,7 +196,7 @@ At the small arena carry a box under a point and press G to pin it. K sets the p
 ## The arena's crew
 `mechanic` · also: hired hands, helpers, send them, workers, too heavy · see: src/venues/arena.ts#crewTick
 
-Four hired hands. 1 to 6 pick a hanging point, then K on a box sends them there with it, two to a box. K on anything else tags it, and K again sends it to where you stand.
+Four hired hands in hi-vis. 1 to 6 pick a hanging point, then K on a box sends them there with it, two to a box. K on anything else tags it, and K again sends it to where you stand.
 
 ## Three power legs
 `mechanic` · also: company switch, share the load, balance phases, distro · see: src/venues/arena.ts#LEGS, src/venues/festival.ts
@@ -211,7 +211,7 @@ Each audience should hear the other stage {fest.bleed} dB under its own. [ and ]
 ## Thin mountain air
 `mechanic` · also: dull at the back, highs die, altitude, amphitheatre top rows · see: src/venues/amphitheatre.ts#ALTITUDE
 
-The amphitheatre is at {amphi.high} m, and thin dry air eats the highs on the long throw. B adds highs to the long-throw boxes, N swaps to {amphi.horns}-degree horns, and < and > toe the hang in off the rock.
+The amphitheatre is at {amphi.high} m, and thin dry air eats over 20 dB of the top octave in 100 m. B adds highs to the long-throw boxes, N swaps to {amphi.horns}-degree horns, and < and > toe the hang in off the rock.
 
 ## Coiling a cable
 `mechanic` · also: over under, wrap, tangle, twist, knot, untangle · see: src/cables/cables.ts#twistsIn
@@ -224,7 +224,7 @@ Unplug it, carry an end to the case, press F, then Q (over) and E (under) in tur
 Front to back, each piece tight against the wall or the piece in front, heavy under light. One with a gap in front slides on the drive, and a heavy one on a lighter one crushes it. Step out and press T. The card says what slid; today that costs you nothing.
 
 ## Curfew
-`mechanic` · also: out late, fine, load-out timer, how long to pack · see: src/clock.ts#curfew
+`mechanic` · also: out late, still loading, not gone in time, fine, load-out timer, how long to pack · see: src/clock.ts#curfew
 
 L starts the load-out and its clock. Each minute past curfew the venue takes a fine out of that night's pay. Your own garage has none.
 
@@ -259,7 +259,7 @@ The Ink scrap on the menu takes one picture of yours for a forearm; it stays in 
 The decks hold {decks.tracks}. Matched tempos lift the floor, clashing ones clear it, and after {decks.dead} seconds of silence it drops fast. The pitch fader moves a track {decks.pitch}% either way.
 
 ## Decks that hum or distort
-`mechanic` · also: turntable buzz, ground wire, phono, wrong input · see: src/venues/dj-booth.ts#judgeBooth
+`mechanic` · also: turntable buzz, low drone, ground wire, phono, wrong input · see: src/venues/dj-booth.ts#judgeBooth
 
 A turntable goes into a phono input with its ground wire on the mixer's post, or it hums. A media player goes into a line input; phono distorts it.
 
@@ -284,7 +284,7 @@ In a crew room one player at a time has the decks, and everyone hears the same m
 `/feel.html`: one room, a desk, a rack, a wedge and rolls of cable at their real weight. It is where the feel of cable is tuned before the game takes it.
 
 ## Saving
-`mechanic` · also: save game, lose progress, continue, account · see: src/tour.ts#TourSave
+`mechanic` · also: save game, lose progress, continue, account, do I have to sign up · see: src/tour.ts#TourSave
 
 The tour, the dial and your look are kept in this browser; no account. A page opened with `?level=` leaves the tour alone.
 
@@ -294,6 +294,6 @@ The tour, the dial and your look are kept in this browser; no account. A page op
 `window.loadIn` walks, carries, plugs and strikes, and `state()` says everything about the level. From the repo: `bun run probe load-in "/?level=dive-bar"`.
 
 ## Where the code is
-`mechanic` · also: files, source, developer, which file, add a venue · see: README.md, src/sim.ts
+`mechanic` · also: which file handles lifting, speaker models, shapes, files, source, developer, which file, add a venue · see: README.md, src/sim.ts
 
-`src/sim.ts` is walking and carrying; `src/cables/` cables; `src/venues/` one file for each venue's rules and one `-view` for its page; `src/tour.ts` the ladder and money; `src/crowd/`, `src/crew/`, `src/audio/`. The gear and the sound maths are `packages/gear`, with no page in them.
+`src/sim.ts` is walking and carrying; `src/cables/` cables; `src/venues/` one file for each venue's rules and one `-view` for its page; `src/tour.ts` the ladder and money; `src/crowd/`, `src/crew/`, `src/audio/`. The gear and the sound maths are `packages/gear`; what a speaker looks like is `packages/models`.

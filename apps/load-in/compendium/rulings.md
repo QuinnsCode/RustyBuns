@@ -13,7 +13,7 @@ A first-person sim, real enough to almost be the job: you pick up the speaker, p
 One dial takes the sim down to a relaxed game with a home base, and friends can join as a crew.
 
 ## Speakers first
-`ruling` · also: why start with the PA, order of work, what came first · see: notes/game-ideas/3-studio-and-roadie.md · ruled: 2026-11-16
+`ruling` · also: why start with the PA, made before the rest, order of work, what came first · see: notes/game-ideas/3-studio-and-roadie.md · ruled: 2026-11-16
 
 Setting up the speakers is the game to start. The band's inputs, line check, the show and the strike come after, on the same gear.
 
@@ -37,7 +37,7 @@ You put a roll down and bowl it out across the floor, and a big cable feels heav
 
 The first gig is one mic, 48 V, a desk, an amp rack near the stage and one wedge. Power first, then signal.
 
-## The crowd changes the sound
+## Why the crowd matters
 `ruling` · also: why does the crowd matter, grow a following · see: src/crowd/crowd.ts · ruled: 2026-11-17
 
 Good shows grow your crowd, and the crowd changes how the room sounds.
@@ -61,6 +61,11 @@ Real decks lined up the way a booth is, and later a real DJ playing to a digital
 `ruling` · also: brand names, real gear, copy, other games, trademarks · see: src/faces.ts · ruled: 2026-11-17
 
 Gear may copy a real box's size and numbers, but wears our own badge. No other game, event or crew is ever named.
+
+## One box of gear for two apps
+`ruling` · also: same equipment as the music app, Qollab Studio, lessons, shared gear, studio · see: notes/game-ideas/3-studio-and-roadie.md, packages/gear/package.json · ruled: 2026-11-16
+
+The game and the music studio share one catalogue of gear and one set of maths: a career here, lessons there. Neither keeps its own copy.
 
 ## A stack builder
 `ruling` · also: why stack.html, plan a stage, just do it · see: src/stacker/plan.ts · ruled: 2026-11-24
