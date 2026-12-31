@@ -361,9 +361,7 @@ export function bake(f: Fire, s: Staging, hulls: ReadonlyMap<string, HullModel>,
         f.lamp({ at: add(far, on, 6), vel, born: then + 0.05, life: 0.7, peak: 2.6, reach: 26, tint: 0xffb878 });
         // Its air goes out of both holes until there is none.
         for (let i = 0; i < 26; i++) { const s = then + 0.1 + i * 0.16, out = i % 2 ? on : add([0, 0, 0], on, -1), p = face(i, s); f.puff({ at: p, vel: add(add(vel, out, d.span(14, 34) * (1 - i / 34)), d.way(), 2), born: s, life: d.span(1, 2.4), from: 1.6, to: d.span(8, 19), kind: i % 7 ? "vent" : "fire", heat: 0.85, seed: d.next() }); }
-        if ("on" in v.to) { const h = hulls.get(v.to.on); h?.wound(hole.in, (6 * big) / h.unit, then); h?.wound(hole.out, (11 * big) / h.unit, then + 0.05); if (s.vacuum) h?.holed(w[0], then); }
-        // Nothing outside holds it back, so the last of it goes on a long while, thinner and thinner. It has its own dice: the next round lands where it always did.
-        if (s.vacuum) { const slow = dice(Math.round(then * 100)); for (let i = 0; i < 44; i++) { const t = then + 4.2 + i * 0.2, thin = 1 - i / 48, out = i % 2 ? on : add([0, 0, 0], on, -1); if (t > (who?.breaks?.at ?? Infinity)) break; f.puff({ at: face(i, t), vel: add(add(velOf(v.to, t), out, 22 * thin), slow.way(), 1.5), born: t, life: slow.span(0.9, 1.8), from: 1.2, to: slow.span(5, 11) * (0.4 + 0.6 * thin), kind: "vent", heat: 0.5, seed: slow.next() }); } }
+        if ("on" in v.to) { const h = hulls.get(v.to.on); h?.wound(hole.in, (6 * big) / h.unit, then); h?.wound(hole.out, (11 * big) / h.unit, then + 0.05); }
         continue;
       } else burst(f, d, to, velOf(v.to, then), then, v.gun === "lance" ? 20 : 10, plate, v.gun === "lance");
       if ("on" in v.to && d.next() < (v.gun === "bolt" ? 0.35 : 1)) hulls.get(v.to.on)?.wound(big > 1.5 && v.to.where ? [v.to.where[0] + d.span(-0.12, 0.12), v.to.where[1], v.to.where[2]] : [d.span(-0.7, 0.7), 0.2, d.span(-0.5, 0.5)], (v.gun === "bolt" ? 5 * big : 11) / (hulls.get(v.to.on)?.unit ?? 1), then);

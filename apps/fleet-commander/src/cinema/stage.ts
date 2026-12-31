@@ -510,7 +510,7 @@ export class WarStage {
     const sun = new THREE.Vector3(...sky.sun).normalize(), u = this.sky.uniforms, tint = new THREE.Color(sky.sunTint);
     u["uDeep"]!.value.set(sky.deep); u["uDust"]!.value.set(sky.dust); u["uGlow"]!.value.set(sky.glow); u["uSun"]!.value.copy(sun); u["uSunTint"]!.value.copy(tint);
     this.fire.shared.uSun.value.copy(sun); this.fire.shared.uSunTint.value.copy(tint);
-    this.sun.color.copy(tint); this.edge.position.set(-sun.x, 0.35, -sun.z); this.fill.intensity = sky.fill ?? 0.16;
+    this.sun.color.copy(tint); this.edge.position.set(-sun.x, 0.35, -sun.z); this.edge.color.set(sky.thrown?.tint ?? 0x7fb0ff); this.edge.intensity = sky.thrown?.k ?? 0.9; if (sky.thrown && world) this.edge.position.set(...world.at).normalize(); this.fill.intensity = sky.fill ?? 0.16;
     const size = (sky.sunSize ?? 1) * 420;
     this.disc.position.copy(sun).multiplyScalar(38_000); this.disc.scale.setScalar(size); this.disc.material.color.copy(tint).multiplyScalar(40);
     const cam = new THREE.CubeCamera(1, 1000, this.cube);

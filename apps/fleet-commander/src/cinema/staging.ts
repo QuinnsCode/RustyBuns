@@ -108,7 +108,7 @@ export const bowed = (a: Vec, via: Vec, b: Vec): number => { let far = 0, p = a;
 export const viaOf = (v: Volley, n: number): Vec | null => v.via ? [v.via.at[0] + v.via.fan[0] * n, v.via.at[1] + v.via.fan[1] * n, v.via.at[2] + v.via.fan[2] * n] : null;
 export interface Blast { at: number; where: Mark; size: number; kind?: "hit" | "kill" | "nuke" | "pop" }
 
-export interface Sky { deep: string; dust: string; glow: string; /** Which way the sun is. */ sun: Vec; sunTint: string; sunSize?: number; fill?: number; /** How much of what is around them ships and rocks mirror in their shade (1.6): the less, the more one sun does all the lighting. */ around?: number; /** How bright the stars are (1). */ stars?: number }
+export interface Sky { deep: string; dust: string; glow: string; /** Which way the sun is. */ sun: Vec; sunTint: string; sunSize?: number; fill?: number; /** How much of what is around them ships and rocks mirror in their shade (1.6): the less, the more one sun does all the lighting. */ around?: number; /** The light the world below throws back, instead of the blue lamp opposite the sun: its colour, and how bright (that lamp is 0.9). */ thrown?: { tint: string; k: number }; /** How bright the stars are (1). */ stars?: number }
 export interface World3 { at: Vec; r: number; land: string; sea: string; air: string; seed: number; burning?: number; /** How bright the sun is in its seas (1). */ shine?: number; /** How far it moves a second: a sun coming up behind it. */ drift?: Vec; /** Its ring, lying flat: from its middle, and its colour. */ ring?: { inner: number; outer: number; tint: string } }
 export interface Staging {
   sky: Sky;

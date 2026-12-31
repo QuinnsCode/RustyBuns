@@ -12,7 +12,7 @@ import { Mounts } from "./mounts.ts";
 import { type FineLamps, fineGuns, fineLamps, fineShip, fineSpec, gameKind } from "./fine.ts";
 import type { FilmShip } from "./ships/index.ts";
 import type { FilmKind } from "./ships/specs.ts";
-import { HOLES, TEAR } from "./tear.ts";
+import { TEAR } from "./tear.ts";
 
 /** Wounds one hull carries at once; a new one past that takes the oldest's place. */
 export const WOUNDS = 28;
@@ -38,8 +38,6 @@ type Uniforms = {
   uDrive: { value: number };
   uWound: { value: THREE.Vector4[] };
   uWoundAt: { value: number[] };
-  /** See `Skin` (ships/surface.ts). */
-  uDark: { value: THREE.Vector2[] };
   uLen: { value: number };
   uWindow: { value: THREE.Color };
 };
@@ -160,8 +158,6 @@ export class HullModel {
   private wounds = Array.from({ length: WOUNDS }, () => new THREE.Vector4());
   private woundAt = Array.from({ length: WOUNDS }, () => 1e9);
   private woundN = 0;
-  private dark = Array.from({ length: HOLES }, () => new THREE.Vector2(0, 1e9));
-  private darkN = 0;
   private cuts = "";
 
   constructor(readonly kind: FilmKind) {
@@ -203,7 +199,7 @@ export class HullModel {
     const ends = [-1e5, ...[...at].sort((a, b) => a - b).map((f) => f * half), 1e5];
     this.pieces = ends.slice(1).map((hi, i) => {
       const lo = ends[i] ?? -1e5;
-      const u: Uniforms = { uT: { value: 0 }, uToHull: { value: new THREE.Matrix4() }, uKeep: { value: new THREE.Vector2(lo, hi) }, uBroke: { value: 1e9 }, uPower: { value: 1 }, uDrive: { value: 1 }, uWound: { value: this.wounds }, uWoundAt: { value: this.woundAt }, uDark: { value: this.dark }, uLen: { value: this.len }, uWindow: { value: new THREE.Color(this.side === "navy" ? 0xffe2b4 : 0xffb060) } };
+      const u: Uniforms = { uT: { value: 0 }, uToHull: { value: new THREE.Matrix4() }, uKeep: { value: new THREE.Vector2(lo, hi) }, uBroke: { value: 1e9 }, uPower: { value: 1 }, uDrive: { value: 1 }, uWound: { value: this.wounds }, uWoundAt: { value: this.woundAt }, uLen: { value: this.len }, uWindow: { value: new THREE.Color(this.side === "navy" ? 0xffe2b4 : 0xffb060) } };
       const group = new THREE.Group(), model = this.level!.clone(true), depth = shade(u);
       const made = new Map<THREE.Material, THREE.Material>();
       this.film?.dress(model, u);
@@ -231,10 +227,7 @@ export class HullModel {
   }
 
   /** Every wound gone. */
-  heal() { for (let i = 0; i < WOUNDS; i++) { this.wounds[i]!.set(0, 0, 0, 0); this.woundAt[i] = 1e9; } this.woundN = 0; for (const h of this.dark) h.set(0, 1e9); this.darkN = 0; }
-
-  /** A round goes right through her at `along` (a fraction of her half length): the cabins there go dark, from the hole outward. */
-  holed(along: number, at: number) { this.dark[this.darkN++ % HOLES]!.set((along * sizeOf(this.kind).length) / 2, at); }
+  heal() { for (let i = 0; i < WOUNDS; i++) { this.wounds[i]!.set(0, 0, 0, 0); this.woundAt[i] = 1e9; } this.woundN = 0; }
   /** Where a shot meant for `at` (hull fractions) meets the ship. `from`: which way it comes from, in her own frame. The
    *  film ships are open between their bays, so a place in her box can be thin air, or deep inside her. */
   land(at: Vec, from?: THREE.Vector3): Vec {
