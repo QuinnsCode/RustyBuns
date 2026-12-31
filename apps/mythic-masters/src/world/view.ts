@@ -21,7 +21,7 @@ import { body, creature, ROSTER, type Creature } from "../roster.ts";
 import { stir, stirOf, type Released } from "../released.ts";
 import { REGIONS, type Biome, type Region } from "../regions.ts";
 import { SECTIONS, sections, type Journey, type Place } from "../journey.ts";
-import { ARENA_R, arenaOf, COLS, explore, explored, gateShut, setTravel, travelOf, pace, WADE_DEPTH, type Gait, FOG, FOG_H, FOG_W, isSeen, meet, NIGHT_MEET_R, newSeen, openRegions, opensRoadTo, OWNER, regionAt, onLake, ownerAt, riverAt, ROWS, sendHome, spawn, STEP, GROUND_N, scattered, surface, waterAt, wildsNear, heightAt, type Wild } from "./world.ts";
+import { ARENA_R, arenaOf, COLS, dry, explore, explored, gateShut, setTravel, travelOf, pace, WADE_DEPTH, type Gait, FOG, FOG_H, FOG_W, isSeen, meet, NIGHT_MEET_R, newSeen, openRegions, opensRoadTo, OWNER, regionAt, onLake, ownerAt, riverAt, ROWS, sendHome, spawn, STEP, GROUND_N, scattered, surface, waterAt, wildsNear, heightAt, type Wild } from "./world.ts";
 import { FEEL_ATTR, groundFeel, groundLook, groundWeights, HEAVE_ATTR, heaveOf, loadGround, moundNoise, WEIGHT_ATTRS, LAYER_COUNT, type Cover } from "./ground.ts";
 import { BLOOD, HUNT_INK, INK, inkMap, type MapView, PAPER } from "./ink-map.ts";
 import { landMarks } from "./land-view.ts";
@@ -41,7 +41,7 @@ import { DAWN_HOUR, DAY, daylight, hourAt, weather, wind, type Patch as Forage, 
 import type { Ambient } from "./ambience.ts";
 import { fireSpot, inWalls, ISLE_N, isleLair, islePlaces, LAIR_R, marked, POIS, poiById, REACH, shelterAt, SHELTER_R, type Shelter } from "./poi.ts";
 import { darkSounds, glow as lampGlow, lantern, LANTERN_OUT, lightsNear, nightOf, safePaths, safest, stalk, type Light, type Night } from "./night.ts";
-import { floats, handed, has, LAMP_MEET_R, TOOLBOX } from "./tools.ts";
+import { floats, handed, has, HEARD, LAMP_MEET_R, LAP, radio, sightings, TOOLBOX } from "./tools.ts";
 import { handLamp, toolsView } from "./tools-view.ts";
 import { HUNTS, isleHunts, stageOf, waiting } from "./hunts.ts";
 import { beside, DOORSTEP, line as townLine, onLot, outside, roomAt, roomNames, step as townStep, toLocal, toWorld, TOWNS, type Town } from "./towns.ts";
@@ -831,12 +831,38 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
     const l = waterLevel(me.x, me.z), ax = me.x + Math.cos(facing) * 2, az = me.z + Math.sin(facing) * 2, next = waterLevel(ax, az);
     afloat = floats(afloat, l - footY(me.x, me.z, NaN), next > fineY(ax, az) ? Math.abs(next - l) : 0);
   }
+  /** Dens as the cryptids you released in each region leave them: hunted empty, or lifted (released.ts). */
+  function stirring() {
+    const freed = hooks.released?.() ?? [], stirs = new Map<number, ReturnType<typeof stirOf>>(), kindOf = (id: string) => creature(id).archetype;
+    return (c: Wild) => {
+      if (!freed.length) return c;
+      let s = stirs.get(c.region);
+      if (!s) stirs.set(c.region, s = stirOf(freed, c.region, kindOf));
+      return stir(c, s, kindOf);
+    };
+  }
+  const set = radio();
+  /** What Sparrow's people could have seen: wild ones round you, on ground you can walk to in a straight line, dry and past no shut section. */
+  function seenNear() {
+    const open = openRegions(beaten), stirred = stirring(), date = new Date();
+    const free = (x: number, z: number) => { const n = ownerAt(x, z); return open.has(n) && dry(w, x, z) && (!TRAILS.has(n) || hooks.cleared(n) >= SECTIONS || bandAt(x, z) <= hooks.cleared(n) + 1); };
+    const laps = LAP.map((s) => [...wildsNear(w, me.x, me.z, clock + s, open, HEARD.far + 30, date, dark), ...trailWilds(me.x, me.z, clock + s, HEARD.far + 30).filter((c) => open.has(c.region))].map((c) => stirred(onTrailDen(c))));
+    return sightings(laps, me).filter((s) => { const n = Math.ceil(Math.hypot(s.x - me.x, s.z - me.z) / 12); for (let i = 1; i <= n; i++) if (!free(lerp(me.x, s.x, i / n), lerp(me.z, s.z, i / n))) return false; return !calm.has(s.den); });
+  }
+  function listen(dt: number) {
+    const s = set.step(dt, { x: me.x, z: me.z, region: me.region, dark, free: !shot && toastEl.hidden && !titans.on && dread < 0.15, owns: (id) => hooks.owns(id), near: seenNear });
+    if (!s) return;
+    const dx = s.x - me.x, dz = s.z - me.z, lines = TOOLBOX.rumours, line = lines[rumour++ % lines.length]!;
+    bubble(line.replace("{far}", String(Math.round(Math.hypot(dx, dz) / 50) * 50)).replace("{way}", COMPASS[(Math.round(Math.atan2(dx, -dz) / (Math.PI / 4)) + 8) % 8]!), "them", youAt);
+  }
+  let rumour = Math.floor(Math.random() * TOOLBOX.rumours.length);
   const unsaid: string[] = [];
   /** Once a frame: a tool you have earned is yours, you say so when nothing else is being said, and yours are drawn. */
   function carry(dt: number, y: number) {
     const j = hooks.tools?.log(), t = j ? handed(j) : undefined;
     if (t) { hooks.tools?.saved(); hooks.book?.(t.won, "quiet"); unsaid.push(t.won); drawWhere(); }
     if (unsaid.length && !shot && toastEl.hidden) outLoud(unsaid.shift()!);
+    if (holds("radio")) listen(dt);
     kitView.update(dt, { x: me.x, y, z: me.z, facing, speed, lamp: holds("lamp"), night: L.night, way: wayBack, afloat });
     const now = kitView.state();
     if (now.marks > 2 && !markSaid && !unsaid.length && toastEl.hidden) { markSaid = true; find(TOOLBOX.marks); }
@@ -1099,14 +1125,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
     drawLamps();
     for (const [den, until] of calm) if (performance.now() > until) calm.delete(den);
     // A contract's creature waits at its lair once every sign is read, turning slowly where it stands.
-    const freed = hooks.released?.() ?? [], stirs = new Map<number, ReturnType<typeof stirOf>>(), kindOf = (id: string) => creature(id).archetype;
-    /** A den as the cryptids you released in its region leave it: hunted empty, or lifted (released.ts). */
-    const stirred = (c: Wild) => {
-      if (!freed.length) return c;
-      let s = stirs.get(c.region);
-      if (!s) stirs.set(c.region, s = stirOf(freed, c.region, kindOf));
-      return stir(c, s, kindOf);
-    };
+    const stirred = stirring();
     const lairs = waiting(hooks.places?.log() ?? null, open).filter((h) => Math.hypot(h.lair.x - me.x, h.lair.z - me.z) < 160)
       .map((h): Wild => ({ den: `hunt:${h.id}`, id: h.creature, region: h.n, level: h.level, x: h.lair.x, z: h.lair.z, heading: clock * 0.2 }));
     const found: Wild[] = [], take = (c: Wild) => { const s = stirred(onTrailDen(c)); if (s.id) found.push(s); };
@@ -1908,6 +1927,17 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
     for (const q of CITIES.values()) if (open.has(q.n)) { const x = q.door.x * k, y = q.door.z * k; ctx.fillStyle = "#8a6420"; ctx.strokeStyle = INK; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x - 4, y + 3.5); ctx.lineTo(x - 4, y - 1); ctx.lineTo(x, y - 5); ctx.lineTo(x + 4, y - 1); ctx.lineTo(x + 4, y + 3.5); ctx.closePath(); ctx.fill(); ctx.stroke(); }
     places.marks(ctx, k, open, (x, z) => isSeen(seen, Math.floor(z / FOG) * FOG_W + Math.floor(x / FOG)));
     // the faction people (src/world/posts.ts): a diamond where a quest step waits, a dot for a post, in their coat's colour
+    // what the radio said (tools.ts): a dot with waves going out of it, held at the edge of a small map that does not reach it
+    ctx.lineCap = "round";
+    for (const s of set.pins()) {
+      const hw = (wide / 2 - 14) * v.m, hh = (high / 2 - 14) * v.m, x = clamp(s.x, v.x - hw, v.x + hw) * k, y = clamp(s.z, v.z - hh, v.z + hh) * k;
+      for (const [c, lw] of [[PAPER, 3.4], ["#1f5673", 1.6]] as const) {
+        ctx.fillStyle = ctx.strokeStyle = c; ctx.lineWidth = lw;
+        ctx.beginPath(); ctx.arc(x, y, c === PAPER ? 3.2 : 2.2, 0, Math.PI * 2); ctx.fill();
+        for (const r of [5, 8]) for (const a of [0, Math.PI]) { ctx.beginPath(); ctx.arc(x, y, r, a - 0.75, a + 0.75); ctx.stroke(); }
+      }
+    }
+    ctx.lineCap = "butt";
     ctx.strokeStyle = "#1a1612"; ctx.lineWidth = 0.4;
     for (const pin of pins) {
       const x = pin.x * k, y = pin.z * k, r = pin.quest ? 3.2 : 1.8;
@@ -2646,7 +2676,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
     /** Every creature walking now: whose it is, where its body is, its heading and speed, and how far (m) its planted feet stand off the ground. */
     walkers: () => [...followers.map((b) => ({ den: "", b })), ...[...roamers].map(([den, { b }]) => ({ den, b }))].map(({ den, b }) => ({ den, id: b.c.id, loaded: b.loaded, ...b.at, off: b.off(den ? onFloor : footY) })),
     /** What is round you, for the soundscape (src/world/ambience.ts). */
-    ambient: (): Ambient => ({ wind: wind(clock), rain: W.rain + W.snow * 0.2, night: L.night, birds: life.birds, flush: streetHeard ? streetHeard.flap : life.flushed, ...(streetHeard && { clack: streetHeard.clack, radio: streetHeard.radio }), startle: trailLife.startled || props.startled, fire: trailLife.fire, shrieks, stomp: titans.stomp, water: clamp(riverAt(me.x, me.z) * 2.5, 0, 1), pines: me.region === PINE_N ? 1 : 0, hum: me.region === PINE_N ? neonHum(me.x, me.z) : 0, hour: L.hour, ...(inTheOpen() ? { land: grounds.sound() } : {}), ...darkNow() }),
+    ambient: (): Ambient => ({ wind: wind(clock), rain: W.rain + W.snow * 0.2, night: L.night, birds: life.birds, air: set.air, flush: streetHeard ? streetHeard.flap : life.flushed, ...(streetHeard && { clack: streetHeard.clack, radio: streetHeard.radio }), startle: trailLife.startled || props.startled, fire: trailLife.fire, shrieks, stomp: titans.stomp, water: clamp(riverAt(me.x, me.z) * 2.5, 0, 1), pines: me.region === PINE_N ? 1 : 0, hum: me.region === PINE_N ? neonHum(me.x, me.z) : 0, hour: L.hour, ...(inTheOpen() ? { land: grounds.sound() } : {}), ...darkNow() }),
     /** The Book's line for whose land you just walked into, or out of (ground-of.ts); null when there is nothing new. */
     told: () => (inTheOpen() ? grounds.told() : null),
     /** Stands you `metres` short of den `id` (`ground:<n>:<k>`, k from 0) on the way in, looking at it: an agent's way to any ring. False if its region is shut. */
@@ -2658,7 +2688,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
         beaten: [...beaten].sort((a, b) => a - b), open: [...open].sort((a, b) => a - b),
         ground: { loaded: stream.loaded(), tiles: landStats(), patches: { relief: relief.at, near: near.at, mid: mid.at, far: far.at, dirty: [near.dirty, mid.dirty, far.dirty, relief.dirty], lift: +lf(me.x, me.z).toFixed(3), water: +waterLevel(me.x, me.z).toFixed(2), ground: +fineY(me.x, me.z).toFixed(2), drawn: +groundY(me.x, me.z).toFixed(2) } }, section: trekAt.band, wilds: [...roamers.values()].map(({ c }) => ({ id: c.id, level: c.level, x: +c.x.toFixed(1), z: +c.z.toFixed(1) })),
         bearer: bearer && { id: bearer.id, colour: bearer.colour, trail: bearer.stones, gait: bearer.gait }, friends: [...friends].map(([id, o]) => ({ id, colour: o.b.colour, trail: o.b.stones, team: o.team.map((t) => t.c.id) })),
-        plants: plants.spots, far: plants.far, tufts: plants.tufts, litter: litter.pieces, motes: life.motes, wading: waterLevel(me.x, me.z) - fineY(me.x, me.z) > WADE_DEPTH, gait, depth: +(waterLevel(me.x, me.z) - fineY(me.x, me.z)).toFixed(2), tools: { has: hooks.tools?.log()?.tools ?? [], ...kitView.state(), way: wayBack },
+        plants: plants.spots, far: plants.far, tufts: plants.tufts, litter: litter.pieces, motes: life.motes, wading: waterLevel(me.x, me.z) - fineY(me.x, me.z) > WADE_DEPTH, gait, depth: +(waterLevel(me.x, me.z) - fineY(me.x, me.z)).toFixed(2), tools: { has: hooks.tools?.log()?.tools ?? [], ...kitView.state(), way: wayBack, heard: set.pins(), air: { ...set.air } },
         night: tonight && { night: tonight.night, houses: tonight.houses.map((h) => h.id), paths: tonight.paths.length, boss: tonight.boss, safe: +safeD.toFixed(1), dread: +dread.toFixed(2), stalker: stalker?.id ?? null, lamps: lamp[0].count, sounds: darkNow(), gary: gary && { t: +gary.t.toFixed(1), x: +gary.x.toFixed(1), z: +gary.z.toFixed(1), off: !!gary.to, lantern: +lantern(gary.out ?? -1).toFixed(2) } },
         day: { hour: +L.hour.toFixed(2), dark, shelter: shelter?.id ?? null, wind: +wind(clock).toFixed(2), rain: +W.rain.toFixed(2), snow: +W.snow.toFixed(2), mist: +W.mist.toFixed(2) }, life: life.state(), trailLife: trailLife.state(), land: grounds.state(), props: props.state(me, open), under: under.state(), places: places.state(g.n), pines: pines.state(), hunts: places.hunts(g.n),
         lodge: lodge && { id: lodge.l.id, name: lodge.l.s.name, x: +lodge.at.x.toFixed(2), z: +lodge.at.z.toFixed(2), near: lodge.near, members: lodge.l.s.members.map((m) => ({ id: m.id, who: m.who, ...m.at })) },

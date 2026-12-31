@@ -22,9 +22,9 @@ Open `docs/story.html` for the map: regions as columns, the four kinds as rows, 
 | S1 | every playable region has 1 main, 2 sub, 3 side, 1 unlock | 100% | 1.00 |
 | S2 | every playable region's world names all 7 senses (place, life, weather, sound, people, history, craft) | 100% | 1.00 |
 | S3 | written beats tied to another arc (40% is full marks) | 100% | 1.00 |
-| S4 | written beats the game plays (built) | 51% | 0.51 |
+| S4 | written beats the game plays (built) | 53% | 0.53 |
 | S5 | world wants the game has (built) | 38% | 0.38 |
-| | **total** | | **3.89 of 5** |
+| | **total** | | **3.91 of 5** |
 
 ## Threads
 
@@ -48,7 +48,7 @@ Open `docs/story.html` for the map: regions as columns, the four kinds as rows, 
 | Evenings in the valley | side | 6 | 6 | A shopkeeper's rumour, a paste in a mining town, a child crying by a canal. |
 | Over the gulf | unlock | 1 | 1 | The south opens by who walks with you: the ahuizotl swims, and past the valley the road is water. |
 | Evenings in the south | side | 4 | 0 | A faith healer, a smugglers' bay, a diamond field, a storm chase. |
-| Tools of the road | unlock | 8 | 3 | What you carry decides where you can go: a lamp for the night, a radio for rumours, a canoe for the lakes, a bicycle for the island, a second pen for the Book. Each comes from someone you meet, at a level. |
+| Tools of the road | unlock | 8 | 4 | What you carry decides where you can go: a lamp for the night, a radio for rumours, a canoe for the lakes, a bicycle for the island, a second pen for the Book. Each comes from someone you meet, at a level. |
 | The under-roads | sub | 8 | 0 | Under every cave on the road the Underkin hide cryptids, and the Deepcut Company is buying the caves out from under them to clear the cryptids off a humming seam. Each region's cave is a pen to empty and a lease to break, and the last cave opens a road south that no faction follows. Bible: docs/UNDERGROUND.md. |
 
 ## 1. Pine Barrens
@@ -146,7 +146,7 @@ Region 2, from level 10.
 
 **unlock**
 
-- **Sparrow's radio** (Lamplighters: Dead Drop, level 14; idea). Pip gives you a radio tuned to the Lamplighters' channel. Sightings come in as rumours and show on the big map. In the Quiet Zone it hisses. *Opens: rumours on the big map.* *After: Dead Drop, The lamp.*
+- **Sparrow's radio** (Lamplighters: Dead Drop, level 14; built). Pip gives you a radio tuned to the Lamplighters' channel. Sightings come in as rumours and show on the big map. In the Quiet Zone it hisses. *Opens: rumours on the big map.* *After: Dead Drop, The lamp.*
 - **The road to the Bayou and Everglades** (Appalachian hollows: Point Pleasant, level 18; built, from the game). Beating Mothman opens the road from the Appalachian hollows to the Bayou and Everglades. *Opens: region 7, Bayou and Everglades, from level 50.* *After: Mothman at Point Pleasant.*
 - **A line-up of 5** (Appalachian hollows: Point Pleasant, level 18; built, from the game). Beating Mothman gives the line-up one more place. *Opens: line-up slot 5.* *After: Mothman at Point Pleasant.*
 

@@ -31,7 +31,7 @@ export const OWN_MAX = 9;
 /** The line-up a save from before the cap could hold; `loadJourney` moves the extra into the Compendium. */
 const PARTY_OLD = 6;
 /** The tools of the road (src/world/tools.ts). */
-export const TOOLS = ["lamp", "canoe"] as const;
+export const TOOLS = ["lamp", "canoe", "radio"] as const;
 export const SECTIONS = 12; // the last is the region's mythic, at its arena
 
 export interface Section {

@@ -2148,7 +2148,7 @@ In Mythic Masters, the Book's first page now sorts everything you can do into fi
 
 ### Tools of the road
 
-In Mythic Masters, you now carry two tools that change where you can go. Wren's lamp lights itself after dark. It shows marks on the ground that point back to the lit paths, and the wild ones keep back a little. The canoe is yours after you carry it over the portage. Walk into a lake or a slow river, and you paddle across it.
+In Mythic Masters, you now carry three tools that change where you can go. Wren's lamp lights itself after dark. It shows marks on the ground that point back to the lit paths, and the wild ones keep back a little. The canoe is yours after you carry it over the portage. Walk into a lake or a slow river, and you paddle across it. Sparrow's radio is yours after Dead Drop. About once a minute it crackles, and Sparrow says where somebody saw a creature you do not have. A mark shows on your map until you get there.
 
 <details><summary>More</summary>
 
