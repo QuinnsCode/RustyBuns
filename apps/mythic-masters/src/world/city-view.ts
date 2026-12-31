@@ -537,10 +537,10 @@ const patch = (color: number, add: boolean) => new THREE.ShaderMaterial({
   vertexShader: "#include <common>\n#include <logdepthbuf_pars_vertex>\nvarying vec2 vP; varying vec3 vC; void main() { vP = uv * 2.0 - 1.0; vC = vec3(1.0);\n#ifdef USE_INSTANCING_COLOR\nvC = instanceColor;\n#endif\ngl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0);\n#include <logdepthbuf_vertex>\n}",
   fragmentShader: "#include <common>\n#include <logdepthbuf_pars_fragment>\nuniform vec3 uColor; uniform float uPower; varying vec2 vP; varying vec3 vC; void main() {\n#include <logdepthbuf_fragment>\nfloat a = max(0.0, 1.0 - length(vP)); gl_FragColor = vec4(uColor * vC, a * a * uPower); }",
 });
-const SKY_DAY = new THREE.Color(0xa6bccb), SKY_DARK = new THREE.Color(0x1d2a40);
+const SKY_DAY = new THREE.Color(0xa6bccb), SKY_DARK = new THREE.Color(0x2c3d58);
 /** Water that shows the sky's own colour, more of it the lower you look across it: the scene has no sky to mirror. */
 function skyWater() {
-  const m = new THREE.MeshStandardMaterial({ vertexColors: true, color: 0x6a6a6a, roughness: 0.16, emissive: SKY_DAY });
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, color: 0x6a6a6a, roughness: 0.16, emissive: SKY_DAY, emissiveIntensity: 5 });
   m.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace("#include <emissivemap_fragment>", "float low = 1.0 - abs(dot(normal, normalize(vViewPosition))); totalEmissiveRadiance *= vColor * mix(0.12, 1.0, low * low * low);"); };
   return m;
 }
