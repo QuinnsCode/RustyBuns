@@ -88,6 +88,16 @@ export function burst(f: Fire, d: Dice, at: Vec, vel: Vec, t: number, size: numb
   f.lamp({ at, vel, born: t, life: big ? 3.2 : 1.4, peak: big ? 7 : 4, reach: size * 4, tint: 0xffc890 });
 }
 
+/** A shell into clean ice: nothing there burns. A snap of light, the ice it struck gone to steam and torn straight back out,
+ *  and white chips that keep going, with the slow bank of ground ice left behind them. */
+function chip(f: Fire, d: Dice, at: Vec, up: Vec, t: number, big: number) {
+  f.puff({ at: add(at, up, 3), born: t, life: 0.18, from: 12 * big, to: 30 * big, kind: "flash", heat: 0.9, tint: 0xe8f4ff, seed: d.next() });
+  f.lamp({ at: add(at, up, 16), born: t, life: 0.4, peak: 2.4, reach: 80, tint: 0xdcecff });
+  for (let i = 0; i < 26; i++) f.puff({ at: add(at, d.way(), 4), vel: add([0, 0, 0], add(d.way(), up, 2.2), d.span(18, 62)), born: t + d.span(0, 0.12), life: d.span(0.9, 2.4), from: 3 * big, to: d.span(16, 34) * big, kind: "vent", heat: d.span(0.6, 1), seed: d.next() });
+  for (let i = 0; i < 110; i++) { const z = d.span(0.25, 1.5) * big * d.next(); f.shard({ at: add(at, d.way(), 5), vel: add([0, 0, 0], add(d.way(), up, 1.4), 90 * d.span(0.08, 1) ** 2), born: t + d.span(0, 0.15), life: 60, size: [z * 1.5, z * 0.7, z], spin: d.span(-3, 3), heat: 0, seed: d.next(), tint: 0xdbe9f6 }); }
+  for (let i = 0; i < 30; i++) { const k = d.next(); f.puff({ at: add(at, d.way(), 5), vel: add([0, 0, 0], add(d.way(), up, 1.2 + k * 1.4), d.span(2, 6) + k * 17), born: t + d.span(0, 0.35), life: d.span(7, 17), from: 4, to: d.span(16, 46), kind: "dust", heat: d.span(0.6, 1), tint: 0xdceaf6, seed: d.next() }); }
+}
+
 /** How a hull goes: its magazines all at once, its back breaking, or burning from end to end. */
 export const DEATHS = ["magazine", "spine", "burn"] as const;
 export type Death = (typeof DEATHS)[number];
@@ -220,7 +230,7 @@ export function landed(s: Staging, hulls: ReadonlyMap<string, HullModel>): Stagi
 }
 export function bake(f: Fire, s: Staging, hulls: ReadonlyMap<string, HullModel>, half: (id: string) => Vec): { struck: ReadonlyMap<string, readonly Strike[]>; missiles: readonly Missile[]; booms: readonly Boom[] } {
   const missiles: Missile[] = [], booms: Boom[] = [];
-  f.clear();
+  f.clear(); f.airless = s.vacuum ?? false;
   const struck = new Map(s.actors.filter((a) => a.shield).map((a): [string, Strike[]] => [a.id, []]));
   const shielded = (m: Mark, t: number) => "on" in m && t < (by.get(m.on)?.shield?.until ?? -Infinity);
   const by = new Map(s.actors.map((a) => [a.id, a]));
@@ -316,6 +326,8 @@ export function bake(f: Fire, s: Staging, hulls: ReadonlyMap<string, HullModel>,
         continue;
       }
       if (v.gun === "heat" && !("on" in v.to)) {
+        const rock = s.vacuum && s.ice ? s.rocks?.find((r) => r.shelled && len(add(to, r.at, -1)) < r.r * 2.2) : undefined;
+        if (rock && !rock.iron) { chip(f, d, to, add([0, 0, 0], add(from, to, -1), 1 / (len(add(from, to, -1)) || 1)), then, big); continue; }
         // Into rock: a white pool, and the rock it has melted thrown back the way it came, in a cone.
         const up = add([0, 0, 0], add(from, to, -1), 1 / (len(add(from, to, -1)) || 1));
         f.puff({ at: add(to, up, 3), born: then, life: 0.35, from: 14 * big, to: 34 * big, kind: "flash", heat: 0.9, tint: 0xffc890, seed: d.next() });

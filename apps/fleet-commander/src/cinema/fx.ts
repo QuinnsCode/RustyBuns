@@ -86,6 +86,9 @@ const rgb = (c: THREE.ColorRepresentation, k = 1): [number, number, number] => {
 
 export class Fire {
   readonly shared = shared();
+  /** Laid down as in a real vacuum: gas has nothing to hold it, so a fireball is a flash that races out and is gone within a
+   *  second, its light with it, and no spark ever slows. `clear` puts it back. */
+  airless = false;
   /** Drawn over the hulls, by the stage's second pass. */
   readonly scene = new THREE.Scene();
   /** Drawn with the hulls: plate is solid, and lit. */
@@ -127,10 +130,11 @@ export class Fire {
   }
 
   puff(p: Puff) {
+    if (this.airless && (p.kind === "fire" || p.kind === "shell")) p = { ...p, life: p.kind === "fire" ? Math.min(0.9, p.life * 0.35) : p.life * 0.42 };
     const v = p.vel ?? [0, 0, 0];
     this.puffs.put({ aAt: [...p.at, p.seed], aVel: [...v, PUFF[p.kind]], aTime: [p.born, p.life, p.heat ?? 1, 0], aSize: [p.from, p.to], aTint: rgb(p.tint ?? 0xffffff) });
   }
-  streak(s: Streak) { this.streaks.put({ aAt: [...s.at, s.len], aVel: [...s.vel, s.width], aTime: [s.born, s.life, s.drag ?? 0, s.laid ? 1 : 0], aTint: rgb(s.tint, s.glow) }); }
+  streak(s: Streak) { this.streaks.put({ aAt: [...s.at, s.len], aVel: [...s.vel, s.width], aTime: [s.born, s.life, this.airless ? 0 : s.drag ?? 0, s.laid ? 1 : 0], aTint: rgb(s.tint, s.glow) }); }
   /** One line of light for this frame alone, from `at` back along `back` (its length is the line's). */
   trail(at: Vec, back: Vec, width: number, tint: THREE.ColorRepresentation, glow: number) {
     const len = Math.hypot(...back) || 1;
@@ -147,12 +151,13 @@ export class Fire {
     this.pieceAt = (this.pieceAt + 1) % CAP.shards;
   }
   lamp(l: Lamp) {
+    if (this.airless && l.life > 0.6) l = { ...l, life: 0.6 + (l.life - 0.6) * 0.25 };
     if (this.lamps.length < CAP.lamps) this.lamps.push(l);
     else { this.lamps[this.lampAt] = l; this.lampAt = (this.lampAt + 1) % CAP.lamps; }
   }
 
   /** Every pool emptied: another scene, or another battle. */
-  clear() { for (const p of [this.puffs, this.streaks, ...this.shards, this.live, this.jets]) p.clear(); this.lamps = []; this.lampAt = 0; this.pieces = []; this.pieceAt = 0; }
+  clear() { this.airless = false; for (const p of [this.puffs, this.streaks, ...this.shards, this.live, this.jets]) p.clear(); this.lamps = []; this.lampAt = 0; this.pieces = []; this.pieceAt = 0; }
   /** The frame's own lines gone, before this frame's are laid. */
   frame() { this.live.clear(); this.jets.clear(); }
 

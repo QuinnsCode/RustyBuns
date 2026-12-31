@@ -28,10 +28,10 @@ import { Shield } from "./shield.ts";
 import { Veil } from "./veil.ts";
 import { Ranks } from "./ranks.ts";
 import { Watcher } from "./watcher.ts";
-import { along, burnOf, chance, diesAt, inWheelhouse, poseOf, present, powerOf, swung, type Pose, type Sky, type Staging, type Strike, type World3 } from "./staging.ts";
+import { along, burnOf, chance, diesAt, inWheelhouse, poseOf, present, powerOf, swung, thrustOf, type Pose, type Sky, type Staging, type Strike, type World3 } from "./staging.ts";
 
 /** A ship as it is this frame. `broke`: the second it came apart, along `cuts`. */
-export type ShipNow = Pose & { id: string; kind: FilmKind; power: number; drive: number; broke: number; cuts: readonly number[]; apart: number; /** How hard its thrusters are swinging its nose: yaw, pitch. */ swing?: readonly [number, number] };
+export type ShipNow = Pose & { id: string; kind: FilmKind; power: number; drive: number; broke: number; cuts: readonly number[]; apart: number; /** How hard its thrusters are swinging its nose: yaw, pitch. */ swing?: readonly [number, number]; /** How hard the jets at her bow are slowing her, 0 to 1. */ brake?: number };
 export type CraftNow = { side: Side; role: Role; x: number; y: number; z: number; /** The way it is going, and its bank. */ dx: number; dy: number; dz: number; bank: number; /** Which way it points, when that isn't just the way it is going, and its drive, 0 to 1. */ set?: Omit<Flown, "at"> };
 export type Air = { sky: Sky; world?: World3 | undefined; grade?: Staging["grade"]; hand: number };
 const airOf = (s: Staging): Air => ({ sky: s.sky, world: s.world, grade: s.grade, hand: s.hand ?? 0.4 });
@@ -236,7 +236,7 @@ export class WarStage {
     s = landed(s, this.hulls);
     const kinds = new Map(s.actors.map((a) => [a.id, wornBy(a)]));
     ({ struck: this.struck, missiles: this.missiles, booms: this.booms } = bake(this.fire, s, this.hulls, (who) => this.half(kinds.get(who) ?? "destroyer")));
-    this.strew(s.rocks ?? [], s.ice);
+    this.strew(s);
     if (s.dust) { this.dust = new Dust(s.dust, s.world?.at ?? [0, 0, 0]); this.scene.add(this.dust.group); }
     if (s.hazards) { this.dangers = new Dangers(s.hazards, this.fire, this.cube.texture); this.scene.add(this.dangers.solid); this.dangers.lay(); }
     this.staged = { id, s };
@@ -273,7 +273,7 @@ export class WarStage {
     const s = this.staged?.s;
     if (!s) return;
     this.rush = shot && was ? [(shot.from.x - was.shot.from.x) / was.ago, (shot.from.y - was.shot.from.y) / was.ago, (shot.from.z - was.shot.from.z) / was.ago] : [0, 0, 0];
-    const ships = s.actors.flatMap((a): ShipNow[] => (present(a, t) ? [{ id: a.id, kind: wornBy(a), ...poseOf(a, t), power: powerOf(a, t).lights, drive: burnOf(a, t), swing: swung(a, t), broke: a.breaks?.at ?? Infinity, cuts: a.breaks?.cuts ?? [], apart: a.breaks?.apart ?? 1 }] : []));
+    const ships = s.actors.flatMap((a): ShipNow[] => (present(a, t) ? [{ id: a.id, kind: wornBy(a), ...poseOf(a, t), power: powerOf(a, t).lights, ...(s.vacuum && a.path ? (({ burn, brake }) => ({ drive: burn, brake }))(thrustOf(a, t)) : { drive: burnOf(a, t) }), swing: swung(a, t), broke: a.breaks?.at ?? Infinity, cuts: a.breaks?.cuts ?? [], apart: a.breaks?.apart ?? 1 }] : []));
     const crafts = (s.flights ?? []).flatMap((f) => Array.from({ length: f.count }, (_, i): CraftNow | null => {
       if (t >= diesAt(f, i) || t < (f.path[0]?.[0] ?? 0)) return null;
       const c = flightOf(f, i, t);
@@ -395,6 +395,12 @@ export class WarStage {
       this.fire.trail(at, [-nose.x * r * 0.4, -nose.y * r * 0.4, -nose.z * r * 0.4], r * 0.95, c, 0.5 + 2.2 * k);
     });
     const [yaw, pitch] = s.swing ?? [0, 0], e = m.root.matrixWorld, way = new THREE.Vector3(), h = this.half(s.kind);
+    // Losing way: a pair of jets each side of her bow, forward and a little out, so they don't wash back over her.
+    if (s.brake) for (const side of [1, -1]) for (const slip of [0, 0.06]) {
+      const k = s.brake * (0.9 + 0.1 * Math.sin(t * 7 + side + slip * 40));
+      way.set(0.94, 0, side * 0.34).applyQuaternion(m.root.quaternion); p.set(((0.66 - slip) * h[0]) / m.unit, 0, (side * h[2] * 0.34) / m.unit).applyMatrix4(e);
+      this.fire.jet([p.x, p.y, p.z], [way.x, way.y, way.z], h[0] * 0.34 * k, h[0] * 0.011, 0xdfeaff, 2.4 * k, 6);
+    }
     for (const [hard, across] of [[yaw, 2], [pitch, 1]] as const) {
       const k = Math.min(1, Math.abs(hard) / 0.012);
       if (k < 0.12) continue;
@@ -408,10 +414,10 @@ export class WarStage {
   }
 
   /** The asteroids, a few shapes many times over. */
-  private strew(rocks: NonNullable<Staging["rocks"]>, ice = false) {
+  private strew({ rocks = [], ice, adrift, vacuum }: Staging) {
     if (!rocks.length) return;
-    this.field = new Field(rocks.filter((r) => r.gone === undefined), ice); this.scene.add(this.field.group);
-    for (const rock of rocks) if (rock.gone !== undefined) { const b = new Breaking(rock, ice); this.breaking.push(b); this.scene.add(b.group); }
+    this.field = new Field(rocks.filter((r) => r.gone === undefined), ice, adrift); this.scene.add(this.field.group);
+    for (const rock of rocks) if (rock.gone !== undefined) { const b = new Breaking(rock, ice, Boolean(adrift), vacuum); this.breaking.push(b); this.scene.add(b.group); }
   }
   /** A lifepod: a stubby can with a heat shield, two rings and one lit port. */
   private can() {

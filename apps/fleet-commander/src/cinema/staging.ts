@@ -43,6 +43,8 @@ export interface Actor {
   comes?: number; leaves?: number;
   /** Its drives, 0 (cold) to 1, and the second its power fails. */
   drive?: number; dark?: number;
+  /** She is running for her life: whatever slows her, it is not her own jets. */
+  runs?: boolean;
   /** It goes in on edge: rolled up like a blade between these seconds, so what is ahead of it sees next to nothing. */
   edge?: { from: number; to: number; /** How far over she lies, in radians (1.5: right up on edge). */ tilt?: number; /** Seconds one roll takes (9). A big hull wants twenty and more: she starts and stops so softly that nobody sees when. */ over?: number };
   /** The second its weapons are brought round, quietly, to where they will be wanted, and its bays opened. */
@@ -268,7 +270,7 @@ function pushOf(a: Actor, t: number): number {
  *  has gone dark has no power for the jets, and one that lies low keeps them cold. */
 export function thrustOf(a: Actor, t: number): { burn: number; brake: number } {
   const { drives } = powerOf(a, t), push = pushOf(a, t), over = (v: number, from: number, full: number) => smooth((v - from) / (full - from));
-  return t > (a.breaks?.at ?? Infinity) - 0.4 ? { burn: 0, brake: 0 } : { burn: drives * (0.07 + 0.93 * over(push, 0.08, 1.8)), brake: over(-push, 0.12, 1.4) * over(drives, 0.05, 0.3) };
+  return t > (a.breaks?.at ?? Infinity) - 0.4 ? { burn: 0, brake: 0 } : { burn: drives * (0.07 + 0.93 * over(push, 0.08, 1.8)), brake: a.runs ? 0 : over(-push, 0.12, 1.4) * over(drives, 0.05, 0.3) };
 }
 
 /** A fraction from two numbers, the same every run. */

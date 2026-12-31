@@ -1,0 +1,41 @@
+// A film played as in a real vacuum: drives light only to change speed, and the rocks turn without coming out of place.
+import { expect, test } from "bun:test";
+import { FILMS } from "../src/cinema/films/index.ts";
+import { turned } from "../src/cinema/rocks.ts";
+import { thrustOf } from "../src/cinema/staging.ts";
+
+const film = FILMS["byrne"]!, who = (id: string) => film.actors.find((a) => a.id === id)!, every = (from: number, to: number) => Array.from({ length: Math.round((to - from) / 0.5) }, (_, i) => from + i * 0.5);
+
+test("our line only glows while it holds its speed, burns to gather way, and brakes from the bow", () => {
+  const f = who("flagship"), burns = (t: number) => thrustOf(f, t).burn, brakes = (t: number) => thrustOf(f, t).brake;
+  expect(Math.max(...every(10, 90).map(burns))).toBeLessThan(0.15);
+  expect(Math.max(...every(10, 90).map(brakes))).toBe(0);
+  expect(Math.max(...every(98, 114).map(burns))).toBeGreaterThan(0.4);
+  expect(Math.max(...every(125, 165).map(brakes))).toBeGreaterThan(0.15);
+});
+
+test("the drives never jump, and nobody burns and brakes at once", () => {
+  for (const a of film.actors) for (const t of every(0, 188)) {
+    const now = thrustOf(a, t), next = thrustOf(a, t + 0.1), end = a.breaks?.at ?? Infinity;
+    if (t < end - 1) expect([a.id, t, Math.abs(next.burn - now.burn) < 0.35, Math.abs(next.brake - now.brake) < 0.35]).toEqual([a.id, t, true, true]);
+    expect([a.id, t, now.brake > 0.05 && now.burn > 0.2]).toEqual([a.id, t, false]);
+  }
+});
+
+test("the Anselm never brakes while she runs", () => { for (const t of every(56, 91)) expect([t, thrustOf(who("anselm"), t).brake]).toEqual([t, 0]); });
+
+test("the sniper gives herself away with no jet while she lies low", () => {
+  for (const t of every(0, 144)) { const { burn, brake } = thrustOf(who("eel"), t); expect([t, burn < 0.06, brake]).toEqual([t, true, 0]); }
+});
+
+test("a pebble turns in seconds, a mountain in minutes, and a shelled one is where it was aimed at as the first shell lands", () => {
+  const angle = (r: number, on: number) => 2 * Math.acos(Math.min(1, Math.abs(turned({ at: [0, 0, 0], r, seed: 6 }, on).w)));
+  expect(angle(0.6, 2)).toBeGreaterThan(0.8);
+  expect(angle(300, 60)).toBeLessThan(1);
+  expect(angle(300, 60)).toBeGreaterThan(0.1);
+  expect(angle(120, 0)).toBe(0);
+});
+
+test("the approved film keeps its own engines, fire and rocks", () => {
+  expect([FILMS["alkatra"]!.vacuum, FILMS["alkatra"]!.adrift]).toEqual([undefined, undefined]);
+});

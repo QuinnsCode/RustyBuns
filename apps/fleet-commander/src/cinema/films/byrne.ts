@@ -28,7 +28,7 @@ const at = (who: keyof typeof PATHS, t: number): Vec => along(PATHS[who], t);
 /** Ice is not one thing: clear blue, white, dirty, and rock full of iron. */
 const STUFF = ["#ffffff", "#c9e4ff", "#9fc6ee", "#dfe6ea", "#8f8a86", "#6d5a4c", "#4b4440"] as const;
 /** Every piece its own shape: boulders, slabs, splinters. */
-const vary = (r: Rock, i: number): Rock => { const k = chance(i, 31), s = chance(i, 32); return { ...r, tint: STUFF[Math.floor(chance(i, 33) ** 1.5 * STUFF.length)]!, long: k < 0.42 ? [1, 0.85 + s * 0.3, 1] : k < 0.68 ? [1.5 + s * 0.5, 0.62, 0.8] : k < 0.86 ? [1.25, 0.42 + s * 0.15, 1.2] : [0.7, 1.45 + s * 0.4, 0.75] }; };
+const vary = (r: Rock, i: number): Rock => { const k = chance(i, 31), s = chance(i, 32); const what = Math.floor(chance(i, 33) ** 1.5 * STUFF.length); return { ...r, tint: STUFF[what]!, iron: what > 4, long: k < 0.42 ? [1, 0.85 + s * 0.3, 1] : k < 0.68 ? [1.5 + s * 0.5, 0.62, 0.8] : k < 0.86 ? [1.25, 0.42 + s * 0.15, 1.2] : [0.7, 1.45 + s * 0.4, 0.75] }; };
 
 const FAST = 2400;
 /** Three slugs to a mountain, and down it comes. */
@@ -121,10 +121,10 @@ const FIELD = [2100, 30, -2700] as const, seeks = (from: number) => [{ from, to:
 export const byrne: Staging = {
   sky: { deep: "#04070c", dust: "#1d2c3a", glow: "#0d1c28", sun: [-0.78, 0.36, 0.3], sunTint: "#e6f2ff", sunSize: 0.9, fill: 0.4 },
   world: { at: [7000, 0, -21000], r: 8300, land: "#4a5c6a", sea: "#2c4458", air: "#6f9cc4", seed: 8.1, shine: 0.12, ring: { inner: 10600, outer: 36000, tint: "#64798a" } },
-  grade: { exposure: 1.1, dark: "#1f3a52", light: "#f0f6ff", bleach: 0.24 }, hand: 0.05, still: true, ice: true, rocks: ICE, dust: { y: 0, thick: 20, tint: "#b9d2e4", cover: 0.26 },
+  grade: { exposure: 1.1, dark: "#1f3a52", light: "#f0f6ff", bleach: 0.24 }, hand: 0.05, still: true, vacuum: true, adrift: [0.24, 0, 0.03], ice: true, rocks: ICE, dust: { y: 0, thick: 20, tint: "#b9d2e4", cover: 0.26 },
   actors: [
     { id: "vanguard", kind: "destroyer", at: [0, 0, 0], path: PATHS.vanguard, heavy: 0.8, drive: 0.8, seeks: seeks(96), ...lost },
-    { id: "anselm", kind: "destroyer", at: [0, 0, 0], path: RUN, heavy: 0.8, edge: { from: 62, to: 76, tilt: -0.5, over: 9 }, dark: ENDS + 0.4, spin: [0.01, 0.004, 0.03], shield: { until: BARE, failing: 14 }, armor: TORN, breaks: { at: ENDS, cuts: [-0.3, 0.34], apart: 0.3, lead: 2.4, how: "spine" },
+    { id: "anselm", kind: "destroyer", at: [0, 0, 0], path: RUN, runs: true, heavy: 0.8, edge: { from: 62, to: 76, tilt: -0.5, over: 9 }, dark: ENDS + 0.4, spin: [0.01, 0.004, 0.03], shield: { until: BARE, failing: 14 }, armor: TORN, breaks: { at: ENDS, cuts: [-0.3, 0.34], apart: 0.3, lead: 2.4, how: "spine" },
       power: { cores: 1, plan: [{ at: -10, shield: 0.25, drive: 0.4, guns: 0.1 }, { at: 57, shield: 0.3, drive: 0.7, guns: 0 }, { at: BARE, shield: 0, drive: 0.8, guns: 0.1 }] } },
     { id: "flagship", kind: "dreadnought", at: [0, 0, 0], path: PATHS.flagship, heavy: 0.8, drive: 0.85, ready: 108, seeks: seeks(95), ...lost },
     { id: "vigil", kind: "destroyer", at: [0, 0, 0], path: PATHS.vigil, heavy: 0.8, drive: 0.8, seeks: seeks(97), ...lost },
