@@ -2,43 +2,18 @@
 // open one sesh through the real World (world-kit.ts, behind a socket as in sesh-strip-journey). The maker moves people
 // up and down, and every page's list reads back the new order. On a laptop that's the grip's arrow keys and its drag;
 // on a touch screen (tablet, phone), where HTML5 drag never fires, the grip is gone and the up and down buttons are tapped.
-import { afterAll, expect, setDefaultTimeout, test } from "bun:test";
+import { expect, setDefaultTimeout, test } from "bun:test";
 import { load, openTab, until } from "../../../scripts/chrome.ts";
 import { chrome, hasChrome, useBrowser, vite } from "./browser-kit.ts";
-import { setup, useWorld, type Sock } from "./world-kit.ts";
+import { worldBridge } from "./world-bridge.ts";
+import { useWorld } from "./world-kit.ts";
 
 setDefaultTimeout(180_000); // slow: three Chrome tabs boot the QDAW page through vite and share one World, twice
 useBrowser();
 useWorld();
 
 /** Each test's sesh behind a real socket: a page's /ws is sent to the World its ?room= names. */
-const rooms = new Map<string, ReturnType<typeof setup>>();
-let joined: Promise<unknown> = Promise.resolve(), people = 0;
-type Data = { query: string; room: string; sock: Promise<Sock> | null };
-const bridge = Bun.serve<Data, never>({
-  port: 0, hostname: "127.0.0.1",
-  fetch: (req, server) => {
-    const query = new URL(req.url).search.slice(1), room = new URLSearchParams(query).get("room") ?? "";
-    return server.upgrade(req, { data: { query, room, sock: null } }) ? undefined : new Response("no", { status: 400 });
-  },
-  websocket: {
-    open(ws) {
-      // one join at a time: the newest socket the World holds is this one
-      ws.data.sock = joined.then(async () => {
-        const at = rooms.get(ws.data.room) ?? setup({ LEAVE_GRACE_MS: "0" }, ws.data.room);
-        rooms.set(ws.data.room, at);
-        const { join } = await at, { ws: sock } = await join({ "X-User-Id": `u${++people}` }, "", ws.data.query);
-        for (const m of sock.sent) ws.send(JSON.stringify(m));
-        sock.send = (m: string) => void ws.send(m);
-        return sock;
-      });
-      joined = ws.data.sock;
-    },
-    async message(ws, raw) { const sock = await ws.data.sock, at = rooms.get(ws.data.room); if (sock && at) (await at).world.webSocketMessage(sock, typeof raw === "string" ? raw : new Uint8Array(raw).buffer); },
-    async close(ws) { const sock = await ws.data.sock, at = rooms.get(ws.data.room); if (sock && at) (await at).leave(sock); },
-  },
-});
-afterAll(() => void bridge.stop(true));
+const bridge = worldBridge();
 
 const ROWS = "[...document.querySelectorAll('.people .person')].map((p) => p.dataset.who)";
 type Box = { x: number; y: number };
