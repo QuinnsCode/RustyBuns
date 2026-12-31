@@ -5,6 +5,7 @@
 // Pure and light, guards only: project.ts, the join (src/join-picks.ts uses these ids) and the World all read it.
 import { arr, num, obj, oneOf, opt, str, type Of } from "@rustybuns/util/guard";
 import type { PathId } from "../paths.ts";
+import { StackDevice } from "../stack.ts";
 import { ROOM_M } from "../studio.ts";
 
 /** Every thing's id, the join's checklist ids (src/join-picks.ts PICKS). */
@@ -72,7 +73,8 @@ export const ADDABLES: Record<AddableId, Addable> = {
 export const formsOf = (a: Addable): Form[] => [...(a.model ? ["3d" as const] : []), ...(a.app ? ["app" as const] : [])];
 
 /** What a thing does once it's in the room as this form, said before you put it there: most 3D gear only stands there. */
-export function doesWhat(a: Addable, f: Form): string {
+export function doesWhat(a: Addable, f: Form, setup?: PlacedSetup): string {
+  if (setup) return "Stand at it and plug your guitar in: you play through it.";
   if (a.video) return "Click it to play a video for everyone.";
   if (a.app && (f === "app" || a.opens)) return `Click it to open ${a.app.name}.`;
   return "A set piece: it fills the room, but it makes no sound.";
@@ -94,6 +96,15 @@ export const ScreenVideo = obj({
 });
 export type ScreenVideo = Of<typeof ScreenVideo>;
 
+/**
+ * A pedalboard or an amp you saved in QDAW (src/ui/setups.ts), standing in the room as an `amp-pedals` in 3D: a guitar
+ * plugged in beside it plays through it, for everyone. It goes in whole, so it stays as it was when you put it there.
+ */
+export const PlacedSetup = obj({ name: str(40, { min: 1 }), device: StackDevice });
+export type PlacedSetup = Of<typeof PlacedSetup>;
+/** The thing a saved setup goes into the room as. */
+export const SETUP_THING: AddableId = "amp-pedals";
+
 /** One thing added to the room: which, as what, where it stands (x, z in metres) and the way its front faces (yaw 0 faces -z). */
 export const Added = obj({
   /** Its own name in the room, so taking one away takes that one. */
@@ -106,9 +117,17 @@ export const Added = obj({
   y: opt(num(0, MAX_LIFT)),
   /** A video screen's video, once someone picked one. */
   video: opt(ScreenVideo),
+  /** The saved pedalboard or amp it is, when it's one of someone's own. */
+  setup: opt(PlacedSetup),
 });
 export type Added = Of<typeof Added>;
 export const AddedList = arr(Added, MAX_ADDED, { drop: true });
+/** The most all a room's added things come to, as JSON: every change sends the whole list, and the World takes 256 KB a message. A pedal is about 120 bytes. */
+export const ADDED_CHARS = 120_000;
+/** Why `list` can't be the room's, or null: too many things, or saved setups too big together. */
+export const tooMuch = (list: readonly Added[]): string | null =>
+  list.length > MAX_ADDED ? `The room is full (${MAX_ADDED} things): take one out first`
+    : JSON.stringify(list).length > ADDED_CHARS ? "The setups in this room are too big together: take one out first" : null;
 
 /** The thing a few words name ("drum machine", "QDAW", "amp"), or null: Cmd+K's "add <thing>". */
 export function addableNamed(words: string): Addable | null {
