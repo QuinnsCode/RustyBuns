@@ -444,6 +444,9 @@ her thrusters. A flight's `quiet` puts its drives out.
 **Hazards** (`hazards.ts`, `?film=dead-water`): a black hole that bends what is behind it, clouds with lightning, solar
 flares that blind the lens, and old mines that wake and follow.
 
+**Film ships** (`ships/`, `fine.ts`) are built in the page, not fetched. A film wears them for everybody once the owner has approved
+it in them: its id goes in `APPROVED` (now only `alkatra`). `?ships=new` puts them on in every film, to look at. Battles never wear them.
+
 **Every shot leaves a real gun** (`mounts.ts`). Each volley's `from: { on }` goes to the nearest turret, rail, missile bay or
 guard gun seated on that hull, with its power trunk and capacitors behind it. `ready` is the second a ship's other guns come
 round and its bay doors open. `test/steady.test.ts` fails if a round starts where no ship or craft is.
