@@ -26,9 +26,11 @@ test("the story scenes check clean and play to their ends", async () => {
   }
 });
 
-// The scenes that stay behind the Commander. The rest are on issue #8672: a scene fixed there is added here.
-const BEHIND = ["byrne-book", "corvanth-question", "datrino-broadcast", "datrino-right-call", "debrief-lost", "debrief-won", "hail", "last-order",
-  "orders-hurt", "orders-line", "orders-open", "orders-shields", "orders-wing-lost"];
+/** The camera stays this near to straight behind their head: past it a cheek shows, then the nose. */
+const CONE = (40 * Math.PI) / 180;
+// The scenes that stay behind the Commander. The three career scenes are on issue #8672, waiting on the owner.
+const BEHIND = ["bridge-establish", "byrne-book", "core-arrival", "corvanth-question", "datrino-broadcast", "datrino-right-call", "debrief-lost", "debrief-won",
+  "director-audience", "film-study", "hail", "last-order", "orders-hurt", "orders-line", "orders-open", "orders-shields", "orders-wing-lost"];
 
 test("the bridge scenes stay behind the Commander: whenever they are in the picture, it is from the back, to the last frame", async () => {
   for (const id of BEHIND) {
@@ -41,7 +43,8 @@ test("the bridge scenes stay behind the Commander: whenever they are in the pict
       // On the deck's plan: in the picture is inside a wide lens (cos 0.7, 45 degrees either way).
       if ((x * lx + z * lz) / (Math.hypot(x, z) * Math.hypot(lx, lz)) < 0.7) continue;
       seen++;
-      expect([id, t.toFixed(2), x * Math.sin(faces) + z * Math.cos(faces) < 0]).toEqual([id, t.toFixed(2), true]);
+      const off = Math.acos(Math.min(1, -(x * Math.sin(faces) + z * Math.cos(faces)) / Math.hypot(x, z)));
+      expect([id, t.toFixed(2), off < CONE]).toEqual([id, t.toFixed(2), true]);
     }
     expect([id, seen > 60]).toEqual([id, true]);
   }

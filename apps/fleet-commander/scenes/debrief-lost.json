@@ -8,7 +8,10 @@
   "takes": [
     { "shot": "push", "seconds": 3.4, "subject": "sensors", "far": 3, "near": 2.2, "toward": 2.6, "height": 1.6, "look": 1.4, "lens": 40 },
     { "shot": "overShoulder", "seconds": 3.4, "subject": "commander", "look": "sensors" },
-    { "shot": "dolly", "seconds": 4.2, "from": [ -1.4, 2.9, -11.6 ], "to": [ -1, 2.2, -9.7 ], "look": { "on": "table", "offset": [ 0, 0.9, 1.5 ] }, "lens": [ 40, 36 ], "slow": 0.8 }
+    { "shot": "dolly", "seconds": 4.2, "from": [ -2.6, 2.9, -11.4 ], "to": [ -1.6, 2.2, -9.7 ], "look": { "on": "table", "offset": [ 0, 0.9, 1.5 ] }, "lens": [ 40, 36 ], "slow": 0.8 }
+  ],
+  "clips": [
+    { "on": "commander", "move": [ 0, 0, 0 ], "turn": 0.63, "at": 2.4, "seconds": 0.8 }
   ],
   "events": [
     { "at": 0.5, "line": { "who": "Sensors", "text": "We have lost them, Commander." }, "seconds": 2.4 },

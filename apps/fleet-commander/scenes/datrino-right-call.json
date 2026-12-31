@@ -9,7 +9,10 @@
     { "shot": "push", "seconds": 3, "subject": "sensors", "far": 3, "near": 2.2, "toward": 2.6, "height": 1.7, "look": 1.4, "lens": 38 },
     { "shot": "push", "seconds": 4.6, "subject": "captain", "far": 2.8, "near": 1.8, "toward": 3.19, "height": 1.7, "look": 1.6, "lens": [ 38, 32 ], "slow": 0.8 },
     { "shot": "overShoulder", "seconds": 2.4, "subject": "commander", "look": "captain" },
-    { "shot": "still", "seconds": 3, "from": [ -1.3, 3.1, -11.8 ], "at": { "on": "table", "offset": [ 0, 0.9, 1.5 ] }, "lens": 40 }
+    { "shot": "still", "seconds": 3, "from": [ -2.6, 3.1, -11.8 ], "at": { "on": "table", "offset": [ 0, 0.9, 1.5 ] }, "lens": 40 }
+  ],
+  "clips": [
+    { "on": "commander", "move": [ 0, 0, 0 ], "turn": 0.6, "at": 2, "seconds": 0.8 }
   ],
   "events": [
     { "at": 0.5, "line": { "who": "Sensors", "text": "Their wing is down. The carrier is coming about." }, "seconds": 2.4 },

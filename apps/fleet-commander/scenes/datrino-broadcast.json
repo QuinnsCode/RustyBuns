@@ -14,7 +14,8 @@
   ],
   "clips": [
     { "on": "vox", "move": [ 0, 0, 0 ], "turn": 3.14, "at": 0, "seconds": 0.05 },
-    { "on": "captain", "move": [ 0, 0, 0 ], "turn": -1.94, "at": 9.2, "seconds": 0.8 }
+    { "on": "captain", "move": [ 0, 0, 0 ], "turn": -1.94, "at": 9.2, "seconds": 0.8 },
+    { "on": "commander", "move": [ 0, 0, 0 ], "turn": 0.6, "at": 9, "seconds": 0.8 }
   ],
   "events": [
     { "at": 0.4, "cue": "hail.open" },

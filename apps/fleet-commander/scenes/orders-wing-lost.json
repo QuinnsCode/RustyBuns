@@ -10,6 +10,9 @@
     { "shot": "overShoulder", "seconds": 3, "subject": "commander", "look": "comms" },
     { "shot": "dolly", "seconds": 4, "from": [ -1.4, 2.9, -11.6 ], "to": [ -1, 2.2, -9.7 ], "look": [ 0, 0.9, -4.5 ], "lens": [ 40, 36 ] }
   ],
+  "clips": [
+    { "on": "commander", "move": [ 0, 0, 0 ], "turn": 0.33, "at": 3, "seconds": 0.8 }
+  ],
   "events": [
     { "at": 0.6, "line": { "who": "Comms", "text": "A wing has gone quiet, Commander. All of them." }, "seconds": 3 },
     { "at": 4.4, "line": { "who": "Commander", "text": "Then their screen has a hole in it. Put the next wing through it." }, "seconds": 3.2 },

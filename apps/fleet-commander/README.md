@@ -397,8 +397,9 @@ uniforms and their scenes come in three steps (`CAREER`): recruit, combat engine
 debrief shows the rank and that uniform. Test: `test/career.test.ts`.
 
 **The Commander is never seen face on:** from behind, over the right shoulder, or on whoever is being spoken to.
+The camera keeps within 40 degrees of straight behind their head, so they turn (a zero `move` clip) to whoever they talk to.
 `bridge.flag.turned` and `bridge.aside.turned` face the table's far side, for someone who talks to the Commander. The
-scenes held to it are `BEHIND` in `test/scenes.test.ts`; the rest wait on #8672.
+scenes held to it are `BEHIND` in `test/scenes.test.ts`; the three career scenes wait on #8672.
 
 Any key or a click skips. The battle waits under a scene: no time builds up while it plays, and
 `fleetCommander.run()` stops where one starts. One that would start while another plays waits for its next moment.
