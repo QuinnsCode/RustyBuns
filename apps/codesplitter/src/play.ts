@@ -256,7 +256,9 @@ export async function playRead(req: Request, env: Env, p: string[], onPagesHost 
 /** What holds for any game while it plays from its repo, whatever the game's own AGENTS.md says. */
 const PLAYED = `## While it plays from its repo
 
-- Saving a file changes the running game within a few seconds. There is no build, install or deploy step.
+- This is you if you were given a \`play-guide\` address and a key. Saving a file changes the running game within a few seconds: skip
+  the install, build and deploy steps the game's own files mention. Those are for a copy on your own machine, and for putting it online.
+- You can't run the tests from here. Read the "problems" each save answers with, and ask the person what they see.
 - Write TypeScript or JavaScript.
 - A library such as three: add it to package.json's dependencies with its version, then import it by name. It loads from esm.sh.
 - The game has no network of its own and no other sites' pictures or sounds. Draw with code, and make sound with WebAudio.
