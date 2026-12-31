@@ -192,7 +192,7 @@ export class WarStage {
 
   /** Every ship gone, and every spark: before another film or another battle. */
   clear() {
-    for (const h of this.hulls.values()) this.scene.remove(h.root);
+    for (const h of this.hulls.values()) { this.scene.remove(h.root); h.free(); }
     this.hulls.clear(); this.scene.remove(...this.pods);
     if (this.field) { this.scene.remove(this.field.group); this.field.dispose(); this.field = null; }
     if (this.dust) { this.scene.remove(this.dust.group); this.dust.dispose(); this.dust = null; }
@@ -312,7 +312,7 @@ export class WarStage {
   }
 
   draw(t: number, shot: SceneShot | null, air: Air, ships: readonly ShipNow[], crafts: readonly CraftNow[], w: number, h: number) {
-    this.fit(w, h); for (const h of this.hulls.values()) h.seenIn(this.size.y);
+    this.fit(w, h);
     this.dress(air, t);
     this.fire.frame();
     for (const b of this.beams) { this.fire.trail(b.at, b.back, 3.6 * b.wide, 0x3f7cff, 1.1 * b.k); this.fire.trail(b.at, b.back, 1.1 * b.wide, 0xa8d0ff, 8 * b.k); }

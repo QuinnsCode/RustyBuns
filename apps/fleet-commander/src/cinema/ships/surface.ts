@@ -13,6 +13,7 @@
 // paint, and the deck is burnt where it has been burnt: ahead of the cannon, round the plasma guns, along what feeds them.
 import * as THREE from "three";
 import type { Side } from "../../names.ts";
+import { lean } from "./lean.ts";
 import { ENDS } from "./guns.ts";
 import { type Lit, SOLID, type Solid } from "./kit.ts";
 import { TEAR } from "../tear.ts";
@@ -107,7 +108,7 @@ let made: Tiles | null = null;
 /** The tiles, worked out the first time a ship asks. They are plain pixels after that, so any stage can use them. */
 export function tiles(): Tiles {
   if (made) return made;
-  const N = 2048, gl = new THREE.WebGLRenderer({ antialias: false }), scene = new THREE.Scene(), eye = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  const N = lean() ? 512 : 2048, gl = new THREE.WebGLRenderer({ antialias: false }), scene = new THREE.Scene(), eye = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   const m = new THREE.ShaderMaterial({ uniforms: { uKind: { value: 0 }, uOut: { value: 0 } }, vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }", fragmentShader: TILE, depthTest: false }), sheet = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), m), to = new THREE.WebGLRenderTarget(N, N, { depthBuffer: false });
   sheet.frustumCulled = false; scene.add(sheet);
   const take = (kind: number, out: number) => {
@@ -123,8 +124,9 @@ export function tiles(): Tiles {
 /** The stencils: ten rows of white-on-clear words, one under another. */
 export const SIGNS = ["SOVEREIGN", "DN 01", "KEEP CLEAR OF DRIVE", "MAGAZINE 3", "LOCK 14", "NO TETHER", "HEAT PORT", "LIFT POINT", "DUSKWING FLEET", "DD 07"] as const;
 function signs(): THREE.Texture {
-  const c = document.createElement("canvas"), g = c.getContext("2d"); c.width = 2048; c.height = 2560;
+  const c = document.createElement("canvas"), g = c.getContext("2d"); c.width = lean() ? 1024 : 2048; c.height = c.width * 1.25;
   if (g) {
+    g.scale(c.width / 2048, c.width / 2048);
     g.fillStyle = "#fff"; g.textBaseline = "middle";
     SIGNS.forEach((w, i) => { g.font = "700 200px 'Helvetica Neue', Arial, sans-serif"; const k = Math.min(1, 2000 / g.measureText(w).width); g.save(); g.translate(20, 128 + i * 256); g.scale(k, 1); g.fillText(w, 0, 0); g.restore(); });
     g.globalCompositeOperation = "destination-out"; let s = 5; const r = () => (s = (s * 16807) % 2147483647) / 2147483647; for (let i = 0; i < 5200; i++) { g.globalAlpha = r() * 0.8; g.fillRect(r() * 2048, r() * 2560, 2 + r() * 18, 1 + r() * 5); }

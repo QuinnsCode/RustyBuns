@@ -3,6 +3,7 @@
 // bowls that flood everything near them. Where they sit is in `specs.ts`. Metres; a lamp points along its own x.
 import * as THREE from "three";
 import type { Side } from "../../names.ts";
+import { lean } from "./lean.ts";
 import { type P, Kit } from "./kit.ts";
 import { hose, loom } from "./guns.ts";
 import { type LampSeat, tiltOf } from "./specs.ts";
@@ -57,7 +58,7 @@ const cone = () => { const n = 48, m = 24, at: number[] = [], ix: number[] = [];
 const made = new Map<string, { foot: THREE.BufferGeometry; head: THREE.BufferGeometry; arms: THREE.BufferGeometry }>();
 function partsOf({ kind, r }: LampSeat) {
   const key = `${kind}-${r}`, had = made.get(key); if (had) return had;
-  const lay = (draw: (k: Kit) => void) => { const k = new Kit(23, 2); k.unit = r / 10; draw(k); return k.geometry().get("solid")!; }, p = PARTS[kind], one = { foot: lay(p.foot), head: lay(p.head), arms: lay(p.arms) };
+  const lay = (draw: (k: Kit) => void) => { const k = new Kit(23, lean() ? 1 : 2); k.unit = r / 10; draw(k); return k.geometry().get("solid")!; }, p = PARTS[kind], one = { foot: lay(p.foot), head: lay(p.head), arms: lay(p.arms) };
   made.set(key, one); return one;
 }
 

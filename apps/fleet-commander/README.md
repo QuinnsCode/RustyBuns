@@ -446,6 +446,7 @@ flares that blind the lens, and old mines that wake and follow.
 
 **Film ships** (`ships/`, `fine.ts`) are built in the page, not fetched. A film wears them for everybody once the owner has approved
 it in them: its id goes in `APPROVED` (now only `alkatra`). `?ships=new` puts them on in every film, to look at. Battles never wear them.
+On a phone (`ships/lean.ts`) only the plainer level of each is built, with smaller tiles, and it is freed when the film is left.
 
 **Every shot leaves a real gun** (`mounts.ts`). Each volley's `from: { on }` goes to the nearest turret, rail, missile bay or
 guard gun seated on that hull, with its power trunk and capacitors behind it. `ready` is the second a ship's other guns come

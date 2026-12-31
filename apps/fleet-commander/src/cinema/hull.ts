@@ -153,14 +153,15 @@ export class HullModel {
   private film: FilmShip | null = null;
   /** Her searchlights, when she is a film ship that has some. */
   lamps: FineLamps | null = null;
-  /** The film ship's plain faces, three corners each, in hull metres: what a shot can land on. */
-  private faces: THREE.Triangle[] = [];
+  /** The film ship's plain faces, one after another in the same triangle, in hull metres: what a shot can land on. */
+  private *faces() {
+    const f = new THREE.Triangle(), g = this.film?.deck.geometry, p = g?.getAttribute("position"), at = g?.index, of = (i: number) => (at ? at.getX(i) : i); if (!p) return;
+    for (let i = 0; i < (at ?? p).count; i += 3) { f.a.fromBufferAttribute(p, of(i)); f.b.fromBufferAttribute(p, of(i + 1)); f.c.fromBufferAttribute(p, of(i + 2)); yield f; }
+  }
   private wounds = Array.from({ length: WOUNDS }, () => new THREE.Vector4());
   private woundAt = Array.from({ length: WOUNDS }, () => 1e9);
   private woundN = 0;
   private cuts = "";
-  /** The film ship's two levels of detail, in each piece of her, and how far off the plainer one takes over on a full-size picture. */
-  private levels: { lod: THREE.LOD; far: number }[] = [];
 
   /** `fine`: she wears the film ships (fine.ts). */
   constructor(readonly kind: FilmKind, readonly fine: boolean) {
@@ -173,8 +174,6 @@ export class HullModel {
     if (this.level) return;
     const [film, guns] = await Promise.all([fineShip(this.kind, this.fine), fineGuns(this.side, this.fine)]);
     if (film) {
-      const deck = film.deck.geometry.index ? film.deck.geometry.toNonIndexed() : film.deck.geometry, p = deck.getAttribute("position"), at = (i: number) => new THREE.Vector3().fromBufferAttribute(p, i);
-      for (let i = 0; i < p.count; i += 3) this.faces.push(new THREE.Triangle(at(i), at(i + 1), at(i + 2)));
       this.film = film; this.level = film.model; this.nozzles = [...film.nozzles]; this.mounts = new Mounts(this.kind, this.fine, film.deck, guns, film.guns);
       if (film.lamps?.length) { this.lamps = await fineLamps(film.lamps, this.side); this.root.add(this.lamps.root); }
       this.cut([]);
@@ -191,9 +190,6 @@ export class HullModel {
     this.cut([]);
   }
 
-  /** The plainer level is for when its bevels are under a pixel, and a picture this many lines tall has bigger pixels. */
-  seenIn(lines: number) { for (const { lod, far } of this.levels) { const plain = lod.levels[1]; if (plain) plain.distance = far * Math.min(1, lines / 1080); } }
-
   /** Breaks it at these fractions of its length (-1 stern to 1 nose): none is whole. */
   cut(at: readonly number[]) {
     const key = at.join(), half = this.len / 2;
@@ -202,7 +198,6 @@ export class HullModel {
     for (const m of this.mounts?.all ?? []) m.root.removeFromParent();
     this.mounts?.deck.removeFromParent();
     for (const p of this.pieces) { this.root.remove(p.group); p.group.traverse((o) => { if (o instanceof THREE.Mesh && o.material instanceof THREE.Material) o.material.dispose(); }); }
-    this.levels = [];
     const ends = [-1e5, ...[...at].sort((a, b) => a - b).map((f) => f * half), 1e5];
     this.pieces = ends.slice(1).map((hi, i) => {
       const lo = ends[i] ?? -1e5;
@@ -210,7 +205,6 @@ export class HullModel {
       const group = new THREE.Group(), model = this.level!.clone(true), depth = shade(u);
       const made = new Map<THREE.Material, THREE.Material>();
       this.film?.dress(model, u);
-      if (this.film && model instanceof THREE.LOD) this.levels.push({ lod: model, far: model.levels[1]?.distance ?? 0 });
       model.traverse((o) => {
         if (this.film) { if (o instanceof THREE.Mesh) o.customDepthMaterial = depth; return; }
         if (!(o instanceof THREE.Mesh) || !(o.material instanceof THREE.Material)) return;
@@ -234,20 +228,23 @@ export class HullModel {
     const whole = this.pieces[0]!.group; if (this.mounts.deck.parent !== whole) whole.add(this.mounts.deck); this.mounts.deck.visible = !broke;
   }
 
+  /** She is done with: on a phone, what she was drawn from goes too. */
+  free() { this.film?.free(); }
+
   /** Every wound gone. */
   heal() { for (let i = 0; i < WOUNDS; i++) { this.wounds[i]!.set(0, 0, 0, 0); this.woundAt[i] = 1e9; } this.woundN = 0; }
   /** Where a shot meant for `at` (hull fractions) meets the ship. `from`: which way it comes from, in her own frame. The
    *  film ships are open between their bays, so a place in her box can be thin air, or deep inside her. */
   land(at: Vec, from?: THREE.Vector3): Vec {
-    if (!this.faces.length) return at;
+    if (!this.film) return at;
     const s = sizeOf(this.kind, this.fine), p = new THREE.Vector3((at[0] * s.length) / 2, (at[1] * s.height) / 2, (at[2] * s.beam) / 2), hit = new THREE.Vector3(), best = new THREE.Vector3();
     let far = Infinity;
     if (from) {
       const ray = new THREE.Ray(from.clone().normalize().multiplyScalar(s.length * 2).add(p), from.clone().normalize().negate());
-      for (const f of this.faces) if (ray.intersectTriangle(f.a, f.b, f.c, false, hit)) { const d = hit.distanceTo(ray.origin); if (d < far) { far = d; best.copy(hit); } }
+      for (const f of this.faces()) if (ray.intersectTriangle(f.a, f.b, f.c, false, hit)) { const d = hit.distanceTo(ray.origin); if (d < far) { far = d; best.copy(hit); } }
     }
     // Straight through a gap, or nobody says from where: the plate nearest it.
-    if (far === Infinity) for (const f of this.faces) { f.closestPointToPoint(p, hit); const d = hit.distanceTo(p); if (d < far) { far = d; best.copy(hit); } }
+    if (far === Infinity) for (const f of this.faces()) { f.closestPointToPoint(p, hit); const d = hit.distanceTo(p); if (d < far) { far = d; best.copy(hit); } }
     return [(best.x * 2) / s.length, (best.y * 2) / s.height, (best.z * 2) / s.beam];
   }
   /** A hit at hull fractions (length, height, beam: -1 to 1), `size` metres across, from second `born`. */
