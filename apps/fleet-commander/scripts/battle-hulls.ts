@@ -33,18 +33,18 @@ const SHIPS: { readonly [K in ShipKind]?: { side: Side; draw: (k: Kit) => void; 
   cruiser: { side: "rim", draw: graft, middle: 2000, far: 420 },
   corvette: { side: "rim", draw: runt, middle: 1000, far: 300 },
 };
-const NAVY: Record<string, number> = { armour: 0xbcc1c7, band: 0x24428c, dark: 0x474c54, metal: 0xa3a09b, radiator: 0x232528, burn: 0x6f675f, works: 0x5a5e64, gun: 0xa08c70, bore: 0x1c1b1a };
-const RIM: Record<string, number> = { armour: 0x845c42, band: 0xbca680, dark: 0x3c342e, metal: 0x9c9184, radiator: 0x1f1c1a, burn: 0x6a6057, works: 0x574c42, frame: 0x5f4636, weld: 0x6b5d52, primer: 0x94231b, haze: 0x788798, olive: 0x7c8767, gun: 0x937a60, bore: 0x1c1917 };
+export const NAVY: Record<string, number> = { armour: 0xbcc1c7, band: 0x24428c, dark: 0x474c54, metal: 0xa3a09b, radiator: 0x232528, burn: 0x6f675f, works: 0x5a5e64, gun: 0xa08c70, bore: 0x1c1b1a };
+export const RIM: Record<string, number> = { armour: 0x845c42, band: 0xbca680, dark: 0x3c342e, metal: 0x9c9184, radiator: 0x1f1c1a, burn: 0x6a6057, works: 0x574c42, frame: 0x5f4636, weld: 0x6b5d52, primer: 0x94231b, haze: 0x788798, olive: 0x7c8767, gun: 0x937a60, bore: 0x1c1917 };
 const GLOW = { navy: { engine: ["glow-engine", 0xb4e2ff], port: ["glow-window", 0xffecc4] }, rim: { engine: ["glow-fire", 0xff963c], port: ["glow-lamp", 0xffcf8a] } } as const;
 /** What a stolen, overfed drive spills round its orange: the navy's own blue, short and wide. */
 const SPILL = ["glow-spill", 0x3f86e6] as const;
 
-type Tris = { at: number[]; tint: number[] };
-const fresh = (): Tris => ({ at: [], tint: [] });
+export type Tris = { at: number[]; tint: number[] };
+export const fresh = (): Tris => ({ at: [], tint: [] });
 const col = new THREE.Color();
 
 /** What a kit laid, as loose triangles in their coat's colour: each plate a little its own shade, darker where little sky reaches it. */
-function solid(out: Tris, geo: THREE.BufferGeometry, colours: Record<string, number>, m = new THREE.Matrix4(), coat?: string) {
+export function solid(out: Tris, geo: THREE.BufferGeometry, colours: Record<string, number>, m = new THREE.Matrix4(), coat?: string) {
   const p = geo.getAttribute("position"), size = geo.getAttribute("aSize"), tone = geo.getAttribute("aTone"), idx = geo.index!, v = new THREE.Vector3(), flip = m.determinant() < 0;
   for (let t = 0; t < idx.count; t += 3) for (const c of flip ? [0, 2, 1] : [0, 1, 2]) {
     const i = idx.getX(t + c); v.fromBufferAttribute(p, i).applyMatrix4(m); out.at.push(v.x, v.y, v.z);
@@ -54,7 +54,7 @@ function solid(out: Tris, geo: THREE.BufferGeometry, colours: Record<string, num
 }
 
 /** A gun in a few blocks: square, its hinge and the ends of its barrels where the film's gun has them. `fine` 0 is a house and a slab for a barrel. */
-function lowGun(k: Kit, works: Works, fine: boolean) {
+export function lowGun(k: Kit, works: Works, fine: boolean) {
   const h = HINGE[works], ends = ENDS[works];
   if (works === "bay") { k.block("armour", 0, 9, 0, 190, 18, 120); if (fine) for (let i = 0; i < 4; i++) k.block("radiator", i * 42 - 63, 19, 0, 30, 3, 92); return; }
   const far = Math.max(...ends.map((e) => e[0])), wide = Math.max(...ends.map((e) => Math.abs(e[2]))) + (works === "guard" ? 7 : 15), r = { phase: 48, rail: 54, heavy: 46, guard: 14, slag: 24, box: 42, horn: 90 }[works];
@@ -83,7 +83,7 @@ function guns(out: Tris, s: FilmSpec & { deck: THREE.Mesh }, colours: Record<str
 }
 
 /** The same ship in fewer triangles: her corners joined, then faces folded away, each one left taking the colour of what it lies on. */
-function fewer(t: Tris, target: number): Tris {
+export function fewer(t: Tris, target: number): Tris {
   const at = new Float32Array(t.at), n = at.length / 3, idx = new Uint32Array(n), remap = new Map<string, number>(), first: number[] = [], pos: number[] = [];
   for (let i = 0; i < n; i++) { const key = `${Math.round(at[i * 3]! * 4)},${Math.round(at[i * 3 + 1]! * 4)},${Math.round(at[i * 3 + 2]! * 4)}`; let j = remap.get(key); if (j === undefined) { j = first.length; remap.set(key, j); first.push(i); pos.push(at[i * 3]!, at[i * 3 + 1]!, at[i * 3 + 2]!); } idx[i] = j; }
   const p = new Float32Array(pos), whole = idx.filter((_, i) => { const a = i - (i % 3); return idx[a] !== idx[a + 1] && idx[a + 1] !== idx[a + 2] && idx[a] !== idx[a + 2]; });
@@ -128,6 +128,8 @@ async function make(kind: ShipKind) {
   console.log(`${kind}: near ${n[0]}, middle ${n[1]}, far ${n[2]} triangles, ${Math.round(bytes.length / 1024)} KB`);
 }
 
-help(import.meta.path);
 await Promise.all([MeshoptEncoder.ready, MeshoptSimplifier.ready]); MeshoptSimplifier.useExperimentalFeatures = true;
-const asked = process.argv.slice(2); for (const k of Object.keys(SHIPS) as ShipKind[]) if (!asked.length || asked.includes(k)) await make(k);
+if (import.meta.main) {
+  help(import.meta.path);
+  const asked = process.argv.slice(2); for (const k of Object.keys(SHIPS) as ShipKind[]) if (!asked.length || asked.includes(k)) await make(k);
+}

@@ -88,10 +88,10 @@ export type Ask = { from: number[]; at: number[]; fov?: number; sun?: number[]; 
 type Put = { id: string; at?: number[]; turn?: number[]; burn?: number };
 type Behind = { kind: FilmKind; at: number[]; turn?: number[]; near?: number };
 
-async function still(put: Put[], a: Ask, behind: Behind | null = null) {
+async function still(put: Put[], a: Ask, behind: Behind | null = null, host: FilmKind | null = null) {
   const t0 = performance.now(), { from, at, sun = [0.36, 0.66, 0.66], fill = [0.2, -0.6, 0.75], reach = 150, w = 1920, h = 1200, fov = 30, frames = 72, ...rest } = a, scene = new THREE.Scene(), S = v(sun), F = v(fill), env = sky(S, F);
   const place = (o: THREE.Object3D, p: number[] = [0, 0, 0], turn: number[] = [0, 0, 0], k = 1) => { const g = new THREE.Group(); g.add(o); g.position.copy(v(p)); g.rotation.set(turn[0]!, turn[1]!, turn[2]!, "YXZ"); g.scale.setScalar(k); return g; };
-  for (const p of put) scene.add(place(craft(p.id, p.burn), p.at, p.turn)); scene.environment = env; scene.environmentIntensity = 0.9;
+  for (const p of put) scene.add(place(craft(p.id, p.burn).clone(), p.at, p.turn)); if (host) scene.add(place(await ship(host), [0, 0, 0], [0, 0, 0], 10)); scene.environment = env; scene.environmentIntensity = 0.9;
   // The far ship is in metres; the craft is in tenths of one, and so is the camera: she is drawn ten times over.
   let far: THREE.Scene | null = null; if (behind) { far = new THREE.Scene(); far.add(place(await ship(behind.kind), behind.at.map((x) => x * 10), behind.turn, 10)); far.environment = env; far.environmentIntensity = 0.9; }
   for (const s of [scene, far]) s?.updateMatrixWorld(true); for (const { u, of } of skins) if (of.parent) u.uToHull.value.copy(of.matrixWorld).invert();
