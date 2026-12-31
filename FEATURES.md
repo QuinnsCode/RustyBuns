@@ -2160,7 +2160,7 @@ You do not press a key to use a tool, and thus it works the same on a keyboard, 
 
 ### Evenings beside the trail
 
-In Mythic Masters, seven small stories now wait beside the trail. Two are short and start just after the first stone: a lost dog called Biscuit, and a tea table with no one at it. The other five take about five minutes each. You watch for odd lights from a fire tower. You flood a cranberry bog. You settle a feud, rebuild a wooden hodag for a fair, and carry a canoe on your head. Each story leaves something behind that stays on your map.
+In Mythic Masters, seven small stories now wait beside the trail. Two are short and start just after the first stone: a lost dog called Biscuit, and a tea table with no one at it. When you find Biscuit he is sitting by the road, with a tuft of grey fur in his mouth. The other five take about five minutes each. You watch for odd lights from a fire tower. You flood a cranberry bog. You settle a feud, rebuild a wooden hodag for a fair, and carry a canoe on your head. Each story leaves something behind that stays on your map.
 
 <details><summary>More</summary>
 
