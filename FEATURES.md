@@ -1233,6 +1233,16 @@ Watch them in a row at `/?film=the-war`. Any key skips. The lines are in `apps/f
 
 </details>
 
+### Paint a picture, and Fleet Commander's ships wear it
+
+Six ships share one picture of 16 squares: plate, rust, girders, tanks, soot. Paint over a square of [the blank template](apps/fleet-commander/art/ship-sheet/template.png), and every part made of it changes on all six ships. No ship changes shape.
+
+<details><summary>More</summary>
+
+Save the picture as `painting.png` beside the template and run `bun scripts/ship-sheet.ts` in `apps/fleet-commander`. It makes each square repeat, and turns its light and dark into raised and sunk metal. Squares you leave alone keep the paint they have. A phone gets a picture half the size. Look at a ship close up at `/ships.html?ship=bulwark`.
+
+</details>
+
 ### Fleet Commander has a battle about reading the enemy
 
 Press Alkatra. Their fighters guard a carrier in one of three ways, and you have three calls. Each call beats one kind of guard. Keep a wing or two at home, or their bombers can sink your carriers. The battle never stops, so you pick your next call while your wings rearm.
