@@ -4,6 +4,7 @@
 // the room sees it and anyone playing can take it away again. Every thing is open to everyone for now (tiers later).
 // Pure and light, guards only: project.ts, the join (src/join-picks.ts uses these ids) and the World all read it.
 import { arr, num, obj, oneOf, opt, str, type Of } from "@rustybuns/util/guard";
+import { PAGE } from "../page-names.ts";
 import type { PathId } from "../paths.ts";
 import { StackDevice } from "../stack.ts";
 import { ROOM_M } from "../studio.ts";
@@ -44,7 +45,7 @@ export interface Addable {
 
 const QDAW: AppScreen = { name: "QDAW", path: "daw", href: "/desk" };
 const QAMPS: AppScreen = { name: "Amps & Pedals", path: "amps", href: "/amp.html" };
-const QDJS: AppScreen = { name: "QDJs", path: "instruments", href: "/decks.html" };
+const QDJS: AppScreen = { name: PAGE.decks.name, path: "instruments", href: "/decks.html" };
 
 export const ADDABLES: Record<AddableId, Addable> = {
   "drum-machine": { id: "drum-machine", name: "Drum machine", aisle: "play", say: "A beat box on a table.", icon: "keyboard", model: true },
@@ -61,12 +62,12 @@ export const ADDABLES: Record<AddableId, Addable> = {
   mic: { id: "mic", name: "Mic", aisle: "sound", say: "A mic on a boom stand.", icon: "mic", model: true },
   "qdaw-screen": { id: "qdaw-screen", name: "QDAW screen", aisle: "screens", say: "Your tracks and steps, one click away.", icon: "chart-column", app: QDAW },
   "qamps-screen": { id: "qamps-screen", name: "Amps & Pedals screen", aisle: "screens", say: "Build an amp or a pedal from here.", icon: "power", app: QAMPS },
-  "qdjs-screen": { id: "qdjs-screen", name: "QDJs screen", aisle: "screens", say: "The decks page, one click away.", icon: "headphones", app: QDJS },
+  "qdjs-screen": { id: "qdjs-screen", name: "Q2Decks screen", aisle: "screens", say: "The decks page, one click away.", icon: "headphones", app: QDJS },
   "planner-screen": { id: "planner-screen", name: "Stage Builder screen", aisle: "screens", say: "Plan a stage and its sound from here.", icon: "calendar", app: { name: "Stage Builder", path: "planner", href: "/rooms.html" } },
   "cameras-lights": { id: "cameras-lights", name: "Cameras and lights", aisle: "screens", say: "A camera on legs and a tall lamp.", icon: "camera", model: true },
   "video-screen": { id: "video-screen", name: "Video screen", aisle: "screens", say: "Play a video on a stand.", icon: "monitor-play", model: true, video: "stand" },
   "video-wall": { id: "video-wall", name: "Video wall", aisle: "screens", say: "Play a video, wall size.", icon: "tv", model: true, video: "wall" },
-  "eurorack-wall": { id: "eurorack-wall", name: "Eurorack wall", aisle: "play", say: "Modular cases on a shop wall.", icon: "circuit-board", model: true, opens: true, app: { name: "Eurorack builder", href: "/eurorack.html" } },
+  "eurorack-wall": { id: "eurorack-wall", name: "Eurorack wall", aisle: "play", say: "Modular cases on a shop wall.", icon: "circuit-board", model: true, opens: true, app: { name: PAGE.eurorack.name, href: "/eurorack.html" } },
 };
 
 /** A thing's forms, 3D first. */

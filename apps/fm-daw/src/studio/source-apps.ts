@@ -155,8 +155,8 @@ export function mountSources(host: SourceHost) {
       const p = host.project();
       const rows = p.tracks.flatMap((t, i) => webPlugins(t).map((plug) => el("li", {}, el("b", {}, plug.name), el("span", {}, ` on ${t.name}${host.voicing(i).length ? `, played by ${host.voicing(i).join(", ")}` : ""}`))));
       into.replaceChildren(rows.length ? el("ul", { class: "sa-rack" }, ...rows) : el("p", {}, "No plugin on any track yet."),
-        el("p", { class: "sa-note" }, "Add a plugin and open its own window in FM DAW, on this sesh."),
-        el("a", { class: "sa-plug", href: host.daw(), target: "_blank", rel: "noopener" }, icon("cpu"), "Open FM DAW"));
+        el("p", { class: "sa-note" }, "Add a plugin and open its own window in QDAW, on this sesh."),
+        el("a", { class: "sa-plug", href: host.daw(), target: "_blank", rel: "noopener" }, icon("cpu"), "Open QDAW"));
       return;
     }
     const id = s.id === "aux" ? "aux" : "vocal", on = host.input.on() === id, c = channel();

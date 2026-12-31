@@ -40,7 +40,7 @@ for (const [name, w, h] of [["phone", 390, 844], ["tablet", 820, 1180], ["laptop
       // the logo menu: the room's tools, Keep that, then the apps as the Green Room's rows; Esc closes it
       await page(`document.querySelector(".qs-logo-menu").click()`);
       await until(tab, `qjam.screen().menu`, "the menu open");
-      expect(await page<string[]>(`qjam.screen().apps`)).toEqual(["learn", "planner", "speakers", "playground", "event", "daw", "instruments", "amps", "builder"]);
+      expect(await page<string[]>(`qjam.screen().apps`)).toEqual(["learn", "planner", "speakers", "playground", "event", "daw", "instruments", "amps", "builder", "eurorack"]);
       // the room's own tools open first; the apps, which leave it, wait behind the second tab
       expect(await page<string[]>(`qjam.screen().sections`)).toEqual(["In this room", "This jam"]);
       expect(await page<boolean>(`!!document.querySelector(".qs-pm-jam #take-bar .tb-keep") && !!document.querySelector(".qs-panel #sources-open") && !!document.querySelector(".qs-panel .rs-pause-btn")`)).toBe(true);

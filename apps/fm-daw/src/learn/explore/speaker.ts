@@ -19,7 +19,7 @@ export const lesson: ExploreLesson = {
     { say: "To an amplifier, a speaker is a load. A speaker marked 8 ohms is near that for much of its range, but far more at the low note where it rings on its own. So the amplifier's job changes with the music.", figure: "toy-buzz", set: { hz: "60" },
       term: { word: "load", means: "whatever an amplifier pushes current through. How easily current flows through it decides how much the amplifier must give." } },
   ],
-  tryIt: { say: "Open Speaker Plans and press Listen: a bass loop plays through a real speaker plan's box. Press No box to hear the same loop without the box, and listen to what changes in the deep notes.", href: "/speakers.html" },
+  tryIt: { say: "Open Speaker Builder and press Listen: a bass loop plays through a real speaker plan's box. Press No box to hear the same loop without the box, and listen to what changes in the deep notes.", href: "/speakers.html" },
   real: { say: "Watch the load an amplifier really sees as the pitch sweeps, and wire two cabinets in a row and side by side.", lesson: "speaker-load" },
   canNow: "say how a speaker turns a swinging push into sound",
 };

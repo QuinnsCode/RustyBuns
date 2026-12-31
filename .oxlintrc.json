@@ -46,6 +46,12 @@
         "test-slop/no-source-text-assertions": "error",
         "test-slop/no-weak-only-assertions": "error"
       }
+    },
+    {
+      // A Qollab Studio page takes its name from one list (#8293): setTitle(page, showing), never its own words.
+      "files": ["apps/fm-daw/src/**"],
+      "excludeFiles": ["apps/fm-daw/src/page-names.ts"],
+      "rules": { "no-restricted-properties": ["error", { "object": "document", "property": "title", "message": "Use setTitle(page) from src/page-names.ts, the one list of names." }] }
     }
   ],
   // .rustybuns/ is written by the rustybuns CLI, not by hand.
