@@ -4,7 +4,7 @@ import { defineConfig, type Plugin, type ViteDevServer } from "vite";
 import type { SceneStage } from "@rustybuns/util/lab/shotlist";
 import { api } from "./src/server.ts";
 
-const APPS = resolve(__dirname, "..");
+const APPS = resolve(import.meta.dirname, "..");
 const TYPES: Record<string, string> = { ".glb": "model/gltf-binary", ".woff2": "font/woff2", ".png": "image/png", ".jpg": "image/jpeg", ".ktx2": "image/ktx2", ".json": "application/json" };
 
 /** A file under `root` for `rel`, never above it. */
@@ -53,6 +53,6 @@ function studio(): Plugin {
 export default defineConfig({
   plugins: [studio()],
   // Each game's story files are read from its own folder (src/games.ts).
-  server: { fs: { allow: [APPS, resolve(__dirname, "../../packages"), resolve(__dirname, "../../node_modules")] } },
+  server: { fs: { allow: [APPS, resolve(import.meta.dirname, "../../packages"), resolve(import.meta.dirname, "../../node_modules")] } },
   build: { outDir: "dist/ui", emptyOutDir: true, target: "esnext" },
 });

@@ -4,12 +4,12 @@ import { defineConfig } from "vite";
 import { resolve } from "node:path";
 
 export default defineConfig({
-  root: resolve(__dirname, "packages/desktop"),
+  root: resolve(import.meta.dirname, "packages/desktop"),
   // public/ is the app's, not the desktop entry's: hippo_fluid.wasm lives there.
-  publicDir: resolve(__dirname, "public"),
+  publicDir: resolve(import.meta.dirname, "public"),
   esbuild: { jsx: "automatic" },
   build: {
-    outDir: resolve(__dirname, "dist/desktop"),
+    outDir: resolve(import.meta.dirname, "dist/desktop"),
     emptyOutDir: true,
     target: "esnext",
     chunkSizeWarningLimit: 1500,

@@ -5,9 +5,9 @@
 import { defineConfig } from "vite";
 import { createRequire } from "node:module";
 import { resolve } from "node:path";
-import { rustybuns } from "./.rustybuns/vite";
+import { rustybuns } from "./.rustybuns/vite.ts";
 
-const req = createRequire(resolve(__dirname, "packages/desktop/package.json"));
+const req = createRequire(resolve(import.meta.dirname, "packages/desktop/package.json"));
 const reactAlias = {
   react: resolve(req.resolve("react"), ".."),
   "react-dom": resolve(req.resolve("react-dom"), ".."),
@@ -15,18 +15,18 @@ const reactAlias = {
 };
 export default defineConfig({
   plugins: [rustybuns()],
-  root: resolve(__dirname, "packages/desktop"),
-  publicDir: resolve(__dirname, "public"),
+  root: resolve(import.meta.dirname, "packages/desktop"),
+  publicDir: resolve(import.meta.dirname, "public"),
   resolve: {
     alias: {
-      "@": resolve(__dirname, "src"),
+      "@": resolve(import.meta.dirname, "src"),
       ...reactAlias,
     },
     dedupe: ["react", "react-dom"],
   },
   esbuild: { jsx: "automatic" },
   build: {
-    outDir: resolve(__dirname, "dist/desktop"),
+    outDir: resolve(import.meta.dirname, "dist/desktop"),
     emptyOutDir: true,
     sourcemap: true,
     target: "esnext",

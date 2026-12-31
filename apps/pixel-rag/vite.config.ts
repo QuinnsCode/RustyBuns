@@ -4,7 +4,7 @@
 // SharedArrayBuffer needs cross-origin isolation, so dev and preview send the headers that
 // public/_headers sends on Cloudflare (and the desktop host sends by default).
 import { defineConfig } from "vite";
-import { rustybuns } from "./.rustybuns/vite";
+import { rustybuns } from "./.rustybuns/vite.ts";
 
 const isolation = { "Cross-Origin-Opener-Policy": "same-origin", "Cross-Origin-Embedder-Policy": "require-corp" };
 export default defineConfig({

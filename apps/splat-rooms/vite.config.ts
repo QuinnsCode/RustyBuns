@@ -2,7 +2,7 @@
 // edge, so the "use server" scene actions become proxies that fail and the page
 // shows an empty room list. .rustybuns/vite.ts comes from `rustybuns boundary`.
 import { defineConfig } from "vite";
-import { rustybuns } from "./.rustybuns/vite";
+import { rustybuns } from "./.rustybuns/vite.ts";
 
 export default defineConfig({
   plugins: [rustybuns()],

@@ -3,7 +3,7 @@
 // Web Worker instead. .rustybuns/vite.ts is written by `bunx rustybuns build
 // desktop`: run `bun run desktop:dev` once before `bun run dev`.
 import { defineConfig } from "vite";
-import { rustybuns } from "./.rustybuns/vite";
+import { rustybuns } from "./.rustybuns/vite.ts";
 
 export default defineConfig({
   plugins: [rustybuns()],

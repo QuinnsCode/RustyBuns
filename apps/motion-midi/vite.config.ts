@@ -3,7 +3,7 @@
 // the page renders with the TypeScript engine in the window. .rustybuns/vite.ts comes from
 // `rustybuns boundary`, which `bun run build` runs first.
 import { defineConfig } from "vite";
-import { rustybuns } from "./.rustybuns/vite";
+import { rustybuns } from "./.rustybuns/vite.ts";
 
 export default defineConfig({
   plugins: [rustybuns()],

@@ -12,8 +12,8 @@ function bundledPackages(): Plugin {
     generateBundle() {
       const dirs = new Set<string>();
       for (const id of this.getModuleIds()) { const d = packageDirOf(id); if (d) dirs.add(d); }
-      mkdirSync(resolve(__dirname, ".build"), { recursive: true });
-      writeFileSync(resolve(__dirname, ".build/shell-packages.json"), JSON.stringify([...dirs].sort(), null, 2));
+      mkdirSync(resolve(import.meta.dirname, ".build"), { recursive: true });
+      writeFileSync(resolve(import.meta.dirname, ".build/shell-packages.json"), JSON.stringify([...dirs].sort(), null, 2));
     },
   };
 }
