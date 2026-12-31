@@ -30,6 +30,8 @@ export function fly(from: Vec, vel: Vec, out: Vec, goal: (t: number) => Vec, bor
   }
   return { born, ends: born + (way.length - 1) * STEP, side, tip, way, lost: true };
 }
+/** Seconds one takes to cross `far`: cold off the rail, then lit and gathering way. Near enough for the ear. */
+export const arrives = (far: number): number => { const fast = Math.max(FAST, far / 11); return COLD + (fast - 40) / (PULL * 1.7 * (fast / FAST)) / 2 + far / fast; };
 /** Where it is and which way it points, or null when it isn't flying. */
 export function missileAt(m: Missile, t: number): { at: Vec; nose: Vec; lit: number } | null {
   const k = (t - m.born) / STEP;
