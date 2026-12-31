@@ -91,6 +91,14 @@ const asking = `!!document.querySelector(".guide")?.textContent.includes("Want t
 test.skipIf(!browser)("a new game: the dialog says it's making it, its commit shows, a commit reads Deploy afresh, and Deploy opens its tab", async () => {
   // An empty account: Getting started asks for a repo, and the New game dialog is up.
   await until(`!!document.querySelector("#starter-yes") && ${asking}`, "the New game dialog and Getting started asking");
+  // Its name came with the link, so who sees it is folded away: the line above the button says it, and follows the choice.
+  const who = () => ev(`document.querySelector("#starter-who").textContent`);
+  const pick = (v: string) => ev(`(() => { const s = document.querySelector("#starterform").visibility; s.value = "${v}"; s.dispatchEvent(new Event("change")); })()`);
+  expect(await who()).toContain("anyone can see it");
+  await pick("private");
+  expect(await who()).toContain("Only you can see it");
+  await pick("public");
+  expect(await who()).toContain("anyone can see it");
   await ev(`document.querySelector("#starter-yes").click()`);
   await until(`document.querySelector("#startermsg")?.textContent.includes("Making Moon Golf")`, "the dialog saying it's making the game");
   release();

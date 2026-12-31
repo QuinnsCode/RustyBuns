@@ -9237,16 +9237,20 @@ function wireBackupParts(el, owner, repo, again) {
 function starterDialog(id = "", title = "", visibility = "public") {
   // Named already (eqosys's New game): one button, and the rest is folded away.
   const named = !!(id && title);
-  const d = kitDialog(named ? `Make ${title}` : "New app from the starter", `<p style="margin:0">${named ? "It plays as soon as it is made." : "A small game that already plays, with sign-in and parties in it. Yours to change."}</p>
+  const d = kitDialog(named ? `Make ${title}` : "New app from the starter", `${named ? "" : `<p style="margin:0">A small game that already plays, with sign-in and parties in it. Yours to change.</p>`}
+    <p style="margin:0" id="starter-who" role="status"></p>
     <form id="starterform" style="display:grid;gap:8px">
-      ${named ? "<details><summary>Change its name, or who sees it</summary>" : ""}<label>Name <input name="name" value="${esc(id)}" placeholder="rocket-golf" required minlength="3" maxlength="40" pattern="[a-z0-9]+(-[a-z0-9]+)*" title="small letters and numbers, single dashes between, 3 to 40 long"></label>
+      ${named ? "<details><summary>Change its name, or who sees it</summary><div style='display:grid;gap:8px;margin-top:8px'>" : ""}<label>Name <input name="name" value="${esc(id)}" placeholder="rocket-golf" required minlength="3" maxlength="40" pattern="[a-z0-9]+(-[a-z0-9]+)*" title="small letters and numbers, single dashes between, 3 to 40 long"></label>
       <label>Title <input name="title" value="${esc(title)}" placeholder="Rocket Golf"></label>
-      <label>Who sees it <select name="visibility"><option value="public">Public</option><option value="private"${visibility === "private" ? " selected" : ""}>Private</option></select></label>${named ? "</details>" : ""}
+      <label>Who sees it <select name="visibility"><option value="public">Public</option><option value="private"${visibility === "private" ? " selected" : ""}>Private</option></select></label>${named ? "</div></details>" : ""}
       <p class="formmsg" id="startermsg"></p>
       <div style="display:flex;gap:8px;justify-content:flex-end"><button type="button" class="btn" id="starter-no">Not now</button><button class="btn primary" id="starter-yes">${icon("gamepad-2")}Make it</button></div>
     </form>`);
   d.el.querySelector("#starter-no").addEventListener("click", () => d.close());
   const f = d.el.querySelector("#starterform"), yes = d.el.querySelector("#starter-yes");
+  // Who sees it is said out loud, not only in the fold: a public game is on your profile and in search, and only a public one plays from here.
+  const who = () => { d.el.querySelector("#starter-who").textContent = f.visibility.value === "public" ? "It plays as soon as it is made, and anyone can see it." : "Only you can see it, so it can't play from here until you make it public."; };
+  f.visibility.addEventListener("change", who); who();
   // The wait is said in the dialog, and a failure stays there in its place (#6846).
   const msg = d.el.querySelector("#startermsg");
   f.addEventListener("submit", async (e) => {
