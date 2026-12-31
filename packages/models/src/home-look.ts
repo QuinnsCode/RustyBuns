@@ -14,8 +14,8 @@ type MapName = "grain" | "weave" | "linen" | "brushed" | "speckle";
 
 const STUFF = {
   /** The main cloth (a sofa's, a chair's pad), and the one that goes with it (a throw, a cushion). */
-  cloth: { color: "#a9674a", rough: 0.96, map: "weave", tile: 0.11, bump: 1.2 },
-  cloth2: { color: "#2f6f66", rough: 0.96, map: "weave", tile: 0.11, bump: 1.2 },
+  cloth: { color: "#a9674a", rough: 0.96, map: "weave", tile: 0.11, bump: 0.6 },
+  cloth2: { color: "#2f6f66", rough: 0.96, map: "weave", tile: 0.11, bump: 0.6 },
   piping: { color: "#7d4a34", rough: 0.9 },
   linen: { color: "#e9e2d3", rough: 0.98, map: "linen", tile: 0.3, bump: 0.5 },
   duvet: { color: "#c9b79a", rough: 0.98, map: "linen", tile: 0.3, bump: 0.5 },
