@@ -10,6 +10,7 @@ import type { Biome } from "./regions.ts";
 import type { Kind, Plant } from "./world/flora.ts";
 import { SETS, type Horizon } from "./arena-sets.ts";
 import { buildPocket, POCKETS } from "./pockets.ts";
+import { buildTrain } from "./arena-train.ts";
 
 /** What a floor is: mown turf, sand with ripples and pebbles, sand under a litter of pine needles, or cracked
  * basalt whose seams glow; plain grain for the rest. */
@@ -146,6 +147,7 @@ function seams(seed: number): THREE.CanvasTexture {
 export function floorOf(skin: Skin): Floor {
   if (skin.under !== undefined) return "basalt";
   if (skin.props === "stands") return "turf";
+  if (skin.props === "train") return "grain";
   const c = new THREE.Color(skin.ground);
   if (c.g > c.r * 1.05) return "turf";
   if (skin.props === "trees") return "litter";
@@ -155,7 +157,7 @@ export function floorOf(skin: Skin): Floor {
 export interface Skin {
   name: string;
   sky: number; fog: number; ground: number; line: number; water: number; rim: number; prop: number;
-  props: "stands" | "rocks" | "clouds" | "trees";
+  props: "stands" | "rocks" | "clouds" | "trees" | "train";
   /** What glows far below the ring, if anything (the volcano's lava). */
   under?: number;
   /** A region's biome: what grows round its ring (the open world's plants, src/world/flora.ts). */
@@ -222,16 +224,17 @@ export function buildArena(scene: THREE.Scene, skin: Skin): THREE.Group {
   if (skin.props === "clouds") ring(14, R + 12, (i) => { const m = new THREE.Mesh(new THREE.SphereGeometry(3 + (i % 3), 12, 8), mat(skin.prop, { transparent: true, opacity: 0.8 })); m.position.y = -6 + (i % 4); m.scale.y = 0.45; return m; });
 
   if (pocket) ticks.set(g, buildPocket(g, pocket, R));
+  else if (skin.props === "train") ticks.set(g, buildTrain(g, R, skin, [skyDome(skin), hills(skin, "ridges")]));
   // a stadium's bowl closes the view: no rolling hills over its rim, where one peak in the stands' grey read as a dome
   // in the sky (#3840); a region's own horizon still stands
   else g.add(skyDome(skin, mood?.haze ?? 0), hills(skin, piece?.horizon ?? (skin.props === "stands" ? "flat" : "hills")));
   if (piece) { const tick = piece.build(g, R); if (tick) ticks.set(g, tick); }
   // the lake's bank: a strip of wet sand where the turf meets the water, so the shore isn't a cut
-  const chord = 2 * Math.sin(a) * R;
+  const chord = 2 * Math.sin(a) * R, onTrain = skin.props === "train"; // there it is the tank's water across the boards, with no shore
   const bank = new THREE.Mesh(new THREE.PlaneGeometry(1.1, chord - 0.4), mat(new THREE.Color(skin.ground).lerp(new THREE.Color(0xd8c8a0), 0.6).getHex(), { roughness: 0.75, map: (() => { const t = mottle(33, "sand"); t.repeat.set(1, 6); return t; })() }));
-  bank.rotation.x = -Math.PI / 2; bank.position.set(ARENA.lake.x - 0.35, 0.015, 0); bank.receiveShadow = true; g.add(bank);
+  bank.rotation.x = -Math.PI / 2; bank.position.set(ARENA.lake.x - 0.35, 0.015, 0); bank.receiveShadow = true; if (!onTrain) g.add(bank);
   const foam = new THREE.Mesh(new THREE.PlaneGeometry(0.22, chord - 0.4), new THREE.MeshBasicMaterial({ color: 0xf4f8f8, transparent: true, opacity: 0.55, depthWrite: false }));
-  foam.rotation.x = -Math.PI / 2; foam.position.set(ARENA.lake.x + 0.3, 0.035, 0); g.add(foam);
+  foam.rotation.x = -Math.PI / 2; foam.position.set(ARENA.lake.x + 0.3, 0.035, 0); if (!onTrain) g.add(foam);
 
   // a warm key from the sun's side of the sky, against the cool sky fill and the cool rim behind
   const sun = new THREE.DirectionalLight(mood?.sunColour ?? 0xfff0d8, pocket ? 0.25 : mood?.sunPower ?? 2.5);

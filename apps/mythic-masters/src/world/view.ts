@@ -25,6 +25,7 @@ import { ARENA_R, arenaOf, COLS, explore, explored, gateShut, setTravel, travelO
 import { FEEL_ATTR, groundFeel, groundLook, groundWeights, HEAVE_ATTR, heaveOf, loadGround, moundNoise, WEIGHT_ATTRS, LAYER_COUNT, type Cover } from "./ground.ts";
 import { BLOOD, HUNT_INK, INK, inkMap, type MapView, PAPER } from "./ink-map.ts";
 import { landMarks } from "./land-view.ts";
+import { byLine, SHAY_N } from "./shay.ts";
 import { highRoadsView } from "./highroad-view.ts";
 import { inReach, LINES as TOP_LINES, lipOf, nearTop, SLIDE_V, slideAt } from "./highroad.ts";
 import { alongRoad, ROADS, coldAt, fallsOf, ARCHES, inArch, inGreat, landscape, lookoutNear, type Lookout, LOOKOUTS, GIANTS, LAKES, FORMS, cloakOf, rockOf } from "./landform.ts";
@@ -129,6 +130,8 @@ const ease = (t: number) => t * t * (3 - 2 * t);
 
 /** Who you fight; `hunt` is the sighting-board contract (src/world/hunts.ts) it closes, `title` what the witnesses call it. */
 export interface Foe { id: string; level: number; hunt?: string; title?: string; /** The night's stalker had you (#4387): it strikes first. */ caught?: boolean; /** You tracked it to its ring (tracks.ts): its signs are a little easier. */ tracked?: boolean; /** The arena look it fights in, if not its region's (a pack's lair). */ at?: string }
+/** Something that carries you, this frame: where on it you stand, which way it runs (0 is +x) and how much it climbs a metre. */
+export interface Carried { x: number; y: number; z: number; yaw: number; rise: number }
 export interface WorldHooks {
   /** Dusk on a journey's first night (night.ts): true once, so Gary walks it with you. */
   firstNight?(): boolean;
@@ -603,7 +606,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
   const litter = litterOf();
   const grounds = groundView(group, camera, hooks.cleared, () => (isle ? [] : hooks.cases?.marks?.(me.region) ?? [])); // each keeper's and mythic's own land round its den (#8262)
   /** Open ground whose piece has fully risen, where things may grow: not on a town's lot. */
-  const grows = (x: number, z: number) => { const g = regionAt(x, z), open = openRegions(beaten); return g && open.has(g.n) && rise[g.n] === 1 && !onLot(x, z) && !onLodge(x, z) && !alongRoad(g.n, x, z, 3, 10) && !cityAt(x, z, 5) && !rooted(x, z) && !(g.n === PINE_N && (cleared(x, z) || trailDist(PINE_N, x, z) < SUGAR_W - 1.2)) ? g : undefined; };
+  const grows = (x: number, z: number) => { const g = regionAt(x, z), open = openRegions(beaten); return g && open.has(g.n) && rise[g.n] === 1 && !onLot(x, z) && !onLodge(x, z) && !alongRoad(g.n, x, z, 3, 10) && !(g.n === SHAY_N && byLine(x, z)) && !cityAt(x, z, 5) && !rooted(x, z) && !(g.n === PINE_N && (cleared(x, z) || trailDist(PINE_N, x, z) < SUGAR_W - 1.2)) ? g : undefined; };
   /** Plants only grow on a piece that has fully risen. */
   function regrow() {
     scatterFlora(plants, near.at.x, near.at.z, HOLE - 10, (x, z) => (grounds.taken(x, z) || inSight(x, z) ? undefined : grows(x, z)), (x, z) => patchY(near, x, z) ?? fineY(x, z), w, waterLevel);
@@ -812,6 +815,9 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
   // under your feet, and you fall when you jump off one.
   const highs = highRoadsView(group, risenY, (n) => rockOf(n, 0x8a8580));
   let youY = NaN, fallV = 0, fellFrom = 0, slideV = 0;
+  /** What carries you (the Shay's flatcar): where you stand on it, which way it runs and how steeply. Your feet and your line-up's are on its boards. */
+  let aboard: Carried | null = null;
+  const boardsY = (x: number, z: number) => { if (!aboard) return undefined; const dx = x - aboard.x, dz = z - aboard.z, a = dx * Math.cos(aboard.yaw) + dz * Math.sin(aboard.yaw); return Math.abs(a) < 7 && Math.hypot(dx, dz) < 7.2 ? aboard.y + a * aboard.rise : undefined; };
   const hereRoad = (x = me.x, z = me.z) => { const r = ROADS.get(me.region); return inReach(r, x, z) ? r : undefined; };
   /** The planks of the high road at (x, z) that somebody at height `from` can step on to. */
   const highY = (x: number, z: number, from = youY) => highs.deckY(me.region, x, z, Number.isNaN(from) ? Infinity : from + 1.1);
@@ -827,7 +833,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
   const holds = (t: Parameters<typeof has>[1]) => has(hooks.tools?.log() ?? null, t);
   /** Deep, slow water is under you and the canoe is yours; never on planks or on the high road, where you have a height of your own. */
   function float() {
-    if (!holds("canoe") || hereRoad()) { afloat = false; return; }
+    if (aboard || !holds("canoe") || hereRoad()) { afloat = false; return; }
     const l = waterLevel(me.x, me.z), ax = me.x + Math.cos(facing) * 2, az = me.z + Math.sin(facing) * 2, next = waterLevel(ax, az);
     afloat = floats(afloat, l - footY(me.x, me.z, NaN), next > fineY(ax, az) ? Math.abs(next - l) : 0);
   }
@@ -844,6 +850,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
   }
   /** Your height this frame: on what you stand on, or falling to it. */
   function standAt(dt: number): number {
+    if (aboard) { fallV = 0; return (youY = aboard.y); }
     if (afloat) { fallV = 0; return (youY = waterLevel(me.x, me.z) + titans.tide); }
     const r = hereRoad();
     if (snap || !r || Number.isNaN(youY)) { fallV = 0; return (youY = footY(me.x, me.z, NaN)); }
@@ -1693,7 +1700,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
   const onPier = (x: number, z: number) => ports.some((p) => onDock(p.slip, x, z));
   const pierY = (x: number, z: number) => { for (const p of ports) { const y = p.view.deck(x, z); if (y !== undefined) return y; } return undefined; };
   /** Where you and your line-up stand on the continent: the ground, or a pier's deck over it. */
-  const footY = (x: number, z: number, from = youY) => { const p = ROADS.get(me.region)?.pool; return Math.max(onFloor(x, z), pierY(x, z) ?? -0.6, deckY(x, z) ?? -0.6, highY(x, z, from) ?? -0.6, onLake(p, x, z) ? p.level - 1.1 : -0.6); }; // over your depth you float
+  const footY = (x: number, z: number, from = youY) => { const p = ROADS.get(me.region)?.pool; return Math.max(onFloor(x, z), pierY(x, z) ?? -0.6, deckY(x, z) ?? -0.6, boardsY(x, z) ?? -0.6, highY(x, z, from) ?? -0.6, onLake(p, x, z) ? p.level - 1.1 : -0.6); }; // over your depth you float
   interface Isle { port: Port; w: World; slip: ReturnType<typeof isleSlip>; view: ReturnType<typeof isleView>; places: ReturnType<typeof poiView>; at: { x: number; z: number }; you: Bearer; armed: boolean; lair?: { x: number; z: number; armed: boolean } }
   const ISLE_OPEN: ReadonlySet<number> = new Set([ISLE_N]);
   let isle: Isle | null = null, sailing = false, portArmed = true;
@@ -2245,6 +2252,18 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
     hue(n: number) { colour = n; if (bearer) bearer.colour = n; },
     /** Draw the friends in this region where they are now (an empty list clears them); call it once a frame after `update`. */
     friends(list: readonly Friend[], dt: number) { company = list; drawFriends(list, dt); },
+    /** You are carried: call it every frame before `update`. Null puts you down, at `off` when it is given. */
+    ride(on: Carried | null, off?: { x: number; z: number }) {
+      if (on) {
+        yaw = aboard ? yaw + Math.atan2(Math.sin(on.yaw - aboard.yaw), Math.cos(on.yaw - aboard.yaw)) : on.yaw + Math.PI / 2; // the view turns with it, and starts out looking ahead
+        for (const e of trek(me, trekAt, on.x - me.x, on.z - me.z, beaten, hooks.cleared)) say(e);
+        me.x = on.x; me.z = on.z; facing = on.yaw;
+        // your line-up stands in a row behind you, on the boards
+        if (!aboard) crumbs = [];
+        crumbs = Array.from({ length: 9 }, (_, i) => ({ x: on.x - Math.cos(on.yaw) * i * 0.75, z: on.z - Math.sin(on.yaw) * i * 0.75, yaw: on.yaw }));
+      } else if (aboard && off) { me.x = off.x; me.z = off.z; trekAt.band = bandAt(off.x, off.z); youY = NaN; crumbs = []; }
+      aboard = on;
+    },
     /** The faction people to mark on the corner map and the big one: a diamond for a quest step, a dot for a post. */
     pins(list: readonly MapPin[]) { pins = list; },
     /** The room's clock in seconds (src/net/party.ts worldClock), before `update`: the wilds circle their dens, the sun and
@@ -2387,7 +2406,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
       const { fx: fx0, sx: sx0 } = push(keys, stick);
       // Any move skips the shot of a rising piece; you don't walk blind while it plays.
       if (shot && (fx0 || sx0) && shot.t < shot.end - EASE_CAM) shot.t = shot.end - EASE_CAM;
-      const held = shot || sailing || titans.taken, fx = held ? 0 : fx0, sx = held ? 0 : sx0;
+      const held = shot || sailing || aboard || titans.taken, fx = held ? 0 : fx0, sx = held ? 0 : sx0;
       speed = 0;
       float();
       // yaw 0 looks north (-z).
@@ -2480,7 +2499,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
       const caught = dread >= 1 && stalker ? roamers.get(stalker.den)?.c : undefined;
       if (dread >= 1) { dread = 0; stalkerDen = null; }
       const safe = dark && !!tonight && safeD === 0; // on a lit path, at a house or by a fire: nothing touches you
-      const met = caught ?? (!shot && !peace && !safe && !(youY - onFloor(me.x, me.z) > 3) && !titans.on && meet(me, [...roamers.values()].map((r) => r.c), new Set(calm.keys()), dark && !shelter ? (holds("lamp") ? LAMP_MEET_R : NIGHT_MEET_R) : undefined));
+      const met = aboard ? undefined : caught ?? (!shot && !peace && !safe && !(youY - onFloor(me.x, me.z) > 3) && !titans.on && meet(me, [...roamers.values()].map((r) => r.c), new Set(calm.keys()), dark && !shelter ? (holds("lamp") ? LAMP_MEET_R : NIGHT_MEET_R) : undefined));
       dreadEl.style.opacity = Math.min(1, Math.max(dread * 1.6, titans.fear * 0.55)).toFixed(3);
       if (met) {
         calm.set(met.den, performance.now() + CALM_MS);

@@ -12,6 +12,7 @@
 // All of it comes from the seed and the bundled coarse ground, never from what is loaded, so a party sees the same land.
 import { clamp, lerp } from "@rustybuns/util";
 import { REGIONS } from "../regions.ts";
+import { byLine, knobAt, SHAY_N } from "./shay.ts";
 import { hillAt, inReach, offRoad, SITES, standRoad, type HighRoad } from "./highroad.ts";
 import { HUNTS } from "./hunts.ts";
 import { LODGES } from "./lodges.ts";
@@ -360,6 +361,7 @@ export const LANDFORM: Landform = {
     let h = shaped(n, form, x, z);
     const road = ROADS.get(n);
     if (road) { const hill = hillAt(road, x, z); if (hill.own > 0) h = Math.max(lerp(h, 0, hill.own), hill.h) * smooth(7, 18, offTrail(n, x, z)); }
+    if (n === SHAY_N) h += knobAt(x, z); // Bald Knob, where the Shay's line ends
     // The land falls to a lake's beach.
     for (const l of nearLakes(x, z)) h *= smooth(l.r * 1.15, l.r * 2.2, Math.hypot(l.x - x, l.z - z));
     for (const p of nearPlaces(x, z)) {

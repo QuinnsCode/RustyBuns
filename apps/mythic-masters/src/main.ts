@@ -651,7 +651,7 @@ const kindness = () => (trip && journey ? kindnessOf({ region: trip.region.n, ki
 let yourHand: ReturnType<typeof closeIn> | null = null;
 const bindable = (t: Trip | null) => !!t && t.kind !== "deadly" && t.kind !== "rival";
 /** A faction's creature as the fight names it: what its holder calls it, then what it is ("Asset 14, Wampus Cat"). */
-const rivalFoe = (f: FactionFoe): Foe => ({ id: f.id, level: f.level, title: f.title ? `${f.title}, ${creature(f.id).name}` : undefined });
+const rivalFoe = (f: FactionFoe): Foe => ({ id: f.id, level: f.level, ...(f.at && { at: f.at }), title: f.title ? `${f.title}, ${creature(f.id).name}` : undefined });
 
 /** A practice fight: `a` (you, unless `watch`) against `b`. With `mates` (`?with=`) or `foes` (`?and=`) it's a team
  * fight, every fighter but you a bot, the way a co-op round against a wild one plays (#4401). */
@@ -1547,7 +1547,8 @@ function stepRoad(now: number) {
 // The evenings (src/evening-desk.ts): stories beside the trail.
 const evenings = eveningDesk(scene, (x, z) => world.groundAt(x, z), camera, $("#worldHud"), {
   journey: () => journey, pose: world.pose, dark: () => world.ambient().night > 0.5,
-  busy: () => !!(sheet || talking || camp || director.beat || world.hunted) || !world.shown || world.foe() < 25,
+  busy: (aboard) => !!(sheet || talking || camp || director.beat || world.hunted) || !world.shown || (!aboard && world.foe() < 25),
+  ride: world.ride, say: (l) => world.note(esc(l), 6000),
   wait: () => (online ? undefined : () => world.waitFor(21)),
   turn: turnThen, show: (t) => { keys.clear(); sheet = t; drawSheet(); }, saved: () => saveJourney(), murmur: (line) => murmur(line),
 });
@@ -3727,7 +3728,7 @@ Object.assign(window, {
       fought: (id: string, won: boolean) => { const s = leaderOf(id), said = journey && s ? rivalSays({ leader: id, team: [], i: 0 }, won) : ""; sheet = null; drawSheet(); return said; },
     },
     /** The evenings (src/evening-desk.ts): `state()` each story, its step and its open spots; `face("portage/two")` walks up to one, `reply(id)` answers, `where(id)` its ground. */
-    evenings: { state: evenings.state, face: evenings.face, where: evenings.where, reply: (id: string) => answerSheet(id) },
+    evenings: { state: evenings.state, face: evenings.face, where: evenings.where, train: evenings.train, hurry: evenings.hurry, reply: (id: string) => answerSheet(id) },
     /** The believers (src/believers.ts): `state()` each group, its camp's fire id and what it last saw (sections cleared,
      * undefined before you meet them) and the visit open now; `sit(id)` sits you at group id's camp as if you walked up. */
     believers: {
