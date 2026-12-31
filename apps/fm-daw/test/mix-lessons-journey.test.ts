@@ -5,7 +5,7 @@ import { expect, setDefaultTimeout, test } from "bun:test";
 import { load, openTab } from "../../../scripts/chrome.ts";
 import { chrome, hasChrome, useBrowser, vite, waitFor } from "./browser-kit.ts";
 
-setDefaultTimeout(120_000); // slow: eleven page loads, and the song rendered in a worker on nine of them
+setDefaultTimeout(120_000); // slow: fourteen page loads, and the song rendered in a worker on twelve of them
 useBrowser("--autoplay-policy=no-user-gesture-required");
 
 /** Each lesson, its figure, the sliders to move by their label (or a button to press), and what the readout then says. */
@@ -20,6 +20,9 @@ const WALK = [
   { id: "mix-comp", figure: "mix-comp", move: { Ratio: 1 }, says: /Most taken off0\.0 dB.*Peak-5\.6 → -5\.6 dBFS/ },
   { id: "mix-comp-two", figure: "mix-comp-two", press: "Uneven bass", move: { Release: 23 }, says: /12\.0 → 3\.\d dB.*The notes sit at one level/ },
   { id: "mix-room", figure: "mix-room", move: { "Pad reverb": 0 }, says: /Pad, at 1\.00 × the even distance.*Reverb after one beat-20\.3 dB/ },
+  { id: "mix-delay", figure: "mix-delay", move: { Nudge: 40 }, says: /Delay421 ms.*Echoes until 60 dB down10.*40 ms late/ },
+  { id: "mix-bus", figure: "mix-bus", press: "On the bus", move: {}, says: /The pad moves by4\.2 dB.*It dips each time the drums hit/ },
+  { id: "mix-small", figure: "mix-small", press: "Phone", move: { "Bass drive": 12 }, says: /The bass on a phone-22\.5 dB/ },
 ] as const;
 
 test.skipIf(!hasChrome)("the mixing lessons on a phone: each figure plays the song and answers its controls", async () => {
