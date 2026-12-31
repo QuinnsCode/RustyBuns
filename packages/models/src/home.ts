@@ -7,6 +7,7 @@ import { mulberry32 } from "@rustybuns/util";
 import { BATH } from "./home-bath.ts";
 import { KITCHEN } from "./home-kitchen.ts";
 import { LIVING } from "./home-living.ts";
+import { STUDY } from "./home-study.ts";
 import { both, cupboards, legs, Q, type Spot, type Thing } from "./home-kit.ts";
 import { bar, bent, board, bowed, holed, homeLook, lathed, made, piping, ring, soft, tinted, type Bit, type HomeColors, type HomeLook, type V3 } from "./home-look.ts";
 import { HOME, type HomeId } from "./home-ids.ts";
@@ -223,7 +224,7 @@ const THINGS = {
     },
     spots: () => [{ does: "stand", at: [0, 0, -0.58], yaw: Math.PI, hands: [[-0.1, 0.82, -0.05], [0.1, 0.82, -0.05]] }],
   },
-  ...KITCHEN, ...BATH, ...LIVING,
+  ...KITCHEN, ...BATH, ...LIVING, ...STUDY,
 } satisfies Record<HomeId, Thing>;
 
 const widthOf = (id: HomeId, wide?: number) => { const [least, usual, most] = HOME[id].wide; return Math.min(most, Math.max(least, wide ?? usual)); };

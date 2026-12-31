@@ -9,8 +9,8 @@ export interface HomeFacts {
   main: Paints;
   /** Triangles it may cost, up close and from across a room. */
   budget: readonly [near: number, far: number];
-  /** Where it goes: on the floor (left out), on a wall, on top of something. */
-  goes?: "wall" | "top";
+  /** Where it goes: on the floor (left out), on a wall, on top of something, from the ceiling. */
+  goes?: "wall" | "top" | "ceiling";
   /** How high its foot usually is, metres. Its spots count from its own foot, so the floor is this far under them. */
   up?: number;
 }
@@ -60,6 +60,16 @@ export const HOME = {
   wardrobe: { wide: [1.1, 1.2, 2.4], main: "paint", budget: [4200, 420] },
   "chest-of-drawers": { wide: [0.7, 0.9, 1.3], main: "wood", budget: [2600, 280] },
   "tv-bench": { wide: [1.2, 1.6, 2.2], main: "wood", budget: [1800, 260] },
+  tv: { wide: [0.9, 1.25, 1.65], main: "iron", budget: [900, 320], goes: "top", up: 0.45 },
+  "hanging-lamp": { wide: [0.3, 0.45, 0.6], main: "enamel", budget: [2600, 420], goes: "ceiling", up: 1.5 },
+  "place-setting": { wide: [0.42, 0.42, 0.42], main: "cloth2", budget: [4200, 420], goes: "top", up: 0.745 },
+  "washing-machine": { wide: [0.6, 0.6, 0.6], main: "enamel", budget: [5200, 420] },
+  "desk-chair": { wide: [0.62, 0.62, 0.62], main: "cloth", budget: [5000, 480] },
+  computer: { wide: [0.58, 0.58, 0.58], main: "iron", budget: [2600, 320], goes: "top", up: 0.74 },
+  laptop: { wide: [0.33, 0.33, 0.33], main: "steel", budget: [1900, 240], goes: "top", up: 0.74 },
+  "coat-hooks": { wide: [0.7, 0.9, 1.6], main: "wood", budget: [7000, 420], goes: "wall", up: 0.86 },
+  "upright-piano": { wide: [1.5, 1.5, 1.5], main: "wood", budget: [6000, 420] },
+  "piano-stool": { wide: [0.5, 0.6, 0.8], main: "cloth", budget: [2200, 160] },
 } as const satisfies Record<string, HomeFacts>;
 export type HomeId = keyof typeof HOME;
 export const HOME_IDS = Object.keys(HOME) as HomeId[];
