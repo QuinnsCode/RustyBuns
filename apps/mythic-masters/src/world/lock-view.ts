@@ -6,7 +6,7 @@ import * as THREE from "three";
 import { clamp } from "@rustybuns/util";
 import { buildRock } from "./cave-view.ts";
 import { alongTunnel, chamberFloor, type P3 } from "./caves.ts";
-import { isOpen, TUNES, type Beast, type Device, type Lock, type LockEvent, type Run, type State, type Way } from "./locks.ts";
+import { isOpen, SAYS, TUNES, type Beast, type Device, type Lock, type LockEvent, type Run, type State, type Way } from "./locks.ts";
 import { lockSounds } from "./lock-sound.ts";
 import { grown } from "./formations.ts";
 import { stony } from "./stony.ts";
@@ -219,6 +219,7 @@ export function buildLock(l: Lock, loudness: () => number) {
       g.add(m, new THREE.Mesh(new THREE.TorusGeometry(0.6, 0.04, 6, 24).rotateX(Math.PI / 2).translate(0, 0.06, 0), glow(NOTE_COLOR[k]!)));
       lamps.push({ mesh: m, note: k, room: d.room, until: 0 });
     },
+    seat: (g) => { g.add(rod(0.52, 0.5, wood, 0, 0.25), rod(0.46, 0.04, mat(0xa88a62), 0, 0.52)); },
     post: (g, d) => {
       const horn = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.1, 0.8, 16, 1, true).rotateX(-1.1), mat(BRASS, { metalness: 0.6, side: THREE.DoubleSide })); horn.position.set(0, 1.4, -0.15);
       const eye = new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 8), glow(0x40302a)); eye.position.set(0, 1.95, 0); g.add(rod(0.07, 1.2, wood, 0, 0.6), horn, eye);
@@ -303,7 +304,7 @@ export function buildLock(l: Lock, loudness: () => number) {
   /** Runs `f` `secs` from now, while you are still in here. */
   const later = (secs: number, f: () => void) => answers.push({ at: clock + secs, run: f });
   const flash = (room: number, note: number) => { for (const x of lamps) if (x.room === room && x.note === note) x.until = clock + 0.45; };
-  function sing(room: number) { TUNES[room]?.forEach((k, i) => later(0.3 + i * 0.75, () => { sound.note(k); flash(room, k); })); }
+  function sing(room: number) { let at = 0.3; for (const k of TUNES[room] ?? []) { later(at, () => { sound.note(k); flash(room, k); }); at += k === 3 ? 1.5 : 0.75; } }
   /** The mouth of way `id` pulses once for each knock it answers with. */
   const pulses: { light: THREE.PointLight; at: number }[] = [];
   function answer(id: string, n: number, after: number) {
@@ -313,6 +314,9 @@ export function buildLock(l: Lock, loudness: () => number) {
   }
   const KNOCKS: Record<string, [string, number][]> = { k0: [["drip", 3]], k1: [["loop1", 2], ["fork", 3]], k2: [["loop3", 1], ["loop2", 2], ["deep", 3]] };
 
+  /** It says its four things from behind the slab, a breath between each. */
+  function says() { let at = 1; for (const n of SAYS) { answer("last", n, at); at += n * 0.42 + 1.2; } }
+
   return {
     group,
     /** The height you are drawn at: on the floor, or floating with your head out where the water is deep. */
@@ -321,14 +325,15 @@ export function buildLock(l: Lock, loudness: () => number) {
     depth: (at: P3) => Math.max(0, W - at.y),
     /** What a run's event looks and sounds like. */
     show(e: LockEvent, r: Run) {
-      if (e.kind === "room") { if (e.omen) { felt = 0; feltIn = l.rock.chambers[e.room]!; sound.omen(); } if (l.n === 8) sing(e.room); if (l.n === 9 && e.room === 4 && !r.s.k) later(1.4, () => sound.cry()); }
+      if (e.kind === "room") { if (e.omen) { felt = 0; feltIn = l.rock.chambers[e.room]!; sound.omen(); } if (l.n === 8) sing(e.room); if (l.n === 4 && e.room === 3) says(); if (l.n === 9 && e.room === 4 && !r.s.k) later(1.4, () => sound.cry()); }
       if (e.kind === "loop") sound.knock(2);
       if (e.kind === "use") {
         const d = e.device;
         if (d.look === "note") { const k = ["low", "mid", "high"].indexOf(d.word); sound.note(k); flash(d.room, k); if (e.say === 2) sound.grind(); }
         else if (d.look === "post") sing(d.room);
         else if (d.look === "horn") { if (e.say) sound.call(); else later(1, () => sound.cry()); }
-        else if (d.look === "log") { sound.knock(d.id === "k3" ? r.s.k3 ?? 0 : 1); (KNOCKS[d.id] ?? []).forEach(([id, n], i) => answer(id, n, 1 + i * 1.7)); if (d.id === "k3" && r.s.k3 === 3) sound.grind(); }
+        else if (d.look === "log") { sound.knock(d.id === "k3" ? r.s.n || 1 : 1); (KNOCKS[d.id] ?? []).forEach(([id, n], i) => answer(id, n, 1 + i * 1.7)); }
+        else if (d.look === "seat") { if (!e.changed) { if (!e.say) says(); } else if (e.say === SAYS.length) sound.grind(); else if (e.say > SAYS.length) sound.omen(); else sound.clunk(); }
         else if (d.look !== "sign" && e.changed) sound.clunk();
       }
     },
