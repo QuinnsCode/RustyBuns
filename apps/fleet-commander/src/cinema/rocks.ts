@@ -30,6 +30,14 @@ const longOf = (shape: number): Vec => [1, 0.62 + chance(shape, 1) * 0.3, 0.7 + 
 const SHAPES = 5;
 /** How a rock lies. */
 export const lies = (r: Rock) => new THREE.Euler(r.seed * 1.7, r.seed * 2.9, r.seed * 0.7);
+/** How far round it has turned `on` seconds into its turn, about its own axis. A pebble takes seconds, a mountain many
+ *  minutes. The axis is the one its other two sides are most alike round, so a long one rolls and never sweeps out into
+ *  a lane that was cleared for a hull or a lens. */
+export function turned(r: Rock, on: number, q = new THREE.Quaternion()): THREE.Quaternion {
+  const own = longOf(r.seed % SHAPES), [x, y, z] = [0, 1, 2].map((i) => own[i]! * (r.long?.[i] ?? 1)) as [number, number, number], unlike = [Math.abs(Math.log(y / z)), Math.abs(Math.log(z / x)), Math.abs(Math.log(x / y))], least = unlike.indexOf(Math.min(...unlike)), way = chance(r.seed, 51) < 0.5 ? -1 : 1;
+  return q.setFromAxisAngle(AXES[least]!, way * on * (0.6 + chance(r.seed, 52) * 0.8) * (0.9 / (1 + r.r * 0.35)));
+}
+const AXES = [new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, 1)] as const;
 /** How far its surface is from its middle, going `way` (a unit vector of the world). */
 export function surface(r: Rock, way: Vec): number {
   const shape = r.seed % SHAPES, own = longOf(shape), l: Vec = r.long ? [own[0] * r.long[0], own[1] * r.long[1], own[2] * r.long[2]] : own, e = new THREE.Vector3(...way).applyQuaternion(new THREE.Quaternion().setFromEuler(lies(r)).invert());
@@ -74,19 +82,19 @@ function shapeOf(level: 0 | 1 | 2 | 3, seed: number): THREE.BufferGeometry {
 
 /** Where shells land on it (its own space) and when: molten there, and cracks running out from it. */
 function heated(hits: readonly { at: number; where: THREE.Vector3 }[], size: number) {
-  const u = { uT: { value: 0 }, uSize: { value: size }, uHeat: { value: Array.from({ length: 6 }, (_, i) => { const h = hits[i]; return h ? new THREE.Vector4(h.where.x, h.where.y, h.where.z, h.at) : new THREE.Vector4(0, 0, 0, 1e9); }) } };
+  const u = { uT: { value: 0 }, uSize: { value: size }, uMelt: { value: 1 }, uHeat: { value: Array.from({ length: 6 }, (_, i) => { const h = hits[i]; return h ? new THREE.Vector4(h.where.x, h.where.y, h.where.z, h.at) : new THREE.Vector4(0, 0, 0, 1e9); }) } };
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.96, metalness: 0.04 });
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, u);
     sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vRock;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvRock = position;");
-    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", `#include <common>\nvarying vec3 vRock; uniform float uT, uSize; uniform vec4 uHeat[6];\n${NOISE}`)
+    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", `#include <common>\nvarying vec3 vRock; uniform float uT, uSize, uMelt; uniform vec4 uHeat[6];\n${NOISE}`)
       .replace("#include <normal_fragment_maps>", /* glsl */ `#include <normal_fragment_maps>
         { float rough = fbm(vRock * 21.) * .02 + fbm(vRock * 60.) * .007; vec3 px = dFdx(-vViewPosition), py = dFdy(-vViewPosition), r1 = cross(py, normal), r2 = cross(normal, px); float det = dot(px, r1), k = length(px) + 1e-6; normal = normalize(abs(det) * normal - sign(det) * (dFdx(rough) * r1 + dFdy(rough) * r2) * uSize); }`)
       .replace("#include <emissivemap_fragment>", /* glsl */ `{ float glow = 0., scorch = 0., n = fbm(vRock * 7.), seam = 1. - abs(2. * fbm(vRock * 3.1 + 5.) - 1.);
         for (int i = 0; i < 6; i++) { float age = uT - uHeat[i].w; if (age < 0.) continue; float d = length(vRock - uHeat[i].xyz) + (n - .5) * .16;
           float pool = smoothstep(.24, .03, d) * (.35 + .65 * exp(-age * .16)), run = pow(seam, 34.) * smoothstep(age * .42, age * .42 - .25, d) * exp(-age * .5) * .4;
           glow = max(glow, max(pool, run)); scorch = max(scorch, smoothstep(.42, .1, d)); }
-        diffuseColor.rgb *= 1. - scorch * .6; totalEmissiveRadiance += burn(glow * (.5 + n * .55)) * .8; }`);
+        diffuseColor.rgb *= 1. - scorch * mix(-.25, .6, uMelt); totalEmissiveRadiance += burn(glow * (.5 + n * .55)) * .8 * uMelt; }`);
   };
   return { m, u };
 }
@@ -109,7 +117,7 @@ export class Breaking {
   private d = new THREE.Object3D();
   private first: number;
 
-  constructor(readonly rock: Rock, ice = false) {
+  constructor(readonly rock: Rock, ice = false, /** It turns until the first shell lands. */ private readonly turns = false, /** Shells raise steam off its ice, and no glow. */ cold = false) {
     const { group: g } = this, shape = rock.seed % SHAPES, l = longOf(shape), shells = rock.shelled ?? [], gone = rock.gone ?? Infinity;
     g.position.set(...rock.at); g.rotation.copy(lies(rock)); g.scale.setScalar(rock.r); if (rock.long) g.scale.multiply(this.d.position.set(...rock.long));
     const thrown = rock.r / (rock.hard ?? 1);
@@ -118,6 +126,7 @@ export class Breaking {
     const hits = shells.map((s) => ({ at: s.at, where: own(s.way).multiplyScalar(surface(rock, s.way) / rock.r).divide(new THREE.Vector3(...(rock.long ?? [1, 1, 1]))) }));
     this.heat = heated(hits, rock.r);
     if (ice) { this.heat.m.color.setRGB(1.05, 1.5, 2.05); this.heat.m.roughness = 0.5; }
+    if (cold && !rock.iron) this.heat.u.uMelt.value = 0;
     if (rock.tint) this.heat.m.color.multiply(new THREE.Color(rock.tint));
     if (!hits.length) hits.push({ at: gone, where: new THREE.Vector3(-0.8, 0, 0) });
     const shot = hits.reduce((n, h) => n.sub(h.where), new THREE.Vector3()).normalize();
@@ -194,6 +203,8 @@ export class Breaking {
   at(t: number) {
     const on = t >= this.first, d = this.d, age = Math.max(0, t - (this.rock.gone ?? Infinity)), /* A hard shove, and then a drift. */ shove = age * 0.3 + 5 * (1 - Math.exp(-age / 4)), q = new THREE.Quaternion(), arm = new THREE.Vector3();
     this.heat.u.uT.value = t;
+    // It comes round to where the first shell was aimed just as that lands.
+    if (this.turns) this.group.quaternion.setFromEuler(lies(this.rock)).multiply(turned(this.rock, Math.min(0, t - this.first), q));
     this.whole.visible = !on; this.rubble.visible = on;
     for (const p of this.parts) {
       const { mesh: m, lump: o } = p, free = Math.max(0, t - p.from);
@@ -212,21 +223,27 @@ export class Breaking {
 }
 
 const WHITE = new THREE.Color(1, 1, 1);
+/** Rocks under this drift. A bigger one only turns, so no lane that was cleared fills up. */
+const SMALL = 12;
+/** How many seconds' worth of drift a small rock has made: none halfway through a film, so it strays as little as it can. */
+const drifted = (r: Rock, t: number) => (t - 95) * (0.6 + chance(r.seed, 53) * 0.8);
 /** Every rock that stays whole. Each is cut as finely as it looks big in the shot: four hundred at full detail is ten
  *  million triangles, most of them pebbles or behind the camera, and seconds a frame without a graphics card. */
 export class Field {
   readonly group = new THREE.Group();
-  private stones: { at: THREE.Vector3; r: number; shape: number; m: THREE.Matrix4; tint: THREE.Color | null; blown: Rock["blown"] }[];
+  private stones: { at: THREE.Vector3; r: number; shape: number; m: THREE.Matrix4; tint: THREE.Color | null; blown: Rock["blown"]; rock: Rock }[];
   private tinted: boolean;
-  private now = { at: new THREE.Vector3(), m: new THREE.Matrix4() };
+  private now = { at: new THREE.Vector3(), m: new THREE.Matrix4(), q: new THREE.Quaternion(), turn: new THREE.Matrix4() };
   private cuts: THREE.InstancedMesh[][];
   private view = new THREE.Matrix4();
   private seen = new THREE.Frustum();
   private ball = new THREE.Sphere();
-  constructor(rocks: readonly Rock[], ice = false) {
+  private spare = new THREE.Quaternion();
+  private size = new THREE.Vector3();
+  constructor(rocks: readonly Rock[], ice = false, /** They turn, and the small ones drift this far a second. */ private readonly adrift?: Vec) {
     const skin = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: ice ? 0.5 : 0.96, metalness: 0.04 }), d = new THREE.Object3D();
     if (ice) skin.color.setRGB(1.05, 1.5, 2.05);
-    this.stones = rocks.map((r) => { d.position.set(...r.at); d.rotation.copy(lies(r)); d.scale.setScalar(r.r); if (r.long) d.scale.multiply(new THREE.Vector3(...r.long)); d.updateMatrix(); return { at: d.position.clone(), r: r.r * Math.max(1, ...(r.long ?? [])), shape: r.seed % SHAPES, m: d.matrix.clone(), tint: r.tint ? new THREE.Color(r.tint) : null, blown: r.blown }; });
+    this.stones = rocks.map((r) => { d.position.set(...r.at); d.rotation.copy(lies(r)); d.scale.setScalar(r.r); if (r.long) d.scale.multiply(new THREE.Vector3(...r.long)); d.updateMatrix(); return { at: d.position.clone(), r: r.r * Math.max(1, ...(r.long ?? [])), shape: r.seed % SHAPES, m: d.matrix.clone(), tint: r.tint ? new THREE.Color(r.tint) : null, blown: r.blown, rock: r }; });
     this.tinted = rocks.some((r) => r.tint);
     this.cuts = ([0, 1, 2, 3] as const).map((level) => rockShapes(level).map((geo, k) => {
       const m = new THREE.InstancedMesh(geo, skin, Math.max(1, this.stones.filter((s) => s.shape === k).length));
@@ -244,9 +261,12 @@ export class Field {
     for (const s of this.stones) {
       // Blown clear: a hard shove, and then a drift.
       const age = s.blown ? t - s.blown.at : 0, k = age > 0 ? age * 0.35 + 3.5 * (1 - Math.exp(-age / 2.5)) : 0, [gx, gy, gz] = s.blown?.way ?? [0, 0, 0], at = now.at.copy(s.at); now.m.copy(s.m);
+      if (this.adrift && s.r < SMALL) { const far = drifted(s.rock, t); at.x += this.adrift[0] * far; at.y += this.adrift[1] * far; at.z += this.adrift[2] * far; now.m.setPosition(at); }
       if (k) { at.x += gx * k; at.y += gy * k; at.z += gz * k; now.m.setPosition(at); }
       const tall = s.r / (Math.max(1, at.distanceTo(camera.position) - s.r) * half), there = this.seen.intersectsSphere(this.ball.set(at, s.r * 1.7));
       if (!there && s.r < 12) continue;
+      // Turned in its own space, before it is stretched and laid in place, so its skin keeps its shape.
+      if (this.adrift) { const own = longOf(s.shape), [a, b, c] = s.rock.long ?? own.map(() => 1); now.turn.makeRotationFromQuaternion(now.q.setFromEuler(lies(s.rock)).multiply(turned(s.rock, t, this.spare))).scale(this.size.set(a!, b!, c!).multiplyScalar(s.rock.r)).setPosition(at); now.m.copy(now.turn); }
       const m = this.cuts[tall < 0.012 || (!there && s.r < 20) ? 3 : !there || tall < 0.04 ? 2 : tall < 0.16 ? 1 : 0]![s.shape]!;
       if (this.tinted) m.setColorAt(m.count, s.tint ?? WHITE);
       m.setMatrixAt(m.count++, now.m);

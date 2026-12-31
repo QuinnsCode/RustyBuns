@@ -139,6 +139,11 @@ export interface Staging {
   hazards?: Hazards;
   /** How much the camera is held by hand, 0 to 1. */
   hand?: number;
+  /** It is played as in a real vacuum. Drives burn only while a ship gathers way and bow jets fire as she loses it; between,
+   *  the bells only glow. Fire flashes and is gone, and sparks never slow. Shells raise steam off ice, not embers. */
+  vacuum?: boolean;
+  /** The loose rock turns, each piece about itself, and the small stuff drifts about so far a second. */
+  adrift?: Vec;
   /** Nothing that goes off shakes the camera. */
   still?: boolean;
 }
@@ -160,7 +165,7 @@ export interface Bridge { from: number; to: number; tall: number | readonly [num
 /** One hull many times over. `lamps`: when they light, one by one; `out`: a share of them die; `leaves`: they jump, one after the next; `drive`: when their drives light, `wave` seconds later for each unit further along. */
 export interface Rank { id: string; kind: ShipKind; at: readonly Vec[]; yaw: number; vel?: Vec; lamps?: { from: number; over: number; /** Bigger lamps than its own. */ k?: number }; out?: { from: number; over: number; share: number }; leaves?: { from: number; over: number }; drive?: { from: number; k: number; wave: number } }
 export interface Rock { at: Vec; r: number; seed: number; /** Shells that land on it: when, and which way from its middle. */ shelled?: readonly { at: number; way: Vec }[]; /** The second it comes apart. */ gone?: number; /** Times as hard as its pieces are thrown (1: they part and drift). */ hard?: number;
-  /** Pulled out of round, along its own axes: a splinter, a slab. */ long?: Vec; /** What it is made of: a tint over the stone or the ice. */ tint?: string; /** Swept away by what burst beside it: when, and how fast. */ blown?: { at: number; way: Vec } }
+  /** Pulled out of round, along its own axes: a splinter, a slab. */ long?: Vec; /** What it is made of: a tint over the stone or the ice. */ tint?: string; /** There is metal in it: it throws sparks. */ iron?: boolean; /** Swept away by what burst beside it: when, and how fast. */ blown?: { at: number; way: Vec } }
 /** A push on a shield: when, where (a direction from its middle, each axis over its own reach), how hard (about 1), and for how long. */
 export interface Strike { at: number; where: Vec; size: number; hold?: number; /** It went through: a pinhole, and the skin leaping back out after it in a thin spike. */ through?: boolean; /** Where it is now, for a beam that is held on her while she moves. */ now?: (t: number) => Vec }
 
@@ -251,6 +256,19 @@ export function burnOf(a: Actor, t: number): number {
   if (!a.path) return drives * 0.62;
   const u = velOf(a, t - 0.5), v = velOf(a, t + 0.5), n = Math.hypot(...v) || 1, more = ((v[0] - u[0]) * v[0] + (v[1] - u[1]) * v[1] + (v[2] - u[2]) * v[2]) / n;
   return drives * (0.62 + Math.min(0.7, Math.max(-0.4, more * 0.5)));
+}
+
+/** How fast a ship is gathering way along her own nose, in units a second a second. Under 0 she is losing it. Taken over a
+ *  second and a half, so nothing jumps, and a moment early: the drives light, and then she moves. */
+function pushOf(a: Actor, t: number): number {
+  const u = velOf(a, t - 0.45), v = velOf(a, t + 1.05), p = poseOf(a, t), c = Math.cos(p.pitch);
+  return ((v[0] - u[0]) * Math.cos(p.yaw) * c + (v[1] - u[1]) * Math.sin(p.pitch) - (v[2] - u[2]) * Math.sin(p.yaw) * c) / 1.5;
+}
+/** What a flown ship's drives and her bow jets do in a real vacuum, each 0 to 1. Holding a speed takes neither. A ship that
+ *  has gone dark has no power for the jets, and one that lies low keeps them cold. */
+export function thrustOf(a: Actor, t: number): { burn: number; brake: number } {
+  const { drives } = powerOf(a, t), push = pushOf(a, t), over = (v: number, from: number, full: number) => smooth((v - from) / (full - from));
+  return t > (a.breaks?.at ?? Infinity) - 0.4 ? { burn: 0, brake: 0 } : { burn: drives * (0.07 + 0.93 * over(push, 0.08, 1.8)), brake: over(-push, 0.12, 1.4) * over(drives, 0.05, 0.3) };
 }
 
 /** A fraction from two numbers, the same every run. */
