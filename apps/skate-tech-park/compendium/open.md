@@ -49,7 +49,7 @@ Today points, gone when you leave. On the desk: a sticker on your board, a board
 Nothing says. The only story written is on the title screen: the bear is tired of skaters and wants you off the board. Is there more?
 
 ## Will there ever be a rider?
-`open` · also: person on the board, character, skater, handplant needs one · see: TRICKS.md
+`open` · also: person on the board, character, skater, handplant needs one, anybody standing on it, nobody on it · see: TRICKS.md
 
 The ruling is no rider. Handplants wait for one. Do they stay out for good?
 

@@ -97,23 +97,24 @@ const AIR: Record<MoodName, { also: string[]; is: string }> = {
   dusk: { also: ["twilight", "pink sky", "purple", "nearly dark"], is: "A pink and indigo sky with the sun almost down." },
   overcast: { also: ["cloudy", "grey", "dull"], is: "Grey cloud over everything and flat light. Nothing falls." },
   rain: { also: ["wet", "pouring", "drizzle"], is: "Streaks that lean into the wind, a grey sky and dark shiny ground." },
-  storm: { also: ["lightning", "thunder", "tempest"], is: "Heavy rain, the darkest sky and lightning." },
-  snow: { also: ["blizzard", "white ground", "winter"], is: "Falling flakes, and the flat ground turns white." },
+  storm: { also: ["lightning", "thunder", "thunderstorm", "tempest"], is: "Heavy rain, the darkest sky and lightning." },
+  snow: { also: ["snowy", "skate in the snow", "blizzard", "white ground", "winter"], is: "Falling flakes, and the flat ground turns white." },
   dust: { also: ["sandstorm", "desert air", "orange haze"], is: "An orange haze with grit blowing through it." },
   mist: { also: ["fog", "haze", "can't see far"], is: "Fog that closes in near the ground, and drifting motes." },
 };
 const moods = () => (Object.keys(MOODS) as MoodName[]).map((k) => {
   const here = SPECS.filter((s) => airOf(s) === k).map((s) => s.name), shown = here.slice(0, 14);
-  return written(`${cap(k)} weather`, "mechanic", say([AIR[k].is, here.length ? `${here.length} ${here.length === 1 ? "level has" : "levels have"} it: ${and(here.length > shown.length ? [...shown, "more"] : shown)}.` : "No park has it by itself.", `Any park can wear it: add ?weather=${k} to the address.`]), { also: [...AIR[k].also, "which parks", "air"], see: ["src/render/weather.ts#MOODS"] });
+  return written(`${cap(k)} weather`, "mechanic", say([AIR[k].is, here.length ? `${here.length} ${here.length === 1 ? "level has" : "levels have"} it: ${and(here.length > shown.length ? [...shown, "more"] : shown)}.` : "No park has it by itself.", `Any park can wear it: add ?weather=${k} to the address.`]), { also: [...AIR[k].also, "which parks", "which place should I pick", "air", "switch it on", "how my map looks in", "change the weather"], see: ["src/render/weather.ts#MOODS"] });
 });
 
 const GROWS: Record<Biome, string> = {
   pine: "Pines, aspens, ferns and wildflowers. What a park gets when it names none.", desert: "Joshua trees, saguaros, sage and rock where the meadow would be.",
   hardwood: "Oaks and broad-leaved woods, for the east.", swamp: "Palms and wet green ground, for the islands and the south.", alpine: "Dead snags, rock and thin growth, for the high and cold parks.",
 };
+const PLANTS: Record<Biome, string[]> = { pine: ["pine trees", "forest"], desert: ["cactuses", "cactus", "cacti"], hardwood: ["oak trees", "leafy"], swamp: ["palm trees", "tropical", "jungle"], alpine: ["dead trees", "bare rock"] };
 const biomes = () => BIOMES.map((b) => {
   const here = SPECS.filter((s) => (s.biome ?? "pine") === b);
-  return written(`${cap(b)} scenery`, "mechanic", `${GROWS[b]} ${here.length} levels have it. Preview it on any park with ?biome=${b}.`, { also: ["what grows", "plants", "trees", "biome"], see: ["src/levels/park.ts#BIOMES", "scripts/scenery.ts"] });
+  return written(`${cap(b)} scenery`, "mechanic", `${GROWS[b]} ${here.length} levels have it. Set the park's biome to ${b}, or preview it on any park with ?biome=${b}.`, { also: [...PLANTS[b], "what grows", "growing on a map", "plants", "trees", "biome", "instead of"], see: ["src/levels/park.ts#BIOMES", "scripts/scenery.ts"] });
 });
 
 const PEAK: Record<PeakModel, { also: string[]; is: string }> = {
@@ -121,11 +122,11 @@ const PEAK: Record<PeakModel, { also: string[]; is: string }> = {
   arch: { also: ["sandstone", "stone arch", "delicate arch"], is: "A free-standing sandstone arch on a slickrock pedestal, one fat leg and one slender." },
   hoodoos: { also: ["spires", "stone columns", "pillars"], is: "An amphitheatre of banded stone spires, stepped where a hard layer caps a soft one." },
   mesa: { also: ["flat top", "table mountain", "butte"], is: "A flat-topped rock with sheer fluted walls, a pale cap and a skirt of rubble." },
-  volcano: { also: ["snow cap", "cone", "glacier"], is: "A snow-capped cone whose glaciers run further down its valleys than its ridges." },
+  volcano: { also: ["volcano", "snow cap", "cone", "glacier"], is: "A snow-capped cone whose glaciers run further down its valleys than its ridges." },
   stacks: { also: ["balanced rocks", "rhyolite", "ridge of rocks"], is: "A ridge crowded with rhyolite rock stacks." },
 };
 const peakOf = (s: ParkSpec) => (s.landmarks ?? []).flatMap((l) => (l.kind === "peak" ? [l.model] : []))[0];
-const peaks = () => PEAK_MODELS.map((m) => written(`${cap(m.replace("-", " "))}: the far landmark`, "piece", `${PEAK[m].is} It stands past the edge of ${and(SPECS.filter((s) => peakOf(s) === m).map((s) => s.name))}, for looking at, not riding.`, { also: [...PEAK[m].also, "mountain in the distance", "backdrop", "far mountain"], see: ["src/levels/park.ts#PEAK_MODELS"] }));
+const peaks = () => PEAK_MODELS.map((m) => written(`${cap(m.replace("-", " "))}: the far landmark`, "piece", `${PEAK[m].is} It stands past the edge of ${and(SPECS.filter((s) => peakOf(s) === m).map((s) => s.name))}, for looking at, not riding.`, { also: [...PEAK[m].also, "mountain in the distance", "in the background", "which park has a", "backdrop", "far mountain"], see: ["src/levels/park.ts#PEAK_MODELS"] }));
 
 const goalWords = (g: Goal) => {
   switch (g.kind) {
@@ -137,18 +138,23 @@ const goalWords = (g: Goal) => {
     case "climb": return `climb ${g.name}`;
   }
 };
+/** The states with their names in full, as people ask for them. A park in a new state shows its two letters. */
+const STATE: Record<string, string> = {
+  AK: "Alaska", AR: "Arkansas", AS: "American Samoa", AZ: "Arizona", CA: "California", CO: "Colorado", FL: "Florida", HI: "Hawaii", IN: "Indiana", KY: "Kentucky", ME: "Maine", MI: "Michigan", MN: "Minnesota", MO: "Missouri", MT: "Montana",
+  NC: "North Carolina", ND: "North Dakota", NM: "New Mexico", NV: "Nevada", OH: "Ohio", OR: "Oregon", SC: "South Carolina", SD: "South Dakota", TN: "Tennessee", TX: "Texas", UT: "Utah", VA: "Virginia", VI: "the US Virgin Islands", WA: "Washington", WV: "West Virginia", WY: "Wyoming",
+};
 const parks = () => SPECS.map((s) => {
   const row = rowOf(s), peak = peakOf(s), first = s.spawns[0]?.name;
   return written(`${s.name}: the park`, "place", say([
     s.blurb, row.blurb !== s.blurb && !row.places && `The real place: ${row.blurb}`,
-    `${row.places ? `In ${row.name}, ${row.state}` : row.state}; ${regionOf(row.state)}.`,
+    `${row.places ? `In ${row.name}, ${STATE[row.state] ?? row.state}` : `In ${STATE[row.state] ?? row.state}`}; ${regionOf(row.state)}.`,
     `Weather: ${airOf(s)}. Scenery: ${s.biome ?? "pine"}.${peak ? ` Far landmark: ${peak.replace("-", " ")}.` : ""}`,
     `You start at the ${first}.`, `Goals: ${and(s.goals.map(goalWords))}.`,
   ]), { also: ["national park", "level", row.state, ...(s.gaps ?? []).map((g) => g.name)], see: ["src/levels/parks.ts", `src/levels/${s.id}.ts`] });
 });
 const regions = () => REGIONS.map((r) => {
-  const here = PARKS.filter((p) => regionOf(p.state) === r);
-  return written(`${r} (region)`, "place", `${here.length} national parks: ${and(here.map((p) => p.name.replace("National Park of ", "")))}.`, { also: ["which parks are in", "filter", "group", "part of the country"], see: ["src/levels/parks.ts"] });
+  const here = PARKS.filter((p) => regionOf(p.state) === r), states = [...new Set(here.map((p) => STATE[p.state] ?? p.state))];
+  return written(`${r} (region)`, "place", `${here.length} national parks: ${and(here.map((p) => p.name.replace("National Park of ", "")))}.`, { also: [...states, "which parks are in", "filter", "group", "part of the country"], see: ["src/levels/parks.ts"] });
 });
 const shared = () => PARKS.flatMap((p) => (p.places && p.places.length > 1 ? [written(`${p.name}: several levels in one park`, "place", `${p.name} is one national park with ${p.places.length} levels: ${and(SPECS.filter((s) => p.places?.includes(s.id)).map((s) => s.name))}.`, { also: ["how many levels", "national park", p.state], see: ["src/levels/parks.ts"] })] : []));
 
@@ -178,7 +184,7 @@ const classic = PROFILES[0]!;
 const stroke = (s: Stroke) => `${s.min ? "a long drag" : "a drag"} ${s.dir === "tap" ? "" : (WAY[s.dir] ?? "")}${s.from === "any" ? "" : ` from the ${s.from}`}`;
 const flicks = () => (Object.keys(FLICK) as Flick[]).map((k) => {
   const t = TRICKS[k], s = classic.strokes.find((x) => x.flick === k);
-  return written(cap(k), "mechanic", say([FLICK[k].is, `${t.points} points.`, `Key ${key(FLICK[k].key)} in the air.`, s && `On a phone's classic layout, ${stroke(s)}.`]), { also: [...FLICK[k].also, "flip trick", "flick"], see: ["src/tricks.ts#TRICKS"] });
+  return written(cap(k), "mechanic", say([FLICK[k].is, `${t.points} points.`, `Key ${key(FLICK[k].key)} in the air.`, s && `On a phone's classic layout, ${stroke(s)}.`]), { also: [...FLICK[k].also, "flip trick", "flick", "how do I do a", "how many points is a"], see: ["src/tricks.ts#TRICKS"] });
 });
 
 /** How each grind lies on the bar, in a beginner's words. */
@@ -191,7 +197,12 @@ const GRIND: Record<GrindKind, string> = {
   bluntslide: `A tailslide with the nose held high: hold ${key("manual")} as you catch the bar.`, "nose bluntslide": `A noseslide with the tail held high: hold ${key("noseManual")} as you catch the bar.`,
   willy: `Front truck on the bar with the tail dropped: hold ${key("manual")} as you catch it.`, salad: `Back truck on the bar with the nose dipped: hold ${key("noseManual")} as you catch it.`,
 };
-const grinds = () => (Object.keys(GRIND_POINTS) as GrindKind[]).map((k) => written(GRIND_NAME[k], "mechanic", `${GRIND[k]} ${GRIND_POINTS[k]} points. It tips ${tippiness(k)} times as fast as a 50-50${restOf(k) ? " and rests a little to one side, so you have to lean" : ""}.`, { also: ["rail trick", "grind", k], see: ["src/grinds.ts#GRIND_POINTS", "TRICKS.md"] }));
+const SLIDE: Record<GrindKind, string[]> = {
+  "50-50": ["easiest grind", "both trucks"], "5-0": ["back truck", "front up"], nosegrind: ["front truck", "back up"], smith: ["back truck, nose down"], feeble: ["back truck, far side"], crooked: ["front truck, near side"], overcrook: ["front truck, far side"],
+  boardslide: ["middle of the board", "belly", "sideways on a rail"], lipslide: ["from the other side", "over the rail first"], tailslide: ["back tip of the board", "on the tail"], noseslide: ["front tip of the board", "on the nose"],
+  bluntslide: ["back tip of the board", "front pointing up in the air", "nose up"], "nose bluntslide": ["front tip of the board", "back pointing up in the air", "tail up"], willy: ["front truck, tail hanging down"], salad: ["back truck, nose dipped"],
+};
+const grinds = () => (Object.keys(GRIND_POINTS) as GrindKind[]).map((k) => written(GRIND_NAME[k], "mechanic", `${GRIND[k]} ${GRIND_POINTS[k]} points. It tips ${tippiness(k)} times as fast as a 50-50${restOf(k) ? " and rests a little to one side, so you have to lean" : ""}.`, { also: [...SLIDE[k], "rail trick", "grind", "sliding on", "what was that", k], see: ["src/grinds.ts#GRIND_POINTS", "TRICKS.md"] }));
 
 const STALL: Record<StallKind, { is: string; also: string[] }> = {
   "rock to fakie": { is: "The middle of the board rests on the coping, then you roll back down backwards.", also: ["easiest lip trick"] },
@@ -200,7 +211,7 @@ const STALL: Record<StallKind, { is: string; also: string[] }> = {
   "tail stall": { is: "The tail's tip rests on the coping.", also: ["stand on the tail"] }, "nose stall": { is: "The nose's tip rests on the coping.", also: ["stand on the nose"] },
   "blunt to fakie": { is: "The board stands on its tail on the coping with the nose held high.", also: ["nose up on the coping"] }, "nose blunt": { is: "The board stands on its nose on the coping with the tail held high.", also: ["tail up on the coping"] },
 };
-const stalls = () => (Object.keys(STALL) as StallKind[]).map((k) => written(STALL_NAME[k], "mechanic", `A lip trick at the top of a ramp. ${STALL[k].is} ${STALL_POINTS[k]} points, and more for each second you hold it.`, { also: [...STALL[k].also, "lip trick", "stall"], see: ["src/grinds.ts#STALL_POINTS"] }));
+const stalls = () => (Object.keys(STALL) as StallKind[]).map((k) => written(STALL_NAME[k], "mechanic", `A lip trick at the top of a ramp. ${STALL[k].is} ${STALL_POINTS[k]} points, and more for each second you hold it.`, { also: [...STALL[k].also, "lip trick", "stall", "stop on the coping", "edge of a ramp"], see: ["src/grinds.ts#STALL_POINTS"] }));
 
 const ANIMAL: Record<Species, string[]> = { moose: ["slowest chaser", "antlers"], bear: ["run from the bear", "bear is tired of skaters"], bigfoot: ["fastest chaser", "sasquatch", "hairy monster"] };
 const chasers = () => SPECIES.map((s) => written(`The ${s} that chases you`, "creature", say([
