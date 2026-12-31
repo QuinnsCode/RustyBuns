@@ -7,10 +7,14 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import { mulberry32 } from "@rustybuns/util";
 import type { Act } from "./city-life.ts";
 import { BUILDS, hasBody, human, keepBody, type Ask, type Body, type BoneName, type Build, type Face, type Human, type Outfit, type Palette } from "@rustybuns/models/human";
+import { bearerModel } from "./bearer.ts";
+import { FACES, storyBody, storyCloth, type Story } from "./story-folk.ts";
 
+/** The player's figure at rest, once it is loaded: `null` if it can't be. */
+let rest: THREE.Object3D | null | undefined;
 /** What they carry or wear over their clothes. */
 type Kit = "apron" | "bag" | "book" | "rod" | "tails" | "lantern";
-export interface Look { build: Build; outfit: Outfit; palette: Palette; kit?: Kit; child?: boolean; /** What of the seed's face is set by hand. */ face?: Partial<Face> }
+export interface Look { build: Build; outfit: Outfit; palette: Palette; kit?: Kit; child?: boolean; /** What of the seed's face is set by hand. */ face?: Partial<Face>; /** Drawn as the player is, in these clothes (story-folk.ts). */ story?: Story }
 
 const SKINS = ["#f0c8a4", "#d9a077", "#c68a5e", "#a86c44", "#8a5636", "#6a4028"], HAIR = ["#2a1b12", "#4a2e1a", "#6b4426", "#a8703a", "#8a8480", "#c9c2b8", "#1a1614", "#7a3420"], GREY = ["#8a8480", "#c9c2b8"];
 const COATS = ["#b0523a", "#3f6a78", "#6a7a4a", "#c08a3e", "#7a4a6a", "#4a5a8a", "#8a7a5e", "#a83a4a"], LEGS = ["#3b3f4a", "#5a4632", "#46503e", "#2e3440", "#6a5a48"];
@@ -143,6 +147,7 @@ const asked = new Set<string>();
 export const folkSoon = (role: string, seed: number, o: { coat?: number; lantern?: boolean } = {}) => figureSoon(dressed(role, seed, o.coat), seed, o.lantern);
 /** The same for a look of your own. */
 export function figureSoon(look: Look, seed: number, lantern = false): Folk | undefined {
+  if (look.story && FACES !== "old" && rest === undefined) { void bearerModel().then((m) => { rest = m?.scene ?? null; }); return undefined; }
   const { build, outfit, face } = look, ask: Ask = { build, outfit, seed, ...(face && { face }) };
   if (alone || hasBody(ask)) return figure(look, seed, lantern);
   const key = JSON.stringify(ask);
@@ -161,7 +166,9 @@ export function folkInto(into: THREE.Object3D, role: string, seed: number, o: { 
 /** A person: `role` picks the clothes ("doctor", "cook"; anything else is a passer-by), `seed` who they are. */
 export const folk = (role: string, seed: number, o: { coat?: number; lantern?: boolean } = {}) => figure(dressed(role, seed, o.coat), seed, o.lantern);
 function figure(look: Look, seed: number, lantern = false): Folk {
-  const h: Human = human(look.build, look.outfit, look.palette, seed, look.face), full = h.mesh.geometry, less = lite(full);
+  const h: Human = human(look.build, look.outfit, look.palette, seed, look.face), story = look.story && rest && FACES !== "old" ? storyBody(rest, look.story, h) : undefined;
+  if (story) { h.mesh.geometry = story; h.mesh.material = storyCloth(); }
+  const full = h.mesh.geometry, less = lite(full);
   h.bones.head.scale.setScalar(look.child ? 1.42 : 1.24); h.bones.handL.scale.setScalar(1.18); h.bones.handR.scale.setScalar(1.18);
   h.bones.footL.scale.setScalar(1.12); h.bones.footR.scale.setScalar(1.12);
   h.mesh.frustumCulled = true; h.mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.9, 0), 1.3); h.mesh.castShadow = false; // a patch underfoot instead: a shadow would draw them all twice
