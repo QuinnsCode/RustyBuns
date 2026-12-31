@@ -160,8 +160,24 @@ test("a file opened while its repo is still being copied in says so, opens once 
       const early = await open("slow", route);
       expect([early.status, early.body.tag, early.body.error]).toEqual([409, "StillCopying", "this repo is still being copied in"]);
     }
+    // The routes that take lines of a file say the same, and work once it's in (#8524).
+    const lines = { owner: "ana", repo: "slow", path: "README.md", from: 1, to: 1 }, api = "/api/repos/ana/slow";
+    const pl = await (await post(call, "ana", "/api/playlists", { title: "good lines" })).json() as any;
+    const takes: [string, () => Promise<Response>, number][] = [
+      ["collect", () => post(call, "ana", `/api/playlists/${pl.id}/tracks`, lines), 201],
+      ["share", () => post(call, "ana", `${api}/shares`, lines), 201],
+      ["follow", () => post(call, "ana", "/api/follows", lines), 201],
+      ["stamp", () => post(call, "ana", `${api}/stamps`, { ...lines, stamp: "gem" }), 201],
+      ["see stamps", () => call("ana", `${api}/stamps?path=README.md`), 200],
+      ["unstamp", () => call("ana", `${api}/stamps?path=README.md&stamp=gem&line=x`, { method: "DELETE" }), 200],
+    ];
+    for (const [what, take] of takes) {
+      const r = await take(), body = await r.json() as any;
+      expect([what, r.status, body.tag]).toEqual([what, 409, "StillCopying"]);
+    }
     held.resolve();
     await Promise.all(clones);
+    for (const [what, take, ok] of takes) expect([what, (await take()).status]).toEqual([what, ok]);
     const landed = await open("slow");
     expect([landed.status, landed.body.lines?.map((l: any) => l.text)]).toEqual([200, ["hi"]]);
     const lost = await open("broken");

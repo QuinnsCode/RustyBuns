@@ -11,7 +11,7 @@ import { readJson } from "@rustybuns/util/http";
 import { GIT_BOT, GIT_EMAIL_DOMAIN, push, type Change } from "./git.ts";
 import { mirrorIdentity } from "./mirror.ts";
 import { noodles, type Noodle } from "./noodles.ts";
-import type { ArtifactsRepo, Env, TreeEntry } from "./env.ts";
+import { copying, stillCopying, unread, type ArtifactsRepo, type Env, type TreeEntry } from "./env.ts";
 import { repoRow } from "./repos.ts";
 import { TreeItem, TreeReply } from "./reply-shapes.ts";
 export { TreeItem, TreeReply };
@@ -263,6 +263,17 @@ export async function materialize(env: Env, owner: string, repo: string, path: s
   if (!seeded.ok && seeded.status !== 409) return { error: "couldn't open the file, try again", status: seeded.status };
   await env.DB.prepare("INSERT OR IGNORE INTO files (owner, repo, path) VALUES (?, ?, ?)").bind(owner, repo, path).run();
   return { ok: true };
+}
+
+/** materialize, for a route that only needs the file there: null once it is, or the answer that says why not (StillCopying while the repo's git is landing). */
+export async function unopened(env: Env, owner: string, repo: string, path: string): Promise<Response | null> {
+  try {
+    const m = await materialize(env, owner, repo, path);
+    return "error" in m ? unread(m) : null;
+  } catch (e) {
+    if (copying(e)) return stillCopying();
+    throw e;
+  }
 }
 
 /**

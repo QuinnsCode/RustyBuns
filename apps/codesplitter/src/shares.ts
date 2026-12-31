@@ -11,8 +11,8 @@
 // public repo that went private) has handed out a link that stops, like a beam (#2321). The row stays, so the owner sees it
 // in the list, and a sharer let back in gets their link back.
 
-import { fileLines, materialize } from "./archive.ts";
-import { fail, json, type Body, type Env, unread } from "./env.ts";
+import { fileLines, unopened } from "./archive.ts";
+import { fail, json, type Body, type Env } from "./env.ts";
 import { arr, check, str } from "@rustybuns/util/guard";
 import { repoRow, liveRepo } from "./repos.ts";
 
@@ -37,8 +37,8 @@ export async function createShare(env: Env, owner: string, repo: string, user: s
   if (private_ && !access.write) return fail("NoWriteAccess", "only the crew can share lines from a private repo");
   const path = String(body?.path ?? "");
   if (!path) return fail("BadInput", "path: the file to share lines from");
-  const m = await materialize(env, owner, repo, path);
-  if ("error" in m) return unread(m);
+  const no = await unopened(env, owner, repo, path);
+  if (no) return no;
   const lines = await fileLines(env, owner, repo, path, "share", false);
   const from = Math.max(1, Math.floor(Number(body.from))), to = Math.min(lines.length, Math.max(from, Math.floor(Number(body.to))));
   if (!lines[from - 1]) return fail("BadInput", "the file has no such lines");

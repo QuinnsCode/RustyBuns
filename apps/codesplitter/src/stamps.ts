@@ -7,8 +7,8 @@
 // Who may stamp: anyone signed in who can read the repo. A private line is the crew's
 // to stamp and see stamped, like its text.
 
-import { fileIds, fileLines, materialize, toFile, type FileLine } from "./archive.ts";
-import { fail, json, readBody, unread, type Env } from "./env.ts";
+import { fileIds, fileLines, toFile, unopened, type FileLine } from "./archive.ts";
+import { fail, json, readBody, type Env } from "./env.ts";
 import { liveRepo } from "./repos.ts";
 
 export const STAMPS = ["+1", "heart", "binoculars", "shovel", "gem", "skull", "lgtm"] as const;
@@ -23,8 +23,8 @@ export async function stampRoutes(req: Request, env: Env, p: string[], url: URL,
   const q = req.method === "POST" ? await readBody<"path" | "line" | "lines" | "stamp" | "from" | "to">(req) : Object.fromEntries(url.searchParams);
   const path = String(q.path ?? "");
   if (!path) return fail("BadInput", "path required");
-  const m = await materialize(env, owner, repo, path);
-  if ("error" in m) return unread(m);
+  const no = await unopened(env, owner, repo, path);
+  if (no) return no;
   const lines = await fileLines(env, owner, repo, path, "stamp", a.write);
   // Outside the crew a private line's stamps are hidden, as its text is.
   const shown = (l: FileLine) => a.write || !l.private;
