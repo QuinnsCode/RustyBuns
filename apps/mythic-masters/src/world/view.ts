@@ -850,7 +850,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
     return sightings(laps, me).filter((s) => { const n = Math.ceil(Math.hypot(s.x - me.x, s.z - me.z) / 12); for (let i = 1; i <= n; i++) if (!free(lerp(me.x, s.x, i / n), lerp(me.z, s.z, i / n))) return false; return !calm.has(s.den); });
   }
   function listen(dt: number) {
-    const s = set.step(dt, { x: me.x, z: me.z, region: me.region, dark, free: !shot && toastEl.hidden && !titans.on && dread < 0.15, owns: (id) => hooks.owns(id), near: seenNear });
+    const s = set.step(dt, { x: me.x, z: me.z, region: me.region, dark, free: !shot && toastEl.hidden && mapSize() !== "big" && !titans.on && dread < 0.15, owns: (id) => hooks.owns(id), near: seenNear });
     if (!s) return;
     const dx = s.x - me.x, dz = s.z - me.z, lines = TOOLBOX.rumours, line = lines[rumour++ % lines.length]!;
     bubble(line.replace("{far}", String(Math.round(Math.hypot(dx, dz) / 50) * 50)).replace("{way}", COMPASS[(Math.round(Math.atan2(dx, -dz) / (Math.PI / 4)) + 8) % 8]!), "them", youAt);
@@ -1328,6 +1328,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
   /** Keeps the bubble over its speaker's head, on the screen and off the Book's guide card (#8520), with its tail on them. */
   function hangBubble() {
     if (!speaker || toastEl.hidden) return;
+    toastEl.style.visibility = mapSize() === "big" ? "hidden" : ""; // nobody's head is on the whole-page map, and it would cover it
     const p = speaker(); mouth.set(p.x, p.y + HEIGHT + 0.25, p.z).project(camera);
     const hw = toastEl.offsetWidth / 2, x = ((mouth.x + 1) / 2) * innerWidth, y = ((1 - mouth.y) / 2) * innerHeight, seen = mouth.z < 1;
     const h = toastEl.offsetHeight, right = Math.max(hw + 10, innerWidth - hw - 10); // its box is `h` tall and ends 14 px over `top`, for the tail (tome.css)
