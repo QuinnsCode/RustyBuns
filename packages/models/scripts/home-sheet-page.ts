@@ -40,7 +40,7 @@ function draw(view: View) {
     if (view === "used") {
       const foot = new THREE.Vector3(...spot.at).setY(spot.at[1] + up); const h = human("average", { top: "tee", hair: "short", hat: "none" });
       paintedLook(h); h.pose({ speed: 0 }, 0.016); whole.add(h.root); settle(h, spot, -up);
-      if (spot.bring) { const seat = home("dining-chair", { far: false }); const own = homeSpots("dining-chair")[0]!.at[2]; seat.position.set(spot.at[0] - Math.sin(spot.yaw) * own, 0, spot.at[2] - Math.cos(spot.yaw) * own); seat.rotation.y = spot.yaw; whole.add(seat); }
+      if (spot.bring) { const seat = home("dining-chair", { far: false }); const own = homeSpots("dining-chair")[0]!.at[2]; seat.position.set(spot.at[0] - Math.sin(spot.yaw) * own, -up, spot.at[2] - Math.cos(spot.yaw) * own); seat.rotation.y = spot.yaw; whole.add(seat); }
       box.expandByPoint(foot).expandByPoint(foot.clone().setY(spot.does === "stand" ? 1.78 : spot.does === "sit" ? 1.38 : 0.8));
     }
     const ball = box.getBoundingSphere(new THREE.Sphere()), back = view === "behind" ? -1 : 1;

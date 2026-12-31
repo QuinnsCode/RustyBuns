@@ -4,14 +4,16 @@
 import { both, Q, type Thing } from "./home-kit.ts";
 import { bar, bent, board, lathed, ring, shaped, soft, tinted, type Bit, type V3 } from "./home-look.ts";
 
-/** A flat patch of colour on a screen or a page. China, since nobody picks a colour for that. */
-const patch = (w: number, h: number, at: V3, tint: string): Bit => tinted(board("ceramic", [w, h, 0.0006], at, { edge: 0 }), tint);
+/** A flat patch of colour on a screen or a page. */
+const patch = (w: number, h: number, at: V3, tint: string): Bit => tinted(board("print", [w, h, 0.0006], at, { edge: 0 }), tint);
+/** A cut-out laid on a picture: lit as one flat sheet facing you, whatever its outline. */
+function flat(b: Bit, tint: string): Bit { const n = b.geo.getAttribute("normal"); for (let i = 0; i < n.count; i++) n.setXYZ(i, 0, 0, -1); return tinted(b, tint); }
 /** What is on the television: an evening over hills, painted on its glass at `z`. */
 function evening(w: number, h: number, y: number, z: number, far: boolean): Bit[] {
   const sky = ["#5f7f96", "#8fa3a5", "#c9b79a", "#e0a873", "#d98a5c"], out = sky.map((c, i) => patch(w, h / sky.length, [0, y + h / 2 - (h / sky.length) * (i + 0.5), z], c));
-  if (!far) out.push(tinted(lathed("ceramic", [[h * 0.1, 0], [0, 0.0004]], [w * 0.16, y - h * 0.08, z - 0.0004], { rot: [-Q, 0, 0], seg: 28 }), "#f7dfae"));
+  if (!far) out.push(tinted(lathed("print", [[h * 0.1, 0], [0, 0.0004]], [w * 0.16, y - h * 0.08, z - 0.0004], { rot: [-Q, 0, 0], seg: 28 }), "#f7dfae"));
   for (const [i, [tall, tint, turns]] of ([[0.4, "#7c6a6b", 5], [0.27, "#4d6a5c", 7], [0.14, "#2f4a40", 4]] as const).entries())
-    out.push(tinted(shaped("ceramic", [w, h, 0.0004], [0, y - h / 2, z - 0.0009 - i * 0.0005], [far ? 5 : 20, 1, 1], (v) => { v.y = v.y > 0 ? h * tall * (0.75 + 0.25 * Math.sin((v.x / w) * turns + i * 2)) : 0; }), tint));
+    out.push(flat(shaped("print", [w, h, 0.0004], [0, y - h / 2, z - 0.0009 - i * 0.0005], [far ? 5 : 20, 1, 1], (v) => { v.y = v.y > 0 ? h * tall * (0.75 + 0.25 * Math.sin((v.x / w) * turns + i * 2)) : 0; }), tint));
   return out;
 }
 /** What is on a computer: a song laid out in rows, its blocks in the house colours. */
@@ -201,7 +203,7 @@ export const STUDY = {
       // the desk with a song open on it
       out.push(board("wood", [0.62, 0.02, 0.05], [0, bed + 0.135, -0.035], { edge: 0.004 }));
       for (const s of both) {
-        out.push(tinted(board("ceramic", [0.21, 0.29, 0.002], [s * 0.106, bed + 0.291, -0.024], { edge: 0, rot: [0.1, s * 0.05, 0] }), "#f4ecd8"));
+        out.push(tinted(board("print", [0.21, 0.29, 0.002], [s * 0.106, bed + 0.291, -0.024], { edge: 0, rot: [0.1, s * 0.05, 0] }), "#f4ecd8"));
         for (let r = 0; r < 5; r++) out.push(board("shadow", [0.17, 0.0012, 0.0006], [s * 0.106, bed + 0.39 - r * 0.048, -0.0165 - r * 0.0048], { edge: 0 }), ...[0, 1, 2, 3, 4].map((n) => board("shadow", [0.008, 0.007, 0.0008], [s * 0.106 - 0.068 + n * 0.033, bed + 0.395 - r * 0.048 + ((n * 3 + r * 2) % 4) * 0.004, -0.0172 - r * 0.0048], { edge: 0 })));
       }
       for (const x of [-0.07, 0, 0.07]) out.push(bent("brass", [[x, 0.055, -0.01], [x, 0.056, -0.05], [x, 0.045, -0.085]], 0.008, { seg: 9, steps: 10, r2: 0.012 }));

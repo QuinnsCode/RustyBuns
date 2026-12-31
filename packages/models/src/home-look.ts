@@ -34,6 +34,8 @@ const STUFF = {
   /** Dark glass you see yourself in (a cooker's window), and clear glass. */
   darkGlass: { color: "#1a2025", rough: 0.1, coat: 1 },
   glass: { color: "#cfe0dc", rough: 0.04, opacity: 0.28, coat: 1 },
+  /** What is printed on a page or shown on a screen: flat colour, no shine. */
+  print: { color: "#ffffff", rough: 0.95 },
   shadow: { color: "#15120f", rough: 1 },
   light: { color: "#ffe2b0", rough: 0.6, glow: 1.6 },
 } as const satisfies Record<string, Stuff>;
