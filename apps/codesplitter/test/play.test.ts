@@ -53,6 +53,8 @@ test("the starter plays from its repo as it is: page, types gone, words and kit 
 
 test("the prompt's key saves a file of this game and nothing else, and a file that won't run says why", async () => {
   const made = await (await send("ana", `${at}/play-prompt`, {})).json() as { prompt: string; play: string };
+  // An AI with no shell is told to say so, not to act as if it had changed the game.
+  expect(made.prompt).toContain("tell me so, and that I need an AI that can run commands");
   const key = /Bearer (cst_[\w-]+)/.exec(made.prompt)![1]!, auth = { authorization: `Bearer ${key}` };
   const { files, guide } = await (await call(null, `${at}/play-guide`)).json() as { files: Record<string, string>; guide: string };
   expect(Object.keys(files).sort()).toEqual([...FILES].sort());
@@ -76,6 +78,20 @@ test("the prompt's key saves a file of this game and nothing else, and a file th
   // A fresh prompt ends the last one's key.
   await send("ana", `${at}/play-prompt`, {});
   expect((await send(null, `${at}/play/src/game.ts`, "1", "PUT", auth)).status).toBe(401);
+});
+
+test("the guide is the game's own AGENTS.md: a new game's says what to try first, and what a maker writes there reaches the next agent", async () => {
+  const guideNow = async () => (await (await call(null, `${at}/play-guide`)).json() as { guide: string; files: Record<string, string> });
+  await send("ana", `${at}/files`, { path: "AGENTS.md", content: read("AGENTS.md") });
+  const first = await guideNow();
+  expect(first.guide).toContain("Three good first asks");
+  expect(first.guide).toContain("Saving a file changes the running game");
+  // Said once, not again among the files.
+  expect(first.files["AGENTS.md"]).toBeUndefined();
+  expect((await send("ana", `${at}/play/AGENTS.md`, "# Moon Golf\n\nThe moon is made of cheese.", "PUT")).status).toBe(200);
+  const then = await guideNow();
+  expect(then.guide).toContain("made of cheese");
+  expect(then.guide).toContain("Saving a file changes the running game");
 });
 
 test("a code-mode program reads the game and saves a change in one go", async () => {
