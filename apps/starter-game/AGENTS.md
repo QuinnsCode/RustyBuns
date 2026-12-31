@@ -2,6 +2,7 @@
 
 A small game that already runs: stars fall, a basket catches them, three misses end the round. The person you work for
 may never have made a game. Talk in plain words, make one change at a time, and say what to look for on screen.
+Asked for a whole new game, get the smallest version that plays on screen first, then add to it.
 
 ## Where things are
 
@@ -9,21 +10,26 @@ may never have made a game. Talk in plain words, make one change at a time, and 
 | --- | --- |
 | the rules, speeds, lives, what falls | `src/game.ts`: plain data and one `step(world, dt, aim)`. No page or drawing in it. Start here |
 | how it looks, and the mouse, touch and keys | `src/main.ts`: `draw()` is the picture |
-| the words on the menu | `content/first-screen.json` |
+| the words on the menu | `content/first-screen.json`. `data-copy="play"` in `index.html` shows its `play`, so a new word is a new line there and an element that names it |
+| words during a round | `src/main.ts`, with the drawing |
 | the page around it | `src/style.css`, `index.html` |
 | sign-in, saves, parties | `src/eqosys.ts`: use it, leave it as it is |
+| the test of a round | `test/game.test.ts`. It is about stars and a basket, so new rules need it rewritten |
 
 ## See what you did
 
 `window.starterGame` is how you look at the running game without a screenshot. `state()` says what is on screen
-(phase, score, lives, stars), `start()` begins a round, `aim(x)` moves the basket (0 to 400). With the repo on your own
-machine, `bun install`, then `bun run dev` shows it and `bun test` plays a round.
+(phase, score, lives, stars), `start()` begins a round, `aim(x)` sends the basket towards x (0 to 400), at the speed `step()`
+allows. With the repo on your own machine, `bun install`, then `bun run dev` shows it and `bun test` plays a round.
 
 ## Keep these true
 
 - Keep `window.starterGame.state()` true to what is on screen: add what you add.
 - It works with a mouse, with the arrow keys and with a finger on a phone.
-- When the rules or the controls change, the menu's words change in the same go.
+- When the rules or the controls change, so do the menu's words, the `_state` command's description at the end of
+  `src/main.ts`, and the rules in `README.md`.
+- `index.html` keeps the ids `goal`, `desktop`, `phone` and `play`: the how-to-play command reads them.
+- A best score is kept on the player's account. If new rules make old scores mean nothing, ask before you drop them.
 - In `step()`, random numbers come from `world.rand`, never `Math.random`, so a round can be played again the same.
 - Everything that moves is multiplied by `dt`, so it runs the same on every screen.
 - Import the game's own files by their full name (`./game.ts`).
@@ -31,14 +37,16 @@ machine, `bun install`, then `bun run dev` shows it and `bun test` plays a round
 ## Friends
 
 `const p = party()` from `./eqosys.ts`. `p.onStart(({ room, seat }) => …)` runs for everyone when the host starts, and
-`room` is the same text for all, so seed the random numbers from it and everyone gets the same round. `p.say(text)` sends
-up to 280 characters to everyone, at most once a second, and `p.onSay(({ from: { id, name }, text }) => …)` hears it.
+`room` is the same text for all, so seed `world.rand` from it when the round starts and everyone gets the same one. The
+starter doesn't do that yet: each player gets their own stars. `p.say(text)` sends up to 280 characters to everyone, at most
+once a second, and `p.onSay(({ from: { id, name }, text }) => …)` hears it.
 `p.game(text)` and `p.onGame(…)` are the same for the host alone. `p.me()` is your own id. This carries scores, turns
 and races, not players moving in one shared world.
 
 ## Three good first asks
 
-If they don't know where to start, offer these. Each is one small change you can see at once.
+If they don't know where to start, offer these. Each is one small change you can see at once. They fit a game of stars and a
+basket: once the game is something else, write three new ones here in the same shape, because the maker is shown them.
 
 1. **"Make it snow at night."** Dark sky, falling snow behind the stars. Only `draw()` changes.
 2. **"Let me catch with a fox."** Draw a fox where the basket is, the same width. Only `draw()` changes.
@@ -46,9 +54,9 @@ If they don't know where to start, offer these. Each is one small change you can
 
 ## As it grows
 
-Write down here what the next agent needs to know, one entry for each: a rule of the game, a number that took a while to
+Write down here, in `AGENTS.md`, what the next agent needs to know, one entry for each: a rule of the game, a number that took a while to
 get right, a place, a creature, what the person decided. A `##` title, one line saying what kind it is and where it lives,
-then at most 120 words:
+then at most 120 words. This one is only an example, so put your own in its place:
 
 ```
 ## Falling speed
