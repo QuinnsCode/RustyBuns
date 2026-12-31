@@ -107,6 +107,9 @@ const TURF_CAP = TURF_RINGS.reduce((n, g) => n + Math.ceil((Math.PI * (g.r1 ** 2
 export const PLANT_BUDGET: Record<Quality, { reach: number; lod: number }> = {
   low: { reach: 110, lod: 35 }, mid: { reach: 1e6, lod: 60 }, high: { reach: 1e6, lod: 60 },
 };
+/** Metres added to `lod` for a kind whose leaves come right down beside the camera. `lod` runs from the middle of the near
+ * patch, and you can be 45 m from that before it moves: without this a palm at your shoulder is its far model. */
+const LOD_MORE: Partial<Record<Kind, number>> = { "cohune-palm": 45 };
 let budget = PLANT_BUDGET.high;
 const reachU = { value: budget.reach };
 /** Plants by tier from now on: main.ts sets it once, from the page's quality. */
@@ -691,7 +694,7 @@ export function scatterFlora(f: Flora, cx: number, cz: number, radius: number, r
       // One tree in thirty is the old one the rest grew up round.
       else if (TALL.has(kind) && hash(gx, gz, 20) < 0.034) { lo *= 1.5; hi *= 1.55; }
       if ((cold > TREELINE && TALL.has(kind)) || (slope > 0.6 && kind !== "rock")) { if (hash(gx, gz, 6) > 0.3) continue; kind = "rock"; lo = 0.5; hi = 2; }
-      const far = f.lo.has(kind) && Math.hypot(x - cx, z - cz) > budget.lod, m = far ? f.lo.get(kind) : f.meshes.get(kind), key = far ? `${kind}-lo` : kind, n = counts.get(key) ?? 0;
+      const far = f.lo.has(kind) && Math.hypot(x - cx, z - cz) > budget.lod + (LOD_MORE[kind] ?? 0), m = far ? f.lo.get(kind) : f.meshes.get(kind), key = far ? `${kind}-lo` : kind, n = counts.get(key) ?? 0;
       if (!m || n >= CAP) continue;
       if (TALL.has(kind) && isTrodden(f, x, z)) continue;
       const size = lo + (hi - lo) * hash(gx, gz, 5), girth = kind === "rock" ? 1.2 + hash(gx, gz, 7) : TALL.has(kind) ? (0.85 + 0.3 * hash(gx, gz, 7)) * (GIRTH[kind] ?? 1) : kind === "log" ? 0.6 : 1.1;
