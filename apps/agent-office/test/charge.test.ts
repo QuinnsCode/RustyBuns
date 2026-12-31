@@ -79,6 +79,10 @@ test("a charger that is in but doesn't charge is said, and at 5% it closes the o
   expect((await o(weak(5))).closed).toBe(1);
 });
 
+test("a note that can't be written doesn't keep the office open", async () => {
+  expect((await office(path.join(dir, "no such folder", "note.txt"))(draining(5))).closed).toBe(1);
+});
+
 test("an office isn't opened on a flat battery", async () => {
   expect(await tooFlat(async () => draining(5))).toContain("the battery is at 5%");
   expect(await tooFlat(async () => weak(5))).toContain("not charging");

@@ -48,7 +48,8 @@ export function chargeWatch(d: Deps) {
     if (flat(b)) {
       closed = true;
       const at = d.now().toLocaleString("en-US", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false });
-      writeFileSync(d.note, `🪫 The office closed itself on ${at}: the battery was at ${b.pct}% and not charging. Files are as the workers left them.\n`);
+      const reason = `🪫 The office closed itself on ${at}: the battery was at ${b.pct}% and not charging. Files are as the workers left them.\n`;
+      try { writeFileSync(d.note, reason); } catch { /* a full disk loses the note, never the closing */ }
       const line = `🪫 ${b.pct}% left and not charging: the office and every worker are closing now.`;
       d.tell(line);
       d.log(line);
