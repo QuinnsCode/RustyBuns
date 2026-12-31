@@ -14,7 +14,7 @@ Hide and seek in real parks
 
 ## Promotional text [170]
 
-Drop into Yosemite, Yellowstone or any of the 63 national parks, find cover, and stay hidden from the rangers until
+Drop into Yosemite, Yellowstone or any of the 64 national parks, find cover, and stay hidden from the rangers until
 the hunt ends. Real ground, real weather.
 
 ## Description [4000]
