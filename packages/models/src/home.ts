@@ -7,7 +7,7 @@ import { mulberry32 } from "@rustybuns/util";
 import { BATH } from "./home-bath.ts";
 import { KITCHEN } from "./home-kitchen.ts";
 import { both, cupboards, legs, Q, type Spot, type Thing } from "./home-kit.ts";
-import { bar, bent, board, bowed, homeLook, lathed, made, piping, ring, soft, type Bit, type HomeColors, type HomeLook, type HomeSlot, type V3 } from "./home-look.ts";
+import { bar, bent, board, bowed, homeLook, lathed, made, piping, ring, soft, type Bit, type HomeColors, type HomeLook, type V3 } from "./home-look.ts";
 import { HOME, type HomeId } from "./home-ids.ts";
 export type { Spot } from "./home-kit.ts";
 export * from "./home-ids.ts";
