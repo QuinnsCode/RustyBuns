@@ -103,7 +103,7 @@ bun scripts/trailers.ts skate-tech-park/trailer
 
 - `trailer/rides.ts` holds the lines, as the moves an agent sends (`skate_line`). The real sim rides them, so each trick call on screen is one the game made. `shoot.ts` names the second if a change to the feel makes one of them fall.
 - `trailer/film.json` is the shot list (`@rustybuns/util/lab/shotlist`): cameras, cuts and captions. A take's note is its ride and the second of it to start at. The cameras keep the board between themselves and the park's landmark; a ride with `stay` leaves them standing where the board is at that second, as beside the tent.
-- `trailer/score.ts` makes the music from code (its strings, room and loudness master are `scripts/studio.ts`), with a clack where the board pops or lands. `trailer/timeline.ts` holds the seconds the music turns on: move a cut there and in `film.json` together.
+- `trailer/score.ts` makes the music from code (its strings, pedals, room and loudness master are `scripts/studio.ts`; the list called `MIX` says how loud each part is), with a clack where the board pops or lands. `trailer/timeline.ts` holds the seconds the music turns on: move a cut there and in `film.json` together.
 - `bun apps/skate-tech-park/trailer/shoot.ts --stills` draws the middle of every shot on one sheet, and `--at 1,2.5` just those seconds. The 1080p film lands in `trailer/out/`, which git ignores.
 
 ## An agent can ride it

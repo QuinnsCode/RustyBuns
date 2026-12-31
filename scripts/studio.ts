@@ -116,6 +116,96 @@ export function cymbal({ rnd, noise }: Hands, len: number, low: number, high: nu
   return out;
 }
 
+// --- pedals. Each hands back a new tape and leaves the one it was given alone.
+/** How hard something is being played, sample by sample: it rises in `attack` seconds and falls in `release`. */
+export function follow(t: Tape, attack = 0.004, release = 0.12): Float32Array {
+  const env = new Float32Array(t.L.length), up = 1 - Math.exp(-1 / (attack * SR)), down = 1 - Math.exp(-1 / (release * SR));
+  for (let i = 0, e = 0; i < env.length; i++) { const x = Math.max(Math.abs(t.L[i]!), Math.abs(t.R[i]!)); e += (x - e) * (x > e ? up : down); env[i] = e; }
+  return env;
+}
+/** An envelope filter: a peak that opens from `low` to `high` Hz the harder it is played, and closes as the note dies. `sense` is the level that opens it all the way. */
+export function wah(t: Tape, { low, high, sense, q = 3.5, attack = 0.006, release = 0.14, dry = 0.15 }: { low: number; high: number; sense: number; q?: number; attack?: number; release?: number; dry?: number }): Tape {
+  const out = new Tape(t.seconds), env = follow(t, attack, release), k = 1 / q;
+  for (const [from, to] of [[t.L, out.L], [t.R, out.R]] as const) {
+    let a = 0, b = 0;
+    for (let i = 0; i < from.length; i++) {
+      const g = Math.tan(Math.PI * low * (high / low) ** Math.min(1, env[i]! / sense) / SR), x = from[i]!, v1 = (a + g * (x - b)) / (1 + g * (g + k)), v2 = b + g * v1;
+      a = 2 * v1 - a; b = 2 * v2 - b; to[i] = v1 * k * 1.6 + v2 * 0.35 + x * dry;
+    }
+  }
+  return out;
+}
+/** A phaser: notches that sweep between `low` and `high` Hz. `sweep(t)` says where they are, 0 to 1; the right side runs `apart` seconds behind the left, so it turns across the room. */
+export function phaser(t: Tape, { low, high, sweep, apart = 0, stages = 6, back = 0.45, mix = 0.5 }: { low: number; high: number; sweep: (t: number) => number; apart?: number; stages?: number; back?: number; mix?: number }): Tape {
+  const out = new Tape(t.seconds);
+  for (const [from, to, late] of [[t.L, out.L, 0], [t.R, out.R, apart]] as const) {
+    const held = new Float32Array(stages); let y = 0, c = 0;
+    for (let i = 0; i < from.length; i++) {
+      if (i % 16 === 0) { const g = Math.tan(Math.PI * low * (high / low) ** Math.max(0, Math.min(1, sweep(i / SR - late))) / SR); c = (g - 1) / (g + 1); }
+      let x = from[i]! + y * back;
+      for (let s = 0; s < stages; s++) { const o = c * x + held[s]!; held[s] = x - c * o; x = o; }
+      y = x; to[i] = from[i]! * (1 - mix) + y * mix;
+    }
+  }
+  return out;
+}
+/**
+ * A chorus that opens a part out sideways: two copies drift against each other, and their difference goes to the left as it
+ * is and to the right upside down. In mono the two sides cancel and the part is left as it was played, so nothing goes
+ * hollow. `middle` is how much of the shimmer is kept in mono too. Times in milliseconds.
+ */
+export function chorus(t: Tape, { rate, depth = 2.5, delay = 9, wide = 0.6, middle = 0.15 }: { rate: number; depth?: number; delay?: number; wide?: number; middle?: number }): Tape {
+  const out = t.copy(), size = 4096, line = new Float32Array(size);
+  const at = (i: number, ms: number) => { const p = i - ms * SR / 1000, j = Math.floor(p), f = p - j; return j < 1 ? 0 : line[j & (size - 1)]! * (1 - f) + line[(j + 1) & (size - 1)]! * f; };
+  for (let i = 0; i < t.L.length; i++) {
+    line[i & (size - 1)] = (t.L[i]! + t.R[i]!) / 2;
+    const s = Math.sin(2 * Math.PI * rate * i / SR), a = at(i, delay + depth * s), b = at(i, delay * 1.27 - depth * s), side = (a - b) * wide, mid = (a + b) * middle;
+    out.L[i]! += side + mid; out.R[i]! += mid - side;
+  }
+  return out;
+}
+/** An echo, bouncing from side to side and darker each time. Only the echoes come back. */
+export function echo(t: Tape, { time, back = 0.35, dark = 2600 }: { time: number; back?: number; dark?: number }): Tape {
+  const out = new Tape(t.seconds), n = Math.round(time * SR), a = new Float32Array(n), b = new Float32Array(n), la = filter(["low", dark]), lb = filter(["low", dark]), thin = filter(["high", 320]);
+  for (let i = 0; i < t.L.length; i++) { const k = i % n, l = a[k]!, r = b[k]!; a[k] = la(thin((t.L[i]! + t.R[i]!) / 2) + r * back); b[k] = lb(l * (back + 0.35)); out.L[i] = l; out.R[i] = r; }
+  return out;
+}
+
+// --- more players
+/** A sound played back at a changing speed: `up(t)` is how many semitones sharp it is at each moment. That is a bent string, or a shaken one. */
+export function bent(sound: Float32Array, len: number, up: (t: number) => number): Float32Array {
+  const out = new Float32Array(Math.round(len * SR));
+  for (let i = 0, p = 1; i < out.length && p < sound.length - 3; i++) {
+    const j = Math.floor(p), f = p - j, a = sound[j - 1]!, b = sound[j]!, c = sound[j + 1]!, d = sound[j + 2]!;
+    out[i] = b + 0.5 * f * (c - a + f * (2 * a - 5 * b + 4 * c - d + f * (3 * (b - c) + d - a)));
+    p += 2 ** (up(i / SR) / 12);
+  }
+  return out;
+}
+/** A few string players on one note, none quite together. `rise` and `fall` in seconds, `bright` the pitch their tone stops at. */
+export function bowed({ rnd }: Hands, f0: number, len: number, { rise = 0.25, fall = 0.3, bright = 4200 }: { rise?: number; fall?: number; bright?: number } = {}): Float32Array {
+  const n = Math.round(len * SR), out = new Float32Array(n), lp = filter(["low", bright, 0.6]), players = [-7, -2, 3, 8].map((cents) => ({ f: f0 * 2 ** (cents / 1200), ph: rnd(), v: 4.6 + rnd() * 1.4, at: rnd() * 6.28 }));
+  for (let i = 0; i < n; i++) {
+    const t = i / SR; let y = 0;
+    for (const p of players) {
+      const d = p.f * (1 + 0.0035 * Math.sin(2 * Math.PI * p.v * t + p.at) * Math.min(1, t * 2)) / SR;
+      p.ph += d; if (p.ph >= 1) p.ph -= 1;
+      // A sawtooth with its corner rounded over one sample either side, so it doesn't fold back as a false note.
+      const u = p.ph < d ? p.ph / d : p.ph > 1 - d ? (p.ph - 1) / d : 0;
+      y += 2 * p.ph - 1 - (p.ph < d ? 2 * u - u * u - 1 : p.ph > 1 - d ? u * u + 2 * u + 1 : 0);
+    }
+    out[i] = lp(y / 4) * Math.min(1, t / rise, (len - t) / fall);
+  }
+  return out;
+}
+/** An organ's tone wheels: one key, `bars` the loudness of each wheel (sub, fifth, first, octave, twelfth, two octaves). */
+export function wheels(f0: number, len: number, bars: readonly number[]): Float32Array {
+  const out = new Float32Array(Math.round(len * SR)), at = [0.5, 1.498, 1, 2, 2.997, 4];
+  bars.forEach((g, k) => { const w = 2 * Math.PI * f0 * at[k]! / SR; if (g) for (let i = 0; i < out.length; i++) out[i]! += Math.sin(w * i + k) * g; });
+  for (let i = 0; i < out.length; i++) out[i]! *= Math.min(1, i / (0.006 * SR), (out.length - i) / (0.03 * SR));
+  return out;
+}
+
 // --- the room
 /**
  * A room: the first few walls, then eight long paths that all feed each other. `seconds` is how long it rings, `dark` the
