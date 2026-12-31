@@ -135,7 +135,7 @@ if (import.meta.main) {
     if (p.width !== p.height || p.width % GRID) throw new Error(`painting.png is ${p.width} x ${p.height}: it needs to be square, like template.png`);
     const on = cells.map((_, n) => touched(p, blank, n));
     cells = cells.map((c, n) => (on[n] ? painted(p, n, c) : c));
-    console.log(`painted by hand: ${CELLS.filter((_, n) => on[n]).map((c) => c.name).join("; ") || "nothing yet"}`);
+    console.log(`painted by hand: ${CELLS.flatMap((c, n) => (on[n] ? c.name : [])).join("; ") || "nothing yet"}`);
   }
   const big = paint(cells, WIDTHS.big), look = process.argv.indexOf("--look");
   if (look > 0) await Bun.write(process.argv[look + 1]!, await encodePng(big.colour, WIDTHS.big, WIDTHS.big));
