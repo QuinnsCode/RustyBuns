@@ -14,6 +14,7 @@
 //   hoodoos    an amphitheatre of spires: banded orange and white, stepped where a harder layer caps a softer one,
 //              rising out of a fin that climbs away from the park (+x) and comes down to the ground on every side
 //   mesa       a flat-topped monolith: sheer banded walls, a pale cap, a talus apron, a notch on one shoulder
+//   stacks     a ridge crowded with rhyolite columns (scripts/stacks.ts), some with a boulder balanced on top
 //   volcano    a snow-capped cone with glacier-cut ridges, the snowline two thirds of the way up, forest at the foot
 //
 // Budgets are built directly (fewer columns, rings and points round), not cut down from a dense mesh. Ground past a
@@ -21,6 +22,7 @@
 import type * as THREE from "three";
 import { toGlb } from "@rustybuns/models/glb";
 import { triangles } from "@rustybuns/models";
+import { PALETTE as RHYOLITE, stackPolys } from "./stacks.ts";
 import { field, outward, paint, perlin, smoothstep, steps, stream, strip, toPart, transform, triangleCount, matt, type Poly, type V3 } from "./mesh.ts";
 
 const BUDGET_NAMES = ["hi", "mid", "low"] as const;
@@ -161,6 +163,28 @@ function hoodoos(budget: Budget, detail: number): Poly[] {
   return out;
 }
 
+// --- stacks -------------------------------------------------------------------------------------------------------
+
+function stacks(budget: Budget, detail: number): Poly[] {
+  const seg = Math.max(5, Math.round({ hi: 12, mid: 8, low: 6 }[budget] * detail)), n = Math.round({ hi: 62, mid: 38, low: 13 }[budget] * detail), cols = Math.round({ hi: 64, mid: 40, low: 22 }[budget] * detail);
+  const rand = stream(64), uniform = (a: number, b: number) => a + (b - a) * rand();
+  const ridge = (x: number, z: number) => { // down to the ground before every edge, as the hoodoos' fin is
+    const skirt = smoothstep((x + 1) / 0.4) * smoothstep((1.5 - x) / 0.5) * smoothstep((1.3 - Math.abs(z)) / 0.35);
+    return skirt * Math.max(0, 0.42 * smoothstep((1.2 - x) / 1.5) + 0.05 * wobble(x, z, 2.0, 0.35)) - 0.004;
+  };
+  const out = paint(field(ridge, steps(-1, 1.5, cols), steps(-1.3, 1.3, cols), "scrub", FLOOR), (c, n) => (n.y < 0.72 ? "rhyolite-dark" : wobble(c.x, c.z, 5.0, 0.2) > 0.1 ? "rhyolite" : "scrub"));
+  const spots: V3[] = [[0, 1, 0]]; // the tallest at the origin: the crest
+  for (let tries = 0; spots.length < n && tries < 4000; tries++) {
+    const x = uniform(-0.55, 0.95), z = uniform(-1, 1);
+    if (spots.every(([a, , b]) => Math.hypot(a - x, b - z) > 0.13)) spots.push([x, uniform(0.2, 0.44), z]);
+  }
+  spots.forEach(([x, tall, z], i) => {
+    const w = i ? uniform(0.09, 0.15) : 0.17, foot = Math.min(...[-1, 0, 1].flatMap((a) => [-1, 0, 1].map((b) => ridge(x + a * w, z + b * w)))) - 0.01, top = i ? ridge(x, z) + tall : 1;
+    out.push(...transform(stackPolys(i % 3 ? "column" : "balanced", seg, i * 3.7), ([a, y, b]) => [x + a * w, foot + y * (top - foot), z + b * w]));
+  });
+  return out;
+}
+
 // --- mesa ---------------------------------------------------------------------------------------------------------
 
 function mesa(_: Budget, cols: number): Poly[] {
@@ -222,6 +246,7 @@ const PALETTES = {
   "half-dome": { granite: "#9A958C", "granite-dark": "#6A655E", streak: "#45413C", lichen: "#7A8A5A", forest: "#3F5638", talus: "#8A8478" },
   arch: { sandstone: "#C8744A", "sandstone-dark": "#9E5536", "sandstone-pale": "#E2A77C", slickrock: "#B9865E" },
   hoodoos: { hoodoo: "#D9804E", "hoodoo-pale": "#EFD6B8", "hoodoo-dark": "#A75A33", scrub: "#6B7A4A" },
+  stacks: { ...RHYOLITE, scrub: "#7A8352" },
   mesa: { cap: "#E9DFCF", wall: "#B45E3C", "wall-dark": "#7E3F27", talus: "#9A7A62", scrub: "#6B7A4A" },
   volcano: { snow: "#F4F6F8", "snow-shade": "#C9D2DC", rock: "#6E6A66", "rock-dark": "#4C4845", forest: "#3F5638" },
 };
@@ -231,6 +256,7 @@ const BUILDS: Record<(typeof LANDMARKS)[number], (b: Budget) => Poly[]> = {
   "half-dome": (b) => halfDome(b), // its crest is already 1 high at x = 0, as the park's spec lays it out
   arch: (b) => normalise(arch(b)),
   hoodoos: (b) => normalise(fit((d) => hoodoos(b, d), CAP[b])),
+  stacks: (b) => normalise(fit((d) => stacks(b, d), CAP[b])),
   mesa: (b) => normalise(fit((d) => mesa(b, Math.round({ hi: 150, mid: 96, low: 52 }[b] * d)), CAP[b])),
   volcano: (b) => normalise(fit((d) => volcano(b, Math.round({ hi: 150, mid: 96, low: 52 }[b] * d)), CAP[b])),
 };
