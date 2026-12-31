@@ -1101,6 +1101,16 @@ A game's cutscenes are director scenes. `?scene=<name>&t=<seconds>` holds any fr
 
 </details>
 
+### In Mythic Masters you are a hiker, and your friends know your pack
+
+You walk the open world in a yellow rain jacket, with a green pack on your back and a lamp on it that stays lit. When friends join you, each pack changes to that player's own colour. Thus you can tell who is who from behind.
+
+<details><summary>More</summary>
+
+The clothes are cut in code onto the same figure as before (`apps/mythic-masters/src/world/bearer-dress.ts`). Your height, your walk and the camera do not change. All of it is one mesh with one draw. The films and Gary still use the plain black figure.
+
+</details>
+
 ### The first five beasts have real skin, fur and eyes
 
 In Mythic Masters, the five starter beasts wear the skin of the animal they are most like: ox, toad, ape, hare and gecko. Their eyes are wet, with eyelids that show a mood. The hodag is cocky and the squonk is shy. They blink, look at the other fighter, and shut their eyes tight when a blow hurts.
@@ -1117,7 +1127,7 @@ A scene can show a different set from the game. Mythic Masters has 24 of these f
 
 <details><summary>More</summary>
 
-A director scene names the film and the second to show. `apps/mythic-masters/src/films/stage.ts` builds the set before the fight, prepares the shaders of every shot, and then draws the set in place of the arena. A film plays in full one time on each device. After that, the game plays only its best two seconds. Any key skips a film. With reduced motion, the camera does not move.
+A director scene names the film and the second to show. `apps/mythic-masters/src/films/stage.ts` builds the set before the fight, prepares the shaders of every shot and its shadows, uses each one once out of sight, and then draws the set in place of the arena. A film plays in full one time on each device. After that, the game plays only its best two seconds. Any key skips a film. With reduced motion, the camera does not move.
 
 If the set is not ready, the game plays the usual intro, and thus a fight never waits. `bun scripts/film-strips.ts <dir>` shoots each film as one page of frames, a frame for each half second. A reviewer can then read a film without playing it.
 

@@ -71,3 +71,15 @@ test.skipIf(!process.env.MM_BUDGET)("each titan on screen, until it takes you, h
       .toEqual({ what: id, view: r.view, p95: Math.min(r.p95, b.p95), max: Math.min(r.max, b.max), over50: r.over50.slice(0, b.over50), callsMax: Math.min(r.callsMax, calls) });
   }
 });
+
+/** The long films whose shaders are all ready before they play (#8385). Each had stops of up to half a second at its cuts. */
+const FILMS = ["blue-ox-entrance", "cedar-works-entrance"] as const;
+
+test.skipIf(!process.env.MM_BUDGET)("the Blue Ox's film and the cedar works' play with no frame over 50 ms at desktop and phone size", async () => {
+  const rows = await titanBudget({ what: FILMS });
+  expect(rows.map((r) => `${r.what} ${r.view}`).sort()).toEqual(FILMS.flatMap((f) => [`${f} desktop`, `${f} phone`]).sort());
+  for (const r of rows) {
+    expect(r.noise).toEqual([]);
+    expect({ what: r.what, view: r.view, p95: r.p95, over50: r.over50 }).toEqual({ what: r.what, view: r.view, p95: Math.min(r.p95, BUDGET[r.view].p95), over50: [] });
+  }
+});
