@@ -2,7 +2,7 @@
 import { expect, test } from "bun:test";
 import { FILMS } from "../src/cinema/films/index.ts";
 import { turned } from "../src/cinema/rocks.ts";
-import { thrustOf } from "../src/cinema/staging.ts";
+import { poseOf, swung, thrustOf } from "../src/cinema/staging.ts";
 
 const film = FILMS["byrne"]!, who = (id: string) => film.actors.find((a) => a.id === id)!, every = (from: number, to: number) => Array.from({ length: Math.round((to - from) / 0.5) }, (_, i) => from + i * 0.5);
 
@@ -23,6 +23,18 @@ test("the drives never jump, and nobody burns and brakes at once", () => {
 });
 
 test("the Anselm never brakes while she runs", () => { for (const t of every(56, 91)) expect([t, thrustOf(who("anselm"), t).brake]).toEqual([t, 0]); });
+
+test("each blow swings the Anselm slowly, her thrusters answer, and she stays on her path", () => {
+  const hit = who("anselm"), { shoves = [], ...calm } = hit;
+  expect(shoves.length).toBe(9);
+  for (const s of shoves) {
+    const off = (t: number) => poseOf(hit, t).roll - poseOf(calm, t).roll;
+    expect(Math.abs(off(s.at + 0.1) - off(s.at))).toBeLessThan(0.02); // a swing, never a shake
+    expect([poseOf(hit, s.at + 2).x, poseOf(hit, s.at + 2).z]).toEqual([poseOf(calm, s.at + 2).x, poseOf(calm, s.at + 2).z]);
+  }
+  const first = shoves[0]!;
+  expect(Math.max(...every(first.at, first.at + 6).map((t) => Math.abs(swung(hit, t)[0])))).toBeGreaterThan(Math.max(...every(first.at, first.at + 6).map((t) => Math.abs(swung(calm, t)[0]))));
+});
 
 test("the sniper gives herself away with no jet while she lies low", () => {
   for (const t of every(0, 144)) { const { burn, brake } = thrustOf(who("eel"), t); expect([t, burn < 0.06, brake]).toEqual([t, true, 0]); }

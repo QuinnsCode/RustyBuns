@@ -7,7 +7,7 @@
 // the open. She was not the only one. The other goes back in, and draws the light round herself.
 import type { Vec } from "../fx.ts";
 import { surface } from "../rocks.ts";
-import { along, belt, bow, chance, poseOf, type Actor, type Lane, type Rock, type Staging, type Volley } from "../staging.ts";
+import { along, belt, bow, bowed, chance, poseOf, type Actor, type Lane, type Rock, type Staging, type Volley } from "../staging.ts";
 
 type Way = NonNullable<Actor["path"]>;
 /** Seconds of the world: the Anselm's side, her plating, her back; our line turns; the field starts to go; she runs; her shield, plate and end. */
@@ -110,6 +110,9 @@ const ICE = [...PEAKS, ...LOOSE].map((r, i) => swept(i === lifted ? { ...r, at: 
 
 /** Three slugs down one swing, each let go a little further round it, and all of them come in at one place. */
 const sling = (s: ReturnType<typeof sent>): Volley => ({ from: { on: "eel", where: [0.2, 0.6, 0] }, to: s.on ? { on: s.on, where: [s.x, 0.1, 0] } : { on: "anselm", where: [s.x, 0.05, -0.5] }, gun: "sling", side: "rim", start: s.t, end: s.t + EACH * 2.1, every: EACH, spread: [1.5, 1, 1], size: s.on ? 1.6 : 0.5, held: Boolean(s.on), via: { at: s.at, fan: s.fan } });
+/** What each throw at the Anselm does to her as it goes through: she swings away from the blow and leans over, a little
+ *  further each time, and a little longer before her thrusters have her back. The blows land ahead of her middle. */
+const SHOVES = THROWS.flatMap((thrown, i) => { if (thrown[3]) return []; const s = sent(thrown); const hard = 0.022 + i * 0.005; return [{ at: s.t + bowed(s.me, s.at, struck(s)) / 1000 + EACH, by: [-hard, hard * 0.25, hard * 1.6] as Vec, over: 2.6 + i * 0.35 }]; });
 /** Held on one spot of her, from the front of the flagship, however she turns. */
 const SPOT = 0.12;
 const beam = (start: number, end: number, from: number): Volley => ({ from: { on: "flagship", where: [0.5, 0.3, from] }, to: { on: "eel", where: [SPOT, 0.2, 0.4] }, gun: "phase", side: "navy", start, end, every: 1, size: 1.1 });
@@ -124,7 +127,7 @@ export const byrne: Staging = {
   grade: { exposure: 1.1, dark: "#1f3a52", light: "#f0f6ff", bleach: 0.24 }, hand: 0.05, still: true, vacuum: true, adrift: [0.24, 0, 0.03], ice: true, rocks: ICE, dust: { y: 0, thick: 20, tint: "#b9d2e4", cover: 0.26 },
   actors: [
     { id: "vanguard", kind: "destroyer", at: [0, 0, 0], path: PATHS.vanguard, heavy: 0.8, drive: 0.8, seeks: seeks(96), ...lost },
-    { id: "anselm", kind: "destroyer", at: [0, 0, 0], path: RUN, runs: true, heavy: 0.8, edge: { from: 62, to: 76, tilt: -0.5, over: 9 }, dark: ENDS + 0.4, spin: [0.01, 0.004, 0.03], shield: { until: BARE, failing: 14 }, armor: TORN, breaks: { at: ENDS, cuts: [-0.3, 0.34], apart: 0.3, lead: 2.4, how: "spine" },
+    { id: "anselm", kind: "destroyer", at: [0, 0, 0], path: RUN, runs: true, shoves: SHOVES, heavy: 0.8, edge: { from: 62, to: 76, tilt: -0.5, over: 9 }, dark: ENDS + 0.4, spin: [0.01, 0.004, 0.03], shield: { until: BARE, failing: 14 }, armor: TORN, breaks: { at: ENDS, cuts: [-0.3, 0.34], apart: 0.3, lead: 2.4, how: "spine" },
       power: { cores: 1, plan: [{ at: -10, shield: 0.25, drive: 0.4, guns: 0.1 }, { at: 57, shield: 0.3, drive: 0.7, guns: 0 }, { at: BARE, shield: 0, drive: 0.8, guns: 0.1 }] } },
     { id: "flagship", kind: "dreadnought", at: [0, 0, 0], path: PATHS.flagship, heavy: 0.8, drive: 0.85, ready: 108, seeks: seeks(95), ...lost },
     { id: "vigil", kind: "destroyer", at: [0, 0, 0], path: PATHS.vigil, heavy: 0.8, drive: 0.8, seeks: seeks(97), ...lost },

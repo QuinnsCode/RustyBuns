@@ -37,6 +37,9 @@ export interface Actor {
   veil?: { from: number; over: number; show: number };
   /** Blows that set the whole hull rocking: when, and how far over (radians). */
   jolts?: readonly { at: number; by: number }[];
+  /** Heavy blows that swing her: when each lands, which way it turns her (yaw, pitch and roll, in radians at the most) and how
+   *  many seconds until she is furthest over. She goes slowly, and her thrusters bring her back. She keeps to her path. */
+  shoves?: readonly { at: number; by: Vec; over: number }[];
   /** Yaw, pitch and roll in radians: yaw 0 puts the nose along +x, a quarter turn along -z. */
   turn?: Vec; spin?: Vec;
   /** It comes out of hyperspace at this second, or goes into it. */
@@ -202,8 +205,10 @@ export function shareOf(p: NonNullable<Actor["power"]>, t: number): Omit<Share, 
 
 /** Knocked about: it rings like a bell, and settles. */
 const rung = (a: Actor, t: number): number => { let k = 0; for (const j of a.jolts ?? []) { const on = t - j.at; if (on > 0) k += j.by * Math.exp(-on * 0.9) * Math.sin(on * 5.2); } return k; };
+/** How far over a blow has her, `u` of the way to the furthest: 1 at 1, off with no jolt, and slowly back to nothing. */
+const swayed = (u: number) => (u > 0 ? u * u * Math.exp(2 - 2 * u) : 0);
 export type Pose = { x: number; y: number; z: number; yaw: number; pitch: number; roll: number };
-export function poseOf(a: Actor, t: number): Pose { const p = steady(a, t); if (a.jolts) { const k = rung(a, t); p.roll += k; p.pitch += k * 0.3; } return p; }
+export function poseOf(a: Actor, t: number): Pose { const p = steady(a, t); if (a.jolts) { const k = rung(a, t); p.roll += k; p.pitch += k * 0.3; } for (const s of a.shoves ?? []) { /* Broken, she has nothing to come back with. */ const k = swayed((Math.min(t, a.breaks?.at ?? t) - s.at) / s.over); p.yaw += s.by[0] * k; p.pitch += s.by[1] * k; p.roll += s.by[2] * k; } return p; }
 function steady(a: Actor, t: number): Pose {
   if (a.path) {
     // Without power it keeps the way it was pointing, and tumbles.
