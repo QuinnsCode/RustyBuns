@@ -24,7 +24,7 @@ const looks = () => readFileSync(join(dir, "looks"), "utf8").length;
 const twoLooks = () => { const seen = looks(); return until(() => looks() >= seen + 2); };
 const alive = (pid: number) => { try { process.kill(pid, 0); return true; } catch { return false; } };
 
-test("a long job runs at 6%, and at 5% while charging; at 5% on battery it stops with what it started, and won't start again", async () => {
+test("a long job runs at 6%, and at 5% while charging; at 5% with a charger that doesn't charge it stops with what it started, and on battery it won't start again", async () => {
   reads("Battery Power", 6, "discharging");
   const running = job();
   const first = await running.stdout.getReader().read();
@@ -35,11 +35,12 @@ test("a long job runs at 6%, and at 5% while charging; at 5% on battery it stops
   await twoLooks();
   expect([running.exitCode, alive(child)]).toEqual([null, true]);
 
-  reads("Battery Power", 5, "discharging");
+  reads("AC Power", 5, "AC attached; not charging");
   expect(await running.exited).toBe(125);
   await until(() => !alive(child));
   expect(await new Response(running.stderr).text()).toBe("the job: stopping, the battery is at 5% and not charging.\n");
 
+  reads("Battery Power", 5, "discharging");
   const refused = job();
   expect(await refused.exited).toBe(125);
   expect(await new Response(refused.stdout).text()).toBe("");

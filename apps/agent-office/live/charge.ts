@@ -3,7 +3,10 @@
 //
 //   no power coming in      says so in the office with the charge left, and again at 20% and at 10%. If nobody is in, it
 //                           says it once somebody is.
-//   5% or less, draining    closes the office and every worker on every floor, the way Ctrl+C does. Files stay as they are.
+//   a charger that is in    says so too, under 80%: a weak one lets the charge fall. From 80% up a Mac often holds its
+//   but doesn't charge      charge on purpose.
+//   5% or less and not      closes the office and every worker on every floor, the way Ctrl+C does. Files stay as they are.
+//   charging                A send-home under way gets 30 s (live/reaper.ts).
 //
 // It leaves a note in the office's data folder, and the next start says why the last one closed. The office exits NOT_RUN,
 // so office:mama and office:dev don't start another. Started at 5% on battery, it stays closed.
@@ -24,14 +27,21 @@ export interface Deps {
   now: () => Date;
 }
 
-/** 0 on power, then higher each time it's worth saying again. */
-const level = (b: Battery) => (b.onPower ? 0 : b.pct <= 10 ? 3 : b.pct <= 20 ? 2 : 1);
+/** Over this a charger that is in and doesn't charge is most likely the Mac holding its charge on purpose. */
+const HOLDS_PCT = 80;
+/** What's wrong with the power, "" for nothing. */
+const trouble = (b: Battery) => (!b.onPower ? "No power from the charger" : b.weak && b.pct < HOLDS_PCT ? "Plugged in but not charging" : "");
+/** Higher each time it's worth saying again. */
+const level = (b: Battery) => (b.pct <= 10 ? 3 : b.pct <= 20 ? 2 : 1);
 
 /** One look at the battery, to be taken again and again. */
 export function chargeWatch(d: Deps) {
   let why = existsSync(d.note) ? readFileSync(d.note, "utf8").trim() : "";
   if (why) d.log(why);
-  let told = 0, logged = 0, closed = false;
+  const told = { what: "", level: 0 }, logged = { what: "", level: 0 };
+  /** Whether this is news to `heard`: another trouble, or the same one at a lower charge. */
+  const news = (heard: typeof told, what: string, l: number) => what !== "" && (what !== heard.what || l > heard.level);
+  let closed = false;
   return async () => {
     if (closed) return;
     const b = await d.read();
@@ -48,10 +58,10 @@ export function chargeWatch(d: Deps) {
       rmSync(d.note, { force: true });
       why = "";
     }
-    const l = level(b), line = `🔌 No power from the charger: ${b.pct}% left. The office and every worker close at ${STOP_PCT}%.`;
-    if (l > logged) d.log(line);
-    logged = l;
-    if (l < told || (l > told && d.tell(line))) told = l;
+    const what = trouble(b), l = level(b), line = `🔌 ${what}: ${b.pct}% left. The office and every worker close at ${STOP_PCT}%.`;
+    if (news(logged, what, l)) d.log(line);
+    Object.assign(logged, { what, level: l });
+    if (!news(told, what, l) || d.tell(line)) Object.assign(told, { what, level: l });
   };
 }
 

@@ -12,6 +12,7 @@ afterAll(() => rmSync(dir, { recursive: true, force: true }));
 const pmset = (source: string, pct: number, doing: string) => battery(`Now drawing from '${source}'\n -InternalBattery-0 (id=1)\t${pct}%; ${doing}; 1:00 remaining present: true\n`);
 const draining = (pct: number) => pmset("Battery Power", pct, "discharging");
 const charging = (pct: number) => pmset("AC Power", pct, "charging");
+const weak = (pct: number) => pmset("AC Power", pct, "AC attached; not charging");
 
 /** An office on a made-up battery: what it told the people in it, and how often it closed. */
 function office(note = path.join(dir, "note.txt")) {
@@ -66,8 +67,21 @@ test("a charger that drops is said with the charge left, again at 20% and 10%, a
   expect(await said(draining(10))).toEqual(["10"]);
 });
 
+test("a charger that is in but doesn't charge is said, and at 5% it closes the office; full and no battery at all are on power", async () => {
+  const o = office();
+  expect((await o(weak(80))).told).toEqual([]); // a Mac that holds its charge there on purpose
+  expect((await o(draining(18))).told).toEqual([expect.stringContaining("No power from the charger: 18% left")]);
+  expect((await o(weak(17))).told).toEqual([expect.stringContaining("Plugged in but not charging: 17% left")]);
+  expect(await o(weak(16))).toEqual({ closed: 0, told: [] });
+  expect((await o(weak(6))).closed).toBe(0);
+  for (const full of [pmset("AC Power", 5, "finishing charge"), pmset("AC Power", 5, "charged"), battery("Now drawing from 'AC Power'\n"), battery("")])
+    expect((await o(full)).closed).toBe(0);
+  expect((await o(weak(5))).closed).toBe(1);
+});
+
 test("an office isn't opened on a flat battery", async () => {
   expect(await tooFlat(async () => draining(5))).toContain("the battery is at 5%");
+  expect(await tooFlat(async () => weak(5))).toContain("not charging");
   expect(await tooFlat(async () => draining(6))).toBeUndefined();
   expect(await tooFlat(async () => charging(2))).toBeUndefined();
 });

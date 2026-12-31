@@ -1,10 +1,11 @@
 // Is this Mac draining its battery, and is it time to stop? The owner's rule (2026-12-31, #8657): at 5% on battery Agent
 // Office and every long job here stop, and none starts. A cable being in says nothing: that night a charger connected
-// for two seconds, and the Mac ran flat. So only what `pmset -g batt` says about the flow of power counts.
+// for two seconds, and the Mac ran flat; and a weak charger can be in while the charge still falls. So only what
+// `pmset -g batt` says about the flow of power counts.
 //   await stopWhenFlat("the builder");   // a long job's first line
 import { execFile } from "node:child_process";
 
-/** On battery at this percent or less, everything stops. */
+/** At this percent or less and not charging, everything stops. */
 export const STOP_PCT = 5;
 /** What a job exits with when it didn't run, or was stopped, for a reason that isn't the job's own. */
 export const NOT_RUN = 125;
@@ -12,17 +13,19 @@ const LOOK_MS = 30_000;
 
 // `pmset -g batt`: on power (AC, charging or charged), or the battery's percent while it drains. No pmset (a Linux
 // builder) or no battery reads as on power.
-export type Battery = { onPower: boolean; pct: number };
+// `weak`: a charger is in, but the battery isn't charging, charged or finishing its charge ("AC attached; not charging").
+export type Battery = { onPower: boolean; pct: number; weak?: boolean };
 export function battery(pmset: string): Battery {
   const pct = Number(pmset.match(/(\d+)%/)?.[1] ?? 100);
   const draining = /Battery Power/.test(pmset) || /;\s*discharging/.test(pmset);
-  return { onPower: !draining, pct };
+  const filling = !/\d%/.test(pmset) || /;\s*(charging|charged|finishing charge)/.test(pmset);
+  return { onPower: !draining, pct, weak: !draining && !filling };
 }
 
 export const readBattery = () => new Promise<Battery>((done) =>
   execFile("pmset", ["-g", "batt"], { timeout: 5000 }, (_err, out) => done(battery(String(out ?? "")))));
 
-export const flat = (b: Battery) => !b.onPower && b.pct <= STOP_PCT;
+export const flat = (b: Battery) => (!b.onPower || !!b.weak) && b.pct <= STOP_PCT;
 
 /** Everything `pid` started, and what that started. */
 async function below(pid: number): Promise<number[]> {
