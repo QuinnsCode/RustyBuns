@@ -1512,7 +1512,7 @@ Every QDAW track has a **Stack**: amps and effects in a row, in any order, with 
 - Save a pedalboard or an amp by name and put it on another track. Signed in, it's saved to your account: it is in the **+** menu on your other computers, and on a shelf in the Green Room. Signed out, it stays in this browser.
 - **QPedals & QAmps** on the front door opens it. Q Amp's own page is still there for the lessons.
 - Not yet: the 3D studio plays the first amp without its pedals.
-- The Exciter and the Leveler are in `packages/gear/src/circuit/outboard.ts`. They play in mono, as every pedal on a track does.
+- The Exciter and the Leveler are in `packages/gear/src/circuit/outboard.ts`. They keep a stereo track's left and right apart, as every pedalboard with no amp on its track does, live and in the bounce; the Leveler turns both sides down together. A mono sound costs what it did, a stereo one twice that.
 - Built in `apps/fm-daw/src/amp/pedals.ts`, `src/amp/stack-rig.ts`, `src/amp/own-circuit.ts`, `src/ui/PedalsWindow.tsx` and `src/ui/AmpWindow.tsx`; the journey tests are `apps/fm-daw/test/qpedals-journey.test.ts` and `qpedals-own-journey.test.ts`.
 
 </details>

@@ -130,9 +130,9 @@ test("the audio thread hands the page the track after its front amp, its take in
     say({ t: "play", countIn: 0 });
     let sent = 0, mix = 0;
     for (let b = 0; b < 100; b++) {
-      const L = new Float32Array(BLOCK), out = Array.from({ length: TRACKS }, () => new Float32Array(BLOCK));
+      const L = new Float32Array(BLOCK), out = Array.from({ length: 2 * TRACKS }, () => new Float32Array(BLOCK));
       p.process([[new Float32Array(BLOCK)], [], [], [], []], [[L, new Float32Array(BLOCK)], out]);
-      if (b > 20) for (let f = 0; f < BLOCK; f++) { sent = Math.max(sent, Math.abs(out[T]![f]!)); mix = Math.max(mix, Math.abs(L[f]!)); }
+      if (b > 20) for (let f = 0; f < BLOCK; f++) { sent = Math.max(sent, Math.abs(out[2 * T]![f]!)); mix = Math.max(mix, Math.abs(L[f]!)); }
     }
     say({ t: "stop" });
     return { sent, mix };
@@ -173,9 +173,9 @@ test("live, a stack that changes nothing leaves a held synth note as loud as wit
     say({ t: "play", countIn: 0 });
     let back = Array.from({ length: 2 * TRACKS }, () => new Float32Array(BLOCK)), sum = 0;
     for (let b = 0; b < 500; b++) {
-      const L = new Float32Array(BLOCK), out = Array.from({ length: TRACKS }, () => new Float32Array(BLOCK));
+      const L = new Float32Array(BLOCK), out = Array.from({ length: 2 * TRACKS }, () => new Float32Array(BLOCK));
       p.process([[new Float32Array(BLOCK)], [], [], [], back], [[L, new Float32Array(BLOCK)], out]);
-      back = Array.from({ length: 2 * TRACKS }, (_, c) => out[c >> 1]!);
+      back = out;
       if (b >= 150) for (let i = 0; i < BLOCK; i++) sum += L[i]! ** 2;        // once the engine's master has faded up
     }
     return Math.sqrt(sum / (350 * BLOCK));
