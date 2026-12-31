@@ -1,6 +1,6 @@
 // Packs src/offline.ts into ios/App/Resources/room.js, the script the iOS app runs in JavaScriptCore for offline play.
 //   bun scripts/offline.ts
-// The terrain package lists all 63 zones; offline play only needs the seven surveyed ones its zones.ts imports
+// The terrain package lists every park's zones; offline play only needs the seven surveyed ones its zones.ts imports
 // directly, so the lazy loader is swapped for an empty one rather than carrying 56 JSON files nobody asks for.
 import { mkdirSync, statSync } from "node:fs";
 import { dirname, resolve } from "node:path";
