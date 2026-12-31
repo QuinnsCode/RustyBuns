@@ -1,0 +1,60 @@
+# Starter Game: for the agent changing it
+
+A small game that already runs: stars fall, a basket catches them, three misses end the round. The person you work for
+may never have made a game. Talk in plain words, make one change at a time, and say what to look for on screen.
+
+## Where things are
+
+| You want to change | File |
+| --- | --- |
+| the rules, speeds, lives, what falls | `src/game.ts`: plain data and one `step(world, dt, aim)`. No page or drawing in it. Start here |
+| how it looks, and the mouse, touch and keys | `src/main.ts`: `draw()` is the picture |
+| the words on the menu | `content/first-screen.json` |
+| the page around it | `src/style.css`, `index.html` |
+| sign-in, saves, parties | `src/eqosys.ts`: use it, leave it as it is |
+
+## See what you did
+
+`window.starterGame` is how you look at the running game without a screenshot. `state()` says what is on screen
+(phase, score, lives, stars), `start()` begins a round, `aim(x)` moves the basket (0 to 400). With the repo on your own
+machine, `bun install`, then `bun run dev` shows it and `bun test` plays a round.
+
+## Keep these true
+
+- Keep `window.starterGame.state()` true to what is on screen: add what you add.
+- It works with a mouse, with the arrow keys and with a finger on a phone.
+- When the rules or the controls change, the menu's words change in the same go.
+- In `step()`, random numbers come from `world.rand`, never `Math.random`, so a round can be played again the same.
+- Everything that moves is multiplied by `dt`, so it runs the same on every screen.
+- Import the game's own files by their full name (`./game.ts`).
+
+## Friends
+
+`const p = party()` from `./eqosys.ts`. `p.onStart(({ room, seat }) => …)` runs for everyone when the host starts, and
+`room` is the same text for all, so seed the random numbers from it and everyone gets the same round. `p.say(text)` sends
+up to 280 characters to everyone, at most once a second, and `p.onSay(({ from: { id, name }, text }) => …)` hears it.
+`p.game(text)` and `p.onGame(…)` are the same for the host alone. `p.me()` is your own id. This carries scores, turns
+and races, not players moving in one shared world.
+
+## Three good first asks
+
+If they don't know where to start, offer these. Each is one small change you can see at once.
+
+1. **"Make it snow at night."** Dark sky, falling snow behind the stars. Only `draw()` changes.
+2. **"Let me catch with a fox."** Draw a fox where the basket is, the same width. Only `draw()` changes.
+3. **"Add a star that gives a life back."** A `kind` on `Star`, one rule in `step()`, its own colour, a line on the menu.
+
+## As it grows
+
+Write down here what the next agent needs to know, one entry for each: a rule of the game, a number that took a while to
+get right, a place, a creature, what the person decided. A `##` title, one line saying what kind it is and where it lives,
+then at most 120 words:
+
+```
+## Falling speed
+`mechanic` · also: how fast stars fall · see: src/game.ts#step
+
+A star starts at 120 to 180 a second, plus 4 for each second played. A new one comes every 0.9 s at first, never faster than 0.25 s.
+```
+
+A rule you add gets its entry in the same go. Never make up a story or a reason: ask the person, and write what they say.

@@ -39,6 +39,8 @@ export const TEXT_MAX = 1_000_000, BINARY_MAX = 5_000_000;
 export const PROMPT_DAYS = 7;
 /** What /play-guide hands over at most, in characters, so one read never floods an AI. */
 const GUIDE_MAX = 80_000;
+/** The most of a game's own AGENTS.md that goes with it. */
+const AGENTS_MAX = 16_000;
 
 const BINARY: Record<string, string> = {
   png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp", ico: "image/x-icon",
@@ -251,23 +253,26 @@ export async function playRead(req: Request, env: Env, p: string[], onPagesHost 
   return TEXT[kind] ? send(f.text, `${TEXT[kind]}; charset=utf-8`) : fail("NoSuchFile", "not a file a game serves");
 }
 
-/** How a game from the starter is put together, for whichever AI is changing it. */
-export const guide = (title: string, handle: string) => `# ${title}: how to change this game
+/** What holds for any game while it plays from its repo, whatever the game's own AGENTS.md says. */
+const PLAYED = `## While it plays from its repo
 
-- src/game.ts is the game itself: plain data and one step(world, dt, aim) function, with no DOM in it. Change this first.
-- src/main.ts draws it (canvas) and reads the mouse, touch and keys. Its draw() is where colours, shapes and words on the canvas are.
-- content/first-screen.json has the menu's words. src/style.css has the page's look. src/eqosys.ts is sign-in and saves: leave it be.
 - Saving a file changes the running game within a few seconds. There is no build, install or deploy step.
-- Write TypeScript or JavaScript. Import the game's own files by their full name ("./game.ts").
+- Write TypeScript or JavaScript.
 - A library such as three: add it to package.json's dependencies with its version, then import it by name. It loads from esm.sh.
 - The game has no network of its own and no other sites' pictures or sounds. Draw with code, and make sound with WebAudio.
-- Keep window.${handle}.state() true to what is on screen, and keep the party buttons and accounts working.
-- Friends: const p = party() from ./eqosys.ts. Sign-in and parties work from the play link, for whoever made the game and friends they send the invite link.
-  p.onStart(({ room, seat }) => …) runs for everyone when the host starts; room is the same text for all of them, so seed the random numbers from it and everyone gets the same round.
-  p.say(text) sends up to 280 characters to everyone, yourself included, and p.onSay(({ from: { id, name }, text }) => …) hears it: how a page tells the others its score. At most once a second each. p.me() is your own id.
-  p.game(text) and p.onGame(…) are the same for the host alone, for what the host decides. There is no faster channel: build races, turns and scores, not players moving in one shared world.
+- Sign-in and parties work from the play link, for whoever made the game and friends they send the invite link.`;
+
+/** How a game is put together, for whichever AI is changing it: its own AGENTS.md (a new one starts with apps/starter-game's), or
+ *  for a game made before the starter had one, the few lines that hold for any starter game. */
+export const guide = (title: string, handle: string, own?: string | null) => `${own?.trim() || `# ${title}: how to change this game
+
+- src/game.ts is the game itself: plain data and one step(world, dt, aim) function, with no DOM in it. Change this first.
+- src/main.ts draws it and reads the mouse, touch and keys. content/first-screen.json has the menu's words. Leave src/eqosys.ts be.
+- Keep window.${handle}.state() true to what is on screen, the menu's words true to the rules, and the party buttons working.
 - It must work with a mouse, with arrow keys and with a finger on a phone.
-- Keep the words on the menu true: when the rules or the controls change, change content/first-screen.json too.`;
+- There is no AGENTS.md here yet. Write one when you learn something the next agent needs.`}
+
+${PLAYED}`;
 
 /** The files an AI reads to change a game: its page, its words and its source; never packages, locks or tests. */
 const READS = /^(index\.html|package\.json|content\/[\w.-]+\.json|src\/[\w./-]+\.(ts|tsx|js|css|json))$/;
@@ -309,9 +314,11 @@ How you work on it (from a shell):
    The answer lists "problems". Fix them until it is empty.
 If you have codeSplitter's own tools instead, do it in one execute program: tools.read_game({owner: "${o.owner}", repo: "${o.repo}"}), then tools.save_game_file({owner, repo, body: {path, content}}).
 
+If you have neither (no shell, and no codeSplitter tools), you can't change my game. Don't pretend to: tell me so, and that I need an AI that can run commands, like Claude Code or Codex.
+
 That key opens this one game only and stops working in ${PROMPT_DAYS} days. Don't show it to anyone.
 
-Read the guide now. Then tell me in two sentences what the game is, and ask me what I'd like to change first. Make one change at a time and tell me what to look for.`;
+Read the guide now. Then tell me in two sentences what the game is, offer me the guide's first asks if it has some, and ask me what I'd like to change first. Make one change at a time and tell me what to look for.`;
 }
 
 /** The guide, saving a file, and the prompt. `can` is what the caller may do with this repo; `self` sends a request back into the app as them. */
@@ -322,8 +329,8 @@ export async function playRoutes(req: Request, env: Env, p: string[], user: stri
     const flood = await edgeLimit(req, env, "play-guide");
     if (flood) return flood;
     if (!(await plays(env, owner, repo))) return fail("NoSuchRepo", "only a public repo plays: make it public first");
-    const files = await sources(env, owner, repo);
-    return json({ guide: guide(titleOf(files, repo), handleIn(files)), play: `${at}/play/`, files });
+    const [files, own] = await Promise.all([sources(env, owner, repo), textOf(env, owner, repo, "AGENTS.md")]);
+    return json({ guide: guide(titleOf(files, repo), handleIn(files), own?.slice(0, AGENTS_MAX)), play: `${at}/play/`, files });
   }
   if (p[4] === "play" && req.method === "PUT") {
     if (!user) return fail("SignInFirst", "sign in first");
