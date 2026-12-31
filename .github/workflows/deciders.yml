@@ -4,7 +4,7 @@ name: deciders
 on:
   push:
     branches: [office/deciders]
-    paths: ["apps/fleet-commander/scripts/decide/*.ts", ".github/workflows/deciders.yml"]
+    paths: ["apps/fleet-commander/scripts/decide/*.ts", "apps/fleet-commander/scripts/decide/*.json", ".github/workflows/deciders.yml"]
 
 permissions:
   contents: read
