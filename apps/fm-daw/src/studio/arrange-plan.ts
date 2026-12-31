@@ -1,7 +1,7 @@
 // Moving what's been added to a room (addables.ts), as pure steps on the list everyone shares: where a thing may stand,
 // a turn, a lift, and a copy beside it. arrange.ts is the hands (the pointer, the bar); main.ts sends the edit.
 import { clamp } from "@rustybuns/util";
-import { MAX_ADDED, type Added } from "./addables.ts";
+import { tooMuch, type Added } from "./addables.ts";
 import { footWidth } from "./added-solids.ts";
 
 /** The room a thing stays inside, metres, and how high it may be lifted. */
@@ -38,7 +38,8 @@ export const posed = (list: readonly Added[], key: string, p: Pose): Added[] => 
 export function copied(list: readonly Added[], key: string, fresh: string, b: Bounds): { list: Added[]; copy: Added } | { why: string } {
   const a = list.find((x) => x.key === key);
   if (!a) return { why: "That isn't in the room" };
-  if (list.length >= MAX_ADDED) return { why: `The room is full: ${MAX_ADDED} things at most` };
+  const full = tooMuch([...list, { ...a, key: fresh }]);
+  if (full) return { why: full };
   const step = footWidth(a) + 0.1;
   const row = [1, -1, 2, -2, 3, -3, 4, -4].map((n): [number, number] => [a.at[0] + n * step * Math.cos(a.yaw), a.at[1] - n * step * Math.sin(a.yaw)]);
   const inRoom = ([x, z]: [number, number]) => Math.abs(x) <= b.w / 2 - EDGE && Math.abs(z) <= b.d / 2 - EDGE;
