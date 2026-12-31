@@ -48,9 +48,9 @@ export const POWER_NAME = { foresight: "Foresight", trance: "Fleet Trance", voic
 /** Your rank at each system of the chain (src/chase/campaign.ts CHAIN), one a system. */
 export const RANKS = ["Recruit", "Strategist", "Officer", "Leader", "Commander"] as const;
 
-/** Your career through the chase, one step per stretch of the chain: its first system and your rank there, who you are in the
- *  story scenes then (src/story/wardrobe.json, so their uniform is one `wears` line), and the scene that plays at its
- *  first battle. */
+/** Your career through the chase, one step per stretch of the chain: its first system, your rank there, who you are in
+ *  the story scenes then (src/story/wardrobe.json, so their uniform is one `wears` line), and the scene that plays at
+ *  its first battle. */
 export const CAREER = [
   { id: "recruit", rank: RANKS[0], from: 0, person: "cast.recruit", scene: "drill-lesson" },
   { id: "engineer", rank: RANKS[2], from: 2, person: "cast.engineer", scene: "leapfrog" },
