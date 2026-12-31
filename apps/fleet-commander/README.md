@@ -251,6 +251,13 @@ bay by bay (some bays open), ochre tanks, hazard stripes on the ram, red daubs a
 builder Mac and writes stills and a triangle report to `blender/out/hulls/`. `ships.html?ship=cruiser&hull=sheet`
 shows the old pieces to compare. Test: `test/hull-glb.test.ts`.
 
+**Five of them wear the films' ships in battle:** the dreadnought, destroyer, Hive carrier, cruiser and corvette the owner
+approved (`src/cinema/ships`), cut light by `bun scripts/battle-hulls.ts [kind...]` into `public/ships/battle/<kind>.glb`. No
+Blender, a second or two. Each has `near`, `middle` and `far`; a level is one mesh that carries its own colours, plus its
+lights, so a ship is 3 or 4 draws. The guns are square blocks with the films' hinge heights and barrel ends. Swaps
+happen further out the bigger a hull is drawn, and the holo look starts from `middle` (`swapAt`). The films still load
+`public/ships/<kind>.glb`: never write a battle hull there. `ships.html?ship=carrier~middle` shows one level alone.
+
 **Explosions:** read off the sim's own events (`boom`, `torphit`, `bigboom` in `w.fx`), so the sim stays seeded and
 DOM-free; the scatter is the view's own, seeded by the event's number, so a replay blows up the same way. A fighter
 pops (a flash, sparks, two splinters, as big beside it as the craft are drawn at that zoom); a torpedo hit throws a

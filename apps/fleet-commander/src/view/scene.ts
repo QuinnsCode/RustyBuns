@@ -8,7 +8,7 @@ import { HULL, LINE, alive, flagship, gunRange, pdRange, type Fx, type Ship, typ
 import { SENSOR } from "../sim/sensors.ts";
 import { craftGeometry, craftMaterial } from "./craft.ts";
 import { ENGINE, dotTexture, planetTexture } from "./models.ts";
-import { wearHull } from "./hull-glb.ts";
+import { swapAt, wearHull } from "./hull-glb.ts";
 import { sheetModel } from "./ships.ts";
 import { Fog } from "./fog.ts";
 import { AnomalyView } from "./anomalies.ts";
@@ -399,6 +399,7 @@ export class Bridge {
       }
       this.iconic.delete(s.id);
       if (!g.visible) { g.visible = true; sh.mesh.visible = true; }
+      swapAt(g, size, this.look === "holo");
       g.position.set(s.x, 0, s.z); g.scale.setScalar(g.userData.life * size); sh.mesh.scale.set(size, size * 0.35, size);
       // A heading along +x in the sim is the model's nose; three's y rotation turns the other way.
       g.rotation.y = -s.a;

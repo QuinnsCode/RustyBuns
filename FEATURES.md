@@ -1243,6 +1243,16 @@ She jumps away after five minutes. Pick a carrier to see the three calls as draw
 
 </details>
 
+### Fleet Commander battles wear the films' ships
+
+Five ships in the battles now look like the ones in the films: the dreadnought, the destroyer, the Hive carrier, the cruiser and the corvette. The wedges are cut open, so you can see the pods inside. The Liberation's ships are bolted together, with stolen engines that burn orange with a blue edge. They are the same size as before, so no battle plays differently.
+
+<details><summary>More</summary>
+
+The game's ships are light copies of the film ships, and each takes fewer steps to draw than the old one. See them at `ships.html?ship=dreadnought`. How they are made is in [the README](apps/fleet-commander/README.md), under "The hulls".
+
+</details>
+
 ### Fleet Commander battles have strange places in them
 
 Each battle now has two or three unknown contacts on the table. Send a Scob to read one. It can be a nebula to hide in, a storm that strips shields, a field of old wrecks, a layer of heat your sensors can't see across, a black hole, or a sun about to flare. Some are empty, some hold salvage, and some hide an ambush.

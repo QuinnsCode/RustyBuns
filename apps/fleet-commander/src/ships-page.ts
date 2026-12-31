@@ -1,6 +1,6 @@
 // The drawing sheets on a turntable: `ships.html?ship=destroyer` (the whole hull), `destroyer~exploded` (its pieces
 // pulled apart upward, in the order they go on), `destroyer~<piece>` (one piece alone, where it sits) or
-// `destroyer~far` (the far level the Theater's board draws), seen from `&view=three|top|side|front|below|stern`. A
+// `destroyer~far` (the far level the Theater's board draws; `~middle` the one before it), seen from `&view=three|top|side|front|below|stern`. A
 // craft is `ships.html?ship=navy-bomber` (`rim-scout`, …), and `?ship=craft` lines all eight up, navy over Lumidian.
 // A whole hull (and its far level) wears its Blender GLB when there is one (`src/view/hull-glb.ts`); `&hull=sheet` keeps
 // the sheet-built pieces, to compare.
@@ -56,7 +56,12 @@ function build(id: string): THREE.Object3D {
   if (!isShip(kind)) throw new Error(`no sheet for ${kind}: ${[...Object.keys(SHEETS), ...CRAFT.map(craftId), "craft"].join(", ")}`);
   const wear = (g: THREE.Group) => { if (!sheetOnly) worn = wearHull(g, kind); return g; };
   if (!which) return wear(sheetModel(kind));
-  if (which === "far") { const g = wear(sheetModel(kind)); const lod = g.children[0] as THREE.LOD; lod.autoUpdate = false; lod.levels.forEach((l, i) => (l.object.visible = i === 1)); return g; }
+  if (which === "far" || which === "middle") {
+    // One level alone. (A hull without a middle one shows its far one for both.)
+    const g = wear(sheetModel(kind)), lod = g.children[0] as THREE.LOD, only = () => lod.levels.forEach((l, i) => (l.object.visible = i === (which === "far" ? lod.levels.length - 1 : 1)));
+    lod.autoUpdate = false; only(); worn = worn.then((ok) => { only(); return ok; });
+    return g;
+  }
   const g = new THREE.Group(), sheet = SHEETS[kind];
   const ps = shipPieces(kind).filter((p) => which === "exploded" || p.name === which);
   if (!ps.length) throw new Error(`${kind} has no piece ${which}: ${shipPieces(kind).map((p) => p.name).join(", ")}`);
