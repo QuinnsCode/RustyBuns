@@ -291,7 +291,7 @@
         ] }
       ] },
       { "id": "find", "goal": "Follow the small paws.", "spots": [
-        { "id": "biscuit", "on": "dog", "who": "Biscuit", "says": [
+        { "id": "biscuit", "on": "dog", "look": "dog", "who": "Biscuit", "says": [
           "Biscuit is sitting by the road. He has a tuft of grey fur in his mouth, and he looks like someone who has won an argument.",
           "He puts something at your feet. It is a little bottle of ink. You do not ask."
         ], "replies": [

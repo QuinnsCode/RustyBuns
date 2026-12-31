@@ -965,8 +965,10 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
   // den as it does, and at 1 it has you. Back on a path, at a house or by a lit fire, it fades. On a boss night (#4384)
   // the dark rolls down each path and the caps flicker before it: each cap's colour is its light's `glow`.
   // A titan up near you (titan-view.ts): everything else in the wild has run, so nothing stalks or meets you while it is.
-  // Every door it can't follow you through. Where you stand while inside is all a friend's page knows, so it must be by one of these.
-  const wayIn: readonly { x: number; z: number }[] = [...[...CAVES.values(), ...TOWNS.values(), ...CITIES.values()].map((c) => c.door), ...[...LOCKS.keys()].map((n) => arenaOf(REGIONS[n - 1]!))];
+  /** Each pack's port: its pier, and the slip at the end where its boat waits. */
+  const ports = PACKS.filter((p) => p.tier !== "coming-soon").map((p) => { const slip = portSlip(w, p), view = portView(slip); group.add(view.group); return { p, slip, view }; });
+  // Every door it can't follow you through, a port's boat among them. Where you stand while inside is all a friend's page knows, so it must be by one of these.
+  const wayIn: readonly { x: number; z: number }[] = [...[...CAVES.values(), ...TOWNS.values(), ...CITIES.values()].map((c) => c.door), ...ports.map((p) => p.slip), ...[...LOCKS.keys()].map((n) => arenaOf(REGIONS[n - 1]!))];
   const titans = titanView(group, w, document.querySelector<HTMLElement>("#worldHud")!, hooks.titans, () => wayIn, plants);
   let company: readonly Friend[] = [], shared = false;
   /** A walk alone starts its clock at nought each time, so the real date says whose night it is; a party's clock already agrees. */
@@ -1686,7 +1688,6 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
   // Walk out along the pier to the boat and it takes you over (hooks.ferry plays the director's lines first): the continent is put
   // away and the island shown in its place, as a town's rooms are, and you land by its first fire. Its own slip takes
   // you back to the port town. Your line-up waits on the pier.
-  const ports = PACKS.filter((p) => p.tier !== "coming-soon").map((p) => { const slip = portSlip(w, p), view = portView(slip); group.add(view.group); return { p, slip, view }; });
   type Port = (typeof ports)[number];
   /** Whether (x, z) is on a port town's pier (walk() lets you out along it over the sea), and where its deck's top is. */
   const onPier = (x: number, z: number) => ports.some((p) => onDock(p.slip, x, z));
@@ -2367,13 +2368,13 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
       hangBubble();
       POOL_LIGHT.value = lerp(1, 0.4, L.night);
       if (!group.visible) tagEl.hidden = true; // indoors: a roamer's name outside doesn't follow you in
+      if (isle || inside || city || down || delve || lodge) walkTitans(dt, true); // what is out there goes on without you
       if (isle) { walkIsle(isle, dt, keys, stick, turn); return; }
       if (below) {
         const on = (k: string) => keys.has(k); yaw += ((on("turnRight") ? 1 : 0) - (on("turnLeft") ? 1 : 0)) * 1.8 * dt + turn; clock += dt;
         if (toastUntil && performance.now() > toastUntil) { toastEl.hidden = true; toastUntil = 0; }
         const { fx, sx } = push(keys, stick); below.tick(dt, yaw, fx, sx, on("dash") ? 5.5 : PACE.walk); return;
       }
-      if (inside || city || down || delve || lodge) walkTitans(dt, true); // what is out there goes on without you
       if (inside) { walkInside(inside, dt, keys, stick, turn); return; }
       if (city) { walkCity(city, dt, keys, stick, turn); return; }
       if (down) { walkCave(down, dt, keys, stick, turn); return; }
