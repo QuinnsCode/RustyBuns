@@ -33,7 +33,7 @@ Pass the line's points in order, each soon enough after the last, with no fall. 
 `railLine` walks a path and sets the bar's height and side at each step: `kink` (flat, a drop, flat), `curve` (a quarter turn), `s` and `wave`. It is cut into short segments and a grind carries from one to the next, so a bend is one slide. A third of the scattered rails bend. The view draws one smooth tube.
 
 ## Rails in the hillside
-`mechanic` · also: embedded rail, set into the slope, flush with the ground, four kinds, long smooth bar, rails on a slope, long rail down a hill, how many in each park · see: src/levels/embedded.ts#embedded
+`mechanic` · also: embedded rail, set into the slope, flush with the ground, four kinds, long smooth bar, rails on a slope, long rail down a hill, how many in each park, long things to slide along, out in the hills, only near where I start · see: src/levels/embedded.ts#embedded
 
 Three or four long bars or ledges in every park, laid on the finished ground so they sit flush. One follows the slope, one dips to the earth and climbs out, one is a ledge cut along a bank, one leaves the hill and stands on posts. Both ends lift clear so you can ollie on.
 
@@ -83,7 +83,7 @@ A raised plank walk to manual along, a ledge down each edge and a handrail a met
 A car park to run in from, a welcome center to jump over (28 m of air) or climb by its grand staircase, benches and a picnic table, and a trail that is a line. It turns to fit any flat ground. Yosemite Falls, Old Faithful and Mariposa Grove have one.
 
 ## Ribbons round the hills
-`mechanic` · also: contour, berm, banked track, follow the land, fill empty slopes, cut bank, whoops, channel, stretch a ramp round a hill, long berm, shapes along the slope, make a new profile · see: src/levels/ribbons.ts#fillContours
+`mechanic` · also: contour, berm, banked track, follow the land, fill empty slopes, cut bank, whoops, channel, stretch a ramp round a hill, long berm, shapes along the slope, make a new profile, what fills up the bare slopes, between the ramps somebody placed by hand, where is the code for it · see: src/levels/ribbons.ts#fillContours
 
 A ribbon traces a hillside at one height and pulls a shape along it: a berm, a cut bank, a channel, rollers. So it follows the land. One recipe takes a width and height, and `add`, `mirror` and `waves` make new ones. `fill: { lines: 8 }` in a park's file lays them over empty slopes.
 
@@ -188,14 +188,14 @@ Where the map data carries the sea or a lake floor, the park's `water` level fla
 A sheet laid over the real ground: white and streaked where it drops, blue-green where it runs, ragged at the edges, with spray where it lands. One or two draw calls.
 
 ## Which models are code and which are Blender
-`mechanic` · also: 3d models, how are models made, blender, typescript, edit the board, glb, rebuild models, artist, who draws the 3d stuff, make the models again, do I need blender · see: scripts/fingerboard.ts, blender/kit.py
+`mechanic` · also: 3d models, how are models made, blender, typescript, edit the board, glb, rebuild models, artist, who draws the 3d stuff, make the models again, do I need blender, what do I need installed, rebuild all the 3d models · see: scripts/fingerboard.ts, blender/kit.py
 
-The board, the car, the landmarks, the rock stacks and the scenery are built in code. Only the ramps' kit is still Blender (`blender/kit.py`). `bun run models` rebuilds them all into `public/models/`.
+The board, the car, the landmarks, the rock stacks and the scenery are built in code. Only the ramps' kit is still Blender (`blender/kit.py`). `bun run models` rebuilds them all into `public/models/`, and needs `blender` on your PATH.
 
 ## Model detail
-`mechanic` · also: polygon budget, triangles, hi mid low, how many polys, level of detail, ?board, ?kit, built, how detailed, lighter model, prettier board, fewer triangles · see: scripts/fingerboard.ts, README.md
+`mechanic` · also: polygon budget, triangles, hi mid low, how many polys, level of detail, ?board, ?kit, built, how detailed, lighter model, prettier board, fewer triangles, roughly how many triangles, people normally see, normal one, usual · see: scripts/fingerboard.ts, README.md
 
-Three budgets each: the board has about 24,000 triangles on `hi`, 6,000 on `mid`, 1,500 on `low`. They follow the quality tier. `?board=`, `?kit=`, `?car=`, `?peak=` and `?scenery=` force one; `built` keeps the plain code shapes.
+Three budgets each: the board has about 24,000 triangles on `hi`, 6,000 on `mid`, 1,500 on `low`. They follow the quality tier: most machines and every phone get `mid` or less, a strong graphics card `hi`. `?board=`, `?kit=`, `?car=`, `?peak=` and `?scenery=` force one; `built` keeps the plain code shapes.
 
 ## How a ramp's model fits
 `mechanic` · also: stretch, unit box, draped, texture stretching, module, ramp skin, why doesn't the wood stretch, one ramp any size · see: src/render/kit.ts

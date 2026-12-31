@@ -41,7 +41,7 @@ export type Input = {
 
 export const IDLE: Input = { throttle: 0, steer: 0, jump: false, nollie: false, boost: false, flip: false, flick: null, fan: false, manual: 0 };
 
-// Pushing is gentle and tops out at a speed you can steer at (about 70 km/h at SCALE 2). The jets and
+// Pushing is gentle and tops out at a speed you can steer at (about 59 km/h at SCALE 2). The jets and
 // a downhill carry the board past it, up to the jets' own top speed, and once they stop only the wheels and
 // the air (ROLL, DRAG) take the extra back.
 const TUNE = { accel: 3, brake: 14, top: 11.5 * T, turn: 2.2 / T, airSpin: 7 / T };

@@ -33,7 +33,7 @@ In the air: F kickflip, G heelflip, V shove-it, B frontside shove-it, M 360 shov
 One thumb drives a stick: push and steer. The other flicks on a board drawn on the flick pad. Hold buttons do the jets and a manual. The touch controls appear once a finger touches the page.
 
 ## The flick pad
-`mechanic` · also: footprints, grip tape, dotted lines, orange lines, what do the lines mean, swipe pad, drawn board, path lights up, what is that board drawn on my screen, shoes, feet drawings, arrows, why did it light up · see: src/griptape.ts, src/gesture.ts
+`mechanic` · also: footprints, grip tape, dotted lines, orange lines, what do the lines mean, swipe pad, drawn board, path lights up, what is that board drawn on my screen, shoes, feet drawings, arrows, why did it light up, which finger move does which trick, does it show me anywhere, can't remember the swipes · see: src/griptape.ts, src/gesture.ts
 
 A board drawn nose up. Footprints show where fingers go, and a dotted path for each stroke is named at its tip. Orange paths pop the board into the air. The path you matched lights up.
 
@@ -233,7 +233,7 @@ Ten cold-gas thrusters fire in time with the board, as if they did the tricks. F
 Each park has a short list: reach a score, land a combo, clear its named gap, collect the pickups. Some have a line to ride or a wall to climb. A fall breaks the combo and starts a line again.
 
 ## Run from the bear
-`mechanic` · also: chase, animal behind me, bear mode, moose, bigfoot, escape, how do I lose, caught, head start, timed run, monster, sets off, run away, thing running after me, how near, how close, got me, catch me, does it wait, chasing me, get away, head start before · see: src/chaser.ts, src/front/menu.ts
+`mechanic` · also: chase, animal behind me, bear mode, moose, bigfoot, escape, how do I lose, caught, head start, timed run, monster, sets off, run away, thing running after me, how near, how close, got me, catch me, does it wait, chasing me, get away, head start before, fall over while I'm being hunted, is that it, game over, end of the run · see: src/chaser.ts, src/front/menu.ts
 
 An animal starts {chase.start} m behind you, watches for {chase.wait} s, then runs straight at you, over the ground, through ramps and trees. Within {chase.caught} m it has you. Fall with it closer than {chase.close} m and the run ends. It is slower than the jets. `?chase=moose`, `bear` or `bigfoot`.
 
@@ -300,7 +300,7 @@ A bare address opens the title screen. Once you ride without naming a park, it i
 ## Training Plaza
 `place` · also: practice, learn, small level, walled, first level, kicker, funbox, impossible gap, street spot at sunset, practice area, somewhere easy, beginner's place, can anyone jump the big gap · see: src/levels/plaza.ts
 
-An 80 m walled plaza to learn on: a kicker, a funbox, a rail, a giant picnic table and a wide gap. It is the one level that isn't a national park. Its notes say the car clears the gap and a push can't; the README says no board can.
+An 80 m walled plaza to learn on: a kicker, a funbox, a rail, a giant picnic table and a wide gap. It is the one level that isn't a national park. A push can't carry you over the gap, on the board or as the car.
 
 ## The edge of a park
 `mechanic` · also: end of the map, orange posts, white wall, chevrons, invisible wall, how far can I go, out of bounds, end of the world, what happens at the edge, can I leave, fall off the map · see: src/render/barrier.ts
@@ -357,7 +357,7 @@ The car's thrusters burn with a core of flame and leave smoke past its tip, out 
 
 Any link that names a level or a room goes straight in, past the film and the menu. A choice on the menu adds `?mode=`, and `room` or `chase`, and the picker carries them on.
 
-## Ramps that slow computers can't draw
+## If the game runs slowly
 `mechanic` · also: laggy, slow laptop, frame rate, fps, quality, low mid high, graphics settings, runs badly, stutter, choppy, jerky, sort itself out, freezes, turn the graphics down, make it look better, old laptop, runs slowly, bad graphics · see: src/perf.ts, src/scenario.ts
 
 There are three quality tiers. The first is guessed from your graphics chip. A ride under 24 frames a second for a few seconds steps down a tier by itself. `?quality=low`, `mid` or `high` forces one and is remembered; `?quality=auto` forgets.

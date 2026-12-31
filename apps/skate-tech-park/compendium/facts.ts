@@ -103,7 +103,7 @@ const AIR: Record<MoodName, { also: string[]; is: string }> = {
   mist: { also: ["fog", "haze", "can't see far"], is: "Fog that closes in near the ground, and drifting motes." },
 };
 const moods = () => (Object.keys(MOODS) as MoodName[]).map((k) => {
-  const here = SPECS.filter((s) => airOf(s) === k).map((s) => s.name), shown = here.slice(0, 14);
+  const here = SPECS.flatMap((s) => (airOf(s) === k ? [s.name] : [])), shown = here.slice(0, 14);
   return written(`${cap(k)} weather`, "mechanic", say([AIR[k].is, here.length ? `${here.length} ${here.length === 1 ? "level has" : "levels have"} it: ${and(here.length > shown.length ? [...shown, "more"] : shown)}.` : "No park has it by itself.", `Any park can wear it: add ?weather=${k} to the address.`]), { also: [...AIR[k].also, "which parks", "which place should I pick", "air", "switch it on", "how my map looks in", "change the weather"], see: ["src/render/weather.ts#MOODS"] });
 });
 
@@ -126,7 +126,7 @@ const PEAK: Record<PeakModel, { also: string[]; is: string }> = {
   stacks: { also: ["balanced rocks", "rhyolite", "ridge of rocks"], is: "A ridge crowded with rhyolite rock stacks." },
 };
 const peakOf = (s: ParkSpec) => (s.landmarks ?? []).flatMap((l) => (l.kind === "peak" ? [l.model] : []))[0];
-const peaks = () => PEAK_MODELS.map((m) => written(`${cap(m.replace("-", " "))}: the far landmark`, "piece", `${PEAK[m].is} It stands past the edge of ${and(SPECS.filter((s) => peakOf(s) === m).map((s) => s.name))}, for looking at, not riding.`, { also: [...PEAK[m].also, "mountain in the distance", "in the background", "which park has a", "backdrop", "far mountain"], see: ["src/levels/park.ts#PEAK_MODELS"] }));
+const peaks = () => PEAK_MODELS.map((m) => written(`${cap(m.replace("-", " "))}: the far landmark`, "piece", `${PEAK[m].is} It stands past the edge of ${and(SPECS.flatMap((s) => (peakOf(s) === m ? [s.name] : [])))}, for looking at, not riding.`, { also: [...PEAK[m].also, "mountain in the distance", "in the background", "which park has a", "backdrop", "far mountain"], see: ["src/levels/park.ts#PEAK_MODELS"] }));
 
 const goalWords = (g: Goal) => {
   switch (g.kind) {
@@ -156,7 +156,7 @@ const regions = () => REGIONS.map((r) => {
   const here = PARKS.filter((p) => regionOf(p.state) === r), states = [...new Set(here.map((p) => STATE[p.state] ?? p.state))];
   return written(`${r} (region)`, "place", `${here.length} national parks: ${and(here.map((p) => p.name.replace("National Park of ", "")))}.`, { also: [...states, "which parks are in", "filter", "group", "part of the country"], see: ["src/levels/parks.ts"] });
 });
-const shared = () => PARKS.flatMap((p) => (p.places && p.places.length > 1 ? [written(`${p.name}: several levels in one park`, "place", `${p.name} is one national park with ${p.places.length} levels: ${and(SPECS.filter((s) => p.places?.includes(s.id)).map((s) => s.name))}.`, { also: ["how many levels", "national park", p.state], see: ["src/levels/parks.ts"] })] : []));
+const shared = () => PARKS.flatMap((p) => (p.places && p.places.length > 1 ? [written(`${p.name}: several levels in one park`, "place", `${p.name} is one national park with ${p.places.length} levels: ${and(SPECS.flatMap((s) => (p.places?.includes(s.id) ? [s.name] : [])))}.`, { also: ["how many levels", "national park", p.state], see: ["src/levels/parks.ts"] })] : []));
 
 // --- the tricks -------------------------------------------------------------------------------------------------------
 

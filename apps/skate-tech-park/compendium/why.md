@@ -13,7 +13,7 @@ A script that rides the game with no screen and scores it against real footage a
 By Froude scaling: lengths count in board lengths, and times by board length and gravity. So a child on a real board and this giant toy can be measured on one scale.
 
 ## Where the real footage comes from
-`lore` · also: clips, video source, licence, wikimedia, allowed to use, copyright, what footage, are the videos free, who filmed it, where did the numbers come from, which videos, compare the skating with · see: scripts/judge/clips.txt, scripts/judge/reference.json
+`lore` · also: clips, video source, licence, wikimedia, allowed to use, copyright, what footage, are the videos free, who filmed it, where did the numbers come from, which videos, compare the skating with, are the numbers properly measured, some of them guesses, numbers we aim for, estimates · see: scripts/judge/clips.txt, scripts/judge/reference.json
 
 Freely licensed clips on Wikimedia Commons, named in `clips.txt` with links in `reference.json`. Each target says if it was measured from a clip, cited from a paper, or is an estimate.
 
@@ -78,7 +78,7 @@ They did once, and it let you push across the map and warped the board. Now a bo
 At true height a cliff is a sheer face. Pressed to about a third, it curves enough to ride up like a quarter pipe.
 
 ## Tricks that are missing
-`lore` · also: not in the game, can't do, what tricks are left out, future tricks, impossible, darkslide, primo, pressure flip, late flip, why can't I do, trick I can't find, which tricks aren't there · see: TRICKS.md
+`lore` · also: not in the game, can't do, what tricks are left out, future tricks, impossible, darkslide, primo, pressure flip, late flip, why can't I do, trick I can't find, which tricks aren't there, slide along upside down, why hasn't anyone made, board on its side, yet · see: TRICKS.md
 
 Handplants, and tricks where the board turns about an axis the game doesn't have: pressure flips, impossibles, late flips, primo and darkslide. Those last two also need the board to ride on its edge or upside down.
 
@@ -108,7 +108,7 @@ To tell a bluntslide from a tailslide the game reads the manual key as you catch
 Park Hide & Seek has Bigfoot hiding. Here an animal runs the other way round: it hunts you, so standing still or falling costs you. Checkpoints ("outrun it to the next one") aren't built.
 
 ## Levels still to do
-`lore` · also: unfinished, todo, not built yet, forked rail, trail between, plans for levels, rail that splits into two, fork, two ways, not done, missing from levels, next for the maps, own rail shape · see: LEVEL_DESIGN.md
+`lore` · also: unfinished, todo, not built yet, forked rail, trail between, plans for levels, rail that splits into two, fork, two ways, not done, missing from levels, next for the maps, own rail shape, welcome building looks like a plain box, proper model of the building, is it done · see: LEVEL_DESIGN.md
 
 A rail that forks, a gap onto a ledge, spacing worked out from a ramp's real throw, a front door in every park, trails that fork, footbridges, and a modelled lodge in place of a plain block.
 
@@ -120,4 +120,4 @@ The heads-up display, the parts picker and the key list. A phone doesn't need th
 ## Where the notes and the game disagree
 `lore` · also: wrong documentation, out of date, contradiction, which is right, mistake, which one do I trust, notes are wrong, old numbers · see: README.md, LEVEL_DESIGN.md, src/sim.ts
 
-The code wins. A comment in the ride says pushing tops out near 70 km/h; it is about {speed.push}. The level guide gives the chaser "just under cruising speed"; it runs faster than any push. The judge's notes give 77.2 as today's score; later rounds reached 100. The README called the board plain code shapes; it loads a model.
+The code wins. The level guide gives the chaser "just under cruising speed"; it runs faster than any push. The judge's notes give 77.2 as today's score; later rounds reached 100. The README called the board plain code shapes; it loads a model.

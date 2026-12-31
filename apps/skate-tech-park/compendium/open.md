@@ -76,4 +76,4 @@ Judges put it past the target of 5. The owner's own score since then isn't writt
 ## Should the gap in the plaza be possible?
 `open` · also: impossible gap, too far, training plaza jump, car clears it · see: src/levels/plaza.ts
 
-The README says no board can clear it. The level's notes say the car can, but the car now rides exactly like the board.
+It was drawn too far for the board, for the car to clear. Now the car rides exactly like the board, so what is the gap for?
