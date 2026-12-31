@@ -46,3 +46,6 @@ export { lesson as mixPan } from "./mix-pan.ts";
 export { lesson as mixEar } from "./mix-ear.ts";
 export { lesson as mixCut } from "./mix-cut.ts";
 export { lesson as mixShape } from "./mix-shape.ts";
+export { lesson as mixComp } from "./mix-comp.ts";
+export { lesson as mixCompTwo } from "./mix-comp-two.ts";
+export { lesson as mixRoom } from "./mix-room.ts";
