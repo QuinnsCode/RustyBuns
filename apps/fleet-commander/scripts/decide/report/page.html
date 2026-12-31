@@ -72,12 +72,12 @@ const list = [["Written by hand", scored(RULES)]];
 if (TRAINED.rules) list.push(["Rules, trained", scored(RULES, bytes(TRAINED.rules.weights))]);
 if (TRAINED.net) list.push(["Tiny network", network(READS, bytes(TRAINED.net.weights))]);
 const $ = (id) => document.getElementById(id), NS = "http://www.w3.org/2000/svg";
-const S = { mind: Math.min(1, list.length - 1), role: "interceptor", at: { home: [110, 250], me: [170, 190], carrier: [500, 130], raid: [330, 300], ours: [250, 120] } };
+const S = { mind: list.length - 1, role: "bomber", at: { home: [110, 250], me: [170, 190], carrier: [500, 130], raid: [330, 300], ours: [250, 120] } };
 const NAMES = { home: "Our ship", me: "This wing", carrier: "Their carrier", raid: "Their bombers", ours: "Our bombers" };
 const SHAPES = { home: "M-34 0 L-14 -13 L34 0 L-14 13Z", me: "M-11 -9 L13 0 L-11 9 L-5 0Z", carrier: "M-30 -14 L26 -9 L32 0 L26 9 L-30 14 L-22 0Z", raid: "M-14 -11 L10 0 L-14 11Z M2 -13 L18 -4 L2 3Z", ours: "M-14 -11 L10 0 L-14 11Z M2 -13 L18 -4 L2 3Z" };
 const EDGE = { interceptor: 1.6 / 1.8, escort: 1 / 1.8, bomber: 0 };
 const cap = (v) => Math.min(1, Math.max(0, v)), gap = (a, b) => Math.hypot(S.at[a][0] - S.at[b][0], S.at[a][1] - S.at[b][1]);
-const FAR = 640, REACH = 230;
+const FAR = 640, REACH = 90;
 const make = (tag, attrs, into) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); into?.append(e); return e; };
 const line = make("line", { stroke: "#ffd35c", "stroke-width": 3, "stroke-dasharray": "3 8", "stroke-linecap": "round" }, $("map"));
 const reach = make("circle", { r: REACH, fill: "none", stroke: "#33506a", "stroke-width": 1.5, "stroke-dasharray": "5 6" }, $("map"));
@@ -93,15 +93,15 @@ for (const id in S.at) {
   marks[id] = g;
 }
 const put = (id, x, y) => { S.at[id] = [Math.min(590, Math.max(50, x)), Math.min(400, Math.max(30, y))]; draw(); };
-const see = () => ({ size: 1, armour: $("armour").value / 100, fish: S.role === "bomber" ? $("fish").value / 100 : 0, bomber: S.role === "bomber" ? 1 : 0, escort: S.role === "escort" ? 1 : 0, danger: gap("raid", "home") < 200 ? 0.8 : 0, outnumbered: 0.4, late: 0.3 });
+const see = () => ({ size: 1, armour: $("armour").value / 100, fish: S.role === "bomber" ? $("fish").value / 100 : 0, bomber: S.role === "bomber" ? 1 : 0, escort: S.role === "escort" ? 1 : 0, danger: gap("raid", "home") < 200 ? 0.8 : 0, outnumbered: 0.4, late: 0.4 });
 function can() {
-  const o = (kind, to, says, facts = {}) => ({ id: `${kind}:${to}`, kind, to, says, facts: { near: 1 - cap(gap("me", to) / FAR), "our guns reach": gap("home", to) < REACH ? 1 : 0, ...facts } });
+  const o = (kind, to, says, facts = {}) => ({ id: `${kind}:${to}`, kind, to, says, facts: { near: 1 - cap(gap("me", to) / FAR), "our ship near": 1 - cap((gap("home", to) - 90) / 330), ...facts } });
   const all = S.role === "bomber"
-    ? [o("strike", "carrier", "Torpedo the carrier head on", { worth: 0.9 }), o("stern", "carrier", "Torpedo the carrier's drive from behind", { worth: 0.9 })]
+    ? [o("strike", "carrier", "Torpedo the carrier head on", { worth: 1 }), o("stern", "carrier", "Torpedo the carrier's drive from behind", { worth: 1 })]
     : [o("hunt", "raid", "Go after their bombers", { edge: EDGE[S.role], "their bomber": 1 }), o("ride", "ours", "Escort our bombers"), o("guard", "home", "Guard our ship"), o("band", "home", "Hold a line round our ship")];
-  return [...all, o("home", "home", "Go home to repair and rearm")];
+  return [...all, o("home", "home", "Stay with our ship for now")];
 }
-const PLAIN = { "me: armour": "how much armour is left", "me: fish": "torpedoes left", "me: size": "how many craft are left", "me: danger": "home is in danger", "me: late": "how late it is", "me: outnumbered": "how outnumbered we are", "me: bomber": "these are bombers", "me: escort": "these are escorts", "it: near": "how close it is", "it: our guns reach": "our guns reach it", "it: edge": "good against that kind", "it: their bomber": "it carries torpedoes", "it: worth": "worth sinking" };
+const PLAIN = { "me: armour": "how much armour is left", "me: fish": "torpedoes left", "me: size": "how many craft are left", "me: danger": "home is in danger", "me: late": "how late it is", "me: outnumbered": "how outnumbered we are", "me: bomber": "these are bombers", "me: escort": "these are escorts", "it: near": "how close it is", "it: our ship near": "how near our ship is to it", "it: edge": "good against that kind", "it: their bomber": "it carries torpedoes", "it: worth": "worth sinking" };
 function draw() {
   for (const id in marks) marks[id].setAttribute("transform", `translate(${S.at[id]})`);
   reach.setAttribute("cx", S.at.home[0]); reach.setAttribute("cy", S.at.home[1]);
