@@ -251,6 +251,10 @@ bay by bay (some bays open), ochre tanks, hazard stripes on the ram, red daubs a
 builder Mac and writes stills and a triangle report to `blender/out/hulls/`. `ships.html?ship=cruiser&hull=sheet`
 shows the old pieces to compare. Test: `test/hull-glb.test.ts`.
 
+**A ship breaks into her own hull** (`src/view/wreck.ts`): when the last blast goes, her model is swapped for three to five
+scorched pieces cut from it, which drift apart for 90 seconds among scraps in her side's colours. At most ten wrecks are up
+at once. Test: `test/wreck.test.ts`.
+
 **Explosions:** read off the sim's own events (`boom`, `torphit`, `bigboom` in `w.fx`), so the sim stays seeded and
 DOM-free; the scatter is the view's own, seeded by the event's number, so a replay blows up the same way. A fighter
 pops (a flash, sparks, two splinters, as big beside it as the craft are drawn at that zoom); a torpedo hit throws a

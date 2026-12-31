@@ -1263,6 +1263,16 @@ The picture and the sound use one rule for each hit, so they always agree. If yo
 
 </details>
 
+### A lost ship in Fleet Commander breaks into her own pieces
+
+When a ship is lost, her own hull tears into three to five burnt pieces. They drift apart for a minute and a half, with small scraps in her side's colours. Before, every ship left the same grey triangles.
+
+<details><summary>More</summary>
+
+At most ten wrecks drift at once, and the oldest goes first. It is only the picture: no battle plays differently. [The README](apps/fleet-commander/README.md) says how it works.
+
+</details>
+
 ### Fleet Commander has sound, and every sound is code
 
 Battles and films in Fleet Commander are heard now. Your guns are tight and electric, and theirs are slow and rough. A shield hit rings and a hull hit thuds. Give an order and you hear the key click, then the wings answer when the radio reaches them.
