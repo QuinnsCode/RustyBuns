@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
-import { network, scored, weights, type Option, type Reads, type Rule } from "../src/decide.ts";
+import { mulberry32 } from "../src/index.ts";
+import { Learner, network, scored, weights, type Option, type Reads, type Rule } from "../src/decide.ts";
 
 const rules: Rule[] = [
   { for: ["run"], why: "it is close", by: (_, it) => it("near") },
@@ -30,4 +31,14 @@ test("a network's scores stay whole and inside 32 bits, even with every weight a
 
 test("nothing to do is no choice, not a crash", () => {
   expect(scored(rules)({}, [])).toBeNull();
+});
+
+test("it learns by trying: run when the danger is high, hide when it is low", () => {
+  const reads: Reads = { see: ["danger"], kinds: ["run", "hide"], facts: [], hidden: 8 };
+  const both: Option[] = [{ id: "run", kind: "run", facts: {} }, { id: "hide", kind: "hide", facts: {} }];
+  const right = (w: Int8Array) => { const mind = network(reads, w); let n = 0; for (let i = 0; i <= 20; i++) if (mind({ danger: i / 20 }, both)?.option.id === (i > 10 ? "run" : "hide")) n++; return n; };
+  const learner = new Learner(weights(reads), mulberry32(8639));
+  let best = 0;
+  for (let round = 0; round < 80; round++) { learner.learn(learner.tries().map(right)); best = Math.max(best, right(learner.now())); }
+  expect(best).toBeGreaterThanOrEqual(19); // of 21; always doing one thing gets 11
 });

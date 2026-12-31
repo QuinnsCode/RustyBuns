@@ -81,3 +81,52 @@ export function network(r: Reads, w: Int8Array): Mind {
     return read.map((why, i) => { const was = x[i] ?? 0; x[i] = 0; const by = all - run(); x[i] = was; return { why, by }; });
   });
 }
+
+// ---- 3. Learning
+
+/** Learns the bytes of a `network` (or of `scored`'s strengths) by trying. Each round: `tries()` gives versions to play,
+ *  you play them and say how well each did, and `learn(scores)` moves toward what did better. Any scale of score will do,
+ *  more is better; give every try the same games, so what differs is the try. No graphics card and no library: run it on
+ *  a build machine, keep `now()` in a file, and ship that. The learning uses `Math.log` and `Math.cos`, so it may differ
+ *  from one machine to the next; the minds it makes don't. */
+export class Learner {
+  private at: Float64Array;
+  private m: Float64Array;
+  private v: Float64Array;
+  private nudges: Float64Array[] = [];
+  private round = 0;
+  /** @param start the bytes to begin from, or how many to begin with at random
+   *  @param pairs tries come in opposite pairs: twice this many a round
+   *  @param reach how far a try strays, in bytes  @param rate how far a round moves, in bytes */
+  constructor(start: Int8Array | number, private readonly random: () => number, private readonly pairs = 24, private readonly reach = 10, private readonly rate = 2.5) {
+    this.at = typeof start === "number" ? Float64Array.from({ length: start }, () => this.gauss() * 14) : Float64Array.from(start);
+    this.m = new Float64Array(this.at.length);
+    this.v = new Float64Array(this.at.length);
+  }
+
+  private gauss(): number { return Math.sqrt(-2 * Math.log(1 - this.random())) * Math.cos(2 * Math.PI * this.random()); }
+
+  /** What it has learned so far. */
+  now(): Int8Array { return bytes(this.at); }
+
+  /** This round's versions to play. */
+  tries(): Int8Array[] {
+    this.nudges = Array.from({ length: this.pairs }, () => Float64Array.from(this.at, () => this.gauss()));
+    return this.nudges.flatMap((e) => [1, -1].map((s) => bytes(this.at.map((x, i) => x + s * this.reach * (e[i] ?? 0)))));
+  }
+
+  /** How well each of the last `tries()` did, in the same order. */
+  learn(scores: readonly number[]): void {
+    if (scores.length !== this.nudges.length * 2) throw new Error(`${this.nudges.length * 2} tries need as many scores, not ${scores.length}.`);
+    // By rank, so one lucky game can't throw it. Equal scores rank the same.
+    const rank = scores.map((s) => scores.reduce((a, o) => a + Math.sign(s - o), 0) / (2 * Math.max(1, scores.length - 1)));
+    this.round++;
+    for (let i = 0; i < this.at.length; i++) {
+      const g = this.nudges.reduce((a, e, k) => a + ((rank[2 * k] ?? 0) - (rank[2 * k + 1] ?? 0)) * (e[i] ?? 0), 0) / this.nudges.length;
+      const m = (this.m[i] = 0.9 * (this.m[i] ?? 0) + 0.1 * g), v = (this.v[i] = 0.99 * (this.v[i] ?? 0) + 0.01 * g * g);
+      this.at[i] = byte((this.at[i] ?? 0) + (this.rate * m) / (1 - 0.9 ** this.round) / (Math.sqrt(v / (1 - 0.99 ** this.round)) + 1e-8));
+    }
+  }
+}
+const byte = (x: number) => Math.min(127, Math.max(-127, x));
+const bytes = (v: Float64Array) => Int8Array.from(v, (x) => Math.round(byte(x)));

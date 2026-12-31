@@ -49,6 +49,8 @@ A PR that deletes more than it adds is the goal. codeSplitter's own helpers are 
   `@rustybuns/util/commands`: listed while that button is on screen. Agent Office keeps its own Cmd+K. The framework
   samples (`apps/frameworks/*`) have no menu, on purpose (owner, 2026-11-27): don't add one. The parked
   tscircuit-desktop gets one when it is brought back.
+- A character that chooses what to do, and says why: `@rustybuns/util/decide` ([card](pieces/decide.md), and geese to play with:
+  `bun packages/util/pieces/samples/decide.html`). Don't write another scorer.
 - A game's model credits (the `public/baked/credits.json` that `bun run bake <app> --go` writes) are a Cmd+K "Credits"
   entry from `creditsCommand()` in `@rustybuns/util/credits`; `isCredits` is the one guard for both ends.
 - `clamp`, `clamp01`, `lerp`, `esc`, `mulberry32` and `nextRandom` (a seeded stream kept on a sim's own state) are in

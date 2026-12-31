@@ -1,9 +1,8 @@
 // The sample's page: walk with the arrow keys or your finger, drop bread with Space or a second tap.
-import { Steps } from "../../src/steps.ts";
 import { SIZE, STEP, lawn, step, type Spot } from "./geese.ts";
 
 const canvas = document.querySelector("canvas")!, g = canvas.getContext("2d")!, says = document.querySelector("ol")!, drop = document.querySelector("button")!;
-const l = lawn(), steps = new Steps(STEP, 0.25), held = new Set<string>(), K = canvas.width / SIZE.x;
+const l = lawn(), held = new Set<string>(), K = canvas.width / SIZE.x;
 let to: Spot | null = null;
 const bread = () => { if (l.bread.length < 5) l.bread.push({ ...l.you }); };
 const place = (e: PointerEvent) => { const b = canvas.getBoundingClientRect(); to = { x: ((e.clientX - b.left) / b.width) * SIZE.x, y: ((e.clientY - b.top) / b.height) * SIZE.y }; };
@@ -20,10 +19,8 @@ function walk(): Spot {
 const dot = (s: Spot, r: number, colour: string) => { g.fillStyle = colour; g.beginPath(); g.arc(s.x * K, s.y * K, r, 0, Math.PI * 2); g.fill(); };
 const lines = l.geese.map(() => says.appendChild(document.createElement("li")));
 
-let last = performance.now();
-function frame(now: number) {
-  steps.add((now - last) / 1000); last = now;
-  while (steps.next()) step(l, walk());
+setInterval(() => step(l, walk()), STEP * 1000);
+function frame() {
   g.clearRect(0, 0, canvas.width, canvas.height);
   for (const b of l.bread) dot(b, 5, "#e0a458");
   dot(l.you, 13, "#7fb4a2");
