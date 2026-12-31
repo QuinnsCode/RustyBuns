@@ -519,7 +519,13 @@ monorepo (its `<!-- monorepo -->` parts) stay behind. In codeSplitter, the blame
 
 ### The Library lists every app, the owner's favourites first
 
-The eqosys Library shows every app on the playground's shelf. Sound Guy Simulator and Fleet Commander are in it, and you can sign in to both. Each row uses the owner's order, after the apps you opened. An app that has no live site says "Coming soon" or "Not open yet", and has no dead link. A test fails when a new app goes on the playground and not in `APPS` (`apps/eqosys/src/apps.ts`).
+The eqosys Library shows every app on the playground's shelf. Sound Guy Simulator and Fleet Commander are in it, and you can sign in to both.
+
+<details><summary>More</summary>
+
+Each row uses the owner's order, after the apps you opened. An app that has no live site says "Coming soon" or "Not open yet", and has no dead link. A test fails when a new app goes on the playground and not in `APPS` (`apps/eqosys/src/apps.ts`).
+
+</details>
 
 ### The Library takes other studios' games, after a review
 

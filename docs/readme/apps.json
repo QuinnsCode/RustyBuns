@@ -15,9 +15,14 @@
     "intro": "These are for fun. Most of them play in the browser, and each one runs as a desktop app. They are in the same order as in eqosys.",
     "apps": [
       {
-        "app": "park-hide-seek",
-        "name": "Park Hide & Seek",
-        "line": "3D hide and seek on real Yosemite terrain. The page, a LAN host or the edge can run the game. Each player gets only what they can see. [Play it](https://park-hide-seek.notryanquinn.workers.dev)"
+        "app": "mythic-masters",
+        "name": "Mythic Masters",
+        "line": "A 3D creature arena brawler where mass, height and stats shape each body, and flyers must come down. A headless bot-vs-bot tuner keeps 76 folklore beasts near a 50% win rate, from a 6 kg jackalope to a one-tonne lake monster. One arena layout has a skin for each built region, on a route of 64."
+      },
+      {
+        "app": "fleet-commander",
+        "name": "Fleet Commander: Chase to the Core",
+        "line": "A real-time fleet battle from the bridge of a wedge destroyer: call plays for your wings of fighters, trade broadsides, hold the hyperspace lane and rake the base on the world below. Win a sector and command a dreadnought whose captains run their own wings."
       },
       {
         "app": "git-recon",
@@ -25,19 +30,19 @@
         "line": "A repo as a shooter level. Its folders become compounds and its files become buildings, on real ground (Yosemite, or any lat/long) or in a plastic-army kitchen and garden. Git commands are the weapons. Play alone in the page, with up to 64 players in a LAN battle, or online in a Durable Object for each room."
       },
       {
+        "app": "splat-spray",
+        "name": "Super Spy Splat Shot",
+        "line": "A spy game in a pitch-dark Gaussian-splat room. A short config makes the three.js page a desktop app, and the same page races friends online on a Worker."
+      },
+      {
+        "app": "park-hide-seek",
+        "name": "Park Hide & Seek",
+        "line": "3D hide and seek on real Yosemite terrain. The page, a LAN host or the edge can run the game. Each player gets only what they can see. [Play it](https://park-hide-seek.notryanquinn.workers.dev)"
+      },
+      {
         "app": "skate-tech-park",
         "name": "Skate Tech Park",
         "line": "Skate a street spot, or fly a rocket roadster with ten cold-gas thrusters across the gap. It is a three.js page on a pure fixed-step sim, which the tests run headless."
-      },
-      {
-        "app": "alien-disc-golf",
-        "name": "Alien Disc Golf",
-        "line": "Disc golf where the course is the planet: nine holes between random countries on a three.js globe. NOAA's live wind carries the disc, and a high throw rides the jet stream. The Worker relays the latest GFS grid from NOMADS, and the page decodes the GRIB2. Guess the tee's country to get one stroke back."
-      },
-      {
-        "app": "delayed-reaction",
-        "name": "Delayed Reaction",
-        "line": "A phone-first rhythm game. You sprint through a neon tunnel that rolls. A ring calls a note, and you answer one bar later on one of four thumb pads. Your answers echo back through a dub delay. The sim plays in beats with no page, and thus a test runs each level."
       },
       {
         "app": "two-fronts",
@@ -50,14 +55,9 @@
         "line": "One game class runs as a Durable Object on Cloudflare and in-process in the binary: solo, couch, LAN party and online rooms."
       },
       {
-        "app": "splat-spray",
-        "name": "Super Spy Splat Shot",
-        "line": "A spy game in a pitch-dark Gaussian-splat room. A short config makes the three.js page a desktop app, and the same page races friends online on a Worker."
-      },
-      {
-        "app": "mythic-masters",
-        "name": "Mythic Masters",
-        "line": "A 3D creature arena brawler where mass, height and stats shape each body, and flyers must come down. A headless bot-vs-bot tuner keeps 76 folklore beasts near a 50% win rate, from a 6 kg jackalope to a one-tonne lake monster. One arena layout has a skin for each built region, on a route of 64."
+        "app": "alien-disc-golf",
+        "name": "Alien Disc Golf",
+        "line": "Disc golf where the course is the planet: nine holes between random countries on a three.js globe. NOAA's live wind carries the disc, and a high throw rides the jet stream. The Worker relays the latest GFS grid from NOMADS, and the page decodes the GRIB2. Guess the tee's country to get one stroke back."
       },
       {
         "app": "excalibrawl",
@@ -65,9 +65,9 @@
         "line": "A drawing fight each hour. Clef and Clef Flash select only a move, shape, colour, grid cell and size from a picture of their halves. Or two text models write a drawing language that uses few tokens. Clef is the referee, and a fight costs two cents or less. Replays are in R2, and a Durable Object has the live socket."
       },
       {
-        "app": "fleet-commander",
-        "name": "Fleet Commander: Chase to the Core",
-        "line": "A real-time fleet battle from the bridge of a wedge destroyer: call plays for your wings of fighters, trade broadsides, hold the hyperspace lane and rake the base on the world below. Win a sector and command a dreadnought whose captains run their own wings."
+        "app": "delayed-reaction",
+        "name": "Delayed Reaction",
+        "line": "A phone-first rhythm game. You sprint through a neon tunnel that rolls. A ring calls a note, and you answer one bar later on one of four thumb pads. Your answers echo back through a dub delay. The sim plays in beats with no page, and thus a test runs each level."
       }
     ]
   },
@@ -97,19 +97,9 @@
     "intro": "Real tools for real work. Some have their own license.",
     "apps": [
       {
-        "app": "what-would-fantano-say",
-        "name": "What Would Fantano Say",
-        "line": "A parody music critic as an RWSDK Worker. The phone decodes the song and selects a 15 s clip. Cloudflare's Clef-omni judges it for approximately $5 for each 100,000 reviews. It is behind a rate limit, Turnstile, an edge cache and a daily budget."
-      },
-      {
-        "app": "brianfloresblitzing",
-        "name": "One Team in 32",
-        "line": "One static page (\"One Team in 32\"), which a Cloudflare Worker serves as plain assets. There is no Worker code."
-      },
-      {
-        "app": "qcrm",
-        "name": "qCRM",
-        "line": "A CRM with MCP built in, a Rust wasm engine in the browser, office sync, signed webhooks and a desktop build. It has roles for a real place and hashed org ids. PolyForm Noncommercial."
+        "app": "cron-swanson",
+        "name": "Cron Swanson",
+        "line": "Every alarm, reminder and cron job of every app on one page, in five lanes from async to yearly. A small Bun server ticks each minute, so a job fires within a second of its time."
       },
       {
         "app": "geoboxq",
@@ -117,14 +107,14 @@
         "line": "A fit checker for shipping boxes, with a Rust engine that packs boxes in boxes. PolyForm Noncommercial."
       },
       {
-        "app": "at-lens",
-        "name": "AT Lens",
-        "line": "Type a handle and watch the AT Protocol work: domain to DID to data server to typed records, checked in the two directions. Then see the account live on the Jetstream firehose. Sign in with atproto OAuth to write a record of our own Lexicon and watch it come back. No keys and no bindings."
+        "app": "geoboxq-shopify",
+        "name": "GeoBoxQ for Shopify",
+        "line": "A small wrapper that turns a Shopify cart into the store's own box."
       },
       {
-        "app": "cron-swanson",
-        "name": "Cron Swanson",
-        "line": "Every alarm, reminder and cron job of every app on one page, in five lanes from async to yearly. A small Bun server ticks each minute, so a job fires within a second of its time."
+        "app": "qcrm",
+        "name": "qCRM",
+        "line": "A CRM with MCP built in, a Rust wasm engine in the browser, office sync, signed webhooks and a desktop build. It has roles for a real place and hashed org ids. PolyForm Noncommercial."
       },
       {
         "app": "qview3d",
@@ -142,14 +132,24 @@
         "line": "Product photos become a 3D spin for a store page. A guided shot list on the phone takes six sides for an AI-guessed mesh, or 72 photos in rings for a real Gaussian splat. A turntable viewer cuts away the table and stray bits, then hosts the model at one link per product (R2, eqosys sign-in) for a Shopify theme block or a pasted embed."
       },
       {
-        "app": "geoboxq-shopify",
-        "name": "GeoBoxQ for Shopify",
-        "line": "A small wrapper that turns a Shopify cart into the store's own box."
-      },
-      {
         "app": "artstewengine",
         "name": "artstewengine",
         "line": "A small RWSDK app on D1 with a Better Auth admin page. Add who has paid, and the sealed engine of qCRM gets its key only for a paid license."
+      },
+      {
+        "app": "what-would-fantano-say",
+        "name": "What Would Fantano Say",
+        "line": "A parody music critic as an RWSDK Worker. The phone decodes the song and selects a 15 s clip. Cloudflare's Clef-omni judges it for approximately $5 for each 100,000 reviews. It is behind a rate limit, Turnstile, an edge cache and a daily budget."
+      },
+      {
+        "app": "brianfloresblitzing",
+        "name": "One Team in 32",
+        "line": "One static page (\"One Team in 32\"), which a Cloudflare Worker serves as plain assets. There is no Worker code."
+      },
+      {
+        "app": "at-lens",
+        "name": "AT Lens",
+        "line": "Type a handle and watch the AT Protocol work: domain to DID to data server to typed records, checked in the two directions. Then see the account live on the Jetstream firehose. Sign in with atproto OAuth to write a record of our own Lexicon and watch it come back. No keys and no bindings."
       }
     ]
   },
@@ -158,19 +158,9 @@
     "intro": "Music, 3D and circuits: tools to make things. Where it helps, a Rust engine runs with a TypeScript engine.",
     "apps": [
       {
-        "app": "splat-rooms",
-        "name": "Splat Rooms",
-        "line": "A splat hunt game with a world class. Its 30 MB scenes stream from a folder on your disk and are never embedded."
-      },
-      {
         "app": "fm-daw",
         "name": "FM Groovebox",
         "line": "One Rust crate runs as wasm in the audio thread and through FFI on the host. Its output is bit-identical to the TypeScript engine."
-      },
-      {
-        "app": "motion-midi",
-        "name": "Motion MIDI",
-        "line": "One synth in Rust and in TypeScript, checked sample by sample"
       },
       {
         "app": "auto-rig",
@@ -178,9 +168,24 @@
         "line": "Auto-rigging a 3D model in Rust and TypeScript with identical output"
       },
       {
+        "app": "splat-rooms",
+        "name": "Splat Rooms",
+        "line": "A splat hunt game with a world class. Its 30 MB scenes stream from a folder on your disk and are never embedded."
+      },
+      {
+        "app": "pixel-rag",
+        "name": "Pixel RAG",
+        "line": "Add your screenshots and find the parts that look the same in all of them. Each worker, web or desktop, shares one Rust index."
+      },
+      {
         "app": "meshy-studio",
         "name": "Meshy Studio",
         "line": "A folder-based batch tool for the Meshy API: image, multi-image and text to 3D, texture, remesh, rig, animate and concept art. Your key stays local, and you see the price before each spend."
+      },
+      {
+        "app": "motion-midi",
+        "name": "Motion MIDI",
+        "line": "One synth in Rust and in TypeScript, checked sample by sample"
       },
       {
         "app": "splat-desktop",
@@ -191,11 +196,6 @@
         "app": "tscircuit-desktop",
         "name": "tscircuit Desktop",
         "line": "A heavy, real-world Vite app as one file, with a Rust engine up to 22x faster and a TypeScript fallback"
-      },
-      {
-        "app": "pixel-rag",
-        "name": "Pixel RAG",
-        "line": "Add your screenshots and find the parts that look the same in all of them. Each worker, web or desktop, shares one Rust index."
       },
       {
         "app": "voxmodel",
@@ -209,9 +209,14 @@
     "intro": "Sample apps from frameworks and apps from other people, which run with no code changes. Also the small apps that the tests use. A new app goes here first, until someone moves it to its section.",
     "apps": [
       {
-        "app": "hello-world",
-        "name": "Hello World",
-        "line": "The first five minutes: a twenty-line page. The welcome tour finds it, lets three agents write it again at the same time, and then asks you to deploy it."
+        "app": "agent-office",
+        "name": "Agent Office",
+        "line": "Someone else's Node server (PTYs, WebSockets, a 3D client) as one binary, nothing forked"
+      },
+      {
+        "app": "load-in",
+        "name": "Sound Guy Simulator",
+        "line": "A first-person sound-crew sim on real numbers: carry the gear at its real weight, bowl out rolls of cable that weigh what cable weighs, wire power and signal, and aim the speakers, from a garage to an arena."
       },
       {
         "app": "agentworld",
@@ -222,6 +227,21 @@
         "app": "copy-desk",
         "name": "Copy Desk",
         "line": "A small business site on the built-in CMS: its words and news posts are JSON files you edit as forms and translate, with no code to touch."
+      },
+      {
+        "app": "hello-world",
+        "name": "Hello World",
+        "line": "The first five minutes: a twenty-line page. The welcome tour finds it, lets three agents write it again at the same time, and then asks you to deploy it."
+      },
+      {
+        "app": "hemyviz",
+        "name": "hemyviz",
+        "line": "Your Alchemy deployments, drawn live: every stack, every stage, every resource, in 2D, 2.5D and 3D, five ways each."
+      },
+      {
+        "app": "hyperlamp",
+        "name": "Hyperlamp",
+        "line": "A tesseract traced by 512 lava lamps, where every wax bubble holds the tesseract again: click a lamp to focus it, Tab to walk the edges, click again to fall into its bubble."
       },
       {
         "app": "stage",
@@ -239,24 +259,9 @@
         "line": "Rotate a Worker's secret from a public board with no redeploy: locked and signed post-quantum, and five try-to-break-it cards that run the real checks."
       },
       {
-        "app": "hyperlamp",
-        "name": "Hyperlamp",
-        "line": "A tesseract traced by 512 lava lamps, where every wax bubble holds the tesseract again: click a lamp to focus it, Tab to walk the edges, click again to fall into its bubble."
-      },
-      {
         "app": "work-map",
         "name": "Work Map",
         "line": "A small local model reads a repo's notes, READMEs and open issues and lists the open work, who should take it and what overlaps, for $0: no API, no vector database."
-      },
-      {
-        "app": "hemyviz",
-        "name": "hemyviz",
-        "line": "Your Alchemy deployments, drawn live: every stack, every stage, every resource, in 2D, 2.5D and 3D, five ways each."
-      },
-      {
-        "app": "load-in",
-        "name": "Sound Guy Simulator",
-        "line": "A first-person sound-crew sim on real numbers: carry the gear at its real weight, bowl out rolls of cable that weigh what cable weighs, wire power and signal, and aim the speakers, from a garage to an arena."
       },
       {
         "app": "starter-game",
@@ -282,11 +287,6 @@
         "app": "blood-game",
         "name": "Five Buoys",
         "line": "A 90-second game with its whole sim written in Blood, a pre-alpha systems language, as 9 KB of wasm. Steer a lantern boat through fog and light five buoys before dawn. The README measures what Blood was like beside Rust."
-      },
-      {
-        "app": "agent-office",
-        "name": "Agent Office",
-        "line": "Someone else's Node server (PTYs, WebSockets, a 3D client) as one binary, nothing forked"
       },
       {
         "app": "terraviz-demo",
