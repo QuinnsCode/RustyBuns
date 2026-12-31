@@ -258,6 +258,10 @@ lights, so a ship is 3 or 4 draws. The guns are square blocks with the films' hi
 happen further out the bigger a hull is drawn, and the holo look starts from `middle` (`swapAt`). The films still load
 `public/ships/<kind>.glb`: never write a battle hull there. `ships.html?ship=carrier~middle` shows one level alone.
 
+**A ship breaks into her own hull** (`src/view/wreck.ts`): when the last blast goes, her model is swapped for three to five
+scorched pieces cut from it, which drift apart for 90 seconds among scraps in her side's colours. At most ten wrecks are up
+at once. Test: `test/wreck.test.ts`.
+
 **Explosions:** read off the sim's own events (`boom`, `torphit`, `bigboom` in `w.fx`), so the sim stays seeded and
 DOM-free; the scatter is the view's own, seeded by the event's number, so a replay blows up the same way. A fighter
 pops (a flash, sparks, two splinters, as big beside it as the craft are drawn at that zoom); a torpedo hit throws a

@@ -1245,7 +1245,7 @@ She jumps away after five minutes. Pick a carrier to see the three calls as draw
 
 ### Fleet Commander battles wear the films' ships
 
-Five ships in the battles now look like the ones in the films: the dreadnought, the destroyer, the Hive carrier, the cruiser and the corvette. The wedges are cut open, so you can see the pods inside. The Liberation's ships are bolted together, with stolen engines that burn orange with a blue edge. They are the same size as before, so no battle plays differently.
+Five ships in the battles now look like the ones in the films: the dreadnought, the destroyer, the Hive carrier, the cruiser and the corvette. The wedges are cut open, so you can see the pods inside. The Liberation's ships are bolted together, with stolen engines that burn orange with a blue edge. They are the same size as before, so no battle plays differently. When any ship is lost, she breaks into burnt pieces of her own hull.
 
 <details><summary>More</summary>
 

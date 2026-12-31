@@ -9,6 +9,7 @@ import { SENSOR } from "../sim/sensors.ts";
 import { craftGeometry, craftMaterial } from "./craft.ts";
 import { ENGINE, dotTexture, planetTexture } from "./models.ts";
 import { swapAt, wearHull } from "./hull-glb.ts";
+import { Wrecks } from "./wreck.ts";
 import { sheetModel } from "./ships.ts";
 import { Fog } from "./fog.ts";
 import { AnomalyView } from "./anomalies.ts";
@@ -123,6 +124,7 @@ export class Bridge {
   private hits: Hits;
   /** A dead hull still breaking up: its model stays up, listing, until its last blast. */
   private dying = new Map<number, { from: number; until: number }>();
+  private wrecks: Wrecks;
   private shake = new THREE.Vector3();
   /** The last 240 draws' cost on the main thread, in ms: the frame budget, read by the harness. */
   private cost = new Float32Array(240);
@@ -199,6 +201,7 @@ export class Bridge {
     this.mineMesh = new THREE.InstancedMesh(new THREE.OctahedronGeometry(14), new THREE.MeshBasicMaterial({ color: 0xff7a2a, wireframe: true }), 128);
     this.mineMesh.frustumCulled = false; this.mineMesh.count = 0; s.add(this.mineMesh);
     this.blasts = new Blasts(s, dot);
+    this.wrecks = new Wrecks(s);
     this.hits = new Hits(this.blasts);
     this.ground = new GroundView(s, seed);
     this.odd = new AnomalyView(s);
@@ -307,6 +310,7 @@ export class Bridge {
     const fl = this.calm?.matches || overlay.still ? undefined : flagship(w);
     this.hits.look(w, now, fl ? Math.max(0.4, this.nearness(fl.x, fl.z)) : 0, overlay.sees);
     this.drawShips(w, now, overlay.sees);
+    this.wrecks.draw(now, this.look === "holo");
     this.drawCraft(w, overlay.sees);
     this.p = w.planet;
     this.takeFx(w, now);
@@ -380,13 +384,19 @@ export class Bridge {
       const hidden = !!sees && s.side === "rim" && !sees.has(s.id);
       // A dead hull stays up through its breakup, its shield gone.
       const dying = s.dead ? this.dying.get(s.id) : undefined;
-      if (s.dead && dying && now >= dying.until) this.dying.delete(s.id);
+      const size = !w.call ? 1 : s.id === w.flagship ? SHOWN.flagship : SHOWN.hull;
+      if (s.dead && dying && now >= dying.until) {
+        this.dying.delete(s.id);
+        // Her pieces drift from here. (Far off she was only an icon, and her model was left wherever it last stood.)
+        if (!g.visible) { g.position.set(s.x, 0, s.z); g.rotation.set(0, -s.a, 0); g.scale.setScalar(g.userData.life * size); }
+        if (!hidden) this.wrecks.add(g, now, this.holo(s.side));
+      }
       if ((s.dead && !(dying && now < dying.until)) || hidden) {
         if (g.visible) { g.visible = false; sh.mesh.visible = false; }
         continue;
       }
       // Units a pixel where the hull is: too few pixels across and it is its icon, the model not drawn at all.
-      const u = upp * Math.max(1, Math.hypot(s.x - eye.x, eye.y, s.z - eye.z)), size = !w.call ? 1 : s.id === w.flagship ? SHOWN.flagship : SHOWN.hull, r = HULL[s.kind].r * size;
+      const u = upp * Math.max(1, Math.hypot(s.x - eye.x, eye.y, s.z - eye.z)), r = HULL[s.kind].r * size;
       const icon = asIcon(r / u, this.iconic.has(s.id));
       if (icon) {
         this.iconic.add(s.id);
@@ -474,7 +484,7 @@ export class Bridge {
     let models = 0;
     for (const g of this.ships.values()) if (g.visible) models++;
     const cost = [...this.cost.subarray(0, Math.min(this.costN, this.cost.length))].sort((a, b) => a - b), at = (q: number) => Math.round((cost[Math.floor(q * (cost.length - 1))] ?? 0) * 10) / 10;
-    return { models, icons: this.icons.navy.count + this.icons.rim.count, craftDots: this.craftDots, dots: this.dots.navy.geometry.drawRange.count + this.dots.rim.geometry.drawRange.count, blasts: this.blasts.stats(), drawMs: { p50: at(0.5), p95: at(0.95), max: at(1), of: cost.length } };
+    return { models, adrift: this.wrecks.count, icons: this.icons.navy.count + this.icons.rim.count, craftDots: this.craftDots, dots: this.dots.navy.geometry.drawRange.count + this.dots.rim.geometry.drawRange.count, blasts: this.blasts.stats(), drawMs: { p50: at(0.5), p95: at(0.95), max: at(1), of: cost.length } };
   }
 
   /** New fire from the sim turns into streaks and flashes. */
@@ -516,7 +526,7 @@ export class Bridge {
     let s: Ship | undefined;
     for (const o of w.ships) if (o.dead && o.x === f.x1 && o.z === f.z1) { s = o; break; }
     const r = s ? HULL[s.kind].r : f.x2, big = !!s && CAPITAL.has(s.kind);
-    const until = this.blasts.for(f.n).hull(f.x1, f.z1, s?.a ?? 0, r, big, now, this.nearness(f.x1, f.z1), !!this.calm?.matches);
+    const until = this.blasts.for(f.n).hull(f.x1, f.z1, s?.a ?? 0, r, big, now, this.nearness(f.x1, f.z1), !!this.calm?.matches, s?.side);
     if (s) this.dying.set(s.id, { from: now, until });
   }
 
@@ -650,7 +660,7 @@ export class Bridge {
     for (const s of this.shields.values()) this.scene.remove(s.mesh);
     for (const m of this.scorches) this.scene.remove(m);
     this.ships.clear(); this.shields.clear(); this.iconic.clear(); this.scorches = []; this.streaks = []; this.flashes = []; this.seenFx = 0;
-    this.dying.clear(); this.blasts.reset(); this.hits.reset();
+    this.dying.clear(); this.wrecks.clear(); this.blasts.reset(); this.hits.reset();
   }
 }
 
