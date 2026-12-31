@@ -7,6 +7,7 @@
 //   PUT  /api/repos/:o/:r/play {path, content}   save one file whole (or PUT .../play/<path> with the text as the body): the
 //                                         lines that differ are edited, as any edit is, and it answers what won't run
 //   POST /api/repos/:o/:r/play-prompt     {prompt, play, solo, expires}: words to paste into any AI, with a week's token for this repo alone
+//   GET  /api/repos/:o/:r/play-agent      {key}: that token's {made, heard, expires}, or null; `heard` is when an AI last used it. DELETE ends it
 //
 // Only a public repo plays: whoever has the link sees what a signed-out visitor sees, private lines blank. The game is the maker's
 // own code, so it runs as a profile page does (page.ts): in a sandbox with no origin, cookies or network but its own files. Inside
@@ -298,6 +299,9 @@ const handleIn = (files: Record<string, string>) => /\bwindow\.([A-Za-z_$][\w$]*
 
 const Save = obj({ path: str(200), content: str(TEXT_MAX, { min: 0 }) });
 
+/** The one key play-prompt makes for a person and a game: bound to their name, owner/repo and its label. */
+const THEIR_KEY = "name = ? AND repo = ? AND label = ? AND grant_id IS NULL";
+
 /** The words a maker pastes into any AI. */
 export function makerPrompt(o: { origin: string; owner: string; repo: string; title: string; play: string; token: string }) {
   const at = `${o.origin}/api/repos/${o.owner}/${o.repo}`;
@@ -308,7 +312,7 @@ It changes on my screen a few seconds after you save a file. There is nothing to
 
 How you work on it (from a shell):
 1. Read the guide and every file in one go:
-   curl -s ${at}/play-guide
+   curl -s -H "Authorization: Bearer ${o.token}" ${at}/play-guide
 2. Save a file, whole:
    curl -s -T game.ts -H "Authorization: Bearer ${o.token}" ${at}/play/src/game.ts
    The answer lists "problems". Fix them until it is empty.
@@ -324,6 +328,7 @@ Read the guide now. Then tell me in two sentences what the game is, offer me the
 /** The guide, saving a file, and the prompt. `can` is what the caller may do with this repo; `self` sends a request back into the app as them. */
 export async function playRoutes(req: Request, env: Env, p: string[], user: string | null, can: { write: boolean }, self: (r: Request) => Promise<Response>): Promise<Response | null> {
   const owner = p[2]!, repo = p[3]!, url = new URL(req.url), at = `${url.origin}/api/repos/${owner}/${repo}`;
+  const held = `${owner}/${repo}`, label = `my AI on ${repo}`.slice(0, 60);
   if (p[4] === "play-guide" && !p[5] && req.method === "GET") {
     // It reads every source and needs no sign-in, so it gets the tighter count.
     const flood = await edgeLimit(req, env, "play-guide");
@@ -363,14 +368,25 @@ export async function playRoutes(req: Request, env: Env, p: string[], user: stri
     if (!res.ok) return res;
     return json({ path, changed, problems: await problemsIn(env, owner, repo, path, next), play: `${at}/play/` });
   }
+  if (p[4] === "play-agent" && !p[5] && (req.method === "GET" || req.method === "DELETE")) {
+    if (!user || byToken(req) || actingAs.has(req)) return fail("SignInFirst", "sign in first");
+    if (!can.write) return fail("NoWriteAccess", "no write access");
+    if (req.method === "DELETE") {
+      const { meta } = await env.DB.prepare(`DELETE FROM api_tokens WHERE ${THEIR_KEY}`).bind(user, held, label).run();
+      if (meta.changes) await audit(env, req, { actor: user, action: "token.revoke", target: held, detail: label });
+      return json({ key: null });
+    }
+    // bearer() stamps last_used_at on any call the key makes, so `heard` is an AI that really has it.
+    const key = await env.DB.prepare(`SELECT created_at AS made, last_used_at AS heard, expires_at AS expires FROM api_tokens WHERE ${THEIR_KEY} AND expires_at > ?`).bind(user, held, label, Date.now()).first();
+    return json({ key: key ?? null });
+  }
   if (p[4] === "play-prompt" && !p[5] && req.method === "POST") {
     // A key for an AI is the person's to hand out, never a token's (tokens.ts keeps /api/tokens the same way).
     if (!user || byToken(req) || actingAs.has(req)) return fail("SignInFirst", "sign in first");
     if (!can.write) return fail("NoWriteAccess", "no write access");
     if (!(await plays(env, owner, repo))) return fail("BadInput", "only a public repo plays: make it public first");
-    const held = `${owner}/${repo}`, label = `my AI on ${repo}`.slice(0, 60);
     // One live key a game: a fresh prompt puts the last one out.
-    await env.DB.prepare("DELETE FROM api_tokens WHERE name = ? AND repo = ? AND label = ? AND grant_id IS NULL").bind(user, held, label).run();
+    await env.DB.prepare(`DELETE FROM api_tokens WHERE ${THEIR_KEY}`).bind(user, held, label).run();
     const t = await mint(env, user, label, "write", PROMPT_DAYS, held);
     await audit(env, req, { actor: user, action: "token.create", target: t.id, detail: `write on ${held}: ${label}` });
     const files = await sources(env, owner, repo), solo = `${at}/play/`, eqosys = eqosysAt(env), app = eqosysApp(files[EQOSYS_FILE] ?? "");

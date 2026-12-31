@@ -59,6 +59,7 @@ beforeAll(async () => {
   server = pageServer(async (req) => {
     const { pathname, search } = new URL(req.url);
     if (pathname === "/") return new Response(Bun.file(join(src, "client.html")), { headers: { "content-type": "text/html" } });
+    if (pathname === "/make.html") return new Response("<p>the game, being made", { headers: { "content-type": "text/html" } });
     if (pathname === "/vendor/lucide.min.js") return new Response(Bun.file(join(scratch, "lucide.min.js")), { headers: { "content-type": "text/javascript" } });
     if (pathname === "/ui.js") return js(ui);
     if (pathname === "/commands.js") return js(commands);
@@ -93,7 +94,9 @@ test.skipIf(!browser)("a new game: the dialog says it's making it, its commit sh
   await ev(`document.querySelector("#starter-yes").click()`);
   await until(`document.querySelector("#startermsg")?.textContent.includes("Making Moon Golf")`, "the dialog saying it's making the game");
   release();
-  // The repo opens on its README, so its page is "#/r/…" for a moment and then "#/f/…/README.md": either is the new repo's page.
+  // The game opens where it is made, playing; its files are a page away, for whoever asks.
+  await until(`location.pathname + location.search === "/make.html?repo=ryan/moon-golf"`, "the game, being made");
+  await view.navigate(`http://localhost:${server.port}/#/r/ryan/moon-golf`);
   await until(`/^#\\/[rf]\\/ryan\\/moon-golf(\\/|$)/.test(location.hash)`, "the new repo's page");
   // The repo it just made answers Getting started's question.
   await until(`!!document.querySelector(".guide-fab") && !${asking}`, "Getting started no longer asking for a repo");
@@ -130,8 +133,9 @@ test.skipIf(!browser)("eqosys's Make door, for a game already made, opens it ins
   // Leave a tick later, so this evaluate's reply comes back before the page goes ("Inspected target navigated").
   await ev(`(() => { window.oldPage = true; setTimeout(() => { location.href = "/?starter=moon-golf&title=Moon%20Golf"; }); })()`);
   await until(`!window.oldPage && document.readyState === "complete"`, "the page loaded afresh");
-  await until(`/^#\\/[rf]\\/ryan\\/moon-golf(\\/|$)/.test(location.hash)`, "the game's own page");
-  expect(await ev(`!!document.querySelector("#starter-yes")`)).toBe(false);
+  await until(`location.pathname + location.search === "/make.html?repo=ryan/moon-golf"`, "the game, being made");
+  // Back in the app for the tests after this one.
+  await view.navigate(`http://localhost:${server.port}/#/r/ryan/moon-golf`);
 });
 
 test.skipIf(!browser)("a file opened while its repo is still being copied in says so, and shows by itself once it lands (#8518)", async () => {

@@ -68,6 +68,7 @@ beforeAll(async () => {
   server = pageServer((req) => {
     const { pathname, search } = new URL(req.url);
     if (pathname === "/") return new Response(page, { headers: { "content-type": "text/html" } });
+    if (pathname === "/make.html") return new Response("<p>the game, being made", { headers: { "content-type": "text/html" } });
     if (pathname === "/avatar.js") return new Response(avatar, { headers: { "content-type": "text/javascript" } });
     if (pathname === "/vendor/lucide.min.js") return file(join(scratch, "lucide.min.js"), "text/javascript");
     if (pathname === "/ui.js") return new Response(uiKit, { headers: { "content-type": "text/javascript" } });
@@ -112,8 +113,8 @@ test.skipIf(!browser)("From the starter on your repo bar makes a new app of your
   // the words people see say nothing of git
   expect(await ev(`/\\b(git|commit|branch|clone|push|pull|fork)\\b/i.test(document.querySelector("#starterform").closest("dialog, [role=dialog]")?.textContent ?? document.querySelector("#starterform").textContent)`)).toBe(false);
   await ev(`(() => { const f = document.querySelector("#starterform"); f.name.value = "rocket-golf"; f.title.value = "Rocket Golf!"; f.requestSubmit(); })()`);
-  // A new repo opens on its README, so its page is "#/r/…" for a moment and then "#/f/…/README.md": either is the new repo's page.
-  await until(`/^#\\/[rf]\\/ana\\/rocket-golf(\\/|$)/.test(location.hash)`, "the new repo's page");
+  // It plays at once, so making it starts there and not on a page of files (maker.test.ts walks that page).
+  await until(`location.pathname + location.search === "/make.html?repo=ana/rocket-golf"`, "the new game, being made");
 
   const repo = await call.artifacts.get("ana--rocket-golf"), read = async (path: string) => (await repo.readFile({ ref: "main", path }))!.text();
   expect(await read("src/main.ts")).toBe("// Rocket Golf!\nwindow.rocketGolf = harness;\n");
@@ -126,7 +127,8 @@ test.skipIf(!browser)("From the starter on your repo bar makes a new app of your
   expect(md).not.toMatch(/monorepo|Run it yourself|bun run probe|<!--|-->/);
 
   // Opened, its lines are the maker's first commit: blame names ana, not "upstream" (#6995).
-  await ev(`location.hash = "#/f/ana/rocket-golf/README.md"`);
+  await view.navigate(`http://localhost:${server.port}/#/f/ana/rocket-golf/README.md`);
+  await until(`typeof routing !== "undefined" && !!routing`, "the app again");
   // Once the page has finished drawing, not on its first paint: a page that fails after that takes the lines away (#8479).
   await until(`(() => { if (window.__route !== routing) { window.__route = routing; window.__drawn = false; routing.then(() => (window.__drawn = window.__route === routing)); }
     const by = [...document.querySelectorAll("#lines .ln .by")].map((b) => b.textContent);
