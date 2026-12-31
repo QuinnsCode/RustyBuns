@@ -1652,9 +1652,11 @@ Chat used to sit at the foot of the people panel. Now it has its own button besi
 
 <details><summary>More</summary>
 
-- `apps/fm-daw/src/studio/chat-box.ts` and `chat-box.css`. The lines are the room's own (`src/chat.ts`), the same ones QDAW shows.
+- `apps/fm-daw/src/studio/chat-box.ts` and `chat-box.css`. The lines are the room's own (`src/chat.ts`).
+- QDAW mounts the same box (`src/ui/RoomChat.tsx`). There it also has your name at the top, and your profile keeps its height, and whether it is wide or open.
+- Whoever opened the sesh first can delete a line for everyone, in both places. The line keeps its place, marked deleted.
 - The people panel (`src/studio/social.ts`) keeps the room's link, who is here and your friends.
-- `test/social-hear.test.ts` types on a phone and reads on a laptop, through the real World.
+- `test/social-hear.test.ts` types on a phone and reads on a laptop, through the real World. `test/sesh-strip-journey.test.ts` does the same in QDAW.
 
 </details>
 

@@ -4,8 +4,6 @@
 #social-open { top: 64px; }
 #tune-in { top: 118px; }
 .hud-symbol[aria-pressed="true"] { background: var(--hot); border-color: var(--hot); color: #17191c; }
-.social-badge { position: absolute; top: -6px; right: -6px; min-width: 20px; padding: 0 5px; border-radius: 10px; background: var(--hot); color: #17191c; font: 700 12px/20px var(--q-thick, var(--q-thin)), sans-serif; }
-.social-badge[hidden] { display: none; }
 
 #social { position: fixed; top: 64px; right: 70px; z-index: 40; width: min(340px, calc(100% - 82px)); max-height: calc(100% - 128px); display: flex; flex-direction: column; gap: 8px; padding: 10px; background: var(--sheet); color: var(--ink); border: 1px solid var(--line); border-radius: 14px; }
 #social[hidden] { display: none; }
