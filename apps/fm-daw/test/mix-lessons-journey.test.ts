@@ -1,11 +1,11 @@
-// Learn's Sound and mixing path (#8185), walked on a phone in headless Chrome: its six lessons are on its page in order,
+// Learn's Sound and mixing path (#8185), walked on a phone in headless Chrome: its lessons are on its page in order,
 // and in each the figure renders the desk's own song, plays it, and answers a control the way its lesson says. The page
 // never scrolls sideways, and stopping a figure's sound stops it. The first lesson is then finished and ticked.
 import { expect, setDefaultTimeout, test } from "bun:test";
 import { load, openTab } from "../../../scripts/chrome.ts";
 import { chrome, hasChrome, useBrowser, vite, waitFor } from "./browser-kit.ts";
 
-setDefaultTimeout(120_000); // slow: eight page loads, and the song rendered in a worker on six of them
+setDefaultTimeout(120_000); // slow: eleven page loads, and the song rendered in a worker on nine of them
 useBrowser("--autoplay-policy=no-user-gesture-required");
 
 /** Each lesson, its figure, the sliders to move by their label (or a button to press), and what the readout then says. */
@@ -16,9 +16,13 @@ const WALK = [
   { id: "mix-ear", figure: "mix-ear", press: "Only the window", move: { Window: 100 }, says: /Middle12 kHz.*Turned up\+/ },
   { id: "mix-cut", figure: "mix-cut", move: { "Bell at": 72, Gain: -12 }, says: /The ring is gone/ },
   { id: "mix-shape", figure: "mix-shape", press: "Drums", move: { "Low (120 Hz)": 6, "Mid (1 kHz)": 6, "High (8 kHz)": 6 }, says: /makes it\+3\.2 dB to the ear/ },
+  // the time sliders count 60 even steps: Attack 0.1 to 100 ms, Release 10 ms to 1 s
+  { id: "mix-comp", figure: "mix-comp", move: { Ratio: 1 }, says: /Most taken off0\.0 dB.*Peak-5\.6 → -5\.6 dBFS/ },
+  { id: "mix-comp-two", figure: "mix-comp-two", press: "Uneven bass", move: { Release: 23 }, says: /12\.0 → 3\.\d dB.*The notes sit at one level/ },
+  { id: "mix-room", figure: "mix-room", move: { "Pad reverb": 0 }, says: /Pad, at 1\.00 × the even distance.*Reverb after one beat-20\.3 dB/ },
 ] as const;
 
-test.skipIf(!hasChrome)("six mixing lessons on a phone: each figure plays the song and answers its controls", async () => {
+test.skipIf(!hasChrome)("the mixing lessons on a phone: each figure plays the song and answers its controls", async () => {
   const tab = await openTab(chrome.cdp, { w: 360, h: 800 }, true);
   const page = <T>(expr: string) => tab.eval<T>(`(async () => (${expr}))()`);
   const until = (what: string, expr: string) => waitFor(tab, what, expr, 40_000, undefined, 100);

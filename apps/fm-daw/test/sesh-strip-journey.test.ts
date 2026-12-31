@@ -1,7 +1,8 @@
 // Two phones share a sesh (an iPhone XR's Safari, 414 × 719): Invite hands the phone's share sheet this sesh's own link, and
 // a friend who opens it is in the same sesh. Before that, QDAW's "In the sesh" strip (#7276, #7272), in headless Chrome over CDP: two people, each in their own browser, open
 // one sesh through the real World (world-kit.ts, behind a socket here: plain vite has none). Both are listed, the
-// track one picks shows their dot on the other's track list, and a line said in the strip reaches the other's strip.
+// track one picks shows their dot on the other's track list, and a line said in the strip reaches the other's strip. The
+// sesh's maker names themself at the top of the chat box, deletes a line for both, and finds the box as wide as they left it.
 import { afterAll, expect, setDefaultTimeout, test } from "bun:test";
 import { load, openTab, until } from "../../../scripts/chrome.ts";
 import { chrome, hasChrome, useBrowser, vite } from "./browser-kit.ts";
@@ -69,6 +70,43 @@ test.skipIf(!hasChrome)("two people in one sesh: both listed, one's track shows 
     await page(bo, "(document.querySelector('form.sesh-say').requestSubmit(), true)");
     await until(amy, "document.querySelector('.sesh-last')?.textContent.includes('try the 1/8 wobble on bass')", "Bo's line in Amy's strip", 30_000);
 
+    // the same line is in both chat boxes (open on a desktop); Amy made the sesh, so only she can delete it, for both
+    const box = (words: string) => `document.querySelector('#chat:not([hidden]) .chat-lines')?.textContent.includes(${JSON.stringify(words)})`;
+    await until(amy, box("try the 1/8 wobble on bass"), "the line in Amy's chat box", 30_000);
+    expect(await page<number>(bo, "document.querySelectorAll('#chat .chat-del').length")).toBe(0);
+    await page(amy, "(document.querySelector('#chat .chat-del').click(), true)");
+    await until(bo, box("message deleted"), "the line gone from Bo's", 30_000);
+    expect(await page<boolean>(bo, box("wobble"))).toBe(false);
+
+    // Amy's name goes in at the top of the box, and Bo's lines carry it
+    await page(amy, "(document.querySelector('#chat .chat-name').focus(), true)");
+    await amy.call("Input.insertText", { text: "Amy" });
+    await page(amy, "(document.querySelector('#chat .chat-name').blur(), document.querySelector('#chat form input').focus(), true)");
+    await amy.call("Input.insertText", { text: "hello Bo" });
+    await page(amy, "(document.querySelector('#chat form').requestSubmit(), true)");
+    await until(bo, box("Amy hello Bo"), "Amy's name on her line", 30_000);
+
+    // wide, then dragged taller by its top edge: the same after a reload
+    const press = async (sel: string, dy = 0) => {
+      const at = await page<{ x: number; y: number }>(amy, `(() => { const r = document.querySelector(${JSON.stringify(sel)}).getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`);
+      for (const [type, y] of [["mousePressed", at.y], ["mouseMoved", at.y + dy], ["mouseReleased", at.y + dy]] as const) await amy.call("Input.dispatchMouseEvent", { type, x: at.x, y, button: "left", buttons: 1, clickCount: 1 });
+    };
+    // the gate is over the whole page until Start
+    await press(".gate-card .play.big");
+    await until(amy, "!document.querySelector('.gate')", "Amy past Start", 30_000);
+    type Size = { w: number; h: number };
+    const size = () => page<Size>(amy, "(() => { const r = document.querySelector('#chat').getBoundingClientRect(); return { w: r.width, h: r.height }; })()");
+    const was = await size();
+    await press("#chat .chat-grip", -120);
+    await page(amy, "(document.querySelector('#chat [aria-label=Wider]').click(), true)");
+    await until(amy, "document.querySelector('#chat').offsetWidth === 480", "the wide box", 10_000);
+    const now = await size();
+    expect(now.h).toBeCloseTo(was.h + 120, 0);
+    await open(amy);
+    await until(amy, "!!document.querySelector('#chat:not([hidden])')", "the chat open again", 30_000);
+    expect(await size()).toEqual(now);
+    expect(await page<string>(amy, "document.querySelector('#chat .chat-name').value")).toBe("Amy");
+
     // Bo leaves: Amy's strip lists one
     await bo.close();
     await until(amy, "document.querySelectorAll('.sesh-people li').length === 1", "Bo gone from Amy's", 30_000);
@@ -101,7 +139,15 @@ test.skipIf(!hasChrome)("two phones: Invite shares the sesh's link, and the frie
     // the friend's own dot joins hers on her first track
     await until(amy, "document.querySelectorAll('.track-name[data-track=\"0\"] .track-who').length === 2", "Bo on Amy's first track", 30_000);
     // the chat starts closed (it would cover the grid), and nothing hangs off the side
-    expect(await amy.eval<boolean>("!document.querySelector('aside.chat') && !!document.querySelector('.chat-tab')")).toBe(true);
+    expect(await amy.eval<boolean>("document.querySelector('#chat').hidden && document.querySelector('#chat-open').offsetWidth >= 44")).toBe(true);
     expect(await amy.eval<number>("document.documentElement.scrollWidth")).toBe(414);
+    // a tap slides it up over half the screen, and its X puts it away
+    await tap(amy, "#chat-open");
+    await until(amy, "!document.querySelector('#chat').hidden", "the sheet", 10_000);
+    const sheet = await amy.eval<{ top: number; bottom: number; left: number; right: number }>("(() => { const r = document.querySelector('#chat').getBoundingClientRect(); return { top: r.top, bottom: r.bottom, left: r.left, right: r.right }; })()");
+    expect(sheet).toMatchObject({ bottom: 719, left: 0, right: 414 });
+    expect(sheet.top).toBeCloseTo(359.5, 0);
+    await tap(amy, "#chat [aria-label='Close chat']");
+    await until(amy, "document.querySelector('#chat').hidden", "the sheet away", 10_000);
   } finally { await amy.close(); await bo.close(); }
 });

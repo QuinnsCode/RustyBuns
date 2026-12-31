@@ -197,7 +197,7 @@ export function pageStacks(a: AudioOut, web: WamRack, ampWorklet: string, onChan
     web, onChanges,
     async amp(onMeter) {
       await (worklet ??= ctx.audioWorklet.addModule(ampWorklet));
-      const node = new AudioWorkletNode(ctx, "q-amp", { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2], channelCount: 1, channelCountMode: "explicit" });
+      const node = new AudioWorkletNode(ctx, "q-amp", { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2], channelCount: 2, channelCountMode: "explicit" });
       node.onprocessorerror = (e) => console.error("an amp in a stack stopped", e);
       node.port.onmessage = (e: MessageEvent<unknown>) => { const m = check(AmpMeter, e.data); if (m) onMeter(m); };
       const say = (m: ToAmp) => node.port.postMessage(m);
