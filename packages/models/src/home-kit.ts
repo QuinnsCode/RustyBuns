@@ -37,7 +37,7 @@ export function front(w: number, h: number, at: V3, far: boolean, handle: "bar" 
 /** A row of base cupboards `w` wide without their top: carcass, plinth and fronts, up to `h`. `drawers`: a row over them. */
 export function cupboards(w: number, d: number, h: number, far: boolean, drawers = false): Bit[] {
   const n = Math.max(1, Math.round(w / 0.5)), fw = w / n, foot = 0.1, dh = drawers ? 0.16 : 0, z = -d / 2 + 0.012, tall = h - foot - 0.015 - dh;
-  const out: Bit[] = [board("paint", [w - 0.004, h - foot, 0.018], [0, foot + (h - foot) / 2, d / 2 - 0.01], { edge: 0 }), board("paint", [w - 0.004, 0.018, d - 0.04], [0, foot + 0.01, 0.01], { edge: 0 }), board("iron", [w - 0.02, foot, 0.018], [0, foot / 2, -d / 2 + 0.075], { edge: 0 })];
+  const out: Bit[] = [board("paint", [w - 0.004, h - foot, 0.018], [0, foot + (h - foot) / 2, d / 2 - 0.01], { edge: 0 }), board("paint", [w - 0.004, 0.018, d - 0.04], [0, foot + 0.01, 0.01], { edge: 0 }), ...both.map((s) => board("iron", [w - 0.02, foot, 0.018], [0, foot / 2, s < 0 ? -d / 2 + 0.075 : d / 2 - 0.02], { edge: 0 }))];
   for (const x of both) out.push(board("paint", [0.018, h, d - 0.03], [x * (w / 2 - 0.009), h / 2, 0.005], { edge: 0 }));
   out.push(board("shadow", [w - 0.04, h - foot - 0.03, 0.004], [0, foot + 0.02 + (h - foot - 0.03) / 2, -d / 2 + 0.03], { edge: 0 }));
   for (let i = 0; i < n; i++) {

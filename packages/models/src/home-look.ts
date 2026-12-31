@@ -6,19 +6,21 @@ import { mulberry32 } from "@rustybuns/util";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { box as chamfered, loft, R, type Piece } from "./shapes.ts";
 
-/** What a slot is. `map` is the picture laid on it, `tile` how many metres one repeat covers. */
-interface Stuff { color: string; rough: number; metal?: number; map?: MapName; tile?: number; bump?: number; opacity?: number; glow?: number; coat?: number }
+/** What a slot is. `map` is the picture laid on it, `tile` how many metres one repeat covers (along and across, if they
+ *  differ). */
+type Tile = number | readonly [along: number, across: number];
+interface Stuff { color: string; rough: number; metal?: number; map?: MapName; tile?: Tile; bump?: number; opacity?: number; glow?: number; coat?: number }
 type MapName = "grain" | "weave" | "linen" | "brushed" | "speckle";
 
 const STUFF = {
   /** The main cloth (a sofa's, a chair's pad), and the one that goes with it (a throw, a cushion). */
-  cloth: { color: "#a9674a", rough: 0.96, map: "weave", tile: 0.16, bump: 1.2 },
-  cloth2: { color: "#2f6f66", rough: 0.96, map: "weave", tile: 0.16, bump: 1.2 },
+  cloth: { color: "#a9674a", rough: 0.96, map: "weave", tile: 0.08, bump: 1.2 },
+  cloth2: { color: "#2f6f66", rough: 0.96, map: "weave", tile: 0.08, bump: 1.2 },
   piping: { color: "#7d4a34", rough: 0.9 },
   linen: { color: "#e9e2d3", rough: 0.98, map: "linen", tile: 0.3, bump: 0.5 },
   duvet: { color: "#c9b79a", rough: 0.98, map: "linen", tile: 0.3, bump: 0.5 },
-  wood: { color: "#b07b4c", rough: 0.55, map: "grain", tile: 0.9, bump: 0.25 },
-  woodDark: { color: "#6b4630", rough: 0.6, map: "grain", tile: 0.9, bump: 0.25 },
+  wood: { color: "#b07b4c", rough: 0.78, map: "grain", tile: [1.3, 0.42], bump: 0.25 },
+  woodDark: { color: "#6b4630", rough: 0.6, map: "grain", tile: [1.3, 0.42], bump: 0.25 },
   /** Painted fronts, and enamel on steel. */
   paint: { color: "#e4ddcd", rough: 0.5, coat: 0.15 },
   enamel: { color: "#e4ddcd", rough: 0.24, coat: 0.6 },
@@ -30,7 +32,7 @@ const STUFF = {
   ceramic: { color: "#f3f0e8", rough: 0.14, coat: 0.7 },
   rubber: { color: "#1d1d1f", rough: 0.95 },
   /** Dark glass you see yourself in (a cooker's window), and clear glass. */
-  darkGlass: { color: "#0f1215", rough: 0.06, coat: 1 },
+  darkGlass: { color: "#1a2025", rough: 0.1, coat: 1 },
   glass: { color: "#cfe0dc", rough: 0.04, opacity: 0.28, coat: 1 },
   shadow: { color: "#15120f", rough: 1 },
   light: { color: "#ffe2b0", rough: 0.6, glow: 1.6 },
@@ -40,26 +42,27 @@ export const HOME_SLOTS = Object.keys(STUFF) as HomeSlot[];
 export type HomeColors = Partial<Record<HomeSlot, string>>;
 
 // ---- the maps ---------------------------------------------------------------------------------------------------------
-const SIZE = 128;
+const PIXELS: Record<MapName, number> = { grain: 256, weave: 128, linen: 128, brushed: 128, speckle: 128 };
 /** How light the stuff is at (u, v), 0 to 1 each way; every one repeats without a seam. */
 const HEIGHT: Record<MapName, (u: number, v: number, rnd: (i: number) => number) => number> = {
-  // long fibres along u, bent by slow waves, with dark pores
+  // growth lines along u, hardly bent, over fine fibres, with short dark pores that fade at both ends
   grain: (u, v, rnd) => {
-    const T = Math.PI * 2, bend = 0.035 * Math.sin(T * u) + 0.02 * Math.sin(T * 2 * u + 1.3), y = (((v + bend) % 1) + 1) % 1;
-    const ring = 0.5 + 0.5 * Math.sin(T * (6 * y + 0.6 * Math.sin(T * 2 * y))), fibre = rnd(Math.floor(y * SIZE)), pore = rnd(7919 + Math.floor(y * SIZE) * 13 + Math.floor(u * 10)) > 0.94 ? 0.22 : 0;
-    return 0.95 - 0.16 * ring - 0.12 * fibre - pore;
+    const T = Math.PI * 2, y = (((v + 0.022 * Math.sin(T * u) + 0.009 * Math.sin(T * 2 * u + 1.3)) % 1) + 1) % 1, ease = (x: number) => x * x * (3 - 2 * x);
+    const line = 0.5 + 0.5 * Math.sin(T * (7 * y + 0.55 * Math.sin(T * y) + 0.3 * Math.sin(T * 3 * y))), f = y * 80, k = Math.floor(f), fibre = rnd(k) + (rnd((k + 1) % 80) - rnd(k)) * ease(f - k);
+    const row = Math.floor(y * 110), w = u * 18 + rnd(row + 500), pore = rnd(7919 + row * 19 + (Math.floor(w) % 18)) > 0.86 ? Math.sin(Math.PI * (w % 1)) * Math.sin(Math.PI * ((y * 110) % 1)) : 0;
+    return 0.98 - 0.1 * line ** 3 - 0.07 * fibre - 0.12 * pore;
   },
   // over and under, sixteen threads a tile
   weave: (u, v) => {
     const n = 16, x = u * n, y = v * n, over = (Math.floor(x) + Math.floor(y)) % 2 === 0, a = x % 1, b = y % 1;
     return 0.68 + 0.32 * Math.sin(Math.PI * (over ? b : a)) * (0.72 + 0.28 * Math.sin(Math.PI * (over ? a : b)));
   },
-  linen: (u, v, rnd) => 0.93 - 0.07 * rnd(Math.floor(u * SIZE)) - 0.07 * rnd(977 + Math.floor(v * SIZE)),
-  brushed: (_u, v, rnd) => 0.86 + 0.14 * rnd(Math.floor(v * SIZE)),
-  speckle: (u, v, rnd) => { const k = rnd(Math.floor(u * SIZE) * 131 + Math.floor(v * SIZE)); return k > 0.93 ? 0.66 : k < 0.08 ? 1 : 0.92; },
+  linen: (u, v, rnd) => 0.93 - 0.07 * rnd(Math.floor(u * 128)) - 0.07 * rnd(977 + Math.floor(v * 128)),
+  brushed: (_u, v, rnd) => 0.86 + 0.14 * rnd(Math.floor(v * 128)),
+  speckle: (u, v, rnd) => { const k = rnd(Math.floor(u * 128) * 131 + Math.floor(v * 128)); return k > 0.93 ? 0.66 : k < 0.08 ? 1 : 0.92; },
 };
 function picture(name: MapName): { map: THREE.DataTexture; normal: THREE.DataTexture } {
-  const noise = Array.from({ length: 4096 }, mulberry32(name.length * 101 + 3)), rnd = (i: number) => noise[((i * 7) % 4096 + 4096) % 4096]!;
+  const SIZE = PIXELS[name], noise = Array.from({ length: 4096 }, mulberry32(name.length * 101 + 3)), rnd = (i: number) => noise[((i * 7) % 4096 + 4096) % 4096]!;
   const h = new Float32Array(SIZE * SIZE), rgba = new Uint8Array(SIZE * SIZE * 4), bumps = new Uint8Array(SIZE * SIZE * 4);
   for (let y = 0; y < SIZE; y++) for (let x = 0; x < SIZE; x++) h[y * SIZE + x] = HEIGHT[name]((x + 0.5) / SIZE, (y + 0.5) / SIZE, rnd);
   const at = (x: number, y: number) => h[((y + SIZE) % SIZE) * SIZE + ((x + SIZE) % SIZE)]!, n = new THREE.Vector3();
@@ -81,11 +84,11 @@ function picture(name: MapName): { map: THREE.DataTexture; normal: THREE.DataTex
 export type HomeLook = Record<HomeSlot, THREE.Material>;
 const pictures = new Map<string, THREE.DataTexture>();
 /** A map at the size it is laid on: the same pixels for every colour of the same stuff. */
-function laid(name: MapName, kind: "map" | "normal", tile: number): THREE.DataTexture {
+function laid(name: MapName, kind: "map" | "normal", tile: Tile): THREE.DataTexture {
   const key = `${name}|${kind}|${tile}`, had = pictures.get(key);
   if (had) return had;
   const plain = pictures.get(`${name}|${kind}`) ?? (() => { const p = picture(name); pictures.set(`${name}|map`, p.map); pictures.set(`${name}|normal`, p.normal); return p[kind]; })();
-  const t = plain.clone(); t.repeat.setScalar(1 / tile); t.needsUpdate = true; pictures.set(key, t);
+  const t = plain.clone(); const [along, across] = typeof tile === "number" ? [tile, tile] : tile; t.repeat.set(1 / along, 1 / across); t.needsUpdate = true; pictures.set(key, t);
   return t;
 }
 const mixed = new Map<string, THREE.Material>();
@@ -114,17 +117,26 @@ export type V3 = THREE.Vector3Tuple;
 /** A piece in its slot. `tone`: a little lighter or darker than the rest (one board beside another). `grain`: the way
  *  its fibres run; left out, they run the long way. `tint`: a colour of its own over the slot's (a bottle, a lemon). */
 export type Bit = Piece & { slot: HomeSlot; tone?: number; tint?: string; grain?: 0 | 1 | 2 };
+/** The way something this size runs: along its longest side. */
+const longest = ([w, h, d]: V3): 0 | 1 | 2 => (w >= h && w >= d ? 0 : h >= d ? 1 : 2);
 const turned = (at: V3, rot: V3) => new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(...rot)).setPosition(...at);
 const loose = (geo: THREE.BufferGeometry, slot: HomeSlot): Bit => { const g = geo.index ? geo.toNonIndexed() : geo; g.deleteAttribute("uv"); g.clearGroups(); return { geo: g, slot }; };
 
 /** A board, a panel, a leg: straight sides with the edges taken off. */
 export const board = (slot: HomeSlot, size: V3, at: V3, { edge = 0.004, rot = [0, 0, 0], tone, grain }: { edge?: number; rot?: V3; tone?: number; grain?: 0 | 1 | 2 } = {}): Bit =>
-  ({ ...chamfered(slot, size, at, { bevel: Math.min(edge, Math.min(...size) * 0.4), rot }), slot, tone, grain: grain ?? (size[0] >= size[1] && size[0] >= size[2] ? 0 : size[1] >= size[2] ? 1 : 2) });
+  ({ ...chamfered(slot, size, at, { bevel: Math.min(edge, Math.min(...size) * 0.4), rot }), slot, tone, grain: grain ?? longest(size) });
+/** A slab `hole` [wide, deep, z] cut through it, in one piece (a worktop round its sink). */
+export function holed(slot: HomeSlot, [w, h, d]: V3, at: V3, [hw, hd, hz]: V3, edge = 0): Bit {
+  const loop = (x: number, z0: number, z1: number) => [new THREE.Vector2(-x, z0), new THREE.Vector2(x, z0), new THREE.Vector2(x, z1), new THREE.Vector2(-x, z1)], shape = new THREE.Shape(loop(w / 2 - edge, -d / 2 + edge, d / 2 - edge));
+  shape.holes.push(new THREE.Path(loop(hw / 2 + edge, hz - hd / 2 - edge, hz + hd / 2 + edge)));
+  const g = new THREE.ExtrudeGeometry(shape, { depth: h - edge * 2, bevelEnabled: edge > 0, bevelThickness: edge, bevelSize: edge, bevelSegments: 1 });
+  return { ...loose(g.translate(0, 0, -h / 2 + edge).rotateX(Math.PI / 2).translate(...at), slot), grain: 0 };
+}
 /** A round bar from `a` to `b`; `r2`: its radius at `b`, when it tapers. */
 export function bar(slot: HomeSlot, a: V3, b: V3, r: number, { seg = 10, r2 = r }: { seg?: number; r2?: number } = {}): Bit {
   const from = new THREE.Vector3(...a), d = new THREE.Vector3(...b).sub(from), len = d.length();
   const g = new THREE.CylinderGeometry(r2, r, len, seg).translate(0, len / 2, 0).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize())).translate(...a);
-  return { ...loose(g, slot), grain: 1 };
+  return { ...loose(g, slot), grain: longest([Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1]), Math.abs(b[2] - a[2])]) };
 }
 /** A bent bar through `path` (a handle, a tap, the piping round a cushion). */
 export const bent = (slot: HomeSlot, path: readonly V3[], r: number, { seg = 6, steps = path.length * 4, closed = false }: { seg?: number; steps?: number; closed?: boolean } = {}): Bit =>
@@ -167,7 +179,7 @@ export function soft(slot: HomeSlot, [w, h, d]: V3, at: V3, { r = 0.05, puff = 0
     if (crease) v.y += crease * u.y * (Math.sin(v.x * 9 + v.z * 5 + ph[0]!) * 0.5 + Math.sin(v.x * 4 - v.z * 11 + ph[1]!) * 0.35 + Math.sin(v.z * 17 + ph[2]!) * 0.15);
     p.setXYZ(i, v.x, v.y, v.z);
   }
-  return { ...loose(smoothed(g).applyMatrix4(turned(at, rot)), slot), tone };
+  return { ...loose(smoothed(g).applyMatrix4(turned(at, rot)), slot), tone, grain: longest([w, h, d]) };
 }
 /** Normals that run smooth over a box's own seams: its faces' corners share a place but not a point. */
 function smoothed(g: THREE.BufferGeometry): THREE.BufferGeometry {

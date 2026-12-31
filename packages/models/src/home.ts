@@ -7,7 +7,7 @@ import { mulberry32 } from "@rustybuns/util";
 import { BATH } from "./home-bath.ts";
 import { KITCHEN } from "./home-kitchen.ts";
 import { both, cupboards, legs, Q, type Spot, type Thing } from "./home-kit.ts";
-import { bar, bent, board, bowed, homeLook, lathed, made, piping, ring, soft, type Bit, type HomeColors, type HomeLook, type V3 } from "./home-look.ts";
+import { bar, bent, board, bowed, holed, homeLook, lathed, made, piping, ring, soft, tinted, type Bit, type HomeColors, type HomeLook, type V3 } from "./home-look.ts";
 import { HOME, type HomeId } from "./home-ids.ts";
 export type { Spot } from "./home-kit.ts";
 export * from "./home-ids.ts";
@@ -40,14 +40,14 @@ const THINGS = {
         out.push(soft("cloth", [cw - 0.012, 0.46, 0.19], [x, seat + 0.215, 0.235], { r: 0.075, puff: 0.04, n: cut, rot: [0.2, 0, sag], tone: 1.03 }));
         if (!far) out.push(piping(cw - 0.012, 0.655, [x, seat - 0.028, -0.09], { r: 0.05, rot: [-0.03, 0, sag] }));
       }
-      if (!far) out.push(soft("cloth2", [0.44, 0.44, 0.13], [-(inner / 2 - 0.2), seat + 0.215, 0.06], { r: 0.06, puff: 0.05, n: 7, rot: [0.36, 0.22, 0.12], tone: 1 }));
+      if (!far) out.push(soft("cloth2", [0.4, 0.38, 0.11], [-(inner / 2 - 0.13), seat + 0.185, 0.03], { r: 0.052, puff: 0.055, n: 7, rot: [0.42, 0.75, 0.1], tone: 1 }));
       return out;
     },
     spots(w) {
       const n = cushionsOf(w), inner = w - SOFA.arm * 2, cw = inner / n;
       return Array.from({ length: n }, (_, i): Spot => {
         const x = -inner / 2 + cw * (i + 0.5), end = i === 0 ? -1 : i === n - 1 ? 1 : 0;
-        return { does: "sit", at: [x, SOFA.seat, -0.14], yaw: 0, ...(end ? { hands: [[end * (w / 2 - SOFA.arm / 2), 0.6, -0.18] as V3] } : {}) };
+        return { does: "sit", at: [x + (i ? 0 : 0.07), SOFA.seat, -0.02], yaw: 0, ...(end ? { hands: [[end * (w / 2 - SOFA.arm / 2), 0.6, -0.18] as V3] } : {}) };
       });
     },
   },
@@ -67,13 +67,13 @@ const THINGS = {
       if (!far) out.push(piping(iw - 0.004, 0.616, [0, 0.4, -0.04], { r: 0.055, rot: [0.06, 0, 0] }));
       return out;
     },
-    spots: (w) => [{ does: "sit", at: [0, 0.42, -0.09], yaw: 0, hands: both.map((x): V3 => [x * (w / 2 - 0.03), 0.59, -0.25]) }],
+    spots: (w) => [{ does: "sit", at: [0, 0.42, 0], yaw: 0, hands: both.map((x): V3 => [x * (w / 2 - 0.03), 0.59, -0.25]) }],
   },
   "coffee-table": {
     bits({ w, far, tone }) {
       const d = 0.58, out = legs("wood", w - 0.2, d - 0.16, 0.37, 0.021, { out: 0.035, seg: far ? 4 : 12 });
       out.push(far ? board("wood", [w, 0.032, d], [0, 0.386, 0], { edge: 0 }) : soft("wood", [w, 0.034, d], [0, 0.385, 0], { r: 0.016, puff: 0, n: 5 }));
-      if (far) out.push(board("wood", [w - 0.22, 0.012, d - 0.2], [0, 0.16, 0], { edge: 0 }));
+      if (far) for (let i = 0; i < 4; i++) out.push(board("wood", [w - 0.2, 0.016, 0.055], [0, 0.166, (i - 1.5) * 0.105], { edge: 0, tone: 0.9 }));
       else {
         const n = 7, gap = (d - 0.2) / n;
         for (let i = 0; i < n; i++) out.push(board("wood", [w - 0.2, 0.012, gap - 0.016], [0, 0.166, -(d - 0.2) / 2 + gap * (i + 0.5)], { edge: 0.002, tone: tone() }));
@@ -90,16 +90,16 @@ const THINGS = {
         out.push(bar("wood", [x * (x0 + 0.015), 0, -0.225], [x * x0, 0.435, -0.19], 0.011, { r2: 0.018, seg }));
         // the back leg goes on up to carry the back rail
         out.push(bar("wood", [x * (x0 + 0.01), 0, 0.25], [x * x0, 0.44, 0.18], 0.012, { r2: 0.018, seg }), bar("wood", [x * x0, 0.44, 0.18], [x * (x0 - 0.005), 0.8, 0.245], 0.018, { r2: 0.012, seg }));
-        out.push(bar("wood", [x * x0, 0.4, -0.19], [x * x0, 0.4, 0.18], 0.012, { seg }));
+        out.push(bar("wood", [x * x0, 0.411, -0.19], [x * x0, 0.411, 0.18], 0.012, { seg }));
       }
-      for (const z of [-0.19, 0.18]) out.push(bar("wood", [-x0, 0.4, z], [x0, 0.4, z], 0.012, { seg }));
-      out.push(far ? board("wood", [w, 0.02, 0.43], [0, 0.43, -0.01], { edge: 0 }) : soft("wood", [w, 0.02, 0.44], [0, 0.43, -0.01], { r: 0.009, puff: 0, n: 4 }));
-      out.push(soft("cloth", [w - 0.03, 0.036, 0.4], [0, 0.452, -0.015], { r: 0.017, puff: 0.014, n: far ? 2 : 6 }));
-      out.push(bowed("wood", [w - 0.03, 0.13, 0.014], [0, 0.735, 0.222], 0.035, { rot: [0.17, 0, 0], n: far ? 2 : 12 }));
-      if (!far) out.push(bowed("wood", [w - 0.05, 0.045, 0.012], [0, 0.575, 0.196], 0.026, { rot: [0.17, 0, 0], n: 12 }));
+      for (const z of [-0.19, 0.18]) out.push(bar("wood", [-x0, 0.411, z], [x0, 0.411, z], 0.012, { seg }));
+      out.push(far ? board("wood", [w - 0.04, 0.02, 0.4], [0, 0.43, -0.03], { edge: 0 }) : soft("wood", [w - 0.04, 0.02, 0.4], [0, 0.43, -0.03], { r: 0.009, puff: 0, n: 4 }));
+      out.push(soft("cloth", [w - 0.065, 0.036, 0.375], [0, 0.452, -0.035], { r: 0.017, puff: 0.014, n: far ? 2 : 6 }));
+      out.push(bowed("wood", [w - 0.085, 0.13, 0.016], [0, 0.735, 0.233], 0.03, { rot: [0.17, 0, 0], n: far ? 2 : 12 }));
+      if (!far) out.push(bowed("wood", [w - 0.085, 0.045, 0.014], [0, 0.575, 0.204], 0.024, { rot: [0.17, 0, 0], n: 12 }));
       return out;
     },
-    spots: (w) => [{ does: "sit", at: [0, 0.475, -0.05], yaw: 0 }, { does: "stand", at: [0, 0, 0.62], yaw: 0, hands: both.map((x): V3 => [x * (w / 2 - 0.06), 0.8, 0.24]) }],
+    spots: (w) => [{ does: "sit", at: [0, 0.475, 0.03], yaw: 0 }, { does: "stand", at: [0, 0, 0.62], yaw: 0, hands: both.map((x): V3 => [x * (w / 2 - 0.06), 0.8, 0.24]) }],
   },
   "dining-table": {
     bits({ w, far, tone }) {
@@ -107,7 +107,7 @@ const THINGS = {
       if (far) out.push(board("wood", [w, 0.035, d], [0, h - 0.0175, 0], { edge: 0 }));
       else {
         const n = 5, pw = d / n;
-        for (let i = 0; i < n; i++) out.push(board("wood", [w, 0.034, pw - 0.0015], [0, h - 0.017, -d / 2 + pw * (i + 0.5)], { edge: 0.003, tone: tone() }));
+        for (let i = 0; i < n; i++) out.push(board("wood", [w, 0.034, pw - 0.0015], [0, h - 0.017, -d / 2 + pw * (i + 0.5)], { edge: 0.006, tone: tone() }));
       }
       for (const z of both) out.push(board("wood", [w - 0.26, 0.075, 0.02], [0, h - 0.075, z * (d / 2 - 0.12)], { edge: far ? 0 : 0.002, tone: 0.94 }));
       for (const x of both) out.push(board("wood", [0.02, 0.075, d - 0.26], [x * (w / 2 - 0.13), h - 0.075, 0], { edge: far ? 0 : 0.002, tone: 0.94 }));
@@ -124,7 +124,7 @@ const THINGS = {
       const { l, top } = BED, head = l / 2 + 0.03, fw = w + 0.08, out: Bit[] = [];
       // the frame: rails, a headboard of three boards between two posts, legs
       for (const x of both) out.push(board("wood", [0.028, 0.16, l], [x * (fw / 2 - 0.014), 0.26, 0], { edge: far ? 0 : 0.004 }), board("wood", [0.05, 1.02, 0.045], [x * (fw / 2 - 0.02), 0.51, head], { edge: far ? 0 : 0.006 }), bar("wood", [x * (fw / 2 - 0.05), 0, -l / 2 + 0.05], [x * (fw / 2 - 0.05), 0.2, -l / 2 + 0.05], 0.02, { r2: 0.028, seg: far ? 4 : 10 }));
-      out.push(board("wood", [fw, 0.16, 0.028], [0, 0.26, -l / 2], { edge: far ? 0 : 0.004 }));
+      for (const z of both) out.push(board("wood", [z < 0 ? fw : fw - 0.06, 0.16, 0.028], [0, 0.26, z < 0 ? -l / 2 : head], { edge: far ? 0 : 0.004 }));
       if (far) out.push(board("wood", [fw - 0.06, 0.5, 0.024], [0, 0.73, head], { edge: 0 }));
       else for (let i = 0; i < 3; i++) out.push(board("wood", [fw - 0.08, 0.15, 0.024], [0, 0.55 + i * 0.17, head], { edge: 0.006, tone: tone() }));
       const n = far ? 2 : 9;
@@ -161,10 +161,12 @@ const THINGS = {
       const slab = (hh: number, y: number) => far ? board("enamel", [w, hh, 0.055], [0, y, z], { edge: 0 }) : soft("enamel", [w, hh, 0.058], [0, y, z], { r: 0.02, puff: 0.004, n });
       out.push(board("enamel", [w - 0.006, h - 0.06, d], [0, 0.045 + (h - 0.06) / 2, 0], { edge: far ? 0 : 0.01, tone: 0.94 }), board("iron", [w - 0.05, 0.05, d - 0.06], [0, 0.03, 0.01], { edge: 0 }));
       out.push(slab(split - 0.055, 0.055 + (split - 0.055) / 2), slab(h - split - 0.02, split + 0.008 + (h - split - 0.02) / 2));
-      if (far) return out;
+      const hx = -(w / 2 - 0.055), hz = z - 0.029, grips = [[split - 0.3, split - 0.06], [split + 0.08, split + 0.52]] as const;
+      if (far) return [...out, ...grips.map(([y0, y1]) => board("iron", [0.022, y1 - y0, 0.03], [hx, (y0 + y1) / 2, hz - 0.02], { edge: 0 }))];
       out.push(board("rubber", [w - 0.03, h - 0.1, 0.006], [0, h / 2 + 0.01, -d / 2 - 0.001], { edge: 0 }));
-      const hx = -(w / 2 - 0.055), hz = z - 0.029;
-      for (const [y0, y1] of [[split - 0.3, split - 0.06], [split + 0.08, split + 0.52]] as const) out.push(bent("chrome", [[hx, y0, hz + 0.004], [hx, y0 + 0.012, hz - 0.036], [hx, y0 + 0.05, hz - 0.045], [hx, y1 - 0.05, hz - 0.045], [hx, y1 - 0.012, hz - 0.036], [hx, y1, hz + 0.004]], 0.009, { seg: 8, steps: 24 }));
+      // the back: a dark panel with the coil that sheds the heat
+      out.push(board("iron", [w - 0.1, 1.25, 0.004], [0, 0.95, d / 2 + 0.001], { edge: 0 }), bent("steel", Array.from({ length: 18 }, (_, i): V3 => [(((i + 1) >> 1) % 2 ? 1 : -1) * (w / 2 - 0.1), 0.42 + (i >> 1) * 0.13, d / 2 + 0.008]), 0.005, { seg: 4, steps: 72 }));
+      for (const [y0, y1] of grips) out.push(bent("iron", [[hx, y0, hz + 0.004], [hx, y0 + 0.012, hz - 0.036], [hx, y0 + 0.05, hz - 0.045], [hx, y1 - 0.05, hz - 0.045], [hx, y1 - 0.012, hz - 0.036], [hx, y1, hz + 0.004]], 0.009, { seg: 8, steps: 24 }));
       for (const y of [split, h - 0.012]) out.push(board("steel", [0.05, 0.014, 0.05], [w / 2 - 0.04, y, z + 0.004], { edge: 0.003 }));
       for (const x of both) out.push(bar("rubber", [x * (w / 2 - 0.06), 0, -d / 2 + 0.05], [x * (w / 2 - 0.06), 0.02, -d / 2 + 0.05], 0.018, { seg: 8 }));
       return out;
@@ -180,14 +182,19 @@ const THINGS = {
       out.push(board("enamel", [w - 0.006, 0.1, 0.022], [0, 0.825, z - 0.01], { edge: e, tone: 1.02 }), board("enamel", [w - 0.006, 0.5, 0.03], [0, 0.515, z - 0.014], { edge: far ? 0 : 0.008 }), board("enamel", [w - 0.006, 0.15, 0.026], [0, 0.18, z - 0.012], { edge: far ? 0 : 0.006 }));
       out.push(board("darkGlass", [w - 0.15, 0.27, 0.006], [0, 0.49, z - 0.03], { edge: far ? 0 : 0.002 }));
       out.push(bar("steel", [-(w / 2 - 0.06), 0.715, z - 0.068], [w / 2 - 0.06, 0.715, z - 0.068], 0.0095, { seg: far ? 4 : 10 }));
+      if (!far) {
+        // the racks seen through the window; behind, a screwed-on panel and the gas pipe
+        for (const y of [0.42, 0.5, 0.57]) out.push(tinted(board("steel", [w - 0.2, 0.004, 0.001], [0, y, z - 0.0334], { edge: 0 }), "#6b6f72"));
+        out.push(board("steel", [w - 0.1, 0.6, 0.004], [0, 0.5, d / 2 + 0.001], { edge: 0 }), bent("brass", [[0.2, 0.86, d / 2 - 0.01], [0.2, 0.84, d / 2 + 0.012], [0.2, 0.3, d / 2 + 0.012], [0.2, 0.12, d / 2 + 0.012]], 0.008, { seg: 7, steps: 16 }));
+      }
       if (far) { for (const [x, bz] of BURNERS) out.push(board("iron", [0.2, 0.03, 0.2], [x, h + 0.015, bz], { edge: 0 })); return out; }
       for (const x of both) out.push(bar("steel", [x * (w / 2 - 0.09), 0.715, z - 0.028], [x * (w / 2 - 0.09), 0.715, z - 0.068], 0.007, { seg: 8 }));
       for (let i = 0; i < 5; i++) { const x = -0.2 + i * 0.1; out.push(lathed("iron", [[0.021, 0], [0.021, 0.004], [0.017, 0.007], [0.0155, 0.026], [0, 0.028]], [x, 0.825, z - 0.021], { rot: [-Q, 0, 0], seg: 14 }), board("enamel", [0.003, 0.014, 0.002], [x, 0.834, z - 0.05], { edge: 0 })); }
       for (const [x, bz, r] of BURNERS) {
         out.push(lathed("iron", [[r + 0.012, 0], [r + 0.012, 0.006], [r, 0.008], [r, 0.016], [r * 0.7, 0.02], [0, 0.021]], [x, h, bz], { seg: 18 }));
         // the grate the pan stands on: a ring and four fingers
-        out.push(ring("iron", 0.105, 0.005, [x, h + 0.032, bz], { seg: 20, tube: 5 }));
-        for (let k = 0; k < 4; k++) { const a = Math.PI / 4 + k * Q, c = Math.cos(a), s = Math.sin(a); out.push(bar("iron", [x + c * 0.035, h + 0.034, bz + s * 0.035], [x + c * 0.112, h + 0.034, bz + s * 0.112], 0.005, { seg: 5 }), bar("iron", [x + c * 0.105, h, bz + s * 0.105], [x + c * 0.105, h + 0.034, bz + s * 0.105], 0.005, { seg: 5 })); }
+        out.push(ring("iron", 0.105, 0.0065, [x, h + 0.026, bz], { seg: 20, tube: 5 }));
+        for (let k = 0; k < 4; k++) { const a = Math.PI / 4 + k * Q, c = Math.cos(a), s = Math.sin(a); out.push(bar("iron", [x + c * 0.035, h + 0.027, bz + s * 0.035], [x + c * 0.112, h + 0.027, bz + s * 0.112], 0.0065, { seg: 5 }), bar("iron", [x + c * 0.105, h, bz + s * 0.105], [x + c * 0.105, h + 0.027, bz + s * 0.105], 0.0065, { seg: 5 })); }
       }
       return out;
     },
@@ -196,16 +203,14 @@ const THINGS = {
   "sink-unit": {
     bits({ w, far }) {
       const d = 0.6, h = 0.91, t = 0.035, bw = 0.5, bd = 0.38, deep = 0.18, bz = -0.03, y = h - t / 2, e = far ? 0 : 0.004, out = cupboards(w, d, h - t, far);
-      // the worktop is four slabs round the bowl
-      const side = (w - bw) / 2, fz = bz - bd / 2 + d / 2 + 0.015, back = d / 2 - (bz + bd / 2);
-      for (const x of both) out.push(board("stone", [side, t, d + 0.015], [x * (w - side) / 2, y, -0.0075], { edge: e }));
-      out.push(board("stone", [bw, t, fz], [0, y, -d / 2 - 0.015 + fz / 2], { edge: e }), board("stone", [bw, t, back], [0, y, d / 2 - back / 2], { edge: e }));
-      if (far) return [...out, board("steel", [bw, 0.01, bd], [0, h - 0.06, bz], { edge: 0 }), bar("chrome", [0, h, 0.22], [0, h + 0.28, 0.16], 0.012, { seg: 4 })];
+      const back = d / 2 - (bz + bd / 2);
+      out.push(holed("stone", [w, t, d + 0.015], [0, y, -0.0075], [bw, bd, bz + 0.0075], e));
+      if (far) return [...out, board("steel", [bw, 0.01, bd], [0, h - 0.06, bz], { edge: 0 }), bar("chrome", [0, h, 0.22], [0, h + 0.29, 0.22], 0.019, { seg: 4 }), bar("chrome", [0, h + 0.28, 0.23], [0, h + 0.24, 0.02], 0.017, { seg: 4 })];
       // the bowl: its walls lean in a little, a round waste in the floor, a rim you can see from standing
       const wall = 0.004, by = h - deep / 2 - 0.004;
       for (const x of both) out.push(board("steel", [wall, deep, bd], [x * (bw / 2 - 0.004), by, bz], { edge: 0, rot: [0, 0, x * -0.05] }));
       for (const z of both) out.push(board("steel", [bw, deep, wall], [0, by, bz + z * (bd / 2 - 0.004)], { edge: 0, rot: [z * 0.05, 0, 0] }));
-      out.push(board("steel", [bw, wall, bd], [0, h - deep, bz], { edge: 0 }), ring("chrome", 0.036, 0.005, [0, h - deep + 0.004, bz], { seg: 18 }), lathed("shadow", [[0.031, 0], [0, 0.001]], [0, h - deep + 0.004, bz], { seg: 14 }));
+      out.push(board("steel", [bw, wall, bd], [0, h - deep, bz], { edge: 0 }), ring("chrome", 0.046, 0.007, [0, h - deep + 0.004, bz], { seg: 18 }), lathed("shadow", [[0.04, 0], [0, 0.001]], [0, h - deep + 0.004, bz], { seg: 14 }));
       for (const x of both) out.push(board("steel", [0.012, 0.004, bd + 0.02], [x * bw / 2, h + 0.001, bz], { edge: 0.001 }));
       for (const z of both) out.push(board("steel", [bw + 0.02, 0.004, 0.012], [0, h + 0.001, bz + z * bd / 2], { edge: 0.001 }));
       // the tap: a foot, a swan neck out over the bowl, a lever at its side

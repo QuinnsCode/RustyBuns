@@ -38,7 +38,7 @@ function person(s: Spot): THREE.Object3D {
     // sat back in it, legs out along the bottom
     sit(h, false); h.bones.shinL.quaternion.identity(); h.bones.shinR.quaternion.identity(); h.root.rotation.x = -0.3; h.root.position.y = -seatOf(h).seat; out.position.y += 0.02;
   }
-  if (s.does === "lie") { const back = new THREE.Group(); back.rotation.x = -Math.PI / 2; h.root.position.y = -h.height * 0.52; back.position.y = 0.11; back.add(h.root); out.add(back); } else out.add(h.root);
+  if (s.does === "lie") { const back = new THREE.Group(); back.rotation.x = -Math.PI / 2; h.root.position.y = -h.height * 0.52; back.position.y = 0.08; back.add(h.root); out.add(back); } else out.add(h.root);
   return out;
 }
 const labels: HTMLDivElement[] = [];
@@ -51,6 +51,7 @@ function draw(view: View) {
     s.add(whole, new THREE.HemisphereLight(0xfff4e4, 0x7a6450, 0.5));
     if (view === "used") {
       const foot = new THREE.Vector3(...spot.at).setY(spot.at[1] + up); whole.add(person(spot));
+      if (spot.bring) { const seat = home("dining-chair", { far: false }); seat.position.set(spot.at[0], 0, spot.at[2]); seat.rotation.y = spot.yaw; whole.add(seat); }
       box.expandByPoint(foot).expandByPoint(foot.clone().setY(spot.does === "stand" ? 1.78 : spot.does === "sit" ? 1.38 : 0.8));
     }
     const ball = box.getBoundingSphere(new THREE.Sphere()), back = view === "behind" ? -1 : 1;
