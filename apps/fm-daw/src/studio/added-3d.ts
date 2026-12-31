@@ -33,7 +33,7 @@ const table = (w: number) => front({ kind: "table", w, d: 0.6, h: 0.78, color: "
 const PEDALS_DRAWN = 40;
 /** A pedalboard on the floor: its own pedals in their colours, where you put them, drawn half as big again to find it across a room. */
 function pedalboard(b: Board): THREE.Group {
-  const g = new THREE.Group(), [w, h, d] = STOMP_SIZE, px = w / PEDAL_W, pz = d / PEDAL_H, pedals = b.pedals.slice(0, PEDALS_DRAWN);
+  const g = new THREE.Group(), [w, , d] = STOMP_SIZE, px = w / PEDAL_W, pz = d / PEDAL_H, pedals = b.pedals.slice(0, PEDALS_DRAWN);
   /** Each pedal's place from the middle of them all, and how far they reach across it. */
   const spread = (at: number[]) => { const lo = Math.min(...at), hi = Math.max(...at); return { at: at.map((v) => v - (lo + hi) / 2), reach: at.length ? hi - lo : 0 }; };
   const across = spread(pedals.map((p) => p.x * px)), down = spread(pedals.map((p) => p.y * pz));
