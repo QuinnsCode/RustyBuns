@@ -448,8 +448,7 @@ flares that blind the lens, and old mines that wake and follow.
 guard gun seated on that hull, with its power trunk and capacitors behind it. `ready` is the second a ship's other guns come
 round and its bay doors open. `test/steady.test.ts` fails if a round starts where no ship or craft is.
 
-**They fight far off.** Ships are thousands of units apart, so a hair at the gun is a mile at the target: `stray` starts a beam
-off its mark and walks it on. `fast` is a round's speed when the range is long. A camera that crosses the gap at speed draws
+**They fight far off.** Ships are thousands of units apart, and a beam is one steady line on its mark. `fast` is a round's speed when the range is long. A camera that crosses the gap at speed draws
 streaks. **A ship that sneaks goes in on `edge`**: bow on and rolled like a blade, dark, in line astern.
 
 **Ships are steady.** `along()` never overshoots a point, and the same test fails on a jump or a spin between two frames.
