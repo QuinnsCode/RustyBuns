@@ -72,14 +72,18 @@ test.skipIf(!chromePath())("the way to the Jersey Devil is the cedar works, once
 test.skipIf(!chromePath())("the lairs of regions 2 to 8 are walked with the keys too, each to its own fight", async () => {
   const [chrome, vite] = await Promise.all([launchChrome(), startVite(new URL("..", import.meta.url).pathname)]);
   try {
-    // two pages at once, each with its own save: seven dungeons are some 700 m of walking in real time
-    await Promise.all([[2, 4, 6, 8], [3, 5, 7]].map(async (regions) => {
+    // two pages at once, each with its own save. Walked one by one on a Mac, 2 to 8 took 31, 44, 46, 93, 35, 29 and 44 s
+    await Promise.all([[2, 3, 4, 6], [5, 7, 8]].map(async (regions) => {
       const tab = await openTab(chrome.cdp, { w: 640, h: 400 }, false, true);
       await load(chrome.cdp, tab, new URL("/?world=1&a=jackalope&draw=0&quality=low", vite.url).href, 3000);
       await waitFor(tab, "the world", "!!mythicMasters.world.state()", 60_000);
       for (const n of regions) {
+        // as for region 1: until its case is solved a lair is empty, and its door leads to no fight (#8224)
+        await tab.eval(`mythicMasters.cases.solve(${n})`);
         await waitFor(tab, `region ${n}'s dungeon`, `(mythicMasters.director.cut(), mythicMasters.world.peace(true), mythicMasters.world.state()?.lock || mythicMasters.world.enterLock(${n}), mythicMasters.world.state()?.lock?.n === ${n})`, 30_000);
-        await tab.eval(WALK);
+        // watched, not awaited: one call to the page may take 60 s, and region 5 waits longer than that for its tides
+        await tab.eval(`window.walked = false; void ${WALK}.then(() => { window.walked = true; })`);
+        await waitFor(tab, `the walk through region ${n}`, "window.walked", 170_000, "mythicMasters.world.state()?.lock");
         await waitFor(tab, `the fight behind region ${n}'s door`, `mythicMasters.journey.trip()?.foe.id === "${mythicOf(REGIONS[n - 1]!).id}"`, 10_000, "mythicMasters.world.state()?.lock");
         await tab.eval("mythicMasters.world.enter()");
         await waitFor(tab, "the world again", "!!mythicMasters.world.state() && !mythicMasters.journey.trip()", 10_000);
@@ -88,4 +92,4 @@ test.skipIf(!chromePath())("the lairs of regions 2 to 8 are walked with the keys
   } finally {
     chrome.stop(); vite.stop();
   }
-});
+}, 300_000);
