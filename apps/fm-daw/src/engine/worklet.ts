@@ -99,6 +99,8 @@ class FmProcessor extends AudioWorkletProcessor {
   private desk = new Mixer(sampleRate);
   private deskOf = new Map<number, string>();
   private deskIn = new Map<string, Float32Array>();
+  /** The channels only someone else's solo quiets: a plugin's track there still plays (its track's own solo decides), nothing else does. */
+  private soloedOut = new Set<string>();
   private deskFed = false;
   /** Players' plugin tracks on those channels, down each track's own strip. */
   private deskWide = new Map<string, Wide>();
@@ -298,8 +300,9 @@ class FmProcessor extends AudioWorkletProcessor {
 
   /** The players' channels and the aux 2 return as the page worked them out; a new rig only when gear is first cabled in. */
   private setDesk(m: Extract<ToWorklet, { t: "desk" }>) {
-    this.desk.set({ channels: m.players.map((p) => p.channel), returns: [{ aux: 2, name: "Aux 2", fx: "cabled", fader: m.aux2.fader, mute: m.aux2.mute, ...(m.aux2.eq ? { eq: m.aux2.eq } : {}) }] });
+    this.desk.set({ channels: m.players.map((p) => (p.soloedOut ? { ...p.channel, mute: false } : p.channel)), returns: [{ aux: 2, name: "Aux 2", fx: "cabled", fader: m.aux2.fader, mute: m.aux2.mute, ...(m.aux2.eq ? { eq: m.aux2.eq } : {}) }] });
     this.spaceEq = m.space ? shapeStage(this.spaceEq, m.space, sampleRate) : null;
+    this.soloedOut = new Set(m.players.flatMap((p) => (p.soloedOut ? [p.channel.id] : [])));
     this.deskOf.clear();
     for (const p of m.players) this.deskOf.set(p.peer, p.channel.id);
     for (const id of this.deskIn.keys()) if (!m.players.some((p) => p.channel.id === id)) { this.deskIn.delete(id); this.deskWide.delete(id); }
@@ -335,6 +338,7 @@ class FmProcessor extends AudioWorkletProcessor {
         if (wide) this.deskFed = true;
         continue;
       }
+      if (id !== undefined && this.soloedOut.has(id)) continue;
       if (strip && !duck) { r.line.mix(strip, frames, beat0, bpf, this.master); this.deskFed = true; continue; }
       this.far.fill(0, 0, frames);
       r.line.mix(this.far, frames, beat0, bpf, this.master);

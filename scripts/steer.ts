@@ -21,12 +21,13 @@ import { Database } from "bun:sqlite";
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
+import { bm25, bm25Index } from "../packages/util/src/bm25.ts";
 import { arr, bool, check, int, nul, obj, opt, str, type Of } from "../packages/util/src/guard.ts";
 import { taskFiles } from "../packages/util/src/overlap.ts";
 import { help } from "./help.ts";
 import { OpenPr, overlaps } from "./preflight.ts";
 import { Model, Override, featureRow, relabel, score, train, type Row } from "./steer-model.ts";
-import { appOf, bm25, bm25Index, coChange, guessApp, kind, rankFiles } from "./steer-score.ts";
+import { appOf, coChange, guessApp, kind, rankFiles } from "./steer-score.ts";
 import { readSession } from "./task-specs.ts";
 
 const HOME = path.join(homedir(), ".rustybuns");
