@@ -35,7 +35,10 @@ import type { BuildMode } from "./build-mode.ts";
 import { cardTabs } from "./card-tabs.ts";
 import { apply, loopBeats, roomGain, TOPS, type Live, type Op, type Project, type Tops } from "../project.ts";
 import { newProject } from "../presets.ts";
-import { stackAmp } from "../stack.ts";
+import { guitarRig } from "../amp/stack-rig.ts";
+import { pageAudio, pageRack } from "../ui/wam.ts";
+import { pageStacks, type StackPump } from "../ui/stack-pump.ts";
+import ampWorkletUrl from "../amp/worklet.ts?worker&url";
 import { AudioOut, CALL_SENDS, START_DB, dbToGain } from "../ui/audio.ts";
 import { startMidi } from "../ui/input.ts";
 import { DeskFeed, loadMsg, type HeardPlayer } from "../ui/load.ts";
@@ -142,7 +145,7 @@ import { NightAir } from "./night-air.ts";
 import { turnWheels } from "@rustybuns/models/monosynth";
 import { crowdFront, Dancers } from "./dancers.ts";
 import { RoomTubes } from "../dj/room-tube.ts";
-import { echoOf, guitarSettings, inputAt, inputTrack, lagWords, type Input, type Lag, boardSettings } from "../guitar.ts";
+import { echoOf, inputAt, inputTrack, lagWords, type Input, type Lag, boardSettings } from "../guitar.ts";
 import { mountLane } from "./lane.tsx";
 import { mountHelp } from "./help.ts";
 import { mountLearningMode } from "./learning-mode.ts";
@@ -713,11 +716,15 @@ async function startAudio() {
     opusEncoder = opus?.encoder ?? null;
     if (opus) far.decodeWith(opus.decoder);
     out.send(loadMsg(project));
+    // everything after the front of each track's stack plays in the page, as in QDAW
+    stacks = pageStacks(out, pageRack(() => pageAudio(out), "effect"), ampWorkletUrl, () => {});
+    stacks.subscribe(sayPassedBy);
+    stacks.sync(project);
     takes.forget(); syncTakes(project);
     deskFeed.reset(); deskSync();
     out.send(masterMsg(project));
     out.send({ t: "peerCeiling", db: peerDb() }); // slices heard a loop late or at the desk, on the audio thread
-    guitars = new GuitarLine(out.ctx, (to, line, sig) => net?.rtc(to, line, sig), bus?.wall ?? out.speakers);
+    guitars = new GuitarLine(out.ctx, (to, line, sig) => net?.rtc(to, line, sig), pageRack(() => pageAudio(out), "effect"), bus?.wall ?? out.speakers);
     guitars.ceiling(peerDb());
     // the control room's glass and main monitors (booth-ears.ts), and each track's meter on the console
     guitars.booth(controlBooth);
@@ -740,6 +747,17 @@ async function startAudio() {
     for (const [peer, n] of paOn) pa.heardSay(peer, true, n);
     wallLine = await WallLine.start(out.ctx, out.speakers);
   } catch (e) { flash = { text: `No sound: ${(e as Error).message}`, until: performance.now() + 4000 }; }
+}
+/** What plays the tracks' stacks after their fronts, once the sound is on. */
+let stacks: StackPump | null = null;
+const passedBy = new Set<string>();
+/** A device this page can't play is passed by, and says so once. Whether a plugin's site may run code here is asked in QDAW. */
+function sayPassedBy() {
+  for (const [name, d] of stacks?.state ?? []) {
+    if (!d.error || passedBy.has(name + d.error)) continue;
+    passedBy.add(name + d.error);
+    flash = { text: `Passed by in a track's stack: ${d.error}${d.site ? ". Open the track in QDAW to allow it" : ""}`, until: performance.now() + 6000 };
+  }
 }
 /** Notes you hold now, by what holds them (a key, a MIDI note), so letting go turns off the right one. */
 const holding = new Map<string, { track: number; midi: number }>();
@@ -766,7 +784,7 @@ function noteOff(by: string) {
 }
 function releaseAll() { for (const by of [...holding.keys()]) noteOff(by); }
 
-// ---- guitars: yours out to everyone, theirs in, each through its track's amp here (src/guitar.ts) ----
+// ---- guitars: yours out to everyone, theirs in, each through its track's stack here (src/guitar.ts) ----
 let guitars: GuitarLine | null = null;
 /** The track your guitar is plugged into (-1: straight in), or null while it's out. */
 let myGuitar: number | null = null;
@@ -878,7 +896,7 @@ async function playToRoom(stream: MediaStream | null, name = ""): Promise<Answer
 let mySource: AudioNode | null = null;
 /** Your guitar or mic off the sound card, open while it is in. */
 let myCard: CardInput | null = null;
-/** Each guitar through its track's amp, at your mutes, where its player stands; you, where you are. */
+/** Each guitar through its track's whole stack, at your mutes, where its player stands; you, where you are. */
 function hearGuitars() {
   // a set on the PA follows your mutes and the leader's, as a guitar does
   const shares = stageShares(jam.me);
@@ -899,10 +917,10 @@ function hearGuitars() {
   // a guitar cabled through the gear wall to a cab plays through that chain, from the cab, for everyone in the sesh
   const rig = atWall.rig();
   if (myGuitar !== null && onBoard && myInput === "guitar") { guitars.set("me", boardSettings(myBoard)); guitars.place("me", jam.me.x, jam.me.z); }
-  else if (myGuitar !== null) { guitars.set("me", rig?.settings ?? guitarSettings(stackAmp(project.tracks[myGuitar]))); if (rig) guitars.place("me", ...rig.at); }
+  else if (myGuitar !== null) { guitars.set("me", rig?.settings ?? guitarRig(project.tracks[myGuitar]?.stack), rig ? undefined : project.tracks[myGuitar]?.stack); if (rig) guitars.place("me", ...rig.at); }
   for (const [peer, track] of plugged) {
     const o = jam.others.get(peer), own = peerBoards.get(peer), wall = own ? null : rig;
-    guitars.set(peer, own ? boardSettings(own) : wall?.settings ?? guitarSettings(stackAmp(project.tracks[track])));
+    guitars.set(peer, own ? boardSettings(own) : wall?.settings ?? guitarRig(project.tracks[track]?.stack), own || wall ? undefined : project.tracks[track]?.stack);
     // a loop late or at the desk their guitar comes in stamped slices (the audio thread plays it); the call is for "now"
     guitars.level(peer, callLevel(peer));
     if (wall) guitars.place(peer, ...wall.at); else if (o) guitars.place(peer, o.at[0], o.at[1]);
@@ -1563,7 +1581,7 @@ addCommands([
 let lane: LaneModel | null = null;
 /** What you hear: the room's level (the remote's master fader, src/remote/) on the jam room's own. */
 const masterMsg = (p: Project) => ({ t: "master" as const, gain: dbToGain(START_DB) * roomGain(p) });
-function groove(p: Project) { const was = project.master; project = p; out?.send(loadMsg(p)); syncTakes(p); deskSync(); if (p.master !== was) out?.send(masterMsg(p)); drawMade(); drawAdded(); dressKeys(); lane?.refresh(); keepBuilt(p); walkOver(p); rigOver(p); ampsOver(); lightRoom(); }
+function groove(p: Project) { const was = project.master; project = p; out?.send(loadMsg(p)); stacks?.sync(p); syncTakes(p); deskSync(); if (p.master !== was) out?.send(masterMsg(p)); drawMade(); drawAdded(); dressKeys(); lane?.refresh(); keepBuilt(p); walkOver(p); rigOver(p); ampsOver(); lightRoom(); }
 /** The room Build's quick start (../build-start.ts) set up for this sesh, until the sesh has it: its maker's first walk in (?in=1). */
 let settingUp = here && pick === "yours" && !partyFrom(location.search) && new URLSearchParams(location.search).get("in") === "1" ? seshBuilt() : null;
 /** Hands it to the sesh, so whoever joins by the link stands in the same room. */
@@ -3064,6 +3082,13 @@ const harness = {
   /** The symbols' state, and where the Design desk stands. */
   seat: () => ({ ...seatState(), onBoard, desk: deskAt, boards: Object.fromEntries(peerBoards), voice: keysSpot ? voiceKind(project.tracks[trackFor(keysSpot, project)]?.params) : null }),
   guitars: () => ({ mine: myGuitar, input: myGuitar === null ? null : myInput, in: Object.fromEntries(plugged), mics: [...mics], calls: guitars?.state() ?? [], lags: Object.fromEntries(lags) }),
+  /** What plays after the front of each track's stack and of your guitar's, by device id in order, and how loud the band is now (rms, before the room). `ops`: edits first, as yours. */
+  stacks: (...ops: Op[]) => {
+    for (const op of ops) { const stamped = net?.stamp(op) ?? op; net?.send(stamped); groove(apply(project, stamped)); }
+    const pcm = new Float32Array(out?.analyser.fftSize ?? 0);
+    out?.analyser.getFloatTimeDomainData(pcm);
+    return { tracks: project.tracks.map((_, t) => stacks?.joined(t) ?? []), guitar: guitars?.joined("me") ?? [], level: Math.sqrt(pcm.reduce((e, v) => e + v * v, 0) / Math.max(1, pcm.length)) };
+  },
   /** Rec (R): record a player's input (0 you) as a take, onto `pick` if you lead; again lands it. Then what Rec is doing. */
   rec: (peer?: number, pick?: number) => { record(peer, pick); return harness.recording(); },
   /** Jam | Record (jam-take.ts): the mode, Record's first beat, the tape, and QDAW's link to the last take. */
@@ -3101,8 +3126,8 @@ const harness = {
   /** The You menu (../you-menu.ts): open it on a section, close it, or with nothing just read it. */
   you: (to?: Section | "close") => { if (to === "close") you.close(); else if (to) you.open(to); return you.state(); },
   studio: (id?: string) => ({ ...(id ? moveStudio(id) : {}), here: pick, sesh: project.studio ?? null, lead: iLead(), owner: owner(), studios: studios().map((x) => x.id), moving: movingTo }),
-  /** The groove and its click on the shared beat, for everyone (P). */
-  groove: (on: boolean) => { playGroove(on); return harness.clock(); },
+  /** The groove and its click on the shared beat, for everyone (P); `click` false: without the click here, to measure the band alone. */
+  groove: (on: boolean, click = true) => { playGroove(on); if (!click) out?.send({ t: "metro", on: false }); return harness.clock(); },
   /** A live event as the sesh brings it from `peer` ({ t: 'wear', avatar, name }, { t: 'body', at: [x, 0, z], yaw, seat? }, note on/off): someone else in the room without a server. */
   live: (peer: number, e: Live) => { onLive(peer, e); return harness.state().others; },
 };
