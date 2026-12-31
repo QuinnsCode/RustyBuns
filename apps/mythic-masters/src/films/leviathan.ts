@@ -86,7 +86,7 @@ export function set(env: THREE.Texture | null, low: boolean) {
     spot.intensity = 260 * k * cast; spot.target.position.set(LAMP[0] + Math.cos(a) * 100, LAMP[1] - 100 * Math.tan(dip), LAMP[2] + Math.sin(a) * 100);
     flare.on(LAMP); flare.material.opacity = 0.85 * k; if (lit.glass.material instanceof THREE.MeshStandardMaterial) lit.glass.material.emissiveIntensity = 0.02 + 1.6 * k;
   };
-  const you = kit.you(), lamp = lantern(kit);
+  const you = kit.you(true), lamp = lantern(kit);
   // the fleet: a hull, a mast, a sail each, and a lamp at the masthead
   const FLEET: readonly P[] = [[-30, 0, -238], [52, 0, -188], [-10, 0, -168], [34, 0, -146], [92, 0, -226], [-4, 0, -262], [30, 0, -214], [70, 0, -152], [118, 0, -190], [-64, 0, -252], [66, 0, -264], [150, 0, -246]];
   const fleet = FLEET.slice(0, low ? 9 : 12).map((at, i) => ({ at, way: 0.5 + 0.7 * Math.sin(i * 2.3), boat: kit.prop(new THREE.Mesh(sailboat(i), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: THREE.DoubleSide }))), lamp: kit.prop(kit.glow(0xff9a3a, 3.4, 0.9)) }));
@@ -110,7 +110,8 @@ export function set(env: THREE.Texture | null, low: boolean) {
   const HIP = 70.2, LONG = 64, HUMPS = [[4, -160, 1.6, 2.6, T.out], [62, -208, 2.4, 2.55, 28], [120, -255, 3.4, 2.5, 29.6], [165, -300, 4.4, 2.5, 31.2]] as const, [TX, TZ, , TURN] = HUMPS[3];
   /** How steeply the tail stands, `m` metres back from where it leaves the water, `s` seconds of the film: up, no more than it has to be to be the tallest part of it; a breath; and flat. */
   const hook = (t: number, m: number) => (0.48 * over(t, T.tail, T.tail + 2) + 0.16 * over(t, T.snap - 1, T.snap - 0.35)) * (1 - over(t, T.snap - 0.26, T.snap)) * (over(m, -4, 22) + 0.3 * over(m, 40, 100));
-  const beasts = HUMPS.map(([x, z, high, yaw, at], i) => {
+  const beasts = HUMPS.flatMap(([x, z, high, yaw, at], i) => {
+    if (low && i === 2) return [];
     const end = i === 3, it = i ? giant(kit, "leviathan", leviathan(beast.model)) : beast, gone = end ? T.tail + 0.3 : T.tail - 1.5 + i * 0.6, up = (t: number) => lerp(-20, high, (i ? over(t, at, at + 1.5) : 1) * (1 - over(t, gone, gone + 1.7)));
     const nose = (t: number) => i ? (end ? Math.min(165, 100 + 26 * (t - at)) : 92 + 26 * (t - at)) : -62 + 30 * (t - at);
     const walk: Walk = { x, y: 0, z, yaw, v: 0.001, settle: 3, phase: () => "hunt", ahead: (s) => along(nose(at + s) - HIP, up(at + s), LONG), sunk: (s) => end ? 60 * over(at + s, T.snap + 0.4, T.snap + 2) : 0, line: (s, d) => hump(nose(at + s) - d, up(at + s), LONG), ...(end && { hook: (s: number, d: number) => hook(at + s, d - 204) }) };
@@ -118,8 +119,8 @@ export function set(env: THREE.Texture | null, low: boolean) {
     const hide = it.group.children[0]; if (end && hide instanceof THREE.Mesh && hide.material instanceof THREE.Material) Object.assign(hide.material, { fog: false });
     const last = end ? T.snap + 2 : gone + 1.8;
     // each is drawn once under the water as the film opens, so that none of them costs a frame when it is wanted
-    return (t: number) => { if (t > 0.2 && (t < at || t > last)) return; it.play(walk, Math.max(0, t - at)); it.group.children.forEach((o, k) => { if (k > (i ? 2 : 1)) o.visible = false; }); };
-  }).filter((_, i) => !low || i !== 2);
+    return [(t: number) => { if (t > 0.2 && (t < at || t > last)) return; it.play(walk, Math.max(0, t - at)); it.group.children.forEach((o, k) => { if (k > (i ? 2 : 1)) o.visible = false; }); }];
+  });
 
   /** A light as big as it looks from the camera: every one on the water is the same dot, however far out it is. */
   const eye = new THREE.Vector3(), dot = (m: THREE.Sprite) => m.scale.setScalar(Math.max(2.4, 0.022 * m.position.distanceTo(eye)));

@@ -9,7 +9,8 @@ import { tangentNormals } from "../arena.ts";
 import { type Beast, hangingLimbs, headAndTail, loadBeast, Puppet } from "../beasts.ts";
 import { creature, type Slot } from "../roster.ts";
 import { type Fighter, frames, newMatch } from "../sim.ts";
-import { bearerModel } from "../world/bearer.ts";
+import { bearerModel, BLOOD_HEX } from "../world/bearer.ts";
+import { dress } from "../world/bearer-dress.ts";
 import { grown, grownMaterial, isGrown, scenery, type Kind } from "../world/flora.ts";
 import type { Look } from "../lens.ts";
 import { ownShadows } from "./warm.ts";
@@ -206,7 +207,8 @@ export class Kit {
   /** The beast the game ships, `size` times its own height. */
   beast(id: string, size = 1): Actor { return this.join(new Actor(this, id, size)); }
   /** You, the bearer, the Book in your hand. */
-  you(): You { return this.join(new You(this)); }
+  /** You: `dressed` as you are in the world when you walk alone, or the black figure. */
+  you(dressed = false): You { return this.join(new You(this, dressed)); }
   person(build: keyof typeof BUILDS, outfit: Outfit, palette: Palette, seed: number): Person { return this.join(new Person(this, build, outfit, palette, seed)); }
   book(size = 1): Tome { return this.join(new Tome(this, size)); }
   /** A piece of the set only some shots have: hidden until `on()` in that frame. `dispose` frees what the set can't see is its own. */
@@ -352,11 +354,11 @@ export class You {
   private readonly rim = new THREE.PointLight(0xc4d4ff, 0, 3, 1.6);
   private mixer: THREE.AnimationMixer | null = null;
   private readonly acts = new Map<string, THREE.AnimationAction>();
-  constructor(kit: Kit) {
+  constructor(kit: Kit, dressed: boolean) {
     kit.scene.add(this.body, this.rim);
     kit.jobs.push(bearerModel().then((m) => {
       if (!m) return;
-      const fig = cloneRig(m.scene); fig.rotation.y = Math.PI / 2; fig.traverse((o) => { if (o instanceof THREE.Mesh) o.frustumCulled = false; });
+      const fig = cloneRig(m.scene); fig.rotation.y = Math.PI / 2; if (dressed) dress(m.scene, fig, { hex: BLOOD_HEX, room: false }); fig.traverse((o) => { if (o instanceof THREE.Mesh) o.frustumCulled = false; });
       this.body.add(fig); this.mixer = new THREE.AnimationMixer(fig);
       for (const c of m.clips) { const a = this.mixer.clipAction(c); a.play(); this.acts.set(c.name, a); }
     }));
