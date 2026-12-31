@@ -1133,6 +1133,16 @@ If the set is not ready, the game plays the usual intro, and thus a fight never 
 
 </details>
 
+### The caves of Mythic Masters have people in them
+
+At the bottom of the first eight caves, a mining company keeps creatures in a pen. Beat the team of its crew and the pen opens. Then one of the cave people waits there and speaks to you.
+
+<details><summary>More</summary>
+
+The fight is the same team fight that the three factions use. After you win, you are still at the bottom of the cave, and the pen stays open in your save. The words and the teams are in `apps/mythic-masters/content/under-roads.json`. The game refuses a file that puts a sacred being in a pen or in a team.
+
+</details>
+
 ### The first ten minutes of Mythic Masters are easier to get into
 
 When you set out, you look down the road, and thus forward is the correct way. Your beasts walk at your sides and not in front of the camera. The first three keepers hold back while you learn, and so do the rivals of the first region. In your first fight only one card teaches you at a time. A person who only presses one button now wins most of the first fight. Near the first stone you can bind a wampus cat or a small teakettler. On a phone, you see almost all of your beast in a fight.
@@ -1552,12 +1562,12 @@ Every QDAW track has a **Stack**: amps and effects in a row, in any order, with 
 
 ### QDAW: Perform, in three layers
 
-Perform plays many tracks at once, and each control sits where it acts. On top, one stutter for the whole song, with its V B N M keys printed. Then a card per track: a pad labelled Wobble (up) and Bright (across), four studio knobs with their values, and a stutter for that track alone. At the bottom, a strip named for the selected track: a spring bend wheel, the wobble rate, the moves Rec kept and MIDI learn.
+Perform plays many tracks at once, and each control sits where it acts. On top, one stutter for the whole song, with its V B N M keys printed. Then a card per track: a pad labelled Wobble (up) and Bright (across), three studio knobs with their values (Tone, Space, Level), and a stutter for that track alone. At the bottom, a strip named for the selected track: a spring bend wheel, the wobble rate, the moves Rec kept and MIDI learn.
 
 <details><summary>More</summary>
 
 - On an FM voice the pad's across moves the track's low-pass, so it does something on every track (on an analog voice, the filter's cutoff).
-- The knobs are the Mixer tab's mocha knobs (`src/room/desk.ts` geometry, `desk-knob.css`). Cut and Thin stay two knobs for now.
+- The knobs are the Mixer tab's mocha knobs (`src/room/desk.ts` geometry, `desk-knob.css`). **Tone** is flat at twelve o'clock: left makes the track darker, right makes it thinner.
 - The bend wheel springs back to the middle on release; half its height is an octave.
 - Built in `apps/fm-daw/src/ui/Perform.tsx`; the journey test is `apps/fm-daw/test/perform-columns-journey.test.ts`.
 
@@ -1603,7 +1613,7 @@ QDAW's **Kit** menu has three new kits: **808** (kick, snare, hat, clap, cowbell
 
 ### QDAW: 808 knobs on the 808 and 909 sounds
 
-A drum track with an 808 or 909 drum has the old machine's knobs above its patch. The kick has **Tune**, **Decay** and **Tone** (the click). The snare has **Tune**, **Tone** and **Snappy**. The hats and the ride have **Decay** and **Tone**. **808 bass** has **Tune**, **Length** and **Drive**. **808 glide** has **Length**, **Glide** and **Drive**. Accent is the step's velocity (X in the groove).
+A drum track with an 808 or 909 drum has the old machine's knobs above its patch. The kick has **Tune**, **Decay** and **Tone** (the click). The snare has **Tune**, **Tone** and **Snappy**. The hats and the ride have **Decay** and **Tone**. **808 bass** has **Tune**, **Length** and **Drive**. **808 glide** has **Length**, **Glide** and **Drive**. Accent is the step's velocity (X in the groove). One move of a knob is one undo, also when you stop in the middle of a drag.
 
 <details><summary>More</summary>
 

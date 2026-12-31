@@ -65,6 +65,7 @@ import { ClipLane } from "./ClipLane.tsx";
 import { apply, audible, voiceless, roomGain, lettingGo, loopBeats, punchLane, Take, BAR_CHOICES, BEATS_PER_BAR, byStart, type Live, type Note, type Op, type Project, type TrackDoc } from "../project.ts";
 import { KIT, newProject, randomPatch } from "../presets.ts";
 import { GROOVES, KITS, applyGroove, applyKit } from "../drums.ts";
+import { turnTone } from "../tone.ts";
 import { SONGS, fromAddress } from "../songs.ts";
 import { GRIDS, quantize, quantizeNote } from "../quantize.ts";
 import { clampView, fit, gridFor, snapView, windowNotes, zoomAbout, type View } from "./view.ts";
@@ -545,6 +546,17 @@ export function App({ scheme }: { scheme?: SchemeKeeper } = {}) {
   const move = (track: number, i: number, v: number, was: number) => {
     const { perfArmed: a, selected: s } = live.current;
     if (track === MASTER || (a.length ? a.includes(track) : track === s)) send({ t: "move", track, i, v, was });
+  };
+
+  /** Turns a track's Tone knob (../tone.ts): both its filters, as one undo step; `kept`: Rec takes it, as a pad's move. */
+  const tone = (track: number, x: number | null, kept: boolean) => {
+    const p = proj.current.tracks[track]?.params;
+    if (!p) return;
+    const to = turnTone({ hicut: p[P.HICUT], locut: p[P.LOCUT] }, x);
+    for (const [i, v] of [[P.HICUT, to.hicut], [P.LOCUT, to.locut]]) {
+      if (kept) move(track, i, v, p[i]);
+      commit({ t: "param", track, i, v }, { group: `tone:${track}` });
+    }
   };
 
   async function startAudio() {
@@ -1104,6 +1116,7 @@ export function App({ scheme }: { scheme?: SchemeKeeper } = {}) {
         const hit = onCc(n, x);
         const plug = proj.current.tracks[selected]?.plugin;
         if (hit && "plug" in hit) { if (plug) commit({ t: "plugin", track: selected, plugin: withValue(plug, hit.plug, hit.v) }, { group: `plug:${selected}:${hit.plug}` }); }
+        else if (hit && "tone" in hit) tone(selected, hit.tone, false);
         else if (hit) commit({ t: "param", track: selected, i: hit.i, v: hit.v }, { group: `p:${selected}:${hit.i}` });
       },
       devices: setMidiDevices,
@@ -1233,6 +1246,7 @@ export function App({ scheme }: { scheme?: SchemeKeeper } = {}) {
           onArm={(track, on) => setPerfArmed((a) => (on ? [...a.filter((x) => x !== track), track] : a.filter((x) => x !== track)))}
           onParam={(i, v) => commit({ t: "param", track: selected, i, v }, { group: `p:${selected}:${i}` })}
           onPad={(track, i, v) => { move(track, i, v, proj.current.tracks[track].params[i]); commit({ t: "param", track, i, v }, { group: `p:${track}:${i}` }); }}
+          onTone={(track, x) => tone(track, x, true)}
           onLanes={(lanes) => commit({ t: "auto", track: selected, lanes })} />
       );
       case "groove": return (
@@ -1260,7 +1274,7 @@ export function App({ scheme }: { scheme?: SchemeKeeper } = {}) {
       ) : (
         <PatchEditor track={t} color={color} duck={{ names: project.tracks.map((x) => x.name), self: selected }} head={trackSound}
           onSound={(s) => commit({ t: "replace", project: { ...project, tracks: project.tracks.map((x, i) => (i === selected ? { ...x, params: loadSound(x.params, s) } : x)) } })}
-          onParam={(i, v) => commit({ t: "param", track: selected, i, v }, { group: `p:${selected}:${i}` })}
+          onParam={(i, v, group) => commit({ t: "param", track: selected, i, v }, { group: group ? `${group}:${selected}` : `p:${selected}:${i}` })}
           onRandom={() => commit({ t: "replace", project: { ...project, tracks: project.tracks.map((x, i) => (i === selected ? { ...x, params: randomPatch(x.kind, x.params) } : x)) } })}
           onReset={() => commit({ t: "replace", project: { ...project, tracks: project.tracks.map((x, i) => (i === selected ? { ...x, params: KIT[i].params.slice() } : x)) } })}
           onAudition={() => audition(selected)} />);
