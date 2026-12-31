@@ -8,8 +8,8 @@
 // Following again what you already follow answers the follow you have.
 // A private repo, and lines in one, show only in its crew's list.
 
-import { fileLines, materialize } from "./archive.ts";
-import { fail, json, type Env, readBody, type Body, unread } from "./env.ts";
+import { fileLines, unopened } from "./archive.ts";
+import { fail, json, type Env, readBody, type Body } from "./env.ts";
 import type { ErrorTag } from "./openapi.ts";
 import { live } from "./repos.ts";
 
@@ -64,8 +64,8 @@ async function resolve(env: Env, user: string, body: Body<"name" | "kind" | "own
   // A private repo you're not crew of looks the same as one that doesn't exist.
   if (!(await access(owner, repo)).read) return { error: "no such repo", tag: "NoSuchRepo" };
   if (!path) return { kind: "repo", target: `${owner}/${repo}`, ...none, owner, repo };
-  const m = await materialize(env, owner, repo, path);
-  if ("error" in m) return unread(m);
+  const no = await unopened(env, owner, repo, path);
+  if (no) return no;
   const lines = await fileLines(env, owner, repo, path, user, false);
   const from = Math.max(1, Math.floor(Number(body.from))), to = Math.min(lines.length, Math.max(from, Math.floor(Number(body.to) || from)));
   if (!lines[from - 1]) return { error: "no such lines", tag: "BadInput" };

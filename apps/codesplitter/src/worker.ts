@@ -32,6 +32,7 @@ import {
   revokeSockets,
   CommitReply,
   toFile,
+  unopened,
 } from "./archive.ts";
 import { repoRow, live, branchOf } from "./repos.ts";
 import { handOut, recall } from "./share-tokens.ts";
@@ -1052,8 +1053,8 @@ async function route(req: Request, env: Env): Promise<Response> {
     if (typeof t.owner !== "string" || typeof t.repo !== "string" || typeof t.path !== "string" || typeof t.from !== "number" || typeof t.to !== "number"
       || (t.note !== undefined && typeof t.note !== "string")) return fail("BadInput", "owner, repo, path, from and to required");
     if (!(await access(env, t.owner, t.repo, user)).read) return fail("NoSuchRepo", "not found");
-    const m = await materialize(env, t.owner, t.repo, t.path);
-    if ("error" in m) return unread(m);
+    const no = await unopened(env, t.owner, t.repo, t.path);
+    if (no) return no;
     const from = Math.max(1, Math.floor(t.from)), to = Math.max(from, Math.floor(t.to));
     const lines = await fileLines(env, t.owner, t.repo, t.path, user!, true);
     const first = lines[from - 1], last = lines[Math.min(to, lines.length) - 1];
