@@ -92,4 +92,4 @@ test.skipIf(!chromePath())("the lairs of regions 2 to 8 are walked with the keys
   } finally {
     chrome.stop(); vite.stop();
   }
-}, 300_000);
+}, 300_000); // slow: seven dungeons walked in real time, 321 s of walking shared by two pages
