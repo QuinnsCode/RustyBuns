@@ -7,7 +7,7 @@ import { eveningOf, spotAt } from "../src/world/evenings.ts";
 import { CASS, HALT, lineAt, onBoards, SHAY_N, upAt } from "../src/world/shay.ts";
 import { noise, together, until, type Page } from "./together-kit.ts";
 
-setDefaultTimeout(240_000); // two pages open the world together in headless Chrome
+setDefaultTimeout(240_000); // slow: two pages open the whole world together in headless Chrome
 const STORY = "shay-up-the-grade";
 
 test("a friend's place on the line is read off where they are, and only while they say the train has them", () => {
@@ -41,7 +41,7 @@ test.skipIf(!chromePath())("a friend rides the Shay: you see them, their beasts 
   expect(seen.team).toHaveLength(3);
   for (const b of seen.team) { expect(b.y - seen.y).toBeGreaterThan(-1); expect(b.y - seen.y).toBeLessThan(3); /* the flier hovers 2 m up */ expect(Math.hypot(b.x - on.x, b.z - on.z)).toBeLessThan(6.6); }
   // no more messages than a walk: one every SEND_MS at most
-  const sent = await ada.eval<number>(`(async () => { const was = WebSocket.prototype.send; let n = 0; WebSocket.prototype.send = function (d) { n++; return was.call(this, d); }; await new Promise((r) => setTimeout(r, 5000)); WebSocket.prototype.send = was; return n; })()`);
+  const sent = await ada.eval<number>(`(async () => { const was = WebSocket.prototype.send; let n = 0; WebSocket.prototype.send = function (d) { n++; return was.call(this, d); }; await new Promise((r) => setTimeout(r, 5000)); WebSocket.prototype.send = was; return n; })()`); // sleep: a rate can only be counted over a stretch of time
   expect(sent).toBeGreaterThan(0); expect(sent).toBeLessThanOrEqual(5000 / SEND_MS + 2);
   await ada.eval(`document.querySelector("aside.coop-ask:not([hidden]) button").click()`);
   await until(() => bo.eval<{ c: { aboard: boolean }[]; s: number }>(`({ c: ${company}, s: ${train}.s })`), (v) => v.c.length === 1 && !v.c[0]!.aboard && v.s === HALT, 60_000);
