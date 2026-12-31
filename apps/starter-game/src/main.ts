@@ -71,9 +71,13 @@ async function bringBack() {
 }
 
 // Input: the pointer steers, and so do the arrow keys.
-canvas.addEventListener("pointermove", (e) => { const r = canvas.getBoundingClientRect(); aim = ((e.clientX - r.left) / r.width) * W; });
+const steer = (e: PointerEvent) => { const r = canvas.getBoundingClientRect(); aim = ((e.clientX - r.left) / r.width) * W; };
+// A finger that taps without sliding sends no move, so the press steers too.
+canvas.addEventListener("pointerdown", steer);
+canvas.addEventListener("pointermove", steer);
 document.addEventListener("keydown", (e) => keys.add(e.key));
-document.addEventListener("keyup", (e) => keys.delete(e.key));
+// Let go of an arrow and the basket stops where it is.
+document.addEventListener("keyup", (e) => { if (keys.delete(e.key) && /^Arrow(Left|Right)$/.test(e.key)) aim = world.x; });
 
 function play() { start(world); aim = W / 2; menu(); }
 
