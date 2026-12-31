@@ -27,6 +27,7 @@
     "./avatar": "./src/avatar.ts",
     "./board": "./src/board.ts",
     "./bytes": "./src/bytes.ts",
+    "./cell": "./src/cell.ts",
     "./codemode": "./src/codemode.ts",
     "./commands": "./src/commands.ts",
     "./connectors": "./src/connectors.ts",
