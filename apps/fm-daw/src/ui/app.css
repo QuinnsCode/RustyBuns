@@ -66,6 +66,7 @@ h2 { font: 600 calc(1.2 * var(--rem, 1rem))/1.1 var(--silk); margin: 0; }
 /* the logo menu beside it names the page; the heading stays for screen readers */
 .page-name h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .page-name .room-back { padding: calc(6 * var(--u, 1px)) calc(12 * var(--u, 1px)); border-radius: calc(999 * var(--u, 1px)); background: var(--qs-main); color: var(--qs-on-main); font-weight: 600; font-size: calc(.8 * var(--rem, 1rem)); text-decoration: none; white-space: nowrap; }
+.page-name .room-back svg { display: none; }
 .transport, .desk-sound, .desk-live { display: flex; align-items: center; gap: calc(10 * var(--u, 1px)); min-width: 0; color: var(--ink); font: calc(14 * var(--u, 1px))/1.45 var(--body); }
 .transport { flex: 1; justify-content: safe center; }
 .transport > * { flex: none; }
@@ -84,6 +85,20 @@ h2 { font: 600 calc(1.2 * var(--rem, 1rem))/1.1 var(--silk); margin: 0; }
 /* the bar's level is the bars alone; its numbers and the limiter's lamp are in the menu */
 .desk-live .meter :is(.readout, .lamp:not(.warn)) { display: none; }
 .desk-live .panic { flex: none; white-space: nowrap; }
+/* a phone's bar: the way in is a symbol with the sesh's dot on its corner, every button keeps its 44px, and the sesh's
+   name is what gives way */
+@media (max-width: 480px) {
+  body .qs-shell.has-menu:has(> .qs-mid > .page-name) { grid-template-columns: minmax(var(--qs-ctl), 1fr) auto auto; }
+  .page-name .room-back { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border-radius: 12px; }
+  .page-name .room-back svg { display: block; }
+  .page-name .room-back span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .page-name:has(.room-back) { position: relative; }
+  .page-name:has(.room-back) .dot { position: absolute; top: -2px; right: -2px; box-shadow: 0 0 0 2px var(--qs-panel); pointer-events: none; }
+  .qs-shell:has(.page-name) .qs-logo-menu > svg { display: none; }
+  .qs-shell:has(.page-name):has(#q-load[data-show]) .qs-logo-menu { padding: 0; }
+  .qs-shell:has(.page-name) #q-load[data-show] { width: 5ch; height: 44px; padding: 0 5px; border-radius: 12px; }
+  .desk-live { gap: 8px; }
+}
 /* a phone's width: All off keeps its room and the level is in the menu alone */
 @media (max-width: 480px) { .desk-live .meter { display: none; } .desk-live .panic { padding: 0 calc(8 * var(--u, 1px)); } .desk-sound .meter .bars { width: calc(64 * var(--u, 1px)); } .desk-sound .meter .fill { background-size: calc(64 * var(--u, 1px)) 100%; } }
 .transport :is(.play, .rec) { min-width: 0; padding: 0 calc(14 * var(--u, 1px)); }
