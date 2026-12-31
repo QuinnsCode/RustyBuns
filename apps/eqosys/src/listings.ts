@@ -12,7 +12,7 @@
 //
 // A studio's game starts experimental with `play` only: `member`, a native scheme and `featured` come only from APPS, in a PR.
 import { arr, check, obj, oneOf, opt, str, type Of } from "@rustybuns/util/guard";
-import { APPS, GENRES, genreOf, HOME, type QApp } from "./apps.ts";
+import { APPS, GENRES, genreOf, HOME, ourApp, type QApp } from "./apps.ts";
 import { checksOf, check as machineCheck, type Checks } from "./checks.ts";
 import type { Env } from "./env.ts";
 import { roleIn } from "./studios.ts";
@@ -29,9 +29,9 @@ export const FRESH_MS = 60_000;
 export interface Listing extends QApp { studio: { id: string; name: string }; state: State; note: string; at: number;
   /** The public codeSplitter repo it plays from before it is deployed, "owner/name" (/play/<id>, play.tsx). */ play?: string }
 
-/** Names a token's `aud` already means something by (eqosys's page, the service calls), and games of ours that aren't in APPS
- * yet: a studio's game under one would be handed tokens meant for them. */
-const RESERVED = new Set([HOME, "erase", "qlave", "qlave-admin", "load-in", "fleet-commander"]);
+/** Names a token's `aud` already means something by (eqosys's page, the service calls): a studio's game under one
+ * would be handed tokens meant for them. */
+const RESERVED = new Set([HOME, "erase", "qlave", "qlave-admin"]);
 
 const HTTPS = str(200, { re: /^https:\/\/[^\s/?#]+$/ });
 const RETURN = str(500, { re: /^https:\/\/[^\s#]+$/ });
@@ -66,7 +66,7 @@ const kept = new WeakMap<object, { at: number; rows: Listing[] }>();
 /** Drop this isolate's copy, after a change, so the next ask reads D1. */
 export const forget = (conf: Env) => { kept.delete(conf.DB); };
 
-/** Every listing that answers someone (draft, in review, listed), read at most once a minute. A pulled game's saves past their
+/** Every listing that answers someone (draft, in review, listed), read at most once a minute. An id that is in APPS now is ours. A pulled game's saves past their
  * 30 days are erased on the way. A database without the table yet (or a read that fails) is no listings: ours keep working. */
 async function live(conf: Env, now = Date.now()): Promise<Listing[]> {
   const had = kept.get(conf.DB);
@@ -76,7 +76,7 @@ async function live(conf: Env, now = Date.now()): Promise<Listing[]> {
       .bind(now - PULLED_KEEP_MS).all<Row>();
     const done = results.filter((r) => r.state === "pulled").map((r) => r.id);
     if (done.length) await conf.DB.batch(done.flatMap((id) => [conf.DB.prepare("DELETE FROM saves WHERE app = ?").bind(id), conf.DB.prepare("UPDATE listings SET erased = 1 WHERE id = ?").bind(id)]));
-    const rows = results.filter((r) => r.state !== "pulled" && !RESERVED.has(r.id)).map(listingOf);
+    const rows = results.filter((r) => r.state !== "pulled" && !RESERVED.has(r.id) && !ourApp(r.id)).map(listingOf);
     kept.set(conf.DB, { at: now, rows });
     return rows;
   } catch (e) {

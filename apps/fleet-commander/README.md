@@ -31,7 +31,7 @@ hold strongpoints for supply.
 Start with *Alkatra*: read the cover their fighters fly, pick a carrier, choose one of three plays (or press 1 2 3) and how many wings stay home (4),
 and break the Open Hand before she jumps.
 
-**Play:** not online yet. Run it yourself: `bun install --frozen-lockfile` at the repo root, then
+**Play:** [fleet-commander.notryanquinn.workers.dev](https://fleet-commander.notryanquinn.workers.dev), or run it yourself: `bun install --frozen-lockfile` at the repo root, then
 `cd apps/fleet-commander && bun run dev`.
 
 **How to play the Theater:** press *Theater*. The board is dark: the Liberation is in the system, but you can't see where.
