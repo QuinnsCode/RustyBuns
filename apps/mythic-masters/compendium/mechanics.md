@@ -28,6 +28,11 @@ A dash is the dodge: for its first frames nothing can hit you. Light, quick bodi
 
 Holding guard cuts a blow to a small part of its damage, and drains stamina for as long as it is up and with each hit. Out of stamina, the guard breaks and you stand stunned. A strong attack held to full breaks it at once. Raise it no more than {fight.guard} frames before a blow and it is a perfect guard: no damage, the attacker reels, and your hits on them do {fight.perfect}% more. You can only guard on the ground, and you can't walk while you do.
 
+## Why a good match-up helps only a little
+`mechanic` · also: fields, right element, type advantage, small bonus · see: src/fields.ts, README.md
+
+So that no creature you pick is hopeless. A field only leans a hit a little either way, and two fields that lean the same way count once (#3501). How you move and time a swing matters more.
+
 ## Launch
 `mechanic` · also: launch percent, knockback, ring out, thrown · see: src/sim.ts#Fighter, src/hud
 
@@ -86,7 +91,7 @@ A boss's lair is empty until you have solved its case: what it is, when it walks
 ## Dungeons under the lairs
 `mechanic` · also: puzzle, mechanism, rooms, locks · see: src/world/locks.ts, content/locks.json
 
-At a boss's stone in each region with a trail you first go down through a few rooms built round one mechanism: water, mirrors, a hoist, a drum in the dark, the tide, sun and shade, roots that hate light, echoes, or one spring for three channels.
+At a boss's stone in each region with a trail you first go down through five or six rooms built round one mechanism, and work it to open the way on: walk up to a device to use it. It is water, mirrors, a hoist, a drum in the dark, the tide, sun and shade, roots that hate light, echoes, or one spring for three channels.
 
 ## Crossing deep water
 `mechanic` · also: canoe, boat, swim, cross a river, lake, wade · see: src/world/tools.ts, content/tools.json

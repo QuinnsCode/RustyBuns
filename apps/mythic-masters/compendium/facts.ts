@@ -4,6 +4,7 @@
 import factionsDoc from "../docs/FACTIONS.md" with { type: "text" };
 import undergroundDoc from "../docs/UNDERGROUND.md" with { type: "text" };
 import believers from "../content/believers.json";
+import cities from "../content/cities.json";
 import crew from "../content/second-opinion.json";
 import institute from "../content/faction-institute.json";
 import lamplighters from "../content/faction-lamplighters.json";
@@ -98,7 +99,7 @@ const CALLED: Record<number, [title: string, ...also: string[]][]> = {
   10: [["Roads and gates", "unlock a region", "next region", "flier", "swimmer"]],
   11: [["Tiers", "rarity", "rare", "common", "legendary", "spawn rate"]],
   12: [["Night", "dark", "day length", "sleep", "morning", "safe", "lit paths"], ["What stalks you in the dark", "stalker", "chased", "following me", "caught at night"]],
-  13: [["Night-only and seasonal creatures", "after dark", "season", "event", "winter"]],
+  13: [["Night-only and seasonal creatures", "after dark", "season", "event", "winter", "Christmas"]],
   14: [["Sighting boards", "hunts", "reports", "optional"]],
   15: [["The three factions", "groups", "quests", "steps"]],
   16: [["The Book's demands", "what it wants next", "spare ink"]],
@@ -172,17 +173,19 @@ const TITLES = new Set<string>([...ROSTER.map((c) => c.name), ...REGIONS.map((g)
 
 /** What you would call the Office, the Institute and the Lamplighters if you had only seen them. */
 const KNOWN = [["government agents", "grey suits"], ["scientists", "research team"], ["locals", "rangers", "who lights the paths"]];
+const ABOUT = new Map(cities.cities.map((c) => [c.n, c.about]));
 function people(): string[] {
   const groups = [office, institute, lamplighters].map((f, i) => entry(f.name, "person",
     `One of the three factions. They call you ${f.calls}. ${f.people.map((p) => `${p.name}: ${short(p.role, 12)}`).join(" ")} What they think the Book is (they are wrong): ${short(f.theory, 40)}`,
     { also: [f.short, "faction", ...KNOWN[i]!], see: [`content/faction-${["office", "institute", "lamplighters"][i]}.json`, "docs/FACTIONS.md"] }));
   const friends = believers.groups.map((g) => entry(g.name, "person", `Friendly believers at the first campfire of ${nameOf(g.n)}. ${short(g.meet, 70)}`, { also: ["believers"], see: ["content/believers.json"] }));
   const lodges = SOCIETIES.map((s) => entry(s.name, "person", `The secret society of ${nameOf(s.n)}. ${short(s.want, 60)} Their lodge looks like this: ${s.disguise.name}. It opens when you use the things outside it in the order its sign says.`, { also: ["society", "lodge"], see: [`content/society-${s.id}.json`] }));
+  const towns = [...CITIES.values()].map((c) => entry(c.name, "place", `The city of ${nameOf(c.n)}. ${ABOUT.get(c.n) ?? ""}`, { also: ["city", "town"], see: ["content/cities.json", "src/world/cities.ts"] }));
   const rungs = LADDER.rungs.map((r, i) => entry(`Ladder rung ${i + 1}: ${and(r.sides.map((s) => s.group))}`, "story", `In ${nameOf(r.n)}. ${r.quarrel} You face one of their leaders: ${r.sides.map((s) => s.leader).join(", or ")}.`, { also: ["rival"], see: ["content/ladder.json", "docs/LADDER.md"] }));
   const con = entry(crew.name, "person", `Three con artists who want the Book for their show. ${Object.values(crew.people).map((p) => `${p.name}: ${p.sub.toLowerCase()}.`).join(" ")} They wait once in every region with a new disguise and a worse vehicle (${crew.shows.map((s) => s.vehicle).join(", ")}) and fight you three against three.`, { also: ["con artists", "grifters"], see: ["content/second-opinion.json"] });
   const pens = underRoads.crews.map((c) => entry(`The pen under ${nameOf(c.n)}`, "story", `${c.leader} of ${c.crew} holds ${and(c.pen.map((id) => creature(id).name))} in the great room of the cave. Win the team fight and the pen is open for good. ${c.kin} of the Underkin is there after.`, { also: ["cave", "held", "cage"], see: ["content/under-roads.json", "docs/UNDERGROUND.md"] }));
   const titans = TITANS.map((t) => entry(WORDS[t.id].name, "creature", `A titan, ${t.length} m long, in ${nameOf(t.region)}. You cannot fight it: you run or hide. ${short(WORDS[t.id].page, 60)}`, { also: ["titan"], see: ["src/world/titans.ts", "content/titans.json"] }));
-  return [con, ...groups, ...friends, ...lodges, ...rungs, ...pens, ...titans];
+  return [con, ...towns, ...groups, ...friends, ...lodges, ...rungs, ...pens, ...titans];
 }
 
 /** A doc's tables, a row at a time, cells as plain words. */
@@ -198,7 +201,10 @@ function cast(): string[] {
     const m = /^(office|institute|lamplighters)\.(\d) (.+)$/.exec(id);
     return m ? [entry(`Step: ${m[3]}`, "story", `The ${m[1]}'s step ${m[2]}, in ${where}. ${what}`, { see: ["docs/FACTIONS.md", `content/faction-${m[1]}.json`] })] : [];
   });
-  return [...named, ...steps];
+  const cross = factionsDoc.split("## Where the three cross")[1]?.split("\n## ")[0] ?? "";
+  const crossings = parts(rows(cross).slice(1).map(([what = "", how = ""]) => `${what}: ${how}`), 90).map((p, i) =>
+    entry(`What you did changes the factions${i ? ` (part ${i + 1})` : ""}`, "story", p.join("\n"), { also: ["choices", "consequences", "promise", "broken promise"], see: ["docs/FACTIONS.md"] }));
+  return [...named, ...steps, ...crossings];
 }
 
 export const pages = () => [...rules(), ...creatures(), ...regions(), ...sacred(), ...threads(), ...people(), ...cast()].join("\n");

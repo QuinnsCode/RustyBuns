@@ -23,9 +23,9 @@ You come to in a chair in a flying saucer. Two greys panic: they took the wrong 
 Two of them, straight-faced standing still and silly the moment they run. They fled the forces around the Book, not the Book itself. They leave in the opening and are not met again yet: a return at Roswell is written down as an idea.
 
 ## Gary
-`person` · also: documentary, tapes, cameraman, found footage · see: content/story.json, src/director.ts, src/casefile.ts
+`person` · also: documentary, tapes, cameraman, found footage · see: content/story.json, src/world/view.ts#GARY, src/casefile.ts
 
-The voice on the found tapes, making a documentary. He is always one region ahead of you and always just misses the shot. In a creature's first scene he is the one who asks "Are we alright?" His tapes get stranger down the road. Meeting him in person, at Fouke in region 8, is written but not built. Who he is, the game does not say.
+He is making a documentary. On your first night he walks the lit path with you, tells you the rule, sees something he has never had a proper look at and goes off after it. You don't see him again. After that he is the voice on the tapes you find, always one region ahead and always just missing the shot. In a creature's first scene he is the one who asks "Are we alright?" Meeting him in person, at Fouke in region 8, is written but not built. Who he is, the game does not say.
 
 ## How it ends today
 `story` · also: ending, finale, last scene, reveal · see: content/book.json, src/journey.ts#contacted

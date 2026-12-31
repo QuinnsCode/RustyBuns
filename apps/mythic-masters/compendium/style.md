@@ -30,7 +30,7 @@ One line, two at most. The Book speaks, never the game: no "click", no "press". 
 ## How the groups talk
 `lore` · also: dialogue, sentence length, faction lines, Office, Institute, Lamplighters, Deepcut, Underkin, writing lines · see: docs/FACTIONS.md, docs/UNDERGROUND.md
 
-The three factions speak like a maintenance manual: 20 words a sentence at most, no contractions, and the comedy is the procedure. The Office logs, seizes and files; the Institute tags, samples and measures; the Lamplighters shelter, move and walk with. The Deepcut Company talks like a site safety sign, passive when it hurts, every cryptid a number, and it is never played for laughs. The Underkin speak in short sung lines, lots of "we", every cryptid by its house name.
+The three factions speak like a maintenance manual: 20 words a sentence at most, no contractions, and the comedy is the procedure. With a creature, the Office logs, seizes and files it; the Institute tags, samples and measures it; the Lamplighters shelter it and walk with it. The Deepcut Company talks like a site safety sign, passive when it hurts, every cryptid a number, and it is never played for laughs. The Underkin speak in short sung lines, lots of "we", every cryptid by its house name.
 
 ## What each group won't do
 `lore` · also: guns, firearms, cruelty, limits, factions · see: docs/FACTIONS.md

@@ -21,7 +21,7 @@ It is blank on purpose. Today the Book says, "This line is mine. Do not ask."
 ## Who is Gary?
 `open` · also: tapes, documentary, cameraman · see: content/story.json
 
-He is a voice one region ahead. Is he a man with a camera, or something else? He is due to be met at Fouke, and his tape at Niagara says he keeps ahead of you on purpose.
+He walks off the path on your first night, and after that he is a voice one region ahead. Did he come back, or is it something else on the tapes? He is due to be met at Fouke, and his tape at Niagara says he keeps ahead of you on purpose.
 
 ## Who held the Book before you?
 `open` · also: last bearer, rust thumbprint, margin notes 1910 · see: content/story.json
