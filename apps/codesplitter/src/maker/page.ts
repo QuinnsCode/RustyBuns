@@ -50,6 +50,7 @@ export function mountMaker(root: HTMLElement, host: Host) {
       note = "Making it…"; draw();
       try { ({ line, friends } = await host.line()); } catch (e) { note = e instanceof Error ? e.message : String(e); return draw(); }
       await look(); lineMade = key?.made ?? 0; draw();
+      rest(); // Someone is waiting now, so the long wait already running gives way to the short one.
     }
     await put(line, "Copied. It opens this one game, so keep it to yourself.");
   }
@@ -95,8 +96,13 @@ export function mountMaker(root: HTMLElement, host: Host) {
   }
   const again = async () => {
     if (document.visibilityState === "visible") await look();
-    if (!gone) timer = setTimeout(again, now === "waiting" || now === "help" ? SOON_MS : LATER_MS);
+    rest();
   };
+  /** Asks again after the wait that fits where things stand, in place of any wait already running. */
+  function rest() {
+    clearTimeout(timer);
+    if (!gone) timer = setTimeout(again, now === "waiting" || now === "help" ? SOON_MS : LATER_MS);
+  }
 
   const open = (to: string) => { location.href = to; };
   const off = addCommands([
