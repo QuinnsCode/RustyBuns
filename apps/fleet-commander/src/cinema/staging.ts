@@ -137,6 +137,8 @@ export interface Staging {
   hand?: number;
   /** Nothing that goes off shakes the camera. */
   still?: boolean;
+  /** Her shield takes a laser as one wide soft dent. For a film where two beams hold one shield at once: rings from both fold into each other. */
+  softShields?: boolean;
 }
 
 /** A black hole (its shadow's radius and its disc), clouds with lightning in them, the sun flaring, and mines left by somebody else's war. */

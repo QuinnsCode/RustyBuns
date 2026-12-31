@@ -246,7 +246,7 @@ export class WarStage {
     const lights = lamps.flatMap((l) => l.all), seen = [...this.hulls.values()].map((h) => [h.root, h.root.visible] as const), was = this.renderer.getRenderTarget();
     for (const [root] of seen) root.visible = true;
     // Built under the film's own sky and shadows: a shader without them is another shader, and the first frame would build it all again.
-    this.dress(airOf(s), 0); for (const a of s.actors) if (a.shield) this.shieldOf(a);
+    this.dress(airOf(s), 0); for (const a of s.actors) if (a.shield) this.shieldOf(a, s);
     const r = this.renderer, lit = { tone: r.toneMapping, shadow: r.shadowMap.enabled, type: r.shadowMap.type };
     r.toneMapping = THREE.NoToneMapping; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.setRenderTarget(this.solid);
@@ -258,9 +258,9 @@ export class WarStage {
     await Promise.all(built);
   }
 
-  private shieldOf(a: Staging["actors"][number]): Shield {
+  private shieldOf(a: Staging["actors"][number], s = this.staged?.s): Shield {
     let w = this.shields.get(a.id);
-    if (!w) { w = new Shield(this.fire.shared, this.half(wornBy(a))); this.shields.set(a.id, w); this.fire.scene.add(w.mesh); }
+    if (!w) { w = new Shield(this.fire.shared, this.half(wornBy(a)), s?.softShields); this.shields.set(a.id, w); this.fire.scene.add(w.mesh); }
     return w;
   }
 
