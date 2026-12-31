@@ -40,9 +40,9 @@ export const farPeak = (view: { x: number; z: number }, o: { model: PeakModel; t
   return { kind: "peak" as const, model: o.model, x: Math.round(ox * D), y: o.y, z: Math.round(oz * D), tall: o.tall, yaw: Math.round(Math.atan2(oz, -ox) * 1000) / 1000 };
 };
 
-export function streetPark(id: string, plan: Plan, o: { gap: string; peak?: { model: PeakModel; tall: number; y: number }; spot?: boolean; spawns?: Spawn[]; extra?: Site[]; sites?: Site[]; goals?: ParkSpec["goals"]; blurb?: string } & Partial<ParkSpec>): ParkSpec {
+export function streetPark(id: string, plan: Plan, o: { gap: string; /** The park's own launch for its gap, in place of the plan's kicker. */ launch?: Site; peak?: { model: PeakModel; tall: number; y: number }; spot?: boolean; spawns?: Spawn[]; extra?: Site[]; sites?: Site[]; goals?: ParkSpec["goals"]; blurb?: string } & Partial<ParkSpec>): ParkSpec {
   const row = parkRow(id), { street: S, sky, gap } = plan;
-  const { gap: gapName, peak, spot, spawns, extra = [], sites, goals, blurb, ...rest } = o;
+  const { gap: gapName, launch, peak, spot, spawns, extra = [], sites, goals, blurb, ...rest } = o;
   const facing = Math.atan2(-plan.view.x, -plan.view.z);
   // the signature spot gets a small plaza on a levelled shelf, unless the survey already put kit within reach of it
   const at: Required<At> = { x: 0, z: 0, yaw: facing }, plaza = spot ?? planPoints(plan).every((q) => Math.hypot(q.x, q.z) > SPOT_CLEAR);
@@ -53,7 +53,7 @@ export function streetPark(id: string, plan: Plan, o: { gap: string; peak?: { mo
       { parts: [funbox(ahead(S, 85), { w: 10, d: 24, h: 1.2, ramp: 7 }), hip(ahead(S, 112), { w: 12, d: 12, h: 2.4 })] },
       { parts: [quarterPipe(ahead(S, 138), { w: 14, d: 7, h: 3.6 })] },
       { parts: [bowl({ x: plan.bowl.x, z: plan.bowl.z, yaw: S.yaw }, { w: 34, d: 24, h: 2.6, deck: 3, name: `${row.name} bowl` })] },
-      { parts: [kicker(gap.at, { w: 12, d: 16, h: 3.5, curve: 1.5, name: gapName })] },
+      launch ?? { parts: [kicker(gap.at, { w: 12, d: 16, h: 3.5, curve: 1.5, name: gapName })] },
       // not possible: a bar on stilts that climbs away from the ground
       { parts: [skyRail(ahead(sky, 70), { len: 100, y: 1.6, y2: 21.6 })] },
       ...(plaza ? [{ pad: { x: 0, z: 0, r: 26 }, parts: [flatBar(ahead(at, -14), { len: 12 }), stairSet(ahead(at, 4), { w: 8, steps: 6, rise: 0.25, run: 0.9 }), quarterPipe(ahead(at, 20), { w: 14, d: 7, h: 3.6 })] }] : []),

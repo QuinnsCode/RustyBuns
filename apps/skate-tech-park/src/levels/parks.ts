@@ -1,4 +1,4 @@
-// All 63 US national parks as data: where each one's signature spot is (the centre of its 2 km of real ground,
+// All 64 US national parks as data: where each one's signature spot is (the centre of its 2 km of real ground,
 // fetched with `bun scripts/fetch-parks.ts`), a line about it, the air over it. A park with a level of its own
 // lists it in `levels.ts`; the picker groups the cards by `regionOf(state)`.
 
@@ -38,6 +38,7 @@ export const PARKS: ParkRow[] = [
   { id: "capitol-reef", name: "Capitol Reef", state: "UT", lat: 38.283, lon: -111.246, blurb: "Fruita's orchards under the Waterpocket Fold, a wrinkle in the earth 160 km long.", weather: "dust", biome: "desert" },
   { id: "carlsbad-caverns", name: "Carlsbad Caverns", state: "NM", lat: 32.178, lon: -104.444, blurb: "The natural entrance, a sinkhole in a desert ridge with 250 m of cave switchbacking down.", weather: "dusk", biome: "desert" },
   { id: "channel-islands", name: "Channel Islands", state: "CA", lat: 34.048, lon: -119.556, blurb: "Santa Cruz Island's Scorpion Anchorage: grassy hills falling to a cobble cove.", weather: "mist", water: 0 },
+  { id: "chiricahua", name: "Chiricahua", state: "AZ", lat: 32.012, lon: -109.3158, blurb: "Echo Canyon in the Wonderland of Rocks: rhyolite columns and balanced rocks, cut from the ash of a volcano 27 million years ago.", weather: "golden", biome: "desert" },
   { id: "congaree", name: "Congaree", state: "SC", lat: 33.7915, lon: -80.816, blurb: "Old-growth floodplain forest: the ground is level and the trees are the tallest in the east.", weather: "mist", relief: 8, biome: "swamp" },
   { id: "crater-lake", name: "Crater Lake", state: "OR", lat: 42.93, lon: -122.164, blurb: "The rim over the deepest lake in the country, with Wizard Island, a volcano inside a volcano, out in the blue.", weather: "snow", biome: "alpine" },
   { id: "cuyahoga-valley", name: "Cuyahoga Valley", state: "OH", lat: 41.318, lon: -81.542, blurb: "Brandywine Falls, a 20 m ribbon of water in a wooded valley between two cities.", weather: "rain", relief: 6, biome: "hardwood" },

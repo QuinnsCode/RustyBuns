@@ -36,7 +36,7 @@ That's it. Now pick an app. Under each app, the **Start it** box begins with `bu
 | App | What you do | Setup |
 |---|---|---|
 | [Hippo Tycoon](#hippo-tycoon) | Be a greedy hippo and chomp the most oil money | ⭐ Easy |
-| [Park Hide & Seek](#park-hide--seek) | Hide from park rangers in any of the 63 national parks (or be the ranger), and find Bigfoot first | ⭐ Easy |
+| [Park Hide & Seek](#park-hide--seek) | Hide from park rangers in any of the 64 national parks (or be the ranger), and find Bigfoot first | ⭐ Easy |
 | [Super Spy Splat Shot](#super-spy-splat-shot) | Find hidden things in a pitch-dark room with a scanner | ⭐ Easy |
 | [FM Groovebox](#fm-groovebox-fm-daw) | Make beats and songs with your computer keyboard | ⭐ Easy |
 | [Auto Rig](#auto-rig) | Give a 3D model bones, then pose it like a puppet | ⭐ Easy |
@@ -91,7 +91,7 @@ Gamepads work too.
 
 ## Park Hide & Seek
 
-**Hide and seek in a real national park, any of the 63.** Campers drop in and hide. Park rangers hunt them with flashlights, and at night it gets spooky. Bigfoot is hiding out there too, where the search area closes in: whoever finds him first wins the round for their side.
+**Hide and seek in a real national park, any of the 64.** Campers drop in and hide. Park rangers hunt them with flashlights, and at night it gets spooky. Bigfoot is hiding out there too, where the search area closes in: whoever finds him first wins the round for their side.
 
 **Play it online, no install:** https://park-hide-seek.notryanquinn.workers.dev. Press **Create an online room** and send friends the link, or just press **Play vs AI**.
 
@@ -329,7 +329,7 @@ bun run desktop:dev
 
 ## Skate Tech Park
 
-**A giant fingerboard with no rider, on a real skate park.** Push, pump, grind the rails and fly the vert. Press <kbd>Tab</kbd> and the board becomes a rocket roadster whose jets fire with every trick.
+**A giant fingerboard with no rider, on a real skate park.** Push, pump, grind the rails and fly the vert. Press <kbd>Tab</kbd> and the board becomes a rocket roadster whose jets fire with every trick. All 64 US national parks are in it, each on its own real ground.
 
 **Play it in your browser:** [https://skatetechpark.notryanquinn.workers.dev](https://skatetechpark.notryanquinn.workers.dev), or run it yourself:
 

@@ -4,7 +4,7 @@
 // trail `turnTo` turns the camera to a thing, and its page opens after that, beside it.
 //
 // Pure functions of the second and the screen: no three.js and no DOM, so a test and the page see the same shot.
-import { clamp, smoothstep as smooth, type Vec3 } from "@rustybuns/util";
+import { clamp, lerp, smoothstep as smooth, type Cam, type Vec3 } from "@rustybuns/util";
 import type { Scene, StageShot } from "./director.ts";
 
 export interface Screen { w: number; h: number }
@@ -17,6 +17,8 @@ export interface View {
   yaw: number; reach: number; screen: Screen;
   /** Where you stand: the camera never looks at it through your back. */
   you?: Vec3;
+  /** Who walks with you, and how far each reaches: not looked through either, where there is a side without them. */
+  pack?: readonly { x: number; z: number; reach: number }[];
   /** The camera stays this near the middle of the ring, clear of the trees round it. */
   within?: number;
   /** Reduced motion: one held camera. */
@@ -59,9 +61,15 @@ export function fit(s: Subject3, c: Clear, screen: Screen, fov: number, round: n
 function sideOf(s: Subject3, v: View, shots: (round: number, way: number) => StageShot[]): { round: number; way: number } {
   const you = v.you && Math.hypot(v.you.x - s.at.x, v.you.z - s.at.z), at = v.you ? Math.atan2(v.you.z - s.at.z, v.you.x - s.at.x) : 0;
   const block = you ? Math.asin(Math.min(1, 1.9 / you)) : 0;
-  for (let off = 0.4; off < Math.PI; off += 0.2) for (const way of [1, -1]) {
+  /** Whether one of your pack stands on the line from the camera to `s`, or the camera in it. */
+  const hidden = (from: Vec3) => !!v.pack?.some((p) => {
+    const dx = s.at.x - from.x, dz = s.at.z - from.z, k = clamp(((p.x - from.x) * dx + (p.z - from.z) * dz) / (dx * dx + dz * dz || 1), 0, 1);
+    return Math.hypot(from.x + dx * k - p.x, from.z + dz * k - p.z) < p.reach;
+  });
+  for (const past of v.pack?.length ? [false, true] : [true]) for (let off = 0.4; off < Math.PI; off += 0.2) for (const way of [1, -1]) {
     const round = s.yaw + off * way;
     if (shots(round, way).every(({ from }) => {
+      if (!past && hidden(from)) return false;
       const off0 = Math.atan2(from.z - s.at.z, from.x - s.at.x) - at;
       return (!you || Math.abs(Math.atan2(Math.sin(off0), Math.cos(off0))) >= block) && (v.within === undefined || Math.hypot(from.x, from.z) <= v.within);
     })) return { round, way };
@@ -79,11 +87,24 @@ export function reveal(s: Subject3, clear: Clear, v: View, o: { seconds: number;
   };
 }
 
+/** A fight's last moment held still: the camera backs off `s` while the lens narrows, so it keeps its size and the world swells
+ *  behind it. All of it stays between the bar and the caption. One that fell off the ring is seen from over the lip. */
+export function vertigo(s: Subject3, v: View): (u: number) => Cam {
+  const clear = { ...clearOf(v.screen), top: 0.14 }, up = s.at.y < -0.3 ? 0.8 : 0.2;
+  const on = (round: number, u: number) => fit(s, clear, v.screen, lerp(58, 34, u), round, up, 1.2), { round } = sideOf(s, v, (r) => [on(r, 0), on(r, 1)]);
+  return (u) => { const { from, at, fov } = on(round, v.still ? 1 : smooth(u)); return { from, at, fov: fov ?? undefined }; };
+}
+
+/** How a thing on the trail fills the view by its own size (road-view.ts `size`): never nearer than a chair needs, and one that lies on the ground is seen from over it. */
+export const ownSize = ({ tall, reach }: { tall: number; reach: number }) => ({ tall: Math.max(tall, 1), reach: Math.max(reach, 0.7), up: tall < 0.6 ? 0.55 : 0.16 });
+
 /** Seconds the camera takes to turn to a thing on the trail, and to rest on it before its page opens. */
 const TURN = 1, REST = 0.9;
+/** The same for someone you have met before. */
+const TURN_AGAIN = 0.35, REST_AGAIN = 0.1;
 /** The camera leaves your back and turns to `s`, beside where its page will be. The page opens as this ends, with the view held. */
-export function turnTo(s: Subject3, v: View, up: number, lens: number, floor: (x: number, z: number) => number): Scene {
+export function turnTo(s: Subject3, v: View, up: number, lens: number, floor: (x: number, z: number) => number, again = false): Scene {
   const clear = besidePage(v.screen), stand = (round: number) => { const f = fit(s, clear, v.screen, lens, round, up); return { ...f, from: { ...f.from, y: Math.max(f.from.y, floor(f.from.x, f.from.z) + 0.8) } }; };
-  const shot = stand(sideOf(s, v, (r) => [stand(r)]).round), turn = v.still ? 0 : TURN;
-  return { id: "turn", seconds: turn + REST, skip: true, hold: true, bars: 0, tape: 0, freeze: 0, lines: [], shot: (t) => ({ ...shot, fov: undefined, mix: turn ? smooth(t / turn) : 1 }) };
+  const shot = stand(sideOf(s, v, (r) => [stand(r)]).round), turn = v.still ? 0 : again ? TURN_AGAIN : TURN;
+  return { id: "turn", seconds: turn + (again ? REST_AGAIN : REST), skip: true, hold: true, bars: 0, tape: 0, freeze: 0, lines: [], shot: (t) => ({ ...shot, fov: undefined, mix: turn ? smooth(t / turn) : 1 }) };
 }

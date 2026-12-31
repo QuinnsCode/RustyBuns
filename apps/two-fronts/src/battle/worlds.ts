@@ -89,6 +89,16 @@ export const WORLDS: Record<SectorKind, Look> = {
   },
 };
 
+// Doren after dark, for the opening film: the same forest under moonlight, and the same forest with a storm over it.
+export const DOREN_NIGHT: Look = {
+  ...FOREST, sky: 0x1c3a40, zenith: 0x081420, fog: 0.017, sun: 0xa8ccff, sunI: 1.5, hemi: [0x6f9fb4, 0x12180e, 0.5],
+  ray: 0.05, rays: 24, mote: { size: 0.08, color: 0xa8e8d8, fall: 0 }, giant: false, night: true,
+};
+export const DOREN_STORM: Look = {
+  ...FOREST, sky: 0x3a5058, zenith: 0x141d24, fog: 0.013, sun: 0xcfe4ff, sunI: 1.3, hemi: [0x8fb0bc, 0x1a2420, 0.8],
+  ray: 0, rays: 0, mote: { size: 0.1, color: 0xc8dce4, fall: 9 }, giant: false,
+};
+
 // Any world under the Gale: the sky and haze go to blown sand, thick enough that the far side of
 // STORM_SIGHT (sim.ts) is gone, and nothing shows above it, no giant, second sun or stars.
 export const inGale = (l: Look): Look => ({

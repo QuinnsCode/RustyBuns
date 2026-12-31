@@ -133,7 +133,7 @@ export class PluginRoute {
       setTrackBand: (...a) => engine.setTrackBand(...a),
       setTap: (t, on) => engine.setTap(t, on),
       // the sequencer renders between its events (QUANTUM frames at a time), so the clock is where each one falls
-      render: (out, frames, send, taps, send2, keys) => { engine.render(out, frames, send, taps, send2, keys); this.now += frames; },
+      render: (out, frames, ...rest) => { engine.render(out, frames, ...rest); this.now += frames; },
       meter: (out) => engine.meter(out),
       free: () => engine.free?.(),
     };

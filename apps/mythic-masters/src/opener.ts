@@ -75,10 +75,14 @@ export const KIND = [1, 0.85, 0.65] as const;
  *  with no rest between is harder than any keeper. A beginner three levels over the bus crew still lost to them nine times
  *  in ten, so it is this and not their level that makes it fair. scripts/rival-fights.ts measures it. */
 export const RIVAL_KIND = 0.6;
+/** The factions' people there hold back less: they bring one or two creatures, not three, and at RIVAL_KIND a sensible
+ *  beginner won their two-creature story fights nine times in ten or more (#8544). */
+export const FACTION_KIND = 0.35;
 /** How far this fight's foe holds back: only in the first region. A keeper or an ordinary wild one on its road, less with
- *  each keeper `beaten` there; a rival's team, by RIVAL_KIND. A lair's hunt, the night's stalker and a mythic never do. */
-export const kindnessOf = (t: { region: number; kind: string; hunt?: unknown; caught?: unknown }, beaten: number): number =>
-  t.region !== 1 || t.hunt || t.caught ? 0 : t.kind === "rival" ? RIVAL_KIND : t.kind === "keeper" || t.kind === "wild" ? KIND[beaten] ?? 0 : 0;
+ *  each keeper `beaten` there; a rival's team, by RIVAL_KIND, or FACTION_KIND if it is a `faction`'s. A lair's
+ *  hunt, the night's stalker and a mythic never do. */
+export const kindnessOf = (t: { region: number; kind: string; faction?: string; hunt?: unknown; caught?: unknown }, beaten: number): number =>
+  t.region !== 1 || t.hunt || t.caught ? 0 : t.kind === "rival" ? (t.faction ? FACTION_KIND : RIVAL_KIND) : t.kind === "keeper" || t.kind === "wild" ? KIND[beaten] ?? 0 : 0;
 /** Ticks a kind foe's mind is made up for: stand off, or come on. */
 const MIND = 36;
 /** The share of its pace it walks at while it stands off. */

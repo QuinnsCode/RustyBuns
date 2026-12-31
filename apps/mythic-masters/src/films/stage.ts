@@ -5,6 +5,7 @@ import * as THREE from "three";
 import { clamp } from "@rustybuns/util";
 import { lens, type LensHost } from "../lens.ts";
 import { Kit, type Cam, type Film } from "./kit.ts";
+import { compileInto, firstUses, nextTask } from "./warm.ts";
 import { cutsOf, type Lair, type Legend, type Mythic, partsOf, type Rolling, type Star } from "./script.ts";
 
 type SetOf<F> = () => Promise<{ set: (env: THREE.Texture | null, low: boolean) => { kit: Kit; film: F } }>;
@@ -36,7 +37,7 @@ const sway = (t: number, k: number) => Math.sin(t * 0.9 + k) * 0.6 + Math.sin(t 
 const STEP = 1 / 30;
 
 interface Loaded { id: Star; kit: Kit; film: Partial<Film> }
-export interface StageOptions extends LensHost { env: () => THREE.Texture | null; still: () => boolean; low: () => boolean; warm: (scene: THREE.Scene, camera: THREE.Camera) => Promise<unknown> }
+export interface StageOptions extends LensHost { env: () => THREE.Texture | null; still: () => boolean; low: () => boolean; /** draws nothing: a test's page */ blind: boolean; /** what the page draws into: the composer's buffer, or null for the screen */ screen: () => THREE.WebGLRenderTarget | null }
 
 export function filmStage(o: StageOptions) {
   const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 4000), glass = lens(o);
@@ -46,21 +47,37 @@ export function filmStage(o: StageOptions) {
   /** Builds `id`'s set, once; true when it is ready to play. A set nobody wants any more is let go. */
   function want(id: Star): Promise<boolean> {
     if (wanted === id && loading) return loading;
-    wanted = id; now?.kit.dispose(); now = null; was = null;
+    wanted = id; now?.kit.dispose(); now = null; if (was) glass.rest(); was = null;
     return loading = SETS[id]().then(async ({ set }) => {
       const { kit, film } = set(o.env(), o.low());
       await Promise.allSettled(kit.jobs);
       if (wanted !== id) { kit.dispose(); return false; }
-      // Every shot lit once out of sight: each has its own lamps on, and a new count of lamps is a new shader.
-      const set3 = { id, kit, film };
-      for (const part of partsOf(id)) for (let i = 0, t = 0; i < takesOf(film, part).length; t += cutsOf(id, part).cuts[i++]!) {
-        pose(set3, { id, part, t: t + cutsOf(id, part).cuts[i]! / 2 }, 0, 16 / 9);
-        await o.warm(kit.scene, camera).catch(() => {});
-        if (wanted !== id) { kit.dispose(); return false; }
-      }
-      now = set3;
-      return true;
+      // it can play from here; its shaders are made ready behind it, until it does
+      now = { id, kit, film };
+      if (!o.blind) await warm(now).catch((e: unknown) => console.warn(`${id}'s film may stutter: its shaders were not made ready`, e));
+      return wanted === id;
     }).catch((e) => { console.warn(`${id}'s film can't be shown`, e); if (wanted === id) { wanted = null; loading = null; } return false; });
+  }
+  /** Every shot once out of sight, so nothing in it is new when it plays: its shaders compiled (each shot has its own lamps lit,
+   *  and another count of lamps is another shader), each used once, and the shot drawn. Each is posed once and no more: a
+   *  body's gait and springs carry on from every pose, so one more would show it elsewhere in its stride. It stops when the film
+   *  is called for, or nobody wants it any more. */
+  async function warm(set: Loaded) {
+    const { id, kit, film } = set, { renderer } = o, shadows = kit.shadows(), over = () => now !== set || !!was;
+    for (const part of partsOf(id)) for (let i = 0, t = 0; i < takesOf(film, part).length; t += cutsOf(id, part).cuts[i++]!) {
+      pose(set, { id, part, t: t + cutsOf(id, part).cuts[i]! / 2 }, 0, 16 / 9);
+      const had = new Set<unknown>(renderer.info.programs), into = through ? glass.target() : o.screen();
+      compileInto(renderer, into, kit.scene, camera, kit.scene);
+      // three draws shadows with no fog, and fog is part of a program too
+      const fog = kit.scene.fog; kit.scene.fog = null;
+      compileInto(renderer, into, shadows, camera, kit.scene); kit.scene.fog = fog;
+      if (through) compileInto(renderer, o.screen(), glass.scene, camera, glass.scene);
+      await firstUses(renderer, had, over);
+      if (over()) return;
+      if (through) { glass.shoot(kit.scene, camera, through, 0); await nextTask(); }
+      if (over()) return;
+    }
+    glass.rest();
   }
   function drop() { wanted = null; loading = null; now?.kit.dispose(); now = null; was = null; glass.close(); }
 
@@ -88,7 +105,7 @@ export function filmStage(o: StageOptions) {
     ready: (id: Star) => now?.id === id,
     /** Poses the set for what plays now; its scene to draw, or null when no film is on (or its set isn't up yet). */
     step(roll: Rolling | null, dt: number, aspect: number): THREE.Scene | null {
-      if (!roll || now?.id !== roll.id) { was = null; shot = -1; if (through) { through = undefined; glass.close(); } return null; }
+      if (!roll || now?.id !== roll.id) { if (was) glass.rest(); was = null; shot = -1; return null; }
       const gap = was && was.part === roll.part ? roll.t - was.t : NaN;
       // landed on a second out of nowhere (a link, a seek, the short version): run up to it, so the bodies have settled
       const on = gap >= 0 && gap < 0.4;

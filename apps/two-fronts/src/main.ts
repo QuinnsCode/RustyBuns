@@ -16,6 +16,7 @@ import { applyTheme, installUi, toast as say } from "@rustybuns/ui";
 import { BATTLE_KEYS, WAR_TABLE, mountControlsPanel } from "./ui/controls-panel.ts";
 import { KIND_ICONS, drawMap, drawPlanet, galeOn, lettering, mapLegend } from "./ui/map.ts";
 import { cardBeat, phaseBeat, resultBeat } from "./ui/beat.ts";
+import { cover } from "./ui/cover.ts";
 import { keyOf as controlOf, mountPadNav, overlay, settle, worldOf } from "./ui/pad-nav.ts";
 import { paused, shakeResult } from "./pad.ts";
 import { STATE_ICONS, STATE_NAMES, placeStates, systemState, type PlaceState } from "./war/states.ts";
@@ -1442,8 +1443,8 @@ async function flyOrbit(o: NonNullable<ReturnType<typeof parseOrbit>>) {
 const coachCard = () => document.querySelector<HTMLElement>("aside.eq-coach");
 function dockCoach() { const card = coachCard(), crest = $("modal-body").querySelector("header.crest"); if (card && crest) crest.after(card); }
 function parkCoach() { const card = coachCard(); if (card && card.parentElement !== document.body) document.body.append(card); }
-function showModal(html: string) { parkCoach(); $("modal-body").innerHTML = html; $("modal-body").className = "ui-panel ui-dialog"; $("modal").hidden = false; settle(null); }
-function hideModal() { parkCoach(); $("modal").hidden = true; }
+function showModal(html: string) { parkCoach(); $("modal-body").innerHTML = html; $("modal-body").className = "ui-panel ui-dialog"; cover($("modal"), true); settle(null); }
+function hideModal() { parkCoach(); cover($("modal"), false); }
 
 // --- The pause menu: Start on a pad, Esc on a keyboard, the Menu button on a big screen ---
 
@@ -1458,7 +1459,7 @@ function pause(on = !!$("pause").hidden) {
     if (document.pointerLockElement) document.exitPointerLock();
     pauseMenu();
   }
-  $("pause").hidden = !on;
+  cover($("pause"), on);
   if (on) settle(null);
   else if (before instanceof HTMLElement || before instanceof SVGElement) before.focus({ preventScroll: true });
 }

@@ -24,6 +24,7 @@ import { checksBarClient, checkTallyServer, SERVER_IMPORT } from "../checks/patc
 import { mergeTrainServer } from "../train/patch.ts";
 import { EXTERNAL_IMPORT, externalServer } from "../external/patch.ts";
 import { openNewFirstClient } from "./board.ts";
+import { claudeModelsClient, claudeModelsServer } from "./models.ts";
 import { pullsFollowUpClient, pullsFollowUpServer } from "./briefs.ts";
 import { floorGuardBin, floorGuardClaude, floorGuardClicks, floorGuardCodex, floorGuardCursor, floorGuardGrok, floorGuardHooks, floorGuardMuse, floorGuardQueue } from "./floorguard.ts";
 import { hookTokensManager, hookTokensPersist, hookTokensUtil } from "./hooktokens.ts";
@@ -80,7 +81,7 @@ let shared: Promise<Map<string, string>> | undefined;
 const stamp = path.join(office, ".rustybuns");
 // what a prepared ./office was built with: one string for the check and the write, so a restart skips the prepare (#3385)
 // a new patch in prepare() needs a new word here, or a restart skips it
-const STAMP = `${tag} ${skin} lucide live clock mem pulls checks triage vale podcast codesplitter connect hosts hooktokens env ticks power board guard asks brawl ester dexter reload external box builder askfirst setup storage install sweep fable52 modules reattach ended checkout pool breaker toldwhilebooting cowcheckout conductor cpu conductorhere nosuspend seat`;
+const STAMP = `${tag} ${skin} lucide live clock mem pulls checks triage vale podcast codesplitter connect hosts hooktokens env ticks power board guard asks brawl ester dexter reload external box builder askfirst setup storage install sweep fable52 opus56 modules reattach ended checkout pool breaker toldwhilebooting cowcheckout conductor cpu conductorhere nosuspend seat`;
 if (existsSync(stamp) && readFileSync(stamp, "utf8").trim() === STAMP && !process.argv.includes("--fresh")) {
   console.log(`🥐 Agent Office ${tag} already Rusty Buns-ified in ./office`);
   // the skin is ours and changes far more often than the release, so it's rebuilt every start
@@ -343,19 +344,10 @@ async function prepare(tag: string) {
   // 13b. the issues board's Open column puts issues already handed to a worker last, so new ones are on top (board.ts)
   patchAsk(openNewFirstClient);
 
-  // 13c. the `fable` alias is Fable 5.2 in Claude Code now (v0.1.211 still names it 5.1), and Fable 5.1 stays
-  // a choice of its own: its full id goes to `claude --model` as it is, like an alias does
-  patch("../shared/providers.js", "['fable', 'opus',", "['fable', 'claude-fable-5-1', 'opus',");
-  patch("../shared/providers.js", "value === 'fable' ||", "value === 'fable' || value === 'claude-fable-5-1' ||");
-  patch("../shared/providers.js", "fable: 'Fable 5.1',", "fable: 'Fable 5.2',\n    'claude-fable-5-1': 'Fable 5.1',");
-  patchAsk((js) => {
-    const out = js
-      .replace("[`fable`,`opus`,", "[`fable`,`claude-fable-5-1`,`opus`,")
-      .replace("e===`fable`||", "e===`fable`||e===`claude-fable-5-1`||")
-      .replace("fable:`Fable 5.1`,", "fable:`Fable 5.2`,\"claude-fable-5-1\":`Fable 5.1`,");
-    if (!out.includes("e===`claude-fable-5-1`") || !out.includes("\"claude-fable-5-1\":`Fable 5.1`")) throw new Error("Agent Office changed: the hire dialog's Claude models moved");
-    return out;
-  });
+  // 13c. the hire dialog's Claude models: today's names on the aliases, and Fable 5.1 and Opus 5.5 still a choice (models.ts)
+  const providers = path.join(office, "dist/server/shared/providers.js");
+  writeFileSync(providers, claudeModelsServer(readFileSync(providers, "utf8")));
+  patchAsk(claudeModelsClient);
 
   // 14. the Druids Curse skin
   lap("client patches (9-13b)");

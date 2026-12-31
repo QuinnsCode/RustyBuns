@@ -6,7 +6,7 @@ export const NATIONAL_PARKS: { code: string; name: string }[] = [
   { code: "BADL", name: "Badlands" }, { code: "BIBE", name: "Big Bend" }, { code: "BISC", name: "Biscayne" },
   { code: "BLCA", name: "Black Canyon of the Gunnison" }, { code: "BRCA", name: "Bryce Canyon" }, { code: "CANY", name: "Canyonlands" },
   { code: "CARE", name: "Capitol Reef" }, { code: "CAVE", name: "Carlsbad Caverns" }, { code: "CHIS", name: "Channel Islands" },
-  { code: "CONG", name: "Congaree" }, { code: "CRLA", name: "Crater Lake" }, { code: "CUVA", name: "Cuyahoga Valley" },
+  { code: "CHIR", name: "Chiricahua" }, { code: "CONG", name: "Congaree" }, { code: "CRLA", name: "Crater Lake" }, { code: "CUVA", name: "Cuyahoga Valley" },
   { code: "DEVA", name: "Death Valley" }, { code: "DENA", name: "Denali" }, { code: "DRTO", name: "Dry Tortugas" },
   { code: "EVER", name: "Everglades" }, { code: "GAAR", name: "Gates of the Arctic" }, { code: "JEFF", name: "Gateway Arch" },
   { code: "GLAC", name: "Glacier" }, { code: "GLBA", name: "Glacier Bay" }, { code: "GRCA", name: "Grand Canyon" },

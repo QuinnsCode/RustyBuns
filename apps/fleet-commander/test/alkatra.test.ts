@@ -5,12 +5,20 @@ import { fight, mean, reader, strike } from "./strike.ts";
 
 const SEEDS = Array.from({ length: 24 }, (_, i) => i + 1);
 
-// One test a cover and a count of wings home: 72 strikes each.
-for (const home of [0, 2]) for (const cover of COVERS) test(`${cover} has one best answer with ${home} home`, () => {
-  const took = CALLS.map((call) => ({ call, them: mean(SEEDS.map((s) => strike(call, cover, home, s).them)) })).sort((a, b) => b.them - a.them);
-  expect(BEATS[took[0].call]).toBe(cover);
-  expect(took[0].them).toBeGreaterThan(took[1].them * 1.2);
-});
+/** Runs `f` once a key, so tests that compare the same battles share them, and each still runs alone. */
+function once(f: (key: string) => number) {
+  const had = new Map<string, number>();
+  return (key: string) => { const n = had.get(key) ?? f(key); had.set(key, n); return n; };
+}
+
+// The call that beats a cover takes 1.2 times what each other call does. One test a wrong call, so each fits its limit on a slow runner.
+for (const home of [0, 2]) for (const cover of COVERS) {
+  const took = once((k) => mean(SEEDS.map((s) => strike(CALLS.find((c) => c === k)!, cover, home, s).them)));
+  const right = CALLS.find((c) => BEATS[c] === cover)!;
+  for (const wrong of CALLS.filter((c) => c !== right)) test(`${cover} with ${home} home: ${right} beats ${wrong}`, () => {
+    expect(took(right)).toBeGreaterThan(took(wrong) * 1.2);
+  });
+}
 
 test("a wing kept home blunts their counter", () => {
   const us = (home: number) => mean(SEEDS.map((s) => strike("hammer", "ground", home, s).us));
@@ -22,7 +30,11 @@ test("the next call opens after the wings kept home have done their job", () => 
   expect(fight(reader, 1, 5).calls).toBeGreaterThan(1);
 });
 
+// 24 whole battles a test: the second compares its own with the first's.
+const won = once((home) => SEEDS.filter((s) => fight(reader, Number(home), s).win).length);
+test("over whole battles, keeping no wing home loses some", () => {
+  expect(won("0")).toBeLessThan(SEEDS.length);
+});
 test("over whole battles, keeping a wing home wins more than keeping none", () => {
-  const won = (home: number) => SEEDS.filter((s) => fight(reader, home, s).win).length;
-  expect(won(1)).toBeGreaterThan(won(0));
+  expect(won("1")).toBeGreaterThan(won("0"));
 });

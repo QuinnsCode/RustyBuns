@@ -11,7 +11,7 @@
 import * as THREE from "three";
 import { clamp } from "@rustybuns/util";
 import type { Avatar } from "@rustybuns/util/avatar";
-import { fromAvatar, human, paintedLook, playArm, seatOf, sit } from "@rustybuns/models/human";
+import { avatarBody, fromAvatar, playArm, seatOf, sit } from "@rustybuns/models/human";
 import type { Play } from "@rustybuns/models/character";
 import type { Reach, SpotKind } from "./room.ts";
 import { gear, gearLook, type GearLook } from "@rustybuns/models/gear";
@@ -106,9 +106,7 @@ const X = new THREE.Vector3(1, 0, 0);
  *  of its triangles, and with no GPU three rooms in one browser could not draw them (#6555). */
 export function figure(a: Avatar, name: string | null, far = false): Figure {
   const group = new THREE.Group(), seed = name ? [...name].reduce((h, ch) => Math.imul(h, 31) + ch.charCodeAt(0), 7) >>> 0 : 1;
-  const { build, outfit, palette } = fromAvatar(a);
-  const body = human(build, outfit, palette, seed || 1), bn = body.bones;
-  paintedLook(body);
+  const { palette } = fromAvatar(a), body = avatarBody(a, seed || 1), bn = body.bones;
   body.root.rotation.y = Math.PI;
   // what shifts on its seat to reach
   const seatShift = new THREE.Group();

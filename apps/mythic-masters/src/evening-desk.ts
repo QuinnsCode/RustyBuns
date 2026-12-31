@@ -2,6 +2,7 @@
 // it. main.ts gives it the floor (its sheet, its fights, its clock) and asks it nothing about how a story goes.
 import type * as THREE from "three";
 import type { Foe } from "./factions/engine.ts";
+import { ownSize } from "./framing.ts";
 import type { Journey } from "./journey.ts";
 import { begun, calls, come, EVENINGS, over, ready, reply, spotAt, standing, stepOf, type Call, type Evening } from "./world/evenings.ts";
 import type { Spot as Place } from "./road.ts";
@@ -32,6 +33,8 @@ const HEAD = 1.95, DROPS = (ink: number) => (ink ? [`You have ${ink === 1 ? "a d
 const LOOK_MS = 4000;
 /** How much of what a spot has you look at (the red bog) fills the view: seen from over it, its near half and more. */
 const LOOK_AT = { tall: 1, reach: 6.5, up: 0.42 };
+/** A thing that reaches less than this from its middle, in metres (a dog, not a tea table), is seen close, by its own size, as a stranger is (#8551). */
+const SMALL = 1;
 
 export function eveningDesk(scene: THREE.Scene, groundY: (x: number, z: number) => number, camera: THREE.Camera, tags: HTMLElement, d: Desk) {
   const view = roadView(scene, groundY, camera, tags), reached = new Set<string>();
@@ -79,7 +82,10 @@ export function eveningDesk(scene: THREE.Scene, groundY: (x: number, z: number) 
       if (look > 0) { look -= passed; return; }
       const up = walkedUp(p, open, reached)[0];
       const seen = up?.e.things.find((t) => t.id === up.spot?.look), there = up && seen && spotAt(up.e, seen);
-      if (up && there) d.turn(there, LOOK_AT, () => face(up), () => reached.delete(up.id)); else if (up) face(up);
+      if (!up) return;
+      if (!seen || !there) { face(up); return; }
+      const own = view.size(`${up.e.id}/${seen.id}`), small = own && own.reach < SMALL;
+      d.turn(small ? { x: own.x, z: own.z, yaw: there.yaw } : there, small ? ownSize(own) : LOOK_AT, () => face(up), () => reached.delete(up.id));
     },
     /** A story's next spot on the big map: every one you can start, and the one you are in. */
     pins(): MapPin[] {

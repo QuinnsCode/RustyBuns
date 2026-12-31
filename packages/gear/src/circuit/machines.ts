@@ -11,6 +11,7 @@
 // "A combined model for a bucket brigade device and its input and output filters".
 import { Biquad, butter8, chain } from "./filters.ts";
 import { Circuit, type Netlist, type Part } from "./mna.ts";
+import { Exciter, OptoLeveler } from "./outboard.ts";
 
 // @rustybuns/gear has no dependencies, so @rustybuns/util's seeded mulberry32 is copied here, not imported.
 function mulberry32(seed: number): () => number {
@@ -77,7 +78,11 @@ export type SpringSpec = { kind: "spring"; dwell: number; mix: number };
 export type TapeSpec = { kind: "tape"; time: number; repeats: number; mix: number; heads: number[] };
 export type BbdMode = "chorus" | "flanger" | "delay";
 export type BbdSpec = { kind: "bbd"; mode: BbdMode; rate: number; depth: number };
-export type LoopSpec = SpringSpec | TapeSpec | BbdSpec;
+/** `tune` is where the new harmonics start, `drive` how many there are, `mix` how much of them is added. */
+export type ExciterSpec = { kind: "exciter"; tune: number; drive: number; mix: number };
+/** `squeeze` is how far loud parts are held down, `level` the make-up after (4 adds none). */
+export type OptoSpec = { kind: "opto"; squeeze: number; level: number };
+export type LoopSpec = SpringSpec | TapeSpec | BbdSpec | ExciterSpec | OptoSpec;
 
 /** One machine in the loop: a line-level sample in, one out. `set` turns its knobs. */
 export interface Machine {
@@ -87,6 +92,8 @@ export interface Machine {
   readonly misses: number;
   /** Its LFO this far on (radians), if it has one: a stereo pair's right side runs half a turn behind. */
   turn?(radians: number): void;
+  /** Both sides at once, this one the left and `right` its twin: for a machine whose sides have to move together. */
+  pair?(right: Machine, l: Float64Array, r: Float64Array, n: number): void;
 }
 
 /**
@@ -96,9 +103,19 @@ export interface Machine {
 export interface MachineCircuits { springDriver?: Netlist; springRecovery?: Netlist; recordAmp?: Netlist }
 
 export function machine(spec: LoopSpec, sampleRate: number, circuits: MachineCircuits = {}): Machine {
-  const m = spec.kind === "spring" ? new SpringReverb(sampleRate, circuits) : spec.kind === "tape" ? new TapeEcho(sampleRate, circuits) : new Bbd(sampleRate);
+  const m = made(spec.kind, sampleRate, circuits);
   m.set(spec);
   return m;
+}
+
+function made(kind: LoopSpec["kind"], sr: number, circuits: MachineCircuits): Machine {
+  switch (kind) {
+    case "spring": return new SpringReverb(sr, circuits);
+    case "tape": return new TapeEcho(sr, circuits);
+    case "bbd": return new Bbd(sr);
+    case "exciter": return new Exciter(sr);
+    case "opto": return new OptoLeveler(sr);
+  }
 }
 
 /** A circuit as a block: its swing around where it rests. */

@@ -8,6 +8,7 @@
 // instanced mesh (or one line buffer) per kind, so a big battle costs the same few draw calls and no garbage a frame.
 // A piece can be born in the future: a hull's staged blasts are all laid down at once, each with its own fuse.
 import * as THREE from "three";
+import type { Side } from "../names.ts";
 
 /** One kind of piece: `cap` slots of `stride` floats, handed out round and round. */
 class Pool {
@@ -42,6 +43,11 @@ const SHAKES = 8;
 /** Ships whose death is a set piece: light on the hulls round it and a shake. */
 export const CAPITAL = new Set(["destroyer", "cruiser", "carrier", "station", "bulwark", "dreadnought"]);
 
+/** What a side's scraps are made of, `shade` picking one: ours pale plate and grey works, theirs rust, girder, tan and olive. */
+const SCRAP: Record<Side, readonly (readonly [number, number, number])[]> = {
+  navy: [[0.75, 0.8, 0.88], [1, 1.02, 1.05], [0.5, 0.53, 0.58], [0.95, 0.98, 1.02], [0.24, 0.36, 0.72]],
+  rim: [[0.72, 0.4, 0.24], [0.44, 0.33, 0.25], [0.95, 0.76, 0.5], [0.62, 0.38, 0.24], [0.5, 0.56, 0.38]],
+};
 const HOT = 0xfff2dc, FIRE = 0xff8a30, EMBER = 0x8a3a12, CORE = 0xffffff, SHOCK = 0xffe2b8, SHELL = 0x7fc4ff;
 
 /** A shockwave's front: a soft bright edge, nothing inside it. */
@@ -144,7 +150,7 @@ export class Blasts {
     f[o + R] = this.hex.r; f[o + G] = this.hex.g; f[o + B] = this.hex.b;
   }
   /** A shard flung out at `speed`, `size` across, tumbling, for `life` seconds. Darker the further from the core. */
-  private shard(x: number, y: number, z: number, born: number, life: number, speed: number, size: number, pool = this.debris) {
+  private shard(x: number, y: number, z: number, born: number, life: number, speed: number, size: number, pool = this.debris, side?: Side) {
     const f = pool.f, o = pool.take(), a = this.rand() * Math.PI * 2, k = speed * this.span(0.3, 1);
     f[o + X] = x; f[o + Y] = y; f[o + Z] = z;
     f[o + VX] = Math.cos(a) * k; f[o + VY] = this.span(-0.3, 0.3) * k; f[o + VZ] = Math.sin(a) * k;
@@ -153,7 +159,8 @@ export class Blasts {
     f[o + RX] = this.rand() * 6; f[o + RY] = this.rand() * 6; f[o + RZ] = this.rand() * 6;
     const spin = 3 / (1 + size * 0.05);
     f[o + WX] = this.span(-spin, spin); f[o + WY] = this.span(-spin, spin); f[o + WZ] = this.span(-spin, spin);
-    const shade = this.span(0.22, 0.5); f[o + R] = shade; f[o + G] = shade * 0.96; f[o + B] = shade * 0.92;
+    const shade = this.span(0.22, 0.5); const [cr, cg, cb] = side ? SCRAP[side][Math.floor((shade - 0.22) * 1000) % 5]! : [1, 0.96, 0.92];
+    f[o + R] = shade * cr; f[o + G] = shade * cg; f[o + B] = shade * cb;
   }
 
   /** A fighter (or a torpedo, or a shuttle) popping: a small hot flash, a puff of fire, a spray of sparks and a couple
@@ -232,7 +239,7 @@ export class Blasts {
    *  and a glow that cools where it was. A capital ship's last blast is a set piece: a core flash, a wide shockwave,
    *  light on the hulls round it and (unless `calm`) a shake for `near` (0 far off, 1 under the camera).
    *  Returns when the hull is gone, so the view can keep its model up through the breakup. */
-  hull(x: number, z: number, heading: number, r: number, capital: boolean, now: number, near: number, calm: boolean) {
+  hull(x: number, z: number, heading: number, r: number, capital: boolean, now: number, near: number, calm: boolean, side?: Side) {
     this.fired.hull++;
     const ax = Math.cos(heading), az = Math.sin(heading), bx = -az, bz = ax;
     const stages = 3 + Math.round(r / 30), fuse = 0.3 + r / 80;
@@ -242,7 +249,7 @@ export class Blasts {
       this.glow(px, py, pz, t, 0.4, r * 0.25, r * 0.7, HOT, 14);
       this.glow(px, py, pz, t + 0.04, 1.1, r * 0.35, r * 1.05, FIRE, 9);
       for (let j = 0; j < 7; j++) this.spark(px, py, pz, t, 0.7, r * 3, j % 2 ? HOT : FIRE);
-      for (let j = 0; j < 2; j++) this.shard(px, py, pz, t, 10, r * 0.35, r * this.span(0.05, 0.12));
+      for (let j = 0; j < 2; j++) this.shard(px, py, pz, t, 10, r * 0.35, r * this.span(0.05, 0.12), this.debris, side);
     }
     const end = now + fuse;
     if (!capital) {
@@ -251,8 +258,8 @@ export class Blasts {
       this.glow(x, 6, z, end + 0.3, 4.5, r * 2, r * 2.4, EMBER, 0);
       this.ring(x, 4, z, end, 0.8, r, r * 4, SHOCK, 20);
       for (let j = 0; j < 16; j++) this.spark(x, 12, z, end, 0.9, r * 4, j % 2 ? HOT : FIRE);
-      for (let j = 0; j < 6; j++) this.shard(x, 10, z, end, 10, r * 0.5, r * this.span(0.06, 0.12));
-      for (let j = 0; j < 4; j++) this.shard(x, 10, z, end, STAYS, r * 0.12, r * this.span(0.1, 0.2), this.wrecks);
+      for (let j = 0; j < 6; j++) this.shard(x, 10, z, end, 10, r * 0.5, r * this.span(0.06, 0.12), this.debris, side);
+      for (let j = 0; j < 4; j++) this.shard(x, 10, z, end, STAYS, r * 0.12, r * this.span(0.04, 0.09), this.wrecks, side);
       for (let j = 0; j < 4; j++) { const a = this.rand() * Math.PI * 2, s = this.span(4, 14); this.glow(x, 10, z, end + 0.2, this.span(2, 4), r * 0.2, r * 0.12, FIRE, 0, Math.cos(a) * s, Math.sin(a) * s); }
       return end + 0.15;
     }
@@ -265,9 +272,9 @@ export class Blasts {
     this.ring(x, 4, z, end, 1.7, r, r * 10, SHOCK, 44);
     this.ring(x, 4, z, end + 0.15, 2.4, r * 0.8, r * 6, FIRE, 0);
     for (let j = 0; j < 40; j++) this.spark(x, 14, z, end, 1.3, r * 6, j % 3 ? FIRE : HOT);
-    for (let j = 0; j < 22; j++) this.shard(x, 10, z, end, 14, r * 0.55, r * this.span(0.05, 0.14));
-    // Great pieces of the hull, slow and turning: they stay.
-    for (let j = 0; j < 10; j++) this.shard(x, 10, z, end, STAYS, r * 0.14, r * this.span(0.1, 0.34), this.wrecks);
+    for (let j = 0; j < 22; j++) this.shard(x, 10, z, end, 14, r * 0.55, r * this.span(0.05, 0.14), this.debris, side);
+    // Scraps that stay, among the great pieces of the hull itself (`wreck.ts`).
+    for (let j = 0; j < 10; j++) this.shard(x, 10, z, end, STAYS, r * 0.14, r * this.span(0.04, 0.12), this.wrecks, side);
     for (let j = 0; j < 10; j++) { const a = this.rand() * Math.PI * 2, s = this.span(6, 24); this.glow(x, 10, z, end + 0.3, this.span(3, 6), r * 0.22, r * 0.12, FIRE, 0, Math.cos(a) * s, Math.sin(a) * s); }
     this.light(x, z, end, 2.2, 9, r * 18);
     if (!calm && near > 0) this.shake(end, 0.7, near);
