@@ -29,9 +29,10 @@ function load(engine: FmEngine, p: Project) {
 }
 
 const stats = (a: Float32Array) => {
-  let peak = 0, finite = true;
-  for (const x of a) { finite &&= Number.isFinite(x); peak = Math.max(peak, Math.abs(x)); }
-  return { peak, finite };
+  let peak = 0, finite = true, flat = 0;
+  for (const x of a) { finite &&= Number.isFinite(x); peak = Math.max(peak, Math.abs(x)); if (Math.abs(x) > CEILING - 1e-6) flat++; }
+  /** `flat`: how much of it sits right at the ceiling, 0 to 1. */
+  return { peak, finite, flat: flat / a.length };
 };
 
 test("demo groove: audible, finite, under the ceiling", () => {
@@ -56,24 +57,30 @@ test("a fresh engine is silent: every track starts at gain 0", () => {
 // on its own renders the ones before it first, so each hears the same sound whatever else ran.
 const worst = { e: null as TsEngine | null, quarters: [] as Float32Array[] };
 function worstQuarter(q: number): Float32Array {
-  const e = worst.e ??= everythingAtMax();
+  const e = worst.e ??= everythingLoud();
   while (worst.quarters.length <= q) { const out = new Float32Array(SR / 2); e.render(out, SR / 4); worst.quarters.push(out); }
   return worst.quarters[q]!;
 }
-function everythingAtMax(): TsEngine {
+/** Every param at its max, but for the ones whose max makes it quiet: the two cuts, the attacks and the sidechain. With
+ *  those at their max too it peaks at 0.0000003 (#8421); like this it reaches the limiter at 17, 19 times the ceiling. */
+const QUIET_AT_MAX = [P.HICUT, P.LOCUT, P.attack(0), P.attack(1), P.attack(2), P.attack(3), P.FENV_ATTACK, P.DUCK_FROM, P.DUCK];
+function everythingLoud(): TsEngine {
   const e = new TsEngine(SR);
   e.setMaster(1);
   for (let t = 0; t < TRACKS; t++) {
-    for (let i = 0; i < NPARAMS; i++) e.setParam(t, i, 1e12);
+    for (let i = 0; i < NPARAMS; i++) e.setParam(t, i, QUIET_AT_MAX.includes(i) ? 0 : 1e12);
     e.setParam(t, P.ALGO, 3);
     for (let v = 0; v < 8; v++) e.noteOn(t, v, 20 + v * 12, 1);
   }
   return e;
 }
-for (const [q, when] of ["first", "second"].entries()) test(`worst case: every param at its max, every voice on, master full -> still under the ceiling, ${when} quarter second`, () => {
-  const { peak, finite } = stats(worstQuarter(q));
+for (const [q, when] of ["first", "second"].entries()) test(`worst case: every param at its loudest, every voice on, master full -> loud, and still under the ceiling, ${when} quarter second`, () => {
+  const { peak, finite, flat } = stats(worstQuarter(q));
   expect(finite).toBe(true);
+  expect(peak, "really loud").toBeGreaterThan(0.5);
   expect(peak).toBeLessThanOrEqual(CEILING);
+  // the clamp after the limiter would hold the peak by itself, squashing the sound flat: 39% of it with the limiter out, 0.2% with it
+  expect(flat, "turned down by the limiter, not clipped").toBeLessThan(0.05);
 });
 
 test("garbage in (NaN, Infinity, negative, out of range) never reaches the output", () => {
