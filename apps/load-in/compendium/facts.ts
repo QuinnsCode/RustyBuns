@@ -12,7 +12,7 @@ import { CABLE, FEEDER_M, type CableKind } from "../src/cables/roll.ts";
 import { MOOD_PER_MIN, PAY_PER_MIN, VENUES } from "../src/clock.ts";
 import { MAX_CREW } from "../src/crew/room.ts";
 import { TOO_LOUD } from "../src/crowd/crowd.ts";
-import { MAX_LIFT, TEAM_KG } from "../src/sim.ts";
+import { MAX_LIFT, SAND, TEAM_KG } from "../src/sim.ts";
 import { crowd, FIRST_FOLLOWING, GROW, HOUSE, kit, LADDER, newTour, PRICES, RENT, RIGS, SHRINK, TRUCK_RENT, TRUCKS } from "../src/tour.ts";
 import * as amphitheatre from "../src/venues/amphitheatre.ts";
 import * as arena from "../src/venues/arena.ts";
@@ -35,7 +35,7 @@ const mins = (s: number) => `${Math.round(s / 60)} minutes`;
 
 export const facts = {
   rungs: LADDER.length,
-  lift: { most: MAX_LIFT, team: TEAM_KG },
+  lift: { most: MAX_LIFT, team: TEAM_KG, sand: pc(SAND) },
   late: { pay: pc(PAY_PER_MIN), mood: MOOD_PER_MIN, grace: RULES.crew.grace / 60 },
   untangle: UNTANGLE_S, feeder: FEEDER_M,
   hum: { near: pc(NEAR_M), stretch: STRETCH_M },
@@ -56,7 +56,7 @@ export const facts = {
 /** What players call things here, after the word the entries use. */
 export const same = [
   ["speaker", "loudspeaker"], ["sub", "subwoofer", "bass bin", "bass speaker"], ["wedge", "monitor", "floor monitor"], ["desk", "mixer", "mixing desk", "sound board", "console", "soundboard"],
-  ["cable", "wire", "cord", "lead"], ["mic", "microphone"], ["gig", "show", "concert"], ["crowd", "audience", "punters", "fans"], ["truck", "van", "vehicle"],
+  ["cable", "wire", "cord", "lead"], ["mic", "microphone"], ["gig", "show", "concert"], ["crowd", "audience", "punters", "fans"], ["truck", "van", "vehicle", "lorry"],
   ["pay", "money", "cash", "earn", "wage"], ["doors", "opening time"], ["curfew", "closing time"], ["feedback", "howl", "squeal", "screech", "whistling"], ["hum", "buzz", "humming", "buzzing"],
   ["breaker", "fuse", "blackout"], ["power", "electricity", "electric", "mains"], ["turntable", "record player", "vinyl"], ["bass", "low end", "low rumble"], ["generator", "genny"], ["ramp", "cable cover"], ["strike", "pack up", "tear down", "load out"], ["venue", "level", "map"], ["bar", "pub"], ["arena", "hall", "stadium"], ["sign in", "sign up", "register", "log in"],
   ["friend", "mate", "buddy", "multiplayer", "co-op"], ["ink", "tattoo"], ["heavy", "weight", "weigh"], ["loud", "volume", "noise"],
@@ -88,7 +88,7 @@ const CALLED: Record<string, { also?: string[]; for?: string }> = {
   "mic-kick": { also: ["bass drum mic"], for: "Lies in the kick drum. Needs no phantom power." },
   "stage-box-12": { also: ["snake"], for: "The band's mics plug in here, and one snake carries them all to the desk." },
   "snake-fan-12": { for: "The desk end of the snake: twelve tails, into the channels in order." },
-  "sand-cart": { for: "Carries the generator over sand." }, "sand-dolly": { for: "Carries a whole dance stack over sand." },
+  "sand-cart": { for: "Carries the generator over sand." }, "sand-dolly": { also: ["shift a speaker tower", "push the stack", "move the wall"], for: "Carries a whole dance stack over the desert's sand. F on it pushes the lot, at a crawl." },
   "jerry-can-20l": { also: ["petrol", "gas", "fuel can", "refuel"], for: "F on the generator pours it in." },
   "bar-cooler": { also: ["fridge"], for: "The bigger bar's own, always on circuit 3. Trip it and the warm drinks cost you." },
   "line-array-box": { also: ["flown speaker", "hanging speaker"], for: "Hangs in a column from the roof. Two people or a crew carry it." },
@@ -139,7 +139,7 @@ const about = (t: string, also: string[], job: string) => ({ t, also, job });
 /** Each level's job in a crew's words. A new rung needs a line here: the check says which is missing. */
 const JOB: Record<string, { t: string; also: string[]; job: string }> = {
   "first-gig": about("The first gig", ["first level", "tutorial", "start of a career", "where do I start", "singer", "wire a sound board"], "A small room and one singer. Rack by the stage, power to the rack and the desk, mic into the desk with 48 V on (V), desk to amp, amp to wedge. Desk on first, amp last. Enter is doors."),
-  "band-night": about("Band night", ["three-piece", "input list", "second level"], "A three-piece in a bar, and the job is their inputs: each mic and the DI on its tape mark, into the stage box, the snake to the desk, then a line check (L) to find tonight's faults."),
+  "band-night": about("Band night", ["three-piece", "input list", "second level", "instruments already set up"], "A three-piece in a bar. Their drums, bass amp and guitar combo are already set up, and the job is their inputs: each mic and the DI on its tape mark, into the stage box, the snake to the desk, then a line check (L) to find tonight's faults."),
   "dive-bar": about("The dive bar", ["small bar", "dive", "brick"], "A narrow brick room with neon. Put two tops on their stands, aim them at the crowd and keep the bar quiet enough for the staff to hear orders. H shows the heat map."),
   "bigger-bar": about("The bigger bar", ["club", "cooler", "circuits", "second bar", "larger bar"], "Passive tops off an amp rack, two powered subs and two wedges, on four wall circuits. The bar's cooler is always on circuit 3, so keep the rack off it. Reset a tripped breaker at the panel on the right wall with B."),
   park: about("The community event in the park", ["park", "outdoors", "neighbours", "Saturday"], "A tent on the grass with no wall power. Push the generator in, fuel it for the day, ramp the paths, add a third speaker for the back rows, and keep the houses across the road quiet."),

@@ -26,12 +26,12 @@ Two hands and forearms that close round a handle, a plug or a coil. What you car
 One simple figure for each person, filling from the stage and dancing on the beat where the sound is right. They have no faces or arms yet; how they should look is a question for the owner.
 
 ## The dive bar's look
-`lore` · also: brick, stools, taps, exit sign, curtain · see: src/venues/dive-bar-dress.ts
+`lore` · also: brick, stools, taps, exit sign, curtain, decor, grubby, little pub, walls, inside · see: src/venues/dive-bar-dress.ts
 
 Brick walls, a tile floor, a black ceiling with its duct, stools, taps and bottles at the counter, a curtain and a mic on the stage, and a street door with an EXIT sign. It is the most finished room; most others are still plain.
 
 ## The amphitheatre's look
-`lore` · also: golden hour, sandstone, sunset, steps · see: src/venues/amphitheatre-view.ts
+`lore` · also: golden hour, sandstone, sunset, steps, what is the light like, between the giant rocks · see: src/venues/amphitheatre-view.ts
 
 Golden hour: great slanted sandstone slabs, a low sun, seventy stone steps, and a third rock behind the stage.
 

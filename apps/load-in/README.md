@@ -175,7 +175,7 @@ eqosys lists the game (`APPS` in `apps/eqosys/src/apps.ts`) at its live address.
 Signed in, **Make a party** gives a code to hand out; friends type it in **Join**. The host's **Start** seats everyone
 (`state().party.seat`) and puts everyone in one crew room on the level the host is on (`?room=CODE` in the address does
 the same). You see each other, and gear one of you moves is moved for everyone. Anything 30 kg or more (a sub, the bar's
-cooler) takes two: F on it takes one end, and your friend's F on it takes the other. It comes up between you at
+cooler) can take two: F on it takes it, and your friend's F on it takes the other end. It comes up between you at
 the pace of half its weight, and neither of you can walk off from the other, so you walk it the same way. Over 50 kg one
 person can't lift it at all. Light gear someone holds is theirs until they set it down. Cables are shared too: one of
 you takes a cable out of the case to the wall while another walks its far end to the speaker and lays the ramp, and

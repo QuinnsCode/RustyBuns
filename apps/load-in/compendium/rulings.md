@@ -3,9 +3,9 @@
 Each with its date. A later one beats an earlier one. Eight taste questions are still on the owner's desk: see `open.md`.
 
 ## Almost the real job
-`ruling` · also: why so realistic, real numbers, simulator, flight sim, vision · see: notes/game-ideas/3-studio-and-roadie.md · ruled: 2026-11-16
+`ruling` · also: why so realistic, real numbers, simulator, flight sim, vision, through your own eyes, from behind, camera, first person · see: notes/game-ideas/3-studio-and-roadie.md · ruled: 2026-11-16
 
-A first-person sim, real enough to almost be the job: you pick up the speaker, pull the cable across the floor and lay the ramps. Weight, length, ohms, dB and breakers are real numbers.
+A first-person sim (an earlier pick was over the shoulder), real enough to almost be the job: you pick up the speaker, pull the cable across the floor and lay the ramps. Weight, length, ohms, dB and breakers are real numbers.
 
 ## A dial down to cozy
 `ruling` · also: why is there an easy mode, relaxed, home base · see: src/assists.ts · ruled: 2026-11-16

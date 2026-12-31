@@ -4,9 +4,9 @@ Written by hand; the numbers in braces come from the code through `facts.ts`, wh
 of gear, cable, speaker family, venue and stop of the dial. Ask it with `bun run compendium load-in "..."`.
 
 ## What Sound Guy Simulator is
-`mechanic` · also: about, what kind of game, pitch, roadie, Load In · see: README.md
+`mechanic` · also: about, what kind of game, pitch, roadie, Load In, different from other music games, rhythm game, hit the note in time · see: README.md
 
-You are the roadie, in first person. Carry in the speakers and cables, wire them, aim them, open the doors, then pack it all back in the truck. The weights, cable lengths, breakers and sound are real numbers. It was called Load In until 2026-11-17, and its folder still is.
+You are the roadie, in first person. Carry in the speakers and cables, wire them, aim them, open the doors, then pack it all back in the truck. The weights, cable lengths, breakers and sound are real numbers. Nothing is scored on hitting a beat: a wiring mistake is a sound you hear. It was called Load In until 2026-11-17, and its folder still is.
 
 ## A night, start to finish
 `mechanic` · also: what do I do, goal, how to play, the loop, steps · see: README.md, src/tour.ts
@@ -43,8 +43,13 @@ Anything of {lift.team} kg or more can take two. Your F takes one end, your frie
 
 Sign in, press Make a party and hand out the code; friends type it in Join. Start puts up to {crew} of you in one room on the host's level. Gear, cables, switches and the decks are shared. You don't need an account to play alone. On your own machine `bun run dev` has no crew room: use `bun run edge:dev`.
 
+## Walking on sand
+`mechanic` · also: slow in the desert, harder to walk, hard floor, ground, wheels sink · see: src/sim.ts#SAND
+
+Sand slows every step to {lift.sand}% of your pace on a hard floor. Small wheels dig in, so gear crosses on a cart or dolly with balloon tyres. Only the desert has sand.
+
 ## Running a cable
-`mechanic` · also: plug in, connect, wire up, roll, bowl, throw, unroll · see: src/cables/cables.ts, src/cables/roll.ts
+`mechanic` · also: plug in, connect, wire up, roll, bowl, throw, unroll, get a wire out of its box, across the room · see: src/cables/cables.ts, src/cables/roll.ts
 
 F at the cable case lifts a roll. F at a jack plugs its end. Hold Space and let go to bowl the roll: it pays out as it goes, and a heavy one stops sooner. Pick it up where it stopped and plug the other end. The spare stays coiled at the jack. At its full length a cable stops you.
 
@@ -84,7 +89,7 @@ A mic, guitar or snake line that lies within {hum.near} cm of a mains cord for {
 A cable across a walkway is a trip hazard until a cable ramp goes over it. Your card names them.
 
 ## Tripping a breaker
-`mechanic` · also: power keeps cutting out, power went out, blackout, overload, too much on one circuit, reset, amps · see: src/venues/bigger-bar.ts#resetBreaker
+`mechanic` · also: power keeps cutting out, power went out, blackout, overload, too much on one circuit, reset, amps, get the power back, cuts out, panel · see: src/venues/bigger-bar.ts#resetBreaker
 
 Each circuit has a 15 or 20 A breaker. Too much on one and it trips, and everything on it goes quiet. In the bigger bar walk to the panel on the right wall, press B, then move a plug to another circuit. On Cozy they never trip.
 
@@ -109,7 +114,7 @@ H paints the floor with how loud it is at each spot. At the desert and the festi
 In the dive bar the crowd should hear {bar.target} dB, within {bar.window}, and the bar at least {bar.gap} dB less. [ and ] move the master fader. Bigger rooms want their own level, and the card says it. {bar.pass} points pass there.
 
 ## The crowd changes the sound
-`mechanic` · also: sounded fine at soundcheck, full room, back went quiet, bodies, dull · see: src/crowd/crowd.ts
+`mechanic` · also: sounded fine at soundcheck, full room, back went quiet, bodies, dull, sounded great empty, packed, everyone inside, can't hear at the back · see: src/crowd/crowd.ts
 
 Bodies soak up the highs and block the way to the back, a full room rings less, and the crowd makes its own noise. So what passed at soundcheck can be too quiet after the doors. Raise the tops over the heads and add a little fader.
 
@@ -139,9 +144,9 @@ L at the desk has each player play alone, so you hear what their channel carries
 The mic hears its own wedge, and past a point one note rings. It is worked out, not scripted. Turn the wedge (Q and E beside it), lower the send, or at the desk find the note with J and K and notch it with N. {show.notches} notches a channel.
 
 ## Mixing the band
-`mechanic` · also: faders, channels, run the show, solo, crowd meter, balance · see: src/venues/show.ts
+`mechanic` · also: faders, channels, run the show, solo, crowd meter, balance, singer wants to hear their own voice, more of me, send · see: src/venues/show.ts
 
-At the desk 1 to 5 pick a channel, [ and ] its fader, ; and ' its wedge send, comma and full stop its trim. The crowd meter climbs while each part is within {show.window} dB of what the song wants; push the guitar {show.solo} dB for its solo. Only at `?level=show`: a tour night doesn't put you on the desk yet.
+At the desk 1 to 5 pick a channel, [ and ] its fader, ; and ' its send to the singer's wedge (how much they hear of themselves), comma and full stop its trim. The crowd meter climbs while each part is within {show.window} dB of what the song wants; push the guitar {show.solo} dB for its solo. Only at `?level=show`: a tour night doesn't put you on the desk yet.
 
 ## Tuning the PA
 `mechanic` · also: measurement mic, pink noise, subs late, thin low end, alignment, delay · see: src/venues/tune.ts
@@ -154,7 +159,7 @@ Before doors at the show, O sets a measuring mic out front, V at the desk opens 
 At the show's guitar amp 1 to 5 pick a knob (gain, bass, mid, treble, master) and [ and ] turn it. The guitar you hear all night is a clean recording run through that amp's real circuit, in a Web Worker so the picture never stutters.
 
 ## Fuel
-`mechanic` · also: petrol, music died in the night, generator ran out, jerry can, power died, how long will it run · see: src/venues/park.ts#pour, src/venues/desert.ts
+`mechanic` · also: petrol, top up, fill the tank, makes electricity, music died in the night, generator ran out, jerry can, power died, how long will it run · see: src/venues/park.ts#pour, src/venues/desert.ts
 
 The card shows the hours left at the load you have plugged in; more load burns faster. F on the generator with a can in your hands pours it in. The park's day is {park.hours} hours, the desert's night {desert.hours}. Out of fuel, the music stops and the score drops: the desert's own tank dies at about 3 am.
 
@@ -162,6 +167,11 @@ The card shows the hours left at the load you have plugged in; more load burns f
 `mechanic` · also: noise complaint, houses, too loud outside, limit, spill · see: src/venues/park.ts#SPILL_LIMIT, src/venues/festival.ts, src/venues/desert.ts
 
 The park's houses allow {park.limit} dB, the desert's camp {desert.camp}, the festival's houses {fest.house}, the amphitheatre's {amphi.house}. Aim, tilt and turn away from them before you pull the fader down.
+
+## The third speaker in the park
+`mechanic` · also: spare speaker, fill, extra top, grass, back rows can't hear · see: src/venues/park.ts, README.md
+
+The two tops at the tent can't reach the back rows through the crowd without the houses hearing more. Set the third past the lakeside path, turned back toward the stage with its back to the road. It takes the generator's spare outlet and the mixer's third output, with a ramp where the cable crosses the path.
 
 ## Bins in a line
 `mechanic` · also: where to put the subs, bass is patchy, no bass in the middle, spread subs · see: src/venues/desert.ts
@@ -194,9 +204,9 @@ Speakers down the floor for the back rows. Sound takes time to reach them, so de
 At the small arena carry a box under a point and press G to pin it. K sets the pins, I checks the weight against the roof's limit, O runs the motor, and only with you {small.clear} m clear. Eight boxes fit a main point; nine don't.
 
 ## The arena's crew
-`mechanic` · also: hired hands, helpers, send them, workers, too heavy · see: src/venues/arena.ts#crewTick
+`mechanic` · also: hired hands, helpers, send them, workers, too heavy, do they get paid, wages · see: src/venues/arena.ts#crewTick
 
-Four hired hands in hi-vis. 1 to 6 pick a hanging point, then K on a box sends them there with it, two to a box. K on anything else tags it, and K again sends it to where you stand.
+Four hired hands in hi-vis. 1 to 6 pick a hanging point, then K on a box sends them there with it, two to a box. K on anything else tags it, and K again sends it to where you stand. Nobody is hired or paid on the tour yet.
 
 ## Three power legs
 `mechanic` · also: company switch, share the load, balance phases, distro · see: src/venues/arena.ts#LEGS, src/venues/festival.ts
@@ -223,6 +233,11 @@ Unplug it, carry an end to the case, press F, then Q (over) and E (under) in tur
 
 Front to back, each piece tight against the wall or the piece in front, heavy under light. One with a gap in front slides on the drive, and a heavy one on a lighter one crushes it. Step out and press T. The card says what slid; today that costs you nothing.
 
+## Where the truck waits
+`mechanic` · also: parked, lorry, dock, trailer, where is the truck · see: README.md, src/venues/arena.ts, src/venues/small-arena.ts
+
+Outside with its back open. At the two arenas it is backed up to the dock, a trailer at the big one. In the park it is at the gate, and at the desert it stops at the end of the track.
+
 ## Curfew
 `mechanic` · also: out late, still loading, not gone in time, fine, load-out timer, how long to pack · see: src/clock.ts#curfew
 
@@ -239,7 +254,7 @@ L starts the load-out and its clock. Each minute past curfew the venue takes a f
 You start with {tour.first} friends. The room brings {tour.house}% of what it holds, and your following fills the rest. A good night adds up to {tour.grow}% of tonight's crowd; a poor one loses {tour.shrink}% of your following. Pay goes by the heads in the room.
 
 ## Rent or buy
-`mechanic` · also: missing gear, shop, afford, cash, own, home base · see: src/tour.ts#ready
+`mechanic` · also: missing gear, shop, afford, cash, own, home base, don't own the kit, stuck without gear, next job · see: src/tour.ts#ready
 
 A new tour has ${tour.cash}, the garage's gear and a hatchback. Gear you lack is rented for the night at {tour.rent}% of its price, and a bigger truck at {tour.truckRent}%, out of the pay. Buy at home base in the menu. Nothing wears out or sells back.
 
@@ -293,7 +308,17 @@ The tour, the dial and your look are kept in this browser; no account. A page op
 
 `window.loadIn` walks, carries, plugs and strikes, and `state()` says everything about the level. From the repo: `bun run probe load-in "/?level=dive-bar"`.
 
-## Where the code is
-`mechanic` · also: which file handles lifting, speaker models, shapes, files, source, developer, which file, add a venue · see: README.md, src/sim.ts
+## Running it on your own machine
+`mechanic` · also: install, start it, run locally, what do I type, developer, desktop app · see: README.md, package.json
 
-`src/sim.ts` is walking and carrying; `src/cables/` cables; `src/venues/` one file for each venue's rules and one `-view` for its page; `src/tour.ts` the ladder and money; `src/crowd/`, `src/crew/`, `src/audio/`. The gear and the sound maths are `packages/gear`; what a speaker looks like is `packages/models`.
+In `apps/load-in`: `bun install`, then `bun run dev` for the browser or `bun run desktop:dev` for the desktop app. For a crew room use `bun run edge:dev`.
+
+## What runs on a server
+`mechanic` · also: hosting bill, cost to run, cloud, swamp the server, endless rooms, abuse, limits · see: src/edge/worker.ts, src/edge/world.ts, notes/game-ideas/3-studio-and-roadie.md, notes/SECURITY_AUDIT.md
+
+Almost nothing: the page is static files, and the sound and circuits run on the player's machine. The plan put nothing new on the bill. Only a party uses the server: one crew room for each level and code. It opens rooms only on the game's own levels and limits how many new ones an address can open, so nobody can make endless ones.
+
+## Where the code is
+`mechanic` · also: which file handles lifting, vehicle prices, order of jobs, audience, speaker models, shapes, files, source, developer, which file, add a venue · see: README.md, src/sim.ts
+
+`src/sim.ts` is walking and carrying; `src/cables/` cables; `src/venues/` one file for each venue's rules and one `-view` for its page; `src/tour.ts` the ladder, truck prices and money; `src/crowd/crowd.ts` whether people come closer, step back or leave; `src/crew/`, `src/audio/`. The gear and the sound maths are `packages/gear`; what a speaker looks like is `packages/models`.

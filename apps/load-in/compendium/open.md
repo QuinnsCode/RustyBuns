@@ -59,7 +59,7 @@ Leaving after the doors without packing is free today, and so is gear that slid 
 There is one booking at a time. Should there be offers to choose from?
 
 ## Do you ever own the big rig, or hire a crew?
-`open` · also: buy an arena PA, wages, hire people · see: src/tour.ts#PRICES
+`open` · also: buy an arena PA, wages, hire people, helpers get paid · see: src/tour.ts#PRICES
 
 Past the park the PA is the house's, and the crew on the card is only a number. Should you own one and pay people?
 
