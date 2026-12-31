@@ -3,6 +3,8 @@
 // collar, shoulder boards, the tab, the armband, a helmet, a hood) is hung on its bones here, so it moves with them.
 import * as THREE from "three";
 import { HEROES, human, measure, type BoneName, type Build, type Dims, type Human, type Palette } from "@rustybuns/models/human";
+import { wear } from "./faces.ts";
+import { gripOf, hold } from "./stances.ts";
 import type { dressOf } from "./wardrobe.ts";
 
 export type Dress = NonNullable<ReturnType<typeof dressOf>>;
@@ -47,6 +49,30 @@ function wrap(rings: [number, number, number, number][], gap: number, shut = gap
   return g;
 }
 
+/** A band round the arm on `bone`, cut out of the sleeve itself between two heights and lifted off it, so it fits any arm. */
+function sleeve(h: Human, bone: BoneName, y: number, half: number, lift: number): THREE.BufferGeometry {
+  const g = h.mesh.geometry, pos = g.getAttribute("position"), nor = g.getAttribute("normal"), index = g.getIndex()!, out: number[] = [], soft: number[] = [];
+  const on = g.getAttribute("skinIndex"), share = g.getAttribute("skinWeight"), arm = h.mesh.skeleton.bones.indexOf(h.bones[bone]);
+  const held = (v: number) => (on.getX(v) === arm ? share.getX(v) : 0) + (on.getY(v) === arm ? share.getY(v) : 0) > 0.5;
+  type P = [THREE.Vector3, THREE.Vector3];
+  const cut = (poly: P[], level: number, up: number): P[] => poly.flatMap((a, i) => {
+    const b = poly[(i + 1) % poly.length]!, da = (a[0].y - level) * up, db = (b[0].y - level) * up, keep: P[] = da >= 0 ? [a] : [];
+    if (da >= 0 !== db >= 0) { const t = da / (da - db); keep.push([a[0].clone().lerp(b[0], t), a[1].clone().lerp(b[1], t)]); }
+    return keep;
+  });
+  for (let i = 0; i < index.count; i += 3) {
+    const three = [0, 1, 2].map((n) => index.getX(i + n));
+    if (!three.every(held)) continue;
+    let poly = three.map((v): P => [new THREE.Vector3().fromBufferAttribute(pos, v), new THREE.Vector3().fromBufferAttribute(nor, v)]);
+    poly = cut(cut(poly, y - half, 1), y + half, -1);
+    for (let n = 1; n + 1 < poly.length; n++) for (const [p, m] of [poly[0]!, poly[n]!, poly[n + 1]!]) { out.push(p.x + m.x * lift, p.y, p.z + m.z * lift); soft.push(m.x, m.y, m.z); }
+  }
+  const band = new THREE.BufferGeometry();
+  band.setAttribute("position", new THREE.Float32BufferAttribute(out, 3));
+  band.setAttribute("normal", new THREE.Float32BufferAttribute(soft, 3));
+  return band;
+}
+
 /** Everything over the human's own clothes, placed on the body at rest and hung on the bone it moves with. */
 function dressed(h: Human, d: Dims, dress: Dress): void {
   const { uniform: u, body } = dress, k = d.k, t = d.torso, navy = u.side === "navy";
@@ -65,7 +91,7 @@ function dressed(h: Human, d: Dims, dress: Dress): void {
     // belted at the waist, flaring to a hem under the knee (to the boots for state dress and the Speaker), open in front
     const hem = d.height * (u.insignia === 4 ? 0.09 : 0.2), top = t.crest.y - 0.004 * k, w = t.crest.w + 0.02 * k, f = t.crest.f + 0.02 * k, b = t.crest.b - 0.02 * k;
     const leg = k * (1 + 0.2 * d.fat + 0.1 * d.mu) * (1 + d.style.thighs);   // the coat clears the thighs, however thick
-    const hip = Math.max(t.hip.w + 0.03 * k, d.hipX + 0.1 * leg), hf = Math.max(t.hip.f + 0.035 * k, 0.108 * leg), hb = Math.min(t.hip.b - 0.035 * k, -0.112 * leg), low = hip * 1.28;
+    const hip = Math.max(t.hip.w + 0.03 * k, d.hipX + 0.1 * leg), hf = Math.max(t.hip.f + 0.05 * k, 0.126 * leg), hb = Math.min(t.hip.b - 0.035 * k, -0.112 * leg), low = hip * 1.28;
     hang("hips", wrap([[top, w, f, b], [t.hip.y, hip, hf, hb], [(t.hip.y + hem) / 2, (hip + low) / 2, Math.max(0.165 * k, hf + 0.035 * k), Math.min(-0.2 * k, hb - 0.03 * k)], [hem, low, Math.max(0.2 * k, hf + 0.06 * k), -0.27 * k]], 0.3, 0), cloth(u.body, THREE.DoubleSide), 0, 0, 0, "coat");
     const nb = t.neckBase, nm = t.neckMid;
     hang("chest", wrap([[nb.y - 0.012 * k, nb.w + 0.02 * k, nb.f + 0.02 * k, nb.b - 0.012 * k], [nm.y - 0.012 * k, nm.w + 0.024 * k, nm.f + 0.02 * k, nm.b - 0.026 * k]], 1.1), cloth(shade(u.body, 0.85), THREE.DoubleSide), 0, 0, 0, "collar");
@@ -86,14 +112,10 @@ function dressed(h: Human, d: Dims, dress: Dress): void {
     hang("chest", box(0.062, 0.05, 0.012), mark, x, y, z, "mark").rotation.set(-0.12, 0.42, 0);
     for (let i = 0; i < u.insignia; i++) hang("chest", box(0.042, 0.006, 0.006), pip, x + 0.003 * k, y + (0.014 - i * 0.011) * k, z + 0.007 * k).rotation.set(-0.12, 0.42, 0);
   } else {
-    const r = 0.05 * k * (1 + 0.16 * d.fat + 0.2 * d.mu) * (1 + d.style.upperArms) + (padded(u) ? 0.03 : 0.012) * k;
-    hang("armL", new THREE.CylinderGeometry(r, r * 0.96, 0.065 * k, 20, 1, true), cloth(u.mark, THREE.DoubleSide), d.shoulderX, d.shoulderY - 0.5 * d.upper, -0.012 * k, "mark");
+    hang("armL", sleeve(h, "armL", d.shoulderY - 0.5 * d.upper, 0.032 * k, 0.005 * k), cloth(u.mark), 0, 0, 0, "mark");
     for (let i = 0; i < u.insignia; i++) hang("chest", new THREE.TorusGeometry(0.011 * k, 0.0035 * k, 6, 12), pip, d.shoulderX * (0.52 + i * 0.13), t.shoulder.y + (0.012 - i * 0.008) * k, t.shoulder.f * 0.8 + thick);
   }
-  if (dress.band) for (const [bone, s] of [["foreR", -1], ["foreL", 1]] as const) {
-    const r = k * (0.029 + 0.0165 * d.style.forearms + 0.0025 * d.mu + 0.017);
-    hang(bone, new THREE.CylinderGeometry(r * 1.06, r, 0.03 * k, 18, 1, true), cloth(dress.band, THREE.DoubleSide), s * d.shoulderX, d.shoulderY - d.upper - 0.8 * d.fore, -0.012 * k, "band");
-  }
+  if (dress.band) for (const bone of ["foreR", "foreL"] as const) hang(bone, sleeve(h, bone, d.shoulderY - d.upper - 0.8 * d.fore, 0.016 * k, 0.004 * k), cloth(dress.band), 0, 0, 0, "band");
   if (u.id === "uni.navy.armor") for (const [n, s] of [["R", -1], ["L", 1]] as const) {
     // a plate over each shoulder and one round each forearm
     const x = s * d.shoulderX, r = 0.074 * k * (1 + 0.6 * d.style.upperArms), f = 0.045 * k * (1 + 0.8 * d.style.forearms);
@@ -108,6 +130,7 @@ function dressed(h: Human, d: Dims, dress: Dress): void {
     const geo = new THREE.SphereGeometry(0.15 * d.hs, 28, 18, Math.PI / 2 + 0.85, Math.PI * 2 - 1.7, 0, 2.5);
     hang("head", geo, cloth(shade(u.body, 0.75), THREE.DoubleSide), 0, d.eye + 0.01 * d.hs, d.headZ - 0.012 * k, "hood").scale.set(0.9, 1.1, 1.05);
   }
+  wear(h, d, { body, marks: body.marks ?? [] }, hang);
 }
 
 /** One of the cast on the stage: `at` stands or walks them at second `t` of a path, the same every time it is asked. */
@@ -123,8 +146,9 @@ export const crewIn = (root: THREE.Object3D): Crew | undefined => {
 /** A person in their build and uniform, feet at the origin, facing +z. `pushed` false leaves the build's proportions as
  *  people measure (the lineup's "before"). */
 export function stand(dress: Dress, pushed = true): THREE.Group {
-  const { style, ...plain } = buildOf(dress), build: Build = style && pushed ? { ...plain, style } : plain, { uniform: u, body } = dress, d = measure(build);
-  const h = human(build, { top: padded(u) ? "puffer" : "shirt", hair: body.hat === "helmet" ? "bald" : body.hair, hat: body.hat === "cap" ? "cap" : "none" }, colours(dress), body.seed);
+  const { style, ...plain } = buildOf(dress), { uniform: u, body } = dress, [gripR, gripL] = body.stance ? gripOf(body.stance) : [0.3, 0.3];
+  const build: Build = style && pushed ? { ...plain, style: { ...style, gripR, gripL } } : plain, d = measure(build);
+  const h = human(build, { top: padded(u) ? "puffer" : "shirt", hair: body.hat === "helmet" ? "bald" : body.hair, hat: body.hat === "cap" && !body.marks?.includes("bandana") ? "cap" : "none" }, colours(dress), body.seed);
   h.mesh.name = "uniform";
   dressed(h, d, dress);
   crews.set(h.root, {
@@ -134,7 +158,10 @@ export function stand(dress: Dress, pushed = true): THREE.Group {
       let phase = 0;
       for (let s = STEP; s <= t; s += STEP) phase += (Math.sqrt(pace(s)) * STEP) / (h.height * 0.7);
       h.stride(phase);
-      h.pose({ speed: pace(t) }, 0);
+      const speed = pace(t);
+      h.pose({ speed }, 0);
+      // the stance lets go as they set off, and takes hold again as they stop
+      if (body.stance) hold(h, d, body.stance, 1 - THREE.MathUtils.smoothstep(speed, 0, 0.6), u.coat);
       const breath = Math.sin(t * 1.25 + body.seed), glance = Math.sin(t * 0.43 + body.seed * 2);
       h.bones.chest.rotation.x -= 0.012 * breath;
       h.bones.head.rotation.y += 0.05 * glance;

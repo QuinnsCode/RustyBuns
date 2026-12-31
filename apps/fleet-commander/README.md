@@ -251,6 +251,10 @@ bay by bay (some bays open), ochre tanks, hazard stripes on the ram, red daubs a
 builder Mac and writes stills and a triangle report to `blender/out/hulls/`. `ships.html?ship=cruiser&hull=sheet`
 shows the old pieces to compare. Test: `test/hull-glb.test.ts`.
 
+**A ship breaks into her own hull** (`src/view/wreck.ts`): when the last blast goes, her model is swapped for three to five
+scorched pieces cut from it, which drift apart for 90 seconds among scraps in her side's colours. At most ten wrecks are up
+at once. Test: `test/wreck.test.ts`.
+
 **Explosions:** read off the sim's own events (`boom`, `torphit`, `bigboom` in `w.fx`), so the sim stays seeded and
 DOM-free; the scatter is the view's own, seeded by the event's number, so a replay blows up the same way. A fighter
 pops (a flash, sparks, two splinters, as big beside it as the craft are drawn at that zoom); a torpedo hit throws a
@@ -341,8 +345,10 @@ The game plays each scene once a run at its moment (`beat()` in `src/story/mount
 
 People are dressed from `src/story/wardrobe.json`, one uniform per rank per side
 ([how to re-dress someone](public/assets/README.md#wardrobe)). Until a person has a GLB, `src/story/crew.ts` draws them:
-the shared human in the heroic build their `body` names, with their coat, rank and hat on its bones. They stand, breathe
-and walk by the second, so any second of a scene draws the same. `FACING` in `src/story/anchors.ts` says which way
+the shared human in the heroic build their `body` names, with their coat, rank and hat on its bones. `stance` on
+their `body` says how they stand (`src/story/stances.ts`: a hand is put at a place on their own body, so one stance fits
+every build) and `marks` what tells them apart across a room (`src/story/faces.ts`: a beard, a scar, glasses, what they
+carry). A stance lets go when they walk. They stand, breathe and walk by the second, so any second of a scene draws the same. `FACING` in `src/story/anchors.ts` says which way
 someone at an anchor looks. `bun run wardrobe lineup` shows everyone at one height line.
 
 | Scene | When |
