@@ -8,6 +8,7 @@ import type { Prop, Vehicle } from "../road.ts";
 import { eveningProp, GLOWS } from "./evening-props.ts";
 import { modelled, roadModel } from "./road-things.ts";
 import type { Ask, Built } from "./road-things-worker.ts";
+import { placeTag } from "./tag-place.ts";
 
 export interface RoadThing { id: string; x: number; z: number; yaw: number; name: string; sub: string; crew?: Vehicle; prop?: Prop; /** Metres off the ground. */ up?: number; /** Turns this fast, radians a second. */ spin?: number }
 const SEE_R = 170, TAG_R = 40;
@@ -203,7 +204,7 @@ export function roadView(scene: THREE.Scene, groundY: (x: number, z: number) => 
         at.set(t.x, y + (t.crew ? 2.75 : 2.3), t.z).project(camera);
         const show = t.name !== "" && d < TAG_R && at.z < 1 && Math.abs(at.x) <= 1 && Math.abs(at.y) <= 1;
         if (u.tag.hidden === show) u.tag.hidden = !show;
-        if (show) { u.tag.style.left = `${((at.x + 1) / 2) * innerWidth}px`; u.tag.style.top = `${((1 - at.y) / 2) * innerHeight}px`; }
+        if (show) placeTag(u.tag, at);
       }
     },
     /** Thing `id` as built, a pedlar and their cart or a pie: its middle on the ground, how tall it stands, how far it reaches. Undefined while it is not up. */

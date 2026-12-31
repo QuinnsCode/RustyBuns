@@ -48,6 +48,7 @@ import { HUNTS, isleHunts, stageOf, waiting } from "./hunts.ts";
 import { beside, DOORSTEP, line as townLine, onLot, outside, roomAt, roomNames, step as townStep, toLocal, toWorld, TOWNS, type Town } from "./towns.ts";
 import { buildTown } from "./town-view.ts";
 import { atCache, outsidePen, CAVES, metAt, MOUTH as CAVE_MOUTH, outside as caveOutside, pace as cavePace, step as caveStep, toWorld as caveToWorld, chamberAt, floors, landing, type Cave, type P3, caveOf, ropeOf, ROPED, BODY as CAVE_BODY } from "./caves.ts";
+import { placeTag } from "./tag-place.ts";
 import { buildCave, type CaveRoom, glowMap } from "./cave-view.ts";
 import { HOLE_UP, holedStone, stony } from "./stony.ts";
 import { again, beastsOf, LOCKS, newRun, pass, PASSED, play, skipTo, solve, type Lock, type Run } from "./locks.ts";
@@ -1155,7 +1156,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
     const hunt = c.den.startsWith("hunt:") ? HUNTS.get(c.den.slice(5)) : undefined;
     tagEl.innerHTML = `<b>${NIGHT.has(c.id) && !hide ? icon("moon") : ""}${hunt ? esc(hunt.title) : hide ? "???" : esc(creature(c.id).name)}</b><small>${hide ? `${icon("circle-help")}unknown${unmet ? ` · Lv ${c.level}` : ""}` : `${t} · Lv ${c.level}${hooks.owns(c.id) ? "" : ` · ${icon("sparkle")}new`}`}</small>${(() => { const w = hide ? "" : hooks.gapTag?.(c.level) ?? ""; return w ? `<em class="gap">${esc(w)}</em>` : ""; })()}`;
     tagEl.hidden = false;
-    tagEl.style.left = `${((p.x + 1) / 2) * innerWidth}px`; tagEl.style.top = `${((1 - p.y) / 2) * innerHeight}px`;
+    placeTag(tagEl, p);
   }
 
   function refresh(animate = false) {
@@ -1291,9 +1292,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
     if (!f || !p || p.z >= 1 || Math.abs(p.x) > 1 || Math.abs(p.y) > 1) { roadEl.hidden = true; roadFor = 0; return; }
     if (roadFor !== f.g.n) { roadFor = f.g.n; roadEl.innerHTML = `<b>${icon("lock")}${esc(f.g.name)}</b><small>${esc(whatOpens(f.g))}</small>`; }
     roadEl.hidden = false;
-    // Kept on screen: near an edge, or on a phone, the point itself may sit under the label's half width.
-    const hw = roadEl.offsetWidth / 2 + 8, x = ((p.x + 1) / 2) * innerWidth, y = ((1 - p.y) / 2) * innerHeight;
-    roadEl.style.left = `${clamp(x, hw, innerWidth - hw)}px`; roadEl.style.top = `${clamp(y, roadEl.offsetHeight + 8, innerHeight - 8)}px`;
+    placeTag(roadEl, p);
   }
   // Three sizes (#worldHud's class): the scrap in the corner, `mid-map` a bigger one with the places named, `big-map` the whole page.
   const map = hud.querySelector<HTMLCanvasElement>("canvas")!, placeEl = hud.querySelector<HTMLElement>(".place")!, tools = hud.querySelector<HTMLElement>(".map-tools")!;
@@ -2241,7 +2240,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
       if (o.tag.hidden === show) o.tag.hidden = !show;
       if (show) {
         if (o.name !== f.name) { o.name = f.name; o.tag.innerHTML = `<b>${icon("users")}${esc(f.name || "Friend")}</b>`; }
-        o.tag.style.left = `${((tagAt.x + 1) / 2) * innerWidth}px`; o.tag.style.top = `${((1 - tagAt.y) / 2) * innerHeight}px`;
+        placeTag(o.tag, tagAt);
       }
     }
     for (const [id, o] of friends) if (o.seen !== gen) { drop(o); friends.delete(id); }
