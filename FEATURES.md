@@ -1101,6 +1101,16 @@ A game's cutscenes are director scenes. `?scene=<name>&t=<seconds>` holds any fr
 
 </details>
 
+### In Mythic Masters you are a hiker, and your friends know your pack
+
+You walk the open world in a yellow rain jacket, with a green pack on your back and a lamp on it that stays lit. When friends join you, each pack changes to that player's own colour. Thus you can tell who is who from behind.
+
+<details><summary>More</summary>
+
+The clothes are cut in code onto the same figure as before (`apps/mythic-masters/src/world/bearer-dress.ts`). Your height, your walk and the camera do not change. All of it is one mesh with one draw. The films and Gary still use the plain black figure.
+
+</details>
+
 ### The first five beasts have real skin, fur and eyes
 
 In Mythic Masters, the five starter beasts wear the skin of the animal they are most like: ox, toad, ape, hare and gecko. Their eyes are wet, with eyelids that show a mood. The hodag is cocky and the squonk is shy. They blink, look at the other fighter, and shut their eyes tight when a blow hurts.
@@ -1516,7 +1526,8 @@ Every QDAW track has a **Stack**: amps and effects in a row, in any order, with 
 
 - Notes, recorded audio and your live guitar all go through the stack, and a bounce plays it in the same order.
 - Projects saved with one amp or one effect on a track open with it already in the stack.
-- Not yet: a desktop plugin's own sound (CLAP, VST3, Audio Units) skips the stack, and the 3D studio plays only the first amp in it.
+- The 3D studio plays the whole stack too, for the track and for a guitar plugged into it. A web plugin from a site you haven't allowed is passed by there, and the status line says so: allow it in QDAW. The journey test is `apps/fm-daw/test/studio-stack-journey.test.ts`.
+- Not yet: a desktop plugin's own sound (CLAP, VST3, Audio Units) skips the stack.
 - Built in `apps/fm-daw/src/stack.ts`, `src/ui/stack-pump.ts` and `src/ui/StackPanel.tsx`; the journey test is `apps/fm-daw/test/stack-journey.test.ts`.
 
 </details>
@@ -1534,7 +1545,6 @@ Every QDAW track has a **Stack**: amps and effects in a row, in any order, with 
 - **A web plugin inside the amp:** open QAmps and add one after the preamp and before the power tubes, with pedalboards on either side of it.
 - Save a pedalboard or an amp by name and put it on another track. Signed in, it's saved to your account: it is in the **+** menu on your other computers, and on a shelf in the Green Room. Signed out, it stays in this browser.
 - **QPedals & QAmps** on the front door opens it. Q Amp's own page is still there for the lessons.
-- Not yet: the 3D studio plays the first amp without its pedals.
 - The Exciter and the Leveler are in `packages/gear/src/circuit/outboard.ts`. They keep a stereo track's left and right apart, as every pedalboard with no amp on its track does, live and in the bounce; the Leveler turns both sides down together. A mono sound costs what it did, a stereo one twice that.
 - Built in `apps/fm-daw/src/amp/pedals.ts`, `src/amp/stack-rig.ts`, `src/amp/own-circuit.ts`, `src/ui/PedalsWindow.tsx` and `src/ui/AmpWindow.tsx`; the journey tests are `apps/fm-daw/test/qpedals-journey.test.ts` and `qpedals-own-journey.test.ts`.
 
@@ -2170,11 +2180,11 @@ You do not press a key to use a tool, and thus it works the same on a keyboard, 
 
 ### Evenings beside the trail
 
-In Mythic Masters, seven small stories now wait beside the trail. Two are short and start just after the first stone: a lost dog called Biscuit, and a tea table with no one at it. When you find Biscuit he is sitting by the road, with a tuft of grey fur in his mouth. The other five take about five minutes each. You watch for odd lights from a fire tower. You flood a cranberry bog. You settle a feud, rebuild a wooden hodag for a fair, and carry a canoe on your head. Each story leaves something behind that stays on your map.
+In Mythic Masters, eight small stories now wait beside the trail. Two are short and start just after the first stone: a lost dog called Biscuit, and a tea table with no one at it. When you find Biscuit he is sitting by the road, with a tuft of grey fur in his mouth. The other six take about five minutes each. You watch for odd lights from a fire tower. You flood a cranberry bog. You settle a feud, rebuild a wooden hodag for a fair, and carry a canoe on your head. You also ride a slow steam train up a mountain, and fight a snallygaster on its flatcar. Each story leaves something behind that stays on your map.
 
 <details><summary>More</summary>
 
-A story opens when you reach its part of the trail. A gold mark on the map shows where it starts, and the line under the region's name says what to do next. Some steps have an order, some wait for dark, and four of the stories have a fight. A lost fight waits for you to try again. The words are in `content/evenings.json`. Agents use `mythicMasters.evenings`.
+A story opens when you reach its part of the trail. A gold mark on the map shows where it starts, and the line under the region's name says what to do next. Some steps have an order, some wait for dark, and five of the stories have a fight. A lost fight waits for you to try again. The words are in `content/evenings.json`. Agents use `mythicMasters.evenings`.
 
 </details>
 
