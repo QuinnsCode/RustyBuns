@@ -396,6 +396,10 @@ uniforms and their scenes come in three steps (`CAREER`): recruit, combat engine
 `cast.strategist`) with one uniform, and fills the `cast.commander` slot in every scene while it holds. A chase's
 debrief shows the rank and that uniform. Test: `test/career.test.ts`.
 
+**The Commander is never seen face on:** from behind, over the right shoulder, or on whoever is being spoken to.
+`bridge.flag.turned` and `bridge.aside.turned` face the table's far side, for someone who talks to the Commander. The
+scenes held to it are `BEHIND` in `test/scenes.test.ts`; the rest wait on #8672.
+
 Any key or a click skips. The battle waits under a scene: no time builds up while it plays, and
 `fleetCommander.run()` stops where one starts. One that would start while another plays waits for its next moment.
 Cmd+K "Story scenes: on or off" is the setting (kept in `localStorage`); a page under automation starts with them
