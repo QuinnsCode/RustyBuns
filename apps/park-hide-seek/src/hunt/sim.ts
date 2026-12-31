@@ -1,6 +1,7 @@
 // Movement and sight on a zone, shared by the page (your own camper or ranger
 // moves instantly) and the world (which checks everyone and decides who sees whom).
 
+import { wrapAngle as wrap } from "@rustybuns/util/angle";
 import { CLIFF, type Zone } from "../zones/zone.ts";
 
 export type Role = "camper" | "ranger";
@@ -199,4 +200,3 @@ export function clearLine(z: Zone, ax: number, ay: number, ah: number, bx: numbe
   return true;
 }
 
-export const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));

@@ -18,6 +18,7 @@ import { icon } from "../ui/icons.ts";
 import { settings } from "../settings.ts";
 import { battlePad, onPad, padButton, paused } from "../pad.ts";
 import { isTouch, mountTouch } from "./touch.ts";
+import { wrapAngle } from "@rustybuns/util/angle";
 
 const BOLT_COLORS = { marines: 0xff4a4a, wooka: 0x8cff5a };
 // The glow out the back: the Thunder Marines' ion engines, the Wooka's bonfires.
@@ -308,7 +309,7 @@ export function playSpaceBattle(spec: SpaceBattleSpec, canvas: HTMLCanvasElement
         seen.add(u.id);
         let m = meshes.get(u.id);
         if (!m) meshes.set(u.id, (m = makeMesh(u)));
-        const turn = Math.atan2(Math.sin(u.yaw - (m.userData.yaw ?? u.yaw)), Math.cos(u.yaw - (m.userData.yaw ?? u.yaw)));
+        const turn = wrapAngle(u.yaw - (m.userData.yaw ?? u.yaw));
         m.userData.yaw = u.yaw;
         m.position.set(u.x, u.y, u.z);
         const swell = u.kind === "cruiser" ? Math.sin(now / 1700 + u.id) * 0.025 : m.rotation.z * 0.9 + Math.max(-0.9, Math.min(0.9, turn * 12)) * 0.1;

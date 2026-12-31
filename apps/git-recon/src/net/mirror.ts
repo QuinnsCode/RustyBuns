@@ -9,6 +9,7 @@
 // Each snapshot is a delta against one this page acked, so the page keeps the frames it built
 // until they're past.
 
+import { turnToward } from "@rustybuns/util/angle";
 import { Game, type GameEvent, type Input, type Soldier, type Stash } from "../sim/game.ts";
 import { ORDER } from "../sim/weapons.ts";
 import { battleGame } from "./room.ts";
@@ -151,9 +152,7 @@ export class Mirror {
       const k = b.t > a.t ? Math.max(0, Math.min(1, (at - a.t) / (b.t - a.t))) : 1;
       unpackSoldier(k < 0.5 ? a.s : b.s, s);
       const lerp = (j: number) => a.s[j]! + (b.s[j]! - a.s[j]!) * k;
-      let dy = b.s[7]! - a.s[7]!;
-      dy = Math.atan2(Math.sin(dy), Math.cos(dy));
-      Object.assign(s, { x: lerp(1), y: lerp(2), z: lerp(3), vx: lerp(4), vy: lerp(5), vz: lerp(6), yaw: a.s[7]! + dy * k, pitch: lerp(8) });
+      Object.assign(s, { x: lerp(1), y: lerp(2), z: lerp(3), vx: lerp(4), vy: lerp(5), vz: lerp(6), yaw: turnToward(a.s[7]!, b.s[7]!, k), pitch: lerp(8) });
     }
     for (const p of g.shots) p.x += p.vx * dt, p.y += p.vy * dt, p.z += p.vz * dt, p.age += dt;
     return sent;

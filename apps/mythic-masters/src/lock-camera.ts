@@ -1,4 +1,5 @@
 // Where the lock camera (the one players fight in) stands: over your shoulder, never straight behind.
+import { wrapAngle } from "@rustybuns/util/angle";
 import type { V3 } from "./sim.ts";
 
 type Body = { radius: number; height: number };
@@ -24,7 +25,7 @@ export const SIDE_TURN = { close: 1.2, far: 4, near: 3.5, apart: 8, lag: 0.5 } a
 /** The side camera's line (radians, from you to them) a frame of `dt` s later: `want` turned toward, no faster than SIDE_TURN allows at `d` m apart. */
 export function sideTurn(line: number, want: number, d: number, dt: number) {
   const k = Math.max(0, Math.min(1, (d - SIDE_TURN.near) / (SIDE_TURN.apart - SIDE_TURN.near)));
-  const most = (SIDE_TURN.close + (SIDE_TURN.far - SIDE_TURN.close) * k) * dt, gap = Math.atan2(Math.sin(want - line), Math.cos(want - line));
+  const most = (SIDE_TURN.close + (SIDE_TURN.far - SIDE_TURN.close) * k) * dt, gap = wrapAngle(want - line);
   // never more than `lag` behind: further, and the camera looks along the line and the near body hides the other
   return want - Math.max(-SIDE_TURN.lag, Math.min(SIDE_TURN.lag, gap - Math.max(-most, Math.min(most, gap))));
 }
