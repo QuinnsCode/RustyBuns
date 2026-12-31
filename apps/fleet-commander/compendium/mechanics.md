@@ -25,7 +25,7 @@ Not built. The plan is lockstep: every page runs the same seeded battle and only
 You win when their base burns or every Lumidian fighting ship is broken. You lose if your flagship goes, or if the carrier you hunt jumps. A quick battle's carrier jumps after {jump.battle} seconds, the Armada's after {jump.armada}. If the whole clock runs out, they evacuate and it is a draw. {today}
 
 ## Giving orders by dragging
-`mechanic` · also: mouse, controls, move, attack, touch, select, box select, right-click · see: src/view/drag.ts, src/main.ts
+`mechanic` · also: mouse, controls, move, send my fighters at a ship, attack, touch, select, box select, right-click · see: src/view/drag.ts, src/main.ts
 
 Press one of your wings or ships and drag. Onto an enemy ship is an attack, onto one of yours a guard, onto open space a move. Hold still a moment first and the drag is its route. A drag from open space is a box that picks. Words by the pointer say what letting go will order; drag back to the start and it orders nothing. {today}
 
@@ -70,7 +70,7 @@ An order to your wings spends {radio} second on the radio before they act; your 
 Paid from focus, which fills with time and kills. Foresight (Space, {focus.foresight} focus) shows their next move for {focus.foresightS} seconds and makes weak sides hurt more. Fleet Trance (M, {focus.trance}) makes your pilots better and theirs worse for {focus.tranceS}. Command Voice (N, {focus.voice}) lands orders at once for {focus.voiceS}. {today}
 
 ## The hunt, and when to launch
-`mechanic` · also: launch wings, deck, hold fighters, open space, wave, too early, timing · see: src/sim/world.ts#EXPOSE, src/sim/ai.ts#TEMPER_LAUNCH
+`mechanic` · also: launch wings, why they don't just leave, deck, hold fighters, open space, wave, too early, timing · see: src/sim/world.ts#EXPOSE, src/sim/ai.ts#TEMPER_LAUNCH
 
 Their carrier is charging its jump and their fighters hold you off. Every deck keeps its wings until you launch them (Enter). A wave crossing open space is shot at all the way, so one launched from far arrives weaker, and one that turns its back pays double. So close in first, then launch. Never launching loses: she jumps. {today}
 
@@ -100,7 +100,7 @@ A Lumidian carrier, cruiser or bulwark goes in stages: shields, then the jump dr
 Mark a ship dead in the water and press O. Your destroyer's {board.shuttles} shuttles fly out slowly, and enemy craft and point defence shoot at them. Docked, a {board.clock}-second clock runs; any enemy craft near breaks it. In the Chase a captured ship sails with you from the next system at {board.hull}% hull with an empty hangar. {today}
 
 ## The lane and the interdictor
-`mechanic` · also: reinforcements, stop help arriving, Anchor, hyperspace lane, ambush · see: src/sim/world.ts#WARDEN
+`mechanic` · also: reinforcements, enemy backup, stop help arriving, Anchor, hyperspace lane, ambush · see: src/sim/world.ts#WARDEN
 
 Enemy help comes in through a hyperspace lane. Send the Anchor interdictor to sit on it (Shift+G) and it drags them out early: each loses {warden.tear}% of its hull, has its shields down and can't shoot for {warden.stun} seconds. {today}
 
@@ -120,7 +120,7 @@ Orders are on a flat table, and each wing flies in one of three layers over or u
 A shape puts your Zone fighters in bands from the back out: 2-1, 1-2 or 1-1-1. The line moves every band nearer (-) or further (=). High catches bombers early and leaves space behind it. A press trigger sends a wing after something for {press} seconds, then back. The danger man stays on their bombers all the time. {today}
 
 ## The Table and your own plays
-`mechanic` · also: draw a play, playbook, saved moves, my own moves, cards, custom play, save a play, hand, drill, practise, route · see: src/sim/playbook.ts, src/view/table.ts
+`mechanic` · also: draw a play, make up my own attack, playbook, saved moves, my own moves, cards, custom play, save a play, hand, drill, practise, route · see: src/sim/playbook.ts, src/view/table.ts
 
 Between battles you draw plays with no clock: a line round a dummy target for each arm. Name it and keep it. {hand} cards ride in your hand on {handKeys}. The flask flies a card five times and says how often it won. In battle, right-drag draws a route, and Shift adds a second arm that strikes with the first. {today}
 
@@ -158,6 +158,11 @@ A strip of mines with one or two safe paths. A ship that crosses elsewhere loses
 `mechanic` · also: hide behind a planet, moon, line of sight, hidden, where they jump from · see: src/sim/ground.ts
 
 A planet or moon blocks sensors. A ship no enemy can see is hidden until it fires, then shows for 4 seconds. The table shades it blue where you can hide and orange where they can. Behind each line is a lane exit: their carrier can only jump from hers, so the last minute is a fight for it. {today}
+
+## Which craft beats which
+`mechanic` · also: triangle, kind of fighter, counter, strong against, weak against, rock paper scissors · see: src/sim/world.ts#CRAFT
+
+Interceptors (Dart, Hornet) beat bombers. Escorts (Warden, Shrike) beat interceptors. Bombers (Maul, Lancer) beat ships. A big ship's point defence beats bombers that come without escorts. Scouts (Scob, Moth) beat nothing: they see. {today}
 
 ## Hangar spares
 `mechanic` · also: lost wing comes back, replace losses, reserve, respawn · see: src/sim/world.ts#Ship, src/sim/scenarios.ts#FULL_FLEET
@@ -270,9 +275,9 @@ In the last battle the Director orders a close pass by the star. Obey: fly it be
 A chase isn't saved: leaving the page ends it. Levels you have won, your cards and your settings are kept in this browser. {today}
 
 ## Set pieces in a battle
-`mechanic` · also: film in the middle of a battle, turn off cutscenes, skip, camera takes over · see: src/cinema/moments.ts
+`mechanic` · also: film in the middle of a battle, mid-battle movie, timer, does the shooting stop, turn off cutscenes, skip, camera takes over · see: src/cinema/moments.ts
 
-When something big happens (a big ship lost, a mine, sappers, a torpedo run that goes home) the game films it for 6 to 8 seconds with your own ships. The battle waits. Any key cuts it and still does its own work. "Battle set pieces: on or off" and "Story scenes: on or off" are in the Cmd+K menu. {today}
+When something big happens (a big ship lost, a mine, sappers, a torpedo run that goes home) the game films it for 6 to 8 seconds with your own ships, never on a timer. The battle waits, as it does under a story scene. Any key cuts it and still does its own work. "Battle set pieces: on or off" and "Story scenes: on or off" are in the Cmd+K menu. {today}
 
 ## Same battle every time
 `mechanic` · also: seed, random, replay, deterministic, dmath · see: src/sim/world.ts

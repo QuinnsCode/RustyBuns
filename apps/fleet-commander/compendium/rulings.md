@@ -85,7 +85,7 @@ Liberation ships jump one by one after about 20 seconds, unless their drive is h
 ## Over his right shoulder, never his face
 `ruling` · also: camera in films, why can't we see him, show the Commander's face, point of view · see: src/cinema/watcher.ts · ruled: 2026-12-24
 
-You are the voice on the Commander's shoulder. The films see him from behind his right shoulder, whenever he is in frame, and never show his face. Win, and he takes the armada; lose, and the ship goes up around you from the same place.
+You are the voice on the Commander's shoulder. The films see him from behind his right shoulder, whenever he is in frame, and never show his face. (The older `hail` scene still ends on it.) Win, and he takes the armada; lose, and the ship goes up around you from the same place.
 
 ## Ships take a pounding
 `ruling` · also: die too fast, tough, how long to sink, films · see: test/pounding.test.ts · ruled: 2026-12-24

@@ -80,7 +80,7 @@ const SHIP: Record<ShipKind, [does: string, ...also: string[]]> = {
   dreadnought: ["The Director's ship at the Core, and yours in the Armada, where three destroyers fly under it. The biggest hull in the game.", "Sovereign", "biggest ship", "command carrier"],
   destroyer: ["Your own ship: the Relentless. It carries six wings, two boarding shuttles and the long guns.", "Lance", "Relentless", "your ship", "flagship", "player ship"],
   frigate: ["Sits on the enemy's lane and pulls what comes through out of hyperspace early, hurt and dazed. It never carries wings.", "Anchor", "interdictor", "stop reinforcements"],
-  sensor: ["Sees furthest, into rifts and the star's heat, and can ping. Almost no guns.", "Argus", "radar ship", "eyes", "scout ship"],
+  sensor: ["Sees furthest, into rifts and the glare and heat of the star, and can ping. Almost no guns.", "Argus", "see into the sun", "radar ship", "eyes", "scout ship"],
   corvette: ["The Liberation's small, quick ship. It screens the bigger ones and carries a wing at most.", "smallest ship", "small rebel ship"],
   cruiser: ["The Liberation's gun ship: a welded girder spine behind a ram bow.", "Bastion", "gun ship", "rebel warship"],
   carrier: ["The Liberation's carrier. It launches their wings and is the one that spools a jump: stop it and you win the hunt.", "Hive", "quarry", "rebel carrier", "mothership"],
@@ -107,8 +107,8 @@ function craft(): string[] {
   return (["navy", "rim"] as const).flatMap((side: Side) => (Object.keys(JOB) as Role[]).map((r) => {
     const c = CRAFT[r], [does, ...also] = JOB[r], other = side === "navy" ? "rim" : "navy", y = YARD[r];
     const beats = (Object.keys(c.vs) as Role[]).filter((v) => c.vs[v] > 1).map((v) => CRAFT_NAME[other][v]);
-    return written(CRAFT_NAME[side][r], "mechanic", today(`${side === "navy" ? "The Duskwing" : "The Liberation"}'s ${r}. ${does} ${beats.length ? `Good against the ${and(beats)}. ` : ""}Speed ${c.speed}, ${c.hp} hit points, ${c.dps} damage a second${c.torps ? `, ${c.torps} torpedoes each` : ""}. A new wing is ${WING_SIZE[r]} craft, ${y.cost} supply and ${y.time} seconds. The ${CRAFT_NAME[other][r]} is the other side's.`),
-      { also: [...also, "wingcraft"], see: ["src/sim/world.ts#CRAFT", "src/names.ts#CRAFT_NAME"] });
+    return written(CRAFT_NAME[side][r], "mechanic", today(`${side === "navy" ? "The Duskwing" : "The Liberation"}'s ${r}${side === "navy" && r === "scout" ? ", short for scout observation" : ""}. ${does} ${beats.length ? `Good against the ${and(beats)}. ` : ""}Speed ${c.speed}, ${c.hp} hit points, ${c.dps} damage a second${c.torps ? `, ${c.torps} torpedoes each` : ""}. A new wing is ${WING_SIZE[r]} craft, ${y.cost} supply and ${y.time} seconds. The ${CRAFT_NAME[other][r]} is the other side's.`),
+      { also: [...also, `${side === "navy" ? "Duskwing" : "Liberation"} ${r}`, "wingcraft"], see: ["src/sim/world.ts#CRAFT", "src/names.ts#CRAFT_NAME"] });
   }));
 }
 
@@ -151,6 +151,7 @@ function systems(): string[] {
   return [
     ...CHAIN.map((name, i) => written(`${STORY[i]}, the ${NTH[i]} system`, "place", `Stop ${i + 1} of ${CHAIN.length} on the chase. ${name === STORY[i] ? "" : `The story calls it ${STORY[i]}; the campaign screen still says ${name}. `}${RIVAL_CAPTAIN[i]} holds it for the Liberation. Its hazard is ${ANOMALY[STRANGE[i]!].name.toLowerCase().replace(/^(?=[aeiou])/, "an ").replace(/^(?!an )/, "a ")}.${i === CHAIN.length - 1 ? " The Speaker's flagship is here, and the Director arrives in the Sovereign." : ""}`,
       { also: [name, `system ${i + 1}`, ...(i === CHAIN.length - 1 ? ["last system", "final battle", "end of the campaign"] : [])], see: ["src/chase/campaign.ts#CHAIN", "src/names.ts#SYSTEM_FILM"] })),
+    written("The five systems in order", "place", `${STORY.join(", then ")}. A catch cuts one out of the chase. The campaign screen still shows the old names: ${CHAIN.join(", ")}.`, { also: ["star systems", "route", "order I visit", "map of the chase"], see: ["src/chase/campaign.ts#CHAIN"] }),
     written("The Pyre system, the Theater's map", "place", today(`One star system, ${f.wide * 2} by ${f.deep * 2}, dark until your sensors have been there. ${and(f.wells.map((w) => `${w.name} (${w.kind})`))}. The strongpoints: ${and(f.points.map((p) => `${p.name}${p.owner === "rim" ? " (theirs at the start)" : ""}`))}. The Liberation's base is on ${board.planet.name}, at the east edge.`), { also: ["Theater map", "Hollow", "strongpoint names", "planets"], see: ["src/sim/theater.ts#theater"] }),
   ];
 }
