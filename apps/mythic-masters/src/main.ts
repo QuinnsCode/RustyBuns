@@ -104,7 +104,7 @@ import { mountScenes, playNamed, sceneLink } from "@rustybuns/util/director";
 import { Memories } from "@rustybuns/util/memories";
 import { identified, intro, type Subject } from "./casefile.ts";
 import { entrance, ENTRANCES, entranceSeconds, entranceSounds } from "./entrances.ts";
-import { reachOf, turnTo, type View } from "./framing.ts";
+import { ownSize, reachOf, turnTo, type View } from "./framing.ts";
 import { EntranceView } from "./entrance-view.ts";
 import { drowner } from "./drown.ts";
 import { calledOf, film, filmed, isLair, isLegend, lairOf, type Part, seenFilms, type Star, STARS } from "./films/script.ts";
@@ -1536,8 +1536,8 @@ function stepRoad(now: number) {
   const mt = meetings.find((q) => q.m.id === up.id);
   if (mt) {
     if (j.road?.met[mt.m.id] !== undefined) return;
-    const { x, z, tall, reach } = road.size(up.id) ?? { ...mt.at, ...PERSON };
-    turnThen({ x, z, yaw: mt.at.yaw }, { tall: Math.max(tall, 1), reach: Math.max(reach, 0.7), up: tall < 0.6 ? 0.55 : 0.16 }, () => faceMeeting(mt.m, p.region, mt.k), () => roadReached.delete(up.id), metBefore(mt.m));
+    const own = road.size(up.id) ?? { ...mt.at, ...PERSON };
+    turnThen({ x: own.x, z: own.z, yaw: mt.at.yaw }, ownSize(own), () => faceMeeting(mt.m, p.region, mt.k), () => roadReached.delete(up.id), metBefore(mt.m));
   }
   else if (show && up.id === `crew:${show.n}` && j.road?.crew[show.n] !== "won") { const s = show; turnThen(showAt ?? { ...p, yaw: 0 }, CREW_SIZE, () => faceCrew(s), () => roadReached.delete(up.id)); }
 }

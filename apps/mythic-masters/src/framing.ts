@@ -87,6 +87,9 @@ export function vertigo(s: Subject3, v: View): (u: number) => Cam {
   return (u) => { const { from, at, fov } = on(round, v.still ? 1 : smooth(u)); return { from, at, fov: fov ?? undefined }; };
 }
 
+/** How a thing on the trail fills the view by its own size (road-view.ts `size`): never nearer than a chair needs, and one that lies on the ground is seen from over it. */
+export const ownSize = ({ tall, reach }: { tall: number; reach: number }) => ({ tall: Math.max(tall, 1), reach: Math.max(reach, 0.7), up: tall < 0.6 ? 0.55 : 0.16 });
+
 /** Seconds the camera takes to turn to a thing on the trail, and to rest on it before its page opens. */
 const TURN = 1, REST = 0.9;
 /** The same for someone you have met before. */
