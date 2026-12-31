@@ -10,6 +10,7 @@ import type { Biome } from "./regions.ts";
 import type { Kind, Plant } from "./world/flora.ts";
 import { SETS, type Horizon } from "./arena-sets.ts";
 import { buildPocket, POCKETS } from "./pockets.ts";
+import { buildTrain } from "./arena-train.ts";
 
 /** What a floor is: mown turf, sand with ripples and pebbles, sand under a litter of pine needles, or cracked
  * basalt whose seams glow; plain grain for the rest. */
@@ -146,6 +147,7 @@ function seams(seed: number): THREE.CanvasTexture {
 export function floorOf(skin: Skin): Floor {
   if (skin.under !== undefined) return "basalt";
   if (skin.props === "stands") return "turf";
+  if (skin.props === "train") return "grain";
   const c = new THREE.Color(skin.ground);
   if (c.g > c.r * 1.05) return "turf";
   if (skin.props === "trees") return "litter";
@@ -155,7 +157,7 @@ export function floorOf(skin: Skin): Floor {
 export interface Skin {
   name: string;
   sky: number; fog: number; ground: number; line: number; water: number; rim: number; prop: number;
-  props: "stands" | "rocks" | "clouds" | "trees";
+  props: "stands" | "rocks" | "clouds" | "trees" | "train";
   /** What glows far below the ring, if anything (the volcano's lava). */
   under?: number;
   /** A region's biome: what grows round its ring (the open world's plants, src/world/flora.ts). */
@@ -222,16 +224,17 @@ export function buildArena(scene: THREE.Scene, skin: Skin): THREE.Group {
   if (skin.props === "clouds") ring(14, R + 12, (i) => { const m = new THREE.Mesh(new THREE.SphereGeometry(3 + (i % 3), 12, 8), mat(skin.prop, { transparent: true, opacity: 0.8 })); m.position.y = -6 + (i % 4); m.scale.y = 0.45; return m; });
 
   if (pocket) ticks.set(g, buildPocket(g, pocket, R));
+  else if (skin.props === "train") ticks.set(g, buildTrain(g, R, skin, [skyDome(skin), hills(skin, "ridges")], (to, at, span) => grove(skin, to, at, span)));
   // a stadium's bowl closes the view: no rolling hills over its rim, where one peak in the stands' grey read as a dome
   // in the sky (#3840); a region's own horizon still stands
   else g.add(skyDome(skin, mood?.haze ?? 0), hills(skin, piece?.horizon ?? (skin.props === "stands" ? "flat" : "hills")));
   if (piece) { const tick = piece.build(g, R); if (tick) ticks.set(g, tick); }
   // the lake's bank: a strip of wet sand where the turf meets the water, so the shore isn't a cut
-  const chord = 2 * Math.sin(a) * R;
+  const chord = 2 * Math.sin(a) * R, onTrain = skin.props === "train"; // there it is the tank's water across the boards, with no shore
   const bank = new THREE.Mesh(new THREE.PlaneGeometry(1.1, chord - 0.4), mat(new THREE.Color(skin.ground).lerp(new THREE.Color(0xd8c8a0), 0.6).getHex(), { roughness: 0.75, map: (() => { const t = mottle(33, "sand"); t.repeat.set(1, 6); return t; })() }));
-  bank.rotation.x = -Math.PI / 2; bank.position.set(ARENA.lake.x - 0.35, 0.015, 0); bank.receiveShadow = true; g.add(bank);
+  bank.rotation.x = -Math.PI / 2; bank.position.set(ARENA.lake.x - 0.35, 0.015, 0); bank.receiveShadow = true; if (!onTrain) g.add(bank);
   const foam = new THREE.Mesh(new THREE.PlaneGeometry(0.22, chord - 0.4), new THREE.MeshBasicMaterial({ color: 0xf4f8f8, transparent: true, opacity: 0.55, depthWrite: false }));
-  foam.rotation.x = -Math.PI / 2; foam.position.set(ARENA.lake.x + 0.3, 0.035, 0); g.add(foam);
+  foam.rotation.x = -Math.PI / 2; foam.position.set(ARENA.lake.x + 0.3, 0.035, 0); if (!onTrain) g.add(foam);
 
   // a warm key from the sun's side of the sky, against the cool sky fill and the cool rim behind
   const sun = new THREE.DirectionalLight(mood?.sunColour ?? 0xfff0d8, pocket ? 0.25 : mood?.sunPower ?? 2.5);
@@ -295,18 +298,39 @@ function dressing(skin: Skin, R: number): THREE.Group {
       o.updateMatrix();
       placed.set(kind, [...(placed.get(kind) ?? []), o.matrix.clone()]);
     }
-    for (const [kind, ms] of placed) {
-      const near = more.get(kind)?.near, geo = near ?? plain.get(kind);
-      if (!geo) continue;
-      const soft = kind !== "rock";
-      // a grown plant keeps its own normals (leaves facing out of the crown); the scenery set's are softened here
-      const mesh = new THREE.InstancedMesh(near ? geo : soft ? softened(geo) : geo, near ? grownMaterial() : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, flatShading: !soft, color: kind === "rock" || floating ? rockTint : 0xffffff }), ms.length);
-      ms.forEach((m, i) => mesh.setMatrixAt(i, m));
-      mesh.castShadow = !floating; mesh.receiveShadow = true;
-      g.add(mesh);
-    }
+    planted(g, placed, { plain, more, look: grownMaterial }, rockTint, floating);
   });
   return g;
+}
+type Shapes = { plain: Map<Kind, THREE.BufferGeometry>; more: Map<Kind, { near: THREE.BufferGeometry }>; look: () => THREE.Material };
+/** One mesh a kind of plant, at each of its places. */
+function planted(g: THREE.Group, placed: ReadonlyMap<Kind, THREE.Matrix4[]>, { plain, more, look }: Shapes, rockTint: THREE.Color, floating = false) {
+  for (const [kind, ms] of placed) {
+    const near = more.get(kind)?.near, geo = near ?? plain.get(kind);
+    if (!geo) continue;
+    const soft = kind !== "rock";
+    // a grown plant keeps its own normals (leaves facing out of the crown); the scenery set's are softened here
+    const mesh = new THREE.InstancedMesh(near ? geo : soft ? softened(geo) : geo, near ? look() : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, flatShading: !soft, color: kind === "rock" || floating ? rockTint : 0xffffff }), ms.length);
+    ms.forEach((m, i) => mesh.setMatrixAt(i, m));
+    mesh.castShadow = !floating; mesh.receiveShadow = true;
+    g.add(mesh);
+  }
+}
+/** The region's own tall trees at each of `at`, and again `span` metres back, for scenery that slides by (src/arena-train.ts). */
+function grove(skin: Skin, to: THREE.Group, at: readonly [x: number, y: number, z: number][], span: number) {
+  void import("./world/flora.ts").then(async ({ scenery, grown, grownMaterial, isGrown, FLORA, TALL }) => {
+    const kinds = FLORA[skin.biome ?? "forest"].kinds.filter(([k]) => TALL.has(k)), [plain, more] = await Promise.all([scenery(), grown(kinds.flatMap(([k]) => (isGrown(k) ? [k] : [])))]);
+    const total = kinds.reduce((a, k) => a + k[1], 0), rnd = mulberry32(43), o = new THREE.Object3D(), placed = new Map<Kind, THREE.Matrix4[]>();
+    for (const [x, y, z] of at) {
+      let roll = rnd() * total;
+      const [kind, , lo, hi] = kinds.find((k) => (roll -= k[1]) < 0) ?? kinds[0]!, size = (lo + (hi - lo) * rnd()) * 1.35, girth = size * (0.85 + 0.3 * rnd());
+      o.rotation.y = rnd() * Math.PI * 2; o.scale.set(girth, size, girth);
+      for (const back of [0, span]) { o.position.set(x, y, z - back); o.updateMatrix(); placed.set(kind, [...(placed.get(kind) ?? []), o.matrix.clone()]); }
+    }
+    const was = to.children.length;
+    planted(to, placed, { plain, more, look: grownMaterial }, new THREE.Color(0xffffff));
+    for (const m of to.children.slice(was)) { m.castShadow = false; m.frustumCulled = false; }
+  });
 }
 
 /** Smooth normals for plants, so a tree reads as a soft crown instead of facets that clash with the smooth beasts; rocks stay faceted. */

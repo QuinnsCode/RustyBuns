@@ -3,7 +3,8 @@
 // World would, one playing a 110 Hz tone as its guitar. The other must hear it within 15 s, louder and fuller (its 3rd
 // harmonic up) once that track's amp is on, report a lag, and go silent when muted. Then B asks for A's amp output
 // (wet, as a machine over budget does): B's amp stands aside and the drive still comes through, from A's amp now, so
-// it goes when A's amp is bypassed. Prints what it measured; exit 1 when
+// it goes when A's amp is bypassed. A Gain at 0.1 after the amp turns it down 20 dB, once, whichever side runs the
+// stack (#8284). Prints what it measured; exit 1 when
 // any of that fails. Without --url it serves the app itself on bare vite (the app's own config wants the desktop build).
 import { help } from "../../../scripts/help.ts";
 import { freePort, launchChrome, load, openTab } from "../../../scripts/chrome.ts";
@@ -25,6 +26,9 @@ async function serve(): Promise<{ url: string; stop: () => void }> {
 const JOURNEY = `(async () => {
   const { GuitarLine } = await import("/src/studio/guitar-line.ts");
   const { guitarSettings } = await import("/src/guitar.ts");
+  const { TrackAmp } = await import("/src/amp/track-amp.ts");
+  const { pageRack, paramId } = await import("/src/ui/wam.ts");
+  const rack = (ctx) => pageRack(() => ({ ctx, taps: null, webIn: [], web() {} }), "effect");
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const ctxA = new AudioContext(), ctxB = new AudioContext();
   await ctxA.resume(); await ctxB.resume();
@@ -32,8 +36,8 @@ const JOURNEY = `(async () => {
   const meter = new AnalyserNode(ctxB, { fftSize: 8192, smoothingTimeConstant: 0 });
   meter.connect(ctxB.destination);
   let a, b;
-  a = new GuitarLine(ctxA, (to, line, s) => setTimeout(() => void b.signal({ t: "rtc", from: 1, line, s }), 5));
-  b = new GuitarLine(ctxB, (to, line, s) => setTimeout(() => void a.signal({ t: "rtc", from: 2, line, s }), 5), meter);
+  a = new GuitarLine(ctxA, (to, line, s) => setTimeout(() => void b.signal({ t: "rtc", from: 1, line, s }), 5), rack(ctxA));
+  b = new GuitarLine(ctxB, (to, line, s) => setTimeout(() => void a.signal({ t: "rtc", from: 2, line, s }), 5), rack(ctxB), meter);
   const osc = new OscillatorNode(ctxA, { frequency: 110 }), dest = ctxA.createMediaStreamDestination();
   osc.connect(new GainNode(ctxA, { gain: 0.3 })).connect(dest); osc.start();
   await a.plugIn(dest.stream);
@@ -50,19 +54,27 @@ const JOURNEY = `(async () => {
   const why = { ctx: ctxB.state, ticks: ctxB.currentTime > clock, bytesIn: inbound };
   await wait(500);
   const dry = { rms: level(), h3: db(330) - db(110) };
-  b.set(1, guitarSettings({ amp: "brit", gain: 9, bass: 5, mid: 5, treble: 6, master: 6, rate: 5, depth: 0 }));
+  const amp = TrackAmp({ amp: "brit", gain: 9, master: 6 }), brit = guitarSettings(amp);
+  b.set(1, brit);
   await wait(1500);
   const amped = { rms: level(), h3: db(330) - db(110) };
+  // the amp at the front of a stack, and a Gain after it
+  const quiet = [{ id: "amp", on: true, kind: "amp", amp },
+    { id: "gain", on: true, kind: "web", plugin: { path: "builtin:gain", web: true, index: 0, name: "Gain (web)", values: [{ id: paramId("gain"), v: 0.1 }] } }];
+  b.set(1, brit, quiet);
+  for (let i = 0; i < 50 && b.joined(1).join() !== "gain"; i++) await wait(100);
+  await wait(1500);
+  const stacked = { rms: level(), joined: b.joined(1) };
   await b.lags(); await wait(1500);
   const lag = (await b.lags()).get(1) ?? null;
-  const brit = guitarSettings({ amp: "brit", gain: 9, bass: 5, mid: 5, treble: 6, master: 6, rate: 5, depth: 0 });
-  a.set("me", brit);
+  a.set("me", brit, quiet);
+  for (let i = 0; i < 50 && a.joined("me").join() !== "gain"; i++) await wait(100);
   b.wetFrom(1); await wait(1500);
-  const wet = { rms: level(), h3: db(330) - db(110) };
+  const wet = { rms: level(), h3: db(330) - db(110), joined: b.joined(1) };
   a.set("me", guitarSettings(undefined)); await wait(1500);
   const wetClean = { rms: level(), h3: db(330) - db(110) };
   b.level(1, 0); await wait(400);
-  return { calls: [...a.state(), ...b.state()], heardMs, why, dry, amped, wet, wetClean, lag, muted: level() };
+  return { calls: [...a.state(), ...b.state()], heardMs, why, dry, amped, stacked, wet, wetClean, lag, muted: level() };
 })()`;
 
 const server = given ? { url: given.replace(/\/$/, ""), stop: () => {} } : await serve();
@@ -77,12 +89,15 @@ try {
   const res = await tab.call("Runtime.evaluate", { expression: JOURNEY, returnByValue: true, awaitPromise: true, userGesture: true });
   if (res.exceptionDetails) throw new Error(res.exceptionDetails.exception?.description ?? res.exceptionDetails.text);
   const r = res.result.value;
+  const down = (to: number, from: number) => 20 * Math.log10(from / to);
   const checks: [string, boolean][] = [
     ["both ends connected", r.calls.length === 2 && r.calls.every((c: { state: string }) => c.state === "connected")],
     ["heard within 15 s", r.heardMs < 15000 && r.dry.rms > 0.005],
-    ["the amp drives it: its 3rd harmonic up 10 dB or more", r.amped.h3 - r.dry.h3 >= 10],
+    ["the amp drives it: its 3rd harmonic up 10 dB or more", r.amped.rms > 0.005 && r.amped.h3 - r.dry.h3 >= 10],
+    ["the Gain after the amp: 20 dB down", Math.abs(down(r.stacked.rms, r.amped.rms) - 20) < 3],
+    ["wet: A's whole stack comes through, and none of it runs twice", r.wet.joined.length === 0 && Math.abs(down(r.wet.rms, r.stacked.rms)) < 4],
     ["a lag", typeof r.lag === "number"],
-    ["wet: the drive comes from A's amp", r.wet.h3 - r.dry.h3 >= 10 && r.calls.some((c: { wet: boolean }) => c.wet)],
+    ["wet: the drive comes from A's amp", r.wet.rms > 0.0005 && r.wet.h3 - r.dry.h3 >= 10 && r.calls.some((c: { wet: boolean }) => c.wet)],
     ["wet: A's amp bypassed, it's clean again", r.wet.h3 - r.wetClean.h3 >= 10],
     ["silent when muted", r.muted < 0.001],
     ["no page errors", tab.noise.length === 0],
