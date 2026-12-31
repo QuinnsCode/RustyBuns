@@ -9,7 +9,7 @@ import { chrome, hasChrome, noDraws, useBrowser, vite } from "./browser-kit.ts";
 import { worldBridge } from "./world-bridge.ts";
 import { useWorld } from "./world-kit.ts";
 
-setDefaultTimeout(180_000); // two jam rooms in software GL on CI's runners
+setDefaultTimeout(180_000); // slow: two jam rooms in software GL on CI's runners
 useBrowser("--autoplay-policy=no-user-gesture-required");
 useWorld();
 

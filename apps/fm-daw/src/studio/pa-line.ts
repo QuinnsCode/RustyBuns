@@ -67,7 +67,7 @@ export class PaLine {
     else { this.live.delete(peer); this.settled(peer); this.drop(peer); }
   }
   /** Whose set is on and can't get here: LOST_AFTER tries failed and none has connected since. */
-  lost(): number[] { return [...this.tries].filter(([, t]) => t.failed >= LOST_AFTER).map(([peer]) => peer); }
+  lost(): number[] { return [...this.tries].flatMap(([peer, t]) => (t.failed >= LOST_AFTER ? [peer] : [])); }
   /** Ask for `peer`'s set, and count it as failed if it isn't connected in TRY_MS. */
   private ask(peer: number) {
     this.wait(peer, TRY_MS, () => this.missed(peer));
