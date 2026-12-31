@@ -6,6 +6,7 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import { esc } from "@rustybuns/util";
 import type { Prop, Vehicle } from "../road.ts";
 import { eveningProp, GLOWS } from "./evening-props.ts";
+import { nightFeathers } from "./night-feathers.ts";
 import { ANIMALS, roadAnimal } from "./road-animals.ts";
 import type { Ask, Built } from "./road-animals-worker.ts";
 
@@ -159,7 +160,7 @@ export function roadView(scene: THREE.Scene, groundY: (x: number, z: number) => 
   scene.add(group);
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, side: THREE.DoubleSide });
   const lit = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, emissive: 0xffb050, emissiveIntensity: 0.9 });
-  const glow = new THREE.MeshBasicMaterial({ vertexColors: true, fog: false });
+  const glow = new THREE.MeshBasicMaterial({ vertexColors: true, fog: false }), feathers = nightFeathers(mat);
   const shapes = new Map<string, THREE.BufferGeometry>(), up = new Map<string, { mesh: THREE.Mesh; tag: HTMLElement }>();
   const asked = new Set<string>();
   let worker: Worker | undefined;
@@ -185,7 +186,7 @@ export function roadView(scene: THREE.Scene, groundY: (x: number, z: number) => 
     if (!g && t.prop) g = roadAnimal(t.prop, t.id);
     if (!g) { const k = kit(); if (t.crew) crew(k, t.crew); else if (t.prop) prop(k, t.prop, t.id); g = k.done(); g.computeVertexNormals(); }
     shapes.set(key, g);
-    const mesh = new THREE.Mesh(g, t.prop && GLOWS.has(t.prop) ? glow : t.prop === "light" ? lit : mat), tag = document.createElement("div");
+    const mesh = new THREE.Mesh(g, t.prop && GLOWS.has(t.prop) ? glow : t.prop === "light" ? lit : t.prop === "bird" ? feathers.mat : mat), tag = document.createElement("div");
     mesh.castShadow = mesh.receiveShadow = true;
     tag.className = "tag t-rival"; tag.hidden = true;
     tag.style.setProperty("--tier", t.crew ? "#e0b84a" : "#d8c8a0");
@@ -196,8 +197,9 @@ export function roadView(scene: THREE.Scene, groundY: (x: number, z: number) => 
     return u;
   }
   return {
-    update(things: readonly RoadThing[], clock: number, me: { x: number; z: number }) {
-      group.visible = true;
+    /** `night` is 0 by day and 1 in the dark. */
+    update(things: readonly RoadThing[], clock: number, me: { x: number; z: number }, night = 0) {
+      group.visible = true; feathers.night.value = night;
       const near = things.filter((t) => Math.hypot(t.x - me.x, t.z - me.z) < SEE_R);
       for (const id of [...up.keys()]) if (!near.some((t) => t.id === id)) drop(id);
       for (const t of near) {
