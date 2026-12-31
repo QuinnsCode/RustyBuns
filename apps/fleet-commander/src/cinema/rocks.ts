@@ -32,7 +32,7 @@ const SHAPES = 5;
 export const lies = (r: Rock) => new THREE.Euler(r.seed * 1.7, r.seed * 2.9, r.seed * 0.7);
 /** How far its surface is from its middle, going `way` (a unit vector of the world). */
 export function surface(r: Rock, way: Vec): number {
-  const shape = r.seed % SHAPES, l = longOf(shape), e = new THREE.Vector3(...way).applyQuaternion(new THREE.Quaternion().setFromEuler(lies(r)).invert());
+  const shape = r.seed % SHAPES, own = longOf(shape), l: Vec = r.long ? [own[0] * r.long[0], own[1] * r.long[1], own[2] * r.long[2]] : own, e = new THREE.Vector3(...way).applyQuaternion(new THREE.Quaternion().setFromEuler(lies(r)).invert());
   e.set(e.x / l[0], e.y / l[1], e.z / l[2]);
   const k = e.length();
   return (skin(e.divideScalar(k), shape).r / k) * r.r;
@@ -111,13 +111,14 @@ export class Breaking {
 
   constructor(readonly rock: Rock, ice = false) {
     const { group: g } = this, shape = rock.seed % SHAPES, l = longOf(shape), shells = rock.shelled ?? [], gone = rock.gone ?? Infinity;
-    g.position.set(...rock.at); g.rotation.copy(lies(rock)); g.scale.setScalar(rock.r);
+    g.position.set(...rock.at); g.rotation.copy(lies(rock)); g.scale.setScalar(rock.r); if (rock.long) g.scale.multiply(this.d.position.set(...rock.long));
     const thrown = rock.r / (rock.hard ?? 1);
     this.first = Math.min(gone, ...shells.map((s) => s.at));
     const own = (v: Vec) => new THREE.Vector3(...v).applyQuaternion(g.quaternion.clone().invert());
-    const hits = shells.map((s) => ({ at: s.at, where: own(s.way).multiplyScalar(surface(rock, s.way) / rock.r) }));
+    const hits = shells.map((s) => ({ at: s.at, where: own(s.way).multiplyScalar(surface(rock, s.way) / rock.r).divide(new THREE.Vector3(...(rock.long ?? [1, 1, 1]))) }));
     this.heat = heated(hits, rock.r);
     if (ice) { this.heat.m.color.setRGB(1.05, 1.5, 2.05); this.heat.m.roughness = 0.5; }
+    if (rock.tint) this.heat.m.color.multiply(new THREE.Color(rock.tint));
     if (!hits.length) hits.push({ at: gone, where: new THREE.Vector3(-0.8, 0, 0) });
     const shot = hits.reduce((n, h) => n.sub(h.where), new THREE.Vector3()).normalize();
     const cast = (m: THREE.Mesh) => { m.castShadow = m.receiveShadow = true; m.frustumCulled = false; g.add(m); return m; };
@@ -210,11 +211,14 @@ export class Breaking {
   dispose() { this.group.traverse((o) => { if (o instanceof THREE.InstancedMesh) o.dispose(); else if (o instanceof THREE.Mesh && o !== this.whole) o.geometry.dispose(); }); this.heat.m.dispose(); }
 }
 
+const WHITE = new THREE.Color(1, 1, 1);
 /** Every rock that stays whole. Each is cut as finely as it looks big in the shot: four hundred at full detail is ten
  *  million triangles, most of them pebbles or behind the camera, and seconds a frame without a graphics card. */
 export class Field {
   readonly group = new THREE.Group();
-  private stones: { at: THREE.Vector3; r: number; shape: number; m: THREE.Matrix4 }[];
+  private stones: { at: THREE.Vector3; r: number; shape: number; m: THREE.Matrix4; tint: THREE.Color | null; blown: Rock["blown"] }[];
+  private tinted: boolean;
+  private now = { at: new THREE.Vector3(), m: new THREE.Matrix4() };
   private cuts: THREE.InstancedMesh[][];
   private view = new THREE.Matrix4();
   private seen = new THREE.Frustum();
@@ -222,26 +226,32 @@ export class Field {
   constructor(rocks: readonly Rock[], ice = false) {
     const skin = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: ice ? 0.5 : 0.96, metalness: 0.04 }), d = new THREE.Object3D();
     if (ice) skin.color.setRGB(1.05, 1.5, 2.05);
-    this.stones = rocks.map((r) => { d.position.set(...r.at); d.rotation.copy(lies(r)); d.scale.setScalar(r.r); d.updateMatrix(); return { at: d.position.clone(), r: r.r, shape: r.seed % SHAPES, m: d.matrix.clone() }; });
+    this.stones = rocks.map((r) => { d.position.set(...r.at); d.rotation.copy(lies(r)); d.scale.setScalar(r.r); if (r.long) d.scale.multiply(new THREE.Vector3(...r.long)); d.updateMatrix(); return { at: d.position.clone(), r: r.r * Math.max(1, ...(r.long ?? [])), shape: r.seed % SHAPES, m: d.matrix.clone(), tint: r.tint ? new THREE.Color(r.tint) : null, blown: r.blown }; });
+    this.tinted = rocks.some((r) => r.tint);
     this.cuts = ([0, 1, 2, 3] as const).map((level) => rockShapes(level).map((geo, k) => {
       const m = new THREE.InstancedMesh(geo, skin, Math.max(1, this.stones.filter((s) => s.shape === k).length));
-      m.castShadow = m.receiveShadow = true; m.frustumCulled = false; this.group.add(m);
+      m.castShadow = m.receiveShadow = true; m.frustumCulled = false; this.group.add(m); if (this.tinted) m.setColorAt(0, WHITE);
       return m;
     }));
   }
   /** Before each frame: every rock into the cut it needs. One out of sight may still throw a shadow, so it stays, coarse. */
-  look(camera: THREE.PerspectiveCamera) {
+  look(camera: THREE.PerspectiveCamera, t = 0) {
     camera.updateMatrixWorld();
     this.seen.setFromProjectionMatrix(this.view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     const half = Math.tan((camera.fov * Math.PI) / 360), all = this.cuts.flat();
     for (const m of all) m.count = 0;
+    const { now } = this;
     for (const s of this.stones) {
-      const tall = s.r / (Math.max(1, s.at.distanceTo(camera.position) - s.r) * half), there = this.seen.intersectsSphere(this.ball.set(s.at, s.r * 1.7));
+      // Blown clear: a hard shove, and then a drift.
+      const age = s.blown ? t - s.blown.at : 0, k = age > 0 ? age * 0.35 + 3.5 * (1 - Math.exp(-age / 2.5)) : 0, [gx, gy, gz] = s.blown?.way ?? [0, 0, 0], at = now.at.copy(s.at); now.m.copy(s.m);
+      if (k) { at.x += gx * k; at.y += gy * k; at.z += gz * k; now.m.setPosition(at); }
+      const tall = s.r / (Math.max(1, at.distanceTo(camera.position) - s.r) * half), there = this.seen.intersectsSphere(this.ball.set(at, s.r * 1.7));
       if (!there && s.r < 12) continue;
       const m = this.cuts[tall < 0.012 || (!there && s.r < 20) ? 3 : !there || tall < 0.04 ? 2 : tall < 0.16 ? 1 : 0]![s.shape]!;
-      m.setMatrixAt(m.count++, s.m);
+      if (this.tinted) m.setColorAt(m.count, s.tint ?? WHITE);
+      m.setMatrixAt(m.count++, now.m);
     }
-    for (const m of all) { m.visible = m.count > 0; m.instanceMatrix.needsUpdate = true; }
+    for (const m of all) { m.visible = m.count > 0; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
   }
   dispose() { for (const m of this.cuts.flat()) m.dispose(); }
 }

@@ -25,9 +25,10 @@ import { Missiles, type Missile } from "./missiles.ts";
 import { HullModel, beamOf, heightOf, lengthOf, sideOf } from "./hull.ts";
 import { Breaking, Field, carve } from "./rocks.ts";
 import { Shield } from "./shield.ts";
+import { Veil } from "./veil.ts";
 import { Ranks } from "./ranks.ts";
 import { Watcher } from "./watcher.ts";
-import { along, burnOf, chance, diesAt, poseOf, present, powerOf, swung, type Pose, type Sky, type Staging, type Strike, type World3 } from "./staging.ts";
+import { along, burnOf, chance, diesAt, inWheelhouse, poseOf, present, powerOf, swung, type Pose, type Sky, type Staging, type Strike, type World3 } from "./staging.ts";
 
 /** A ship as it is this frame. `broke`: the second it came apart, along `cuts`. */
 export type ShipNow = Pose & { id: string; kind: FilmKind; power: number; drive: number; broke: number; cuts: readonly number[]; apart: number; /** How hard its thrusters are swinging its nose: yaw, pitch. */ swing?: readonly [number, number] };
@@ -128,6 +129,9 @@ export class WarStage {
   private ring: THREE.Mesh<THREE.RingGeometry, THREE.ShaderMaterial> | null = null;
   private watcher: Watcher | null = null;
   private shields = new Map<string, Shield>();
+  private veils = new Map<string, Veil>();
+  /** The scene without whoever is veiled: what is seen where she is. */
+  private bare: THREE.WebGLRenderTarget | null = null;
   private back = new THREE.Matrix4();
   /** This frame's beams, laid with its other lines of light. */
   private beams: { at: Vec; back: Vec; k: number; wide: number }[] = [];
@@ -200,6 +204,8 @@ export class WarStage {
     this.ranks = [];
     for (const w of this.shields.values()) { this.fire.scene.remove(w.mesh); w.mesh.material.dispose(); }
     this.shields.clear();
+    for (const v of this.veils.values()) { this.fire.scene.remove(v.root); v.dispose(); }
+    this.veils.clear();
     if (this.dangers) { this.scene.remove(this.dangers.solid); this.dangers.dispose(); this.dangers = null; }
     this.missiles = []; this.booms = [];
     if (this.watcher) this.watcher.root.visible = false; this.fire.clear(); this.staged = null;
@@ -330,6 +336,14 @@ export class WarStage {
       if (!a.shield || !h) continue;
       this.shieldOf(a).at(h.root, this.struck.get(a.id) ?? [], t, Math.min(1, Math.max(0, 1 - (a.shield.until - t) / (a.shield.failing ?? 5))), t - a.shield.until, a.shield.tuned?.findLast((k) => k.at <= t));
     }
+    for (const a of this.staged?.s.actors ?? []) {
+      const h = this.hulls.get(a.id);
+      if (!a.veil || !h) continue;
+      this.bare ??= new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType });
+      let v = this.veils.get(a.id);
+      if (!v) { v = new Veil(this.fire.shared, h.root, this.half(wornBy(a)), this.bare.texture); this.veils.set(a.id, v); this.fire.scene.add(v.root); }
+      v.at(h.root, Math.min(1, Math.max(0, (t - a.veil.from) / a.veil.over)), a.veil.show);
+    }
     this.fly(crafts); this.dangers?.lines(t);
     if (this.missiles.length && !this.rounds) { this.rounds = new Missiles(); this.scene.add(this.rounds.mesh); }
     this.rounds?.at(this.staged ? this.missiles : [], t, this.fire);
@@ -338,12 +352,12 @@ export class WarStage {
     this.aim(shot, air.hand, t, w / Math.max(1, h));
     this.streak();
     // In the wheelhouse only while the lens is: over her own keel line. A cut outside in the middle of a speech has no glass round it.
-    const helm = this.staged?.s.actors.find((a) => a.id === "flagship"), sat = helm && poseOf(helm, t), eye = this.camera.position, inside = sat && Math.abs(eye.z - sat.z) < 14 && eye.x > sat.x && eye.x < sat.x + 95;
+    const helm = this.staged?.s.actors.find((a) => a.id === "flagship"), eye = this.camera.position, inside = helm && inWheelhouse(poseOf(helm, t), eye);
     const on = inside ? this.staged?.s.bridge?.find((b) => t >= b.from && t < b.to) : undefined;
     this.fire.shared.uRoom.value = on ? 9 : 0;
     if (on && !this.watcher) { this.watcher = new Watcher(); this.scene.add(this.watcher.root); }
     this.watcher?.at(this.camera, on, t);
-    this.field?.look(this.camera); this.dust?.at(t, this.camera, this.fire.shared.uSun.value, this.size.y / 2);
+    this.field?.look(this.camera, t); this.dust?.at(t, this.camera, this.fire.shared.uSun.value, this.size.y / 2);
     this.dangers?.at(t, this.camera.position, this.camera.quaternion);
     const flare = this.dangers?.flare(t) ?? 0, at = this.canopy.copy(this.fire.shared.uSun.value).multiplyScalar(1000).add(this.camera.position).project(this.camera);
     this.grade.uniforms["uFlare"]!.value = flare; this.grade.uniforms["uSunAt"]!.value.set(at.x / 2 + 0.5, at.y / 2 + 0.5, at.z < 1 ? 1 : 0);
@@ -529,6 +543,8 @@ export class WarStage {
     r.toneMapping = THREE.NoToneMapping; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap; r.autoClear = true;
     r.setRenderTarget(this.solid); r.setClearColor(0x000000, 1); r.render(this.scene, this.camera);
     this.fire.shared.uDepth.value = this.solid.depthTexture; this.fire.shared.uSolid.value = this.solid.texture;
+    const hid = [...this.veils].flatMap(([id, v]) => (v.root.visible ? [this.hulls.get(id)!.root] : []));
+    if (hid.length && this.bare) { this.bare.setSize(this.solid.width, this.solid.height); for (const h of hid) h.visible = false; r.setRenderTarget(this.bare); r.setClearColor(0x000000, 1); r.render(this.scene, this.camera); for (const h of hid) h.visible = true; }
     r.setRenderTarget(this.over); r.setClearColor(0x000000, 0); r.clear(); r.render(this.fire.scene, this.camera);
     this.quad.material = this.mixer; r.setRenderTarget(this.mixed); r.render(this.quad, this.flat);
     this.bloom.render(r, this.over, this.mixed, 0, false);

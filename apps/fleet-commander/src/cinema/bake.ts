@@ -212,7 +212,7 @@ export function landed(s: Staging, hulls: ReadonlyMap<string, HullModel>): Stagi
   const by = new Map(s.actors.map((a) => [a.id, a]));
   return !s.volleys ? s : { ...s, volleys: s.volleys.map((v) => {
     const a = "on" in v.to ? by.get(v.to.on) : undefined, h = a && hulls.get(a.id), g = "on" in v.from ? by.get(v.from.on) : undefined;
-    if (!a || !h || !("on" in v.to) || !v.to.where) return v;
+    if (!a || !h || !("on" in v.to) || !v.to.where || v.held) return v;
     const p = poseOf(a, v.start), q = v.via ? { x: v.via.at[0], y: v.via.at[1], z: v.via.at[2] } : g ? poseOf(g, v.start) : "on" in v.from ? p : { x: v.from[0], y: v.from[1], z: v.from[2] };
     const way = new THREE.Vector3(q.x - p.x, q.y - p.y, q.z - p.z).applyQuaternion(new THREE.Quaternion().setFromEuler(new THREE.Euler(p.roll, p.yaw, p.pitch, "YZX")).invert());
     return { ...v, to: { ...v.to, where: h.land(v.to.where, way) } };
@@ -306,7 +306,7 @@ export function bake(f: Fire, s: Staging, hulls: ReadonlyMap<string, HullModel>,
       if (v.miss || v.gun === "pdc") continue;
       // The last of its bow is the way it comes in.
       if (via) from = bow(from, via, end, 0.94);
-      if (via && shielded(v.to, then) && "on" in v.to) {
+      if (via && !v.held && shielded(v.to, then) && "on" in v.to) {
         const a = by.get(v.to.on)!, m = meets(a, half(v.to.on), from, v.to.where ?? [0, 0, 0], then), back = add(from, to, -1);
         if (m) { struck.get(v.to.on)?.push({ at: then, where: m.way, size: Math.min(1, big), hold: 0.05, through: true }); spout(f, d, m.at, add([0, 0, 0], back, 1 / (len(back) || 1)), goes(a, then), then, big); }
       } else if (shielded(v.to, then) && "on" in v.to) {

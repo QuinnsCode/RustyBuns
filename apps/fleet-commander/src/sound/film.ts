@@ -6,7 +6,7 @@
 // very little left.
 import type { Compiled } from "@rustybuns/util/lab/shotlist";
 import type { Vec } from "../cinema/fx.ts";
-import { along, bowed, craftOf, diesAt, poseOf, powerOf, present, shotsOf, viaOf, type Mark, type Staging, type Tip, type Volley } from "../cinema/staging.ts";
+import { along, bowed, craftOf, diesAt, inWheelhouse, poseOf, powerOf, present, shotsOf, viaOf, type Mark, type Staging, type Tip, type Volley } from "../cinema/staging.ts";
 import { RATE } from "../cinema/bake.ts";
 import { heightOf, beamOf, lengthOf } from "../cinema/hull.ts";
 import { arrives } from "../cinema/missiles.ts";
@@ -44,7 +44,7 @@ export function filmSound(c: Compiled, staging: Staging | undefined, /** A set p
     return { near: 1 / (1 + (d / REACH) ** 1.6), pan: Math.max(-0.8, Math.min(0.8, ((dx * rx + dz * rz) / (d * Math.hypot(rx, rz) || 1)) * 0.9)) };
   };
   /** Is the lens in the wheelhouse then? (The picture asks the same of it: stage.ts.) */
-  const within = (at: number): boolean => { const helm = staging?.actors.find((a) => a.id === "flagship"), w = c.world(at); if (!helm || !staging?.bridge?.some((b) => w >= b.from && w < b.to)) return false; const p = poseOf(helm, w), { from } = c.reel.at(Math.min(seconds, at)); return Math.abs(from.z - p.z) < 14 && from.x > p.x && from.x < p.x + 95; };
+  const within = (at: number): boolean => { const helm = staging?.actors.find((a) => a.id === "flagship"), w = c.world(at); if (!helm || !staging?.bridge?.some((b) => w >= b.from && w < b.to)) return false; return inWheelhouse(poseOf(helm, w), c.reel.at(Math.min(seconds, at)).from); };
   /** Far off, but seen through a long lens: heard as if it were as near as it looks. */
   const seen = (kind: Kind, w: number, where: Vec, size = 1) => { if (w < 0 || w > end) return; const at = sceneAt(w), { from, at: to } = c.reel.at(Math.min(seconds, at)), dx = where[0] - from.x, dy = where[1] - from.y, dz = where[2] - from.z, d = Math.hypot(dx, dy, dz), k = ((dx * (to.x - from.x) + dy * (to.y - from.y) + dz * (to.z - from.z)) / (d * Math.hypot(to.x - from.x, to.y - from.y, to.z - from.z) || 1)); cues.push({ kind, at, near: Math.min(1, size * (k > 0.8 ? 0.62 : 0.2) / (1 + d / 9000)), pan: hear(at, where).pan, within: within(at) }); };
   /** A sound out in the world, at a second of the world. */

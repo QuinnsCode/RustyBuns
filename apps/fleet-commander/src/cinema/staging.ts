@@ -33,6 +33,8 @@ export interface Actor {
   burns?: readonly { from: number; to: number; push: number }[];
   /** It turns on its thrusters: yaw, pitch and roll added, from `at`, taking `over` seconds. */
   turns?: readonly { at: number; over: number; by: Vec }[];
+  /** She draws a veil over herself from this second, bow first, over so many: the light behind her bends round her. `show`: how much of it an eye can catch, 0 to 1. */
+  veil?: { from: number; over: number; show: number };
   /** Blows that set the whole hull rocking: when, and how far over (radians). */
   jolts?: readonly { at: number; by: number }[];
   /** Yaw, pitch and roll in radians: yaw 0 puts the nose along +x, a quarter turn along -z. */
@@ -77,6 +79,8 @@ export interface Volley {
   fast?: number;
   /** A `sling`'s slugs leave toward this point and bend round to their mark, each one this much further on than the last. */
   via?: { at: Vec; fan: Vec };
+  /** A `sling` that meets a shield drawn up strong enough in front: it stops there. */
+  held?: boolean;
   /** They go past instead of striking. */
   miss?: boolean;
   /** A missile's nose (a breaching charge if left out), and the share of them shot down on the way. */
@@ -155,7 +159,8 @@ export interface Stood { who?: string; wears?: string; side: number; ahead: numb
 export interface Bridge { from: number; to: number; tall: number | readonly [number, number]; side: number | readonly [number, number]; ahead?: number; who?: string; wears?: string; others?: readonly Stood[]; alarm?: number }
 /** One hull many times over. `lamps`: when they light, one by one; `out`: a share of them die; `leaves`: they jump, one after the next; `drive`: when their drives light, `wave` seconds later for each unit further along. */
 export interface Rank { id: string; kind: ShipKind; at: readonly Vec[]; yaw: number; vel?: Vec; lamps?: { from: number; over: number; /** Bigger lamps than its own. */ k?: number }; out?: { from: number; over: number; share: number }; leaves?: { from: number; over: number }; drive?: { from: number; k: number; wave: number } }
-export interface Rock { at: Vec; r: number; seed: number; /** Shells that land on it: when, and which way from its middle. */ shelled?: readonly { at: number; way: Vec }[]; /** The second it comes apart. */ gone?: number; /** Times as hard as its pieces are thrown (1: they part and drift). */ hard?: number }
+export interface Rock { at: Vec; r: number; seed: number; /** Shells that land on it: when, and which way from its middle. */ shelled?: readonly { at: number; way: Vec }[]; /** The second it comes apart. */ gone?: number; /** Times as hard as its pieces are thrown (1: they part and drift). */ hard?: number;
+  /** Pulled out of round, along its own axes: a splinter, a slab. */ long?: Vec; /** What it is made of: a tint over the stone or the ice. */ tint?: string; /** Swept away by what burst beside it: when, and how fast. */ blown?: { at: number; way: Vec } }
 /** A push on a shield: when, where (a direction from its middle, each axis over its own reach), how hard (about 1), and for how long. */
 export interface Strike { at: number; where: Vec; size: number; hold?: number; /** It went through: a pinhole, and the skin leaping back out after it in a thin spike. */ through?: boolean; /** Where it is now, for a beam that is held on her while she moves. */ now?: (t: number) => Vec }
 
@@ -200,7 +205,7 @@ function steady(a: Actor, t: number): Pose {
       const at = (w: number) => { const k = a.heavy!, own = a.steers ?? path, p = along(own, w - 1), q = along(own, w), r = along(own, w + 1), n = [0, 1, 2].map((i) => (r[i]! - p[i]!) / 2 + (r[i]! - 2 * q[i]! + p[i]!) * k); return { yaw: Math.atan2(-n[2]!, n[0]!), pitch: Math.atan2(n[1]!, Math.hypot(n[0]!, n[2]!)) }; };
       // Thrust turns it; with none, it keeps the turn it had.
       const now = at(on), was = at(on - 0.5), k = loose * 2, u = a.swing ? Math.min(1, Math.max(0, (t - a.swing.from) / (a.swing.to - a.swing.from))) : 0;
-      return { x, y, z, yaw: now.yaw + (now.yaw - was.yaw) * k + s[0] * loose + (a.swing?.yaw ?? 0) * u * u * (3 - 2 * u), pitch: now.pitch + (now.pitch - was.pitch) * k + s[1] * loose, roll: s[2] * loose + (a.edge ? (a.edge.tilt ?? 1.5) * rolled((t - a.edge.from) / (a.edge.over ?? 9), a.edge.over) * (1 - rolled((t - a.edge.to) / (a.edge.over ?? 9), a.edge.over)) : 0) };
+      return { x, y, z, yaw: now.yaw + (now.yaw - was.yaw) * k + s[0] * loose + (a.swing?.yaw ?? 0) * u * u * (3 - 2 * u), pitch: now.pitch + (now.pitch - was.pitch) * k + s[1] * loose, roll: s[2] * loose + (a.turns ? facing(a, t)[2] : 0) + (a.edge ? (a.edge.tilt ?? 1.5) * rolled((t - a.edge.from) / (a.edge.over ?? 9), a.edge.over) * (1 - rolled((t - a.edge.to) / (a.edge.over ?? 9), a.edge.over)) : 0) };
     }
     const way = (w: number) => { const p = along(path, w - 0.4), q = along(path, w + 0.4), dx = q[0] - p[0], dy = q[1] - p[1], dz = q[2] - p[2]; return { yaw: Math.atan2(-dz, dx), pitch: Math.atan2(dy, Math.hypot(dx, dz)) }; };
     const { yaw, pitch } = way(on), swing = way(on + 0.5).yaw - way(on - 0.5).yaw, turn = Math.atan2(Math.sin(swing), Math.cos(swing));
@@ -213,6 +218,8 @@ function steady(a: Actor, t: number): Pose {
   const yaw = r[0] + s[0] * t, pitch = r[1] + s[1] * t, c = Math.cos(pitch);
   return { x: a.at[0] + v[0] * t + bx + Math.cos(yaw) * c * go, y: a.at[1] + v[1] * t + by + Math.sin(pitch) * go, z: a.at[2] + v[2] * t + bz - Math.sin(yaw) * c * go, yaw, pitch, roll: r[2] + s[2] * t };
 }
+/** Whether a lens is in a ship's wheelhouse: over her keel line, whichever way she is headed. */
+export const inWheelhouse = (p: Pose, eye: { x: number; z: number }): boolean => { const x = eye.x - p.x, z = eye.z - p.z, c = Math.cos(p.yaw), s = Math.sin(p.yaw), ahead = x * c - z * s; return Math.abs(x * s + z * c) < 14 && ahead > 0 && ahead < 95; };
 /** How fast it is going, and which way, at second `t`. */
 export function velOf(a: Actor, t: number): Vec {
   if (!a.path) { const v = a.vel ?? [0, 0, 0], [x, y, z] = burnt(a, t, true); return [v[0] + x, v[1] + y, v[2] + z]; }
