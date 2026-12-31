@@ -5,7 +5,14 @@ import { bar, board, lathed, type Bit, type HomeSlot, type V3 } from "./home-loo
 /** Where a body goes: `sit` at the top of the seat, under the thighs; `lie` at the top of the bed under the hips, with
  *  the head toward `yaw`'s back; `stand` at the feet; `recline` is lying back
  *  in something, legs out ahead, `at` under the seat. `yaw` 0 looks toward -z. `hands`: what they hold or touch there. */
-export interface Spot { does: "sit" | "lie" | "recline" | "stand"; at: V3; yaw: number; hands?: readonly V3[]; /** The seat is another thing, drawn up to this one. */ bring?: true }
+export interface Spot { does: "sit" | "lie" | "recline" | "stand"; at: V3; yaw: number; hands?: readonly V3[];
+  /** How far back the body leans, radians, for its back to meet the cushion. */
+  lean?: number;
+  /** How far the body sinks into it, metres: a cushion gives, a board (left out) hardly does. */
+  sink?: number;
+  /** Where the feet go when it isn't flat on the floor: how high, and how far ahead of the seat. */
+  feet?: readonly [height: number, ahead: number];
+  /** The seat is another thing, drawn up to this one. */ bring?: true }
 export interface Making { w: number; far: boolean; rnd: () => number; tone(): number }
 /** How a thing is made and used; its numbers are in home-ids.ts. */
 export interface Thing {
@@ -21,11 +28,11 @@ export const legs = (slot: HomeSlot, w: number, d: number, top: number, r: numbe
  *  you reach up to it). */
 export function front(w: number, h: number, at: V3, far: boolean, handle: "bar" | "low" | "knob" | "none", side: -1 | 1 = 1): Bit[] {
   const [x, y, z] = at, t = 0.02, rail = Math.min(0.07, h * 0.24);
-  if (far) return [board("paint", [w, h, t], at, { edge: 0 })];
+  if (far) return [board("paint", [w, h, t], at, { edge: 0 }), ...(handle === "bar" || handle === "low" ? [board("steel", [0.018, 0.16, 0.02], [x + side * (w / 2 - rail / 2), y + (handle === "low" ? -1 : 1) * (h / 2 - rail - 0.07), z - 0.025], { edge: 0 })] : [])];
   const out: Bit[] = [board("paint", [w - rail, h - rail, t * 0.5], [x, y, z + t * 0.25], { edge: 0.001 })];
   for (const s of both) out.push(board("paint", [w, rail, t], [x, y + s * (h - rail) / 2, z], { edge: 0.002 }), board("paint", [rail, h - rail * 2, t], [x + s * (w - rail) / 2, y, z], { edge: 0.002 }));
   const f = z - t / 2;
-  if (handle === "knob") out.push(lathed("brass", [[0.006, 0], [0.006, 0.012], [0.014, 0.018], [0.014, 0.026], [0, 0.029]], [x, y, f], { rot: [-Q, 0, 0], seg: 12 }));
+  if (handle === "knob") out.push(lathed("steel", [[0.006, 0], [0.006, 0.012], [0.014, 0.018], [0.014, 0.026], [0, 0.029]], [x, y, f], { rot: [-Q, 0, 0], seg: 12 }));
   if (handle === "bar" || handle === "low") {
     const hx = x + side * (w / 2 - rail / 2), hy = y + (handle === "low" ? -1 : 1) * (h / 2 - rail - 0.07);
     out.push(bar("steel", [hx, hy - 0.07, f - 0.028], [hx, hy + 0.07, f - 0.028], 0.005, { seg: 8 }));

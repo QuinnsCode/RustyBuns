@@ -7,7 +7,7 @@ How the parts and atoms fit together: [docs/atoms.md](docs/atoms.md), [docs/cuta
 
 `@rustybuns/models/home` builds what a room needs to be lived in: `home("sofa", { wide: 2.4, colors: { cloth: "#2f6f66" } })`.
 Real metres, its front toward -z, on y = 0. `homeSpots(id)` says where a person sits, lies or stands to use it and where
-their hands go; `homeLod(id)` swaps in the light version from across a room. All of them share one set of materials
+their hands go; `settle(human, spot)` in `@rustybuns/models/home-pose` puts a body there. `homeLod(id)` swaps in the light version from across a room. All of them share one set of materials
 (`home-look.ts`), so a new colour is a new material and never a new picture.
 
 `@rustybuns/models/home-ids` is the same list as plain data, with no three.js, for a guard in a Worker: each id, how wide

@@ -14,8 +14,8 @@ type MapName = "grain" | "weave" | "linen" | "brushed" | "speckle";
 
 const STUFF = {
   /** The main cloth (a sofa's, a chair's pad), and the one that goes with it (a throw, a cushion). */
-  cloth: { color: "#a9674a", rough: 0.96, map: "weave", tile: 0.08, bump: 1.2 },
-  cloth2: { color: "#2f6f66", rough: 0.96, map: "weave", tile: 0.08, bump: 1.2 },
+  cloth: { color: "#a9674a", rough: 0.96, map: "weave", tile: 0.11, bump: 1.2 },
+  cloth2: { color: "#2f6f66", rough: 0.96, map: "weave", tile: 0.11, bump: 1.2 },
   piping: { color: "#7d4a34", rough: 0.9 },
   linen: { color: "#e9e2d3", rough: 0.98, map: "linen", tile: 0.3, bump: 0.5 },
   duvet: { color: "#c9b79a", rough: 0.98, map: "linen", tile: 0.3, bump: 0.5 },
@@ -24,7 +24,7 @@ const STUFF = {
   /** Painted fronts, and enamel on steel. */
   paint: { color: "#e4ddcd", rough: 0.5, coat: 0.15 },
   enamel: { color: "#e4ddcd", rough: 0.24, coat: 0.6 },
-  steel: { color: "#c3c6c8", rough: 0.36, metal: 1, map: "brushed", tile: 0.35 },
+  steel: { color: "#c3c6c8", rough: 0.5, metal: 1, map: "brushed", tile: 0.35 },
   chrome: { color: "#dfe2e4", rough: 0.1, metal: 1 },
   brass: { color: "#c09a58", rough: 0.28, metal: 1 },
   iron: { color: "#26262a", rough: 0.62, metal: 0.35 },
@@ -57,7 +57,7 @@ const HEIGHT: Record<MapName, (u: number, v: number, rnd: (i: number) => number)
     const n = 16, x = u * n, y = v * n, over = (Math.floor(x) + Math.floor(y)) % 2 === 0, a = x % 1, b = y % 1;
     return 0.68 + 0.32 * Math.sin(Math.PI * (over ? b : a)) * (0.72 + 0.28 * Math.sin(Math.PI * (over ? a : b)));
   },
-  linen: (u, v, rnd) => 0.93 - 0.07 * rnd(Math.floor(u * 128)) - 0.07 * rnd(977 + Math.floor(v * 128)),
+  linen: (u, v, rnd) => 0.95 - 0.045 * rnd(Math.floor(u * 128)) - 0.045 * rnd(977 + Math.floor(v * 128)),
   brushed: (_u, v, rnd) => 0.86 + 0.14 * rnd(Math.floor(v * 128)),
   speckle: (u, v, rnd) => { const k = rnd(Math.floor(u * 128) * 131 + Math.floor(v * 128)); return k > 0.93 ? 0.66 : k < 0.08 ? 1 : 0.92; },
 };
@@ -143,7 +143,7 @@ export const bent = (slot: HomeSlot, path: readonly V3[], r: number, { seg = 6, 
   loose(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(path.map((p) => new THREE.Vector3(...p)), closed, "centripetal"), steps, r, seg, closed), slot);
 /** A turned shape (a knob, a bowl): radius and height, from the foot up. */
 export const lathed = (slot: HomeSlot, profile: readonly (readonly [r: number, y: number])[], at: V3, { seg = 16, rot = [0, 0, 0] }: { seg?: number; rot?: V3 } = {}): Bit =>
-  loose(new THREE.LatheGeometry(profile.map(([r, y]) => new THREE.Vector2(r, y)), seg).applyMatrix4(turned(at, rot)), slot);
+  ({ ...loose(new THREE.LatheGeometry(profile.map(([r, y]) => new THREE.Vector2(r, y)), seg).applyMatrix4(turned(at, rot)), slot), grain: 1 });
 export const ring = (slot: HomeSlot, R: number, r: number, at: V3, { seg = 20, tube = 6, rot = [Math.PI / 2, 0, 0] }: { seg?: number; tube?: number; rot?: V3 } = {}): Bit =>
   loose(new THREE.TorusGeometry(R, r, tube, seg).applyMatrix4(turned(at, rot)), slot);
 
@@ -180,6 +180,18 @@ export function soft(slot: HomeSlot, [w, h, d]: V3, at: V3, { r = 0.05, puff = 0
     p.setXYZ(i, v.x, v.y, v.z);
   }
   return { ...loose(smoothed(g).applyMatrix4(turned(at, rot)), slot), tone, grain: longest([w, h, d]) };
+}
+/** A cloth hung over a bar at `at`: `front` down before it, `back` behind, in folds that open toward its ends. */
+export function draped(slot: HomeSlot, w: number, at: V3, front: number, back: number, { r = 0.017, t = 0.011, n = 8, seed = 1, tone }: { r?: number; t?: number; n?: number; seed?: number; tone?: number } = {}): Bit {
+  const over = Math.PI * r, len = front + over + back, g = new THREE.BoxGeometry(1, 1, 1, n, n > 2 ? 22 : 5, 1), p = g.getAttribute("position"), rnd = mulberry32(seed), ph = rnd() * 7;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i) * w, s = (0.5 + p.getY(i)) * len, off = r + (0.5 + p.getZ(i)) * t, a = (s - front) / r, hang = s < front ? front - s : s > front + over ? s - front - over : 0;
+    const fold = Math.min(1, hang / 0.25) * 0.006 * (1.5 + Math.sin((x / w) * 11 + ph) + 0.5 * Math.sin((x / w) * 23 + ph * 2)), side = off + fold;
+    if (s < front) p.setXYZ(i, x, -hang, -side); else if (s > front + over) p.setXYZ(i, x, -hang, side); else p.setXYZ(i, x, Math.sin(a) * off, -Math.cos(a) * off);
+  }
+  // the bend turns the box's faces over: `t` runs outward, so its winding stays as it was only if x is mirrored
+  g.scale(-1, 1, 1); const ix = g.index!; for (let i = 0; i < ix.count; i += 3) { const k = ix.getX(i); ix.setX(i, ix.getX(i + 1)); ix.setX(i + 1, k); }
+  return { ...loose(smoothed(g).translate(...at), slot), tone, grain: 1 };
 }
 /** Normals that run smooth over a box's own seams: its faces' corners share a place but not a point. */
 function smoothed(g: THREE.BufferGeometry): THREE.BufferGeometry {
