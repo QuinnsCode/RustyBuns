@@ -149,16 +149,16 @@ export class Kit {
       }
       if (n) net.set(at(i, j, k), [lo[0]! + (i + x / n) * s, lo[1]! + (j + y / n) * s, lo[2]! + (k + z / n) * s]);
     }
-    const pos: number[] = [], step = [1, nx, nx * ny];
+    // each point's normal once, for the six or so corners that share it
+    const pos: number[] = [], nor: number[] = [], step = [1, nx, nx * ny], e = s * 0.5, v = new THREE.Vector3(), out = new Map<V3, V3>();
+    const facing = (p: V3) => { let n = out.get(p); if (!n) { const [x, y, z] = p; v.set(far(x + e, y, z) - far(x - e, y, z), far(x, y + e, z) - far(x, y - e, z), far(x, y, z + e) - far(x, y, z - e)).normalize(); out.set(p, n = [v.x, v.y, v.z]); } return n; };
     for (const c of net.keys()) for (let a = 0; a < 3; a++) {
-      const u = step[(a + 1) % 3]!, v = step[(a + 2) % 3]!, inside = f[c]! < 0;
+      const u = step[(a + 1) % 3]!, w = step[(a + 2) % 3]!, inside = f[c]! < 0;
       if (inside === f[c + step[a]!]! < 0) continue;
-      const q = [net.get(c), net.get(c - u), net.get(c - u - v), net.get(c - v)];
+      const q = [net.get(c), net.get(c - u), net.get(c - u - w), net.get(c - w)];
       if (!q[0] || !q[1] || !q[2] || !q[3]) continue;
-      for (const w of inside ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]) pos.push(...q[w]!);
+      for (const i of inside ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]) { pos.push(...q[i]!); nor.push(...facing(q[i]!)); }
     }
-    const nor: number[] = [], e = s * 0.5, v = new THREE.Vector3();
-    for (let i = 0; i < pos.length; i += 3) { const x = pos[i]!, y = pos[i + 1]!, z = pos[i + 2]!; v.set(far(x + e, y, z) - far(x - e, y, z), far(x, y + e, z) - far(x, y - e, z), far(x, y, z + e) - far(x, y, z - e)).normalize(); nor.push(v.x, v.y, v.z); }
     const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3));
     this.add(g, paint, 0.03);
   }
