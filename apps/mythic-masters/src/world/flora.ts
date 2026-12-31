@@ -457,10 +457,36 @@ export function toWater(yAt: (x: number, z: number) => number, waterAt: (x: numb
   }
   return undefined;
 }
+/** An umbrella tree's far card: a crown of humps, lit on top and dark beneath, on limbs that fan from a tall bare trunk.
+ * Two crossed silhouettes, no two sides alike, and a lobed leaf layer lying between them, so it is a crown from a hilltop too. */
+function umbrellaCard(canopy: THREE.Color): THREE.BufferGeometry {
+  const pos: number[] = [], col: number[] = [], trunk = [0.3, 0.26, 0.2], WIDE = 0.42, STEPS = 12;
+  const tone = (k: number) => [canopy.r * k, canopy.g * k, canopy.b * k], lit = tone(1.25), mid = tone(0.95), dark = tone(0.55);
+  for (const [rot, ph] of [[0, 0.4], [Math.PI / 2, 2.3]] as const) {
+    const c = Math.cos(rot), s = Math.sin(rot), P = (x: number, y: number) => [x * c, y, x * s];
+    tri(pos, col, P(-0.035, 0), P(0.035, 0), P(0.018, 0.84), trunk, trunk, trunk);
+    tri(pos, col, P(-0.035, 0), P(0.018, 0.84), P(-0.018, 0.84), trunk, trunk, trunk);
+    for (const x of [-0.24, 0.22]) tri(pos, col, P(-0.012, 0.68), P(0.012, 0.68), P(x, 0.86), trunk, trunk, trunk);
+    // across the crown: its humped top, the middle and its nearly level underside
+    const row = Array.from({ length: STEPS + 1 }, (_, i) => {
+      const u = (i / STEPS) * 2 - 1, round = Math.sqrt(1 - u * u), hump = Math.abs(Math.sin(u * 5.2 + ph)), low = 0.82 - 0.03 * u * u;
+      return { top: P(u * WIDE, low + round * (0.1 + 0.07 * hump)), mid: P(u * WIDE * 1.03, low + round * 0.05), under: P(u * WIDE * 0.94, low - round * (0.02 + 0.03 * Math.abs(Math.sin(u * 4.1 + ph)))) };
+    });
+    for (let i = 0; i < STEPS; i++) {
+      const a = row[i]!, b = row[i + 1]!;
+      tri(pos, col, a.mid, b.mid, b.top, mid, mid, lit); tri(pos, col, a.mid, b.top, a.top, mid, lit, lit);
+      tri(pos, col, a.under, b.under, b.mid, dark, dark, mid); tri(pos, col, a.under, b.mid, a.mid, dark, mid, mid);
+    }
+  }
+  const rim = (i: number) => { const a = (i / 10) * Math.PI * 2, r = WIDE * (0.86 + 0.12 * Math.sin(a * 3 + 1)); return [Math.cos(a) * r, 0.86, Math.sin(a) * r]; };
+  for (let i = 0; i < 10; i++) tri(pos, col, [0, 0.95, 0], rim(i + 1), rim(i), lit, mid, mid);
+  return coloured(pos, col);
+}
 /** The far card of a tall kind: two crossed silhouettes, a trunk and a canopy in the kind's own colour. */
 function card(kind: Kind, canopy: THREE.Color): THREE.BufferGeometry {
+  if (UMBRELLA.has(kind)) return umbrellaCard(canopy);
   const pos: number[] = [], col: number[] = [], trunk = [0.3, 0.22, 0.15], leaf = [canopy.r, canopy.g, canopy.b];
-  const spire = SPIRE.has(kind), umbrella = UMBRELLA.has(kind), base = spire ? 0.12 : umbrella ? 0.55 : 0.35, top = spire ? 0.02 : umbrella ? 0.1 : 0.2, wide = spire || umbrella ? 0.36 : 0.5;
+  const spire = SPIRE.has(kind), base = spire ? 0.12 : 0.35, top = spire ? 0.02 : 0.2, wide = spire ? 0.36 : 0.5;
   for (const rot of [0, Math.PI / 2]) {
     const c = Math.cos(rot), s = Math.sin(rot), P = (x: number, y: number) => [x * c, y, x * s];
     tri(pos, col, P(-0.05, 0), P(0.05, 0), P(0.05, base + 0.05), trunk, trunk, trunk);

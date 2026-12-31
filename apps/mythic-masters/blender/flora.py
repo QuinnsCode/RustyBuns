@@ -10,7 +10,7 @@ origin, Y up, at the spec's `height` in metres; the game scales them to the size
 
 Generators:
   tree     stems (one is a tree, several a shrub) that branch level by level, with leaves, needle tufts, flat sprays,
-           lumpy clumps, compound leaves, berries, flowers, hanging moss and a buttressed, fluted foot
+           lumpy clumps, a canopy (broad cushions under one flat dome), compound leaves, berries, flowers, hanging moss and a buttressed, fluted foot
   rosette  blades from one crown (on a ringed, leaning `trunk` for a palm or a ti plant, with `nuts` under it):
            strap, lance, oval, agave, fan (palmetto), ear (a heart on a stalk), pinnate (fern), tube (pitcher), with
            flower stalks: cone (coneflower), cattail, spathe (skunk cabbage), plume (bluestem), cup (pitcher flower),
@@ -216,8 +216,9 @@ def blade(g, base, d, length, width, shape, arch, segs, cols, rng, fold=0.2, sid
     return pts
 
 
-def pinnate(g, base, d, length, pairs, leaflet, arch, cols, rng, out=None, flat=None, rachis=None):
-    """A compound leaf or a fern frond: a stem arching from `base`, leaflets in pairs along it, longest in the middle."""
+def pinnate(g, base, d, length, pairs, leaflet, arch, cols, rng, out=None, flat=None, rachis=None, slim=0.38, stem=None):
+    """A compound leaf or a fern frond: a stem arching from `base`, leaflets in pairs along it, longest in the middle.
+    `slim` is a leaflet's width for its length; `stem` the pieces its stem is drawn in (one a pair unless given)."""
     side = (flat or perp(d)).normalized()
     pts, p, dd = [], Vector(base), Vector(d).normalized()
     segs = max(3, pairs)
@@ -227,7 +228,8 @@ def pinnate(g, base, d, length, pairs, leaflet, arch, cols, rng, out=None, flat=
         p = p + dd * (length / segs)
     ts, _ = frames(pts)
     if rachis:
-        tube(g, pts, [rachis * (1 - j / (segs + 1)) for j in range(segs + 1)], 3, lambda *_: cols[0], cap=False)
+        along = range(segs + 1) if not stem else [round(j * segs / stem) for j in range(stem + 1)]
+        tube(g, [pts[j] for j in along], [rachis * (1 - j / (segs + 1)) for j in along], 3, lambda *_: cols[0], cap=False)
     for k in range(pairs):
         u = (k + 0.5) / pairs
         i = min(segs - 1, int(u * segs))
@@ -239,7 +241,7 @@ def pinnate(g, base, d, length, pairs, leaflet, arch, cols, rng, out=None, flat=
         col = jitter(mix(cols[0], cols[-1], u), rng, 0.01, 0.05, 0.08)
         for sg in (1, -1):
             dir_ = (s * sg + t * 0.55 + DOWN * 0.1).normalized()
-            card(g, at, dir_, t.cross(dir_).normalized() if t.cross(dir_).length > 1e-4 else perp(dir_), span, span * 0.38, col, out, fold=0.15)
+            card(g, at, dir_, t.cross(dir_).normalized() if t.cross(dir_).length > 1e-4 else perp(dir_), span, span * slim, col, out, fold=0.15)
 
 
 # --- trees and shrubs ------------------------------------------------------------------------------------------------
@@ -331,7 +333,7 @@ def tree(spec, g, rng, lo):
     H = spec["height"]
     tr = spec.get("trunk", {})
     stems = tr.get("stems", 1)
-    sides = max(3, round(tr.get("sides", 9) * (0.6 if lo else 1)))
+    sides = max(3, round(tr.get("sides", 9) * (tr.get("lo_sides", 0.6) if lo else 1)))
     bark = bark_colour(spec, rng, H)
     axes = []
     for s in range(stems):
@@ -446,7 +448,9 @@ def tree(spec, g, rng, lo):
                 children.append(ax)
                 bs = max(3, round(L.get("sides", 5) * (0.6 if lo else 1)))
                 if not (lo and last and L.get("skip_lo", True)) and r0 > H * L.get("min_radius", 0.0012):
-                    tube(g, pts, radii, bs, bark)
+                    # (`lo_step`: the far model draws a limb through every so many of its points)
+                    step = L.get("lo_step", 1) if lo else 1
+                    tube(g, pts[::step], radii[::step], bs, bark)
         parents = children
         tips = children
     if not levels:
@@ -490,6 +494,66 @@ def masses(spec, g, rng, twigs, trunks, H):
             foliage({**spec, "foliage": [{**fs, "share": fs.get("share", 1.0) * 0.4}]}, g, rng, True, twigs, trunks, H)
 
 
+def canopy(fs, g, rng, lo, twigs, H):
+    """A rainforest giant's crown: each limb's twigs carry `pads` broad flat cushions of leaf, one lapping the next, pulled
+    toward one shallow dome (`flatten`, 0 to 1), and `sprays` of leaf stand out of each cushion so its edge is leaves."""
+    limbs = {}
+    for t in twigs:
+        limbs.setdefault(id(t.parent), []).append(t.at(0.9)[0])
+    pts = [p for ps in limbs.values() for p in ps]
+    centre = sum(pts, Vector()) / len(pts)
+    reach = max(Vector((p.x - centre.x, p.y - centre.y)).length for p in pts)
+    cols, tips = [hexc(c) for c in fs["colors"]], [hexc(c) for c in fs["tip_colors"]]
+    pads, sprays = (fs.get("lo_pads", 2), fs.get("lo_sprays", 8)) if lo else (fs.get("pads", 3), fs.get("sprays", 50))
+    sides, size, thick = 7 if lo else 11, fs.get("size", 0.045) * H * (fs.get("lo_size", 1.7) if lo else 1), fs.get("thick", 0.42)
+    # (radius, height) round a cushion, from its top to its underside
+    profile = [(0.7, 0.72), (1.0, 0.0), (0.6, -0.4)] if lo else [(0.42, 0.92), (0.78, 0.66), (1.0, 0.08), (0.66, -0.4)]
+    from mathutils import noise
+    for ps in limbs.values():
+        ps.sort(key=lambda p: (p.x - centre.x) ** 2 + (p.y - centre.y) ** 2)
+        for i in range(pads):
+            own = ps[i * len(ps) // pads:(i + 1) * len(ps) // pads]
+            if not own:
+                continue
+            m = sum(own, Vector()) / len(own)
+            rho = min(1, Vector((m.x - centre.x, m.y - centre.y)).length / reach)
+            m.z += (H * (fs.get("top", 0.93) - fs.get("drop", 0.14) * rho * rho) - m.z) * fs.get("flatten", 0.6)
+            spread = math.sqrt(sum((p.x - m.x) ** 2 + (p.y - m.y) ** 2 for p in own) / len(own))
+            r = min(fs.get("most", 0.16) * H, max(fs.get("least", 0.1) * H, spread * fs.get("fill", 1.3))) * (0.9 + 0.2 * rng.random())
+            col = jitter(pick(rng, cols), rng, 0.012, 0.06, 0.1)
+            ph = [rng.random() * math.tau for _ in range(3)]
+            rim = lambda a: 1 + 0.13 * math.sin(3 * a + ph[0]) + 0.09 * math.sin(5 * a + ph[1]) + 0.05 * math.sin(8 * a + ph[2])
+            off = Vector((rng.random() * 50, rng.random() * 50, 0))
+            # its top heaves in humps, so it is a cushion of many leaf heads and not a saucer
+            hump = lambda a, k: fs.get("hump", 0.5) * noise.noise(Vector((math.cos(a) * k * 2.3, math.sin(a) * k * 2.3, 0)) + off)
+            on = lambda a, k, h: m + Vector((math.cos(a) * r * k * rim(a), math.sin(a) * r * k * rim(a), (h + hump(a, k) * (1 if h > 0 else 0.4)) * r * thick))
+            away = lambda p, a: ((p - m).normalized() * 0.6 + UP * 0.45).normalized()
+            top = g.vert(on(0, 0, 1), mix(col, tips[0], 0.25), LEAF, UP)
+            rings = []
+            for k, h in profile:
+                shade_ = mix(col, tips[0], 0.18) if h > 0.5 else col if h > 0 else mix(col, (0.015, 0.03, 0.012), 0.5)
+                rings.append([g.vert(on(math.tau * s / sides, k, h), shade_, LEAF, away(on(math.tau * s / sides, k, h), 0) if h > -0.1 else DOWN) for s in range(sides)])
+            under = g.vert(m + DOWN * (r * thick * 0.5), mix(col, (0.015, 0.03, 0.012), 0.6), LEAF, DOWN)
+            for s in range(sides):
+                n = (s + 1) % sides
+                g.face(top, rings[0][s], rings[0][n])
+                for j in range(len(rings) - 1):
+                    g.face(rings[j][s], rings[j + 1][s], rings[j + 1][n], rings[j][n])
+                g.face(under, rings[-1][n], rings[-1][s])
+            for _ in range(sprays):
+                a, u = rng.random() * math.tau, rng.random() ** 0.6
+                k, h = (u, 1 - 0.8 * u * u) if rng.random() < 0.55 else (0.85 + 0.15 * rng.random(), 0.45 - 0.75 * rng.random())
+                p = on(a, k, h)
+                side = Vector((math.cos(a), math.sin(a), 0))
+                # laid along the cushion like shingles, drooping over its rim, each turned its own way
+                o = away(p, a)
+                t = side * 0.7 + DOWN * (0.15 + 0.35 * k * k) + Vector((rng.random() - 0.5, rng.random() - 0.5, (rng.random() - 0.5) * 0.4)) * 1.7
+                d = (t - o * t.dot(o) * 0.8).normalized()
+                c = jitter(pick(rng, cols), rng, 0.012, 0.06, 0.12)
+                card(g, p - d * size * 0.45 + o * size * 0.1, d, d.cross(o).normalized(), size * (0.7 + 0.6 * rng.random()), size * fs.get("width", 0.6), c if h > 0 else mix(c, (0.015, 0.03, 0.012), 0.3), o, fold=0.12,
+                     tip_col=jitter(mix(c, pick(rng, tips), 0.6 if h > 0.2 else 0.25), rng, 0.01, 0.05, 0.08))
+
+
 def anc(t, level):
     """The axis `t` grows from at `level` (itself, its parent, ...), or None if it's shallower."""
     while t is not None and t.level > level:
@@ -506,6 +570,9 @@ def foliage(spec, g, rng, lo, twigs, trunks, H):
     centre.z = max(centre.z, H * 0.3)
     for fs in spec.get("foliage", []):
         kind = fs["type"]
+        if kind == "canopy":
+            canopy(fs, g, rng, lo, twigs, H)
+            continue
         cols = [hexc(c) for c in fs.get("colors", ["#3f6a2e"])]
         tip_cols = [hexc(c) for c in fs.get("tip_colors", [])] or None
         size = fs.get("size", 0.06) * H * (fs.get("lo_size", 1.5) if lo else 1)
@@ -513,7 +580,7 @@ def foliage(spec, g, rng, lo, twigs, trunks, H):
         if lo:
             per = max(1, round(per * fs.get("lo", 0.35)))
         start, end = fs.get("start", 0.4), fs.get("end", 1.0)
-        share = fs.get("share", 1.0)
+        share = fs.get("lo_share", fs.get("share", 1.0)) if lo else fs.get("share", 1.0)
         on = twigs if not fs.get("trunk") else trunks
         for tw in on:
             if rng.random() > share:
@@ -708,7 +775,7 @@ def rosette(spec, g, rng, lo):
         arch = L.get("arch", 0.3) * (0.7 + 0.6 * rng.random())
         if shape == "pinnate":
             pinnate(g, base, d, length, L.get("pairs", 14) if not lo else L.get("lo_pairs", 6), length * L.get("leaflet", 0.16), arch, [c, tc], rng,
-                    rachis=None if lo else length * 0.008)
+                    rachis=None if lo else length * 0.008, slim=L.get("lo_slim" if lo else "slim", L.get("slim", 0.38)), stem=L.get("stem"))
         elif shape == "fan":
             fan(g, base, d, length, width, L, [c, tc], rng, lo)
         elif shape == "ear":
