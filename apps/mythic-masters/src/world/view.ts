@@ -815,9 +815,11 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
   // under your feet, and you fall when you jump off one.
   const highs = highRoadsView(group, risenY, (n) => rockOf(n, 0x8a8580));
   let youY = NaN, fallV = 0, fellFrom = 0, slideV = 0;
-  /** What carries you (the Shay's flatcar): where you stand on it, which way it runs and how steeply. Your feet and your line-up's are on its boards. */
+  /** What carries you (the Shay's flatcar): where you stand on it, which way it runs and how steeply. */
   let aboard: Carried | null = null;
-  const boardsY = (x: number, z: number) => { if (!aboard) return undefined; const dx = x - aboard.x, dz = z - aboard.z, a = dx * Math.cos(aboard.yaw) + dz * Math.sin(aboard.yaw); return Math.abs(a) < 7 && Math.hypot(dx, dz) < 7.2 ? aboard.y + a * aboard.rise : undefined; };
+  /** You and your line-up are drawn in this: the world's own frame on foot, the flatcar's when it carries you, so that to
+   *  their legs nothing is moving and they stand. */
+  const footing = new THREE.Group(); group.add(footing);
   const hereRoad = (x = me.x, z = me.z) => { const r = ROADS.get(me.region); return inReach(r, x, z) ? r : undefined; };
   /** The planks of the high road at (x, z) that somebody at height `from` can step on to. */
   const highY = (x: number, z: number, from = youY) => highs.deckY(me.region, x, z, Number.isNaN(from) ? Infinity : from + 1.1);
@@ -1203,6 +1205,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
   // behind you, each a few steps back along where you went.
   let followers: Walker3d[] = [], crumbs: Crumb[] = [];
   /** Where a figure stands and lays its patch: the ground as drawn near you. */
+  const footingY = (x: number, z: number) => (aboard ? 0 : standY(x, z));
   const standY = (x: number, z: number) => Math.max(patchY(relief, x, z) ?? patchY(near, x, z) ?? fineY(x, z), -0.6);
   let bearer: Bearer | null = null;
   /** The colour your ground hums in (world/hues.ts), as main.ts works it out from your pick and the room's. */
@@ -1700,7 +1703,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
   const onPier = (x: number, z: number) => ports.some((p) => onDock(p.slip, x, z));
   const pierY = (x: number, z: number) => { for (const p of ports) { const y = p.view.deck(x, z); if (y !== undefined) return y; } return undefined; };
   /** Where you and your line-up stand on the continent: the ground, or a pier's deck over it. */
-  const footY = (x: number, z: number, from = youY) => { const p = ROADS.get(me.region)?.pool; return Math.max(onFloor(x, z), pierY(x, z) ?? -0.6, deckY(x, z) ?? -0.6, boardsY(x, z) ?? -0.6, highY(x, z, from) ?? -0.6, onLake(p, x, z) ? p.level - 1.1 : -0.6); }; // over your depth you float
+  const footY = (x: number, z: number, from = youY) => { const p = ROADS.get(me.region)?.pool; return Math.max(onFloor(x, z), pierY(x, z) ?? -0.6, deckY(x, z) ?? -0.6, highY(x, z, from) ?? -0.6, onLake(p, x, z) ? p.level - 1.1 : -0.6); }; // over your depth you float
   interface Isle { port: Port; w: World; slip: ReturnType<typeof isleSlip>; view: ReturnType<typeof isleView>; places: ReturnType<typeof poiView>; at: { x: number; z: number }; you: Bearer; armed: boolean; lair?: { x: number; z: number; armed: boolean } }
   const ISLE_OPEN: ReadonlySet<number> = new Set([ISLE_N]);
   let isle: Isle | null = null, sailing = false, portArmed = true;
@@ -2056,7 +2059,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
   }
   function wear(c: Creature | null) {
     lead = c;
-    bearer ??= new Bearer(NO_ID, group, standY, colour);
+    bearer ??= new Bearer(NO_ID, footing, footingY, colour);
   }
   // --- secret society lodges (lodges.ts, lodge-view.ts, #7566): beside a landmark, something that looks like nothing
   // much, and the pieces of its puzzle round it. Walk up to the pieces in the order its sign shows and it opens; its door
@@ -2247,21 +2250,23 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
     /** How far off the nearest wild one roams, in metres (Infinity with none): the Book keeps quiet when a fight is close (src/chatter.ts). */
     foe: () => (titans.on ? 0 : nearest ? Math.hypot(nearest.x - me.x, nearest.z - me.z) : Infinity),
     /** Your public id in the room (src/net/online.ts), as your friends' pages know you. */
-    seat(id: string) { if (bearer && bearer.id !== id) { bearer.dispose(); bearer = new Bearer(id, group, standY, colour); } },
+    seat(id: string) { if (bearer && bearer.id !== id) { bearer.dispose(); bearer = new Bearer(id, footing, footingY, colour); } },
     /** The colour your ground hums in, one of the 64 (world/hues.ts). */
     hue(n: number) { colour = n; if (bearer) bearer.colour = n; },
     /** Draw the friends in this region where they are now (an empty list clears them); call it once a frame after `update`. */
     friends(list: readonly Friend[], dt: number) { company = list; drawFriends(list, dt); },
-    /** You are carried: call it every frame before `update`. Null puts you down, at `off` when it is given. */
-    ride(on: Carried | null, off?: { x: number; z: number }) {
+    /** You are carried: call it every frame before `update`. Null puts you down, at `off` when it is given, looking at `see`. */
+    ride(on: Carried | null, off?: { x: number; z: number }, see?: { x: number; z: number }) {
       if (on) {
         yaw = aboard ? yaw + Math.atan2(Math.sin(on.yaw - aboard.yaw), Math.cos(on.yaw - aboard.yaw)) : on.yaw + Math.PI / 2; // the view turns with it, and starts out looking ahead
         for (const e of trek(me, trekAt, on.x - me.x, on.z - me.z, beaten, hooks.cleared)) say(e);
         me.x = on.x; me.z = on.z; facing = on.yaw;
-        // your line-up stands in a row behind you, on the boards
-        if (!aboard) crumbs = [];
-        crumbs = Array.from({ length: 9 }, (_, i) => ({ x: on.x - Math.cos(on.yaw) * i * 0.75, z: on.z - Math.sin(on.yaw) * i * 0.75, yaw: on.yaw }));
-      } else if (aboard && off) { me.x = off.x; me.z = off.z; trekAt.band = bandAt(off.x, off.z); youY = NaN; crumbs = []; }
+        footing.position.set(on.x, on.y, on.z); footing.rotation.set(0, -on.yaw, Math.atan(on.rise), "YZX");
+      } else if (aboard) {
+        footing.position.set(0, 0, 0); footing.rotation.set(0, 0, 0); crumbs = [];
+        if (off) { me.x = off.x; me.z = off.z; trekAt.band = bandAt(off.x, off.z); youY = NaN; }
+        if (off && see) { facing = Math.atan2(see.z - off.z, see.x - off.x); yaw = facing + Math.PI / 2; snap = true; }
+      }
       aboard = on;
     },
     /** The faction people to mark on the corner map and the big one: a diamond for a quest step, a dot for a post. */
@@ -2311,7 +2316,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
       wear(party[0] ?? null);
       for (const f of followers) f.dispose();
       // your line-up poses every frame (it is right under the camera), with half the IK iterations (#3709's flame graph)
-      followers = party.map((p) => { const w = new Walker3d(creature(p.id), group); w.lod(2, 3); return w; });
+      followers = party.map((p) => { const w = new Walker3d(creature(p.id), footing); w.lod(2, 3); return w; });
       onTrail();
       if (party.length && !setOff) { setOff = true; faceRoad(); }
       scene.background = new THREE.Color(0xa8c8e8); scene.fog = new THREE.Fog(0xa8c8e8, 700, 9000);
@@ -2512,10 +2517,11 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
       const y = standAt(dt);
       atTop(dt, open);
       carry(dt, y);
-      if (bearer) { bearer.sit(kitView.seat()); bearer.update(me.x, y, me.z, facing); }
+      if (bearer) { bearer.sit(kitView.seat()); if (aboard) bearer.update(0, 0, 0, 0); else bearer.update(me.x, y, me.z, facing); }
       // the line behind you is fixed by where you first stood: read off your heading, it would swing round with your first step
       if (!crumbs.length) crumbs.push({ x: me.x, z: me.z, yaw: facing });
       followers.forEach((f, i) => {
+        if (aboard) { f.update(-1.9 - i * 1.15, 0, i % 2 ? -0.75 : 0.75, 0, dt); return; } // by turns down the two sides of the boards
         // on something else's land they hang back, and turn to look where it lives
         const at = alongTrail(crumbs, me.x, me.z, facing, (i + 1) * (1 + 0.67 * grounds.wary) + (afloat ? 2.8 : 0)); // clear of the stern
         // to the left and right of your heels by turns, never straight behind you: that is where the camera stands

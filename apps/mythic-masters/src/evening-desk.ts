@@ -9,7 +9,7 @@ import type { Spot as Place } from "./road.ts";
 import { walkedUp } from "./world/posts.ts";
 import { roadView, type RoadThing } from "./world/road-view.ts";
 import { shayView } from "./world/shay-view.ts";
-import { beside, CASS, newTrain, rideAt, run, SHAY_N, TOP } from "./world/shay.ts";
+import { beside, newTrain, rideAt, run, SHAY_N, TOP } from "./world/shay.ts";
 import { icon } from "./icons.ts";
 import type { Carried, MapPin } from "./world/view.ts";
 
@@ -21,8 +21,8 @@ export interface Desk {
   dark(): boolean;
   /** Something else has the screen, or a wild one is close (nothing is, to somebody `aboard` a train). */
   busy(aboard?: boolean): boolean;
-  /** The train carries you there this frame; null puts you down, at `off` when it is given. */
-  ride?(on: Carried | null, off?: { x: number; z: number }): void;
+  /** The train carries you there this frame; null puts you down, at `off` when it is given, looking at `see`. */
+  ride?(on: Carried | null, off?: { x: number; z: number }, see?: { x: number; z: number }): void;
   /** A line said in passing. */
   say?(line: string): void;
   /** Sits out the hours till dark; without it (a party's clock is the room's) you come back yourself. */
@@ -52,19 +52,18 @@ export function eveningDesk(scene: THREE.Scene, groundY: (x: number, z: number) 
   /** The spot whose page has opened at this stop: still open when you are back, you turned it down or lost its fight. */
   let asked = "", was = 0, off: HTMLElement | undefined;
   const upLine = (j: Journey) => line && line.n === SHAY_N && ready(j, line) ? line.steps[stepOf(j, line)]?.spots.find((s) => s.stop !== undefined) : undefined;
-  const atStop = (j: Journey) => { const s = upLine(j); return s && train.to !== null ? s : undefined; };
   function board(spot: { stop?: number }) {
     train.to = rideAt(spot.stop ?? 1); asked = ""; was = 0; reached.add(`${line!.id}/${line!.steps.flatMap((s) => s.spots).find((s) => s.stop === spot.stop)?.id}`);
     if (!off) { off = Object.assign(document.createElement("aside"), { className: "coop-ask" }); off.innerHTML = `<button>${icon("footprints")} Get off</button>`; off.querySelector("button")!.onclick = () => getOff(beside(train.s, -5.5)); document.body.append(off); }
   }
-  function getOff(to?: { x: number; z: number }) { train.to = null; asked = ""; if (off) off.hidden = true; d.ride?.(null, to); again(); for (const s of line?.steps.flatMap((q) => q.spots) ?? []) if (s.stop !== undefined) reached.add(`${line!.id}/${s.id}`); }
+  function getOff(to?: { x: number; z: number }, see?: { x: number; z: number }) { train.to = null; asked = ""; if (off) off.hidden = true; d.ride?.(null, to, see); again(); for (const s of line?.steps.flatMap((q) => q.spots) ?? []) if (s.stop !== undefined) reached.add(`${line!.id}/${s.id}`); }
   function rideOn(j: Journey, p: { x: number; z: number; region: number }, now: number, dt: number) {
     const spot = line && upLine(j), done = !!line && over(j, line);
     if (!line) return;
     if (train.to !== null) {
       const on = shay.aboard(train);
       if (p.region !== SHAY_N || Math.hypot(p.x - on.x, p.z - on.z) > 25 && was > 0) getOff(); // knocked off it, or taken elsewhere
-      else if (!spot) getOff(done ? TOP : undefined);
+      else if (!spot) getOff(TOP, line.things.filter((t) => t.from === "end").map((t) => spotAt(line, t))[0]);
       else {
         train.to = rideAt(spot.stop!);
         const there = run(train, dt), far = (train.s - rideAt(0)) / (rideAt(1) - rideAt(0));

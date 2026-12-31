@@ -103,24 +103,30 @@ function shadow(): THREE.BufferGeometry {
   return new THREE.ShapeGeometry(s).rotateX(-Math.PI / 2);
 }
 
+/** A puff's soft round picture. */
+function puffMap(): THREE.DataTexture {
+  const N = 48, d = new Uint8Array(N * N * 4);
+  for (let i = 0; i < N * N; i++) { const x = (i % N) / (N - 1) * 2 - 1, y = Math.floor(i / N) / (N - 1) * 2 - 1, a = Math.max(0, 1 - Math.hypot(x, y) * (1 + 0.16 * Math.sin(Math.atan2(y, x) * 5))); d.set([255, 255, 255, Math.round(255 * a * a * (3 - 2 * a))], i * 4); }
+  const t = new THREE.DataTexture(d, N, N); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
+}
 const PUFFS = 16;
 export function shayView(scene: THREE.Scene, ground: (x: number, z: number) => number) {
   const group = new THREE.Group(); group.visible = false; scene.add(group);
   const paint = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, metalness: 0.05, side: THREE.DoubleSide });
-  let built: { car: THREE.Mesh; engine: THREE.Group; shaft: THREE.Mesh; smoke: THREE.InstancedMesh; shade: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>; lamp: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>; fire: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial> } | undefined;
+  let built: { car: THREE.Mesh; engine: THREE.Group; shaft: THREE.Mesh; smoke: THREE.Sprite[]; shade: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>; lamp: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>; fire: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial> } | undefined;
   let line: THREE.Mesh | undefined, stoodOn = NaN, looked = 0, last = 0;
   const puffs = Array.from({ length: PUFFS }, () => ({ at: new THREE.Vector3(), age: 9 }));
   let due = 0, next = 0;
-  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), stack = new THREE.Vector3();
+  const stack = new THREE.Vector3();
   const mesh = (g: THREE.BufferGeometry) => { const o = new THREE.Mesh(g, paint); o.castShadow = o.receiveShadow = true; return o; };
   function build() {
     const car = mesh(flatcar()), eng = new THREE.Group(), sh = mesh(shaft()); sh.position.set(0, 0.42, 0.72 + 0.42);
     const lamp = new THREE.Mesh(new THREE.CircleGeometry(0.15, 18).rotateY(Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffe2a0 })); lamp.position.set(5.39, 2.85, -0.26);
     const fire = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.4).rotateY(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xff7a2a })); fire.position.set(-1.07, 1.7, -0.26);
     eng.add(mesh(engine()), sh, lamp, fire);
-    const smoke = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 2), new THREE.MeshStandardMaterial({ color: 0xd8d6d2, transparent: true, opacity: 0.32, roughness: 1, depthWrite: false }), PUFFS); smoke.frustumCulled = false;
+    const map = puffMap(), smoke = puffs.map((_, i) => new THREE.Sprite(new THREE.SpriteMaterial({ map, color: 0xa8a6a4, transparent: true, depthWrite: false, rotation: i * 2.4 })));
     const shade = new THREE.Mesh(shadow(), new THREE.MeshBasicMaterial({ color: 0x0a0c12, transparent: true, opacity: 0, depthWrite: false })); shade.visible = false;
-    car.add(shade); group.add(car, eng, smoke);
+    car.add(shade); group.add(car, eng, ...smoke);
     return { car, engine: eng, shaft: sh, smoke, shade, lamp, fire };
   }
   /** Stands o on the rails s metres up, tipped with the grade. */
@@ -149,8 +155,7 @@ export function shayView(scene: THREE.Scene, ground: (x: number, z: number) => n
       // a puff for each beat of the engine: quick when it runs, a slow breath when it stands
       due -= dt * (0.5 + Math.abs(t.v) * 0.9);
       if (due <= 0) { due = 0.6; const p = puffs[next++ % PUFFS]!; p.age = 0; b.engine.updateMatrixWorld(); p.at.copy(b.engine.localToWorld(stack.set(4.7, 4.1, -0.26))); }
-      puffs.forEach((p, i) => { p.age += dt; p.at.y += dt * (1.9 - Math.min(1.3, p.age * 0.3)); p.at.x += dt * 0.5; const s = p.age > 5 ? 0 : (0.3 + p.age * 0.42) * Math.min(1, (5 - p.age) / 2); b.smoke.setMatrixAt(i, m4.compose(p.at, q, stack.set(s, s, s))); });
-      b.smoke.instanceMatrix.needsUpdate = true;
+      puffs.forEach((p, i) => { p.age += dt; p.at.y += dt * (1.9 - Math.min(1.3, p.age * 0.3)); p.at.x += dt * 0.5; const o = b.smoke[i]!; o.visible = p.age < 5; o.position.copy(p.at); o.scale.setScalar(1 + p.age * 1.1); o.material.opacity = 0.6 * Math.min(1, p.age * 4) * (1 - p.age / 5); });
     },
     hide() { group.visible = false; },
     /** Where you stand on the flatcar, on its boards: for the world to carry you (view.ts `ride`). */

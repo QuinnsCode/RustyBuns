@@ -12,7 +12,7 @@
 // All of it comes from the seed and the bundled coarse ground, never from what is loaded, so a party sees the same land.
 import { clamp, lerp } from "@rustybuns/util";
 import { REGIONS } from "../regions.ts";
-import { byLine, knobAt, SHAY_N } from "./shay.ts";
+import { knobAt, SHAY_N } from "./shay.ts";
 import { hillAt, inReach, offRoad, SITES, standRoad, type HighRoad } from "./highroad.ts";
 import { HUNTS } from "./hunts.ts";
 import { LODGES } from "./lodges.ts";

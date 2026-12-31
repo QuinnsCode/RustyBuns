@@ -224,7 +224,7 @@ export function buildArena(scene: THREE.Scene, skin: Skin): THREE.Group {
   if (skin.props === "clouds") ring(14, R + 12, (i) => { const m = new THREE.Mesh(new THREE.SphereGeometry(3 + (i % 3), 12, 8), mat(skin.prop, { transparent: true, opacity: 0.8 })); m.position.y = -6 + (i % 4); m.scale.y = 0.45; return m; });
 
   if (pocket) ticks.set(g, buildPocket(g, pocket, R));
-  else if (skin.props === "train") ticks.set(g, buildTrain(g, R, skin, [skyDome(skin), hills(skin, "ridges")]));
+  else if (skin.props === "train") ticks.set(g, buildTrain(g, R, skin, [skyDome(skin), hills(skin, "ridges")], (to, at, span) => grove(skin, to, at, span)));
   // a stadium's bowl closes the view: no rolling hills over its rim, where one peak in the stands' grey read as a dome
   // in the sky (#3840); a region's own horizon still stands
   else g.add(skyDome(skin, mood?.haze ?? 0), hills(skin, piece?.horizon ?? (skin.props === "stands" ? "flat" : "hills")));
@@ -298,18 +298,39 @@ function dressing(skin: Skin, R: number): THREE.Group {
       o.updateMatrix();
       placed.set(kind, [...(placed.get(kind) ?? []), o.matrix.clone()]);
     }
-    for (const [kind, ms] of placed) {
-      const near = more.get(kind)?.near, geo = near ?? plain.get(kind);
-      if (!geo) continue;
-      const soft = kind !== "rock";
-      // a grown plant keeps its own normals (leaves facing out of the crown); the scenery set's are softened here
-      const mesh = new THREE.InstancedMesh(near ? geo : soft ? softened(geo) : geo, near ? grownMaterial() : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, flatShading: !soft, color: kind === "rock" || floating ? rockTint : 0xffffff }), ms.length);
-      ms.forEach((m, i) => mesh.setMatrixAt(i, m));
-      mesh.castShadow = !floating; mesh.receiveShadow = true;
-      g.add(mesh);
-    }
+    planted(g, placed, { plain, more, look: grownMaterial }, rockTint, floating);
   });
   return g;
+}
+type Shapes = { plain: Map<Kind, THREE.BufferGeometry>; more: Map<Kind, { near: THREE.BufferGeometry }>; look: () => THREE.Material };
+/** One mesh a kind of plant, at each of its places. */
+function planted(g: THREE.Group, placed: ReadonlyMap<Kind, THREE.Matrix4[]>, { plain, more, look }: Shapes, rockTint: THREE.Color, floating = false) {
+  for (const [kind, ms] of placed) {
+    const near = more.get(kind)?.near, geo = near ?? plain.get(kind);
+    if (!geo) continue;
+    const soft = kind !== "rock";
+    // a grown plant keeps its own normals (leaves facing out of the crown); the scenery set's are softened here
+    const mesh = new THREE.InstancedMesh(near ? geo : soft ? softened(geo) : geo, near ? look() : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, flatShading: !soft, color: kind === "rock" || floating ? rockTint : 0xffffff }), ms.length);
+    ms.forEach((m, i) => mesh.setMatrixAt(i, m));
+    mesh.castShadow = !floating; mesh.receiveShadow = true;
+    g.add(mesh);
+  }
+}
+/** The region's own tall trees at each of `at`, and again `span` metres back, for scenery that slides by (src/arena-train.ts). */
+function grove(skin: Skin, to: THREE.Group, at: readonly [x: number, y: number, z: number][], span: number) {
+  void import("./world/flora.ts").then(async ({ scenery, grown, grownMaterial, isGrown, FLORA, TALL }) => {
+    const kinds = FLORA[skin.biome ?? "forest"].kinds.filter(([k]) => TALL.has(k)), [plain, more] = await Promise.all([scenery(), grown(kinds.flatMap(([k]) => (isGrown(k) ? [k] : [])))]);
+    const total = kinds.reduce((a, k) => a + k[1], 0), rnd = mulberry32(43), o = new THREE.Object3D(), placed = new Map<Kind, THREE.Matrix4[]>();
+    for (const [x, y, z] of at) {
+      let roll = rnd() * total;
+      const [kind, , lo, hi] = kinds.find((k) => (roll -= k[1]) < 0) ?? kinds[0]!, size = (lo + (hi - lo) * rnd()) * 1.35, girth = size * (0.85 + 0.3 * rnd());
+      o.rotation.y = rnd() * Math.PI * 2; o.scale.set(girth, size, girth);
+      for (const back of [0, span]) { o.position.set(x, y, z - back); o.updateMatrix(); placed.set(kind, [...(placed.get(kind) ?? []), o.matrix.clone()]); }
+    }
+    const was = to.children.length;
+    planted(to, placed, { plain, more, look: grownMaterial }, new THREE.Color(0xffffff));
+    for (const m of to.children.slice(was)) { m.castShadow = false; m.frustumCulled = false; }
+  });
 }
 
 /** Smooth normals for plants, so a tree reads as a soft crown instead of facets that clash with the smooth beasts; rocks stay faceted. */

@@ -24,8 +24,18 @@ function planks(): THREE.CanvasTexture {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
 }
 
-/** Dresses ring g (radius R) as the flatcar; `far` (the sky and the hills) tips with the forest. The answer moves it, t in seconds. */
-export function buildTrain(g: THREE.Group, R: number, skin: Skin, far: THREE.Object3D[]): (t: number) => void {
+/** The forest floor from above: moss, leaves and bare earth. It repeats every quarter of SPAN, so it can slide with the trees. */
+function litter(ground: THREE.Color): THREE.CanvasTexture {
+  const c = document.createElement("canvas"), x = c.getContext("2d")!, rnd = mulberry32(77), S = 512; c.width = c.height = S;
+  const base = ground.clone().multiplyScalar(0.8); x.fillStyle = `#${base.getHexString()}`; x.fillRect(0, 0, S, S);
+  const blot = (n: number, r0: number, r1: number, inks: string[]) => { for (let i = 0; i < n; i++) { const r = r0 + rnd() * (r1 - r0), a = rnd() * S, b = rnd() * S; x.fillStyle = inks[i % inks.length]!; for (const dx of [-S, 0, S]) for (const dy of [-S, 0, S]) { x.beginPath(); x.ellipse(a + dx, b + dy, r, r * 0.7, i, 0, Math.PI * 2); x.fill(); } } };
+  blot(70, 20, 70, ["rgba(52,40,26,0.2)", "rgba(28,44,24,0.28)", "rgba(96,104,62,0.16)"]); blot(260, 3, 9, ["rgba(20,34,18,0.45)", "rgba(74,90,48,0.4)", "rgba(60,44,28,0.45)"]); blot(900, 1, 2.6, ["#a8482a", "#c07a34", "#6a3a22", "#b89a44", "#5c7a3a"]);
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+}
+
+/** Dresses ring g (radius R) as the flatcar; `far` (the sky and the hills) tips with the forest, and `grove` plants the region's own
+ *  trees at the places it is given (they come a moment later). The answer moves it, t in seconds. */
+export function buildTrain(g: THREE.Group, R: number, skin: Skin, far: THREE.Object3D[], grove: (to: THREE.Group, at: readonly [x: number, y: number, z: number][], again: number) => void): (t: number) => void {
   const paint = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: THREE.DoubleSide }), rnd = mulberry32(8430);
   const deck = new THREE.Mesh(new THREE.CircleGeometry(R, 64), new THREE.MeshStandardMaterial({ map: planks(), roughness: 0.92 }));
   deck.rotation.x = -Math.PI / 2; deck.position.y = 0.006; deck.receiveShadow = true; g.add(deck);
@@ -43,8 +53,8 @@ export function buildTrain(g: THREE.Group, R: number, skin: Skin, far: THREE.Obj
 
   // --- what goes by: tipped as one round the middle of the car, and slid along it
   const land = new THREE.Group(), slide = new THREE.Group(); g.add(land); land.add(slide, ...far);
-  const green = new THREE.Color(skin.ground).multiplyScalar(0.7);
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(150, 260).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: green, roughness: 1 })); floor.position.y = DEEP; land.add(floor);
+  const tile = SPAN / 4, map = litter(new THREE.Color(skin.ground)); map.repeat.set(5, 12);
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(tile * 5, SPAN * 3).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map, roughness: 1 })); floor.position.y = DEEP; slide.add(floor);
   const line = kit();
   for (const x of [-3.2, 3.2]) line.box(0.3, 0.5, 240, 0x8d8a86, [x, -4.65, 0]);
   for (const x of [-3.4, 3.4]) line.box(1, 1.5, 240, 0x5c4630, [x, -6, 0]);
@@ -53,17 +63,8 @@ export function buildTrain(g: THREE.Group, R: number, skin: Skin, far: THREE.Obj
   for (let z = -SPAN; z < SPAN; z += 2.2) ties.box(10, 0.5, 0.8, 0x6b5138, [0, -5.1, z]);
   for (let z = -SPAN; z < SPAN; z += 12) for (const x of [-5, -2, 2, 5]) ties.box(0.9, 7, 0.9, 0x5c4630, [x * 1.1, DEEP + 1.6, z], [0, 0, -x * 0.03]);
   slide.add(new THREE.Mesh(ties.done(), paint));
-  const tree = (cones: number, hex: number) => { const t = kit(); t.tube(0.02, 0.05, 0.5, 0x4a3828, [0, 0.2, 0], undefined, 7); for (let i = 0; i < cones; i++) t.add(new THREE.ConeGeometry(0.21 - i * (0.15 / cones), 0.42, 9), new THREE.Color(hex).offsetHSL(0, 0, i * 0.018).getHex(), [Math.sin(i * 5) * 0.01, 0.3 + (i * 0.62) / cones, 0], [0, i, 0]); return t.done(); };
-  const at = new THREE.Object3D();
-  for (const [geo, n] of [[tree(5, 0x24402c), 130], [tree(4, 0x35543a), 90]] as const) {
-    const m = new THREE.InstancedMesh(geo, paint, n * 2); m.frustumCulled = false; m.castShadow = false;
-    for (let i = 0; i < n; i++) {
-      // nearer than this one would brush the car; the low side is open, so you can see how far down it is
-      const side = rnd() < 0.55 ? 1 : -1, x = side * (R + 6 + rnd() * rnd() * 34), z = rnd() * SPAN, h = 9 + rnd() * 9;
-      for (const o of [0, 1]) { at.position.set(x, DEEP - 0.3, z - SPAN * o); at.rotation.y = rnd() * 6; at.scale.set(h * 0.9, h, h * 0.9); at.updateMatrix(); m.setMatrixAt(i * 2 + o, at.matrix); }
-    }
-    slide.add(m);
-  }
+  // nearer than this a tree would brush the car
+  grove(slide, Array.from({ length: 95 }, () => [(rnd() < 0.55 ? 1 : -1) * (R + 8 + rnd() * rnd() * 34), DEEP - 0.3, rnd() * SPAN] as [number, number, number]), SPAN);
   const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
   let began: number | undefined;
   return (t) => {

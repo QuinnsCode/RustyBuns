@@ -2157,11 +2157,11 @@ You do not press a key to use a tool, and thus it works the same on a keyboard, 
 
 ### Evenings beside the trail
 
-In Mythic Masters, seven small stories now wait beside the trail. Two are short and start just after the first stone: a lost dog called Biscuit, and a tea table with no one at it. The other five take about five minutes each. You watch for odd lights from a fire tower. You flood a cranberry bog. You settle a feud, rebuild a wooden hodag for a fair, and carry a canoe on your head. Each story leaves something behind that stays on your map.
+In Mythic Masters, eight small stories now wait beside the trail. Two are short and start just after the first stone: a lost dog called Biscuit, and a tea table with no one at it. The other six take about five minutes each. You watch for odd lights from a fire tower. You flood a cranberry bog. You settle a feud, rebuild a wooden hodag for a fair, and carry a canoe on your head. You also ride a slow steam train up a mountain, and fight a snallygaster on its flatcar. Each story leaves something behind that stays on your map.
 
 <details><summary>More</summary>
 
-A story opens when you reach its part of the trail. A gold mark on the map shows where it starts, and the line under the region's name says what to do next. Some steps have an order, some wait for dark, and four of the stories have a fight. A lost fight waits for you to try again. The words are in `content/evenings.json`. Agents use `mythicMasters.evenings`.
+A story opens when you reach its part of the trail. A gold mark on the map shows where it starts, and the line under the region's name says what to do next. Some steps have an order, some wait for dark, and five of the stories have a fight. A lost fight waits for you to try again. The words are in `content/evenings.json`. Agents use `mythicMasters.evenings`.
 
 </details>
 

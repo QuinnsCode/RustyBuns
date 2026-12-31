@@ -9,7 +9,8 @@ import type { Pt } from "./trail.ts";
 export const SHAY_N = 2;
 const MID = { x: 23600, z: 12500 };
 /** Where the line runs, in metres from MID: down by the path, out through the trees, back round to the knob. */
-const BENDS: readonly (readonly [number, number])[] = [[-24, 92], [-31, 62], [-58, 44], [-98, 40], [-124, 14], [-118, -20], [-92, -42]];
+const BENDS: readonly (readonly [number, number])[] = [[-21, 62], [-23, 32], [-42, 12], [-74, 12], [-106, 28], [-131, 14], [-132, -18], [-112, -39], [-92, -44]];
+// (Cass stands clear of the wild ones' dens: nobody speaks to you while one is close)
 const KNOB = { x: MID.x - 86, z: MID.z - 47, top: 8, foot: 40, h: 13 };
 
 /** The line as points a metre or so apart, with the metres to each: a smooth curve through BENDS. */
@@ -43,10 +44,10 @@ export function knobAt(x: number, z: number): number {
   const d = Math.hypot(x - KNOB.x, z - KNOB.z);
   return d > KNOB.foot ? 0 : KNOB.h * (1 - smoothstep((d - KNOB.top) / (KNOB.foot - KNOB.top)));
 }
-/** Whether (x, z) is by the line or on the bald top: nothing grows there. */
+/** Whether (x, z) is by the line or on the knob, which is bald: nothing grows there. */
 export function byLine(x: number, z: number): boolean {
   if (Math.hypot(x - MID.x + 62, z - MID.z) > 130) return false;
-  return Math.hypot(x - KNOB.x, z - KNOB.z) < KNOB.top + 8 || NEAR.some((p) => Math.hypot(p.x - x, p.z - z) < 4.5);
+  return Math.hypot(x - KNOB.x, z - KNOB.z) < KNOB.top + 22 || NEAR.some((p) => Math.hypot(p.x - x, p.z - z) < 7.5);
 }
 
 /** Where you board (beside the flatcar at Cass) and where you get off at the top. */

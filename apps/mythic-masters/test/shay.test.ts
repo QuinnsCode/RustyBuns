@@ -1,14 +1,17 @@
 // The Shay up the grade (#8430): the line stands on real ground, the train goes and stops, and the story is ridden from
 // Cass to Bald Knob in the running game, with the fight on the flatcar in the middle.
 import { expect, setDefaultTimeout, test } from "bun:test";
+import * as THREE from "three";
 import { chromePath, launchChrome, load, openTab, startVite, waitFor } from "./chrome-kit.ts";
+import { eveningDesk, type Talk } from "../src/evening-desk.ts";
+import { clearSection, newJourney } from "../src/journey.ts";
 import { ALL_SKINS } from "../src/regions.ts";
 import { meetingSpot } from "../src/road.ts";
-import { EVENINGS, eveningOf, readEvenings, spotAt } from "../src/world/evenings.ts";
+import { EVENINGS, eveningOf, foughtAt, readEvenings, spotAt } from "../src/world/evenings.ts";
 import { alongRoad, landscape, offTrail } from "../src/world/landform.ts";
 import { propsOf } from "../src/world/props.ts";
 import { byLine, CASS, HALT, LENGTH, lineAt, newTrain, railY, rideAt, run, SHAY_N, TOP } from "../src/world/shay.ts";
-import { WORLD } from "../src/world/trail.ts";
+import { trailWilds, WORLD } from "../src/world/trail.ts";
 import { dry, heightAt } from "../src/world/world.ts";
 
 setDefaultTimeout(240_000); // slow: vite serves the game cold, then the world builds in headless Chrome
@@ -38,10 +41,46 @@ test("the train takes about a minute to the top, stops where it is sent, and rol
   expect(t.s).toBe(HALT);
 });
 
+test("nobody with a story waits where a wild one walks: they would not speak to you (within 25 m, main.ts `busy`)", () => {
+  for (const e of EVENINGS) for (const s of e.steps.flatMap((q) => q.spots)) {
+    const p = spotAt(e, s)!;
+    let near = Infinity;
+    for (let t = 0; t < 130; t += 3) for (const w of trailWilds(p.x, p.z, t, 60)) near = Math.min(near, Math.hypot(w.x - p.x, w.z - p.z)); // once round its den
+    expect([e.id, s.id, near > 24]).toEqual([e.id, s.id, true]);
+  }
+});
+
 test("a spot up the line needs a driver, and the fight's arena is one the game has", () => {
   const e = eveningOf(STORY)!;
   expect(() => readEvenings({ evenings: [{ ...e, driver: undefined }] })).toThrow("nobody drives");
   for (const s of EVENINGS.flatMap((q) => q.steps.flatMap((p) => p.spots))) if (s.fight?.at) expect(ALL_SKINS[s.fight.at]).toBeDefined();
+});
+
+test("lose the fight, or turn it down, and you are off the train: it goes home, and carries you back up to the same fight", () => {
+  const e = eveningOf(STORY)!, j = newJourney(["hodag", "squonk", "agropelter"])!, doc = Object.getOwnPropertyDescriptor(globalThis, "document");
+  for (let k = 0; k < e.k; k++) clearSection(j, e.n, k);
+  j.evenings = { [STORY]: ["job"] };
+  const el = () => ({ style: { setProperty() {} }, hidden: true, append() {}, remove() {}, querySelector: () => ({}) });
+  Object.defineProperty(globalThis, "document", { configurable: true, value: { createElement: el, body: el() } });
+  try {
+    const me = { x: CASS.x, z: CASS.z, region: SHAY_N, yaw: 0 }, talks: Talk[] = [], downs: ({ x: number; z: number } | undefined)[] = [];
+    let now = 1000;
+    const desk = eveningDesk(new THREE.Scene(), () => 0, new THREE.PerspectiveCamera(), el() as unknown as HTMLElement, { journey: () => j, pose: () => me, dark: () => false, busy: () => false, turn() {}, saved() {}, murmur() {},
+      show: (t) => { talks.push(t); }, ride: (on, off) => { if (!on) downs.push(off); const to = on ?? off; if (to) { me.x = to.x; me.z = to.z; } } });
+    const till = (what: string, done: () => boolean) => { for (let i = 0; i < 6000 && !done(); i++) desk.step((now += 50)); expect([what, done()]).toEqual([what, true]); };
+    const upTo = (n: number) => { till("the driver", () => talks.length === n); talks.at(-1)!.take!("yes"); till("the fight", () => talks.length === n + 1); expect(talks.at(-1)!.team?.[0]).toMatchObject({ id: "snallygaster", at: "flatcar" }); };
+    upTo(1);
+    // lost: the game has carried you off to a safe spot, and the train must not take you from there
+    foughtAt(j, `${STORY}/beast`, false); me.x = CASS.x + 200;
+    till("the train home", () => !desk.train().aboard && desk.train().s === HALT);
+    expect([downs, me.x]).toEqual([[undefined], CASS.x + 200]);
+    me.x = CASS.x; me.z = CASS.z;
+    upTo(3);
+    // turned down: you are put down beside it
+    till("the train home again", () => !desk.train().aboard && desk.train().s === HALT);
+    expect(downs[1]).toBeDefined();
+    expect(j.evenings![STORY]).toEqual(["job"]);
+  } finally { if (doc) Object.defineProperty(globalThis, "document", doc); else Reflect.deleteProperty(globalThis, "document"); }
 });
 
 test.skipIf(!chromePath())("ride the Shay: get off and board again, fight on the flatcar, find the egg, and leave it on Bald Knob", async () => {
@@ -52,7 +91,8 @@ test.skipIf(!chromePath())("ride the Shay: get off and board again, fight on the
     await load(chrome.cdp, tab, new URL("/?world=1&a=hodag&draw=0&quality=low", vite.url).href, 3000);
     await waitFor(tab, "the world", "!!mythicMasters.world.state()", 60_000);
     await tab.eval(`mythicMasters.journey.begin(["hodag", "squonk", "agropelter"])`);
-    await tab.eval(`mythicMasters.director.skip(); mythicMasters.world.peace(true); mythicMasters.world.beat(1); mythicMasters.journey.clearTo(2, 4); mythicMasters.world.setHour(11)`);
+    // a flier in the line-up, for the gorge into the hollows, and all of them strong enough to win
+    await tab.eval(`mythicMasters.journey.state().party.forEach((q) => { q.level = 60; }); mythicMasters.journey.state().party[2].id = "jersey-devil"; mythicMasters.world.enter(); mythicMasters.director.skip(); mythicMasters.world.peace(true); mythicMasters.world.beat(1); mythicMasters.journey.clearTo(2, 4); mythicMasters.world.setHour(11)`);
     const sheet = `(mythicMasters.director.skip(), document.querySelector("#factionTalk").innerText)`, train = "mythicMasters.evenings.train()", at = "mythicMasters.world.state()";
     const press = (what: string) => tab.eval(`document.querySelector(${JSON.stringify(`#factionTalk ${what}`)}).click()`);
     const says = (what: string, line: string) => waitFor(tab, what, `${sheet}.includes(${JSON.stringify(line)})`, 60_000, `JSON.stringify([${sheet}, ${train}, ${at}])`);
@@ -66,7 +106,7 @@ test.skipIf(!chromePath())("ride the Shay: get off and board again, fight on the
     // you can get off, on the ground, and it goes home for you
     await tab.eval(`document.querySelector("aside.coop-ask:not([hidden]) button").click()`);
     await waitFor(tab, "it home again", `!${train}.aboard && ${train}.s === ${HALT}`, 60_000, `JSON.stringify(${train})`);
-    await go({ x: CASS.x + 40, z: CASS.z }); await tab.eval("new Promise((r) => setTimeout(r, 1000))");
+    await go({ x: CASS.x + 40, z: CASS.z }); await tab.eval("new Promise((r) => setTimeout(r, 1000))"); // sleep: the desk notices you have walked off on its next look, and nothing on the page says so
     await go(CASS); await says("the driver again", "Back again?");
     await press('[data-r="yes"]'); await press("[data-go]");
     await waitFor(tab, "aboard again", `${train}.aboard`, 10_000, `JSON.stringify(${train})`);

@@ -177,7 +177,7 @@
       { "id": "no", "say": "Not now", "said": "I will wait. The box will wait as well. I wish it would not." }
     ] },
     "things": [
-      { "id": "driver", "at": { "along": 0.1, "off": -18 }, "prop": "person", "name": "Engine driver", "to": "end" },
+      { "id": "driver", "at": { "along": 0.26, "off": -13 }, "prop": "person", "name": "Engine driver", "to": "end" },
       { "id": "nest", "at": { "along": 0.78, "off": -88 }, "prop": "nest", "to": "end" },
       { "id": "nest-egg", "at": { "along": 0.78, "off": -88 }, "prop": "nest-egg", "from": "end" },
       { "id": "driver-top", "at": { "along": 0.7, "off": -78 }, "prop": "person", "name": "Engine driver", "from": "end" }
