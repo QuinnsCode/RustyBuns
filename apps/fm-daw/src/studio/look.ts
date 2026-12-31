@@ -11,6 +11,7 @@
 // Q or You > Look picks them, and `running` steps the picture down for the music.
 // Other files build their meshes with `surface(name, color)` and mark a lamp or a screen with userData.glow.
 import * as THREE from "three";
+import { floorLight } from "@rustybuns/models/human";
 import { paintDesertFloor } from "@rustybuns/models/ground";
 import { stompbox, stompLook } from "@rustybuns/models/gear";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
@@ -2184,6 +2185,8 @@ export function dress(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera:
   bounce.position.set(0, 0.05, 0);
   bounce.lookAt(0, h, 0);
   if (high) group.add(bounce);
+  // the panel costs every surface in the room, so low lights only the people from the floor (#8668)
+  floorLight(renderer).copy(floorTone).multiplyScalar(high ? 0 : 4 * Math.max(1, h / 3.4));
 
   // floor lamps in the free corners (practicals()): a pole, a fabric drum shade glowing from inside, darker at its
   // middle where the cloth is thickest seen edge on; light spills out of its open top and bottom as two cones, the
