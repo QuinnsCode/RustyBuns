@@ -36,7 +36,7 @@ for (let i = 0; i < 3000 && ICE.length < 2300; i++) {
 }
 /** Let go long before anyone sees them: nine seconds from the ice to us. */
 const torp = (lands: number, x: number): Volley => ({ from: { on: "eel", where: [0.8, -0.4, 0] }, to: { on: "anselm", where: [x, -0.3, 0.5] }, gun: "torp", side: "rim", fast: 430, start: lands - 3, end: lands - 2.7, every: 0.2, spread: [6, 3, 4], size: 2 });
-const beam = (start: number, end: number, x: number, stray = 0): Volley => ({ stray, from: { on: "flagship", where: [0.5, 0.2, 0.2] }, to: { on: "eel", where: [x, 0.4, -0.3] }, gun: "phase", side: "navy", start, end, every: 1 });
+const beam = (start: number, end: number, x: number): Volley => ({ from: { on: "flagship", where: [0.5, 0.2, 0.2] }, to: { on: "eel", where: [x, 0.4, -0.3] }, gun: "phase", side: "navy", start, end, every: 1 });
 const rod = (start: number, x: number, on = "flagship"): Volley => ({ from: { on, where: [0.5, 0.45, 0.2] }, to: { on: "eel", where: [x, 0.05, 0] }, gun: "ballista", side: "navy", fast: 2600, start: start - 0.7, end: start - 0.69, every: 9, spread: [6, 3, 3] });
 
 export const byrne: Staging = {
@@ -60,7 +60,7 @@ export const byrne: Staging = {
     ...[0.6, 0.1, -0.5].map((x, i): Volley => ({ from: { on: "anselm", where: [x, -0.3, 0.8] }, to: [760 + i * 60, -80, 380], gun: "pdc", side: "navy", start: 38 + i * 0.7, end: 72, every: 0.09, spread: [150, 60, 120] })),
     { from: { on: "vanguard", where: [-0.3, -0.3, 0.8] }, to: [860, -70, 340], gun: "pdc", side: "navy", start: 40, end: 72, every: 0.11, spread: [150, 60, 120] },
     // A beam whenever there is nothing over her.
-    beam(111.2, 115, 0.2, 380), beam(118.8, 121.6, -0.3), beam(125.2, 128, 0.1), beam(130.4, 133, -0.1),
+    beam(111.2, 115, 0.2), beam(118.8, 121.6, -0.3), beam(125.2, 128, 0.1), beam(130.4, 133, -0.1),
     // She turns round and spits at us: most of it is shot down.
     { from: { on: "eel", where: [0, 0.5, -0.5] }, to: { on: "flagship", where: [0.6, 0.1, 0.4] }, gun: "missile", tip: "cluster", side: "rim", start: 108, end: 122, every: 1.7, spread: [40, 16, 30], downed: 0.6 },
     ...[0.6, 0.1].map((x): Volley => ({ from: { on: "flagship", where: [x, 0.1, 0.8] }, to: [1100, 40, 900], gun: "pdc", side: "navy", start: 116, end: 134, every: 0.08, spread: [160, 70, 120] })),
