@@ -582,8 +582,8 @@ body:has(.gate) :is(.lesson-ask, .lesson-menu).lesson-float { display: none; }
 
 /* The sesh's chat box (studio/chat-box.ts): bottom right above the status bar; under the gate, so audio starts first.
    It is drawn in the studio's colour names: here they are the desk's. */
-#chat, #chat-open, #chat-peek { --sheet: var(--panel); --well: var(--bg); --line: var(--edge); }
-#chat { z-index: 8; background: var(--panel); box-shadow: 0 calc(8 * var(--u, 1px)) calc(28 * var(--u, 1px)) var(--shade); }
+#chat, #chat-open, #chat-peek { --sheet: var(--panel); --well: var(--bg); --line: var(--edge); --hot-ink: var(--hot-text); }
+#chat { z-index: 8; box-shadow: 0 calc(8 * var(--u, 1px)) calc(28 * var(--u, 1px)) var(--shade); }
 #chat-open { position: fixed; z-index: 8; right: calc(76 * var(--u, 1px)); bottom: calc(56 * var(--u, 1px)); display: grid; place-items: center; width: max(44px, calc(44 * var(--u, 1px))); height: max(44px, calc(44 * var(--u, 1px))); padding: 0; border: 1px solid var(--edge); border-radius: 50%; background: var(--panel); color: var(--ink); }
 #chat-open:hover { background: var(--raised); }
 #chat-open[hidden], #chat-open[aria-expanded="true"] { display: none; }

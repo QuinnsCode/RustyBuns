@@ -7,7 +7,7 @@
 #chat-peek { position: fixed; z-index: 29; top: calc(var(--qs-under, 64px) + 4px + env(safe-area-inset-top, 0px)); right: 16px; max-width: min(320px, calc(100vw - 32px)); min-height: 44px; padding: 8px 14px; overflow: hidden; text-align: left; text-overflow: ellipsis; white-space: nowrap; font: 15px var(--q-thin), sans-serif; background: var(--sheet); color: var(--ink); border: 1px solid var(--line); border-radius: 14px; cursor: pointer; }
 #chat-peek[hidden] { display: none; }
 
-#chat { position: fixed; z-index: 40; right: 16px; bottom: 16px; box-sizing: border-box; width: 340px; height: min(420px, calc(100% - 96px)); display: flex; flex-direction: column; gap: 8px; padding: 10px; background: var(--qs-panel); color: var(--ink); border: 1px solid var(--line); border-radius: 14px; }
+#chat { position: fixed; z-index: 40; right: 16px; bottom: 16px; box-sizing: border-box; width: 340px; height: min(420px, calc(100% - 96px)); display: flex; flex-direction: column; gap: 8px; padding: 10px; background: var(--sheet); color: var(--ink); border: 1px solid var(--line); border-radius: 14px; }
 #chat[hidden] { display: none; }
 #chat header, #chat form { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 #chat header .spacer { flex: 1; }
@@ -27,7 +27,7 @@
 #chat .chat-lines li { display: block; padding: 0; border: 0; font-size: 15px; }
 /* a few lines sit at the bottom, by the field */
 #chat .chat-lines li:first-child { margin-top: auto; }
-#chat .chat-lines li.mine b { color: var(--hot); }
+#chat .chat-lines li.mine b { color: var(--hot-ink); }
 #chat .chat-lines li.none, #chat .chat-lines li.deleted { color: var(--dim); }
 #chat .chat-lines li.deleted { font-style: italic; }
 /* the host's delete, at the end of a line: on a desktop it shows for the line you point at */
