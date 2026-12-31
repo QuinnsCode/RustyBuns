@@ -1,0 +1,44 @@
+[
+ {
+  "id": "bulwark",
+  "now": {
+   "draws": 7,
+   "tris": 11004
+  },
+  "after": {
+   "draws": 3,
+   "tris": 11004
+  },
+  "textureBytes": 16777296,
+  "format": 36492,
+  "errors": 0
+ },
+ {
+  "id": "frigate",
+  "now": {
+   "draws": 10,
+   "tris": 5912
+  },
+  "after": {
+   "draws": 6,
+   "tris": 5912
+  },
+  "textureBytes": 16777296,
+  "format": 36492,
+  "errors": 0
+ },
+ {
+  "id": "flatwoods-monster",
+  "now": {
+   "draws": 7,
+   "tris": 4800
+  },
+  "after": {
+   "draws": 3,
+   "tris": 4800
+  },
+  "textureBytes": 4194384,
+  "format": 36492,
+  "errors": 0
+ }
+]
