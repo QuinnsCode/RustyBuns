@@ -206,7 +206,7 @@ export function drawDesk(host: HTMLElement, desk: Desk, cabled: string[], change
   for (const r of desk.returns) {
     const s = el("div", "desk-strip desk-return");
     head(s, { aux: r.aux }, r.eq ?? flatEq());
-    s.append(el("p", "desk-what", r.fx === "space" ? "FM DAW's Space reverb" : cabled[r.aux - 1] || `Nothing cabled in: aux-send-${r.aux} to an effect, back into aux-return-${r.aux}`));
+    s.append(el("p", "desk-what", r.fx === "space" ? "QDAW's Space reverb" : cabled[r.aux - 1] || `Nothing cabled in: aux-send-${r.aux} to an effect, back into aux-return-${r.aux}`));
     s.append(fader("Fader", 0, 1, 0.005, r.fader, dbText, (v) => change(withReturn(desk, r.aux, { fader: v }))));
     if (spaceMute || r.fx !== "space") {
       const row = el("div", "desk-row");

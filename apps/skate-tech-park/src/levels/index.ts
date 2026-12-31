@@ -39,6 +39,7 @@ import { redwood } from "./redwood.ts";
 import { americanSamoa } from "./american-samoa.ts";
 import { biscayne } from "./biscayne.ts";
 import { channelIslands } from "./channel-islands.ts";
+import { chiricahua } from "./chiricahua.ts";
 import { congaree } from "./congaree.ts";
 import { cuyahogaValley } from "./cuyahoga-valley.ts";
 import { denali } from "./denali.ts";
@@ -149,6 +150,7 @@ export const LEVELS: Entry[] = [
   park(whiteSands),
   park(windCave),
   park(wrangellStElias),
+  park(chiricahua),
 ];
 
 /** The level a query string asks for (`?level=el-capitan`), else El Capitan Meadow: the game starts in a national park. */

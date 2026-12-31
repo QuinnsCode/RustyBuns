@@ -52,20 +52,21 @@ test("every speaker copies a real product, at its published size once built to i
 });
 
 // The boxes built from a maker's drawing piece by piece (`gearPieces`): put back together, the pieces are the box.
-test("a box built piece by piece: its pieces fill the box's size, each one named and drawn", () => {
-  const built = GEAR_IDS.flatMap((id) => { const p = gearPieces(id); return p ? [[id, p] as const] : []; });
-  expect(built.map(([id]) => id)).toEqual(expect.arrayContaining(["stack-mid-high", "stack-mid-bass", "horn-sub-21"]));
-  for (const [id, pieces] of built) {
-    const all = new THREE.Box3();
-    for (const { name, group } of pieces) {
-      group.updateMatrixWorld(true);
-      const b = new THREE.Box3().setFromObject(group);
-      expect(b.isEmpty(), `${id}~${name}`).toBe(false);
-      all.union(b);
-    }
-    all.getSize(new THREE.Vector3()).toArray().forEach((s, i) => expect(Math.abs(s - GEAR_SIZES[id][i]) / GEAR_SIZES[id][i], id).toBeLessThan(0.05));
-    expect(new Set(pieces.map((p) => p.name)).size).toBe(pieces.length);
+// A test an id, so a slow one is named and no run of them shares one time limit (#7943).
+const PIECED: readonly GearId[] = ["stack-mid-high", "stack-mid-bass", "horn-sub-21"];
+test.each(GEAR_IDS)("%s, where it is built piece by piece: its pieces fill the box's size, each one named and drawn", (id) => {
+  const pieces = gearPieces(id);
+  if (PIECED.includes(id)) expect(pieces).not.toBeNull();
+  if (!pieces) return;
+  const all = new THREE.Box3();
+  for (const { name, group } of pieces) {
+    group.updateMatrixWorld(true);
+    const b = new THREE.Box3().setFromObject(group);
+    expect(b.isEmpty(), `${id}~${name}`).toBe(false);
+    all.union(b);
   }
+  all.getSize(new THREE.Vector3()).toArray().forEach((s, i) => expect(Math.abs(s - GEAR_SIZES[id][i]) / GEAR_SIZES[id][i], id).toBeLessThan(0.05));
+  expect(new Set(pieces.map((p) => p.name)).size).toBe(pieces.length);
 });
 
 test("copies share geometry; a stand opens to the height asked, kept between 1.2 and 2 m", () => {

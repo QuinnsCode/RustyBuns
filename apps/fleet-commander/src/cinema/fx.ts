@@ -16,7 +16,7 @@ export type Vec = readonly [x: number, y: number, z: number];
 export const PUFF = { fire: 0, flash: 1, flak: 2, shell: 3, vent: 4, dust: 5 } as const;
 export type Puff = { at: Vec; vel?: Vec; born: number; life: number; from: number; to: number; kind: keyof typeof PUFF; heat?: number; tint?: THREE.ColorRepresentation; seed: number };
 /** A line of light: a tracer, a bolt, a torpedo's plume or a spark. `drag` (1/s) slows a spark. */
-export type Streak = { at: Vec; vel: Vec; born: number; life: number; len: number; width: number; tint: THREE.ColorRepresentation; glow: number; drag?: number };
+export type Streak = { at: Vec; vel: Vec; born: number; life: number; len: number; width: number; tint: THREE.ColorRepresentation; glow: number; drag?: number; /** Its whole length is there from the start: it is a line left hanging, and hasn't had to fly it. */ laid?: true };
 /** A piece of wreckage, tumbling, glowing at its torn edge until it cools. What shape it is comes from its size and seed
  *  (`shards.ts`): big ones are structure, small ones splinters, and a cold lump is ice. */
 export type Shard = { at: Vec; vel: Vec; born: number; life: number; size: Vec; spin: number; heat: number; seed: number; tint: THREE.ColorRepresentation };
@@ -72,8 +72,8 @@ export { NOISE };
 
 /** What every effect's shader reads: the second, the lens, and the hulls' depth so gas fades into a hull instead of
  *  being cut by it. */
-export type Shared = { uT: { value: number }; /** No smoke nearer than this: there is a room round the camera. */ uRoom: { value: number }; uDepth: { value: THREE.Texture | null }; /** The solid things as drawn, for what bends the light of them. */ uSolid: { value: THREE.Texture | null }; uNear: { value: number }; uFar: { value: number }; uSize: { value: THREE.Vector2 }; uSun: { value: THREE.Vector3 } };
-export const shared = (): Shared => ({ uT: { value: 0 }, uDepth: { value: null }, uSolid: { value: null }, uNear: { value: 1 }, uFar: { value: 1e5 }, uSize: { value: new THREE.Vector2(1, 1) }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uRoom: { value: 0 } });
+export type Shared = { uT: { value: number }; /** No smoke nearer than this: there is a room round the camera. */ uRoom: { value: number }; uDepth: { value: THREE.Texture | null }; /** The solid things as drawn, for what bends the light of them. */ uSolid: { value: THREE.Texture | null }; uNear: { value: number }; uFar: { value: number }; uSize: { value: THREE.Vector2 }; uSun: { value: THREE.Vector3 }; uSunTint: { value: THREE.Color } };
+export const shared = (): Shared => ({ uT: { value: 0 }, uDepth: { value: null }, uSolid: { value: null }, uNear: { value: 1 }, uFar: { value: 1e5 }, uSize: { value: new THREE.Vector2(1, 1) }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uSunTint: { value: new THREE.Color(1, 1, 1) }, uRoom: { value: 0 } });
 
 const DEPTH = /* glsl */ `
 uniform sampler2D uDepth; uniform float uNear, uFar, uRoom; uniform vec2 uSize;
@@ -130,7 +130,7 @@ export class Fire {
     const v = p.vel ?? [0, 0, 0];
     this.puffs.put({ aAt: [...p.at, p.seed], aVel: [...v, PUFF[p.kind]], aTime: [p.born, p.life, p.heat ?? 1, 0], aSize: [p.from, p.to], aTint: rgb(p.tint ?? 0xffffff) });
   }
-  streak(s: Streak) { this.streaks.put({ aAt: [...s.at, s.len], aVel: [...s.vel, s.width], aTime: [s.born, s.life, s.drag ?? 0, 0], aTint: rgb(s.tint, s.glow) }); }
+  streak(s: Streak) { this.streaks.put({ aAt: [...s.at, s.len], aVel: [...s.vel, s.width], aTime: [s.born, s.life, s.drag ?? 0, s.laid ? 1 : 0], aTint: rgb(s.tint, s.glow) }); }
   /** One line of light for this frame alone, from `at` back along `back` (its length is the line's). */
   trail(at: Vec, back: Vec, width: number, tint: THREE.ColorRepresentation, glow: number) {
     const len = Math.hypot(...back) || 1;
@@ -196,7 +196,7 @@ void main(){
   gl_Position = projectionMatrix * mv;
 }`;
 const PUFF_FRAG = /* glsl */ `
-varying vec2 vP; varying float vK, vSeed, vKind, vHeat, vZ, vR, vAge; varying vec3 vTint, vSun;
+varying vec2 vP; varying float vK, vSeed, vKind, vHeat, vZ, vR, vAge; varying vec3 vTint, vSun; uniform vec3 uSunTint;
 ${NOISE}${DEPTH}
 void main(){
   float r = length(vP); if (r > 1.) discard;
@@ -236,7 +236,10 @@ void main(){
   } else {
     float n = fbm(vec3(vP * 2.1 + vAge * .3, vSeed * 71.));
     float body = smoothstep(.35, 1., (1. - r) + (n - .5) * 1.1);
-    a = body * (1. - vK) * smoothstep(0., .08, vK) * .3; col = vec3(.5, .56, .62) * vTint * a * .55 * vHeat;
+    a = body * (1. - vK) * smoothstep(0., .08, vK) * .3;
+    // Lit by this sun and no other: bright on the side of it, dim and the colour of the sky away from it, and aglow with it behind.
+    vec3 nrm = normalize(vec3(vP + (n - .5) * 1.1, sqrt(max(0., 1. - r * r)) + .1)); float lit = max(0., dot(nrm, vSun) * .7 + .3) + pow(max(0., -vSun.z), 3.) * (1. - body) * .5;
+    col = (vec3(.5, .56, .62) * .24 + uSunTint * lit * .72) * vTint * a * .55 * vHeat;
   }
   gl_FragColor = vec4(col, a) * soft * close;
 }`;
@@ -251,7 +254,7 @@ void main(){
   if (age < 0. || k >= 1.) { gl_Position = vec4(2., 2., 2., 1.); return; }
   float go = aTime.z > 0. ? (1. - exp(-aTime.z * age)) / aTime.z : age, slow = aTime.z > 0. ? exp(-aTime.z * age) : 1.;
   vec3 v = aVel.xyz, dir = normalize(v + vec3(1e-6)), head = aAt.xyz + (now ? vec3(0.) : v * go);
-  float len = now ? aAt.w : min(aAt.w * slow, length(v) * age + .01);
+  float len = now || aTime.w > .5 ? aAt.w : min(aAt.w * slow, length(v) * age + .01);
   vec4 A = viewMatrix * vec4(head, 1.), B = viewMatrix * vec4(head - dir * len, 1.);
   float nz = -.5 ; if (A.z > nz && B.z > nz) { gl_Position = vec4(2., 2., 2., 1.); return; }
   if (A.z > nz) A = mix(B, A, (nz - B.z) / (A.z - B.z)); if (B.z > nz) B = mix(A, B, (nz - A.z) / (B.z - A.z));

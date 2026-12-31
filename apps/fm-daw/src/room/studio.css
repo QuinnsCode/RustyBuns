@@ -32,6 +32,9 @@ main { position: fixed; inset: 0; }
 /* what you hear, on a chip of its own: dim words straight on a bright floor could not be read */
 #heard { position: absolute; left: 16px; bottom: 14px; max-width: calc(100% - 32px); width: fit-content; margin: 0; padding: 4px 10px; border-radius: 8px; background: var(--card); color: var(--ink); font-size: 13px; }
 #heard:empty { display: none; }
+/* a performer's set can't get here (../studio/pa-line.ts): under the top bar, where a phone being played shows it too */
+#set-lost { position: absolute; left: 50%; top: calc(var(--qs-under, 64px) + 4px + env(safe-area-inset-top, 0px)); width: max-content; max-width: calc(100% - 32px); box-sizing: border-box; margin: 0; padding: 8px 14px; border-radius: 10px; background: var(--card); color: var(--ink); text-align: center; transform: translateX(-50%); }
+#set-lost:empty { display: none; }
 /* while a touch screen's walk stick (../studio/touch.ts) holds the bottom left, the words sit beside it */
 body:has(.qt:not([hidden]) .qt-stick:not([hidden])) #heard { left: calc(160px + env(safe-area-inset-left)); max-width: calc(100% - 176px); }
 /* and the jam room's hint (sit, use) clears the chip, which is two or three lines there */

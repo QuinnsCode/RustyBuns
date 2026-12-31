@@ -1,7 +1,7 @@
 // Caves (#7564): one per playable region, in place of a landmark (poi.ts kind "cave"). Walk into its mouth on the open
 // ground and you go down into a layout with real ground under you: 3 to 6 chambers joined by tunnels, the floor rising
 // and falling between them. A narrow squeeze, a pool you wade through, a low passage out onto a ledge over the great room
-// (the deepest chamber, three times as tall as any other), and a long slope that climbs back out of it. The region's wild ones wait at the bottom, a level or two up, beside a cache.
+// (the deepest chamber, three times as tall as any other), and a long slope that climbs back out of it. At the bottom a Deepcut crew stands before a pen of cryptids (../under-roads.ts), or, in a cave nobody holds, the region's wild ones wait a level or two up; and there is a cache.
 // The layout comes from the region's number, so it is the same every visit.
 // Like a town (towns.ts): local metres, the mouth at the origin, the open ground toward +z, the cave running off to -z,
 // stood at its place and turned to face `yaw`. Unlike a town the floor has a height: you climb at most STEP in a step
@@ -9,6 +9,7 @@
 import { mulberry32 } from "@rustybuns/util";
 import { sections } from "../journey.ts";
 import { REGIONS } from "../regions.ts";
+import { crewOf } from "../under-roads.ts";
 import type { Spot } from "./hunts.ts";
 import { hash, POIS, type Poi, yawOf } from "./poi.ts";
 
@@ -52,6 +53,8 @@ export const THEMES: Record<number, Theme> = {
 
 /** Rock with rooms and tunnels in it: all that walking and drawing the inside needs (a lair's dungeon is one too, locks.ts). */
 export interface Rock { n: number; theme: Theme; chambers: Chamber[]; tunnels: Tunnel[] }
+/** Someone stood in a cave, and which way they face (0 is +z), in its own metres. */
+export interface Stood extends Spot { yaw: number }
 export interface Cave extends Rock {
   /** Its mouth's place id. */
   id: string;
@@ -59,8 +62,10 @@ export interface Cave extends Rock {
   /** The mouth on the open ground, and which way the cave faces out. */
   door: Spot;
   yaw: number;
-  /** The wild ones in the deepest chamber (the last), a level or two over the region's. */
+  /** The wild ones loose in the deepest chamber (the last), a level or two over the region's: none where a crew holds it. */
   wilds: { id: string; level: number; at: Spot }[];
+  /** The pen in the deepest chamber, its gate toward the middle; its crew before it (the leader first); and where one of the Underkin stands by the cache once it is open. */
+  pen?: { at: Spot; r: number; yaw: number; beasts: { id: string; at: Spot }[]; crew: Stood[]; kin: Stood };
   /** The cache in the deepest chamber: a tape (poi.ts tapeOf plays it). */
   cache: { at: Spot; tape: Poi };
 }
@@ -72,6 +77,9 @@ export const MOUTH: P3 = { x: 0, z: -0.5, y: 0 };
 export const ROPED = 8;
 /** Where the rope hangs: in the passage out of the great room's back, just inside the rock. */
 export const ropeOf = (c: Rock): Spot => { const d = c.chambers.at(-1)!; return { x: d.x, z: d.z - d.r * 1.5 - 0.6 }; };
+
+/** How big a pen is, middle to wire. */
+const PEN_R = 2.2;
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 /** The point `d` metres from chamber c's middle toward (x, z). */
@@ -121,7 +129,7 @@ function layout(n: number, p: Poi): Cave | null {
   const deep = chambers[count - 1]!, secs = sections(g), late = [...new Set(secs.slice(6, 11).flatMap((s) => s.wilds))].sort();
   const level = (secs[10]?.level ?? 1) + 1;
   const ang = rnd() * Math.PI * 2;
-  const wilds = late.length ? [0, 1].map((i) => ({
+  const crew = crewOf(n), wilds = !crew && late.length ? [0, 1].map((i) => ({
     id: late[(hash(`${p.id}:${i}`) + i) % late.length]!, level: level + i,
     at: { x: deep.x + Math.cos(ang + i * 2.2) * deep.r * 0.45, z: deep.z + Math.sin(ang + i * 2.2) * deep.r * 0.45 },
   })) : [];
@@ -130,7 +138,24 @@ function layout(n: number, p: Poi): Cave | null {
     at: { x: deep.x + Math.cos(ca) * deep.r * 0.55, z: deep.z + Math.sin(ca) * deep.r * 0.55 },
     tape: { id: `${p.id}.cache`, n, kind: "tape" as const, name: `${theme.name}, a tape in a tin`, x: p.x, z: p.z, k: p.k, tape: tapes },
   };
-  return { id: p.id, n, name: theme.name, theme, door: { x: p.x, z: p.z }, yaw: yawOf(p.id), chambers, tunnels, wilds, cache };
+  // The pen: against the wall as far round as it goes from the ways in and out and the cache, the crew between it and you.
+  let pen: Cave["pen"];
+  if (crew) {
+    const angle = (q: Spot) => Math.atan2(q.z - deep.z, q.x - deep.x), gap = (a: number, b: number) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
+    const kept = [ca, ...tunnels.flatMap((t) => (t.kind === "drop" ? [angle(t.pts[1]!)] : t.kind === "slope" ? [angle(t.pts[0]!)] : [])), ...(n === ROPED ? [-Math.PI / 2] : [])];
+    const clear = (a: number) => Math.min(...kept.map((k) => gap(a, k)));
+    const pa = Array.from({ length: 72 }, (_, i) => (i / 72) * Math.PI * 2).reduce((a, b) => (clear(b) > clear(a) ? b : a));
+    /** `d` metres out from the middle toward the pen, `s` to its side, facing the middle. */
+    const by = (d: number, s: number): Stood => ({ x: deep.x + Math.cos(pa) * d - Math.sin(pa) * s, z: deep.z + Math.sin(pa) * d + Math.cos(pa) * s, yaw: Math.atan2(-Math.cos(pa), -Math.sin(pa)) });
+    const at = by(deep.r - PEN_R - 0.9, 0), round = gap(ca + 0.36, pa) > gap(ca - 0.36, pa) ? 0.36 : -0.36, k = ca + round;
+    pen = {
+      at: { x: at.x, z: at.z }, r: PEN_R, yaw: at.yaw,
+      beasts: crew.pen.map((id, i, all) => { const q = by(deep.r - PEN_R - 0.9, (i - (all.length - 1) / 2) * 2); return { id, at: { x: q.x, z: q.z } }; }),
+      crew: [by(1.5, 1.7), by(2, -2.1), by(2.8, 3)], // beside the gate, so you see what is behind them
+      kin: { x: deep.x + Math.cos(k) * deep.r * 0.55, z: deep.z + Math.sin(k) * deep.r * 0.55, yaw: Math.atan2(-Math.cos(k), -Math.sin(k)) },
+    };
+  }
+  return { id: p.id, n, name: theme.name, theme, ...(pen && { pen }), door: { x: p.x, z: p.z }, yaw: yawOf(p.id), chambers, tunnels, wilds, cache };
 }
 
 /** Every cave, by its mouth's place id: one per playable region. */
@@ -207,5 +232,12 @@ export const outside = (at: Spot) => at.z > OUT_Z;
 export const chamberAt = (c: Rock, at: Spot) => c.chambers.findIndex((h) => Math.hypot(at.x - h.x, at.z - h.z) < h.r);
 /** The wild one you walked into, if any. */
 export const metAt = (c: Cave, at: Spot) => c.wilds.find((w) => Math.hypot(w.at.x - at.x, w.at.z - at.z) < MEET_R);
+/** A shut pen's wire: nobody walks into it, you go round. */
+export function outsidePen(c: Cave, at: P3): P3 {
+  const p = c.pen, d = p ? Math.hypot(at.x - p.at.x, at.z - p.at.z) : 0, off = p ? p.r + BODY : 0;
+  if (!p || d >= off || !d) return at;
+  const x = p.at.x + ((at.x - p.at.x) / d) * off, z = p.at.z + ((at.z - p.at.z) / d) * off;
+  return { x, z, y: landing(c, x, z, at.y) ?? at.y };
+}
 /** Whether you stand at the cache. */
 export const atCache = (c: Cave, at: Spot) => Math.hypot(c.cache.at.x - at.x, c.cache.at.z - at.z) < REACH;

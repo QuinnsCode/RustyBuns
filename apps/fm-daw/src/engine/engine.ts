@@ -158,8 +158,11 @@ export interface FmEngine {
    * With `send2`, the desk's aux 2 bus the same way as `send`: each track times its SEND2.
    * With `keys` (laid out as `taps`), each track's sound the engine doesn't play (its clips, a plugin, a player): the
    * sidechain's follower hears it with the track's own voices, so it can drive a duck. It isn't mixed in.
+   * With `sides` (length >= frames * TRACKS * 2) and `taps`, the two sides of each track tapped out of the sum too, at
+   * `sides[(f * TRACKS + t) * 2]` and the one after: before PAN (what plays them pans what comes out), and as loud as
+   * `taps` has them, so a track with no width is its tap on both.
    */
-  render(out: Float32Array, frames: number, send?: Float32Array, taps?: Float32Array, send2?: Float32Array, keys?: Float32Array): void;
+  render(out: Float32Array, frames: number, send?: Float32Array, taps?: Float32Array, send2?: Float32Array, keys?: Float32Array, sides?: Float32Array): void;
   /** [peakL, peakR, lowest limiter gain, NaN resets] since the last call. */
   meter(out: Float32Array): void;
   free?(): void;
@@ -519,8 +522,8 @@ export class TsEngine implements FmEngine {
 
   setTap(track: number, on: Tap) { if (track >= 0 && track < TRACKS) this.tapped[track | 0] = tapCode(on); }
 
-  render(out: Float32Array, frames: number, send?: Float32Array, taps?: Float32Array, send2?: Float32Array, keys?: Float32Array) {
-    const n = Math.min(frames, out.length >> 1, send ? send.length >> 1 : Infinity, taps ? (taps.length / TRACKS) | 0 : Infinity, send2 ? send2.length >> 1 : Infinity, keys ? (keys.length / TRACKS) | 0 : Infinity);
+  render(out: Float32Array, frames: number, send?: Float32Array, taps?: Float32Array, send2?: Float32Array, keys?: Float32Array, sides?: Float32Array) {
+    const n = Math.min(sides ? (sides.length / TRACKS) >> 1 : Infinity, frames, out.length >> 1, send ? send.length >> 1 : Infinity, taps ? (taps.length / TRACKS) | 0 : Infinity, send2 ? send2.length >> 1 : Infinity, keys ? (keys.length / TRACKS) | 0 : Infinity);
     const sr = this.sr;
     const beatInc = this.tempo / 60 / sr;
     const { tb, mix, snd, snd2 } = this;
@@ -533,6 +536,8 @@ export class TsEngine implements FmEngine {
           const p = t * NPARAMS;
           const gainTarget = this.muted[t] ? 0 : this.params[p + P.GAIN];
           this.gainNow[t] += (gainTarget - this.gainNow[t]) * GAIN_SMOOTH;
+          // a track tapped out of the sum is panned at its tap, so its two sides come out whole
+          const out1 = this.tapNow[t] === 1, pl = out1 ? 1 : this.panL[t], pr = out1 ? 1 : this.panR[t];
           const algo = this.params[p + P.ALGO] | 0;
           const carriers = CARRIERS[algo];
           const nc = carriers[0] + carriers[1] + carriers[2] + carriers[3];
@@ -871,8 +876,8 @@ export class TsEngine implements FmEngine {
             let q = cp + CH_RATE[cm] / sr; q -= Math.floor(q); this.chPh[t] = q;
             if (cm === 7) {
               const s = Math.sin(2 * Math.PI * cp);
-              ml = mono * (1 - PAN_DEPTH * (0.5 + 0.5 * s)) * this.panL[t];
-              mr = mono * (1 - PAN_DEPTH * (0.5 - 0.5 * s)) * this.panR[t];
+              ml = mono * (1 - PAN_DEPTH * (0.5 + 0.5 * s)) * pl;
+              mr = mono * (1 - PAN_DEPTH * (0.5 - 0.5 * s)) * pr;
             } else if (cm === 6) {
               // the rotary speaker: one tap per mic, a quarter turn apart, each swinging in pitch and loudness
               const lo = CH_MIN[6] * sr * 0.001, sw = (CH_MAX[6] - CH_MIN[6]) * sr * 0.001;
@@ -884,8 +889,8 @@ export class TsEngine implements FmEngine {
                 return (this.chBuf[cb + i0] + (this.chBuf[cb + i1] - this.chBuf[cb + i0]) * fr) * (1 - ROT_AM * (0.5 + 0.5 * s));
               };
               const qr = cp + 0.25 - Math.floor(cp + 0.25);
-              ml = (mono * ROT_DRY + tap(cp) * ROT_WET) * this.panL[t];
-              mr = (mono * ROT_DRY + tap(qr) * ROT_WET) * this.panR[t];
+              ml = (mono * ROT_DRY + tap(cp) * ROT_WET) * pl;
+              mr = (mono * ROT_DRY + tap(qr) * ROT_WET) * pr;
             } else if (cm === 5) {
               // phaser
               const g = Math.tan((Math.PI * PH_LO * Math.pow(PH_HI / PH_LO, 0.5 + 0.5 * tri)) / sr);
@@ -898,7 +903,7 @@ export class TsEngine implements FmEngine {
               }
               this.phY[t] = y;
               const w = 0.5 * (mono + y);
-              ml = w * this.panL[t]; mr = w * this.panR[t];
+              ml = w * pl; mr = w * pr;
             } else {
               const d = (CH_MIN[cm] + (CH_MAX[cm] - CH_MIN[cm]) * (0.5 + 0.5 * tri)) * sr * 0.001;
               const rp = this.chW - d + CH_LEN;
@@ -909,15 +914,15 @@ export class TsEngine implements FmEngine {
                 // flanger: what goes into the line now carries some of what came out
                 this.chBuf[cb + this.chW] = mono + FL_FB * (raw - mono);
                 const w = 0.5 * (mono + raw);
-                ml = w * this.panL[t]; mr = w * this.panR[t];
+                ml = w * pl; mr = w * pr;
               } else {
                 const wet = this.chLp[t] + this.chK * (raw - this.chLp[t]);
                 this.chLp[t] = wet;
-                ml = (mono + wet * CH_WET) * this.panL[t];
-                mr = (mono - wet * CH_WET) * this.panR[t];
+                ml = (mono + wet * CH_WET) * pl;
+                mr = (mono - wet * CH_WET) * pr;
               }
             }
-          } else { ml = mono * this.panL[t]; mr = mono * this.panR[t]; }
+          } else { ml = mono * pl; mr = mono * pr; }
           // a track with a Shape waits in its own chunk; the rest go straight into the sum
           if (this.insLive[t] || this.tapNow[t]) { const o = (t * CHUNK + j) * 2; tb[o] = ml; tb[o + 1] = mr; continue; }
           l += ml;
@@ -952,12 +957,13 @@ export class TsEngine implements FmEngine {
       }
       if (taps) {
         for (let t = 0; t < TRACKS; t++) {
-          const o = t * CHUNK * 2;
+          const o = t * CHUNK * 2, out1 = this.tapNow[t] === 1, pl = out1 ? this.panL[t] : 1, pr = out1 ? this.panR[t] : 1, g = (pl + pr) * Math.SQRT1_2;
           for (let j = 0; j < k; j++) {
-            let y = this.tapNow[t] ? (tb[o + j * 2] + tb[o + j * 2 + 1]) * Math.SQRT1_2 : 0;
+            let y = this.tapNow[t] ? (tb[o + j * 2] * pl + tb[o + j * 2 + 1] * pr) * Math.SQRT1_2 : 0;
             // the NaN guard, for a track the master never sees (a listened one's copy is only zeroed: the master counts it)
-            if (!Number.isFinite(y)) { if (this.tapNow[t] === 1) { this.nans++; this.panic(); } y = 0; }
+            if (!Number.isFinite(y)) { if (this.tapNow[t] === 1) { this.nans++; this.panic(); tb[o + j * 2] = tb[o + j * 2 + 1] = 0; } y = 0; }
             taps[(at + j) * TRACKS + t] = y;
+            if (sides) { const i = ((at + j) * TRACKS + t) * 2; sides[i] = out1 ? tb[o + j * 2] * g : 0; sides[i + 1] = out1 ? tb[o + j * 2 + 1] * g : 0; }
           }
         }
       }

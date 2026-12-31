@@ -2,7 +2,8 @@
 // faces of who's here with your You chip, and one prompt show. The logo menu's Studio tab holds the rest: this room's
 // tools, then this jam's Keep that and Record. Sat at an instrument
 // (or with your mic or guitar in), a dock rises at the bottom centre: QDAW's own Play, Rec, BPM and your track
-// (daw-strip.tsx), the seat's buttons, the instrument's own main button, Keep that, and Stand up, the way back to walking. The room clock waits for the last 15 minutes; status lines fade after 4 s.
+// (daw-strip.tsx), the seat's buttons, the instrument's own main button, Keep that, and Stand up, the way back to walking.
+// On your feet while someone else plays, the dock has Record and Keep that alone (#7516). The room clock waits for the last 15 minutes; status lines fade after 4 s.
 // It moves the page's own elements into place; main.ts keeps doing the work behind each one.
 import "./curate.css";
 import type { Shell } from "../shell.ts";
@@ -39,6 +40,8 @@ export interface Now {
   seat: string | null;
   /** Your mic or guitar is in (the dock stays up to pull it out, and for the pedals), or a seat panel is open (the Design desk). */
   busy: boolean;
+  /** Someone else is playing: at an instrument, or with a mic or guitar in. */
+  jam: boolean;
 }
 
 export function curateStudio(p: CurateParts) {
@@ -90,7 +93,8 @@ export function curateStudio(p: CurateParts) {
   return {
     /** Each frame: the dock up or down, Keep that / Record in the dock or the menu, the status line's fade. */
     frame(n: Now, now = performance.now()) {
-      const want = n.playing && (!!n.seat || n.busy);
+      const mine = !!n.seat || n.busy, want = n.playing && (mine || n.jam);
+      dock.classList.toggle("dock-jam", !mine);
       if (want !== docked) {
         docked = want; dock.hidden = !want;
         document.documentElement.classList.toggle("qs-docked", want);

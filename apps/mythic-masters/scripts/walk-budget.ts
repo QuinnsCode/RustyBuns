@@ -1,17 +1,17 @@
 // The open world's frame budget, measured the same way every round of the climb (#3664):
-//   bun scripts/walk-budget.ts [--seconds 90] [--json out.json] [--only desktop|phone] [--party 1,6] [--profile dir]
-// Builds the game, serves the build, and per viewport (desktop 1280x720, phone 390x844 at 2x with touch) opens a cold tab:
+//   bun scripts/walk-budget.ts [--seconds 90] [--json out.json] [--only desktop|phone] [--party 1,6] [--profile dir] [--dev]
+// Builds the game, serves the build (`--dev`: the dev server, no build, for a Mac that must not make one; its load numbers mean nothing), and per viewport (desktop 1280x720, phone 390x844 at 2x with touch) opens a cold tab:
 // the time and bytes until the first walkable frame (the world shown, its ground loaded, all three patches built), then a
 // fixed walk at 11:00 in calm weather from region 1's arena toward region 5's, across the border into region 3, at RUN m/s.
-// It prints the 95th-percentile and worst frame, the frames over 50 ms (and how far along each came), draw calls and JS heap
+// It prints the mean frame and the main thread's script in one over the walk's second half (everyone loaded), the 95th-percentile and worst frame, the frames over 50 ms (and how far along each came), draw calls and JS heap
 // at the start and end of the walk, the most triangles in a frame, and the shader programs compiled before and during it (a compile mid-walk is a hitch). Real GPU numbers: chrome.ts runs headless Chrome on Metal on a Mac.
 // test/budget.test.ts holds the limits and runs this with MM_BUDGET=1.
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { freePort, launchChrome, openTab } from "../../../scripts/chrome.ts";
+import { freePort, launchChrome, openTab, startVite } from "../../../scripts/chrome.ts";
 import { startProfile, stopProfile, type Hot } from "../../../scripts/profile.ts";
-import { arr, bool, check, num, nul, obj, type Of } from "@rustybuns/util/guard";
+import { arr, bool, check, num, nul, obj, str, type Of } from "@rustybuns/util/guard";
 
 // Region 1's arena toward region 5's: the line runs on open ground into region 3 at about 5.7 km, a border that is
 // open from the start (beat 1 to 3). The walk starts half its length short of that border.
@@ -82,6 +82,8 @@ const n = () => num(-1e15, 1e15);
 const Sample = obj({ heap: nul(n()), calls: n(), triangles: n(), geometries: n(), programs: n() });
 const Walk = obj({ border: n(), frames: arr(n(), 1e6), long: arr(n(), 1e5), worstAt: n(), samples: arr(Sample, 1e5), regions: arr(n(), 100), metres: n(), fought: bool(), done: bool() });
 
+const Metrics = obj({ metrics: arr(obj({ name: str(80), value: n() }), 200) });
+
 const pct = (xs: number[], p: number) => { const s = [...xs].sort((a, b) => a - b); return s[Math.min(s.length - 1, Math.floor(s.length * p))] ?? NaN; };
 const r1 = (x: number) => +x.toFixed(1);
 
@@ -93,6 +95,7 @@ export interface Row {
   /** Seconds and MB from navigation to the first walkable frame, cache off. */
   loadS: number; loadMB: number;
   frames: number; metres: number; regions: number[];
+  /** ms a frame over the second half of the walk, and how much of it is script */ mean: number; script: number;
   p50: number; p95: number; max: number; /** metres along the walk of the worst frame */ maxAt: number; over50: number; longAt: number[];
   callsMin: number; callsMax: number; trianglesMax: number; programsStart: number; programsEnd: number; /** MB after a collection, before and after the walk; the peak as sampled during it */ heapStart: number; heapEnd: number; heapPeak: number; geometriesStart: number; geometriesEnd: number;
   noise: string[];
@@ -102,8 +105,8 @@ export interface Row {
 
 /** `parties`: a walk per party size per viewport, e.g. [1, 6]. */
 /** `profile`: a directory for a CPU and a heap flame graph of each walk (scripts/profile.ts); it costs a little frame time. */
-export async function walkBudget({ seconds = 90, only, parties = [1], profile }: { seconds?: number; only?: Row["view"]; parties?: readonly number[]; profile?: string } = {}): Promise<Row[]> {
-  const { url, stop: unserve } = await serveBuild(!!profile);
+export async function walkBudget({ seconds = 90, only, parties = [1], profile, dev = false }: { seconds?: number; only?: Row["view"]; parties?: readonly number[]; profile?: string; dev?: boolean } = {}): Promise<Row[]> {
+  const { url, stop: unserve } = dev ? await startVite(app) : await serveBuild(!!profile);
   const { cdp, stop } = await launchChrome();
   const rows: Row[] = [];
   try {
@@ -122,17 +125,24 @@ export async function walkBudget({ seconds = 90, only, parties = [1], profile }:
       const settled = async () => { await tab.call("HeapProfiler.collectGarbage"); const u = await tab.call("Runtime.getHeapUsage"); return (check(n(), u?.usedSize) ?? 0) / 1048576; };
       const heapStart = await settled();
       if (profile) await startProfile(tab);
+      await tab.call("Performance.enable");
+      const spent = async () => { const m = check(Metrics, await tab.call("Performance.getMetrics")); return (m?.metrics.find((x) => x.name === "ScriptDuration")?.value ?? NaN) * 1000; };
       await tab.eval(WALK(seconds, party));
-      let walk: Of<typeof Walk> | null = null;
-      for (let i = 0; i < seconds + 60 && !walk?.done; i++) { await Bun.sleep(1000); walk = check(Walk, await tab.eval<unknown>("window.__walk")); }
+      let walk: Of<typeof Walk> | null = null, half: { at: number; ms: number } | null = null, script = NaN;
+      for (let i = 0; i < seconds + 60 && !walk?.done; i++) {
+        await Bun.sleep(1000); walk = check(Walk, await tab.eval<unknown>("window.__walk"));
+        const ms = await spent(), n = walk?.frames.length ?? 0;
+        if (half && !walk?.done) script = (ms - half.ms) / (n - half.at);
+        else if (walk && !half && walk.frames.reduce((a, b) => a + b, 0) > seconds * 500) half = { at: n, ms };
+      }
       if (!walk?.done) throw new Error(`${view}: the walk didn't finish`);
       if (walk.fought) throw new Error(`${view}: a fight started during the walk, so it measured an arena`);
       const hot = profile ? await stopProfile(tab, profile, `walk-${view}-party${party}`) : undefined;
       const heapEnd = await settled();
-      const f = walk.frames.slice(10), first = walk.samples[0]!, end = walk.samples[walk.samples.length - 1]!, calls = walk.samples.map((s) => s.calls);
+      const f = walk.frames.slice(10), late = walk.frames.slice(half?.at ?? 10), first = walk.samples[0]!, end = walk.samples[walk.samples.length - 1]!, calls = walk.samples.map((s) => s.calls);
       const row: Row = {
         view, party, loadS: walkableAt ? +(walkableAt / 1000).toFixed(2) : Infinity, loadMB: r1(bytes / 1048576), frames: f.length, metres: walk.metres, regions: walk.regions,
-        p50: r1(pct(f, 0.5)), p95: r1(pct(f, 0.95)), max: r1(Math.max(...f)), maxAt: walk.worstAt, over50: f.filter((x) => x > 50).length, longAt: walk.long,
+        mean: r1(late.reduce((a, b) => a + b, 0) / late.length), script: r1(script), p50: r1(pct(f, 0.5)), p95: r1(pct(f, 0.95)), max: r1(Math.max(...f)), maxAt: walk.worstAt, over50: f.filter((x) => x > 50).length, longAt: walk.long,
         callsMin: Math.min(...calls), callsMax: Math.max(...calls), trianglesMax: Math.max(...walk.samples.map((s) => s.triangles)), programsStart: first.programs, programsEnd: end.programs, heapStart: r1(heapStart), heapEnd: r1(heapEnd), heapPeak: Math.max(...walk.samples.map((s) => s.heap ?? 0)), geometriesStart: first.geometries, geometriesEnd: end.geometries,
         noise: tab.noise.slice(0, 3), hot,
       };
@@ -161,7 +171,7 @@ export async function serveBuild(named = false): Promise<{ url: string; stop: ()
 if (import.meta.main) {
   const argv = process.argv.slice(2), opt = (k: string) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : undefined; };
   const only = opt("--only"), parties = (opt("--party") ?? "1,6").split(",").map(Number).filter((x) => x >= 1 && x <= 6);
-  const rows = await walkBudget({ seconds: Number(opt("--seconds") ?? 90), only: only === "desktop" || only === "phone" ? only : undefined, parties, profile: opt("--profile") });
+  const rows = await walkBudget({ seconds: Number(opt("--seconds") ?? 90), only: only === "desktop" || only === "phone" ? only : undefined, parties, profile: opt("--profile"), dev: argv.includes("--dev") });
   for (const { hot, ...r } of rows) {
     console.log(JSON.stringify(r));
     if (!hot) continue;

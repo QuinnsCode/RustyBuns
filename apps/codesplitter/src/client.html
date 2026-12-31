@@ -5404,6 +5404,7 @@ const views = {
    */
   async wireBranches(owner, repo, r, { only, full = false, phone = false } = {}) {
     const el = $("#branches"), base = `/repos/${owner}/${repo}/branches`;
+    if (!el) return; // the terminal page has the repo's header but no list of branches
     const open = (await api(base).catch(() => [])).filter((b) => b.status === "open" && (!only || b.name === only));
     await wireCheckHead(el, owner, repo, r);
     // Mervin's live board (#1524, GET /api/repos/:o/:r/board): a row per open PR, what holds it up, who owns it.
@@ -5753,8 +5754,9 @@ const views = {
     el.querySelectorAll("[data-tab]").forEach((b) => b.addEventListener("click", () => show(b.dataset.tab)));
     show(on);
   },
-  /** An agent's thread (#3711) as a page of its own: a link opened in a new tab, or a reload. Inside the app it opens as a modal (openThread). */
+  /** An agent's thread (#3711) as a page of its own: a link opened in a new tab, or a reload. Inside the app it opens as a modal (openThread). A link with no run in it is the repo's terminal. */
   async t(owner, repo, id) {
+    if (!id) return views.terminal(owner, repo);
     ctx = { view: "t", owner, repo, isOwner: owner === me() };
     app.innerHTML = `<div class="wrap thread"></div>`;
     socket = await (id === "all" ? allThreads : threadPanel)(app.firstElementChild, owner, repo, id);
@@ -5835,7 +5837,7 @@ const views = {
 
   // The Terminal tab (#6887): Alpine Linux in the browser over this repo's files, read-only at /repo. Nothing of it
   // loads with the page: src/terminal.ts (and unkernel, from /unkernel/<version>/) load once this view opens.
-  async t(owner, repo) {
+  async terminal(owner, repo) {
     const [r, here] = await Promise.all([api(`/repos/${owner}/${repo}`), branchHere(owner, repo)]);
     r.here = here;
     ctx = { view: "t", owner, repo, canWrite: r.canWrite, isOwner: owner === me(), visibility: r.visibility, clone: r.clone };
@@ -8942,14 +8944,20 @@ async function threadPanel(root, owner, repo, id, { close } = {}) {
     }
     whoList(); draw(); save();
   };
+  /** Draws the thread as the server has it. */
+  const fill = (t) => {
+    all.clear(); last = 0;
+    runCards.clear(); for (const r of t.runs) runCards.set(r.id, cardOf(r));
+    add(t.messages); runs();
+  };
   /** Starts over from what the server has: the thread it keeps is older than this browser's copy (a new server, say). */
   const reset = async () => {
     all.clear(); last = 0;
     const t = await api(base).catch(() => null);
-    if (!t) return;
-    runCards.clear(); for (const r of t.runs) runCards.set(r.id, cardOf(r));
-    add(t.messages); runs();
+    if (t) fill(t);
   };
+  /** With no socket to bring what's new, one read does. If it fails, what is drawn stays and the reason is said. */
+  const reread = async () => { try { fill(await api(base)); } catch (err) { toast(err.message); } };
   const here = (list) => { q(".here").innerHTML = list.map((u) => `<span class="dot" style="background:${hueOf(u)}" title="@${esc(u)} is here"></span>`).join(""); };
   const runs = () => {
     const rs = [...runCards.values()].sort((a, b) => a.id - b.id), now = rs[rs.length - 1];
@@ -8964,8 +8972,11 @@ async function threadPanel(root, owner, repo, id, { close } = {}) {
   msgs.scrollTop = msgs.scrollHeight;
   // Reading it read whatever named you there.
   mentionsBadge();
-  const { liveSocket, netBanner } = await import("/page-socket.js");
-  const sock = liveSocket({
+  // No socket (#8522): the thread stays, and what you say still goes in and comes back in the answer.
+  const kit = await pageSocket();
+  if (!kit && close) toast("Live updates are off. Reload to retry."); // a modal covers the page's own line
+  if (!kit && kept) await reread();
+  const sock = kit?.liveSocket({
     // Every (re)connect asks for what came after the last message this panel has.
     open: () => new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/api${base}/ws?after=${last}`),
     onMessage: (data) => {
@@ -8979,7 +8990,7 @@ async function threadPanel(root, owner, repo, id, { close } = {}) {
       else if (m.t === "here") here(m.here);
     },
     // The page's own banner, on the page only: a modal leaves the page under it its own.
-    onNet: (n) => { if (live && !close) { const b = netBanner(n); showNet(b && { ...b, kind: n.kind }); } },
+    onNet: (n) => { if (live && !close) { const b = kit.netBanner(n); showNet(b && { ...b, kind: n.kind }); } },
   });
   const answered = (r) => {
     add([r.message]);
@@ -9030,10 +9041,10 @@ async function threadPanel(root, owner, repo, id, { close } = {}) {
     if (!b) return;
     b.disabled = true;
     // Its new state comes pushed.
-    try { await api(`/repos/${owner}/${repo}/agents/stop`, { ids: [Number(b.dataset.stop)] }); } catch (err) { toast(err.message); b.disabled = false; }
+    try { await api(`/repos/${owner}/${repo}/agents/stop`, { ids: [Number(b.dataset.stop)] }); if (!sock) await reread(); } catch (err) { toast(err.message); b.disabled = false; }
   });
   icons();
-  return { close: () => { live = false; sock.close(); } };
+  return { close: () => { live = false; sock?.close(); } };
 }
 
 /** How many of a repo's threads the all-threads view reads: the ones spoken in last. */

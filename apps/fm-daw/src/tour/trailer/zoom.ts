@@ -9,13 +9,14 @@ import * as THREE from "three";
 import { pnJunction } from "@rustybuns/models/atoms";
 import { boulder, joshua } from "@rustybuns/models/flora";
 import { STOMP_SIZE, type GearId } from "@rustybuns/models/gear";
-import { fromAvatar, human, paintedLook } from "@rustybuns/models/human";
+import { avatarBody } from "@rustybuns/models/human";
 import { heightmapTerrain, slope, type ZoneData } from "@rustybuns/terrain";
 import { mulberry32 } from "@rustybuns/util";
 import { defaultAvatar, randomAvatar } from "@rustybuns/util/avatar";
 import { figure } from "../../studio/figure.ts";
 import { board, closeDiode, crystal, electronCloud, fitted, own, pedal, PINE_LIT, siAtom, SKY, VIEW } from "../../learn/figures/electron-zoom.ts";
 import { put, slab, stack } from "../../menu-scene.ts";
+import { titleOf } from "../../page-names.ts";
 import { BEAMS } from "../../studio/open-air.ts";
 import { acrossAt, BPM, cues, CUTS, cutSeconds, frameAt, LAYERS, localeAt, LOCALES, readout, seconds, timeline, TURN, type Cut, type LayerId } from "./scenes.ts";
 
@@ -341,9 +342,7 @@ function gatheringLayer(cut: Cut, zones: Readonly<Record<string, ZoneData>>): { 
   // the crowd: real people up front, painted and alive like the studio's, thousands more out across the field
   const rnd = mulberry32(23), front: { root: THREE.Object3D; k: number }[] = [];
   for (let i = 0; i < 60; i++) {
-    const { build, outfit, palette } = fromAvatar(randomAvatar(rnd));
-    const h = human(build, outfit, palette, i + 3);
-    paintedLook(h);
+    const h = avatarBody(randomAvatar(rnd), i + 3);
     h.pose({ speed: 0 }, 0);
     const x = (rnd() - 0.5) * 30, z = 2.5 + rnd() * 9;
     h.root.position.set(x, ground, z); h.root.rotation.y = Math.PI + Math.atan2(x, z) * 0.6 + (rnd() - 0.5) * 0.4;
@@ -514,7 +513,7 @@ export function mountTrailer(host: HTMLElement, cut: Cut = CUTS.out, zones: Read
   const width = el("b", ""), ruler = el("div", "qt-ruler"), mark = el("span", "qt-mark");
   ruler.append(mark);
   scale.append(width, el("span", "", "view across"), ruler);
-  card.append(el("small", "", "Qollab Studio Tour"), el("b", "", cut.card.title), el("span", "", cut.card.line));
+  card.append(el("small", "", titleOf("showcase")), el("b", "", cut.card.title), el("span", "", cut.card.line));
   end.append(el("b", "", cut.end.title), el("span", "", cut.end.line));
   host.append(cap, scale, card, end);
   // the ruler runs from the smallest layer's width to the biggest's, in log

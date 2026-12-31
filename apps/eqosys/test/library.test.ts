@@ -9,6 +9,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { ADMIN, asks, boot, codeIn, PARK, PASSWORD } from "./kit.ts";
 import { arr, check, obj, str } from "@rustybuns/util/guard";
 import { Studios } from "../src/app/Studio.tsx";
+import { appsOf, forget, originsOf } from "../src/listings.ts";
 import { deleteAccount } from "../src/members.ts";
 import type { Studio } from "../src/studios.ts";
 import type { Browse } from "../src/browse.ts";
@@ -255,4 +256,14 @@ test("a studio's game takes no name a token already means something by, and only
     expect(await gone("maya@example.com")).toBe(true);
     expect(told.length).toBeGreaterThan(0);
   } finally { globalThis.fetch = real; }
+});
+
+test("a studio's listing under an id that became one of ours shows nowhere: one card, ours, and its site is not let in", async () => {
+  const { conf } = await boot({ EQOSYS_SIGNING_KEY: await newKey() });
+  for (const id of ["hyperlamp", "rocket-golf"]) await conf.DB.prepare(`INSERT INTO listings (id, studio_id, name, kind, genre, origins, state, made_at, at) VALUES (?1, 's', 'Theirs', 'game', 'Games', ?2, 'listed', 1, 1)`).bind(id, JSON.stringify([`https://${id}.example`])).run();
+  forget(conf);
+  const shown = await appsOf(conf);
+  expect(shown.filter((a) => a.id === "hyperlamp").map((a) => a.name)).toEqual(["Hyperlamp"]);
+  expect(shown.some((a) => a.id === "rocket-golf")).toBe(true);
+  expect((await originsOf(conf)).has("https://hyperlamp.example")).toBe(false);
 });

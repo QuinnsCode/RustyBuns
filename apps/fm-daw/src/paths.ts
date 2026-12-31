@@ -5,6 +5,7 @@ import { ACCENT, FRESH_SCHEME, mainOf, shade } from "./scheme.ts";
 import { conceptHref, type ConceptPath, type LessonHead } from "./learn/concept.ts";
 import type { ExploreLesson } from "./learn/explore.ts";
 import { CONCEPT_HEADS, EXPLORE_HEADS } from "./learn/heads.ts";
+import { PAGE } from "./page-names.ts";
 import { APP_SECTORS } from "./green-room-layout.ts";
 import { quickHref } from "./quick-start.ts";
 
@@ -144,7 +145,7 @@ export const LEARN_PATHS: readonly LearnPath[] = [
   { id: "ee", name: "Electrical Engineering", why: "Circuits: from one component to 100W power-stage.", level: "path", subject: "ee", groups: conceptGroups("ee"), sits: { hard: .78, maths: .7 } },
   { id: "physics", name: "Solid-state physics", why: "Why a diode does what it does: atoms, bands, junctions, and more.", level: "path", subject: "physics", groups: conceptGroups("physics"), sits: { hard: .92, maths: .9 } },
   { id: "boards", name: "Computer Engineering", why: "Make circuit boards: schematic, layout, fab files, solder points/pads and more.", level: "path", subject: "boards", groups: conceptGroups("boards"), sits: { hard: .62, maths: .45 } },
-  { id: "mix", name: "Sound and mixing", why: "Make a song clear: levels, headroom, pan, the ear and EQ, on QDAW's own beat.", level: "path", subject: "mix", groups: conceptGroups("mix"), sits: { hard: .34, maths: .36 } },
+  { id: "mix", name: "Sound and mixing", why: "Make a song clear: levels, pan, EQ, compression, reverb and echo, on QDAW's own beat.", level: "path", subject: "mix", groups: conceptGroups("mix"), sits: { hard: .34, maths: .36 } },
   { id: "explore-setup", name: "Make it loud", why: "Plug things in and hear what each box does.", level: "explore", subject: "setup", groups: exploreGroups("explore-setup"), sits: { hard: .06, maths: .1 } },
   { id: "explore-ee", name: "Circuits", why: "Light an LED, make a speaker buzz.", level: "explore", subject: "ee", groups: exploreGroups("explore-ee"), sits: { hard: .18, maths: .52 } },
   { id: "explore-physics", name: "What's inside a part", why: "See what is inside a diode, and how it affects the sound wave.", level: "explore", subject: "physics", groups: exploreGroups("explore-physics"), sits: { hard: .32, maths: .74 } },
@@ -162,7 +163,7 @@ export const HOW_IT_WORKS: readonly LearnPath[] = LEARN_PATHS
   // sort is stable: Explore tracks keep their LEARN_PATHS order
   .sort((a, b) => (a.level === b.level ? (a.level === "path" ? ladder(a) - ladder(b) : 0) : a.level === "path" ? -1 : 1));
 
-export type PathId = "learn" | "planner" | "daw" | "instruments" | "amps" | "builder" | "speakers" | "playground" | "event";
+export type PathId = "learn" | "planner" | "daw" | "instruments" | "amps" | "builder" | "eurorack" | "speakers" | "playground" | "event";
 export interface Path {
   id: PathId;
   /** The lane it sits under. */
@@ -186,51 +187,57 @@ export interface Path {
 }
 
 export { DOOR } from "./sesh.ts";
+export { PAGE, setTitle, titleOf, type PageId } from "./page-names.ts";
 
 // lucide (ISC): graduation-cap, tent, audio-lines, disc-3, speaker, circuit-board, volume-2, users, ticket
 export const PATHS: readonly Path[] = [
   {
-    id: "learn", sector: "learn", name: "Gear Setup", is: "Plug in real gear", features: "Guitar into an amp · patch a synth · set up a PA · know your plugs", does: "Plug a guitar into an amp, patch a synth, set up a PA, and hear what each cable and knob does.",
+    id: "learn", sector: "learn", name: PAGE.gear.name, is: "Plug in real gear", features: "Guitar into an amp · patch a synth · set up a PA · know your plugs", does: "Plug a guitar into an amp, patch a synth, set up a PA, and hear what each cable and knob does.",
     href: "/studio.html", first: "The gear room: the guitar on its stand, the amps on the rack", signIn: false,
     icon: '<path d="M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z"/><path d="M22 10v6"/><path d="M6 12.5V16a6 3 0 0 0 12 0v-3.5"/>',
   },
   {
-    id: "planner", sector: "studio", name: "Stage Builder", is: "Build a 3D space", features: "Rooms and fields · speaker coverage · delay · power", does: "Build a 3D room or field, place and aim the speakers, and see how the sound covers it, with the power and the gear list.",
+    id: "planner", sector: "studio", name: PAGE.stage.name, is: "Build a 3D space", features: "Rooms and fields · speaker coverage · delay · power", does: "Build a 3D room or field, place and aim the speakers, and see how the sound covers it, with the power and the gear list.",
     href: "/rooms.html", first: "Stage Builder", signIn: false,
     icon: '<path d="M3.5 21 14 3"/><path d="M20.5 21 10 3"/><path d="M15.5 21 12 15l-3.5 6"/><path d="M2 21h20"/>',
   },
   {
-    id: "daw", sector: "studio", name: "QDAW", is: "Build tracks", features: "MIDI clips · audio clips · mix · export", does: "Build tracks from MIDI and audio clips in a traditional DAW: record, edit, mix and save the song to a file.",
+    id: "daw", sector: "studio", name: PAGE.daw.name, is: "Build tracks", features: "MIDI clips · audio clips · mix · export", does: "Build tracks from MIDI and audio clips in a traditional DAW: record, edit, mix and save the song to a file.",
     href: "/desk", first: "The desk with the demo beat loaded", signIn: false,
     icon: '<path d="M2 10v3"/><path d="M6 6v11"/><path d="M10 3v18"/><path d="M14 8v7"/><path d="M18 5v13"/><path d="M22 10v3"/>',
   },
   {
-    id: "instruments", sector: "studio", name: "Q2Decks", is: "DJ two decks", features: "Two decks and a mixer · sync, cue, loop, scratch", does: "Two decks and a mixer with demo tracks on them: sync, cue, loop, scratch.",
+    id: "instruments", sector: "studio", name: PAGE.decks.name, is: "DJ two decks", features: "Two decks and a mixer · sync, cue, loop, scratch", does: "Two decks and a mixer with demo tracks on them: sync, cue, loop, scratch.",
     href: "/decks.html", first: "The decks with the demo tracks", signIn: false,
     icon: '<circle cx="12" cy="12" r="10"/><path d="M6 12c0-1.7.7-3.2 1.8-4.2"/><circle cx="12" cy="12" r="2"/><path d="M18 12c0 1.7-.7 3.2-1.8 4.2"/>',
   },
   {
-    id: "amps", sector: "studio", name: "QPedals & QAmps", is: "Pedalboards and amps", features: "Build a pedalboard · mic an amp · stack them on a track", does: "Build a pedalboard, cable it your way, run it into an amp, and stack them on any QDAW track.",
+    id: "amps", sector: "studio", name: PAGE.amps.name, is: "Pedalboards and amps", features: "Build a pedalboard · mic an amp · stack them on a track", does: "Build a pedalboard, cable it your way, run it into an amp, and stack them on any QDAW track.",
     href: "/desk?stack=1", first: "A QDAW track's Stack: a pedalboard into an amp", signIn: false,
     icon: '<rect width="16" height="20" x="4" y="2" rx="2"/><path d="M12 6h.01"/><circle cx="12" cy="14" r="4"/><path d="M12 14h.01"/>',
   },
   {
-    id: "builder", sector: "studio", name: "Circuit Lab", is: "Change the parts", features: "Swap parts · scope any net · remake and retest", does: "Open a pedal's board, swap its parts, scope any net, remake it in tscircuit and retest it.",
+    id: "builder", sector: "studio", name: PAGE.circuits.name, is: "Change the parts", features: "Swap parts · scope any net · remake and retest", does: "Open a pedal's board, swap its parts, scope any net, remake it in tscircuit and retest it.",
     href: "/builder.html", first: "Circuit Lab: the fuzz's board with a scope on it", signIn: false,
     icon: '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M11 9h4a2 2 0 0 0 2-2V3"/><circle cx="9" cy="9" r="2"/><path d="M7 21v-4a2 2 0 0 1 2-2h4"/><circle cx="15" cy="15" r="2"/>',
   },
   {
-    id: "speakers", sector: "studio", name: "Speaker Builder", is: "Boxes and physics", features: "Speaker boxes · how they sound · cut sheets", does: "Build speaker boxes from real plans, hear how the box and its walls change the sound, and get the cut sheets.",
-    href: "/speakers.html", first: "Speaker Plans", signIn: false,
+    id: "eurorack", sector: "studio", name: PAGE.eurorack.name, is: "Plan a modular case", features: "Fill a case · power and depth · parts list", does: "Fill a modular case, check that it fits and that the power holds, and take the parts list.",
+    href: PAGE.eurorack.at, first: "Eurorack Builder: a case to fill", signIn: false,
+    icon: '<path d="M15 3v18"/><path d="M9 3v18"/><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M6 8h.01"/><path d="M12 8h.01"/><path d="M18 8h.01"/>',
+  },
+  {
+    id: "speakers", sector: "studio", name: PAGE.speakers.name, is: "Boxes and physics", features: "Speaker boxes · how they sound · cut sheets", does: "Build speaker boxes from real plans, hear how the box and its walls change the sound, and get the cut sheets.",
+    href: "/speakers.html", first: "Speaker Builder: a box from its plan", signIn: false,
     icon: '<path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z"/><path d="M16 9a5 5 0 0 1 0 6"/><path d="M19.364 18.364a9 9 0 0 0 0-12.728"/>',
   },
   {
-    id: "playground", sector: "studio", name: "Playground", is: "Jam in 3D", features: "Your own room · invite link · jam with friends", does: "Your own sesh: make a room in your studio, send the link, and friends drop in to jam.",
+    id: "playground", sector: "studio", name: PAGE.lobby.name, is: "Jam in 3D", features: "Your own room · invite link · jam with friends", does: "Your own sesh: make a room in your studio, send the link, and friends drop in to jam.",
     href: "/jam.html", first: "The studio's lobby: make a room", signIn: true,
     icon: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><path d="M16 3.128a4 4 0 0 1 0 7.744"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><circle cx="9" cy="7" r="4"/>',
   },
   {
-    id: "event", sector: "event", name: "Live Show", is: "Let guests in", features: "Guest list · performers on the stacks · a listen link for the crowd", does: "The live show: take a planned party live, with its guest list and a listen link for the crowd.",
+    id: "event", sector: "event", name: PAGE.show.name, is: "Let guests in", features: "Guest list · performers on the stacks · a listen link for the crowd", does: "The live show: take a planned party live, with its guest list and a listen link for the crowd.",
     href: "/rooms.html#party", first: "Stage Builder's Party panel: open as event", signIn: true,
     icon: '<path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/><path d="M13 5v2"/><path d="M13 17v2"/><path d="M13 11v2"/>',
   },

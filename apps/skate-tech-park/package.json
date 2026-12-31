@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "test": "bun test test",
-    "models": "bun scripts/fingerboard.ts && blender -b --factory-startup -P blender/kit.py && bun scripts/roadster.ts && bun scripts/landmarks.ts && bun scripts/scenery.ts",
+    "models": "bun scripts/fingerboard.ts && blender -b --factory-startup -P blender/kit.py && bun scripts/roadster.ts && bun scripts/stacks.ts && bun scripts/landmarks.ts && bun scripts/scenery.ts",
     "edge:dev": "vite build && bunx wrangler dev",
     "deploy": "vite build && bunx wrangler deploy && bun ../../packages/cli/src/index.ts report-deploy --app skate-tech-park",
     "desktop:dev": "rustybuns build desktop --dev --check && rustybuns run desktop",

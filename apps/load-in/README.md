@@ -163,10 +163,8 @@ Sizes, weights and jacks come from `@rustybuns/gear`; the models (and where thei
 
 ## Sign-in and parties
 
-The page plays as a guest until eqosys knows the game. To turn sign-in on:
-
-1. On [eqosys](https://eqosys.qntbr.com), open Studio, then **Add a game**: id `load-in`, and your site's address.
-2. Put the same address in `SIGN_IN_FROM` in `src/eqosys.ts`, and deploy (`bun run deploy`).
+eqosys lists the game (`APPS` in `apps/eqosys/src/apps.ts`) at its live address. For another address, add it there and in
+`SIGN_IN_FROM` in `src/eqosys.ts`, then deploy eqosys first and the game second. Anywhere else the page plays as a guest.
 
 Signed in, **Make a party** gives a code to hand out; friends type it in **Join**. The host's **Start** seats everyone
 (`state().party.seat`) and puts everyone in one crew room on the level the host is on (`?room=CODE` in the address does

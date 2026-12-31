@@ -17,7 +17,7 @@ export const lesson: ExploreLesson = {
     { say: "Hearing works in steps too. To most people, +10 dB sounds roughly twice as loud, though it is ten times the power. So counting in dB is close to how loudness feels.", figure: "toy-loud", set: { db: "10" } },
     { say: "Loud sound can harm your ears for good. Every 3 dB up is about twice the power, so the time it is safe to listen halves. Keep loud music short and wear earplugs at gigs.", figure: "toy-loud", set: { db: "40" } },
   ],
-  tryIt: { say: "Open Speaker Plans and pick a speaker in the Rigs row. Its sheet has a row called Loudest: the most it can play, in dB at 1 m. A speaker whose Loudest is 10 dB higher than another's puts out ten times the sound power.", href: "/speakers.html" },
+  tryIt: { say: "Open Speaker Builder and pick a speaker in the Rigs row. Its sheet has a row called Loudest: the most it can play, in dB at 1 m. A speaker whose Loudest is 10 dB higher than another's puts out ten times the sound power.", href: "/speakers.html" },
   real: { say: "Turn two readings into dB, for power and for voltage, and add up a whole chain of gains.", lesson: "decibels" },
   canNow: "say what +10 dB means for the power of a sound",
 };

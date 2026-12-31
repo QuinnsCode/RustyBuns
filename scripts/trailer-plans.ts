@@ -463,7 +463,7 @@ export const STAGES: Record<string, Stage> = {
         { take: "vert-canyon", at: 0.4, len: 2.6, fx: ["push"], say: "Grand Canyon" },
         { take: "rail-teton", at: 0.4, len: 2.6, fx: ["push"], say: "Grand Teton" },
         { take: "vert-arches", at: 0.4, len: 2.6, fx: ["push"], say: "Arches" },
-        { card: "Skate Tech Park", kicker: "63 parks on real ground", end: true },
+        { card: "Skate Tech Park", kicker: "64 parks on real ground", end: true },
       ] },
     ],
   },

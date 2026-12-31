@@ -253,6 +253,7 @@ export class World3D {
     const r = rng(hashString(z.data.id + ":ground"));
     // Warm and flat: ochre meadows, olive under the trees, rust-brown dirt, pinkish granite.
     const grass = new THREE.Color("#a39a4c"), forest = new THREE.Color("#5e6a34"), dirt = new THREE.Color("#a5784a"), rock = new THREE.Color("#9d8d86"), pale = new THREE.Color("#d1c3b2");
+    if (z.data.rocks) { grass.set("#b39f68"); forest.set("#7f7a4c"); rock.set("#a8917c"); pale.set("#c4b099"); }
     // Pale sinter round geysers and hot pools, where nothing grows.
     const sinter = new THREE.Color("#d9d3c2"), hot = z.props.filter((p) => p.kind === "geyser" || p.kind === "pool");
     const c = new THREE.Color();
@@ -323,11 +324,18 @@ export class World3D {
     const grown = plants();
     const shade = (_: Prop, c: THREE.Color) => c.setHSL(0.22 + (r() - 0.5) * 0.12, 0.3, 0.8 + r() * 0.2);
     const sized = (p: Prop): [number, number, number] => [p.size, p.size, p.size];
-    const grow = (kinds: THREE.BufferGeometry[], list: Prop[], material: THREE.Material, sink: number) =>
-      kinds.forEach((geo, i) => place(geo, material, list.filter((p) => variant(kinds.length, p.x, p.y) === i), sized, shade, sink, false));
+    const grow = (kinds: THREE.BufferGeometry[], list: Prop[], material: THREE.Material, sink: number, scale = sized, tint = shade, cast = false) =>
+      kinds.forEach((geo, i) => place(geo, material, list.filter((p) => variant(kinds.length, p.x, p.y) === i), scale, tint, sink, cast));
     grow(grown.bush, by.get("bush") ?? [], this.propMats.bush, PROP_SINK.bush);
     grow(grown.saguaro, by.get("saguaro") ?? [], m("#ffffff", { vertexColors: true, flatShading: true }), 0.1);
     grow(grown.cactus, by.get("cactus") ?? [], m("#ffffff", { vertexColors: true, flatShading: true }), 0.05);
+    const painted = m("#ffffff", { vertexColors: true, flatShading: true });
+    grow(grown.oak, by.get("oak") ?? [], swaying(painted.clone(), 0.02), 0, sized, shade, true);
+    grow(grown.juniper, by.get("juniper") ?? [], swaying(painted.clone(), 0.02), 0, sized, shade, true);
+    grow(grown.agave, by.get("agave") ?? [], painted, 0.03);
+    const stone = (_: Prop, c: THREE.Color) => c.setHSL(0.07, 0.14, 0.82 + r() * 0.16);
+    grow(grown.column, by.get("column") ?? [], painted, 0, (p) => [p.size, p.tall / 10, p.size], stone, true);
+    grow(grown.balanced, by.get("balanced") ?? [], painted, 0, sized, stone, true);
     place(PROP_GEO.boulder(), m("#8b8a84", { flatShading: true }), by.get("boulder") ?? [],
       (p) => [p.size, p.size, p.size], (_, c) => c.copy(PROP_COLOR.boulder).offsetHSL(0, 0, (r() - 0.5) * 0.15), PROP_SINK.boulder);
     place(PROP_GEO.log(), m("#ffffff"), by.get("log") ?? [], (p) => [p.size, p.size, p.size], (_, c) => c.copy(PROP_COLOR.log), PROP_SINK.log, false);
@@ -803,20 +811,22 @@ export class World3D {
 export type { ActorView };
 
 /**
- * The third-person camera, pulled in along its boom from `back` towards `head` until no pine's crown is round it, so
- * backing into a tree never fills the screen with needles. A pine is three stacked cones (`pineTop` above): read as one,
+ * The third-person camera, pulled in along its boom from `back` towards `head` until no pine's crown or stone column is round
+ * it, so backing into one never fills the screen with needles or shows the rock's hollow inside. A pine is three stacked cones (`pineTop` above): read as one,
  * from 2.6 m wide at 2.5 m up to a point at 12.1 m, times its size, with a little room.
  */
 export function boom(z: Zone, head: THREE.Vector3, back: THREE.Vector3): THREE.Vector3 {
-  const pines = z.near(head.x, -head.z, 12).filter((p) => p.kind === "pine");
-  if (!pines.length) return back;
-  const inCrown = (v: THREE.Vector3) => pines.some((p) => {
+  const round = z.near(head.x, -head.z, 12).filter((p) => p.kind === "pine" || p.kind === "column" || p.kind === "balanced");
+  if (!round.length) return back;
+  const inside = (v: THREE.Vector3) => round.some((p) => {
+    // A balanced rock is wider up top than at the foot you walk into.
+    if (p.kind !== "pine") return v.y < z.height(p.x, p.y) + p.tall + 0.3 && Math.hypot(v.x - p.x, -v.z - p.y) < p.r * (p.kind === "balanced" ? 1.6 : 1.1) + 0.3;
     const h = (v.y - z.height(p.x, p.y)) / p.size;
     if (h < 2.3 || h > 12.1) return false;
     return Math.hypot(v.x - p.x, -v.z - p.y) < 2.6 * p.size * (1 - (h - 2.5) / 9.6) + 0.5;
   });
   const arm = back.clone().sub(head), at = new THREE.Vector3();
   const N = 16;
-  for (let k = 1; k <= N; k++) if (inCrown(at.copy(head).addScaledVector(arm, k / N))) return head.clone().addScaledVector(arm, Math.max(0.12, (k - 1) / N));
+  for (let k = 1; k <= N; k++) if (inside(at.copy(head).addScaledVector(arm, k / N))) return head.clone().addScaledVector(arm, Math.max(0.12, (k - 1) / N));
   return back;
 }
