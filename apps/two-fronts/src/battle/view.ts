@@ -21,6 +21,7 @@ import { groundLight } from "./light.ts";
 import { mission, sameMission, standing, type Mission, type Standing } from "./mission.ts";
 import { makeSfx } from "./sfx.ts";
 import { isTouch, mountTouch } from "./touch.ts";
+import { edgeMarker } from "@rustybuns/util/edge";
 import { keyName, lookTurn, settings, stickTurn } from "../settings.ts";
 import { type PadMove, battlePad, onPad, padButton, paused } from "../pad.ts";
 import { icon } from "../ui/icons.ts";
@@ -918,18 +919,11 @@ export function playBattle(spec: BattleSpec, canvas: HTMLCanvasElement, hud: HTM
       if (wayIconOf !== job.verb) { wayIcon.innerHTML = icon(VERB_ICON[job.verb], 16); wayIconOf = job.verb; }
       wayDist.textContent = `${Math.round(jobDist)} m`;
       wayPos.set(job.x, ground(job.x, job.z) + 5, job.z).project(camera);
-      const W = canvas.clientWidth, H = canvas.clientHeight, EDGE = Math.max(44, W * 0.05 + 40), behind = wayPos.z > 1;
-      let wx = (behind ? -wayPos.x : wayPos.x) * 0.5 * W, wy = -(behind ? -wayPos.y : wayPos.y) * 0.5 * H; // from the centre
-      const off = behind || Math.abs(wx) > W / 2 - EDGE || Math.abs(wy) > H / 2 - EDGE;
-      if (off) {
-        if (behind && Math.hypot(wx, wy) < 1) wy = 1;
-        const k = Math.min((W / 2 - EDGE) / Math.max(1e-6, Math.abs(wx)), (H / 2 - EDGE) / Math.max(1e-6, Math.abs(wy)));
-        wx *= k; wy *= k;
-      }
-      wayEl.style.transform = `translate(${W / 2 + wx}px, ${H / 2 + wy}px)`;
-      wayEl.classList.toggle("off", off);
+      const W = canvas.clientWidth, H = canvas.clientHeight, EDGE = Math.max(44, W * 0.05 + 40), mark = edgeMarker(wayPos, W, H, { side: EDGE, top: EDGE, bottom: EDGE });
+      wayEl.style.transform = `translate(${mark.x}px, ${mark.y}px)`;
+      wayEl.classList.toggle("off", mark.off);
       wayEl.classList.toggle("here", stand === "in");
-      wayArrow.style.transform = `rotate(${Math.atan2(wy, wx)}rad)`;
+      wayArrow.style.transform = `rotate(${mark.angle}rad)`;
       // A marker over each heavy weapon in reach, with how far it is.
       const onScreen = (x: number, y: number, z: number) => {
         wayPos.set(x, y, z).project(camera);

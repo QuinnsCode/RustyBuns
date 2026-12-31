@@ -19,6 +19,7 @@ import { settings } from "../settings.ts";
 import { battlePad, onPad, padButton, paused } from "../pad.ts";
 import { isTouch, mountTouch } from "./touch.ts";
 import { wrapAngle } from "@rustybuns/util/angle";
+import { edgeMarker } from "@rustybuns/util/edge";
 
 const BOLT_COLORS = { marines: 0xff4a4a, wooka: 0x8cff5a };
 // The glow out the back: the Thunder Marines' ion engines, the Wooka's bonfires.
@@ -267,11 +268,11 @@ export function playSpaceBattle(spec: SpaceBattleSpec, canvas: HTMLCanvasElement
       const s = toScreen(u);
       if (s.on) continue;
       // Pinned to the edge, on the line from the middle of the screen out towards it.
-      const cx = s.w / 2, cy = s.h / 2, dx = s.x - cx, dy = s.y - cy, k = Math.min((cx - 28) / Math.abs(dx || 1e-6), (cy - (dy < 0 ? 70 : 28)) / Math.abs(dy || 1e-6)); // clear of the score bar
+      const at = edgeMarker(proj, s.w, s.h, { side: 28, top: 70, bottom: 28 }); // clear of the score bar
       let a = arrows[n];
       if (!a) { a = document.createElement("div"); a.className = `sv-arrow ${spec.factions[u.side]}`; a.title = "Enemy cruiser"; over.append(a); arrows.push(a); }
       a.style.display = "";
-      a.style.transform = `translate(${cx + dx * k}px, ${cy + dy * k}px) rotate(${Math.atan2(dy, dx)}rad)`;
+      a.style.transform = `translate(${at.x}px, ${at.y}px) rotate(${at.angle}rad)`;
       a.style.opacity = String(0.5 + 0.5 * (u.hp / u.maxHp));
       n++;
     }
