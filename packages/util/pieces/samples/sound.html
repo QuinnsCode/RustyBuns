@@ -1,0 +1,15 @@
+<!doctype html>
+<!-- Sound effects from numbers, to play: bun packages/util/pieces/samples/sound.html -->
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sound effects from numbers</title>
+<style>
+  body { margin: 0; min-height: 100vh; display: grid; place-content: center; gap: 12px; justify-items: center; background: #14171c; color: #e8e4da; font: 16px/1.4 system-ui, sans-serif; }
+  canvas { width: min(92vw, 640px); height: auto; border-radius: 12px; background: #1e232b; touch-action: manipulation; }
+  p { margin: 0; max-width: 60ch; text-align: center; }
+</style>
+<canvas id="stage" width="640" height="400" aria-label="You in the middle, seen from above. Tap anywhere to set off a blast there."></canvas>
+<p>You are the dot, facing up. Tap anywhere to set off a blast there. Too close, and your ears ring.</p>
+<script type="module" src="./sound.ts"></script>
+</html>

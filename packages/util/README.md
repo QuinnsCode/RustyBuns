@@ -76,6 +76,8 @@ A PR that deletes more than it adds is the goal. codeSplitter's own helpers are 
 - What a route answers is one guard that both the server and the page import (`apps/park-hide-seek/src/api.ts`,
   `CheckoutReply` in skate-tech-park's `shop.ts`): the server writes `json(x satisfies Reply)`, the page reads
   `getJson(url, Reply)`. Never a `Record<string, unknown>` or an `as { ... }` on each side of the wire.
+- A shot, a blast or a pickup is one line of numbers, played by `effects()` in `@rustybuns/util/sound`; `place` turns where it
+  happened into how loud and which side. Its card, with the good numbers: [pieces/sound.md](pieces/sound.md).
 - An MCP server over a list of commands is `mcpAnswer(tools, msg, server)` in `@rustybuns/util/mcp`, with `McpMessage` the
   guard for what comes in: initialize, ping, tools/list, tools/call. The app keeps only its transport (a stdio line in
   fm-daw's `scripts/studio-mcp.ts`, one POST in Excalibrawl's `/api/mcp`).
