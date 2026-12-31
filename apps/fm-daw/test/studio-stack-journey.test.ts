@@ -11,13 +11,13 @@ import World from "../packages/desktop/world.ts";
 import { TrackAmp } from "../src/amp/track-amp.ts";
 import { demoProject } from "../src/presets.ts";
 import type { Op } from "../src/project.ts";
-import type { StackDevice } from "../src/stack.ts";
+import type { StackDevice, WebDevice } from "../src/stack.ts";
 import { paramId } from "../src/ui/wam.ts";
 
 setDefaultTimeout(180_000); // slow: the jam room and QDAW, in software GL
 useBrowser("--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream", "--autoplay-policy=no-user-gesture-required");
 
-const gain = (id: string, v: number): StackDevice => ({ id, on: true, kind: "web", plugin: { path: "builtin:gain", web: true, index: 0, name: "Gain (web)", values: [{ id: paramId("gain"), v }] } });
+const gain = (id: string, v: number): WebDevice => ({ id, on: true, kind: "web", plugin: { path: "builtin:gain", web: true, index: 0, name: "Gain (web)", values: [{ id: paramId("gain"), v }] } });
 // each turns the sound by far more than the test allows for, so leaving one out shows
 const STACK = [gain("before", 0.1), { id: "amp", on: true, kind: "amp", amp: TrackAmp({ amp: "clean", gain: 3 }) }, gain("after", 0.3)] satisfies StackDevice[];
 const IDS = STACK.map((d) => d.id);
