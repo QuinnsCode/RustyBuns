@@ -5,7 +5,7 @@ import * as THREE from "three";
 import { clamp } from "@rustybuns/util";
 import { lens, type LensHost } from "../lens.ts";
 import { Kit, type Cam, type Film } from "./kit.ts";
-import { compileInto, firstUses } from "./warm.ts";
+import { compileInto, firstUses, nextTask } from "./warm.ts";
 import { cutsOf, type Lair, type Legend, type Mythic, partsOf, type Rolling, type Star } from "./script.ts";
 
 type SetOf<F> = () => Promise<{ set: (env: THREE.Texture | null, low: boolean) => { kit: Kit; film: F } }>;
@@ -52,29 +52,32 @@ export function filmStage(o: StageOptions) {
       const { kit, film } = set(o.env(), o.low());
       await Promise.allSettled(kit.jobs);
       if (wanted !== id) { kit.dispose(); return false; }
-      const set3 = { id, kit, film };
-      if (!o.blind && !await warm(set3).catch((e) => { console.warn(`${id}'s film may stutter: its shaders were not made ready`, e); return wanted === id; })) { kit.dispose(); return false; }
-      now = set3;
-      return true;
+      // it can play from here; its shaders are made ready behind it, until it does
+      now = { id, kit, film };
+      if (!o.blind) await warm(now).catch((e: unknown) => console.warn(`${id}'s film may stutter: its shaders were not made ready`, e));
+      return wanted === id;
     }).catch((e) => { console.warn(`${id}'s film can't be shown`, e); if (wanted === id) { wanted = null; loading = null; } return false; });
   }
   /** Every shot once out of sight, so nothing in it is new when it plays: its shaders compiled (each shot has its own lamps lit,
    *  and another count of lamps is another shader), each used once, and the shot drawn. Each is posed once and no more: a
-   *  body's gait and springs carry on from every pose, so one more would show it elsewhere in its stride. False: nobody wants it any more. */
-  async function warm(set: Loaded): Promise<boolean> {
-    const { id, kit, film } = set, { renderer } = o, shadows = kit.shadows();
+   *  body's gait and springs carry on from every pose, so one more would show it elsewhere in its stride. It stops when the film
+   *  is called for, or nobody wants it any more. */
+  async function warm(set: Loaded) {
+    const { id, kit, film } = set, { renderer } = o, shadows = kit.shadows(), over = () => now !== set || !!was;
     for (const part of partsOf(id)) for (let i = 0, t = 0; i < takesOf(film, part).length; t += cutsOf(id, part).cuts[i++]!) {
       pose(set, { id, part, t: t + cutsOf(id, part).cuts[i]! / 2 }, 0, 16 / 9);
       const had = new Set<unknown>(renderer.info.programs), into = through ? glass.target() : o.screen();
-      compileInto(renderer, into, shadows, camera, kit.scene); compileInto(renderer, into, kit.scene, camera, kit.scene);
+      compileInto(renderer, into, kit.scene, camera, kit.scene);
+      // three draws shadows with no fog, and fog is part of a program too
+      const fog = kit.scene.fog; kit.scene.fog = null;
+      compileInto(renderer, into, shadows, camera, kit.scene); kit.scene.fog = fog;
       if (through) compileInto(renderer, o.screen(), glass.scene, camera, glass.scene);
-      await firstUses(renderer, had);
-      if (wanted !== id) return false;
-      if (through) { glass.shoot(kit.scene, camera, through, 0); await new Promise((ok) => requestAnimationFrame(ok)); }
-      if (wanted !== id) return false;
+      await firstUses(renderer, had, over);
+      if (over()) return;
+      if (through) { glass.shoot(kit.scene, camera, through, 0); await nextTask(); }
+      if (over()) return;
     }
     glass.rest();
-    return true;
   }
   function drop() { wanted = null; loading = null; now?.kit.dispose(); now = null; was = null; glass.close(); }
 
