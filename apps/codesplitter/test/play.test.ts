@@ -70,6 +70,8 @@ test("the prompt's key saves a file of this game and nothing else, and a file th
   expect((await linesOf()).filter((l) => l.rev > last).length).toBe(1);
   expect((await put("src/bad.ts", "export const a = ;")).problems[0]).toMatch(/src\/bad\.ts/);
   expect((await put("src/bad.ts", 'import * as T from "three"; import "./gone.ts"; T;')).problems).toHaveLength(2);
+  // The game's own test runs somewhere else: an agent told to clear every problem must not be sent to add bun:test to package.json.
+  expect((await put("test/game.test.ts", 'import { test } from "bun:test"; test("a round", () => {});')).problems).toEqual([]);
   // Another game of hers, a stranger's save, and a prompt asked for by a token are all refused.
   await send("ana", "/api/repos", { name: "other", visibility: "public" });
   expect((await send(null, "/api/repos/ana/other/play/src/a.ts", "1", "PUT", auth)).ok).toBe(false);

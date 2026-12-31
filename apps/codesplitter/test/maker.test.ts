@@ -110,6 +110,11 @@ test.skipIf(!browser)("a maker's first minutes: the game plays, one line to copy
   await ev("window.maker.look()");
   expect((await state()).light).toBe("none");
   expect((await call(null, `${at}/play-guide`, auth)).status).toBe(401);
+  // Ended somewhere else, so the line kept on the page is dead: the next press makes one that works.
+  await press("Copy the line");
+  await until(`window.maker.state().light === "waiting" && !!window.copied && !window.copied.includes(${JSON.stringify(key)})`, "a line with a new key");
+  const next = /Bearer (cst_[\w-]+)/.exec(str(20_000)(await ev("window.copied")))![1]!;
+  expect((await call(null, `${at}/play-guide`, { headers: { authorization: `Bearer ${next}` } })).status).toBe(200);
 });
 
 test("someone who can't change the game is told so, not shown a key", async () => {

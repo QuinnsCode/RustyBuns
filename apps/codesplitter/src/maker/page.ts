@@ -22,14 +22,16 @@ export interface Host {
 }
 
 /** What each light says beside the game's name. */
-const LIGHT: Record<Light, string> = { none: "No agent yet", waiting: "Waiting for your agent", help: "Waiting for your agent", here: "Agent here", quiet: "Agent quiet" };
+const LIGHT: Record<Light, string> = { none: "No agent yet", waiting: "Waiting", help: "Waiting", here: "Agent here", quiet: "Agent quiet" };
 /** How often it asks after the agent: often while someone waits for it, seldom after. */
 const SOON_MS = 3_000, LATER_MS = 20_000;
 
 export function mountMaker(root: HTMLElement, host: Host) {
   let key: Key | null = null, now: Light = "none", note = "", friends: string | null = null, drawn = "", timer: ReturnType<typeof setTimeout> | undefined, gone = false;
   /** The line last made here, to copy again without ending its key. Never put on the page: it holds the key. */
-  let line = "";
+  let line = "", lineMade = 0;
+  /** Whether the line kept here still opens the game: its key can run out, or end from another tab, and a dead line is never copied. */
+  const lives = () => !!line && now !== "none" && key?.made === lineMade;
   const dot = el("span", { className: "dot", id: "light" }), side = el("aside", { id: "next" });
   dot.setAttribute("role", "status");
   const frame = el("iframe", { id: "game", src: host.play, title: host.title });
@@ -44,10 +46,10 @@ export function mountMaker(root: HTMLElement, host: Host) {
   };
   /** Copies the line. The first press makes it; a press after that copies the same one, so an agent already at work keeps its key. */
   async function copyLine(fresh = false) {
-    if (!line || fresh) {
+    if (!lives() || fresh) {
       note = "Making it…"; draw();
       try { ({ line, friends } = await host.line()); } catch (e) { note = e instanceof Error ? e.message : String(e); return draw(); }
-      await look();
+      await look(); lineMade = key?.made ?? 0; draw();
     }
     await put(line, "Copied. It opens this one game, so keep it to yourself.");
   }
@@ -64,7 +66,7 @@ export function mountMaker(root: HTMLElement, host: Host) {
     if (now === "waiting" || now === "help") return [
       el("h2", { textContent: "Paste it to your agent" }), p("This page says so when it arrives."),
       // A page opened again no longer has the line (the server keeps only its hash), so another is made, and the last one ends.
-      button(line ? "Copy it again" : "Copy a new line", () => void copyLine(), line ? "" : "go"),
+      button(lives() ? "Copy it again" : "Copy a new line", () => void copyLine(), lives() ? "" : "go"),
       ...(now === "help" ? [p("Nothing yet. Check that you pasted the whole line, and that your AI can run commands. One that only chats can't change a game.")] : []),
     ];
     return [
@@ -79,7 +81,7 @@ export function mountMaker(root: HTMLElement, host: Host) {
     dot.className = `dot ${now}`;
     if (dot.textContent !== LIGHT[now]) dot.textContent = LIGHT[now];
     // Redrawn only when something changed, so a button keeps its focus.
-    const want = JSON.stringify([now, note, friends, !!line]);
+    const want = JSON.stringify([now, note, friends, lives()]);
     if (want === drawn) return;
     drawn = want;
     const said = p(note, "said");
