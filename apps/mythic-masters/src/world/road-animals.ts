@@ -141,10 +141,10 @@ export function roadAnimal(p: Prop, id: string): THREE.BufferGeometry | undefine
   else if (p === "goat") k.at(0, 0, 0, { ry: Z }, () => goat(k));
   else if (p === "pie") {
     // over the pie; then side by side with your sock; then stepped back from what they brought you
-    const apart = id === "pie-2" ? 0.4 : 0.53, back = id === "pie-3" ? -0.2 : 0;
+    const apart = id === "pie" ? 0.53 : id === "pie-2" ? 0.32 : 0.4, back = id === "pie" ? 0 : id === "pie-2" ? -0.14 : -0.2;
     for (const s of SIDES) k.at(s * apart, 0, back, { ry: id === "pie" ? (s > 0 ? Math.PI + 0.22 : -0.22) : s > 0 ? Math.PI + 1.05 : -1.05 }, () => raccoon(k, s > 0 ? 0x77716b : 0x867c70));
-    if (id === "pie-2") { k.tube([[-0.24, 0.17, 0.28], [-0.25, 0.08, 0.3], [-0.25, 0.028, 0.35], [-0.24, 0.026, 0.45]], [0.034, 0.036, 0.036, 0.026], (_x, y, z) => (z > 0.415 || y > 0.15 ? 0xf0e6d0 : Math.floor((y - z) / 0.028) % 2 ? 0xb8382c : 0xf0e6d0), { seg: 10, steps: 30 }); return k.done(0).deleteAttribute("limb"); }
-    if (id === "pie-3") { k.lathe([[0, 0], [0.055, 0], [0.062, 0.012], [0.062, 0.075], [0.026, 0.1], [0.024, 0.125], [0.031, 0.13]], 0, 0, 0.3, (_x, y) => (y > 0.03 && y < 0.062 ? 0xf0e6d0 : 0x24305a), { seg: 18 }); k.cyl(0.021, 0.024, 0.04, 0, 0.118, 0.3, 0xa87a4a); return k.done(0).deleteAttribute("limb"); }
+    if (id === "pie-2") { k.tube([[-0.16, 0.17, 0.14], [-0.17, 0.08, 0.16], [-0.17, 0.028, 0.21], [-0.16, 0.026, 0.31]], [0.034, 0.036, 0.036, 0.026], (_x, y, z) => (z > 0.275 || y > 0.15 ? 0xf0e6d0 : Math.floor((y - z) / 0.028) % 2 ? 0xb8382c : 0xf0e6d0), { seg: 10, steps: 30 }); return k.done(0).deleteAttribute("limb"); }
+    if (id === "pie-3") { k.lathe([[0, 0], [0.055, 0], [0.062, 0.012], [0.062, 0.075], [0.026, 0.1], [0.024, 0.125], [0.031, 0.13]], 0, 0, 0.24, (_x, y) => (y > 0.03 && y < 0.062 ? 0xf0e6d0 : 0x24305a), { seg: 18 }); k.cyl(0.021, 0.024, 0.04, 0, 0.118, 0.24, 0xa87a4a); return k.done(0).deleteAttribute("limb"); }
     k.lathe([[0, 0], [0.2, 0], [0.27, 0.095]], 0, 0.02, 0.1, 0xb8b4ac, { seg: 28 }); k.lathe([[0.265, 0.085], [0.24, 0.12], [0.12, 0.15], [0, 0.16]], 0, 0.02, 0.1, 0xcf9448, { seg: 28 });
     for (let i = 0; i < 26; i++) { const a = (i / 26) * Math.PI * 2; k.ball(0.034, 0.02, 0.026, Math.cos(a) * 0.25, 0.125, 0.1 + Math.sin(a) * 0.25, 0xb87a34, { ry: -a, seg: 6 }); }
     for (const a of [0.4, 1.97, 3.54, 5.11]) k.tube([[Math.cos(a) * 0.05, 0.178, 0.1 + Math.sin(a) * 0.05], [Math.cos(a) * 0.14, 0.166, 0.1 + Math.sin(a) * 0.14]], [0.011, 0.006], 0x7a2a34, { seg: 4 });
