@@ -7,9 +7,13 @@ import { P, TRACKS } from "../src/engine/params.ts";
 import { flatEq } from "../src/engine/eq.ts";
 import { guitarSettings } from "../src/guitar.ts";
 import { TrackAmp } from "../src/amp/track-amp.ts";
-import { newChannel } from "../src/desk.ts";
+import { emptySeshDesk, newChannel } from "../src/desk.ts";
 import { encodeTake } from "../src/take.ts";
 import type { ToWorklet } from "../src/engine/messages.ts";
+import type { Project } from "../src/project.ts";
+import { demoProject } from "../src/presets.ts";
+import { DeskFeed } from "../src/ui/load.ts";
+import { deskPlays, playerId } from "../src/mixer.ts";
 
 useWorklet();
 
@@ -79,6 +83,23 @@ for (const kind of ["web", "desktop"] as const) {
     }
   });
 }
+
+test("a soloed plugin's track is heard by a friend as its player hears it; its player's mute or another track's solo silences it (#8625)", () => {
+  const slices: Slice[] = [], solo = (t: number): Project => { const p = demoProject(); return { ...p, tracks: p.tracks.map((x, i) => ({ ...x, solo: i === t, mute: false, stack: undefined })) }; };
+  const player = page(START, "web", () => {}, slices), who = { who: "x", name: "X" };
+  const friend = (p: Project, plugin = true) => page(START + LOOP, null, (say) => {
+    say({ t: "audible", mask: deskPlays(p, [who]).mask });
+    new DeskFeed(say).sync(p, [{ peer: PEER, ...who }], null);
+  }, slices, plugin);
+  const soloed = friend(solo(T));
+  expect(Math.abs(soloed.l - player.l)).toBeLessThan(0.5);
+  expect(Math.abs(soloed.r - player.r)).toBeLessThan(0.5);
+  const muted: Project = { ...solo(T), desk: { ...emptySeshDesk(), players: [{ ...newChannel({ id: playerId("x"), name: "X", source: "player" }), mute: true }] } };
+  expect(friend(muted).l).toBeLessThan(-90);
+  expect(friend(solo(T + 1)).l).toBeLessThan(-90);
+  // a guitar on its player's own channel still goes quiet when a track is soloed
+  expect(friend(solo(T), false).l).toBeLessThan(-90);
+});
 
 test("a guitar plugged into the same track still plays through its amp", () => {
   const slices: Slice[] = [];
