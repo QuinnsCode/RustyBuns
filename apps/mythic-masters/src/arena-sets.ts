@@ -221,7 +221,8 @@ export function volcanoes(g: THREE.Object3D, R: number): (t: number) => void {
   for (const [z, r, h, s] of [[-3, 8, 9, 6], [-11, 11, 13, 7], [-20, 9, 10, 8], [-28, 7, 8, 9]] as const) cones.push(cone(r, h, s).translate(R + 39, h / 2 - 1.5, z));
   g.add(new THREE.Mesh(mergeGeometries(cones), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }))); for (const q of cones) q.dispose();
   // nine soft puffs in one draw, each turned to the camera and drifting up and off from the crater
-  const puff = new THREE.InstancedBufferGeometry().copy(new THREE.PlaneGeometry(1, 1) as THREE.BufferGeometry as THREE.InstancedBufferGeometry); puff.instanceCount = 9;
+  const plane = new THREE.PlaneGeometry(1, 1), puff = new THREE.InstancedBufferGeometry(); puff.instanceCount = 9;
+  puff.setIndex(plane.index); puff.setAttribute("position", plane.getAttribute("position"));
   puff.setAttribute("aAt", new THREE.InstancedBufferAttribute(Float32Array.from({ length: 9 }, (_, i) => i / 9), 1));
   puff.boundingSphere = new THREE.Sphere(new THREE.Vector3(R + 38, 22, 23), 18);
   const smoke = new THREE.ShaderMaterial({
