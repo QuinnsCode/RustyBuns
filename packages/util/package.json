@@ -73,6 +73,7 @@
     "./seats": "./src/seats.ts",
     "./skin": "./src/skin.ts",
     "./socket": "./src/socket.ts",
+    "./steps": "./src/steps.ts",
     "./stripe": "./src/stripe.ts",
     "./supervise": "./src/supervise.ts",
     "./token": "./src/token.ts",

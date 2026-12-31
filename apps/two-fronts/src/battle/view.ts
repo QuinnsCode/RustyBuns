@@ -8,6 +8,7 @@
 // and a sting when a Mossback walks in (cutscenes.ts). Comrades talk in bubbles over their heads.
 import { record } from "@rustybuns/util";
 import * as THREE from "three";
+import { Steps } from "@rustybuns/util/steps";
 import { autoQuality, pickQuality, QUALITY } from "@rustybuns/util/quality";
 import { FACTION_COLORS, type BattleResult, type BattleSpec, type Side } from "./contract.ts";
 import { groundRecorder, groundRewind } from "./replay.ts";
@@ -549,7 +550,8 @@ export function playBattle(spec: BattleSpec, canvas: HTMLCanvasElement, hud: HTM
   };
 
   return new Promise((resolve) => {
-    let last = performance.now(), acc = 0, hudAt = 0, raf = 0;
+    const steps = new Steps(DT, 0.25);
+    let last = performance.now(), hudAt = 0, raf = 0;
     const rec = groundRecorder(), rw = opts.rewind ? groundRewind(b, rec) : null;
     const stage = { scene, camera, render: draw, ground, sfx, host: section };
     // Cutscenes hold the battle: the sim doesn't step and the HUD steps aside till they're over.
@@ -576,13 +578,13 @@ export function playBattle(spec: BattleSpec, canvas: HTMLCanvasElement, hud: HTM
         return;
       }
       const dt = Math.min(0.25, (now - last) / 1000);
-      acc += dt;
+      steps.add(dt);
       last = now;
       // A rewind loads the battle of 3 s ago into `b`; its fx were seen then, so they don't fire again.
-      if (rewind && rw && !handOver && rw.back(3 / DT)) { for (const f of b.fx) spawned.add(f); acc = 0; }
+      if (rewind && rw && !handOver && rw.back(3 / DT)) { for (const f of b.fx) spawned.add(f); steps.clear(); }
       rewind = false;
       while (handOver && !b.over) step(b, null);
-      while (acc >= DT && !b.over) {
+      while (!b.over && steps.next()) {
         const input = rec.take({
           forward: Math.max(-1, Math.min(1, (keys.has(settings.keys.forward) ? 1 : 0) - (keys.has(settings.keys.back) ? 1 : 0) + stickF + padF)),
           right: Math.max(-1, Math.min(1, (keys.has(settings.keys.right) ? 1 : 0) - (keys.has(settings.keys.left) ? 1 : 0) + stickR + padR)),
@@ -593,7 +595,6 @@ export function playBattle(spec: BattleSpec, canvas: HTMLCanvasElement, hud: HTM
         strike = use = cover = nade = false;
         order = null;
         if (rw) rw.step(input); else step(b, input);
-        acc -= DT;
       }
 
       // Sync meshes.
