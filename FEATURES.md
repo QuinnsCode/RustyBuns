@@ -1526,6 +1526,7 @@ Every QDAW track has a **Stack**: amps and effects in a row, in any order, with 
 
 - Notes, recorded audio and your live guitar all go through the stack, and a bounce plays it in the same order.
 - Projects saved with one amp or one effect on a track open with it already in the stack.
+- A friend who doesn't have a track's plugin hears it from you, with the track's Shape, pan and Space reverb.
 - Not yet: a desktop plugin's own sound (CLAP, VST3, Audio Units) skips the stack, and the 3D studio plays only the first amp in it.
 - Built in `apps/fm-daw/src/stack.ts`, `src/ui/stack-pump.ts` and `src/ui/StackPanel.tsx`; the journey test is `apps/fm-daw/test/stack-journey.test.ts`.
 
