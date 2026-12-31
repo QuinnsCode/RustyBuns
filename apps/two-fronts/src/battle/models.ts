@@ -172,6 +172,8 @@ const W = {
   get skin() { return lazy("w.skin", () => std(0x8a7f78, 0.9, { map: furMap() })); },          // the bald, scabbed patches
   get moss() { return lazy("w.moss", () => std(0x62982f, 1, { map: furMap() })); },             // and what grows on it
   get mossDark() { return lazy("w.mossDark", () => std(0x2f4a1c, 1, { map: furMap() })); },
+  get crystal() { return lazy("w.crystal", () => std(0x58e0cc, 0.12, { transparent: true, opacity: 0.72, emissive: 0x12907e, flatShading: true })); }, // the crystal fields' own
+  get crystalCore() { return lazy("w.crystalCore", () => glow(0xb8fff2)); },
 };
 const made = new Map<string, unknown>();
 function lazy<T>(key: string, make: () => T): T {
@@ -929,7 +931,9 @@ function buildDropship() {
   k.add(hull, rbox(3.3, 0.14, 4.6, 0.05), M.trim, { y: 0.3, z: 0.6 });                                          // the roof's white stripe
   k.add(hull, rbox(0.14, 1.3, 2.4, 0.05), M.dark, { x: 1.55, y: 0.1, z: 0.4 });                                 // side doors
   k.add(hull, rbox(0.14, 1.3, 2.4, 0.05), M.dark, { x: -1.55, y: 0.1, z: 0.4 });
-  k.add(hull, rbox(2.4, 0.16, 2.6, 0.05), M.gun, { y: -1.0, z: 5.6, rx: -0.55 });                              // the rear ramp, down
+  const ramp = k.joint("ramp", hull, 0, -1.68, 4.49);                                                            // the rear ramp, on its hinge, half up
+  ramp.rotation.x = -0.55;
+  k.add(ramp, rbox(2.4, 0.16, 2.6, 0.05), M.gun, { z: 1.3 });
   k.add(hull, rbox(2.2, 1.6, 0.1, 0.05), M.dark, { y: -0.3, z: 4.3 });                                         // the dark hold behind it
   k.pair(hull, () => ball(0.14, 8, 6), M.red, { x: 1.3, y: 0.9, z: 4.9 });                                      // tail lights
   k.pair(hull, () => ball(0.14, 8, 6), M.green, { x: 1.5, y: 0.2, z: -4.0 });
@@ -985,6 +989,9 @@ function buildFire() {
   return k.bake("fire");
 }
 export const fire = () => cloneOf("fire", buildFire);
+
+// What a set needs to be built from the same stuff as the models (film-sets.ts).
+export { Kit, M, W, cloneOf, rbox, cyl, cone, ball, ring, dome };
 
 function buildTurret(f: Faction) {
   const k = new Kit();

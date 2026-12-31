@@ -16,7 +16,7 @@
 // one attribute per palette. No DOM.
 import * as THREE from "three";
 import { clamp, clamp01, lerp, mulberry32 } from "@rustybuns/util";
-import type { Avatar } from "@rustybuns/util/avatar";
+import { TUNE_STEPS, type Avatar } from "@rustybuns/util/avatar";
 import type { Play } from "./character.ts";
 
 /** How a body is built. Every number but `height` is 0 for the middle of the range. */
@@ -107,6 +107,32 @@ export interface Face {
   lips: number;
   /** Small eyes to big ones, and close-set to wide-set. */
   eyes: number; eyeGap: number;
+  /** Pushed past what people measure, as a drawn character's is; left out, the face is as faces are measured. */
+  cast?: Cast;
+}
+/**
+ * How far a face is pushed past a measured one: a character's strong nose, jaw and brow, and its expression. A share is
+ * how much more (or less) of the measured size, the rest are centimetres; 0 or left out for none. An avatar wears one
+ * (`fromAvatar`); a face from a seed never does.
+ */
+export interface Cast {
+  /** The head's outline: the width (shares) of the forehead, the cheekbones, the jaw and the chin, how much longer the
+   *  face is under the eyes (a share), and how far the chin comes forward (cm). */
+  forehead?: number; cheek?: number; jaw?: number; chin?: number; long?: number; chinOut?: number;
+  /** The nose, in shares: its length, its width, how far it stands out, how big its tip is, a hump on its bridge; and how far its tip turns up (cm). */
+  noseLong?: number; noseWide?: number; noseOut?: number; noseTip?: number; noseHump?: number; noseUp?: number;
+  /** The eyes: their size (a share), how much further each is from the nose and how much higher (cm). */
+  eyeBig?: number; eyeApart?: number; eyeUp?: number;
+  /** The lids: how much wider open (a share), how far the upper comes down and the lower comes up (0 to 1, together 1
+   *  is shut), how far the upper slants down to the nose, how far a shut eye curves up as a glad one does, and one eye shut
+   *  that way (its own left). */
+  lidOpen?: number; lidDown?: number; lidUp?: number; lidSlant?: number; lidArc?: number; wink?: boolean;
+  /** The brows: how heavy the bone under them is and how thick they are (shares), how much higher they sit, how much
+   *  more they arch, how far they tilt (cm, down at the nose when positive); or none. */
+  ridge?: number; browThick?: number; browUp?: number; browArch?: number; browTilt?: number; browless?: boolean;
+  /** The mouth: its width and its lips' fullness (shares), how much higher it sits, how far its corners turn up (or
+   *  down), how far it is open (cm), and what shows in it. */
+  mouthWide?: number; lips?: number; mouthUp?: number; smile?: number; open?: number; teeth?: boolean; tongue?: boolean;
 }
 const FACE_KEYS = ["jaw", "chin", "nose", "noseWidth", "brow", "cheeks", "lips", "eyes", "eyeGap"] as const;
 /** A face from a seed: the same seed, the same face. Most numbers sit near the middle, as faces do. */
@@ -290,6 +316,23 @@ class Builder {
   /** Normals a part sets itself (point index, x y z, and how much of it over the one worked out from its triangles). */
   private laid: number[] = [];
   private v = new THREE.Vector3();
+
+  /** Bends every point from `from` on (and the normals laid on them) through `f`: what is joined stays joined. */
+  bend(from: number, f: (p: THREE.Vector3) => void) {
+    const p = new THREE.Vector3(), n = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), E = 1e-4;
+    for (let k = 0; k < this.laid.length; k += 5) {
+      const i = this.laid[k]!;
+      if (i < from) continue;
+      // the plane the normal stands on, bent: two steps along it, and their cross
+      n.set(this.laid[k + 1]!, this.laid[k + 2]!, this.laid[k + 3]!);
+      f(p.fromArray(this.pos, i * 3));
+      a.set(n.z, 0, -n.x).normalize(); b.crossVectors(n, a);
+      for (const t of [a, b]) { t.set(this.pos[i * 3]! + t.x * E, this.pos[i * 3 + 1]! + t.y * E, this.pos[i * 3 + 2]! + t.z * E); f(t); t.sub(p); }
+      n.crossVectors(a, b).normalize();
+      this.laid[k + 1] = n.x; this.laid[k + 2] = n.y; this.laid[k + 3] = n.z;
+    }
+    for (let i = from; i < this.pos.length / 3; i++) { f(p.fromArray(this.pos, i * 3)); p.toArray(this.pos, i * 3); }
+  }
 
   private add(p: THREE.Vector3, y: number, ang: number, o: TubeOptions): number {
     const q = this.v.copy(p);
@@ -741,7 +784,7 @@ const NOSE_OUT = (CANON_CM.snPrn * CM) / 0.0235;
 
 /** The middle of the eye across, head scale 1 from the midline: half the gap between the eyes plus half an eye. */
 function eyeX(fc: Face): number {
-  return (CANON_CM.enEn / 2 + (CANON_CM.enEx / 2) * (1 + 0.07 * fc.eyes)) * CM + 0.0022 * fc.eyeGap;
+  return (CANON_CM.enEn / 2 + (CANON_CM.enEx / 2) * (1 + 0.07 * fc.eyes)) * CM + 0.0022 * fc.eyeGap + ((fc.cast?.eyeApart ?? 0) + (fc.cast?.eyeBig ?? 0) * 0.8) * CM;
 }
 
 /**
@@ -774,12 +817,45 @@ function skinZones(g: THREE.BufferGeometry, d: Dims, fc: Face): THREE.Float32Buf
   return new THREE.Float32BufferAttribute(out, 3);
 }
 
+const NO_CAST: Required<Cast> = {
+  forehead: 0, cheek: 0, jaw: 0, chin: 0, long: 0, chinOut: 0, noseLong: 0, noseWide: 0, noseOut: 0, noseTip: 0, noseHump: 0, noseUp: 0,
+  eyeBig: 0, eyeApart: 0, eyeUp: 0, lidOpen: 0, lidDown: 0, lidUp: 0, lidSlant: 0, lidArc: 0, wink: false,
+  ridge: 0, browThick: 0, browUp: 0, browArch: 0, browTilt: 0, browless: false,
+  mouthWide: 0, lips: 0, mouthUp: 0, smile: 0, open: 0, teeth: false, tongue: false,
+};
+/**
+ * A cast face's outline, and where its features sit, as a bend of the finished head: every piece of it (the skull, the
+ * lids, the ears, the hair, the hat) goes through the same bend, so no seam opens. `tip` is the nose's and `mw` half
+ * the mouth's width, in face units.
+ */
+function castBend(d: Dims, c: Required<Cast>, tip: number, mw: number) {
+  const { hs, eye, headZ: z0 } = d;
+  return (p: THREE.Vector3) => {
+    const x = p.x / hs, y = (p.y - eye) / hs, z = (p.z - z0) / hs, ax = Math.abs(x), front = smooth(0.02, 0.06, z);
+    // face units, a centimetre `CM`: where the features are
+    const fx = ax / FS, fy = y / FS;
+    let dy = front * CM * (c.eyeUp * gauss(fy - 0.012, 0.03) + c.mouthUp * gauss(fy - STOMION, 0.018));
+    // the corners of the mouth turn up in a curve, the cheek beside them going along
+    dy += front * CM * c.smile * (Math.min(1.25, fx / mw) ** 2 - 0.25) * smooth(2.1 * mw, 1.2 * mw, fx) * gauss(fy - STOMION, 0.014);
+    // the nose's tip, by how far it stands out of the face
+    dy += CM * c.noseUp * gauss(x / FS, 0.016) * gauss(fy - tip, 0.012) * smooth(0.098, 0.118, z);
+    const long = c.long * -MENTON * smooth(0, MENTON, y);
+    const side = smooth(0.012, 0.05, ax);
+    const wide = side * (c.forehead * smooth(0.015, 0.055, y) + c.cheek * gauss(y + 0.02, 0.032) + c.jaw * gauss(y + 0.07, 0.03))
+      + smooth(0.004, 0.02, ax) * c.chin * gauss(y - MENTON, 0.022) * smooth(-0.02, 0.03, z);
+    p.x *= 1 + wide;
+    p.y += (dy * FS - long) * hs;
+    p.z += c.chinOut * 0.01 * gauss(y - MENTON - 0.01, 0.02) * gauss(x, 0.035) * smooth(0.02, 0.07, z) * hs;
+  };
+}
+
 function head(m: Builder, d: Dims, o: Outfit, fc: Face) {
+  const c: Required<Cast> = { ...NO_CAST, ...fc.cast }, from = m.pos.length / 3;
   const hs = d.hs, eyeY = d.eye, z0 = d.headZ, fur = o.top === "fur";
   const cut = 1 + d.style.planes;   // how sharply the face's planes are cut
-  const jaw = lerp(1.05, 0.93, d.g) + 0.03 * d.mu + 0.05 * fc.jaw + 0.035 * d.style.planes, full = Math.max(0, d.fat), brow = lerp(1.25, 0.6, d.g) * (1 + 0.35 * fc.brow) * (1 + 0.45 * d.style.planes);
+  const jaw = lerp(1.05, 0.93, d.g) + 0.03 * d.mu + 0.05 * fc.jaw + 0.035 * d.style.planes, full = Math.max(0, d.fat), brow = lerp(1.25, 0.6, d.g) * (1 + 0.35 * fc.brow) * (1 + 0.45 * d.style.planes) * (1 + c.ridge);
   // Where the eyes sit and how big they are, and the nose's length and width, from the face.
-  const er = 1 + 0.07 * fc.eyes, ex = eyeX(fc), nl = 1 + 0.07 * fc.nose, nw = 1 + 0.16 * fc.noseWidth;
+  const er = (1 + 0.07 * fc.eyes) * (1 + c.eyeBig), ex = eyeX(fc), nl = (1 + 0.07 * fc.nose) * (1 + c.noseLong), nw = (1 + 0.16 * fc.noseWidth) * (1 + c.noseWide), out = NOSE_OUT * (1 + c.noseOut);
   // the canon's 5.4 cm root-to-base is a man's; a woman's is about 5.0
   const tip = NASION - ((CANON_CM.nSn - 0.4 * d.g) * CM - 0.002) * nl, wing = tip + 0.013;
   const ctl = (grow = 0, lift = 0): Ctl[] => SKULL.map(([y, w, f, back, p]) => {
@@ -799,12 +875,20 @@ function head(m: Builder, d: Dims, o: Outfit, fc: Face) {
     const w = Math.sqrt(Math.max(0, 1 - (u / 0.86) ** 2));
     return [0.37 * w ** 0.75 * (1 - 0.12 * u) + 0.05 * u, -0.36 * w ** 1.1 * (1 + 0.15 * u) + 0.05 * u] as const;
   };
+  /** The opening as a cast face holds it: the lids wider, or down and up toward each other, or shut (side `s`). */
+  const held = (u: number, s: number) => {
+    const [hi, lo] = edge(u), tall = hi - lo, shut = c.wink && s > 0;
+    const arc = (shut ? 0.34 : c.lidArc) * Math.max(0, 1 - (u / 0.86) ** 2);
+    const down = shut ? 0.6 : clamp01(c.lidDown + c.lidSlant * smooth(0.5, -0.8, u)), up = shut ? 0.36 : Math.min(c.lidUp, 0.98 - down);
+    return [hi * (1 + c.lidOpen) - down * tall + arc, lo * (1 + 0.7 * c.lidOpen) + up * tall + arc] as const;
+  };
   // The mouth: its centre (the line where the lips meet) and half its width, head scale 1. Its own mesh lies over a
   // shallow dent in the skull under the lower lip (`mouthDent`, `v` up from the centre), so the groove over the chin can
   // sink below the face's surface. The dent is broad and soft: the skull's coarse triangles can't follow a sharp one,
   // and would poke through the mouth where they cut across it.
-  const MY = STOMION, MW = (CANON_CM.chCh / 2) * CM * (1 + 0.04 * fc.lips), plump = lerp(0.85, 1.15, d.g) * (1 + 0.22 * fc.lips);
-  const mouthDent = (x: number, v: number) => 0.0017 * gauss(x, 0.018) * gauss(v + 0.0145, 0.005);
+  const MY = STOMION, MW = (CANON_CM.chCh / 2) * CM * (1 + 0.04 * fc.lips) * (1 + c.mouthWide), plump = lerp(0.85, 1.15, d.g) * (1 + 0.22 * fc.lips) * (1 + c.lips);
+  const mouthDent = (x: number, v: number) => 0.0017 * gauss(x, 0.018) * gauss(v + 0.0145, 0.005)
+    + (c.open ? 0.005 * Math.min(1, c.open) * gauss(x, 0.75 * MW) * gauss(v + 0.4 * c.open * CM, 0.008) : 0);   // and behind an open mouth
   // The face, as heights on the front of the skull.
   const face = (p: THREE.Vector3) => {
     if (p.z < z0 + 0.03 * hs) return;
@@ -822,7 +906,7 @@ function head(m: Builder, d: Dims, o: Outfit, fc: Face) {
     // the skin rising to meet the nose (its own mesh, below), so it grows out of the face instead of sitting on it: from
     // the brow's ridge down the bridge, where the nose's top dives under it, to the tip, with no edge at either end
     if (y < NASION + 0.034 && y > tip - 0.006) {
-      dz += lerp(0.0028, 0.009 * NOSE_OUT, down ** 1.2) * gauss(x, lerp(0.0095, 0.016 * nw, down)) * smooth(tip - 0.006, tip + 0.012, y) * smooth(NASION + 0.034, NASION + 0.006, y);
+      dz += lerp(0.0028, 0.009 * out, down ** 1.2) * gauss(x, lerp(0.0095, 0.016 * nw, down)) * smooth(tip - 0.006, tip + 0.012, y) * smooth(NASION + 0.034, NASION + 0.006, y);
     }
     dz += 0.0022 * gauss(ax - 0.0175 * nw, 0.006) * gauss(y - wing - 0.002, 0.007);           // the cheek filling up to each wing
     dz -= 0.001 * gauss(ax - 0.0185 * nw, 0.0026) * gauss(y - wing + 0.006, 0.006);           // the crease round each wing, faint
@@ -912,8 +996,8 @@ function head(m: Builder, d: Dims, o: Outfit, fc: Face) {
   };
   const fnU = new THREE.Vector3(), fnV = new THREE.Vector3();
   // the ball's front on the bare skull, as the sockets are cut round it
-  const eyeZ = lay(FX(ex), FY(0.001), false) - R1 * fs;
-  if (!fur) nose(m, FX, FY, fs, tip, nw, surf, faceTone);
+  const eyeZ = lay(FX(ex), FY(0.001), false) - R1 * fs * (1 + 0.9 * c.eyeBig);   // a cast eye grows round, not out
+  if (!fur) nose(m, FX, FY, fs, tip, nw, out, c, surf, faceTone);
   // Eyes: a ball in each socket with a coloured iris and a pupil on its front, under lids that make an almond of it:
   // the upper lid covers the top of the iris, the lower one meets its bottom, so the eye looks out rather than stares.
   for (const s of [-1, 1]) {
@@ -936,7 +1020,10 @@ function head(m: Builder, d: Dims, o: Outfit, fc: Face) {
       const u = 0.86 * Math.sign(c) * Math.abs(c) ** 0.8, [hi, lo] = edge(u);
       const upE = sn >= 0 ? lerp(lo, hi, 0.5 + 0.5 * Math.min(1, sn * 6)) : lerp(hi, lo, 0.5 + 0.5 * Math.min(1, -sn * 6));
       const n = Math.hypot(u, upE * 2) || 1, upper = smooth(-0.35, 0.35, sn), rho = t * lerp(0.85, 1, upper);
-      const uu = u + (rho * u) / n, up = upE + (rho * upE * 2) / n;
+      const uu = u + (rho * u) / n, [hi2, lo2] = fc.cast ? held(u, s) : [hi, lo];
+      // a held lid's edge is where `held` puts it, and its outer rings where they always are, so it still covers the ball
+      const to = fc.cast ? lerp(sn >= 0 ? lerp(lo2, hi2, 0.5 + 0.5 * Math.min(1, sn * 6)) : lerp(hi2, lo2, 0.5 + 0.5 * Math.min(1, -sn * 6)), upE, smooth(0, 0.3, t)) : upE;
+      const up = to + (rho * upE * 2) / n;
       const xw = FX(ex) * s + uu * WIDE * r * s, yw = FY(0.001) + up * r;
       const shell = (k: number) => eyeZ + r * Math.sqrt(Math.max(0, k * k - (uu * WIDE) ** 2 - up * up));
       const skin = surf((yw - eyeY) / fs, xw / fs);
@@ -975,10 +1062,10 @@ function head(m: Builder, d: Dims, o: Outfit, fc: Face) {
     // an ear, and a brow that sits on the ridge
     const ear = new THREE.Matrix4().makeTranslation(X(0.0705) * s, Y(-0.012), z0 + X(HEAD_CM.tragionZ / 100) - FX(0.013)).multiply(new THREE.Matrix4().makeRotationY(-0.35 * s)).multiply(new THREE.Matrix4().makeRotationZ(-0.12 * s)).multiply(new THREE.Matrix4().makeRotationX(-0.26));
     auricle(m, FX, s, ear);
-    if (!fur) brows(m, FX, FY, fs, s, d.g, ex, r / fs, nw, wing, surf, faceTone, faceNormal);
+    if (!fur && !c.browless) brows(m, FX, FY, fs, s, d.g, c, ex, r / fs, nw, wing, surf, faceTone, faceNormal);
   }
   if (fur) return;
-  mouth(m, FX, FY, fs, MY, MW, plump, mouthDent, surf, faceTone);
+  mouth(m, FX, FY, fs, MY, MW, plump, c, mouthDent, surf, faceTone);
 
   // Hair: a sheet over the skull that starts a little under the hairline. Its fine points (many more than the skull's)
   // let the edge thin in over a few millimetres the way hair does: it lies almost on the skin there, and the shader
@@ -1059,6 +1146,7 @@ function head(m: Builder, d: Dims, o: Outfit, fc: Face) {
     (i, j, g) => { const { u, lo } = cols[j]!; g.set(0.075 * hs * Math.cos(u), Y(lerp(lo, TOP, rowT(i))), 0.075 * hs * Math.sin(u)); });
   }
   hat(m, d, o.hat, ctl);
+  if (fc.cast) m.bend(from, castBend(d, c, tip, MW));
 }
 
 /**
@@ -1118,19 +1206,19 @@ function auricle(m: Builder, X: (v: number) => number, s: number, at: THREE.Matr
  * then out along the brow toward the temple, so the strands lie along it. `ex` and `er` are the eye's centre and size,
  * `wing` the height of the nose's wing (head scale 1), `g` 0 for a man's brow and 1 for a woman's.
  */
-function brows(m: Builder, X: (v: number) => number, Y: (v: number) => number, hs: number, s: number, g: number, ex: number, er: number,
+function brows(m: Builder, X: (v: number) => number, Y: (v: number) => number, hs: number, s: number, g: number, cast: Required<Cast>, ex: number, er: number,
   nw: number, wing: number, surf: (y: number, x: number) => number, faceTone: (p: THREE.Vector3) => [number, number],
   faceNormal: (x: number, y: number, out: THREE.Vector3) => THREE.Vector3) {
   const inner = ex - 0.86 * 1.12 * er, outer = ex + 0.86 * 1.12 * er, limbus = ex + 0.5 * er + 0.14 * er, alaX = 0.0185 * nw;
-  const x0 = inner - BROW_CM.headIn * CM, low = BROW_CM.low * CM, arch = BROW_CM.arch * lerp(1, 1.6, g) * CM;
+  const x0 = inner - BROW_CM.headIn * CM, low = (BROW_CM.low + cast.browUp) * CM, arch = (BROW_CM.arch * lerp(1, 1.6, g) + cast.browArch) * CM;
   // the tail: on the line from the wing through the eye's outer corner, at the tail's own height
-  const tailY = low + 0.1 * CM, x1 = outer + ((outer - alaX) / (0.003 - wing)) * (tailY - 0.003);
-  const peakA = clamp01((limbus - x0) / (x1 - x0)), thin = lerp(1, 0.75, g);
+  const tailY = BROW_CM.low * CM + 0.1 * CM, x1 = outer + ((outer - alaX) / (0.003 - wing)) * (tailY - 0.003);
+  const peakA = clamp01((limbus - x0) / (x1 - x0)), thin = lerp(1, 0.75, g) * (1 + cast.browThick), tilt = cast.browTilt * CM;
   /** The lower edge's height and the brow's height at `a` along it (0 at the head, 1 at the tail), head scale 1. */
   const at = (a: number) => {
     const rise = a < peakA ? smooth(0, peakA, a) : lerp(1, 0.25, smooth(peakA, 1, a));
     const tall = a < peakA ? lerp(BROW_CM.head, BROW_CM.peak, a / peakA) : lerp(BROW_CM.peak, BROW_CM.tail, ((a - peakA) / (1 - peakA)) ** 0.8);
-    return [low + arch * rise, tall * thin * CM] as const;
+    return [low + arch * rise + tilt * (a - 0.5), tall * thin * CM] as const;
   };
   const RINGS = [0, 0.25, 0.45, 0.62, 0.76, 0.87, 0.95, 1.05, 1.15], AROUND = 48;
   const len = x1 - x0, tmp = new THREE.Vector3();
@@ -1181,18 +1269,18 @@ function brows(m: Builder, X: (v: number) => number, Y: (v: number) => number, h
  * The nose, a piece of its own on the face (the skull's points are too far apart to model one in): a narrow bridge from
  * the brow, a tip that rounds under, a wing on each side and two nostrils under it. `surf(y, x)` is how far forward the
  * face is there (head scale 1); each ring's back sits deep in the face, so its sides meet the skin at a slope, not a step.
- * Its length runs from `NASION` to `tip` and its depth is the canon's (`NOSE_OUT`). Its top dives under the skin of the
+ * Its length runs from `NASION` to `tip` and its depth is the canon's (`NOSE_OUT`, or a cast nose's: `k`). Its top dives under the skin of the
  * brow, and its wings' tops under the cheeks, and up there it takes the face's own tone, so no seam shows where they meet.
  */
-function nose(m: Builder, X: (v: number) => number, Y: (v: number) => number, hs: number, tip: number, nw: number,
+function nose(m: Builder, X: (v: number) => number, Y: (v: number) => number, hs: number, tip: number, nw: number, k: number, cast: Required<Cast>,
   surf: (y: number, x: number) => number, faceTone: (p: THREE.Vector3) => [number, number]) {
-  const len = NASION - tip, k = NOSE_OUT;
+  const len = NASION - tip, ball = 1 + cast.noseTip, hump = 1 + cast.noseHump;
   // [y, half-width, how far it stands off the face], down the ridge from the tip, up the bridge to between the eyes,
   // and on under the skin of the brow
   // Round 23: the bridge is broader all the way up (it had been 1.2 cm across at its middle, a blade). A tip that rounds
   // under in more rings tilts the nostrils to face forward, and two judges read them as a hole under a beak
-  const RIDGE: [number, number, number][] = [[tip - 0.002, 0.0098, 0.0205 * k], [tip + 0.002, 0.0108, 0.0235 * k],
-    [tip + 0.16 * len, 0.0090, 0.0205 * k], [tip + 0.43 * len, 0.0076, 0.0142 * k], [tip + 0.73 * len, 0.0070, 0.0074 * k], [NASION - 0.006, 0.0068, 0.0022],
+  const RIDGE: [number, number, number][] = [[tip - 0.002, 0.0098 * ball, 0.0205 * k], [tip + 0.002, 0.0108 * ball, 0.0235 * k],
+    [tip + 0.16 * len, 0.0090 * (1 + 0.6 * cast.noseTip), 0.0205 * k], [tip + 0.43 * len, 0.0076, 0.0142 * k * hump], [tip + 0.73 * len, 0.0070, 0.0074 * k * hump], [NASION - 0.006, 0.0068, 0.0022],
     [NASION + 0.002, 0.0074, -0.0004], [NASION + 0.012, 0.0095, -0.0035]];
   const ring = ([y, w, out]: [number, number, number], x = 0): Ctl => {
     const wide = lerp(1, nw, smooth(-0.02, tip, y)), face = surf(y, x);
@@ -1247,7 +1335,7 @@ function nose(m: Builder, X: (v: number) => number, Y: (v: number) => number, hs
  * 0.6 mm, a seam the sheen washed out), each corner is a small pit in shade, and the red is duskier (less flush, a
  * little shade all over) with a quarter of its old sheen. It had read as a glossy salmon slab pasted on the face.
  */
-function mouth(m: Builder, X: (v: number) => number, Y: (v: number) => number, hs: number, MY: number, MW: number, plump: number,
+function mouth(m: Builder, X: (v: number) => number, Y: (v: number) => number, hs: number, MY: number, MW: number, plump: number, cast: Required<Cast>,
   dent: (x: number, v: number) => number, surf: (y: number, x: number) => number, faceTone: (p: THREE.Vector3) => [number, number]) {
   const cw = (x: number) => Math.sqrt(Math.max(0, 1 - (x / MW) ** 2));
   const UPPER = CANON_CM.lsSto * CM * plump, LOWER = CANON_CM.stoLi * CM * plump, PEAK = (CANON_CM.cphCph / 2) * CM;
@@ -1289,13 +1377,16 @@ function mouth(m: Builder, X: (v: number) => number, Y: (v: number) => number, h
     const x = Math.sign(c) * Math.abs(c) ** 1.25 * (MW + SIDE * rho);
     const edge = up ? top(x) : bottom(x), R = up ? RU : RD, out = sn * (up ? UP : DOWN);
     const v = sn * (i === 0 ? 0.0001 : i === 1 ? 0.0003 + 0.0009 * cw(x) ** 0.6 : 0.0003) + (rho <= R ? edge * (rho / R) : lerp(edge, up ? Math.max(out, edge) : Math.min(out, edge), (rho - R) / (1 - R)));
-    return [x, v, RINGS[i]!, rho <= (up ? RU : RD) && Math.abs(x) < MW] as const;
+    return [x, v, RINGS[i]!, rho <= (up ? RU : RD) && Math.abs(x) < MW, up] as const;
   };
+  // Open, the lips part: the upper one up a little, the lower one down more, both whole; the skin round them closes up.
+  const gapUp = 0.3 * cast.open * CM, gapDown = 0.7 * cast.open * CM;
+  const parted = (x: number, v: number, rho: number, up: boolean) => (cast.open ? v + (up ? gapUp : -gapDown) * cw(x) ** 0.8 * smooth(1, up ? RU : RD, rho) : v);
   const point = (i: number, j: number, out: THREE.Vector3) => {
-    const [x, v, rho] = flat(i, j), y = MY + v;
+    const [x, v, rho, , up] = flat(i, j), y = MY + parted(x, v, rho, up);
     // the lips stand out as far, in real millimetres, as before the face grew to the canon (`FS` further read as a pout)
-    let z = surf(y, x) + X(dent(x, v) + (lipH(x, v) / FS) * smooth(0.98, 0.7, rho) + 0.0002) - X(0.00015) * smooth(0.7, 1, rho);
-    if (rho < 0) z -= X(0.004);                                                                        // into the mouth
+    let z = surf(y, x) + X(dent(x, y - MY) + (lipH(x, v) / FS) * smooth(0.98, 0.7, rho) + 0.0002) - X(0.00015) * smooth(0.7, 1, rho);
+    if (rho < 0) z = cast.open ? surf(y, x) + X(0.0012) : z - X(0.004);                                                                        // into the mouth
     out.set(X(x), Y(y), z);
   };
   const at = new THREE.Vector3();
@@ -1317,6 +1408,23 @@ function mouth(m: Builder, X: (v: number) => number, Y: (v: number) => number, h
       const corner = 0.9 * gauss(ax - MW - 0.0008, 0.0022) * gauss(v, 0.002);
       return [lerp(Math.max(fl, 0.35), fl, w), lerp(Math.max(sh, 1.3 * smooth(0.09, 0, rho)), sh, w) + groove + corner];
     });
+  // In an open mouth: the dark behind the lips, the upper teeth, one curved band under the upper lip, and a tongue out over the lower one.
+  if (cast.open) m.sheet(4, 32, (i, j, p) => {
+    const th = (j / 32) * Math.PI * 2, rho = [0.02, 0.4, 0.8, 1.04][i]!, x = Math.cos(th) * Math.min(0.999, rho) * MW, sn = Math.sin(th);
+    const y = MY + Math.sign(sn) * (sn > 0 ? gapUp : gapDown) * cw(Math.cos(th) * MW) ** 0.8 * rho + (0.5 - rho / 2) * (gapUp - gapDown) * 0.5;
+    p.set(X(x), Y(y), surf(y, x) + X(0.0012));
+  }, "pupil", () => [B.head, B.head, 0]);
+  if (cast.teeth) m.sheet(4, 32, (i, j, p) => {
+    const th = (j / 32) * Math.PI * 2, rho = [0.02, 0.4, 0.8, 1][i]!, x = Math.cos(th) * rho * 0.86 * MW, tall = Math.min(0.62 * (gapUp + gapDown), 0.8 * CM) * cw(x) ** 0.8;
+    const y = MY + (gapUp + 0.001) * cw(x) ** 0.8 - tall * (0.5 - 0.5 * Math.sign(Math.sin(th)) * Math.abs(Math.sin(th)) ** 0.5 * rho);
+    p.set(X(x), Y(y), surf(y, x) + X(0.0026 - 0.0012 * rho * rho));
+    // wet and white as an eye is: their grain is a spot on the white of one, clear of the iris and the lid's shade
+  }, "eyeWhite", () => [B.head, B.head, 0], undefined, (_i, _j, g) => g.set(0.58, -1, 0));
+  if (cast.tongue) {
+    const root = MY - 0.25 * gapDown, len = 1.9 * CM, lie = surf(MY - gapDown, 0) + X(0.0105);
+    m.tube([[0, 0.62, 0], [0.35, 0.8, 0.1], [0.7, 0.9, 0], [1, 1, -0.45]].map(([w, a, out]) => ({ y: Y(root - len * (1 - w!)), w: X(1.0 * CM * a!), f: lie + X(0.003 + 0.01 * out!), b: lie - X(0.006 - 0.01 * out!) })),
+      { seg: 16, step: X(0.002), capBottom: X(0.005), front: 0.3, slot: "lips", skin: B.head, tone: (p) => [0.7, 0.35 * gauss(p.x / hs, 0.0012)] });
+  }
 }
 
 function hat(m: Builder, d: Dims, kind: Hat, ctl: (grow?: number, lift?: number) => Ctl[]) {
@@ -1869,12 +1977,57 @@ const AVATAR_HAIR: Record<string, HairStyle> = {
 const AVATAR_HAT: Record<string, Hat> = { cap: "cap", beanie: "beanie", bucket: "bucket" };
 const tint = (c: string, k: number, to = "#000000") => `#${new THREE.Color(c).lerp(new THREE.Color(to), k).getHexString()}`;
 
+// What each choice on the Face tab does to the mesh, pushed so it reads across a room. None of it looks at the skin's
+// colour, and each is a shape with a plain name, never a kind of people.
+const CAST_SHAPE: Record<string, Cast> = {
+  round: { cheek: 0.13, jaw: 0.15, chin: 0.1, long: -0.07, chinOut: -0.2 },
+  oval: { forehead: -0.02, cheek: -0.03, jaw: -0.07, chin: -0.08, long: 0.05 },
+  square: { forehead: 0.04, cheek: 0.03, jaw: 0.27, chin: 0.42, long: 0.03, chinOut: 0.5, ridge: 0.5 },
+  heart: { forehead: 0.1, cheek: 0.12, jaw: -0.17, chin: -0.32, long: 0.03, chinOut: 0.3 },
+  long: { forehead: -0.05, cheek: -0.08, jaw: -0.05, chin: 0.08, long: 0.24, chinOut: 0.5, ridge: 0.3 },
+};
+const CAST_NOSE: Record<string, Required<Pick<Cast, "noseLong" | "noseWide" | "noseOut" | "noseTip" | "noseUp" | "noseHump">>> = {
+  button: { noseLong: -0.16, noseWide: -0.1, noseOut: -0.12, noseTip: 0.12, noseUp: 0.35, noseHump: -0.15 },
+  round: { noseLong: 0, noseWide: 0.2, noseOut: 0.3, noseTip: 0.5, noseUp: 0, noseHump: 0 },
+  pointy: { noseLong: 0.12, noseWide: -0.25, noseOut: 0.6, noseTip: -0.3, noseUp: -0.15, noseHump: 0.35 },
+  wide: { noseLong: 0.03, noseWide: 0.5, noseOut: 0.1, noseTip: 0.25, noseUp: 0, noseHump: 0.1 },
+  none: { noseLong: -0.25, noseWide: -0.35, noseOut: -0.6, noseTip: -0.2, noseUp: 0.1, noseHump: -0.4 },
+};
+const CAST_EYES: Record<string, Cast> = {
+  dot: {}, wide: { lidOpen: 0.65 }, sleepy: { lidDown: 0.62 }, happy: { lidDown: 0.45, lidUp: 0.47, lidArc: 0.34 }, wink: { wink: true },
+  angry: { lidDown: 0.08, lidUp: 0.1, lidSlant: 0.42 },
+};
+const CAST_BROWS: Record<string, Cast> = {
+  soft: {}, thick: { browThick: 0.75, ridge: 0.5 }, arched: { browArch: 0.65, browThick: -0.1 }, flat: { browArch: -0.4, browUp: -0.15, browThick: 0.15 },
+  worried: { browTilt: -1.1, browUp: 0.15 }, none: { browless: true },
+};
+const CAST_MOUTH: Record<string, Cast> = {
+  smile: { smile: 0.75, mouthWide: 0.1 }, grin: { smile: 0.7, open: 1.1, teeth: true, mouthWide: 0.16 }, flat: { smile: -0.05, lips: -0.12 },
+  o: { open: 1.35, mouthWide: -0.42, lips: 0.1 }, tongue: { smile: 0.35, open: 0.7, tongue: true, mouthWide: 0.06 }, frown: { smile: -0.8 },
+};
+/** An avatar's face on this body: every number set, so the same avatar has the same face whoever's name is on it. */
+function castFace(a: Avatar): Face {
+  const step = (k: number | undefined) => (k ?? 0) / TUNE_STEPS, shape = CAST_SHAPE[a.face] ?? {}, brows = CAST_BROWS[a.brows] ?? {}, eyes = CAST_EYES[a.eyes] ?? {}, mouth = CAST_MOUTH[a.mouth] ?? {};
+  const nose = CAST_NOSE[a.nose] ?? CAST_NOSE.button!, big = step(a.noseSize), mid = Object.fromEntries(FACE_KEYS.map((k) => [k, 0])) as Record<(typeof FACE_KEYS)[number], number>;
+  const cast: Cast = {
+    ...shape, ...brows, ...eyes, ...nose, ...mouth,
+    ridge: (shape.ridge ?? 0) + (brows.ridge ?? 0),
+    // bigger is bigger every way, on whichever nose; longer only a little, or it meets the mouth
+    noseLong: Math.min(0.17, nose.noseLong + 0.12 * big), noseWide: (1 + nose.noseWide) * (1 + 0.35 * big) - 1, noseOut: (1 + nose.noseOut) * (1 + 0.4 * big) - 1,
+    eyeBig: 0.18 + 0.34 * step(a.eyeSize), eyeApart: 0.5 * step(a.eyeGap), eyeUp: 0.6 * step(a.eyeHeight),
+    // angry eyes bring the brows down in the middle, as they do in 2D
+    browUp: (brows.browUp ?? 0) + 0.6 * step(a.browHeight) - (a.eyes === "angry" ? 0.25 : 0), browTilt: a.eyes === "angry" ? 1.3 : brows.browTilt ?? 0,
+    mouthWide: (1 + (mouth.mouthWide ?? 0)) * (1 + 0.32 * step(a.mouthSize)) - 1, lips: (1 + (mouth.lips ?? 0)) * (1 + 0.25 * step(a.mouthSize)) - 1, mouthUp: 0.5 * step(a.mouthHeight),
+  };
+  return { ...mid, cast };
+}
+
 /**
- * A saved avatar (@rustybuns/util/avatar) as this body wears it: its build (and height slider), its skin, hair and its
- * colour, a hat the body has (a cap, a beanie or a bucket), and its top and trousers. A dress is a curvy build in a tee,
- * a suit or a lab coat a long-sleeved shirt in its colour. The face maker's parts wait for this body's faces (#5716).
+ * A saved avatar (@rustybuns/util/avatar) as this body wears it: its build (and height slider), its face, its skin, hair
+ * and its colour, a hat the body has (a cap, a beanie or a bucket), and its top and trousers. A dress is a curvy build in
+ * a tee, a suit or a lab coat a long-sleeved shirt in its colour. `avatarBody` puts it all on.
  */
-export function fromAvatar(a: Avatar): { build: Build; outfit: Outfit; palette: Palette } {
+export function fromAvatar(a: Avatar): { build: Build; outfit: Outfit; palette: Palette; face: Face } {
   const base = BUILDS[a.top === "dress" && a.build !== "round" ? "curvy" : AVATAR_BUILD[a.build] ?? "average"];
   const build: Build = { ...base, height: base.height * (1 + 0.025 * (a.height ?? 0)) };
   const top: Top = ["hoodie", "suit", "labcoat"].includes(a.top) ? "shirt" : "tee";
@@ -1882,11 +2035,24 @@ export function fromAvatar(a: Avatar): { build: Build; outfit: Outfit; palette: 
   const bottom = a.top === "overalls" ? "#3a6bd8" : a.bottomColor;
   const outfit: Outfit = { top, hair: AVATAR_HAIR[a.hair] ?? "long", hat: AVATAR_HAT[a.hat] ?? "none" };
   const palette: Palette = {
-    skin: a.skin, lips: tint(a.skin, 0.4, "#8a2f2f"), hair: a.hairColor, brow: tint(a.hairColor, 0.25),
+    iris: EYES[0]!, skin: a.skin, lips: tint(a.skin, 0.4, "#8a2f2f"), hair: a.hairColor, brow: tint(a.hairColor, 0.25),
     top: topColor, topDark: tint(topColor, 0.3), trim: tint(topColor, 0.45), bottom, bottomDark: tint(bottom, 0.25),
     boot: "#24272c", bootDark: "#17191c", sole: "#f1ede4", hat: tint(topColor, 0.15), hatDark: tint(topColor, 0.4),
   };
-  return { build, outfit, palette };
+  return { build, outfit, palette, face: castFace(a) };
+}
+
+/** The person an avatar is, in the painted look: the maker, the room and every crowd get theirs here, so they are the
+ *  same person in all of them. `seed` (a name's) sets only how they stand and shift, never who they are. */
+export function avatarBody(a: Avatar, seed = 1): Human {
+  const { build, outfit, palette, face } = fromAvatar(a), h = human(build, outfit, palette, seed, face);
+  paintedLook(h);
+  return h;
+}
+/** Lets go of the sculpted body kept for an avatar (a figure wearing it keeps its own): a maker tries on hundreds. */
+export function forgetAvatarBody(a: Avatar): void {
+  const { build, outfit, face } = fromAvatar(a);
+  meshes.delete(keyOf(build, outfit, face));
 }
 
 // ---- sitting and playing ------------------------------------------------------------------------------------------------
@@ -1945,8 +2111,11 @@ export function playArms(h: Human, t: number, play: Play | null) {
   }
 }
 
-/** Whether the body has an avatar's hair or hat itself (true), or wears the nearest it has until it grows one. */
-export function wearsAsIs(part: "hair" | "hat", v: string): boolean {
+/** Whether the body wears an avatar's choice itself (true), or the nearest it has (nothing, for a beard, glasses, blush
+ *  or freckles) until it grows one. */
+export function wearsAsIs(part: keyof Avatar, v: string): boolean {
+  if (part === "top") return v === "tee";
+  if (part !== "hair" && part !== "hat") return v === "none" || !["beard", "glasses", "cheeks"].includes(part);
   if (v === "none") return true;
   return part === "hair" ? (AVATAR_HAIR[v] ?? "long") === v : AVATAR_HAT[v] === v;
 }

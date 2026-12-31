@@ -39,6 +39,8 @@ import {
   code,
   fail,
   unread,
+  copying,
+  stillCopying,
   json,
   NAME,
   named,
@@ -711,7 +713,7 @@ async function route(req: Request, env: Env): Promise<Response> {
         if (!h) return json({ branch: "main", commits: [], more: false, upstream: null });
         return json(await sharedGraph(`${owner}/${repo}/${h.branch}/${(r?.upstream_commit as string) ?? ""}`, (n) => commitGraph(h.handle, h.branch, (r?.upstream_commit as string) ?? null, n), limit));
       } catch (e) {
-        if (code(e) === "FORK_IN_PROGRESS" || code(e) === "IMPORT_IN_PROGRESS") return json({ forking: true, commits: [] }, 202);
+        if (copying(e)) return json({ forking: true, commits: [] }, 202);
         if (code(e) === "NOT_FOUND") return json({ lost: true, commits: [] });
         throw e;
       }
@@ -740,7 +742,7 @@ async function route(req: Request, env: Env): Promise<Response> {
         const files = [...counts].map(([path, commits]) => ({ path, commits })).sort((x, y) => y.commits - x.commits || (x.path < y.path ? -1 : 1)).slice(0, 12);
         return json({ repo: `${owner}/${repo}`, branch: own.branch, files, more: own.more });
       } catch (e) {
-        if (code(e) === "FORK_IN_PROGRESS" || code(e) === "IMPORT_IN_PROGRESS") return json({ forking: true, commits: [], files: [] }, 202);
+        if (copying(e)) return json({ forking: true, commits: [], files: [] }, 202);
         if (code(e) === "NOT_FOUND") return json({ lost: true, commits: [], files: [] });
         throw e;
       }
@@ -773,7 +775,7 @@ async function route(req: Request, env: Env): Promise<Response> {
           commit = listing.commit && { hash: listing.commit.hash, message: listing.commit.message.split("\n")[0] };
         }
       } catch (e) {
-        if (code(e) === "FORK_IN_PROGRESS" || code(e) === "IMPORT_IN_PROGRESS") return json({ forking: true, entries: [] }, 202);
+        if (copying(e)) return json({ forking: true, entries: [] }, 202);
         if (code(e) === "NOT_FOUND") return json({ lost: true, entries: [] });   // a clone that never landed
         throw e;
       }
@@ -902,7 +904,15 @@ async function route(req: Request, env: Env): Promise<Response> {
       // A branch catalogues when it merges into main, not before.
       if (branch && p[5] === "commit") return fail("BadInput", "merge the branch, then commit main");
       if (branch && p[5] === "private") return fail("BadInput", "mark lines private on main");
-      const m = branch ? await materializeOn(env, owner, repo, branch, path) : await materialize(env, owner, repo, path);
+      let m: Awaited<ReturnType<typeof materialize>>;
+      try { m = branch ? await materializeOn(env, owner, repo, branch, path) : await materialize(env, owner, repo, path); }
+      catch (e) {
+        if (copying(e)) return stillCopying();
+        // No git behind the repo's row: its import failed. Asked of the repo itself, so a NOT_FOUND from anything else stays an error.
+        if (code(e) === "NOT_FOUND" && await handleFor(env, owner, repo).then(() => false, (x) => code(x) === "NOT_FOUND"))
+          return fail("CopyFailed", "this repo's copy never landed: dig it up again under another name");
+        throw e;
+      }
       if ("error" in m) return unread(m);
       const writes = p[5] === "ops" || p[5] === "commit" || ((p[5] === "private" || p[5] === "claims" || p[5] === "release") && req.method === "POST");
       if (writes && !a.write) return fail("NoWriteAccess", "no write access");

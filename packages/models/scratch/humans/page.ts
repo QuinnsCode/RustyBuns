@@ -1,6 +1,7 @@
 // One human() of each build, side by side. See serve.ts for `window.__humans`.
 import * as THREE from "three";
-import { BUILD_NAMES, human, type Build, type BuildName, type Human, type Move, type Outfit, type Palette } from "../../src/human.ts";
+import { defaultAvatar, type Avatar } from "@rustybuns/util/avatar";
+import { avatarBody, BUILD_NAMES, human, type Build, type BuildName, type Human, type Move, type Outfit, type Palette } from "../../src/human.ts";
 
 const SKINS = ["#f2d0b5", "#e0b089", "#c68a5e", "#8d5a3b", "#5b3a27"];
 const TOPS = ["#d9482b", "#2f7d32", "#2b6cb0", "#e0a526", "#8e44ad", "#e86fa1", "#1aa39a", "#f2efe6"];
@@ -24,10 +25,10 @@ scene.add(key);
 const floor = new THREE.Mesh(new THREE.CircleGeometry(10, 48), new THREE.MeshStandardMaterial({ color: "#cfc8bc", roughness: 1 }));
 floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
 
-type View = "row" | "close" | "one" | "side" | "face";
+type View = "row" | "close" | "one" | "side" | "face" | "heads";
 let turn = 0, view: View = "row", move: Move = { speed: 0 }, frozen: number | null = null, names: (BuildName | Build)[] = BUILD_NAMES, plain = false, paint: Palette = {};
 let extra: Partial<Outfit> = {};
-let figures: Human[] = [];
+let figures: Human[] = [], cast: Avatar[] | null = null;
 
 function palette(i: number): Palette {
   if (plain) return Object.fromEntries(["skin", "top", "topDark", "bottom", "bottomDark", "boot", "bootDark", "sole", "hair", "lips", "brow"].map((s) => [s, "#b9b2a8"]));
@@ -38,7 +39,13 @@ function palette(i: number): Palette {
 }
 function build() {
   for (const f of figures) { scene.remove(f.root); f.dispose(); }
-  figures = names.map((n, j) => {
+  figures = cast ? cast.map((a, j) => {
+    const f = avatarBody(a);
+    f.root.position.x = (j - (cast!.length - 1) / 2) * (view === "heads" ? 0.3 : 0.72);
+    f.mesh.castShadow = view !== "heads";       // shoulder to shoulder, they would stand in each other's shade
+    scene.add(f.root);
+    return f;
+  }) : names.map((n, j) => {
     const i = typeof n === "string" ? BUILD_NAMES.indexOf(n) : j;
     const f = human(n, { top: "puffer", hair: HAIRS[i]!, hat: HATS[i]!, pack: i % 3 === 0, ...extra }, { ...palette(i), ...paint }, i + 1);
     f.root.position.x = (j - (names.length - 1) / 2) * 0.72;
@@ -52,6 +59,8 @@ function aim() {
   const n = figures.length;
   if (view === "close") { camera.position.set(0, 1.62, 1.0 + n * 0.62); camera.lookAt(0, 1.55, 0); }
   else if (view === "face") { const h = (figures[0]?.height ?? 1.75) - 0.12; camera.position.set(0, h, 0.55 + n * 0.42); camera.lookAt(0, h, 0); }
+  else if (view === "heads") { const h = (figures[0]?.height ?? 1.75) - 0.13; camera.position.set(0, h, (n * 0.3) / (2 * Math.tan(THREE.MathUtils.degToRad(12)) * camera.aspect) + 0.15); camera.lookAt(0, h, 0);
+    for (const f of figures) f.root.rotation.y += Math.atan2(-f.root.position.x, camera.position.z); }   // each square to the camera
   else if (view === "one") { camera.position.set(0, 1.0, 5.2); camera.lookAt(0, 0.92, 0); }
   else if (view === "side") { camera.position.set(9, 1.0, 0); camera.lookAt(0, 0.9, 0); }
   else { camera.position.set(0, 1.0, 2.4 + n * 1.05); camera.lookAt(0, 0.92, 0); }
@@ -81,5 +90,7 @@ window.__humans = {
     return phase;
   },
   outfit(o: Partial<Outfit>) { extra = o; build(); return extra; },
+  /** People as the character maker makes them: each the default avatar with these choices over it (null: the builds again). */
+  cast(list: Partial<Avatar>[] | null) { cast = list?.map((a) => ({ ...defaultAvatar("Ada"), ...a })) ?? null; build(); return figures.length; },
   plain(on: boolean) { plain = on; build(); return on; },
 };

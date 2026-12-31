@@ -1,9 +1,11 @@
 // The case system (src/cases.ts) at play: what the world asks it for, and what the page says back. The world tells it
 // where you are and who you stand by; it writes the clue into the journey, and the Book remarks on it.
 import { esc } from "@rustybuns/util";
-import { CASES, casePage, hear, missing, nag, ringOf, SIGN_R, signs, solved, toldAt, warmth, type Clue } from "./cases.ts";
+import { ASKS, CASES, casePage, hear, missing, nag, ringOf, SIGN_R, signs, solved, standing, toldAt, warmth, type Clue } from "./cases.ts";
 import type { Journey } from "./journey.ts";
+import { lead } from "./next.ts";
 import { REGIONS } from "./regions.ts";
+import type { Site } from "./world/ground-of.ts";
 
 export interface CaseHooks {
   /** Asks a place (`town:<n>:<k>:<role>`, `city:<n>:<who>`, `cave:<n>`): what they say, as a toast's line, or null.
@@ -11,6 +13,8 @@ export interface CaseHooks {
   ask(place: string, dark: boolean, as?: string): string | null;
   /** The trail signs of region n you have not read. */
   signs(n: number, dark: boolean): { x: number; z: number }[];
+  /** What the ones you are hunting in region n left on the ground, at the last sign you read and the next. */
+  marks?(n: number): readonly Site[];
   /** You stand at (x, z) in region n: a sign read or the ground's warmth changing, as a toast's line, or null. */
   at(n: number, x: number, z: number, dark: boolean): string | null;
   /** Where to look, for the map. */
@@ -21,9 +25,10 @@ export interface CaseHooks {
 export function caseDesk(journey: () => Journey | null, say: (line: string) => void, saved: () => void) {
   let felt = "", turn = 0, wasDark: boolean | null = null;
   function take(j: Journey, n: number, clue: Clue, as = clue.who): string {
-    const did = hear(j, n, clue.id), c = CASES.get(n)!;
+    const left = () => ASKS.reduce((sum, a) => sum + standing(j, n, a).length, 0), had = left(), did = hear(j, n, clue.id), gone = had - left(), c = CASES.get(n)!;
     saved();
-    say(did === "solved" ? c.solved : clue.note);
+    // a clue that rules an answer out says so, and where the next one is
+    say(did === "solved" ? c.solved : gone && !solved(j, n) ? `${clue.note} I have crossed out ${gone > 1 ? `${gone} wrong answers` : "a wrong answer"}. ${lead(j, n).line}` : clue.note);
     return `${as}: ${clue.line}`;
   }
   const hooks: CaseHooks = {

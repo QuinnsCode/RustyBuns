@@ -5,6 +5,7 @@
 // and clicks it). The screen only shows the vote. Whoever opens it counts the votes.
 import { MATCH_MODES, type Faction, type MatchMode } from "../battle/contract.ts";
 import { FACTION_NAMES } from "../war/galaxy.ts";
+import { cover } from "./cover.ts";
 import { icon } from "./icons.ts";
 
 // `icon` is the lucide mark scripts/plates.ts strikes into each mode's medallion (public/plates/medals.webp, in MATCH_MODES order).
@@ -54,7 +55,7 @@ export function voteScreen(root: HTMLElement, o: VoteOptions): VoteScreen {
     </div>
     <div class="vote-foot"><button type="button" class="vote-leave" hidden></button><button type="button" class="vote-go primary"></button></div>
   </div>`;
-  root.hidden = false;
+  cover(root, true);
   const cards = root.querySelector<HTMLElement>(".vote-cards")!, go = root.querySelector<HTMLButtonElement>(".vote-go")!, leave = root.querySelector<HTMLButtonElement>(".vote-leave")!;
   const rel = (e: PointerEvent) => {
     const r = cards.getBoundingClientRect();
@@ -124,7 +125,7 @@ export function voteScreen(root: HTMLElement, o: VoteOptions): VoteScreen {
     draw();
   };
   const finish = () => { close(); o.done(ai.every((a) => a.shown) ? pickedNow : null); };
-  const close = () => { closed = true; cancelAnimationFrame(raf); root.hidden = true; root.innerHTML = ""; root.onpointermove = root.onpointerdown = root.onclick = null; };
+  const close = () => { closed = true; cancelAnimationFrame(raf); cover(root, false); root.innerHTML = ""; root.onpointermove = root.onpointerdown = root.onclick = null; };
 
   draw();
   raf = requestAnimationFrame(frame);

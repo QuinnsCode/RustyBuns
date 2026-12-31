@@ -49,14 +49,14 @@ export const SIGN_IN_FROM = ["https://park-hide-seek.notryanquinn.workers.dev"];
 // the phone must not scatter them again.
 
 /** The things standing on the ground, as Zone scatters them. */
-export const PROP_KINDS = ["pine", "sequoia", "saguaro", "cactus", "bush", "boulder", "tent", "log", "cabin", "outhouse", "table", "sign", "geyser", "pool"] as const;
+export const PROP_KINDS = ["pine", "sequoia", "saguaro", "cactus", "bush", "boulder", "tent", "log", "cabin", "outhouse", "table", "sign", "geyser", "pool", "column", "balanced", "oak", "juniper", "agave"] as const;
 
 /**
  * GET /api/zone?id=: one drop zone's ground. `heights` is n*n little-endian Int16 metres above sea level in base64
  * (row 0 the south edge); a height in game metres is (sample - lowest) / scale. x is east, y north, from the centre.
  */
 export const ZoneReply = obj({
-  id: str(64), name: str(100), trees: oneOf(["pine", "sequoia", "desert"] as const),
+  id: str(64), name: str(100), trees: oneOf(["pine", "sequoia", "desert", "oak"] as const),
   /** Game radius of the playable circle, and samples per side. */
   radius: num(1, 1e5), n: int(2, 1024),
   heights: str(1_000_000), lowest: num(-1e5, 1e5), scale: num(1, 1000),

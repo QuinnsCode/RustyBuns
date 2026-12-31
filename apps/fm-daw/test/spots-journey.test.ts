@@ -10,10 +10,13 @@ useBrowser();
 
 type Spot = { at: string; card: boolean; flying: boolean; view: { at: number[]; yaw: number } };
 
-test.skipIf(!hasChrome)("you land at a spot with one button, go to another, and come back to it", async () => {
+// with Reduce Motion on (GitHub's Macs) the view cuts to a spot instead of gliding there
+test.skipIf(!hasChrome).each(["no-preference", "reduce"])("you land at a spot with one button, go to another, and come back to it (motion: %s)", async (motion) => {
   const tab = await openTab(chrome.cdp, { w: 1280, h: 800 });
+  await tab.call("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: motion }] });
   await noDraws(tab);
-  await tab.call("Page.addScriptToEvaluateOnNewDocument", { source: `localStorage.setItem("qollab-studio:quality", "low")` });
+  // a first visit: the spot the other case left kept is cleared once, on this tab's first page
+  await tab.call("Page.addScriptToEvaluateOnNewDocument", { source: `if (!sessionStorage.getItem("fresh")) { localStorage.clear(); sessionStorage.setItem("fresh", "1"); } localStorage.setItem("qollab-studio:quality", "low")` });
   const page = <T>(expr: string) => tab.eval<T>(`(async () => (${expr}))()`);
   const until = (what: string, expr: string) => waitFor(tab, what, expr, 60_000, undefined, 100);
   const words = () => page<string[]>(`[...document.querySelectorAll("#menu h1, #menu #play")].map((e) => e.textContent.trim())`);
@@ -24,7 +27,8 @@ test.skipIf(!hasChrome)("you land at a spot with one button, go to another, and 
   expect(await page<number>(`document.querySelectorAll("#menu [data-lesson]").length`)).toBe(0);
   const desk = await page<Spot>("qstudio.spot()");
 
-  await page(`document.querySelector('#menu [data-spot="design"]').click()`);
+  // no frame has run since the click, so the view isn't there yet, glide or cut, and the page must not say it is
+  expect(await page<boolean>(`(document.querySelector('#menu [data-spot="design"]').click(), qstudio.spot().flying)`)).toBe(true);
   await until("the view at the CAD bench", `qstudio.spot().at === "design" && !qstudio.spot().flying`);
   expect(await words()).toEqual(["The CAD bench", "Open the bench"]);
   const bench = await page<Spot>("qstudio.spot()");

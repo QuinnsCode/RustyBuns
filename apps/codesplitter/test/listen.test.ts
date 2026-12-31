@@ -121,3 +121,51 @@ test("a desktop dig answers while its clone is still landing, not with a 500", a
     expect((await post(call, "ana", "/api/github/dig", { repo: "o/slow" })).status).toBe(201);
   } finally { globalThis.fetch = real; }
 });
+
+test("a file opened while its repo is still being copied in says so, opens once it lands, and a copy that failed says that (#8518)", async () => {
+  const call = await boot({ GH_CLI: "off" });
+  opened.push(call);
+  const real = globalThis.fetch;
+  globalThis.fetch = (async (u: string | URL | Request, init?: RequestInit) => {
+    const url = new URL(typeof u === "string" ? u : u instanceof URL ? u.href : u.url);
+    if (url.hostname === "github.com" && url.pathname.endsWith("/info/refs")) return new Response(`${A} HEAD\0side-band symref=HEAD:refs/heads/main\n${A} refs/heads/main\n`);
+    if (url.hostname === "api.github.com") return new Response("{}", { status: 404 });
+    return real(u as any, init);
+  }) as any;
+  const { push } = await import("../src/git.ts");
+  const arts = call.artifacts as any, held = Promise.withResolvers<void>();
+  // The local import, its clone held until the test lets it go: get() refuses the repo meanwhile, as Cloudflare's does.
+  arts.import = (async (params: any) => {
+    const name = params.target.name;
+    arts.busy.set(name, "IMPORT_IN_PROGRESS");
+    arts.importing = held.promise.then(async () => {
+      if (name.includes("broken")) return;
+      const art = await arts.create(name, { setDefaultBranch: "main" });
+      await push(art.remote, art.token, { changes: { "README.md": "hi\n" }, message: "upstream", author: "upstream" });
+    }).finally(() => arts.busy.delete(name));
+    return { id: "", name, description: null, defaultBranch: "main", remote: arts.remote(name), token: "" };
+  }) as any;
+  const open = async (repo: string, route = "file") => {
+    const r = await call("ana", `/api/repos/ana/${repo}/do/${route}?path=README.md`);
+    return { status: r.status, body: await r.json() as any };
+  };
+  try {
+    await post(call, "ana", "/api/login", { name: "ana" });
+    const clones: Promise<unknown>[] = [];
+    for (const repo of ["slow", "broken"]) {
+      expect((await post(call, "ana", "/api/github/dig", { repo: `o/${repo}` })).status).toBe(201);
+      clones.push(arts.importing);
+    }
+    for (const route of ["file", "commits"]) {
+      const early = await open("slow", route);
+      expect([early.status, early.body.tag, early.body.error]).toEqual([409, "StillCopying", "this repo is still being copied in"]);
+    }
+    held.resolve();
+    await Promise.all(clones);
+    const landed = await open("slow");
+    expect([landed.status, landed.body.lines?.map((l: any) => l.text)]).toEqual([200, ["hi"]]);
+    const lost = await open("broken");
+    expect([lost.status, lost.body.tag]).toEqual([409, "CopyFailed"]);
+    expect(lost.body.error).toContain("never landed");
+  } finally { globalThis.fetch = real; }
+});

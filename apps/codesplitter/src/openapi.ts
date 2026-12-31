@@ -191,6 +191,7 @@ export const ERRORS = {
   TryRunning: [409, "a try-out is already running: try when it's done"],
   TagRefused: [409, "the repo's git didn't take the tag change: try again"],
   StillCopying: [409, "the repo is still being copied in: try in a minute"],
+  CopyFailed: [409, "the repo's copy never landed: dig it up again under another name"],
   NothingNew: [409, "nothing new upstream since the fork's commit"],
   PickClash: [409, "files the commit changes changed here too (`clashes` lists them)"],
   NothingToPick: [409, "the commit's changes are here already, or gone: nothing to do"],
@@ -261,7 +262,7 @@ export const TOKEN_CANT_DO = "TokenCantDo";
 const REPO = ["NoSuchRepo"] as const, NO_BRANCH = [...REPO, "NoSuchBranch"] as const, WRITE = [...REPO, "NoWriteAccess", "NoSuchBranch"] as const;
 /** A mirror's branch and tag routes: a folder mirror sends its work up as one branch, so it has neither. */
 const MIRROR_BRANCH = [...REPO, "FolderMirror"] as const;
-const FILE_READ = [...REPO,"NoSuchBranch", "NoSuchFile", "TooBig", "BinaryFile"] as const;
+const FILE_READ = [...REPO, "NoSuchBranch", "NoSuchFile", "TooBig", "BinaryFile", "StillCopying", "CopyFailed"] as const;
 const PICK = [...REPO, "NoWriteAccess", "MainProtected", "PolicyFile", "NoSuchBranch", "BadInput", "StillCopying", "NoGit", "NoSuchCommit", "CommitTooBig", "PickClash", "NothingToPick", "BranchMoved"] as const;
 const FILE_WRITE = [...FILE_READ, "NoWriteAccess", "RunBranchLocked", "MainProtected", "PolicyFile"] as const;
 const MERGE = [...WRITE, "BranchClosed", "BadInput", "PersonOnly", "BranchProtected", "AgentRunBatch", "Stacked", "StrandedFork", "PolicyFile",

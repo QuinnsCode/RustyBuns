@@ -6,14 +6,15 @@
 // so they're in sight at every size.
 // It neither fetches nor stores: the app hands it `load` and `save` (eqosys's Me tab calls GET and PUT /me/avatar with
 // its session cookie; Qollab Studio's dialog sends its eqosys token as a bearer, or keeps a guest's look in the browser),
-// so the same picker works on eqosys's page and over a game, with no page to leave. The body has no face maker yet
-// (#5716), so the Face tab shows yours in 2D beside it, and the hair and hats it wears as the nearest it has say "soon".
+// so the same picker works on eqosys's page and over a game, with no page to leave. The figure is the one the room shows
+// (`avatarBody`), its face too. What the body has only the nearest of, or nothing (most hair, hats and tops, beards,
+// glasses, blush and freckles), says "soon"; your 2D card's face, which has them all, is in the corner of the Face tab.
 // The DOM is plain elements with `ch-` classes; each app brings its own stylesheet for them. DOM and WebGL: a page only.
 import * as THREE from "three";
 import { AvatarReply, drawAvatar, FACE, faceY, PARTS, randomAvatar, TUNE, TUNE_STEPS, type Avatar } from "@rustybuns/util/avatar";
 import type { Of } from "@rustybuns/util/guard";
 import type { Play } from "./character.ts";
-import { fromAvatar, human, playArms, seatOf, sit, wearsAsIs, type Human } from "./human.ts";
+import { avatarBody, forgetAvatarBody, playArms, seatOf, sit, wearsAsIs, type Human } from "./human.ts";
 
 /** What `load` and `save` answer: the avatar and whether it is saved (false: made from their name), or null when they can't. */
 export type Kept = Of<typeof AvatarReply>;
@@ -72,8 +73,9 @@ const TABS = {
 type TabName = keyof typeof TABS;
 /** What each tab's fold says, when there is something to explain. */
 const SOON: Partial<Record<TabName, string>> = {
-  face: "Faces on the 3D body are coming. Until then, the one you make here shows in the corner and on your 2D card.",
+  face: "Facial hair, glasses, blush and freckles are on your 2D card now, and come to the 3D body soon.",
   hair: "Styles marked soon show as the nearest the 3D body has for now.",
+  clothes: "Tops marked soon show as a plain tee or shirt on the 3D body for now.",
 };
 const COLOUR = new Set<Part>(["skin", "hairColor", "topColor", "bottomColor"]);
 /** What the figure does while you dress it: a row under the stage, so you see the clothes walk, sit and play. */
@@ -133,18 +135,19 @@ export async function mountPicker(box: HTMLElement, o: PickerOptions) {
   for (const [x, z] of [[-0.14, -0.09], [0.14, -0.09], [-0.14, 0.17], [0.14, 0.17]] as const) put(new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.42, 8), wood), x, 0.21, z);
   turntable.add(stool);
   // the body faces +z: turned half round, it faces the camera as the old figure did
-  let fig: Human | null = null;
+  let fig: Human | null = null, worn: Avatar | null = null;
+  const undress = () => { fig?.dispose(); if (worn) forgetAvatarBody(worn); };
   const dress = () => {
-    if (fig) { turntable.remove(fig.root); fig.dispose(); }
-    const { build, outfit, palette } = fromAvatar(avatar);
-    fig = human(build, outfit, palette);
+    if (fig) turntable.remove(fig.root);
+    undress();
+    fig = avatarBody(avatar); worn = avatar;
     fig.root.rotation.y = Math.PI;
     turntable.add(fig.root);
     stool.scale.y = seatOf(fig).seat / 0.45;
     drawFacePreview();
   };
 
-  // the face as it is in 2D (the body's own faces are #5716): on the Face tab, in the stage's corner
+  // the face as your 2D card draws it: on the Face tab, in the stage's corner
   const facePreview = el("canvas", "ch-face", stage);
   facePreview.width = facePreview.height = 192;
   facePreview.setAttribute("role", "img");
@@ -154,7 +157,7 @@ export async function mountPicker(box: HTMLElement, o: PickerOptions) {
     const size = facePreview.width, u = size / 60;
     g.clearRect(0, 0, size, size);
     drawAvatar(g, avatar, size / 2, size / 2 + (faceY(avatar) - 2) * u, 100 * u);
-    facePreview.setAttribute("aria-label", "Your face. On the 3D body soon.");
+    facePreview.setAttribute("aria-label", "Your face on your 2D card.");
   }
   dress();
 
@@ -199,7 +202,7 @@ export async function mountPicker(box: HTMLElement, o: PickerOptions) {
       fig.root.updateMatrixWorld(true);
       fig.bones.head.getWorldPosition(headAt);
       const h = fig.height + 0.25, k = Math.min(1, dt * 4);
-      eye.lerp(close ? new THREE.Vector3(headAt.x * 0.3, headAt.y + 0.1, -1.7) : new THREE.Vector3(0, h * 0.62, -h * 2.4 - 0.4), k);
+      eye.lerp(close ? new THREE.Vector3(headAt.x * 0.3, headAt.y + 0.1, -1.25) : new THREE.Vector3(0, h * 0.62, -h * 2.4 - 0.4), k);
       aim.lerp(close ? new THREE.Vector3(headAt.x * 0.3, headAt.y + 0.04, 0) : new THREE.Vector3(0, h * 0.46, 0), k);
     }
     camera.position.copy(eye); camera.lookAt(aim);
@@ -236,7 +239,7 @@ export async function mountPicker(box: HTMLElement, o: PickerOptions) {
         const b = el("button", COLOUR.has(part) ? "ch-swatch" : "ch-chip", list);
         b.type = "button"; b.dataset.value = v; b.dataset.part = part;
         if (COLOUR.has(part)) { b.style.background = v; b.title = v; b.setAttribute("aria-label", `${label} ${v}`); } else b.textContent = word(v);
-        if ((part === "hair" || part === "hat") && !wearsAsIs(part, v)) { b.dataset.soon = ""; b.title = `${word(v)}: the 3D body wears the nearest it has until it grows this one`; }
+        if (!wearsAsIs(part, v)) { b.dataset.soon = ""; b.title = `${word(v)}: ${part === "beard" || part === "glasses" || part === "cheeks" ? "on your 2D card now, on the 3D body soon" : "the 3D body wears the nearest it has until it grows this one"}`; }
         b.addEventListener("click", () => pick(part, v));
         bs.push(b);
       }
@@ -310,7 +313,7 @@ export async function mountPicker(box: HTMLElement, o: PickerOptions) {
   const dispose = () => {
     if (!live) return;
     live = false; sized.disconnect();
-    fig?.dispose(); renderer.dispose(); renderer.forceContextLoss();
+    undress(); renderer.dispose(); renderer.forceContextLoss();
     box.textContent = "";
   };
   return { state, pick, tune, shuffle, save, turnTo, tab: open, zoom: closeUp, dispose, pose: (p: PoseName) => { if (!(p in POSES)) throw new Error(`pose is one of ${Object.keys(POSES).join(", ")}`); pose = p; zoom = false; show(); return state(); } };

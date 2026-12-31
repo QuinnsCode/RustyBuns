@@ -4,7 +4,7 @@
 // and content/chance.json. Where a thing stands comes from a hash, so the same journey meets the same road.
 import { arr, bool, int, obj, oneOf, opt, str, type Of } from "@rustybuns/util/guard";
 import type { Foe } from "./factions/engine.ts";
-import { sections, type Journey } from "./journey.ts";
+import { BOOK_PAGE, sections, START_LEVEL, type Journey } from "./journey.ts";
 import { REGIONS } from "./regions.ts";
 import { hash } from "./world/seed.ts";
 import { pointAt, TRAILS, WORLD } from "./world/trail.ts";
@@ -52,11 +52,21 @@ export function readMeetings(raw: unknown): Meeting[] {
   return list;
 }
 
+/** Whether this is a stranger you have met before, back for the second half: a `needs` with the same prop, not the lamp the hiker left. */
+export const metBefore = (m: Meeting) => !!m.needs && MEETINGS.find((q) => q.id === m.needs!.split(":")[0])?.prop === m.prop;
+
 export interface Spot { x: number; z: number; yaw: number }
 type Road = Pick<Journey, "road">;
 const roadOf = (j: Road) => (j.road ??= { crew: {}, met: {} });
 /** The section the Second Opinion waits in, before its stone (0-based). */
 export const CREW_K = 3;
+/** Whether this journey has won a fight yet: somebody in it has learned something, or been bound. */
+export const wonOnce = (j: Pick<Journey, "party" | "journal" | "cleared">) =>
+  Object.values(j.cleared).some((k) => k > 0) || [...j.party, ...j.journal].some((m) => m.xp > 0 || m.level > (m.caught?.level ?? START_LEVEL) || (!!m.caught && m.caught.where !== BOOK_PAGE));
+/** The section they wait in on this journey, or undefined before they turn up. In the Pine Barrens they come to you, by
+ *  the first stone, once you have won a fight (#8482); walk past them for three stones and they are ahead of you again. */
+export const crewK = (j: Pick<Journey, "party" | "journal" | "cleared">, n: number): number | undefined =>
+  n !== 1 || (j.cleared[1] ?? 0) >= CREW_K ? CREW_K : wonOnce(j) ? 0 : undefined;
 
 /** A spot `off` metres from the path of section k, part way along it, on its own region's dry ground. It faces the path. `sides` (1, -1) is which side to try first; a hash picks when it is left out. */
 export function verge(n: number, k: number, along: number, off: number, sides?: readonly number[]): Spot | undefined {
@@ -72,10 +82,12 @@ export function verge(n: number, k: number, along: number, off: number, sides?: 
   return undefined;
 }
 
-const crewAt = new Map<number, Spot | undefined>();
-export function crewSpot(n: number): Spot | undefined {
-  if (!crewAt.has(n)) crewAt.set(n, verge(n, CREW_K, 0.35, 4.5));
-  return crewAt.get(n);
+const crewAt = new Map<string, Spot | undefined>();
+/** Where they stand in section k: part way along it, or, in the first, a short walk back from its stone, where the first fights are. */
+export function crewSpot(n: number, k = CREW_K): Spot | undefined {
+  const key = `${n}:${k}`;
+  if (!crewAt.has(key)) crewAt.set(key, verge(n, k, k === CREW_K ? 0.35 : 0.8, 4.5));
+  return crewAt.get(key);
 }
 const slotAt = new Map<string, Spot | undefined>();
 /** Where section k's chance meeting stands: far enough off the path that you go to it, not it to you. */
@@ -103,8 +115,8 @@ export function hail(j: Road, s: Show): string[] {
   return [...(first ? [named({ who: "level", line: first })] : []), ...s.says.map(named)];
 }
 /** Their three creatures: that section's own wild ones, billed as exhibits. */
-export function crewTeam(s: Show): Foe[] {
-  const g = REGIONS[s.n - 1]!, sec = sections(g)[CREW_K]!;
+export function crewTeam(s: Show, k = CREW_K): Foe[] {
+  const g = REGIONS[s.n - 1]!, sec = sections(g)[k]!;
   return s.help ? [] : [0, 1, 2].map((i) => ({ id: sec.wilds[i % sec.wilds.length]!, level: sec.level, title: `${s.title ?? "Exhibit"} ${"ABC"[i]}` }));
 }
 /** Their fight is over: kept, and what they say about it. */

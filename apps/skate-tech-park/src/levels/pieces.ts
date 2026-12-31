@@ -363,6 +363,15 @@ export const rockFace = (at: At, o: { w?: number; d?: number; h?: number; deck?:
   return part({ pieces: [shape("ramp", name, at, w, D, f, CLIFF)], rails: [bar("coping", at, -0.28 * half, z, 0.28 * half, z, h), ...edge(0.4, 0.62, tiers[1]!.h), ...edge(0.74, 0.95, tiers[2]!.h)] });
 };
 
+/**
+ * A rhyolite column, as Chiricahua has them, in the metres it stands (the stacks are giants beside the board, so they skip the
+ * kit scale). A "stack" is a flat-topped block to ride along; a "column" and a "balanced" rock are round and solid to their tops.
+ */
+export const rockStack = (at: At, o: { w: number; d?: number; h: number; look?: "stack" | "column" | "balanced"; name?: string }): Part => {
+  const { w, h, look = "stack", d = w, name = look === "stack" ? "rock stack" : `${look} stack` } = o;
+  return part({ pieces: [shape("box", name, at, w, d, (lx, lz) => (look === "stack" || Math.hypot(lx / w, lz / d) <= 0.5 ? h : 0), { kind: look })] });
+};
+
 /** A geyser cone: a mound rising to a rim with a crater sunk in the middle, to ride round the lip of. */
 export const geyserCone = (at: At, o: { r?: number; h?: number; name?: string } = {}): Part => {
   const { name = "geyser cone" } = o, r = (o.r ?? 7) * K, h = (o.h ?? 2.2) * K;

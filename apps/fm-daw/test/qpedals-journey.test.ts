@@ -72,5 +72,8 @@ test.skipIf(!hasChrome)("build a pedalboard into an amp, move and cable it by ha
     await page(`(() => { const s = [...document.querySelectorAll(".stack-add select")].at(-1), o = [...s.options].find((x) => x.textContent === "Dirt"); Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value").set.call(s, o.value); s.dispatchEvent(new Event("change", { bubbles: true })); })()`);
     await reads("the saved board after the amp", "phase fuzz amp spring | phase fuzz");
     await until("playing", `fmdaw.state().tracks[fmdaw.state().selected].joined.length === 1 && fmdaw.load().load > 0`);
+    // a studio effect goes on in one press, and plays
+    await page(`(() => { const s = [...document.querySelectorAll(".stack-add select")].at(-1); Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value").set.call(s, "studio|exciter"); s.dispatchEvent(new Event("change", { bubbles: true })); })()`);
+    await reads("the exciter last", "phase fuzz amp spring | phase fuzz exciter");
   } finally { await tab.close(); }
 });

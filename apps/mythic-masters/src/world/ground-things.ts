@@ -404,5 +404,12 @@ const FOOT: Record<Track, Foot> = {
   drag: (p, _o, i) => { p.oval(0, 0, 0.85, 0.46, 0x241a12, 0.72, 0.35, 1, 10); p.oval(0.1, 0.1, 0.5, 0.14, 0x8aa4ac, 0.38, 0); if (i % 2) for (const w of [-1, 1]) p.oval(0, 0.62 * w, 0.8, 0.09, 0x4a3828, 0.6, 0.2); },
   skid: (p) => { for (const w of [-1, 1]) { p.oval(0, 0.95 * w, 0.8, 0.17, INK, 0.9, 0.75, 1, 8); p.oval(0.1, 0.95 * w, 0.5, 0.05, 0x7a5a9a, 0.5, 0.1); } },
 };
+/** How much bigger a deep print is drawn: the small feet would be lost in the litter. */
+const DEEP: Partial<Record<Track, number>> = { stub: 2, hoof: 1.5, foot: 1, drag: 1, skid: 1 };
 /** Lays one track. */
-export function track(p: Pile, o: Print, i: number, kind: Track) { p.stand(o.x, 0, o.z, o.yaw, 1); FOOT[kind](p, o, i); }
+export function track(p: Pile, o: Print, i: number, kind: Track) {
+  const size = o.deep ? DEEP[kind] ?? 1.25 : 1;
+  p.stand(o.x, 0, o.z, o.yaw, size);
+  if (o.deep) p.oval(0.05, 0, 0.85 / size ** 0.5, 0.7 / size ** 0.5, 0xd9c79c, 0.75, 0, 2, 12);
+  FOOT[kind](p, o, i);
+}

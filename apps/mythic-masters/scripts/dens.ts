@@ -9,7 +9,7 @@ import { mythicOf, sections, SECTIONS } from "../src/journey.ts";
 import { REGIONS } from "../src/regions.ts";
 import { HUNTS } from "../src/world/hunts.ts";
 import { ALL } from "../src/world/poi.ts";
-import { trailhead, TRAILS, trailWilds } from "../src/world/trail.ts";
+import { litStone, trailhead, TRAILS, trailWilds } from "../src/world/trail.ts";
 import { GRID } from "../src/world/places.ts";
 import { DEN, DEN_CHANCE, DEN_SALT, denHead, hash } from "../src/world/seed.ts";
 import { arenaOf, CELL, poolOf, regionAt, spawn } from "../src/world/world.ts";
@@ -65,10 +65,10 @@ export function denTable() {
   // Each contract's signs and then its lair, as [x, z, ...]: a sign is believed read only on the way on from it.
   const signs: Record<string, number[]> = {};
   for (const [id, h] of HUNTS) signs[id] = [...h.clues.flatMap((c) => xz(c.at)), ...xz(h.lair)];
-  // Where travel lands you: an arena's doorstep (travel, or sent home after a loss), the trailhead past the sections
+  // Where travel lands you: an arena's doorstep (travel), the last stone you lit (after a loss), the trailhead past the sections
   // you have cleared (where either puts you on a trail you haven't finished), and beside a campfire (fast travel), each
   // with its region, as [x, z, region, ...]: a jump is believed only into a region the page says it has opened.
-  const heads = [...TRAILS.keys()].flatMap((n) => Array.from({ length: SECTIONS }, (_, k) => trailhead(n, k)).flatMap((p) => (p ? [[...xz(p), n]] : [])));
+  const heads = [...TRAILS.keys()].flatMap((n) => Array.from({ length: SECTIONS }, (_, k) => [trailhead(n, k), litStone(n, k)]).flat().flatMap((p) => (p ? [[...xz(p), n]] : [])));
   const land = [...REGIONS.map((g) => [...xz(spawn(g.n)), g.n]), ...heads, ...ALL.filter((p) => p.kind === "fire").map((p) => [...xz({ x: p.x + 2, z: p.z }), p.n])].flat();
   return { cols, owner, pools, trail, mythic, hunts, signs, places, land };
 }

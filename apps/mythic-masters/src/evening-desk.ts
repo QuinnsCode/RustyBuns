@@ -2,8 +2,10 @@
 // it. main.ts gives it the floor (its sheet, its fights, its clock) and asks it nothing about how a story goes.
 import type * as THREE from "three";
 import type { Foe } from "./factions/engine.ts";
+import { ownSize } from "./framing.ts";
 import type { Journey } from "./journey.ts";
 import { begun, calls, come, EVENINGS, over, ready, reply, spotAt, standing, stepOf, type Call, type Evening } from "./world/evenings.ts";
+import type { Spot as Place } from "./road.ts";
 import { walkedUp } from "./world/posts.ts";
 import { roadView, type RoadThing } from "./world/road-view.ts";
 import type { MapPin } from "./world/view.ts";
@@ -18,6 +20,8 @@ export interface Desk {
   busy(): boolean;
   /** Sits out the hours till dark; without it (a party's clock is the room's) you come back yourself. */
   wait?(): (() => void) | undefined;
+  /** The camera turns to a thing that stands there, then `page` opens beside it; `missed` when something cut in. */
+  turn(to: Place, size: { tall: number; reach: number; up: number }, page: () => void, missed: () => void): void;
   show(t: Talk): void;
   saved(): void;
   /** The Book remarks on it. */
@@ -25,12 +29,19 @@ export interface Desk {
 }
 const HEAD = 1.95, DROPS = (ink: number) => (ink ? [`You have ${ink === 1 ? "a drop" : `${ink} drops`} more ink for your next fight.`] : []);
 
+/** How long you get to look at what a step put there (the fair's lamps) before the next page opens, in ms (#8477). */
+const LOOK_MS = 4000;
+/** How much of what a spot has you look at (the red bog) fills the view: seen from over it, its near half and more. */
+const LOOK_AT = { tall: 1, reach: 6.5, up: 0.42 };
+/** A thing that reaches less than this from its middle, in metres (a dog, not a tea table), is seen close, by its own size, as a stranger is (#8551). */
+const SMALL = 1;
+
 export function eveningDesk(scene: THREE.Scene, groundY: (x: number, z: number) => number, camera: THREE.Camera, tags: HTMLElement, d: Desk) {
   const view = roadView(scene, groundY, camera, tags), reached = new Set<string>();
-  let at = -1e9, things: RoadThing[] = [], open: Call[] = [];
+  let at = -1e9, things: RoadThing[] = [], open: Call[] = [], look = 0, ran = 0;
   const again = () => { at = -1e9; };
   /** A step may have ended: kept, drawn at once, and the Book has its word when that was the last. */
-  function moved(j: Journey, e: Evening) { d.saved(); again(); if (over(j, e)) d.murmur(e.book); }
+  function moved(j: Journey, e: Evening) { d.saved(); again(); const now = e.steps[stepOf(j, e)]?.id; if (now && e.things.some((t) => t.from === now)) look = LOOK_MS; if (over(j, e)) { d.murmur(e.book); reached.add(`${e.id}/after`); } } // what they say from then on is for when you come back
 
   function face({ e, spot }: Call): boolean {
     const j = d.journey();
@@ -65,9 +76,16 @@ export function eveningDesk(scene: THREE.Scene, groundY: (x: number, z: number) 
       const load = EVENINGS.find((e) => e.n === p.region && begun(j, e) && e.steps[stepOf(j, e)]?.carry && open.some((c) => c.e === e && Math.hypot(c.x - p.x, c.z - p.z) < 600));
       const carry = load?.steps[stepOf(j, load)]?.carry;
       view.update(carry ? [...things, { id: `carry:${carry}`, prop: carry, name: "", sub: "", x: p.x, z: p.z, yaw: Math.PI / 2 - p.yaw, up: HEAD }] : things, now / 1000, p);
+      const passed = Math.min(250, now - ran); // a page stops the clock too: it runs only while you can see
+      ran = now;
       if (d.busy()) return;
+      if (look > 0) { look -= passed; return; }
       const up = walkedUp(p, open, reached)[0];
-      if (up) face(up);
+      const seen = up?.e.things.find((t) => t.id === up.spot?.look), there = up && seen && spotAt(up.e, seen);
+      if (!up) return;
+      if (!seen || !there) { face(up); return; }
+      const own = view.size(`${up.e.id}/${seen.id}`), small = own && own.reach < SMALL;
+      d.turn(small ? { x: own.x, z: own.z, yaw: there.yaw } : there, small ? ownSize(own) : LOOK_AT, () => face(up), () => reached.delete(up.id));
     },
     /** A story's next spot on the big map: every one you can start, and the one you are in. */
     pins(): MapPin[] {

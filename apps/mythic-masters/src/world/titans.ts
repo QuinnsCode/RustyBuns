@@ -7,7 +7,7 @@
 // No three.js and no DOM: titan-view.ts draws it, view.ts feeds it the ground and the walkers, the tests run from it.
 import { clamp } from "@rustybuns/util";
 import { arr, obj, opt, str, type Of } from "@rustybuns/util/guard";
-import type { TitanTold } from "../net/party.ts";
+import { titanNear, type TitanTold } from "../net/party.ts";
 import { DAWN_HOUR, DAY } from "./day.ts";
 import raw from "../../content/titans.json";
 
@@ -46,6 +46,8 @@ export const titanOf = (id: string): Titan | undefined => TITANS.find((t) => t.i
 /** Seconds each phase lasts, in order. */
 export const PHASES: readonly (readonly [Phase, number])[] = [["omen", 15], ["rise", 9], ["hunt", 75], ["leave", 16]];
 export const LASTS = PHASES.reduce((a, [, s]) => a + s, 0);
+/** Seconds in when `phase` begins. */
+const startOf = (phase: Phase) => PHASES.slice(0, PHASES.findIndex(([p]) => p === phase)).reduce((a, [, s]) => a + s, 0);
 /** The phase `t` seconds after its omens began, and how far through it is (0 to 1); null before and after. */
 export function phaseAt(t: number): { phase: Phase; k: number } | null {
   if (t < 0) return null;
@@ -115,6 +117,8 @@ export interface Hunt {
   back: number;
   /** The ox's walk: how far round its stride it is, and its hooves. */
   stride: number; hooves: Hoof[];
+  /** Seconds the ox has left pulling its feet out of a river or lake bed. */
+  bog: number;
   /** How far it still is from where the page that leads has it: eased off over the next second or so. */
   pull: { x: number; z: number; yaw: number; stride: number };
 }
@@ -137,7 +141,7 @@ const far = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.z - b.z);
 
 /** A hunt that begins `since` seconds in at `at`, looking toward `by`. */
 export function newHunt(titan: Titan, at: Spot, by: Spot, since = 0): Hunt {
-  const h: Hunt = { titan, t: since, phase: phaseAt(since)?.phase ?? "leave", k: 0, x: at.x, z: at.z, yaw: Math.atan2(by.z - at.z, by.x - at.x), speed: 0, turn: 0, jaw: 0, last: { x: by.x, z: by.z }, blind: 0, back: 0, stride: 0, hooves: [], pull: { x: 0, z: 0, yaw: 0, stride: 0 } };
+  const h: Hunt = { titan, t: since, phase: phaseAt(since)?.phase ?? "leave", k: 0, x: at.x, z: at.z, yaw: Math.atan2(by.z - at.z, by.x - at.x), speed: 0, turn: 0, jaw: 0, last: { x: by.x, z: by.z }, blind: 0, back: 0, stride: 0, hooves: [], bog: 0, pull: { x: 0, z: 0, yaw: 0, stride: 0 } };
   plant(h);
   return h;
 }
@@ -153,11 +157,17 @@ const LEVEL = 1.5;
 const SNAP = 60;
 /** Whose hunt the party goes by: one further along (a page held up by a fight is behind), then the lowest id. */
 export const leads = (a: { id: string; s: number }, b: { id: string; s: number }): boolean => a.s > b.s + LEVEL || (a.id < b.id && a.s > b.s - LEVEL);
+/** Too far from the titan for the room to pass on where this page has it (party.ts titanNear): in a lair across the region, say. */
+export const unheard = (h: Hunt, me: Spot): boolean => !titanNear(tellOf(h), { x: me.x * 10, z: me.z * 10 });
+/** Does the page of `me` go by `friend`'s hunt? One nobody hears can't lead: a page that fell behind it would stay behind (#8491). */
+export const yields = (h: Hunt, me: Spot & { id: string }, friend: { id: string; s: number }): boolean => unheard(h, me) || leads(friend, { id: me.id, s: h.t });
 /** What the page that leads tells the room. */
 export const tellOf = (h: Hunt): TitanTold => ({ w: h.titan.id, s: +h.t.toFixed(2), x: +h.x.toFixed(1), z: +h.z.toFixed(1), y: +h.yaw.toFixed(3), p: +(h.stride % 1).toFixed(3) });
-/** Brings hunt `h` onto what the leader told: at once when it is new here (`fresh`), still out of sight or a long way out, else eased. */
-export function follow(h: Hunt, told: TitanTold, fresh = false) {
-  if (told.s > h.t + LEVEL) h.t = told.s; // never back: its phases would play twice
+/** Brings hunt `h` onto what the leader told: at once when it is new here (`fresh`), still out of sight or a long way out, else eased.
+ *  `mute`: this page is `unheard`, so it takes the leader's clock as told, back too: the leader can't come level with it. */
+export function follow(h: Hunt, told: TitanTold, fresh = false, mute = false) {
+  if (told.s > h.t + LEVEL) h.t = told.s;
+  else if (mute) h.t = Math.max(told.s, startOf(h.phase)); // never back past its phase, which would play twice
   const step = (told.p - h.stride) % 1, stride = step > 0.5 ? step - 1 : step < -0.5 ? step + 1 : step;
   h.pull = { x: told.x - h.x, z: told.z - h.z, yaw: wrap(told.y - h.yaw), stride };
   if (!fresh && h.phase !== "omen" && far(told, h) < SNAP) return;
@@ -170,8 +180,65 @@ function ease(h: Hunt, k: number) {
   h.pull = { x: p.x * (1 - k), z: p.z * (1 - k), yaw: p.yaw * (1 - k), stride: p.stride * (1 - k) };
 }
 
+// --- the ox's chase (#8498) --------------------------------------------------------------------------------------------
+/** It comes harder in three stretches of the hunt: how much faster than a walk it goes, and how much quicker it turns. */
+export const GAITS: readonly { speed: number; turn: number }[] = [{ speed: 1, turn: 1 }, { speed: 1.2, turn: 1.2 }, { speed: 1.4, turn: 1.4 }];
+/** Which stretch it is in, 0 to 2. Only the ox has them. */
+export const gaitOf = (h: Hunt): number => (h.titan.swims || h.phase !== "hunt" ? 0 : Math.min(GAITS.length - 1, Math.floor(h.k * GAITS.length)));
+/** What the ox is walking through. */
+export type Going = "open" | "trees" | "water";
+/** Trees hold it to this much of its pace; water bogs it to `BOG` of it for `BOGGED` seconds. */
+export const THICK = 0.75, BOG = 0.45, BOGGED = 6;
+
+/** Your own run from the ox: metres run in the open hunt, hooves that just missed, and how it ended ("safe": you reached
+ *  a fire or a door; "lost": it could not find you; "spent": you outlasted it). */
+export interface Chase { m: number; near: number; rest: number; lost: number; at: Spot | null; how: "safe" | "lost" | "spent" | null }
+export const newChase = (): Chase => ({ m: 0, near: 0, rest: 0, lost: 0, at: null, how: null });
+/** Seconds by a fire before it gives you up, and seconds out of its sight; a hoof this near you, metres, is a near miss. */
+export const REST = 1.5, SHAKEN = 20, NEAR_MISS = 16;
+/** A run shorter than this pays nothing: you were by the fire already. */
+export const MIN_RUN = 40;
+/** The XP each of the line-up gets for a run you got away from. */
+export const payOf = (c: Pick<Chase, "m" | "near">): number => (c.m < MIN_RUN ? 0 : Math.min(300, Math.round(c.m / 3) + c.near * 10));
+/** One step of your run, after stepHunt gave `events`. True once, as you get away. */
+export function stepChase(c: Chase, h: Hunt, dt: number, me: Prey, events: readonly HuntEvent[]): boolean {
+  const moved = c.at ? far(me, c.at) : 0;
+  c.at = { x: me.x, z: me.z };
+  if (c.how || (h.phase !== "hunt" && h.phase !== "leave")) return false;
+  if (h.phase === "leave") { c.how = "spent"; return true; }
+  if (!me.safe && moved < 20 * dt + 1) c.m += moved; // further is a jump, not a run
+  if (!me.safe) c.near += events.filter((e) => e.kind === "stamp" && far(e, me) < NEAR_MISS).length;
+  c.rest = me.safe ? c.rest + dt : 0;
+  c.lost = me.hidden && !me.safe ? c.lost + dt : 0;
+  c.how = c.rest >= REST ? "safe" : c.lost >= SHAKEN ? "lost" : null;
+  return c.how !== null;
+}
+/** You are alone and away: it turns to go. */
+export function giveUp(h: Hunt) { h.t = Math.max(h.t, startOf("leave")); }
+
+/** Somewhere the ox can't follow. */
+export interface Refuge extends Spot { kind: "fire" | "house" }
+/** The refuge to run for: the nearest, but one behind the ox costs the way round it. `was` holds unless another is clearly better. */
+export function refugeFor(me: Spot, ox: Spot, all: readonly Refuge[], was: Refuge | null): Refuge | null {
+  const toOx = far(me, ox);
+  let best: Refuge | null = null, least = Infinity;
+  for (const r of all) {
+    const d = far(me, r), facing = ((r.x - me.x) * (ox.x - me.x) + (r.z - me.z) * (ox.z - me.z)) / Math.max(1, d * toOx);
+    const cost = d + (d > 24 && d > toOx * 0.6 && facing > 0.6 ? 400 : 0) - (was && was.x === r.x && was.z === r.z ? 60 : 0);
+    if (cost < least) { best = r; least = cost; }
+  }
+  return best;
+}
+/** With no refuge in reach: a spot off to the side of its path that you are already on, for it is slow to turn; the other
+ *  side when `open` says there is no land that way. */
+export function sideOf(h: Hunt, me: Spot, open: (at: Spot) => boolean): Spot {
+  const across = -(me.x - h.x) * Math.sin(h.yaw) + (me.z - h.z) * Math.cos(h.yaw) < 0 ? -1 : 1;
+  const to = (side: number, m: number): Spot => ({ x: me.x - Math.sin(h.yaw) * m * side, z: me.z + Math.cos(h.yaw) * m * side });
+  return to(open(to(across, 40)) || !open(to(-across, 40)) ? across : -across, 200);
+}
+
 /** One step of the hunt: where it goes, whose hoof comes down, who it takes. The prey nearest it that it can see is the one it wants. */
-export function stepHunt(h: Hunt, dt: number, prey: readonly Prey[], ground: Ground): HuntEvent[] {
+export function stepHunt(h: Hunt, dt: number, prey: readonly Prey[], ground: Ground, going: (x: number, z: number) => Going = () => "open"): HuntEvent[] {
   const out: HuntEvent[] = [], T = h.titan;
   h.t += dt;
   ease(h, clamp(dt * 2, 0, 1));
@@ -188,9 +255,11 @@ export function stepHunt(h: Hunt, dt: number, prey: readonly Prey[], ground: Gro
   if (h.phase === "leave") goal = { x: h.x * 2 - h.last.x, z: h.z * 2 - h.last.z };
   else if (h.blind > FORGETS) { const a = h.t * 0.12; goal = { x: h.last.x + Math.cos(a) * 180, z: h.last.z + Math.sin(a) * 180 }; }
   const off = wrap(Math.atan2(goal.z - h.z, goal.x - h.x) - h.yaw), still = h.phase === "omen" || h.phase === "rise";
-  h.turn = still ? 0 : clamp(off * 1.5, -T.turn, T.turn);
+  const gait = GAITS[gaitOf(h)]!, on = T.swims ? "open" : going(h.x, h.z), turn = T.turn * gait.turn;
+  h.bog = on === "water" ? BOGGED : Math.max(0, h.bog - dt);
+  h.turn = still ? 0 : clamp(off * 1.5, -turn, turn);
   // It has to slow right down to come about, so its circle tightens the longer it takes; you still turn inside it.
-  const want = still ? 0 : T.speed * clamp(0.35 + 0.65 * Math.cos(off), 0.35, 1);
+  const want = still ? 0 : T.speed * clamp(0.35 + 0.65 * Math.cos(off), 0.35, 1) * gait.speed * (h.bog > 0 ? BOG : on === "trees" ? THICK : 1);
   h.speed += clamp(want - h.speed, -T.speed * dt, T.speed * 0.5 * dt);
   h.yaw = wrap(h.yaw + h.turn * dt);
 

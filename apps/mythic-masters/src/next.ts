@@ -14,7 +14,7 @@ import WORDS from "../content/next.json";
 
 export type NextKind = Exclude<keyof typeof WORDS.next, `lead${string}`>;
 /** The objective: what kind it is, the Book's line, and the region (and section) it points at, for the map's ink line. */
-export interface Next { kind: NextKind; line: string; n?: number; k?: number; at?: { x: number; z: number } }
+export interface Next { kind: NextKind; line: string; /** Only what to do, for the card in the corner, when `line` says more. */ short?: string; n?: number; k?: number; at?: { x: number; z: number } }
 
 const say = (text: string, vars: Record<string, string | number>) => text.replace(/\{(\w+)\}/g, (all, k: string) => String(vars[k] ?? all));
 const regionName = (n: number) => REGIONS.find((g) => g.n === n)?.name ?? `region ${n}`;
@@ -65,7 +65,7 @@ export function next(j: Journey): Next {
   const f = frontier(j);
   if (f.n !== undefined) {
     const k = cleared(j, f.n), sec = sections(REGIONS.find((g) => g.n === f.n)!)[k]!;
-    if (k === SECTIONS - 1 && !solved(j, f.n)) { const l = lead(j, f.n); return { kind: "case", line: say(w.case, { missing: missing(j, f.n), lead: l.line }), n: f.n, k, ...(l.at && { at: { x: l.at.x, z: l.at.z } }) }; }
+    if (k === SECTIONS - 1 && !solved(j, f.n)) { const l = lead(j, f.n); return { kind: "case", line: say(w.case, { missing: missing(j, f.n), lead: l.line }), short: l.line, n: f.n, k, ...(l.at && { at: { x: l.at.x, z: l.at.z } }) }; }
     const kind = k === SECTIONS - 1 ? "mythic" : "keeper";
     return { kind, line: say(w[kind], { keeper: kind === "mythic" || j.seen.includes(sec.keeper) ? creature(sec.keeper).name : "keeper", section: sec.name }), n: f.n, k };
   }
@@ -99,8 +99,8 @@ function lastLine(j: Journey): string {
 }
 
 /** The Book's two or three lines when you open a saved journey: where you are on which trail, the last thing that
- *  happened, and what to do now. */
-export function recap(j: Journey): string[] {
+ *  happened, and what to do now (`now`: what you asked it to point at, src/quests.ts). */
+export function recap(j: Journey, now = next(j).line): string[] {
   const r = WORDS.recap, f = frontier(j);
   let where: string;
   if (f.n !== undefined) {
@@ -110,7 +110,7 @@ export function recap(j: Journey): string[] {
     const walked = road().filter((n) => cleared(j, n) >= SECTIONS);
     where = say(r.done, { region: regionName(walked.at(-1) ?? 1), walked: walked.length, trails: TRAIL_REGIONS.length });
   }
-  return [where, lastLine(j), say(r.now, { next: next(j).line })];
+  return [where, lastLine(j), say(r.now, { next: now })];
 }
 
 /** A bound cryptid's "use me for…" line, from its kind, and what it carries you over when it swims. */

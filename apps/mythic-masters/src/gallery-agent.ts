@@ -10,7 +10,7 @@ import { addCommands } from "@rustybuns/util/commands";
 type Shelf = ReturnType<typeof gallery>;
 export interface Shown { shelf: () => Shelf | null; page: () => number; pages: number; show: (n: number) => void }
 
-const VIEWS = ["side", "front", "three-quarter", "grid"] as const;
+const VIEWS = ["side", "front", "three-quarter", "face", "grid"] as const;
 const Sheets = arr(obj({ id: str(40), budget: num(0, 1e6, 0) }), 1000, { drop: true });
 
 /** The tools, as plain objects WebMCP takes (and a test can call). */

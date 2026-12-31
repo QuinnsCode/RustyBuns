@@ -5,7 +5,7 @@
 // into steps and steps into pictures.
 import * as THREE from "three";
 import { b64url } from "@rustybuns/util/bytes";
-import { clamp, esc, lerp, vista } from "@rustybuns/util";
+import { clamp, esc, lerp, smoothstep, vista } from "@rustybuns/util";
 import { keyName } from "@rustybuns/game-controls";
 import { actionOf, keymap } from "../binds.ts";
 import { NO_STICK, push, type Stick } from "../controls.ts";
@@ -20,10 +20,10 @@ import { Bearer, HEIGHT, NO_ID, POOL_LIGHT } from "./bearer.ts";
 import { body, creature, ROSTER, type Creature } from "../roster.ts";
 import { stir, stirOf, type Released } from "../released.ts";
 import { REGIONS, type Biome, type Region } from "../regions.ts";
-import { SECTIONS, sections, type Journey } from "../journey.ts";
+import { SECTIONS, sections, type Journey, type Place } from "../journey.ts";
 import { ARENA_R, arenaOf, COLS, explore, explored, gateShut, setTravel, travelOf, pace, WADE_DEPTH, type Gait, FOG, FOG_H, FOG_W, isSeen, meet, NIGHT_MEET_R, newSeen, openRegions, opensRoadTo, OWNER, regionAt, onLake, ownerAt, riverAt, ROWS, sendHome, spawn, STEP, GROUND_N, scattered, surface, waterAt, wildsNear, heightAt, type Wild } from "./world.ts";
 import { FEEL_ATTR, groundFeel, groundLook, groundWeights, HEAVE_ATTR, heaveOf, loadGround, moundNoise, WEIGHT_ATTRS, LAYER_COUNT, type Cover } from "./ground.ts";
-import { BLOOD, INK, inkMap, type MapView, PAPER } from "./ink-map.ts";
+import { BLOOD, HUNT_INK, INK, inkMap, type MapView, PAPER } from "./ink-map.ts";
 import { landMarks } from "./land-view.ts";
 import { highRoadsView } from "./highroad-view.ts";
 import { inReach, LINES as TOP_LINES, lipOf, nearTop, SLIDE_V, slideAt } from "./highroad.ts";
@@ -39,12 +39,14 @@ import { propsView } from "./props-view.ts";
 import { against, inSight, KINDS as PROPS, propsOf, rooted } from "./props.ts";
 import { DAWN_HOUR, DAY, daylight, hourAt, weather, wind, type Patch as Forage, type Weather } from "./nature.ts";
 import type { Ambient } from "./ambience.ts";
-import { fireSpot, inWalls, ISLE_N, isleLair, islePlaces, LAIR_R, marked, poiById, shelterAt, SHELTER_R, type Shelter } from "./poi.ts";
-import { darkSounds, glow as lampGlow, lantern, LANTERN_OUT, lightsNear, nightOf, safePaths, stalk, toSafety, type Light, type Night } from "./night.ts";
+import { fireSpot, inWalls, ISLE_N, isleLair, islePlaces, LAIR_R, marked, POIS, poiById, REACH, shelterAt, SHELTER_R, type Shelter } from "./poi.ts";
+import { darkSounds, glow as lampGlow, lantern, LANTERN_OUT, lightsNear, nightOf, safePaths, safest, stalk, type Light, type Night } from "./night.ts";
+import { floats, handed, has, LAMP_MEET_R, TOOLBOX } from "./tools.ts";
+import { handLamp, toolsView } from "./tools-view.ts";
 import { HUNTS, isleHunts, stageOf, waiting } from "./hunts.ts";
-import { beside, DOORSTEP, line as townLine, onLot, outside, roomAt, roomNames, step as townStep, toWorld, TOWNS, type Town } from "./towns.ts";
+import { beside, DOORSTEP, line as townLine, onLot, outside, roomAt, roomNames, step as townStep, toLocal, toWorld, TOWNS, type Town } from "./towns.ts";
 import { buildTown } from "./town-view.ts";
-import { atCache, CAVES, metAt, MOUTH as CAVE_MOUTH, outside as caveOutside, pace as cavePace, step as caveStep, toWorld as caveToWorld, chamberAt, floors, landing, type Cave, type P3 } from "./caves.ts";
+import { atCache, CAVES, metAt, MOUTH as CAVE_MOUTH, outside as caveOutside, pace as cavePace, step as caveStep, toWorld as caveToWorld, chamberAt, floors, landing, type Cave, type P3, caveOf, ropeOf, ROPED, BODY as CAVE_BODY } from "./caves.ts";
 import { buildCave, type CaveRoom, glowMap } from "./cave-view.ts";
 import { HOLE_UP, holedStone, stony } from "./stony.ts";
 import { again, beastsOf, LOCKS, newRun, pass, PASSED, play, skipTo, solve, type Lock, type Run } from "./locks.ts";
@@ -60,12 +62,15 @@ import { pinesView } from "./pines-view.ts";
 import { cleared, inBuilding, neonHum, PINE_N } from "./pines.ts";
 import { cellAt, cellsApart, createStream, type Box } from "./stream.ts";
 import { GRID } from "./places.ts";
-import { BAND, bandAt, WORLD, newTrek, onTrailDen, trailhead, trailWilds, TRAILS, trek, type Trail, type TrekEvent } from "./trail.ts";
+import { BAND, bandAt, WORLD, litStone, newTrek, onTrailDen, resumeAt, shortOf, trailhead, trailWilds, TRAILS, trek, type Trail, type TrekEvent } from "./trail.ts";
 import { buildIsland, islandFrom, type World } from "./world.ts";
 import { atSlip, isleGround, isleSlip, onDock, portSlip, REARM_R } from "./ferry.ts";
 import { isleView, portView } from "./isle-view.ts";
+import type { InnerLog, InnerWalk } from "./inner-walk.ts";
+import { WORDS as INNER } from "./inner.ts";
 import { lairLook, PACKS, type Pack } from "../packs.ts";
 import type { CaseHooks } from "../case-desk.ts";
+import type { Ring } from "../cases.ts";
 
 const SAVE = "mythic-masters.world.beaten", SAVE_SEEN = "mythic-masters.world.seen", SAVE_VISITED = "mythic-masters.world.visited";
 // The ground near you is drawn again, twice over: a near patch FINE metres a vertex with every octave of the fine
@@ -123,7 +128,7 @@ export const boundOf = (g: Region, owns: (id: string) => boolean) => { const fol
 const ease = (t: number) => t * t * (3 - 2 * t);
 
 /** Who you fight; `hunt` is the sighting-board contract (src/world/hunts.ts) it closes, `title` what the witnesses call it. */
-export interface Foe { id: string; level: number; hunt?: string; title?: string; /** The night's stalker had you (#4387): it strikes first. */ caught?: boolean; /** The arena look it fights in, if not its region's (a pack's lair). */ at?: string }
+export interface Foe { id: string; level: number; hunt?: string; title?: string; /** The night's stalker had you (#4387): it strikes first. */ caught?: boolean; /** You tracked it to its ring (tracks.ts): its signs are a little easier. */ tracked?: boolean; /** The arena look it fights in, if not its region's (a pack's lair). */ at?: string }
 export interface WorldHooks {
   /** Dusk on a journey's first night (night.ts): true once, so Gary walks it with you. */
   firstNight?(): boolean;
@@ -135,9 +140,11 @@ export interface WorldHooks {
   keeper(g: Region, k: number): void;
   /** How many of region n's sections are cleared. */
   cleared(n: number): number;
+  /** Where you stand now, every few seconds and when a fight or the page's end takes you off the ground: for the save. */
+  stood?(at: Place): void;
   /** Whether creature `id` is bound already (the name tag marks the new ones). */
   owns(id: string): boolean;
-  /** Whether you have ever met one: its tag is "???" until its own scene names it. */
+  /** Whether you have ever met one: its tag is "???" until its own scene names it, or you asked the Book for it by name. */
   knows?(id: string): boolean;
   /** The Book's warning on a wild one's tag at `level` when it stands over your lead (src/gap.ts), or "". */
   gapTag?(level: number): string;
@@ -165,6 +172,8 @@ export interface WorldHooks {
   /** The dungeon on the way to each lair (locks.ts): the journey that keeps which are beaten, `saved` once one is, and how
    *  loud its sounds are (0 to 1). Beaten, `arena` starts the fight behind it. */
   locks?: { log(): Journey | null; saved(): void; loud(): number };
+  /** The tools of the road (tools.ts): the journey that keeps which you have, `saved` once you are handed one. */
+  tools?: { log(): Journey | null; saved(): void; /** Puts a new light in the world without holding a frame up. */ light(l: THREE.Light, to: THREE.Object3D): void };
   /** The boat to pack p's island: the director's `crossing` or `leaving` lines as it sails (`then` swaps the view once
    *  they're done), or its `arrival` lines once you are off it. Without this hook the boat sails at once. */
   ferry?(p: Pack, lines: "crossing" | "arrival" | "leaving", then?: () => void): void;
@@ -179,7 +188,7 @@ export interface WorldHooks {
   book?(line: string, how?: "quiet" | "soft" | "word" | "dread"): void;
   /** The region's case (#8224): what a place (`city:<n>:<who>`) has to tell you at this hour, or null. */
   /** The Book's one objective (src/next.ts): its line under where you are, and the region (and section) the map's ink line points at. */
-  next?(): { line: string; n?: number; k?: number; at?: { x: number; z: number } } | null;
+  next?(): { line: string; /** Only what to do, for the card in the corner. */ short?: string; n?: number; k?: number; at?: { x: number; z: number }; /** Something you are tracking (tracks.ts): it is somewhere in here. */ ring?: Ring } | null;
 }
 
 export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, hooks: WorldHooks) {
@@ -592,7 +601,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
   let peace = false;
   const plants = flora(() => { floraDirty = farDirty = true; });
   const litter = litterOf();
-  const grounds = groundView(group, camera, hooks.cleared); // each keeper's and mythic's own land round its den (#8262)
+  const grounds = groundView(group, camera, hooks.cleared, () => (isle ? [] : hooks.cases?.marks?.(me.region) ?? [])); // each keeper's and mythic's own land round its den (#8262)
   /** Open ground whose piece has fully risen, where things may grow: not on a town's lot. */
   const grows = (x: number, z: number) => { const g = regionAt(x, z), open = openRegions(beaten); return g && open.has(g.n) && rise[g.n] === 1 && !onLot(x, z) && !onLodge(x, z) && !alongRoad(g.n, x, z, 3, 10) && !cityAt(x, z, 5) && !rooted(x, z) && !(g.n === PINE_N && (cleared(x, z) || trailDist(PINE_N, x, z) < SUGAR_W - 1.2)) ? g : undefined; };
   /** Plants only grow on a piece that has fully risen. */
@@ -812,8 +821,30 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
     if (!r || on === undefined || youY > on + 0.6 || on - onFloor(me.x, me.z) < 1.2) return false;
     return !(lip && Math.hypot(lip.x - me.x, lip.z - me.z) < 2.4) && youY - footY(x, z) > 1.3;
   };
+  // --- the tools of the road (tools.ts): handed over, then used without a key ---------------------------------------
+  const kitView = toolsView(group, (x, z) => groundY(x, z), (x, z) => waterLevel(x, z) > groundY(x, z), (l, to) => { if (hooks.tools) hooks.tools.light(l, to); else to.add(l); });
+  let afloat = false, markSaid = false;
+  const holds = (t: Parameters<typeof has>[1]) => has(hooks.tools?.log() ?? null, t);
+  /** Deep, slow water is under you and the canoe is yours; never on planks or on the high road, where you have a height of your own. */
+  function float() {
+    if (!holds("canoe") || hereRoad()) { afloat = false; return; }
+    const l = waterLevel(me.x, me.z), ax = me.x + Math.cos(facing) * 2, az = me.z + Math.sin(facing) * 2, next = waterLevel(ax, az);
+    afloat = floats(afloat, l - footY(me.x, me.z, NaN), next > fineY(ax, az) ? Math.abs(next - l) : 0);
+  }
+  const unsaid: string[] = [];
+  /** Once a frame: a tool you have earned is yours, you say so when nothing else is being said, and yours are drawn. */
+  function carry(dt: number, y: number) {
+    const j = hooks.tools?.log(), t = j ? handed(j) : undefined;
+    if (t) { hooks.tools?.saved(); hooks.book?.(t.won, "quiet"); unsaid.push(t.won); drawWhere(); }
+    if (unsaid.length && !shot && toastEl.hidden) outLoud(unsaid.shift()!);
+    kitView.update(dt, { x: me.x, y, z: me.z, facing, speed, lamp: holds("lamp"), night: L.night, way: wayBack, afloat });
+    const now = kitView.state();
+    if (now.marks > 2 && !markSaid && !unsaid.length && toastEl.hidden) { markSaid = true; find(TOOLBOX.marks); }
+    hud.classList.toggle("lamp-lit", now.lit); hud.classList.toggle("afloat", now.afloat);
+  }
   /** Your height this frame: on what you stand on, or falling to it. */
   function standAt(dt: number): number {
+    if (afloat) { fallV = 0; return (youY = waterLevel(me.x, me.z) + titans.tide); }
     const r = hereRoad();
     if (snap || !r || Number.isNaN(youY)) { fallV = 0; return (youY = footY(me.x, me.z, NaN)); }
     const foot = footY(me.x, me.z), step = Math.min(dt, 0.05);
@@ -918,7 +949,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
   let dark = false, shelter: Shelter | undefined;
   const EDGE = SHELTER_R + 5;
   /** In the open on the continent: not on an island, in a town, down a cave or in a lodge. */
-  const inTheOpen = () => !isle && !inside && !down && !lodge;
+  const inTheOpen = () => !isle && !inside && !down && !lodge && !below;
   const restful = () => L.night >= 0.15 && !!shelterAt(hooks.places?.log() ?? null, me);
   const woke = () => { dread = 0; stalker = null; stalkerDen = null; };
   function keepOut(c: Wild): Wild {
@@ -934,22 +965,24 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
   // den as it does, and at 1 it has you. Back on a path, at a house or by a lit fire, it fades. On a boss night (#4384)
   // the dark rolls down each path and the caps flicker before it: each cap's colour is its light's `glow`.
   // A titan up near you (titan-view.ts): everything else in the wild has run, so nothing stalks or meets you while it is.
-  // Every door it can't follow you through. Where you stand while inside is all a friend's page knows, so it must be by one of these.
-  const wayIn: readonly { x: number; z: number }[] = [...[...CAVES.values(), ...TOWNS.values(), ...CITIES.values()].map((c) => c.door), ...[...LOCKS.keys()].map((n) => arenaOf(REGIONS[n - 1]!))];
-  const titans = titanView(group, w, document.querySelector<HTMLElement>("#worldHud")!, hooks.titans, () => wayIn);
+  /** Each pack's port: its pier, and the slip at the end where its boat waits. */
+  const ports = PACKS.filter((p) => p.tier !== "coming-soon").map((p) => { const slip = portSlip(w, p), view = portView(slip); group.add(view.group); return { p, slip, view }; });
+  // Every door it can't follow you through, a port's boat among them. Where you stand while inside is all a friend's page knows, so it must be by one of these.
+  const wayIn: readonly { x: number; z: number }[] = [...[...CAVES.values(), ...TOWNS.values(), ...CITIES.values()].map((c) => c.door), ...ports.map((p) => p.slip), ...[...LOCKS.keys()].map((n) => arenaOf(REGIONS[n - 1]!))];
+  const titans = titanView(group, w, document.querySelector<HTMLElement>("#worldHud")!, hooks.titans, () => wayIn, plants);
   let company: readonly Friend[] = [], shared = false;
   /** A walk alone starts its clock at nought each time, so the real date says whose night it is; a party's clock already agrees. */
   const DAY0 = Math.floor(Date.now() / 86_400_000);
   const walkTitans = (dt: number, indoors = false) => {
     for (const line of titans.update(dt, { me, id: bearer?.id ?? "", region: me.region, t: tod(), day0: shared ? 0 : DAY0, company, log: hooks.places?.log() ?? null, indoors,
       flush: () => life.flushAll(me),
-      home: (fire) => { if (!fire || !fastTravel(fire)) { sendHome(me); onTrail(); } snap = true; look(); drawWhere(); toastEl.hidden = true; } })) toast(line, 5200);
+      home: (fire) => { if (!fire || !fastTravel(fire)) toLit(); snap = true; look(); drawWhere(); toastEl.hidden = true; } })) toast(line, 5200);
   };
   const LAMPS = 700, capMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true }), capOn = new THREE.Color(0xffd49a), capC = new THREE.Color();
   const lamp = [new THREE.InstancedMesh(new THREE.CylinderGeometry(0.04, 0.05, 0.5, 5), new THREE.MeshLambertMaterial({ color: 0x2b2b2b }), LAMPS),
     new THREE.InstancedMesh(new THREE.SphereGeometry(0.13, 6, 4), capMat, LAMPS)] as const;
   for (const m of lamp) { m.count = 0; m.frustumCulled = false; group.add(m); }
-  let tonight: Night | null = null, lampsAt = { x: NaN, z: NaN, key: "" }, dread = 0, safeD = 0, stalkerDen: string | null = null, stalker: Wild | null = null;
+  let tonight: Night | null = null, lampsAt = { x: NaN, z: NaN, key: "" }, dread = 0, safeD = 0, wayBack: { x: number; z: number } | null = null, stalkerDen: string | null = null, stalker: Wild | null = null;
   const lm = new THREE.Matrix4();
   let lights: Light[] = [];
   function drawLamps() {
@@ -999,13 +1032,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
   let gary: { b: Bearer; t: number; x: number; z: number; said: number; to?: { x: number; z: number }; it: string; out?: number } | null = null;
   // His lantern, held up at his chest: a warm bead and a glow round it, unfogged and drawn through the brush (light gets
   // through), so you watch it bob off into the dark.
-  const halo = document.createElement("canvas"); halo.width = halo.height = 64;
-  const hx = halo.getContext("2d"), hg = hx?.createRadialGradient(32, 32, 0, 32, 32, 32);
-  if (hx && hg) { hg.addColorStop(0, "rgba(255,214,150,1)"); hg.addColorStop(0.25, "rgba(255,170,80,0.55)"); hg.addColorStop(1, "rgba(255,140,40,0)"); hx.fillStyle = hg; hx.fillRect(0, 0, 64, 64); }
-  const garyLamp = new THREE.Group(), lampBead = new THREE.MeshBasicMaterial({ color: 0xffc56e, fog: false }),
-    lampHalo = new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(halo), fog: false, transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false });
-  const glowSprite = new THREE.Sprite(lampHalo); glowSprite.scale.setScalar(1.2);
-  garyLamp.add(new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 6), lampBead), glowSprite);
+  const { group: garyLamp, dim: dimGary } = handLamp();
   garyLamp.visible = false;
   group.add(garyLamp);
   let shrieks = 0; // how many times something has shrieked in the dark (ambience.ts plays each new one)
@@ -1017,9 +1044,8 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
     if (g.out !== undefined) {
       // Taken: the lantern sputters where it fell, then the dark has him.
       g.out += dt;
-      const k = lantern(g.out);
-      lampBead.color.setHex(0xffc56e).multiplyScalar(k); lampHalo.opacity = 0.6 * k;
-      if (g.out >= LANTERN_OUT) { g.b.dispose(); gary = null; garyLamp.visible = false; lampBead.color.setHex(0xffc56e); lampHalo.opacity = 0.6; }
+      dimGary(lantern(g.out));
+      if (g.out >= LANTERN_OUT) { g.b.dispose(); gary = null; garyLamp.visible = false; dimGary(1); }
       return;
     }
     while (g.said < GARY.length && g.t >= GARY[g.said]![0]) theirs(GARY[g.said++]![1].replace("{it}", g.it), { x: g.x, y: standY(g.x, g.z), z: g.z });
@@ -1055,7 +1081,8 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
     dark = L.night >= 0.5;
     shelter = dark ? shelterAt(hooks.places?.log() ?? null, me) : undefined;
     tonight = L.night > 0.15 ? safePaths(me.region, nightOf(tod())) : null;
-    safeD = dark && tonight && !shelter ? toSafety(tonight, me.x, me.z, tod()) : 0;
+    const lit = dark && tonight && !shelter ? safest(tonight, me.x, me.z, tod()) : null;
+    safeD = lit?.d ?? 0; wayBack = safeD > 0 ? lit : null;
     const was = dread;
     dread = dark && !peace && !shot && !titans.on ? stalk(dread, dt, safeD) : 0;
     if (!dread) stalkerDen = null;
@@ -1091,7 +1118,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
     for (let i = wilds.length - 1; i >= 0; i--) { const c = wilds[i]!; if (seenDen.has(c.den)) wilds.splice(i, 1); else { seenDen.add(c.den); if (stalker && c.den === stalker.den) wilds[i] = closeIn(c); } }
     // Back from a wild fight, wherever that left you (a loss puts you at the last stone): the noise sends everything near
     // off, the stalker too, and the quiet starts now, not when the fight did (#8259).
-    if (noise) { woke(); for (const den of scattered(me, wilds, noise)) calm.set(den, performance.now() + CALM_MS); }
+    if (noise !== null) { woke(); for (const den of scattered(me, wilds, noise)) calm.set(den, performance.now() + CALM_MS); }
     noise = null;
     nearest = null;
     camera.getWorldDirection(eyeDir);
@@ -1181,6 +1208,30 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
     if (p) { me.x = p.x; me.z = p.z; }
     trekAt.band = bandAt(me.x, me.z); trekAt.armed = false; crumbs = [];
   }
+  /** After a lost fight, facing the way on: a few steps short of the keeper or mythic `by` that beat you, or beside the
+   *  last stone you lit. */
+  function toLit(by?: { n: number; k: number }) {
+    sendHome(me);
+    const p = by ? shortOf(by.n, by.k) : litStone(me.region, hooks.cleared(me.region));
+    if (!p) return;
+    me.x = p.x; me.z = p.z; trekAt.band = bandAt(p.x, p.z); trekAt.armed = false; crumbs = []; faceRoad(); stood();
+  }
+  let standBy = 0; // when to say it again
+  /** Tells the save where you stand, when that is ground to come back to (not a pier, nor an island's own map). */
+  function stood() {
+    standBy = performance.now() + 5000;
+    if (setOff && !isle && regionAt(me.x, me.z)?.n === me.region) hooks.stood?.({ n: me.region, x: Math.round(me.x), z: Math.round(me.z) });
+  }
+  /** Looks along the trail toward the next keeper, so forward is the way to go: when you first set out, and when you travel. */
+  function faceRoad() {
+    const t = TRAILS.get(me.region), stone = t?.stones[Math.min(hooks.cleared(me.region), SECTIONS - 1)]; if (!t || !stone) return;
+    const near = (p: { x: number; z: number }) => t.pts.reduce((best, q, i) => (Math.hypot(q.x - p.x, q.z - p.z) < Math.hypot(t.pts[best]!.x - p.x, t.pts[best]!.z - p.z) ? i : best), 0), from = near(me), to = near(stone), way = Math.sign(to - from) || 1;
+    let i = from; while (i !== to && Math.abs(t.at[i]! - t.at[from]!) < 40) i += way;
+    const ahead = i === from ? stone : t.pts[i]!, dx = ahead.x - me.x, dz = ahead.z - me.z;
+    if (Math.hypot(dx, dz) < 1) return;
+    yaw = Math.atan2(dx, -dz); facing = Math.atan2(dz, dx); snap = true;
+  }
+  let setOff = false; // the first look down the road is yours; after that the camera is where you left it
   let gait: Gait = "walk"; const told = new Set<Gait>(); // how you crossed the ground last frame; which carries were toasted
   let lead: Creature | null = null, yaw = 0, facing = 0, snap = true; // snap: put the camera straight there, no glide
   let shownOnce = false;
@@ -1243,7 +1294,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
   // A toast's 3.5 s run only while the world does: the Book talking over it, a pause or a fight holds it (#4145).
   let toastUntil = 0, ranAt = 0, mapAt = 0;
   function toast(html: string, ms = 3500) { toastEl.innerHTML = html; toastEl.hidden = false; toastUntil = (ranAt = performance.now()) + ms; toastEl.className = "toast"; toastEl.style.cssText = ""; speaker = null; }
-  const youAt = () => { if (isle) { const s = isle; return { x: s.at.x, y: isleY(s, s.at.x, s.at.z), z: s.at.z }; } if (inside) { const p = toWorld(inside.t, inside.at); return { x: p.x, y: inside.y, z: p.z }; } if (city) { const p = cityToWorld(city.c, city.at); return { x: p.x, y: city.y + city.at.y, z: p.z }; } const y = hereRoad() && youY ? youY : fineY(me.x, me.z); return { x: me.x, y: Number.isFinite(y) ? y : drawnY(me.x, me.z), z: me.z }; };
+  const youAt = () => { if (isle) { const s = isle; return { x: s.at.x, y: isleY(s, s.at.x, s.at.z), z: s.at.z }; } if (inside) { const p = toWorld(inside.t, inside.at); return { x: p.x, y: inside.y, z: p.z }; } if (city) { const p = cityToWorld(city.c, city.at); return { x: p.x, y: city.y + city.at.y, z: p.z }; } const y = (afloat || hereRoad()) && youY ? youY : fineY(me.x, me.z); return { x: me.x, y: Number.isFinite(y) ? y : drawnY(me.x, me.z), z: me.z }; };
   // Who is talking. You think out loud and people answer you, both in a bubble over the head it comes from; the Book
   // never does: what it has to say goes in its own pages (`hooks.book`). A plain strip is left for news of the world.
   type Spot3 = { x: number; y: number; z: number };
@@ -1253,14 +1304,21 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
   const mine = (line: string, ms?: number) => bubble(line, "you", youAt, ms);
   const theirs = (line: string, at: Spot3, ms?: number) => bubble(line, "them", () => at, ms);
   /** You say what you see, its first sentence; what the Book makes of it goes in its Journal. */
-  const find = (line: string) => { mine(/^.*?[.?!](?=\s|$)/.exec(line)?.[0] ?? line); hooks.book?.(line, "quiet"); };
-  /** Keeps the bubble over its speaker's head, on the screen, with its tail on them. */
+  const outLoud = (line: string) => mine(/^.*?[.?!](?=\s|$)/.exec(line)?.[0] ?? line);
+  const find = (line: string) => { outLoud(line); hooks.book?.(line, "quiet"); };
+  /** Keeps the bubble over its speaker's head, on the screen and off the Book's guide card (#8520), with its tail on them. */
   function hangBubble() {
     if (!speaker || toastEl.hidden) return;
     const p = speaker(); mouth.set(p.x, p.y + HEIGHT + 0.25, p.z).project(camera);
     const hw = toastEl.offsetWidth / 2, x = ((mouth.x + 1) / 2) * innerWidth, y = ((1 - mouth.y) / 2) * innerHeight, seen = mouth.z < 1;
-    const at = clamp(seen ? x : innerWidth / 2, hw + 10, Math.max(hw + 10, innerWidth - hw - 10));
-    toastEl.style.left = `${at}px`; toastEl.style.top = `${clamp(seen ? y : innerHeight * 0.4, toastEl.offsetHeight + 22, innerHeight * 0.7)}px`;
+    const h = toastEl.offsetHeight, right = Math.max(hw + 10, innerWidth - hw - 10); // its box is `h` tall and ends 14 px over `top`, for the tail (tome.css)
+    let at = clamp(seen ? x : innerWidth / 2, hw + 10, right), top = clamp(seen ? y : innerHeight * 0.4, h + 22, innerHeight * 0.7);
+    const card = document.querySelector(".mm-guide:not([hidden])")?.getBoundingClientRect();
+    if (card && at - hw < card.right + 10 && at + hw > card.left - 10 && top - 14 - h < card.bottom + 10 && top - 14 > card.top - 10) {
+      // beside the card where there is room (a desk), else just under it (a phone)
+      if (card.right + 10 + hw <= right) at = card.right + 10 + hw; else top = card.bottom + 10 + h + 14;
+    }
+    toastEl.style.left = `${at}px`; toastEl.style.top = `${top}px`;
     toastEl.style.setProperty("--tail", `${clamp(x - at, 22 - hw, hw - 22)}px`);
   }
   /** How long a line stays up: long enough to read it twice. */
@@ -1367,6 +1425,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
     const kept = { x: here.x - Math.sin(yaw) * back, z: here.z + Math.cos(yaw) * back };
     follow.lerp(new THREE.Vector3(kept.x, s.y + (eye?.up ?? 2.4), kept.z), snap ? 1 : clamp(dt * 6, 0, 1)); snap = false;
     camera.position.copy(follow);
+    s.room.clearSight({ ...toLocal(t, follow), y: follow.y - s.y }, s.at);
     camera.lookAt(followLook.set(here.x, s.y + (eye?.look ?? 1.3), here.z));
     camera.updateMatrixWorld();
   }
@@ -1449,13 +1508,14 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
     camera.position.copy(follow);
     camera.lookAt(followLook.set(here.x, top + (eye?.look ?? 1.6), here.z));
     camera.updateMatrixWorld();
-    const cl = cityToLocal(c, camera.position);
-    streetHeard = s.room.update(clock, dt, L.night, dark, s.at, { x: cl.x, y: camera.position.y - s.y, z: cl.z }, s.met);
+    const cl = { ...cityToLocal(c, camera.position), y: camera.position.y - s.y };
+    s.room.clearSight(cl, s.at);
+    streetHeard = s.room.update(clock, dt, L.night, dark, s.at, cl, s.met);
   }
   // --- caves (caves.ts, cave-view.ts, #7564): a cave mouth walks you down into its own scene, as a town's door does.
   // Walk into a wild one at the bottom and its fight starts; you come back out at the mouth.
   interface Down { c: Cave; at: P3; facing: number; y: number; room: CaveRoom; you: Bearer }
-  let down: Down | null = null;
+  let down: Down | null = null, roped = false; // roped: the rope at the back of the show cave has been remarked on
   /** Walks into cave `id` (its mouth's place id) at the mouth. False if there is no such cave or you are somewhere inside. */
   function enterCave(id: string): boolean {
     const c = CAVES.get(id);
@@ -1466,6 +1526,8 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
     scene.add(room.group);
     const mouth = poiById(id);
     if (mouth) hooks.places?.down?.(mouth);
+    if (c.n === ROPED) void import("./inner-view.ts").then((m) => { const r = m.ropeAcross(), at = ropeOf(c); r.position.set(at.x, landing(c, at.x, at.z + 1, c.chambers.at(-1)!.y) ?? c.chambers.at(-1)!.y, at.z); room.group.add(r); });
+    hud.classList.add("in-cave");
     down = { c, at: { ...CAVE_MOUTH }, facing: -Math.PI / 2, y, room, you: new Bearer(bearer?.id ?? NO_ID, room.group, (x, z) => { const h = down?.at.y ?? 0; return landing(c, x, z, h) ?? h; }, colour) };
     group.visible = false; roadEl.hidden = true;
     scene.background = new THREE.Color(c.theme.fog.color); scene.fog = new THREE.Fog(c.theme.fog.color, c.theme.fog.near, c.theme.fog.far);
@@ -1474,7 +1536,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
     toast(`${icon("mountain")} ${esc(c.name)}. Mind the drop.`);
     return true;
   }
-  function dropCave() { const s = down; if (!s) return; down = null; scene.remove(s.room.group); s.you.dispose(); s.room.dispose(); outdoors(); }
+  function dropCave() { const s = down; if (!s) return; down = null; hud.classList.remove("in-cave"); scene.remove(s.room.group); s.you.dispose(); s.room.dispose(); outdoors(); }
   /** Out of the mouth, a few steps onto the open ground, facing away from it. */
   function leaveCave() {
     const s = down, p = s && poiById(s.c.id);
@@ -1491,31 +1553,69 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
     const { fx, sx } = push(keys, stick), mx = Math.sin(yaw) * fx + Math.cos(yaw) * sx, mz = -Math.cos(yaw) * fx + Math.sin(yaw) * sx;
     if (mx || mz) {
       const co = Math.cos(c.yaw), sn = Math.sin(c.yaw), lx = mx * co - mz * sn, lz = mx * sn + mz * co, v = (on("dash") ? 3.5 : PACE.walk) * cavePace(c, s.at) * Math.min(dt, 0.05);
-      s.at = caveStep(c, s.at, lx * v, lz * v); s.facing = Math.atan2(lz, lx);
+      const was = s.at; s.at = caveStep(c, was, lx * v, lz * v); s.facing = Math.atan2(lz, lx);
       if (caveOutside(s.at)) { leaveCave(); return; }
+      if (c.n === ROPED && s.at.z < ropeOf(c).z + CAVE_BODY) s.at = was; // nobody walks through the rope
     }
     clock += dt;
     const met = metAt(c, s.at), g = REGIONS[c.n - 1];
     if (met && g) { hooks.wild(g, { id: met.id, level: met.level }); return; }
+    if (c.n === ROPED) {
+      const r = ropeOf(c), off = Math.hypot(r.x - s.at.x, r.z - s.at.z);
+      if (off < 1.7 && marked(hooks.places?.log() ?? null, c.cache.tape)) { enterInner(); return; }
+      if (off < 2.6 && !roped) { roped = true; toast(esc(INNER.rope), readMs(INNER.rope)); }
+    }
     if (atCache(c, s.at)) { const p = c.cache.tape, first = !marked(hooks.places?.log() ?? null, p), said = first && hooks.places?.reach(p, true); if (said) { toast(`${icon("clapperboard")}${esc(said)}`); s.room.took(); } else { const told = hooks.cases?.ask(`cave:${c.n}`, dark); if (told) toast(`${icon("clapperboard")}${esc(told)}`, readMs(told)); } }
     if (toastUntil && performance.now() > toastUntil) { toastEl.hidden = true; toastUntil = 0; }
     s.you.update(s.at.x, s.at.y, s.at.z, s.facing);
-    s.room.tick(clock, dt);
+    s.room.tick(clock, dt, s.at, daylight(tod())); // the hour goes on outside: its light, and the bats, come and go by it
     const here = caveToWorld(c, s.at);
-    underCam(here.x, s.y + s.at.y, here.z, dt, s.room.group);
+    // out on the ledge and down in the great room you look up into it
+    const hall = c.chambers.find((h) => h.great), vast = hall ? clamp((hall.r + 5 - Math.hypot(s.at.x - hall.x, s.at.z - hall.z)) / 5, 0, 1) : 0;
+    underCam(here.x, s.y + s.at.y, here.z, dt, s.room.group, vast);
+  }
+  // --- the world under the world (inner.ts, #8482): behind the rope at the back of region 8's cave, once its tape is found.
+  // Its code comes when you first go in.
+  let below: InnerWalk | null = null, goingUnder = false, innerVisits: InnerLog | null = null; // innerVisits: what your visits left behind
+  /** Goes under the rope. False if you are somewhere it can't be reached from (a debug handle may call it from the open). */
+  function enterInner(): boolean {
+    if (below || goingUnder || inside || city || delve || lodge || isle || !(group.visible || down)) return false;
+    goingUnder = true;
+    void import("./inner-walk.ts").then((m) => {
+      goingUnder = false;
+      if (below || !(group.visible || down)) return;
+      const g = REGIONS[7]!, mouth = caveOf(8);
+      if (!down && mouth) { me.x = mouth.door.x; me.z = mouth.door.z; me.region = g.n; }
+      dropCave();
+      below = m.walkInner({
+        scene, camera, you: bearer?.id ?? null, colour, shroud: shrouded, hour: () => hourAt(tod()),
+        say: (line) => toast(esc(line), readMs(line)), met: (id, level) => hooks.wild(g, { id, level }), leave: leaveInner,
+        thanked: () => { const said = hooks.places?.reach({ id: "8:inner", n: 8, kind: "tape", name: INNER.tape.title, x: me.x, z: me.z, k: 0, play: INNER.tape }, true); if (said) toast(`${icon("clapperboard")}${esc(said)}`); },
+      }, innerVisits ??= m.innerLog());
+      group.visible = false; roadEl.hidden = true; hud.classList.add("delving"); scene.background = new THREE.Color(0x05080a); scene.fog = new THREE.FogExp2(0x16262a, 0.0042); scene.environmentIntensity = ROOM * 0.12; yaw = 0; snap = true;
+    });
+    return true;
+  }
+  function dropInner() { const s = below; if (!s) return; below = null; s.dispose(); hud.classList.remove("delving"); outdoors(); }
+  /** Back out past the rope: into the show cave's mouth on the open ground. */
+  function leaveInner() {
+    dropInner(); toast(esc(INNER.leave), readMs(INNER.leave));
+    const c = caveOf(8), out = c && caveToWorld(c, { x: 0, z: 3 }), p = c && poiById(c.id);
+    if (p) places.stand(p); // the cave doesn't take you in again until you have walked off and come back
+    if (out) { me.x = out.x; me.z = out.z; facing = Math.atan2(Math.cos(c.yaw), Math.sin(c.yaw)); yaw = Math.PI - c.yaw; }
   }
   /** The camera underground: close behind you at (x, y, z), under the rock, and closer still when a beam or a wall of
    *  `room` would stand between you and it. */
   const sightline = new THREE.Raycaster(), sightTo = new THREE.Vector3();
-  function underCam(x: number, y: number, z: number, dt: number, room: THREE.Object3D) {
-    const full = eye?.back ?? 4.8, up = eye?.up ?? 2.4;
+  function underCam(x: number, y: number, z: number, dt: number, room: THREE.Object3D, vast = 0) {
+    const full = eye?.back ?? 4.8 + vast * 0.6, up = eye?.up ?? 2.4 - vast * 0.5;
     sightline.ray.origin.set(x, y + 1.5, z);
     sightTo.set(-Math.sin(yaw) * full, up - 1.5, Math.cos(yaw) * full); sightline.far = sightTo.length(); sightline.near = 0.35; sightline.ray.direction.copy(sightTo).normalize(); sightline.camera = camera;
     const wall = sightline.intersectObject(room, true).find((h) => h.object instanceof THREE.Mesh && h.object.visible && !(Array.isArray(h.object.material) ? h.object.material[0] : h.object.material)?.transparent);
-    const back = wall ? Math.max(1.2, full * (wall.distance / sightline.far) - 0.35) : full;
-    follow.lerp(new THREE.Vector3(x - Math.sin(yaw) * back, y + (eye?.up ?? 2.4), z + Math.cos(yaw) * back), snap ? 1 : clamp(dt * 6, 0, 1)); snap = false;
+    const near = wall ? Math.max(0.24, wall.distance / sightline.far - 0.07) : 1, back = full * near; // in along its own line, so it never comes up through a low roof
+    follow.lerp(new THREE.Vector3(x - Math.sin(yaw) * back, y + 1.5 + (up - 1.5) * near, z + Math.cos(yaw) * back), snap ? 1 : clamp(dt * 6, 0, 1)); snap = false;
     camera.position.copy(follow);
-    camera.lookAt(followLook.set(x, y + (eye?.look ?? 1.3), z));
+    camera.lookAt(followLook.set(x, y + (eye?.look ?? 1.3 + vast * 1.3), z));
     camera.updateMatrixWorld();
   }
   // --- the dungeon on the way to a lair (locks.ts, lock-view.ts, #8228): walking into a lair whose way is still shut goes
@@ -1588,7 +1688,6 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
   // Walk out along the pier to the boat and it takes you over (hooks.ferry plays the director's lines first): the continent is put
   // away and the island shown in its place, as a town's rooms are, and you land by its first fire. Its own slip takes
   // you back to the port town. Your line-up waits on the pier.
-  const ports = PACKS.filter((p) => p.tier !== "coming-soon").map((p) => { const slip = portSlip(w, p), view = portView(slip); group.add(view.group); return { p, slip, view }; });
   type Port = (typeof ports)[number];
   /** Whether (x, z) is on a port town's pier (walk() lets you out along it over the sea), and where its deck's top is. */
   const onPier = (x: number, z: number) => ports.some((p) => onDock(p.slip, x, z));
@@ -1721,20 +1820,21 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
     return true;
   }
   /** The Book's objective, and how far off it is when it is a place away from the trail. */
-  function goal(): string | undefined {
+  function goal(brief = false): string | undefined {
     const nx = hooks.next?.();
-    if (!nx?.at) return nx?.line;
+    const line = (brief && nx?.short) || nx?.line;
+    if (!nx?.at) return line;
     const dx = nx.at.x - me.x, dz = nx.at.z - me.z, d = Math.hypot(dx, dz);
-    return d < 50 ? nx.line : `${nx.line} ${d < 1000 ? `${Math.round(d / 50) * 50} m` : `${(d / 1000).toFixed(1)} km`} ${COMPASS[(Math.round(Math.atan2(dx, -dz) / (Math.PI / 4)) + 8) % 8]}.`;
+    return d < 50 ? line : `${line} ${d < 1000 ? `${Math.round(d / 50) * 50} m` : `${(d / 1000).toFixed(1)} km`} ${COMPASS[(Math.round(Math.atan2(dx, -dz) / (Math.PI / 4)) + 8) % 8]}.`;
   }
   let goalShown: string | undefined;
   const mapKey = hud.querySelector<HTMLElement>(".map-key")!;
   function drawWhere() {
-    goalShown = goal();
+    goalShown = goal(); const brief = goal(true);
     const g = regionN(me.region), tier = TIER[g.tier], pct = Math.round(explored(seen, g.n) * 100);
     const t = TRAILS.get(g.n), done = hooks.cleared(g.n), b = trekAt.band;
     const sec = t && b ? `<small class="sec">${icon("flag")}${b}/${SECTIONS} ${esc(sections(g)[b - 1]!.name)}${done >= SECTIONS ? "" : ` · ${done} cleared`}</small>` : "";
-    where.innerHTML = `<b>${esc(g.name)}</b>${tier ? `<span class="tier ${g.tier}">${icon("triangle-alert")}${tier}</span>` : beaten.has(g.n) ? `<span class="tier won">arena won</span>` : ""}${goalShown ? `<small class="next">${esc(goalShown)}</small>` : ""}${sec}<small class="seen">${icon("footprints")}${pct}% explored</small>`;
+    where.innerHTML = `<b>${esc(g.name)}</b>${tier ? `<span class="tier ${g.tier}">${icon("triangle-alert")}${tier}</span>` : beaten.has(g.n) ? `<span class="tier won">arena won</span>` : ""}${goalShown ? `<small class="next">${esc(goalShown)}</small>` : ""}${brief && brief !== goalShown ? `<small class="brief">${esc(brief)}</small>` : ""}${sec}<small class="seen">${icon("footprints")}${pct}% explored${TOOLBOX.tools.filter((q) => holds(q.id)).map((q) => `<i class="tool ${q.id}">${icon(q.icon, q.name)}</i>`).join("")}</small>`;
     mapKey.textContent = keymap.get("map").map(keyName).join(" ");
   }
   type MapSize = "small" | "mid" | "big";
@@ -1789,6 +1889,8 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
       ctx.strokeStyle = c.sure ? BLOOD : INK; ctx.lineWidth = 1.2; ctx.setLineDash(c.sure ? [] : [4, 3]);
       ctx.beginPath(); ctx.arc(c.x * k, c.z * k, Math.max(c.r * k, 6), 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
     }
+    // what you are tracking: a ring in the hunt's green, smaller with every sign
+    if (nx?.ring) for (const [lw, c] of [[3.4, PAPER], [1.8, HUNT_INK]] as const) { ctx.strokeStyle = c; ctx.lineWidth = lw; ctx.beginPath(); ctx.arc(nx.ring.x * k, nx.ring.z * k, Math.max(nx.ring.r * k, 6), 0, Math.PI * 2); ctx.stroke(); }
     // the stone to walk to next in each region still to win: a red ring, dark round the outside so it shows on any ground
     for (const n of open) {
       const p = beaten.has(n) ? undefined : TRAILS.get(n)?.stones[hooks.cleared(n)];
@@ -2068,7 +2170,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
     const way = COMPASS[((Math.round(Math.atan2(next.x - l.x, l.z - next.z) / (Math.PI / 4)) % 8) + 8) % 8]!;
     toast(`${says}${icon("map")} From ${l.name}: the trail goes on to the ${way}, ${far > 950 ? `${(far / 1000).toFixed(1)} km` : `${Math.round(far / 10) * 10} m`} off.`, says ? 10_000 : 6000);
   }
-  function travel(n: number) { if (!openRegions(beaten).has(n)) return; dropTown(); dropLodge(); leaveIsle(); Object.assign(me, spawn(n)); onTrail(); snap = true; look(); drawWhere(); drawMap(); arrive(regionN(n)); }
+  function travel(n: number) { if (!openRegions(beaten).has(n)) return; dropTown(); dropLodge(); leaveIsle(); Object.assign(me, spawn(n)); onTrail(); faceRoad(); snap = true; look(); drawWhere(); drawMap(); arrive(regionN(n)); }
 
   // Friends walking the same region (#3663, src/net/online.ts): each one a figure with the Book like you, told apart by
   // the colour and figure of the ground humming under them, their line-up behind and their name over them.
@@ -2169,6 +2271,19 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
     startle: () => life.flushAll(me),
     /** A line in the world's toast: the party's (src/net/online.ts), the Book's; `ms` keeps a long one up longer. */
     note: (html: string, ms?: number) => toast(html, ms),
+    /** A saved place, before the first `show`: you stand there, every door, fire and keeper there waits until you have
+     *  walked off, and what roamed near is scattered. False when it can't be stood on; true once you are out already. */
+    resume(at: Place | undefined): boolean {
+      if (setOff) return true;
+      const p = at && resumeAt(at, openRegions(beaten), hooks.cleared(at.n));
+      if (!at || !p) return false;
+      Object.assign(me, { x: p.x, z: p.z, region: at.n, armed: false }, regionN(at.n).tier === "playable" ? { home: at.n } : {});
+      trekAt.band = bandAt(p.x, p.z); trekAt.armed = false; cityArmed = portArmed = false; crumbs = [];
+      for (const q of POIS.get(at.n) ?? []) if (Math.hypot(q.x - p.x, q.z - p.z) < REACH * 2) places.stand(q);
+      fought = "";
+      return true;
+    },
+    stood,
     /** Walk as the line-up's lead, the rest of it following; an empty line-up is you alone (a new game's Tape 1). */
     show(party: Creature[]) {
       noise = fought;
@@ -2179,17 +2294,21 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
       // your line-up poses every frame (it is right under the camera), with half the IK iterations (#3709's flame graph)
       followers = party.map((p) => { const w = new Walker3d(creature(p.id), group); w.lod(2, 3); return w; });
       onTrail();
+      if (party.length && !setOff) { setOff = true; faceRoad(); }
       scene.background = new THREE.Color(0xa8c8e8); scene.fog = new THREE.Fog(0xa8c8e8, 700, 9000);
       camera.far = 40000; camera.updateProjectionMatrix();
       group.visible = true; hud.hidden = false; snap = true;
+      if (innerVisits?.back) enterInner(); // a fight down there ends down there
       // The first time in, everything is already where it stands; after that, a piece that opened rises.
       refresh(shownOnce); shownOnce = true; look(); drawWhere(); arrive(regionN(me.region));
       if (isle) onIsle(isle); // back from the island's lair: still on the island
       if (opened) { opened = false; toast(`${icon("sparkle")} ${esc(PASSED)}`, lockReadMs(PASSED)); }
     },
     // A fight keeps you on the island (its view put away until show); the boat, travel or a reset take you off it.
-    hide() { dropTown(); dropCave(); dropLodge(); dropLock(); if (isle) isle.view.group.visible = false; group.visible = false; hud.hidden = true; scene.environmentIntensity = ROOM; },
-    get shown() { return group.visible || inside !== null || city !== null || down !== null || delve !== null || lodge !== null || isle !== null; },
+    hide() { stood(); dropTown(); dropCave(); dropInner(); dropLodge(); dropLock(); if (isle) isle.view.group.visible = false; group.visible = false; hud.hidden = true; scene.environmentIntensity = ROOM; },
+    /** A region is rising out of the mist, or about to: the camera is up over it, not with you. */
+    get revealing() { return shot !== null || toReveal.length > 0; },
+    get shown() { return group.visible || inside !== null || city !== null || down !== null || delve !== null || lodge !== null || isle !== null || below !== null; },
     /** Walks into town `id` (a sighting board's place id) as its door does; false if you are in one already. */
     enterTown,
     /** Out of the town's front door onto the street. */
@@ -2219,7 +2338,11 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
     /** Turn the camera in a city: radians from looking in at the gate. */
     faceCity(a: number) { if (city) { yaw = a - city.c.yaw; snap = true; } },
     enterCave, leaveCave,
+    /** The world under the world (inner-walk.ts): in, out, stood at (x, z) looking along `heading` (0 is into it), and how it stands. */
+    inner: { enter: enterInner, leave: () => { if (below) leaveInner(); }, stand: (x: number, z: number, heading = 0) => { const ok = below?.stand(x, z) ?? false; if (ok) yaw = heading; return ok; }, state: () => below?.state() ?? null, hour: (h: number) => { dayOff = ((h - DAWN_HOUR) / 24) * DAY - clock; } },
     standCave(x: number, z: number) { if (!down) return false; const f = floors(down.c, x, z); if (!f.length) return false; down.at = { x, z, y: Math.max(...f) }; snap = true; return true; },
+    /** Turns the camera toward (x, z) in the cave, in its own metres. */
+    faceCave(x: number, z: number) { if (!down) return; const a = caveToWorld(down.c, down.at), b = caveToWorld(down.c, { x, z }); yaw = Math.atan2(b.x - a.x, -(b.z - a.z)); snap = true; },
     /** Into region n's dungeon as its lair's mouth does, and out again. For an agent: stand at (x, z) in it, or in room `k`
      *  with the dungeon as its shortest way would leave it there. */
     enterLock, leaveLock,
@@ -2245,8 +2368,13 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
       hangBubble();
       POOL_LIGHT.value = lerp(1, 0.4, L.night);
       if (!group.visible) tagEl.hidden = true; // indoors: a roamer's name outside doesn't follow you in
+      if (isle || inside || city || down || delve || lodge) walkTitans(dt, true); // what is out there goes on without you
       if (isle) { walkIsle(isle, dt, keys, stick, turn); return; }
-      if (inside || city || down || delve || lodge) walkTitans(dt, true); // what is out there goes on without you
+      if (below) {
+        const on = (k: string) => keys.has(k); yaw += ((on("turnRight") ? 1 : 0) - (on("turnLeft") ? 1 : 0)) * 1.8 * dt + turn; clock += dt;
+        if (toastUntil && performance.now() > toastUntil) { toastEl.hidden = true; toastUntil = 0; }
+        const { fx, sx } = push(keys, stick); below.tick(dt, yaw, fx, sx, on("dash") ? 5.5 : PACE.walk); return;
+      }
       if (inside) { walkInside(inside, dt, keys, stick, turn); return; }
       if (city) { walkCity(city, dt, keys, stick, turn); return; }
       if (down) { walkCave(down, dt, keys, stick, turn); return; }
@@ -2261,15 +2389,16 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
       if (shot && (fx0 || sx0) && shot.t < shot.end - EASE_CAM) shot.t = shot.end - EASE_CAM;
       const held = shot || sailing || titans.taken, fx = held ? 0 : fx0, sx = held ? 0 : sx0;
       speed = 0;
+      float();
       // yaw 0 looks north (-z).
       const mx = Math.sin(yaw) * fx + Math.cos(yaw) * sx, mz = -Math.cos(yaw) * fx + Math.sin(yaw) * sx;
-      // Water slows you to a wade, unless a swimmer in the line-up carries you; a flier glides you down a slope.
+      // Water slows you to a wade, unless you have the canoe or a swimmer in the line-up carries you; a flier glides you down a slope.
       if (mx || mz) {
         facing = Math.atan2(mz, mx);
         const m = Math.hypot(mx, mz), falling = fallV > 0, ahead = falling ? 0 : footY(me.x + (mx / m) * 2, me.z + (mz / m) * 2) - footY(me.x, me.z);
         const road = hereRoad(), down = road && !falling && youY - onFloor(me.x, me.z) < 0.6 ? slideAt(road, me.x, me.z) : undefined, sliding = !!down && (mx * down.x + mz * down.z) / m > 0.5;
         slideV = sliding ? Math.min(SLIDE_V, Math.max(slideV, PACE.walk) + 9 * dt) : 0;
-        const p = pace(on("dash") ? PACE.run * (onRoad(TRAILS.get(me.region), me.x, me.z) ? ROAD_PACE : 1) : PACE.walk, falling ? 0 : waterLevel(me.x, me.z) - footY(me.x, me.z), dark && safeD === 0 ? Math.min(ahead / 2, 0.5) : ahead / 2); // a lit path has steps cut in it: nobody scrambles on one
+        const p = pace(on("dash") ? PACE.run * (!afloat && onRoad(TRAILS.get(me.region), me.x, me.z) ? ROAD_PACE : 1) : PACE.walk, falling ? 0 : waterLevel(me.x, me.z) - footY(me.x, me.z), dark && safeD === 0 ? Math.min(ahead / 2, 0.5) : ahead / 2, afloat); // a lit path has steps cut in it: nobody scrambles on one
         if (p.gait !== gait && (p.gait === "swim" || p.gait === "glide") && !told.has(p.gait)) {
           told.add(p.gait);
           const who = followers.map((f) => f.c).find((c) => travelOf(c).includes(p.gait === "swim" ? "swimmer" : "flier"));
@@ -2351,7 +2480,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
       const caught = dread >= 1 && stalker ? roamers.get(stalker.den)?.c : undefined;
       if (dread >= 1) { dread = 0; stalkerDen = null; }
       const safe = dark && !!tonight && safeD === 0; // on a lit path, at a house or by a fire: nothing touches you
-      const met = caught ?? (!shot && !peace && !safe && !(youY - onFloor(me.x, me.z) > 3) && !titans.on && meet(me, [...roamers.values()].map((r) => r.c), new Set(calm.keys()), dark && !shelter ? NIGHT_MEET_R : undefined));
+      const met = caught ?? (!shot && !peace && !safe && !(youY - onFloor(me.x, me.z) > 3) && !titans.on && meet(me, [...roamers.values()].map((r) => r.c), new Set(calm.keys()), dark && !shelter ? (holds("lamp") ? LAMP_MEET_R : NIGHT_MEET_R) : undefined));
       dreadEl.style.opacity = Math.min(1, Math.max(dread * 1.6, titans.fear * 0.55)).toFixed(3);
       if (met) {
         calm.set(met.den, performance.now() + CALM_MS);
@@ -2363,13 +2492,18 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
       if (toastUntil && performance.now() > toastUntil) { toastEl.hidden = true; toastUntil = 0; }
       const y = standAt(dt);
       atTop(dt, open);
-      bearer?.update(me.x, y, me.z, facing);
+      carry(dt, y);
+      if (bearer) { bearer.sit(kitView.seat()); bearer.update(me.x, y, me.z, facing); }
       // the line behind you is fixed by where you first stood: read off your heading, it would swing round with your first step
       if (!crumbs.length) crumbs.push({ x: me.x, z: me.z, yaw: facing });
       followers.forEach((f, i) => {
         // on something else's land they hang back, and turn to look where it lives
-        const at = alongTrail(crumbs, me.x, me.z, facing, (i + 1) * (1 + 0.67 * grounds.wary));
-        f.update(at.x, (x, z) => footY(x, z, youY + 3), at.z, grounds.turn(at.x, at.z, at.yaw, !speed), dt);
+        const at = alongTrail(crumbs, me.x, me.z, facing, (i + 1) * (1 + 0.67 * grounds.wary) + (afloat ? 2.8 : 0)); // clear of the stern
+        // to the left and right of your heels by turns, never straight behind you: that is where the camera stands
+        const wide = (i % 2 ? 1 : -1) * (1.25 + 0.15 * i) * smoothstep((Math.hypot(at.x - me.x, at.z - me.z) - 0.4) / 2.6); at.x -= Math.sin(at.yaw) * wide; at.z += Math.cos(at.yaw) * wide;
+        // behind the canoe they swim, heads up
+        const deep = body(f.c).height * 0.6;
+        f.update(at.x, (x, z) => afloat ? Math.max(footY(x, z, youY + 3), waterLevel(x, z) - deep) : footY(x, z, youY + 3), at.z, grounds.turn(at.x, at.z, at.yaw, !speed), dt);
       });
       if (keeper) keeper.b.update(keeper.x, Math.max(0, onFloor(keeper.x, keeper.z)), keeper.z, Math.PI / 2, dt);
       const gaze = titans.gaze;
@@ -2416,7 +2550,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
       peaks.visible = me.region === 9 && !isle;
       if (peaks.visible) { peaks.position.set(camera.position.x, 0, camera.position.z); smoke(clock); }
       cedarWater(me.region === PINE_N, dt);
-      if (performance.now() > mapAt) { mapAt = performance.now() + 250; drawMap(); if (seenDirty) saveSeen(); }
+      if (performance.now() > mapAt) { mapAt = performance.now() + 250; drawMap(); if (seenDirty) saveSeen(); if (performance.now() > standBy) stood(); }
     },
     beat(n: number, show = true) {
       const before = openRegions(beaten);
@@ -2426,7 +2560,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
       if (show) toReveal.push(...fresh);
     },
     /** Back from a fight. Lost: on your last arena's doorstep. */
-    afterFight(won: boolean) { if (!won) { sendHome(me); onTrail(); } snap = true; drawTrails(openRegions(beaten)); drawWhere(); drawMap(); },
+    afterFight(won: boolean, by?: { n: number; k: number }) { if (!won) toLit(by); snap = true; drawTrails(openRegions(beaten)); drawWhere(); drawMap(); },
     /** A titan is up near you: no scene, talk or arrival cuts in. */
     get hunted() { return titans.on; },
     /** The titans (titan-view.ts). `summon(id)` brings one up near you now, whatever the hour: an agent's, the palette's
@@ -2481,7 +2615,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
      * (`giant`), the lookouts, lakes, arches and waterfalls, and how high the form stands under you. */
     landform: (n = me.region) => { const g = GIANTS.get(n), at = (p: { x: number; z: number }) => ({ x: Math.round(p.x), z: Math.round(p.z) }); return { n, name: FORMS[n]?.name, rise: +(w.land?.rise(me.x, me.z) ?? 0).toFixed(1), giant: g && at(g), lookouts: LOOKOUTS.filter((l) => l.n === n).map((l) => ({ id: l.id, ...at(l) })), lakes: LAKES.filter((l) => regionAt(l.x, l.z)?.n === n).map((l) => ({ ...at(l), r: Math.round(l.r) })), arches: ARCHES.filter((a) => regionAt(a.x, a.z)?.n === n).map(at), falls: fallsOf(n).slice(0, 5).map((p) => ({ ...at(p), drop: Math.round(p.drop) })) }; },
     trails: () => [...TRAILS.values()].map((t) => ({ n: t.n, stones: t.stones.map((p) => ({ x: +p.x.toFixed(1), z: +p.z.toFixed(1) })) })),
-    reset() { beaten.clear(); save(); seen = newSeen(); saveSeen(); visited.clear(); saveVisited(); arrived.n = 0; toReveal = []; shot = null; calm.clear(); life.reset(); trailLife.reset(); titans.clear(); grounds.reset(); props.reset(); under.reset(); dayOff = 0; travel(1); refresh(); },
+    reset() { setOff = false; innerVisits = null; beaten.clear(); save(); seen = newSeen(); saveSeen(); visited.clear(); saveVisited(); arrived.n = 0; toReveal = []; shot = null; calm.clear(); life.reset(); trailLife.reset(); titans.clear(); grounds.reset(); props.reset(); under.reset(); dayOff = 0; travel(1); refresh(); },
     /** Shows or hides one drawn layer, for an agent telling them apart: "near", "mid", "far" (the ground patches), "nearWater", "midWater", "land", "plants", "precip", "sky", "sea", "volcano" (the Valley of Mexico's two). */
     layer(name: string, on: boolean) {
       const o: Record<string, THREE.Object3D | null> = { relief: relief.mesh, near: near.mesh, mid: mid.mesh, far: far.mesh, nearWater: near.water, midWater: mid.water, land, plants: plants.group, precip, sky, sea, volcano };
@@ -2504,7 +2638,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
       return true;
     },
     /** Sits out the hours until `hour` comes round (alone only: a party's clock is the room's). */
-    waitFor(hour: number) { dayOff += ((((hour - hourAt(tod())) % 24) + 24) % 24 / 24) * DAY; },
+    waitFor(hour: number) { dayOff += ((((hour - hourAt(tod())) % 24) + 24) % 24 / 24) * DAY; L = daylight(tod()); }, // the light too: a story asks if it is dark before the next update
     /** Sets the hour of the day (0 to 24), for an agent's screenshot of dusk or the fireflies. */
     setHour(h: number) { dayOff = ((h - DAWN_HOUR) / 24) * DAY - clock; },
     /** While on, walking into a wild one starts no fight (they still roam): for a measured walk, scripts/walk-budget.ts. */
@@ -2512,7 +2646,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
     /** Every creature walking now: whose it is, where its body is, its heading and speed, and how far (m) its planted feet stand off the ground. */
     walkers: () => [...followers.map((b) => ({ den: "", b })), ...[...roamers].map(([den, { b }]) => ({ den, b }))].map(({ den, b }) => ({ den, id: b.c.id, loaded: b.loaded, ...b.at, off: b.off(den ? onFloor : footY) })),
     /** What is round you, for the soundscape (src/world/ambience.ts). */
-    ambient: (): Ambient => ({ wind: wind(clock), rain: W.rain + W.snow * 0.2, night: L.night, birds: life.birds, flush: streetHeard ? streetHeard.flap : life.flushed, ...(streetHeard && { clack: streetHeard.clack, radio: streetHeard.radio }), startle: trailLife.startled || props.startled, fire: trailLife.fire, shrieks, water: clamp(riverAt(me.x, me.z) * 2.5, 0, 1), pines: me.region === PINE_N ? 1 : 0, hum: me.region === PINE_N ? neonHum(me.x, me.z) : 0, hour: L.hour, ...(inTheOpen() ? { land: grounds.sound() } : {}), ...darkNow() }),
+    ambient: (): Ambient => ({ wind: wind(clock), rain: W.rain + W.snow * 0.2, night: L.night, birds: life.birds, flush: streetHeard ? streetHeard.flap : life.flushed, ...(streetHeard && { clack: streetHeard.clack, radio: streetHeard.radio }), startle: trailLife.startled || props.startled, fire: trailLife.fire, shrieks, stomp: titans.stomp, water: clamp(riverAt(me.x, me.z) * 2.5, 0, 1), pines: me.region === PINE_N ? 1 : 0, hum: me.region === PINE_N ? neonHum(me.x, me.z) : 0, hour: L.hour, ...(inTheOpen() ? { land: grounds.sound() } : {}), ...darkNow() }),
     /** The Book's line for whose land you just walked into, or out of (ground-of.ts); null when there is nothing new. */
     told: () => (inTheOpen() ? grounds.told() : null),
     /** Stands you `metres` short of den `id` (`ground:<n>:<k>`, k from 0) on the way in, looking at it: an agent's way to any ring. False if its region is shut. */
@@ -2524,7 +2658,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
         beaten: [...beaten].sort((a, b) => a - b), open: [...open].sort((a, b) => a - b),
         ground: { loaded: stream.loaded(), tiles: landStats(), patches: { relief: relief.at, near: near.at, mid: mid.at, far: far.at, dirty: [near.dirty, mid.dirty, far.dirty, relief.dirty], lift: +lf(me.x, me.z).toFixed(3), water: +waterLevel(me.x, me.z).toFixed(2), ground: +fineY(me.x, me.z).toFixed(2), drawn: +groundY(me.x, me.z).toFixed(2) } }, section: trekAt.band, wilds: [...roamers.values()].map(({ c }) => ({ id: c.id, level: c.level, x: +c.x.toFixed(1), z: +c.z.toFixed(1) })),
         bearer: bearer && { id: bearer.id, colour: bearer.colour, trail: bearer.stones, gait: bearer.gait }, friends: [...friends].map(([id, o]) => ({ id, colour: o.b.colour, trail: o.b.stones, team: o.team.map((t) => t.c.id) })),
-        plants: plants.spots, far: plants.far, tufts: plants.tufts, litter: litter.pieces, motes: life.motes, wading: waterLevel(me.x, me.z) - fineY(me.x, me.z) > WADE_DEPTH, gait, depth: +(waterLevel(me.x, me.z) - fineY(me.x, me.z)).toFixed(2),
+        plants: plants.spots, far: plants.far, tufts: plants.tufts, litter: litter.pieces, motes: life.motes, wading: waterLevel(me.x, me.z) - fineY(me.x, me.z) > WADE_DEPTH, gait, depth: +(waterLevel(me.x, me.z) - fineY(me.x, me.z)).toFixed(2), tools: { has: hooks.tools?.log()?.tools ?? [], ...kitView.state(), way: wayBack },
         night: tonight && { night: tonight.night, houses: tonight.houses.map((h) => h.id), paths: tonight.paths.length, boss: tonight.boss, safe: +safeD.toFixed(1), dread: +dread.toFixed(2), stalker: stalker?.id ?? null, lamps: lamp[0].count, sounds: darkNow(), gary: gary && { t: +gary.t.toFixed(1), x: +gary.x.toFixed(1), z: +gary.z.toFixed(1), off: !!gary.to, lantern: +lantern(gary.out ?? -1).toFixed(2) } },
         day: { hour: +L.hour.toFixed(2), dark, shelter: shelter?.id ?? null, wind: +wind(clock).toFixed(2), rain: +W.rain.toFixed(2), snow: +W.snow.toFixed(2), mist: +W.mist.toFixed(2) }, life: life.state(), trailLife: trailLife.state(), land: grounds.state(), props: props.state(me, open), under: under.state(), places: places.state(g.n), pines: pines.state(), hunts: places.hunts(g.n),
         lodge: lodge && { id: lodge.l.id, name: lodge.l.s.name, x: +lodge.at.x.toFixed(2), z: +lodge.at.z.toFixed(2), near: lodge.near, members: lodge.l.s.members.map((m) => ({ id: m.id, who: m.who, ...m.at })) },

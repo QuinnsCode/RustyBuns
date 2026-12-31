@@ -259,9 +259,10 @@ describe("safe paths at night", () => {
   });
 
   test("a night path keeps to dry ground: round a river and a bay, never across the sea to an island's fire", async () => {
-    const { WORLD } = await import("../src/world/trail.ts");
+    const { WORLD } = await import("../src/world/trail.ts"), { landscape } = await import("../src/world/landform.ts");
+    const land = landscape({ ...WORLD }); // the ground you walk on, lakes and all, whatever ran before this test
     const paths = REGIONS.flatMap((g) => [0, 1, 2].flatMap((night) => safePaths(g.n, night).paths.map((p) => p.pts.slice(1, -1))));
-    const wet = paths.map((pts) => pts.filter(([x, z]) => !dry(WORLD, x, z)).length / pts.length);
+    const wet = paths.map((pts) => pts.filter(([x, z]) => !dry(land, x, z)).length / pts.length);
     expect(Math.max(...wet)).toBeLessThan(0.15); // a ford over a river, not half a path over the sea (region 3's island house)
     expect(wet.reduce((s, w, i) => s + w * paths[i]!.length, 0) / paths.flat().length).toBeLessThan(0.002); // was 1 in 20, then 1 in 75
   });

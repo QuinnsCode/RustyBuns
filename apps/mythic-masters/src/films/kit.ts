@@ -21,7 +21,8 @@ export const mix = (a: P, b: P, k: number): P => [lerp(a[0], b[0], k), lerp(a[1]
 /** A camera at an instant: `fov` is the lens (vertical degrees), `roll` a tilt in radians, `lens` what it is sharp on (src/lens.ts; none: sharp all through). */
 export interface Cam { from: P; at: P; fov?: number; roll?: number; lens?: Look }
 /** One shot: where the camera is and who does what, `u` 0 to 1 through it, `s` seconds into it. */
-export interface Take { cam: (u: number, s: number) => Cam; act: (u: number, s: number, dt: number) => void }
+/** `tall`: the screen is taller than it is wide, so a shot can frame itself for a phone. */
+export interface Take { cam: (u: number, s: number, tall: boolean) => Cam; act: (u: number, s: number, dt: number) => void }
 export type Film = Record<Part, readonly Take[]>;
 
 /** The heading from one spot to another (0 is +x, as the beasts and you face). */

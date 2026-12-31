@@ -27,6 +27,10 @@ export const FULL_FLEET: Fleet = {
 /** Seconds before the Liberation flagship (its first carrier) can jump. */
 export const JUMP = { battle: 280, armada: 390 };
 
+/** A finished base at strength 2, in points. It outlasts the jump: a flagship that never launches can have the bastion
+ *  down by 178 s and be raking by 240 s, and this takes its guns 50 s, so the carrier is away first (#8449). */
+const BASE = 4000;
+
 export type BattleKind = "assault" | "seize" | "strike";
 
 export interface BattleSpec {
@@ -78,7 +82,7 @@ export function battle(spec: BattleSpec): World {
   // A cagey captain probes and falls back here, and not yet in the Chase (#6892).
   w.cageyProbes = true;
   w.supply = { navy: START_SUPPLY, rim: START_SUPPLY };
-  w.planet = { name: spec.planet ?? "Vael", x: 1400 * K, z: 0, r: 420, base: 2600 * (spec.kind === "strike" ? 0.45 : spec.kind === "seize" ? 0.6 : 1) * (0.7 + spec.strength * 0.15), baseMax: 0 };
+  w.planet = { name: spec.planet ?? "Vael", x: 1400 * K, z: 0, r: 420, base: BASE * (spec.kind === "strike" ? 0.45 : spec.kind === "seize" ? 0.6 : 1) * (0.7 + spec.strength * 0.15), baseMax: 0 };
   w.planet.baseMax = w.planet.base;
   w.lane = { x: -150 * K, z: 1250 * K };
   const ground = spec.ground === undefined ? QUICK_GROUND : spec.ground;

@@ -80,6 +80,8 @@ export interface Weather { rain: number; snow: number; mist: number }
 const WET: Partial<Record<Biome, number>> = { rainforest: 1, swamp: 0.9, jungle: 0.9, forest: 0.6, coast: 0.6, lake: 0.55, river: 0.55, "pine-barrens": 0.45, highlands: 0.5, valley: 0.4, mountains: 0.5, island: 0.5, plains: 0.3, savanna: 0.2, steppe: 0.2, tundra: 0.5, desert: 0 };
 const COLD: ReadonlySet<Biome> = new Set(["tundra", "mountains"]);
 const MISTY: ReadonlySet<Biome> = new Set(["lake", "swamp", "river", "forest", "rainforest", "pine-barrens", "valley"]);
+/** A biome's weather in a word, for the Book's clues (src/quests.ts): what `weather` does there most. */
+export const skyOf = (biome: Biome): "cold" | "wet" | "misty" | "dry" => (COLD.has(biome) ? "cold" : (WET[biome] ?? 0.4) >= 0.9 ? "wet" : MISTY.has(biome) ? "misty" : "dry");
 export function weather(t: number, biome: Biome, hour = hourAt(t)): Weather {
   const front = smooth1(t / 420, 91) * 0.7 + smooth1(t / 95, 92) * 0.3, wet = WET[biome] ?? 0.4;
   const fall = clamp((front - (1 - wet * 0.55)) / 0.25, 0, 1);

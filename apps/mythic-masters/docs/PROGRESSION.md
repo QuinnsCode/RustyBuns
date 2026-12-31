@@ -17,6 +17,11 @@ The rules a player lives under, each written once with its numbers read from the
   (`sections`, `clearSection` in `src/journey.ts`; `src/world/trail.ts`; lairs in `src/pockets.ts`)
 - **Beating the mythic** marks the region beaten. That opens the road to **every neighbouring region** and adds a
   line-up slot (3 to start, 5 at most: `PARTY_FIRST`, `PARTY_MAX`). (`reach`, `slots`)
+- **Rivals.** The Second Opinion wait in section 4 of every region, except the Pine Barrens: there they turn up before
+  the first stone as soon as you have won a fight. Walk past them for three stones and they are in section 4 after all.
+  (`crewK`, `wonOnce` in `src/road.ts`)
+- **Hunts.** Any creature you may bind and don't hold can be tracked in a section that is open. It opens nothing and
+  blocks nothing; it makes the bind easier. (`src/world/tracks.ts`; everything open now is `quests` in `src/quests.ts`)
 - **Gates.** Some roads also need a beast in the line-up: a **flier** (archetype `flyer`) for region 2 and the Andes
   (13), a **swimmer** (first field `tide`) for 10-12 and 14-16. The Valley of Mexico (9) needs no beast: its
   road waits on the Ozarks' mythic, from whichever side you come. (`GATES`, `travelOf`, `WAITS`)

@@ -1,6 +1,6 @@
 // One headless Chrome (scripts/chrome.ts) and the app's vite dev server for a test file's page journeys: `useBrowser()`
-// starts both before the file's tests and stops them after; `chrome` and `vite` fill in once it has. The linux-arm64 and
-// Windows drop runners have no Chrome (#5553), so a page test runs `test.skipIf(!hasChrome)`, as the others do.
+// starts both before the file's tests and stops them after; `chrome` and `vite` fill in once it has. A desktop
+// build runs with none (CHROME=none, `noBrowser` in scripts/ci-apps.ts), so a page test runs `test.skipIf(!hasChrome)`, as the others do.
 import { afterAll, afterEach, beforeAll } from "bun:test";
 import { existsSync } from "node:fs";
 import { join } from "node:path";

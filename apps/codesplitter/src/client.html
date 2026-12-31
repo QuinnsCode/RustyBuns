@@ -1365,7 +1365,7 @@ const bareFailure = (status) => status === 401 || status === 403 ? "This page lo
 const apiCall = async (path, body, method, headers = {}) => {
   const r = await fetch("/api" + path, body === undefined && !method ? {} : { method: method || "POST", headers: { "content-type": "application/json", ...headers }, body: body === undefined ? undefined : JSON.stringify(body) });
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw Object.assign(new Error(j.error || j.message || bareFailure(r.status)), { failure: { status: r.status, method: method || "POST", path }, retryAfter: j.retryAfter });
+  if (!r.ok) throw Object.assign(new Error(j.error || j.message || bareFailure(r.status)), { failure: { status: r.status, method: method || "POST", path }, tag: j.tag, retryAfter: j.retryAfter });
   // A place in a limit's line is an object; a deploy's own {queued: true} (a commit landing mid-run) isn't one.
   return r.status === 202 && typeof j.queued === "object" && j.queued ? inLine(j.queued) : j;
 };
@@ -1566,6 +1566,19 @@ function showNet(b) {
   if (!el) { el = document.createElement("div"); el.id = "net"; el.setAttribute("role", "status"); document.body.append(el); }
   el.className = "net " + b.kind;
   el.innerHTML = `${glyph(b.icon)}<span>${esc(b.text)}</span>`;
+}
+/**
+ * The live-updates script, or null when it won't load (#8517): what the page has drawn stays, with a line saying updates
+ * are off. A page the person has already left says nothing.
+ */
+async function pageSocket() {
+  const turn = routeN;
+  try { return await import("/page-socket.js"); }
+  catch (err) {
+    console.warn("live updates are off:", err);
+    if (turn === routeN) showNet({ icon: "cloud-off", text: "Live updates are off. Reload to retry.", kind: "offline" });
+    return null;
+  }
 }
 function toast(msg, ms = 2400) { ui.toast(msg, ms).setAttribute("aria-hidden", "true"); announce(msg); }
 /**
@@ -3378,7 +3391,7 @@ function oneRead(read, ms = 50) {
  */
 function watchRuns(owner, repo, draw, reread) {
   let cur = [], shut = false;
-  const open = new Map(), io = import("/page-socket.js");
+  const open = new Map(), io = pageSocket();
   const heard = (m) => {
     if (m.t === "run") {
       const x = cur.find((r) => r.id === m.run.id);
@@ -3395,11 +3408,11 @@ function watchRuns(owner, repo, draw, reread) {
     cur = rs;
     const going = new Set(rs.filter((x) => x.status === "running" || x.pending).map((x) => x.thread ?? x.id));
     for (const [t, sock] of open) if (!going.has(t)) { sock.close(); open.delete(t); }
-    const { liveSocket } = await io;
-    if (shut) return;
+    const kit = await io;
+    if (shut || !kit) return;
     for (const t of going) {
       if (open.has(t)) continue;
-      open.set(t, liveSocket({
+      open.set(t, kit.liveSocket({
         open: () => new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/api/repos/${owner}/${repo}/agents/${t}/thread/ws?watch=1`),
         onMessage: (data) => { let m; try { m = JSON.parse(data); } catch { return; } heard(m); },
         onNet: () => {},
@@ -6472,7 +6485,7 @@ const views = {
         catch (err) {
           // The connection is down (a deploy restarts it): your text stays here and goes again, with the rev it was
           // based on, once the file is back and read afresh. A conflict then takes the path below.
-          if (!err.failure && (err.offline || err instanceof TypeError) && ops[0].kind !== "insert" && inp.isConnected) {
+          if (live && !err.failure && (err.offline || err instanceof TypeError) && ops[0].kind !== "insert" && inp.isConnected) {
             say("Saving when the file is back…", false);
             return live.later(() => inp.isConnected ? save(ops) : undefined);
           }
@@ -6699,8 +6712,8 @@ const views = {
       };
       if (!fireTimer) tick();
     };
-    const { liveSocket, netBanner } = await import("/page-socket.js");
-    const connect = () => {
+    const kit = await pageSocket();
+    const connect = ({ liveSocket, netBanner }) => {
       const l = live = socket = liveSocket({
         open: () => new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/api${base}/ws${q}`),
         onMessage: (data) => onMessage({ data }),
@@ -6758,7 +6771,7 @@ const views = {
       if (msg.applied.some((a) => a.op.kind !== "delete") && $("#gitmap")?.dataset.repo === `${owner}/${repo}`) $("#gitmap").beat?.(msg.applied.length);
       schedule(msg.applied.map((a) => a.line));
     };
-    connect();
+    if (kit) connect(kit);
     fileLeave = () => { fileMemo.delete(memoKey(branch)); fileMemo.set(memoKey(branch), { doc, commits: shownCommits }); if (fileMemo.size > 40) fileMemo.delete(fileMemo.keys().next().value); };
     // Painted from the last visit: read it afresh and swap in whatever moved since.
     if (stale) Promise.all([api(`${base}/file${q}`), api(`${base}/commits${q}`)]).then(([d, cs]) => {
@@ -9140,9 +9153,15 @@ async function route() {
     // A view still finishing after the page moved on (an await, then the next page drew) finds its elements gone and throws:
     // that is not an error on the page now shown, so leave it be.
     if (turn !== routeN) return drawn();
-    const b = err.onBranch;
-    app.innerHTML = `<div class="wrap" style="padding-top:24px"><h1 class="sr">Couldn't open this page</h1><div class="box"><div class="body">${esc(err.message)}${b ? ` on branch <code>${esc(b[2])}</code> <button class="btn" id="err-main">${icon("undo-2")}Back to main</button>` : ""}</div></div></div>`;
+    const wait = err.tag === "StillCopying", b = wait ? null : err.onBranch;
+    app.innerHTML = `<div class="wrap" style="padding-top:24px"><h1 class="sr">${wait ? "Still copying this repo in" : "Couldn't open this page"}</h1><div class="box"><div class="body">${esc(err.message)}${wait ? ". This page opens by itself once it lands." : ""}${b ? ` on branch <code>${esc(b[2])}</code> <button class="btn" id="err-main">${icon("undo-2")}Back to main</button>` : ""}</div></div></div>`;
     if (b) { $("#err-main").addEventListener("click", () => { pickBranch(b[0], b[1], null); route(); }); icons(); }
+    // Ask the one read that was refused again, as often as the levels page does, and draw once the answer changes.
+    const again = () => { levelPoll = setTimeout(async () => {
+      const still = await api(err.failure.path).then(() => false, (e) => e.tag === "StillCopying");
+      if (turn === routeN) still ? again() : route();
+    }, 5000); };
+    if (wait) again();
   }
   window.scrollTo(0, 0);
   drawRail();

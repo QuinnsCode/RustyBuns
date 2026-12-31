@@ -109,6 +109,17 @@ final class Scene3D {
             let tall = Float(p.tall)
             root.addChild(part(.generateBox(size: [0.5 * s, tall * 0.35, 0.5 * s]), Palette.bark, [0, tall * 0.175, 0]))
             root.addChild(part(.generateSphere(radius: 1), Palette.leaf(p.kind), [0, tall * 0.6, 0], [tall * 0.16, tall * 0.4, tall * 0.16]))
+        case "oak", "juniper":
+            let tall = Float(p.tall)
+            root.addChild(part(.generateBox(size: [0.4 * s, tall * 0.5, 0.4 * s]), Palette.bark, [0, tall * 0.25, 0]))
+            root.addChild(part(.generateSphere(radius: 1), Palette.leaf("bush"), [0, tall * 0.65, 0], [1.6 * s, tall * 0.35, 1.6 * s]))
+        case "column":
+            let tall = Float(p.tall)
+            root.addChild(part(.generateBox(size: [1.7 * s, tall + 2, 1.7 * s]), Palette.rock, [0, tall / 2 - 1, 0]))
+        case "balanced":
+            root.addChild(part(.generateBox(size: [1.3 * s, 4.2 * s, 1.3 * s]), Palette.rock, [0, 0.1 * s, 0]))
+            root.addChild(part(.generateSphere(radius: 1.5 * s), Palette.rock, [0, 3.5 * s, 0]))
+        case "agave": root.addChild(part(.generateSphere(radius: 1), Palette.cactus, [0, 0.2 * s, 0], [0.6 * s, 0.4 * s, 0.6 * s]))
         case "saguaro", "cactus":
             let tall = Float(max(p.tall, 0.6))
             root.addChild(part(.generateBox(size: [0.5 * s, tall, 0.5 * s]), Palette.cactus, [0, tall / 2, 0]))
