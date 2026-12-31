@@ -32,7 +32,7 @@ import { byToken, mint } from "./tokens.ts";
 import { esc } from "./util.ts";
 
 /** The parts of @rustybuns/util a game may import when it plays from its repo: built by build.ts into /play-kit/<name>.js. */
-export const KIT = ["index", "commands", "dmath", "dom", "eqosys", "guard", "keys", "palette", "quality", "tutorial"] as const;
+export const KIT = ["index", "commands", "dmath", "dom", "eqosys", "guard", "keys", "palette", "quality", "steps", "tutorial"] as const;
 const UTIL = "@rustybuns/util";
 /** The most text one file of a game holds, and the biggest picture, sound or model it serves. */
 export const TEXT_MAX = 1_000_000, BINARY_MAX = 5_000_000;
