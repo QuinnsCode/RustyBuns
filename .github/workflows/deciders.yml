@@ -1,0 +1,30 @@
+# Issue #8639: trains the tiny wing network against itself and compares it with the hand-written mind, on GitHub's free
+# runners. Only on its own branch, only when its files change. No secrets, no cloud model.
+name: deciders
+on:
+  push:
+    branches: [office/deciders]
+    paths: ["apps/fleet-commander/scripts/decide/**", ".github/workflows/deciders.yml"]
+
+concurrency: { group: deciders, cancel-in-progress: true }
+
+permissions:
+  contents: read
+
+jobs:
+  train:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults: { run: { working-directory: apps/fleet-commander } }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with: { bun-version: "1.4.3" }
+      - run: bash scripts/ci-install.sh
+        working-directory: .
+      - run: bun scripts/decide/bench.ts --seeds 60 | tee -a "$GITHUB_STEP_SUMMARY"
+      - run: bun scripts/decide/train.ts --minutes 25 --seed 1 --out net.json
+      - run: bun scripts/decide/bench.ts --seeds 60 --net net.json | tee -a "$GITHUB_STEP_SUMMARY"
+      - run: bun scripts/decide/bench.ts --same --net net.json
+      - run: bun scripts/decide/bench.ts --show 1 --net net.json
+      - run: cat net.json
