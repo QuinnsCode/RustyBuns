@@ -64,6 +64,17 @@ test("two adds at once both get in, and run one after the other in the order the
   expect(readFileSync(join(root, "out/b.txt"), "utf8")).toBe("made by b\n");
 });
 
+// #8180: a push that can't finish in its five minutes was sent again forever, all night, each try leaving its data on Bob.
+test("an add whose push keeps failing while Bob answers stops after 3 tries and queues nothing", async () => {
+  const before = jobs().length, said: string[] = [];
+  let pushes = 0;
+  const failing: Bob = { ...bob, push: async () => { pushes++; return 1; } };
+  await expect(add(failing, root, sha, job("stuck"), { log: (l) => said.push(l), every: 1 })).rejects.toThrow("not queued: Bob answers, but 3 pushes in a row");
+  expect(pushes).toBe(3);
+  expect(said).toHaveLength(2);
+  expect(jobs()).toHaveLength(before);
+});
+
 test("only one drainer takes jobs", async () => {
   const stop = new AbortController(), said: string[] = [];
   const first = drain(bobDir, stop.signal, { every: 20, blender, log: () => {} });

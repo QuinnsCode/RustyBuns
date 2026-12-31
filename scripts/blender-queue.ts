@@ -457,4 +457,4 @@ async function main(argv: string[]): Promise<number> {
 }
 
 help(import.meta.path);
-if (import.meta.main) process.exit(await main(process.argv.slice(2)));
+if (import.meta.main) process.exit(await main(process.argv.slice(2)).catch((e: Error) => { console.error(e.message); return 1; }));

@@ -275,8 +275,8 @@ export async function pushTo(b: Builder, path: string, sha: string, ref: string,
     await stream(caught, "catch up", true);
     if (late) return 1;
     const push = Bun.spawn(["nice", "git", "push", "-q", `${b.host}:${b.dir}/${path}`, `+${sha}:${ref}`], {
-    cwd, stdout: "inherit", stderr: "inherit", env: { ...process.env, GIT_SSH_COMMAND: b.ssh.join(" ") },
-  });
+      cwd, stdout: "inherit", stderr: "inherit", env: { ...process.env, GIT_SSH_COMMAND: b.ssh.join(" ") },
+    });
     going = push;
     return await push.exited;
   } finally { clearTimeout(hung); unlock(); }

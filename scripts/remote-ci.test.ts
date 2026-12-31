@@ -1,11 +1,11 @@
 import { expect, test } from "bun:test";
-import { chmodSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, utimesSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, statSync, utimesSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { menu, readRuns } from "./builder-bar.ts";
 import { board, events, expected, GATHER, parseShot, view, type Shot, type SwarmQueue } from "./builder-board.ts";
 import { runScoped } from "../packages/cli/src/lifecycle.ts";
 import { load } from "./remote-ci-run.ts";
-import { battery, ciJobs, cutOff, jobScript, main, outcome, parseJobs, passedFile, passes, plan, recordPass, remoteScript, snapshot, targetedJobs, TYPECHECK, type Valve } from "./remote-ci.ts";
+import { battery, ciJobs, cutOff, jobScript, main, outcome, parseJobs, passedFile, passes, plan, pushTo, recordPass, remoteScript, snapshot, targetedJobs, TYPECHECK, type Valve } from "./remote-ci.ts";
 
 const AC = "Now drawing from 'AC Power'\n -InternalBattery-0 (id=1)\t100%; charged; 0:00 remaining present: true";
 const DRAIN = (pct: number) => `Now drawing from 'Battery Power'\n -InternalBattery-0 (id=1)\t${pct}%; discharging; 3:10 remaining present: true`;
@@ -219,6 +219,54 @@ test("after a run the slot keeps its commit, so the next push packs only what is
     expect(readdirSync(`${root}/rb`)).toEqual([]); // the push lock is given back
   } finally {
     process.env = saved;
+  }
+}, 30000);
+
+// #8180: the Blender queue's checkout on Bob fell 160 commits behind, so every push packed 650 MB, was killed at five
+// minutes, left its data there and was sent again, all night. Bob here is a temp folder and his ssh a local sh.
+test("a push to a repo of Bob's that fell behind takes what slot-1 has and sends only the rest, and clears day-old leftovers while no push is coming in", async () => {
+  const root = mkdtempSync(`${tmpdir()}/remote-ci-behind-`), work = `${root}/work`, ssh = `${root}/ssh`, behind = `${root}/builder/blender/repo`;
+  const env = { ...process.env, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@t", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@t" };
+  const commit = async (file: string, size: number) => {
+    await Bun.write(`${work}/${file}`, crypto.getRandomValues(new Uint8Array(size))); // nothing a pack can shrink
+    return (await Bun.$`git add -A && git commit -qm ${file} && git rev-parse HEAD`.cwd(work).env(env).text()).trim();
+  };
+  mkdirSync(work);
+  await Bun.$`git init -q`.cwd(work);
+  await commit("one.bin", 100);
+  await Bun.$`git clone -q ${work} ${behind}`;
+  await commit("big.bin", 60_000);
+  await Bun.$`git clone -q ${work} ${root}/builder/slot-1`;
+  // what a push sends is counted on its way in; pgrep answers from a file: 1 is no push coming in, 0 is one
+  await Bun.write(ssh, `#!/bin/sh\nshift\nexport PATH="${root}/bin:$PATH"\ncd "${root}"\ncase "$*" in *git-receive-pack*) tee -a "${root}/sent" | sh -c "$*";; *) exec sh -c "$*";; esac\n`);
+  await Bun.write(`${root}/bin/pgrep`, `#!/bin/sh\nexit $(cat "${root}/pgrep-says")\n`);
+  chmodSync(ssh, 0o755);
+  chmodSync(`${root}/bin/pgrep`, 0o755);
+  const objects = `${behind}/.git/objects`, left = () => readdirSync(objects).filter((d) => d.startsWith("tmp_")).sort();
+  const leave = (name: string, hours: number) => { const t = new Date(Date.now() - hours * 3600_000); mkdirSync(`${objects}/${name}`); utimesSync(`${objects}/${name}`, t, t); };
+  leave("tmp_objdir-incoming-old", 30);
+  leave("tmp_objdir-incoming-new", 1);
+  const push = async (sha: string, ref: string, pgrep: number) => {
+    await Bun.write(`${root}/pgrep-says`, `${pgrep}`);
+    const was = statSync(`${root}/sent`, { throwIfNoEntry: false })?.size ?? 0;
+    expect(await pushTo({ host: "max", dir: `${root}/builder`, ssh: [ssh] }, "blender/repo", sha, ref, work)).toBe(0);
+    expect((await Bun.$`git rev-parse ${ref}`.cwd(behind).text()).trim()).toBe(sha);
+    return statSync(`${root}/sent`).size - was;
+  };
+  const saved = { ...process.env };
+  Object.assign(process.env, env, { GIT_SSH_VARIANT: "simple", RUSTYBUNS_HOME: `${root}/rb` });
+  try {
+    expect(await push(await commit("small.bin", 100), "refs/blender/a", 0)).toBeLessThan(5_000); // not big.bin's 60 KB
+    expect(left()).toEqual(["tmp_objdir-incoming-new", "tmp_objdir-incoming-old"]); // a push is coming in: nothing goes
+    await push(await commit("two.bin", 100), "refs/blender/b", 1);
+    expect(left()).toEqual(["tmp_objdir-incoming-new"]);
+    // slot-1 gone: the push still goes through, whole
+    await Bun.$`mv ${root}/builder/slot-1 ${root}/builder/away`;
+    expect(await push(await commit("more.bin", 60_000), "refs/blender/c", 1)).toBeGreaterThan(60_000);
+    expect(readdirSync(`${root}/rb`)).toEqual([]); // the push lock is given back
+  } finally {
+    process.env = saved;
+    await Bun.$`rm -rf ${root}`.quiet();
   }
 }, 30000);
 
