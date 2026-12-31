@@ -7,8 +7,8 @@ export const CRATES: Box[] = [
   { cx: 330, cz: 250, hw: 34, hd: 34, turn: -0.3 },
   { cx: 120, cz: 270, hw: 16, hd: 50, turn: 0.2 },
 ];
-export const POND = [[430, 60], [590, 60], [590, 210], [530, 210], [530, 130], [430, 130]] as const;
-export const PATH = [[20, 200], [250, 180], [400, 320], [620, 290]] as const;
+export const POND: readonly (readonly [number, number])[] = [[430, 60], [590, 60], [590, 210], [530, 210], [530, 130], [430, 130]];
+export const PATH: readonly (readonly [number, number])[] = [[20, 200], [250, 180], [400, 320], [620, 290]];
 
 /** Walk by (dx, dz), sliding round the crates, in moves no longer than half your radius. */
 export function walk(p: { x: number; z: number }, dx: number, dz: number): void {
