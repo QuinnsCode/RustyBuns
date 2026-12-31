@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { arr, nul, num, obj, str } from "@rustybuns/util/guard";
 import { asksIn, HELP_MS, light, QUIET_MS } from "../src/maker/light.ts";
+import { begun, edit, readWorld } from "../src/maker/world.ts";
 import { buildPlayKit } from "../src/play-kit.ts";
 import { local } from "./app-kit.ts";
 import { closeView, openView, pageServer } from "./webview.ts";
@@ -36,6 +37,21 @@ test("the first asks are the game's own: three from a new game's AGENTS.md, none
   expect(asksIn('# Moon Golf\n\n**"Shout"** is what the moon does.\n\n## Friends\n\nnone')).toEqual([]);
 });
 
+test("an edit in World keeps all that the panel doesn't know, and never moves the wrong thing", () => {
+  // A new game's own file: a place with nothing in it yet, so World stays out of sight.
+  const fresh = read("content/world.json");
+  expect(begun(readWorld(fresh))).toBe(false);
+  // Its agent gave it weather, a boat and a name; the maker moves the boat.
+  const text = JSON.stringify({ kinds: ["house", "boat"], weather: { snow: 2 }, things: [{ kind: "house", x: 0.2 }, { kind: "boat", x: 0.5, name: "Gran's" }] });
+  const moved = edit(text, { do: "change", at: 1, was: "boat", to: { x: 0.9 } })!;
+  expect(JSON.parse(moved)).toEqual({ kinds: ["house", "boat"], weather: { snow: 2 }, things: [{ kind: "house", x: 0.2 }, { kind: "boat", x: 0.9, name: "Gran's" }] });
+  // The agent took the house out meanwhile, so what was second is first: nothing is changed.
+  const since = edit(moved, { do: "remove", at: 0, was: "house" })!;
+  expect(edit(since, { do: "remove", at: 0, was: "house" })).toBeNull();
+  // A file nobody can read is left as it is.
+  expect(edit("{ things: oops", { do: "hour", hour: 3 })).toBeNull();
+});
+
 const browser = typeof Bun.WebView === "function";
 let call: Awaited<ReturnType<typeof local>>, server: ReturnType<typeof Bun.serve>, view: InstanceType<typeof Bun.WebView>, dir = "";
 const at = "/api/repos/ana/moon-golf";
@@ -47,7 +63,7 @@ beforeAll(async () => {
   const send = (path: string, body: unknown) => call("ana", path, { method: "POST", body: JSON.stringify(body) });
   await send("/api/login", { name: "ana" });
   await send("/api/repos", { name: "moon-golf", visibility: "public" });
-  for (const path of ["AGENTS.md", "index.html", "package.json", "content/first-screen.json", "src/eqosys.ts", "src/game.ts", "src/main.ts", "src/style.css"])
+  for (const path of ["AGENTS.md", "index.html", "package.json", "content/first-screen.json", "content/world.json", "src/eqosys.ts", "src/game.ts", "src/main.ts", "src/scene.ts", "src/style.css"])
     await send(`${at}/files`, { path, content: read(path).replaceAll("Starter Game", "Moon Golf").replaceAll("starterGame", "moonGolf") });
   if (!browser) return;
   const built = await Bun.build({ entrypoints: [join(src, "make-page.ts")], target: "browser", format: "esm" });
@@ -110,6 +126,29 @@ test.skipIf(!browser)("a maker's first minutes: the game plays, one line to copy
   await ev("window.maker.look()");
   expect((await state()).light).toBe("none");
   expect((await call(null, `${at}/play-guide`, auth)).status).toBe(401);
+});
+
+test.skipIf(!browser)("World shows itself when the game has a place: put a house in, move it, and what the agent added since stays", async () => {
+  const file = async () => JSON.parse(await (await call(null, `${at}/play/content/world.json?source`)).text());
+  await ev("window.maker.look()");
+  // Nothing in the place yet, so there is only Play, and Cmd+K opens World early.
+  expect(await ev(`document.querySelector("nav").hidden`)).toBe(true);
+  await ev(`window.__commands.run("maker_world")`);
+  await until(`!document.querySelector("nav").hidden && window.maker.state().space === "world"`, "World");
+  await press("house");
+  await until(`document.querySelector("#next h2")?.textContent === "The house"`, "the house, picked");
+  // Its agent saves a tree at the same moment.
+  const now = await file();
+  expect((await call("ana", `${at}/play/content/world.json`, { method: "PUT", body: JSON.stringify({ ...now, things: [...now.things, { kind: "tree", x: 0.8 }] }) })).status).toBe(200);
+  await ev(`(() => { const s = document.querySelector('#next input[type="range"]'); s.value = "0.1"; s.dispatchEvent(new Event("change")); })()`);
+  await until(`window.maker.state().world.things.length === 2`, "both of them");
+  await until(`document.querySelector(".said").textContent.startsWith("Saved")`, "saved");
+  expect((await file()).things).toEqual([{ kind: "house", x: 0.1 }, { kind: "tree", x: 0.8 }]);
+  await press("Done");
+  await press("tree");
+  await press("Take it out");
+  await until(`window.maker.state().world.things.length === 1`, "the tree gone");
+  expect((await file()).things).toEqual([{ kind: "house", x: 0.1 }]);
 });
 
 test("someone who can't change the game is told so, not shown a key", async () => {

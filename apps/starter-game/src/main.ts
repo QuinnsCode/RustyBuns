@@ -216,7 +216,7 @@ const words = (id: string) => $(id).textContent?.trim() ?? "";
 addCommands([
   howToPlay(PREFIX, () => ({ goal: words("goal"), desktop: words("desktop"), phone: words("phone"), first: `Press ${words("play")}.` })),
   { name: `${PREFIX}_start`, title: "Start a round", group: "Play", description: "Start a new round (the Play button). Answers with the state.", execute: () => { play(); return harness.state(); } },
-  { name: `${PREFIX}_state`, title: "Look at the round", group: "Play", description: "The round now: phase (menu, play, over), score, lives, seconds in, the basket's x (0..400), stars falling, the eqosys sign-in, the progress kept on the account (best, rounds), and the party.",
+  { name: `${PREFIX}_state`, title: "Look at the round", group: "Play", description: "The round now: phase (menu, play, over), score, lives, seconds in, the basket's x (0..400), stars falling, the place (its hour, what stands in it), the eqosys sign-in, the progress kept on the account (best, rounds), and the party.",
     annotations: { readOnlyHint: true }, execute: () => harness.state() },
 ]);
 mountPalette();

@@ -28,12 +28,12 @@ export function edit(text: string, e: Edit): string | null {
     if (!isRecord(now) || now.kind !== e.was) return null;
     if (e.do === "remove") things.splice(e.at, 1); else things[e.at] = { ...now, ...e.to };
   }
-  return print({ ...file, ...(e.do === "hour" && { hour: e.hour }), things });
+  return print(Object.entries({ ...file, ...(e.do === "hour" && { hour: e.hour }), things }));
 }
 
 /** One line for each setting and each thing. */
-function print(file: Record<string, unknown>) {
+function print(settings: [string, unknown][]) {
   const line = (v: unknown) => JSON.stringify(v, null, 1).replace(/\n\s*/g, " ");
-  const rows = Object.entries(file).map(([k, v]) => `  ${JSON.stringify(k)}: ${k === "things" && Array.isArray(v) && v.length ? `[\n${v.map((t) => `    ${line(t)}`).join(",\n")}\n  ]` : line(v)}`);
+  const rows = settings.map(([k, v]) => `  ${JSON.stringify(k)}: ${k === "things" && Array.isArray(v) && v.length ? `[\n${v.map((t) => `    ${line(t)}`).join(",\n")}\n  ]` : line(v)}`);
   return `{\n${rows.join(",\n")}\n}\n`;
 }
