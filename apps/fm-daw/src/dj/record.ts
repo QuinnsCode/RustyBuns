@@ -101,7 +101,7 @@ export class SetRecorder {
     return new Promise((done) => {
       rec.onstop = () => {
         const type = rec.mimeType || "audio/webm", audio = new Blob(this.chunks, { type });
-        done({ audio, type, seconds, cues, name, list: listText(`QDJs set, ${this.started.toLocaleString()}`, cues, seconds) });
+        done({ audio, type, seconds, cues, name, list: listText(`Q2Decks set, ${this.started.toLocaleString()}`, cues, seconds) });
       };
       rec.stop();
     });

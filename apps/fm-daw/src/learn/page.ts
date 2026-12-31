@@ -10,7 +10,7 @@ import { mountPalette } from "@rustybuns/util/palette";
 import { learnDone, markLessonDone, onLessonsDone } from "../lessons-done.ts";
 import { lessonsOnAccount } from "../lessons-keep.ts";
 import { signIn } from "../sign-in.ts";
-import { DOOR, ICON, iconSvg, learnPathOf, LESSONS, type Lesson } from "../paths.ts";
+import { DOOR, ICON, iconSvg, learnPathOf, LESSONS, setTitle, type Lesson } from "../paths.ts";
 import { askForLessons } from "../ask-lessons.ts";
 import { lessonDoor, roles, taste, tasteSteps, whoHere } from "../lesson-lock.ts";
 import { conceptHref, type ConceptLesson, type ConceptPath, type LessonHead } from "./concept.ts";
@@ -249,7 +249,7 @@ const course: Lesson | null = LESSONS.find((l) => l.id === new URLSearchParams(l
 let concept: ConceptLesson | null = null, young: ExploreLesson | null = null, broke = false, ready = false, locked = false, look = false;
 const shown = asHead ? frame(asHead) : course ? el("main", "lc") : missing();
 document.body.append(shown);
-if (asHead) document.title = `${asHead.title} · Qollab Studio Learn`;
+if (asHead) setTitle("learn", asHead.title);
 
 const state = () => {
   const lesson = concept ?? young;

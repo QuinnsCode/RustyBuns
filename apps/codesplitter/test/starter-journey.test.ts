@@ -58,10 +58,17 @@ beforeAll(async () => {
   // The file page imports its live socket (build.ts makes it an ES module). This server only answers HTTP, so the socket
   // itself is turned away. With `sockGone` the script is a 404 (#8517).
   const sock = await (await Bun.build({ entrypoints: [join(src, "page-socket.ts")], target: "browser", format: "esm" })).outputs[0]!.text();
+  const avatar = await (await Bun.build({ entrypoints: [join(src, "../../../packages/util/src/avatar.ts")], target: "browser", format: "esm" })).outputs[0]!.text();
+  // The landing page's words go in at the build (build.ts).
+  const words = readFileSync(join(src, "../content/landing.json"), "utf8");
+  const page = readFileSync(join(src, "client.html"), "utf8").replace("\nconst C = {};\n", () => `\nconst C = ${words};\n`)
+    // Counts what the page is still asking for, so a test can tell when it is done.
+    .replace("<head>", () => `<head><script>window.asking = 0; window.asked = 0; { const real = fetch; window.fetch = (...a) => { asking++; return real(...a).finally(() => { asking--; asked = performance.now(); }); }; }</script>`);
   const file = (path: string, type: string) => new Response(Bun.file(path), { headers: { "content-type": type } });
   server = pageServer((req) => {
     const { pathname, search } = new URL(req.url);
-    if (pathname === "/") return file(join(src, "client.html"), "text/html");
+    if (pathname === "/") return new Response(page, { headers: { "content-type": "text/html" } });
+    if (pathname === "/avatar.js") return new Response(avatar, { headers: { "content-type": "text/javascript" } });
     if (pathname === "/vendor/lucide.min.js") return file(join(scratch, "lucide.min.js"), "text/javascript");
     if (pathname === "/ui.js") return new Response(uiKit, { headers: { "content-type": "text/javascript" } });
     if (pathname === "/commands.js") return new Response(commands, { headers: { "content-type": "text/javascript" } });
@@ -189,4 +196,77 @@ test.skipIf(!browser)("an agent's thread stays on the page when its live-updates
     await ev(`location.hash = "#/t/ana/crew/999"`);
     await until(`document.querySelector("#app h1")?.textContent === "Couldn't open this page"`, "the missing thread's error");
   } finally { sockGone = false; done(); }
+});
+
+/** What `views` holds that no link opens: the pieces the repo pages are put together from. */
+const PIECES = /^(wire[A-Z].*|repoHead|repoDetails|repoStatus|branchSwitch|flowBar)$/;
+
+test.skipIf(!browser)("every page draws itself when its link is opened cold", async () => {
+  const send = async (url: string, body: unknown) => { const res = await call("ana", url, { method: "POST", body: JSON.stringify(body) }); if (!res.ok) throw new Error(`${url}: ${res.status} ${await res.text()}`); return res.json(); };
+  const id = (v: unknown) => String(obj({ id: (x: unknown) => typeof x === "number" ? x : str(100)(x) })(v).id);
+  const repo = "/api/repos/ana/digs";
+  await send("/api/repos", { name: "digs", visibility: "public" });
+  await send(`${repo}/files`, { path: "map.ts", content: "export const north = 1;\nexport const south = 2;\n" });
+  await send(`${repo}/files`, { path: "lib/pin.ts", content: "export const pin = 3;\n" });
+  await send(`${repo}/do/commit?path=map.ts`, { message: "the first dig" });
+  await send(`${repo}/branches`, { name: "tune" });
+  await send(`${repo}/files`, { path: "east.ts", content: "export const east = 4;\n", branch: "tune" });
+  const share = id(await send(`${repo}/shares`, { path: "map.ts", from: 1, to: 1 }));
+  const cut = id(await send(`${repo}/cuts`, { pieces: [{ path: "map.ts", from: 1, to: 1 }] }));
+  const beam = id(await send(`${repo}/beams`, { branch: "tune", kind: "codesplitter", title: "Look east" }));
+  const list = id(await send("/api/playlists", { title: "Good lines" }));
+  const { token } = obj({ token: str(200) })(await send(`${repo}/invites`, {}));
+  call.env.AGENT_EXEC = async () => ({ code: 0, out: "done" });
+  const run = id(await send(`${repo}/agents`, { path: "map.ts", harness: "claude", task: "find west" }));
+
+  // Each page's own words, in a place only it has them: view, link, where, what it says there.
+  const pages: [view: string, link: string, at: string, says: string][] = [
+    ["home", "", ".hero h1.headline", ""],
+    ["home", "home", ".hero h1.headline", ""],
+    ["about", "about", ".about .label", "about"],
+    ["demos", "demos", ".about .label", "demos"],
+    ["privacy", "privacy", ".privacy .label", "privacy"],
+    ["backrooms", "backrooms", ".backrooms h1", "noclipped"],
+    ["noclip", "noclip", ".backrooms h1", "noclipped"],
+    ["u", "u/ana", "#newrepo", ""],
+    ["me", "me", "#newrepo", ""],
+    ["r", "r/ana/digs", "#lines", "north"],
+    ["r", "r/ana/digs/lib", "#app", "pin.ts"],
+    ["f", "f/ana/digs/map.ts", "#lines", "north"],
+    ["b", "b/ana/digs/tune", ".merge-page h1", "Merge tune into main"],
+    ["health", "health/ana/digs", "#app h1", "digs"],
+    ["t", `t/ana/digs/${run}`, ".t-msgs", "find west"],
+    ["t", "t/ana/digs/all", ".thread h1", "Every thread"],
+    ["terminal", "t/ana/digs", "#term", ""],
+    ["m", "m/ana/digs", ".phone h1", "digs"],
+    ["l", "l/mitt", ".repohead h1", "level"],
+    ["i", `i/${token}`, "#app", "invited you to ana/digs"],
+    ["s", `s/${share}`, "#app", "north"],
+    ["beam", `beam/${beam}`, "#app h1", "Look east"],
+    ["c", `c/${cut}`, "#app h1", "A cut of"],
+    ["p", `p/${list}`, ".repohead h1", "Good lines"],
+    ["inbox", "inbox", ".inbox h1", "Mentions"],
+    ["feed", "feed", ".feed h1", "Your feed"],
+    ["admin", "admin", ".limits h1", "Rate limits"],
+    ["admin", "admin/insights", ".insights h1", "Insights"],
+    ["admin", "admin/scale", ".scale h1", "Survey"],
+    ["search", "search/north", "#app h1", "north"],
+  ];
+
+  const wrong: string[] = [];
+  for (const [i, [, link, at, says]] of pages.entries()) {
+    // Another address each time, so the browser loads the page afresh and not just its hash.
+    await view.navigate(`http://localhost:${server.port}/?cold=${i}#/${link}`);
+    const there = `!!document.querySelector(${JSON.stringify(at)})?.textContent.includes(${JSON.stringify(says)})`;
+    // Drawn, and nothing asked for lately: an error from a part that loads after the page counts too.
+    const done = "asking === 0 && performance.now() - asked > 60";
+    try { await until(`${there} && ${done}`, at, 4_000); }
+    catch { wrong.push(`#/${link} never showed "${says}" in ${at}: ${await ev(`asking + " asking, " + location.hash + " | " + document.querySelector("#app").innerText.slice(0, 160)`)}`); continue; }
+    const failed = await ev(`[...document.querySelectorAll(".fail")].map((f) => f.textContent).join(" / ")`);
+    if (failed) wrong.push(`#/${link} said: ${failed}`);
+  }
+  expect(wrong).toEqual([]);
+  // A page added to `views` needs a row here.
+  const named = arr(str(50), 200)(JSON.parse(str(10_000)(await ev("JSON.stringify(Object.keys(views))"))));
+  expect(named.filter((v) => !PIECES.test(v)).sort()).toEqual([...new Set(pages.map(([v]) => v))].sort());
 });

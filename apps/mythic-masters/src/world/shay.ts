@@ -39,6 +39,20 @@ const climbed = (s: number) => { const u = clamp(s / LENGTH, 0, 1); return 0.35 
 /** The height of the rails, on the ground as it is now. */
 export const railY = (s: number, ground: (x: number, z: number) => number): number => { const a = LINE[0]!, b = LINE.at(-1)!; return lerp(ground(a.x, a.z) + 0.5, ground(b.x, b.z) + 0.45, climbed(s)); };
 
+/** The flatcar's boards, this far over the rails. */
+export const FLOOR = 1.12;
+/** Where you stand on the flatcar `s` metres up, on its boards: for the world to carry you (view.ts `ride`). */
+export function onBoards(s: number, ground: (x: number, z: number) => number) { const p = lineAt(s); return { x: p.x, z: p.z, yaw: p.yaw, y: railY(s, ground) + FLOOR, rise: (railY(s + 3, ground) - railY(s - 3, ground)) / 6 }; }
+/** How far up the line (x, z) is, or undefined when it is not on it: a friend aboard sends only where they are. */
+export function upAt(x: number, z: number): number | undefined {
+  let best: number | undefined, near = 6;
+  for (let i = 1; i < LINE.length; i++) {
+    const a = LINE[i - 1]!, b = LINE[i]!, dx = b.x - a.x, dz = b.z - a.z, u = clamp(((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz), 0, 1), d = Math.hypot(a.x + dx * u - x, a.z + dz * u - z);
+    if (d < near) { near = d; best = lerp(a.s, b.s, u); }
+  }
+  return best;
+}
+
 /** How high the knob stands at (x, z). */
 export function knobAt(x: number, z: number): number {
   const d = Math.hypot(x - KNOB.x, z - KNOB.z);

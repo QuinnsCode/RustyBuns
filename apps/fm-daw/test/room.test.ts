@@ -83,7 +83,7 @@ test("cable gear into the desk's track inserts: Q Tape on track 1, Q Squeeze int
   // Track 1: send into the tape echo, the tape back into the return. Played straight into the desk: no amp, no cab.
   cable("desk", "send-1", "tape", "in");
   // The insert's problem comes first, then the cab's (nothing in it yet).
-  expect(listen(r.studio.patch, 2)).toMatchObject({ playing: false, problems: ["nothing plugged into FM DAW desk's return-1", "nothing plugged into 2x12 cab"] });
+  expect(listen(r.studio.patch, 2)).toMatchObject({ playing: false, problems: ["nothing plugged into QDAW desk's return-1", "nothing plugged into 2x12 cab"] });
   cable("tape", "out", "desk", "return-1");
   const tape = listen(r.studio.patch, 2);
   expect(tape).toMatchObject({ playing: true, chain: ["desk", "tape", "desk"], running: ["tape"], problems: [] });
@@ -98,7 +98,7 @@ test("cable gear into the desk's track inserts: Q Tape on track 1, Q Squeeze int
   cable("desk", "send-2", "comp", "in");
   cable("comp", "out", "lead", "in");
   cable("lead", "speaker", "desk", "return-2");
-  expect(listen(r.studio.patch).inserts[1]).toMatchObject({ track: 2, whole: false, problems: ["FM DAW desk's return-2 goes to Q Lead 50's speaker"] });
+  expect(listen(r.studio.patch).inserts[1]).toMatchObject({ track: 2, whole: false, problems: ["QDAW desk's return-2 goes to Q Lead 50's speaker"] });
   unplug(r, ["desk", "return-2"]); drop(r);
   cable("lead", "line", "desk", "return-2");
   // The spring in the amp's loop: send out to the tank, the tank back into the return.

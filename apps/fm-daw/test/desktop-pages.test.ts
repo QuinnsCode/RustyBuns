@@ -14,7 +14,7 @@ test("every page the desktop builds is an HTML file in the app", () => {
   expect(PAGES).toEqual(expect.arrayContaining(["index", "door", "learn", "builder", "amp", "studio", "rooms", "jam", "decks", "eurorack", "speakers"]));
 });
 
-test("the desktop host opens every page, and /desk, /sesh/<name> and /paths go where they do online", async () => {
+test("the desktop host opens every page, and /desk, /sesh/<name>, /green-room, /home and /paths go where they do online", async () => {
   // a desktop build's shape: each page by name, an asset, and the _redirects the desktop build writes
   const dir = mkdtempSync(join(tmpdir(), "fm-desktop-"));
   for (const p of PAGES) writeFileSync(join(dir, `${p}.html`), p);
@@ -36,8 +36,8 @@ test("the desktop host opens every page, and /desk, /sesh/<name> and /paths go w
     expect(await body("/desk?play=guitar")).toEqual([200, "index"]);
     expect(await body("/sesh/blue-fox")).toEqual([200, "index"]);
     expect(await body("/assets/main.js")).toEqual([200, "js"]);
-    const door = await get("/paths");
-    expect([door.status, door.headers.get("location")]).toEqual([302, "/door.html"]);
+    expect(await body("/green-room?path=mix")).toEqual([200, "door"]);
+    for (const old of ["/paths", "/home"]) { const r = await get(old); expect([r.status, r.headers.get("location")]).toEqual([302, "/green-room"]); }
   } finally {
     await shell.stop();
   }

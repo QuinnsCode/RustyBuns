@@ -5404,6 +5404,7 @@ const views = {
    */
   async wireBranches(owner, repo, r, { only, full = false, phone = false } = {}) {
     const el = $("#branches"), base = `/repos/${owner}/${repo}/branches`;
+    if (!el) return; // the terminal page has the repo's header but no list of branches
     const open = (await api(base).catch(() => [])).filter((b) => b.status === "open" && (!only || b.name === only));
     await wireCheckHead(el, owner, repo, r);
     // Mervin's live board (#1524, GET /api/repos/:o/:r/board): a row per open PR, what holds it up, who owns it.

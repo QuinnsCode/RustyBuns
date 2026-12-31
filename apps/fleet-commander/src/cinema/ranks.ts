@@ -4,6 +4,9 @@ import * as THREE from "three";
 import { hullOf } from "../view/hull-glb.ts";
 import { sheetModel } from "../view/ships.ts";
 import type { Fire, Vec } from "./fx.ts";
+import { bare } from "./nozzles.ts";
+import { SHEETS } from "../view/sheets.ts";
+import { fineShip } from "./fine.ts";
 import { unitOf, lengthOf, sideOf } from "./hull.ts";
 import { chance, type Rank } from "./staging.ts";
 
@@ -18,10 +21,11 @@ export class Ranks {
   private parts: { mesh: THREE.InstancedMesh; base: THREE.Matrix4 }[] = [];
   private d = new THREE.Object3D();
   private m = new THREE.Matrix4();
-  constructor(readonly rank: Rank) {}
+  constructor(readonly rank: Rank, private fine: boolean) {}
   async load() {
-    const { kind, at } = this.rank, hull = await hullOf(kind), lod = hull ? null : sheetModel(kind).children[0], far = hull?.far ?? (lod instanceof THREE.LOD ? lod.levels[1]?.object : undefined);
-    if (!far) return;
+    const { kind, at } = this.rank, film = await fineShip(kind, this.fine), hull = await hullOf(kind), lod = hull ? null : sheetModel(kind).children[0], from = hull?.far ?? (lod instanceof THREE.LOD ? lod.levels[1]?.object : undefined);
+    if (!film && !from) return;
+    const far = film?.deck ?? bare(from!, SHEETS[kind].length).level;
     far.updateMatrixWorld(true);
     far.traverse((o) => {
       if (!(o instanceof THREE.Mesh) || !(o.material instanceof THREE.Material)) return;

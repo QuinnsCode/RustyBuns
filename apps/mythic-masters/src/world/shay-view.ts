@@ -4,11 +4,11 @@
 import * as THREE from "three";
 import { kit, type Kit } from "./road-view.ts";
 import { hash } from "./seed.ts";
-import { beside, HALT, LENGTH, lineAt, railY, type Train } from "./shay.ts";
+import { beside, FLOOR, HALT, LENGTH, lineAt, railY, type Train } from "./shay.ts";
 
 const BLACK = 0x26272a, IRON = 0x4a4c50, RED = 0x8a2f22, TIMBER = 0x6b5138, OLD = 0x82664a, PALE = 0xb08d62, BRASS = 0xc9a24a, RUST = 0x6e4430;
 /** The flatcar's floor over the rails, half its length, and how far behind its middle the engine's is. */
-export const FLOOR = 1.12, HALF = 6.6, BEHIND = 13.2;
+export const HALF = 6.6, BEHIND = 13.2;
 const SEE_R = 700, GAUGE = 0.72;
 
 function truck(k: Kit, x: number) {
@@ -113,21 +113,31 @@ const PUFFS = 16;
 export function shayView(scene: THREE.Scene, ground: (x: number, z: number) => number) {
   const group = new THREE.Group(); group.visible = false; scene.add(group);
   const paint = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, metalness: 0.05, side: THREE.DoubleSide });
-  let built: { car: THREE.Mesh; engine: THREE.Group; shaft: THREE.Mesh; smoke: THREE.Sprite[]; shade: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>; lamp: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>; fire: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial> } | undefined;
-  let line: THREE.Mesh | undefined, stoodOn = NaN, looked = 0, last = 0;
-  const puffs = Array.from({ length: PUFFS }, () => ({ at: new THREE.Vector3(), age: 9 }));
-  let due = 0, next = 0;
-  const stack = new THREE.Vector3();
+  let line: THREE.Mesh | undefined, stoodOn = NaN, looked = 0, last = 0, shapes: { car: THREE.BufferGeometry; engine: THREE.BufferGeometry; shaft: THREE.BufferGeometry; map: THREE.DataTexture } | undefined;
+  const cars: ReturnType<typeof build>[] = [], stack = new THREE.Vector3();
   const mesh = (g: THREE.BufferGeometry) => { const o = new THREE.Mesh(g, paint); o.castShadow = o.receiveShadow = true; return o; };
+  /** One train: the flatcar, the engine behind it and its smoke. */
   function build() {
-    const car = mesh(flatcar()), eng = new THREE.Group(), sh = mesh(shaft()); sh.position.set(0, 0.42, 0.72 + 0.42);
+    const g = (shapes ??= { car: flatcar(), engine: engine(), shaft: shaft(), map: puffMap() }), all = new THREE.Group(); group.add(all);
+    const car = mesh(g.car), eng = new THREE.Group(), sh = mesh(g.shaft); sh.position.set(0, 0.42, 0.72 + 0.42);
     const lamp = new THREE.Mesh(new THREE.CircleGeometry(0.15, 18).rotateY(Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffe2a0 })); lamp.position.set(5.39, 2.85, -0.26);
     const fire = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.4).rotateY(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xff7a2a })); fire.position.set(-1.07, 1.7, -0.26);
-    eng.add(mesh(engine()), sh, lamp, fire);
-    const map = puffMap(), smoke = puffs.map((_, i) => new THREE.Sprite(new THREE.SpriteMaterial({ map, color: 0xa8a6a4, transparent: true, depthWrite: false, rotation: i * 2.4 })));
+    eng.add(mesh(g.engine), sh, lamp, fire);
+    const puffs = Array.from({ length: PUFFS }, (_, i) => ({ at: new THREE.Vector3(), age: 9, o: new THREE.Sprite(new THREE.SpriteMaterial({ map: g.map, color: 0xa8a6a4, transparent: true, depthWrite: false, rotation: i * 2.4 })) }));
     const shade = new THREE.Mesh(shadow(), new THREE.MeshBasicMaterial({ color: 0x0a0c12, transparent: true, opacity: 0, depthWrite: false })); shade.visible = false;
-    car.add(shade); group.add(car, eng, ...smoke);
-    return { car, engine: eng, shaft: sh, smoke, shade, lamp, fire };
+    car.add(shade); all.add(car, eng, ...puffs.map((p) => p.o));
+    let due = 0, next = 0;
+    return { all, update(t: Train, now: number, dt: number, over: number) {
+      stand(car, t.s); stand(eng, t.s - BEHIND);
+      sh.rotation.x = -(t.s / 0.4) * 2.2; // geared down: the shaft turns over twice for each turn of a wheel
+      fire.material.color.setRGB(1, 0.42 + 0.1 * Math.sin(now * 9) + 0.06 * Math.sin(now * 23), 0.14);
+      shade.visible = over > 0;
+      if (over > 0) { shade.position.set(-7 + over * 8, FLOOR + 0.02, Math.sin(over * 9) * 0.5 * (1 - over)); shade.scale.setScalar(2.4 - over * 1.2); shade.material.opacity = 0.5 * over; }
+      // a puff for each beat of the engine: quick when it runs, a slow breath when it stands
+      due -= dt * (0.5 + Math.abs(t.v) * 0.9);
+      if (due <= 0) { due = 0.6; const p = puffs[next++ % PUFFS]!; p.age = 0; eng.updateMatrixWorld(); p.at.copy(eng.localToWorld(stack.set(4.7, 4.1, -0.26))); }
+      for (const p of puffs) { p.age += dt; p.at.y += dt * (1.9 - Math.min(1.3, p.age * 0.3)); p.at.x += dt * 0.5; p.o.visible = p.age < 5; p.o.position.copy(p.at); p.o.scale.setScalar(1 + p.age * 1.1); p.o.material.opacity = 0.6 * Math.min(1, p.age * 4) * (1 - p.age / 5); }
+    } };
   }
   /** Stands o on the rails s metres up, tipped with the grade. */
   function stand(o: THREE.Object3D, s: number) {
@@ -135,8 +145,8 @@ export function shayView(scene: THREE.Scene, ground: (x: number, z: number) => n
     o.position.set(p.x, y, p.z); o.rotation.set(0, -p.yaw, up, "YZX");
   }
   return {
-    /** `over`: how near the thing in the sky is, 0 to 1, for its shadow on the boards. */
-    update(t: Train, me: { x: number; z: number }, now: number, over = 0) {
+    /** Every train on the line, yours first. `over`: how near the thing in the sky is to it, 0 to 1, for its shadow on the boards. */
+    update(trains: readonly Train[], me: { x: number; z: number }, now: number, over = 0) {
       const dt = Math.min(0.1, Math.max(0, now - last)); last = now;
       group.visible = Math.hypot(me.x - ORIGIN.x, me.z - ORIGIN.z) < SEE_R;
       if (!group.visible) return;
@@ -146,20 +156,9 @@ export function shayView(scene: THREE.Scene, ground: (x: number, z: number) => n
         const a = lineAt(0), b = lineAt(LENGTH), y = ground(a.x, a.z) * 1000 + ground(b.x, b.z);
         if (!(Math.abs(y - stoodOn) < 60)) { stoodOn = y; line?.removeFromParent(); line?.geometry.dispose(); line = mesh(trestle(ground)); line.position.set(ORIGIN.x, 0, ORIGIN.z); group.add(line); }
       }
-      const b = (built ??= build());
-      stand(b.car, t.s); stand(b.engine, t.s - BEHIND);
-      b.shaft.rotation.x = -(t.s / 0.4) * 2.2; // geared down: the shaft turns over twice for each turn of a wheel
-      b.fire.material.color.setRGB(1, 0.42 + 0.1 * Math.sin(now * 9) + 0.06 * Math.sin(now * 23), 0.14);
-      b.shade.visible = over > 0;
-      if (over > 0) { b.shade.position.set(-7 + over * 8, FLOOR + 0.02, Math.sin(over * 9) * 0.5 * (1 - over)); b.shade.scale.setScalar(2.4 - over * 1.2); b.shade.material.opacity = 0.5 * over; }
-      // a puff for each beat of the engine: quick when it runs, a slow breath when it stands
-      due -= dt * (0.5 + Math.abs(t.v) * 0.9);
-      if (due <= 0) { due = 0.6; const p = puffs[next++ % PUFFS]!; p.age = 0; b.engine.updateMatrixWorld(); p.at.copy(b.engine.localToWorld(stack.set(4.7, 4.1, -0.26))); }
-      puffs.forEach((p, i) => { p.age += dt; p.at.y += dt * (1.9 - Math.min(1.3, p.age * 0.3)); p.at.x += dt * 0.5; const o = b.smoke[i]!; o.visible = p.age < 5; o.position.copy(p.at); o.scale.setScalar(1 + p.age * 1.1); o.material.opacity = 0.6 * Math.min(1, p.age * 4) * (1 - p.age / 5); });
+      for (let i = 0; i < Math.max(cars.length, trains.length); i++) { const t = trains[i], c = (cars[i] ??= build()); c.all.visible = !!t; if (t) c.update(t, now, dt, i ? 0 : over); }
     },
     hide() { group.visible = false; },
-    /** Where you stand on the flatcar, on its boards: for the world to carry you (view.ts `ride`). */
-    aboard(t: Train) { const p = lineAt(t.s); return { x: p.x, z: p.z, yaw: p.yaw, y: railY(t.s, ground) + FLOOR, rise: (railY(t.s + 3, ground) - railY(t.s - 3, ground)) / 6 }; },
     /** The driver's place in the cab, and how far that is off the ground. */
     cab(t: Train) { const p = beside(t.s - BEHIND - 2.1, -0.5); return { x: p.x, z: p.z, yaw: Math.PI / 2 - lineAt(t.s - BEHIND).yaw, up: railY(t.s - BEHIND - 2.1, ground) + 1.24 - ground(p.x, p.z) }; },
   };

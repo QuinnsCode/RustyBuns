@@ -35,6 +35,7 @@ export const datrino: Staging = {
   volleys: [...OURS.flatMap(beams), ...OURS.flatMap(rods), ...OURS.map(beyond), ...["lantern", "gull"].flatMap(answer),
     ...[95, 98.4, 102, 105.6, 109, 113, 117.6, 119.4].map((start, i): Volley => ({ from: { on: i % 2 ? "calder" : "resolute", where: [0.3, 0.4, 0.8] }, to: { on: "gull", where: [0.3 - (i % 4) * 0.2, 0, -0.3] }, gun: "ballista", side: "navy", fast: 4200, start, end: start + 0.01, every: 9, spread: [6, 4, 4] }))],
   blasts: Array.from({ length: 22 }, (_, i) => ({ at: FIRE + 30 + i * 1.9, where: [((i * 397) % 3300) - 950, ((i * 131) % 330) - 90, 2500 + OFF + ((i * 211) % 900)] as const, size: 17 + (i % 4) * 7, kind: "kill" as const })),
+  softShields: true,
   bridge: [
     { from: 14, to: 33, tall: [1.9, 1.5], side: [-1.15, -0.95], others: [{ who: "cast.flagcaptain", side: 1.4, ahead: 0.3 }] },
     { from: 52, to: 67, tall: [1.5, 1.2], side: [-0.95, -0.78], others: [{ who: "cast.flagcaptain", side: 1.4, ahead: 0.3 }] },

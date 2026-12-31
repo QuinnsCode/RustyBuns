@@ -1,5 +1,6 @@
 // A sesh is a room with a name you can say out loud: /sesh/fuzzy-black-panda. There's no
 // account yet, so the name is the key: keep the link and the groove is there when you come back.
+import { PAGE } from "./page-names.ts";
 const ADJECTIVES = ["fuzzy", "sleepy", "brave", "quiet", "bouncy", "lucky", "swift", "mellow", "giddy", "cosmic", "dusty", "wobbly", "breezy", "jolly", "shy", "grand", "tiny", "spicy", "humble", "zesty"];
 const COLORS = ["black", "amber", "teal", "violet", "crimson", "golden", "silver", "olive", "coral", "indigo", "ivory", "jade", "rusty", "azure", "plum", "copper", "mint", "scarlet", "sandy", "slate"];
 const ANIMALS = ["panda", "otter", "heron", "lynx", "badger", "gecko", "walrus", "falcon", "koala", "moose", "newt", "orca", "puffin", "quokka", "raven", "sloth", "tapir", "yak", "zebra", "marmot"];
@@ -22,6 +23,6 @@ export function seshFromPath(path: string): string | null {
   return m ? m[1] : null;
 }
 
-/** The front door's address, which every page's way back opens and a bare visit lands on. Here, not in src/paths.ts,
+/** Home: every page's way back. The Green Room, or the landing page for someone signed out. Here, not in src/paths.ts,
  *  so the Worker names it without bundling every Learn lesson paths.ts can load (#7456). */
-export const DOOR = "/door.html";
+export const DOOR = PAGE.green.at;

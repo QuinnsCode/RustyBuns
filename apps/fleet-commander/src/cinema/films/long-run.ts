@@ -86,7 +86,7 @@ const ROCKS: readonly Rock[] = (() => {
 /** One round, let go early enough to land when it must: slow ones for rock, fast ones for her. */
 const slug = (to: Vec, lands: number, z: number, gun: "heat" | "ballista" = "heat"): Volley => { const fast = gun === "heat" ? 620 : 1250; let t = lands - 7; for (let i = 0; i < 4; i++) t = lands - Math.hypot(...add(ours(t), to, -1)) / fast; return { from: { on: "flagship", where: [0.62, 0.55, z] }, to, gun, side: "navy", size: 1.5, start: t, end: t + 0.01, every: 9, spread: 0 }; };
 const onto = (r: Rock) => (r.shelled ?? []).map((s, i) => slug(add(r.at, s.way, surface(r, s.way)), s.at, (i % 2) * 0.24 - 0.12));
-const beam = (start: number, end: number, x: number, z: number, size = 1, stray = 0): Volley => ({ stray, from: { on: "flagship", where: [0.5, 0.2, 0] }, to: { on: "open-hand", where: [x, 0.7, z] }, gun: "phase", side: "navy", start, end, every: 1, size });
+const beam = (start: number, end: number, x: number, z: number, size = 1): Volley => ({ from: { on: "flagship", where: [0.5, 0.2, 0] }, to: { on: "open-hand", where: [x, 0.7, z] }, gun: "phase", side: "navy", start, end, every: 1, size });
 /** The rock on her shield, then on her plates. */
 const SCRAPE = Array.from({ length: 11 }, (_, i) => ({ at: CLIP + i * 0.42, x: 0.62 - i * 0.12 }));
 /** Our last salvos: her plating takes nine, and the ones after go in where it has gone. */
@@ -107,7 +107,7 @@ export const longRun: Staging = {
     { id: "flagship", kind: "dreadnought", at: [0, 0, 0], path: CHASE, heavy: 1, drive: 0.6, shield: { until: 1e4 } },
   ],
   volleys: [
-    ...onto(ONE), beam(47.4, 52, -0.7, 0, 1, 160), beam(54, 58.6, -0.5, -0.4, 1.15),
+    ...onto(ONE), beam(47.4, 52, -0.7, 0), beam(54, 58.6, -0.5, -0.4, 1.15),
     ...onto(TWO), beam(94.6, 98.8, -0.6, 0.2, 1.25), beam(108.4, 112, -0.45, 0, 1.2), beam(114.2, 118, -0.3, 0.1, 1.2), ...onto(THREE), ...AHEAD.flatMap(onto), beam(137.6, 141.4, -0.4, 0, 1.25), beam(149.4, TRIP, -0.25, 0, 1.3), ...RING,
     // Everything still charged, on her own guns' capacitors.
     ...[-0.55, -0.2, 0.15, 0.5].map((x, i): Volley => ({ from: { on: "open-hand", where: [x, 0.2, 0.95] }, to: { on: "flagship", where: [0.75 - i * 0.12, 0.3, 0] }, gun: "bolt", side: "rim", size: 2.4, start: FIRES + i * 0.31, end: BROKE - 2.2 - i * 1.7, every: 1.5, spread: [30, 14, 40] })),

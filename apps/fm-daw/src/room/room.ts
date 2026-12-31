@@ -116,7 +116,7 @@ export const DESK_TRACKS = 4;
 /** The desk's aux sends and returns (src/mixer.ts): `aux-send-1` out to an effect, back into `aux-return-1`, on its own fader. */
 export const DESK_AUXES = AUXES;
 const DESK: GearDef = {
-  id: "desk", name: "FM DAW desk", kind: "desk", size: [1.2, 0.85, 0.6], kg: 30,
+  id: "desk", name: "QDAW desk", kind: "desk", size: [1.2, 0.85, 0.6], kg: 30,
   jacks: Array.from({ length: DESK_TRACKS }, (_, i): JackDef[] => [
     { name: `send-${i + 1}`, dir: "out", at: [-0.45 + i * 0.3, 0.85, -0.2], face: "top" },
     { name: `return-${i + 1}`, dir: "in", at: [-0.37 + i * 0.3, 0.85, -0.2], face: "top" },

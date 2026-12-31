@@ -73,8 +73,8 @@ export type ToWorklet =
   /** Someone else's bend (semitones) or stutter (beats, 0 off) to take hold on beat `at`, in order with their notes. */
   | { t: "dueBend"; at: number; track: number; semis: number }
   | { t: "dueRepeat"; at: number; beats: number }
-  /** A slice of someone's guitar or plugin track (mono at TAKE_RATE) to play from beat `at`, into `track` (-1: straight in). */
-  | { t: "sound"; peer: number; track: number; at: number; pcm: Float32Array }
+  /** A slice of someone's guitar or plugin track (mono at TAKE_RATE) to play from beat `at`, into `track` (-1: straight in). `plugin`: it's the track's own sound, not a guitar on it. */
+  | { t: "sound"; peer: number; track: number; at: number; pcm: Float32Array; plugin?: boolean }
   /** Their sound stopped (unplugged, left): drop what's buffered, into `track` or (none) every track. */
   | { t: "quiet"; peer: number; track?: number }
   /** The loudest anyone else's slices may be here, dBFS, through the jam room's per-person limiter (src/studio/limiter.ts); null: as they come. */

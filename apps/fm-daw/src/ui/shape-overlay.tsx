@@ -31,7 +31,7 @@ function Panel({ o }: { o: ShapeOverlay }) {
   const head = (
     <span className="shape-overlay-head">
       <span className="silk">Shape · {o.title}</span>
-      {!o.analyser && <span className="dim shape-overlay-note" title="The spectrum shows a channel's own sound only where FM DAW can hear it alone">no spectrum here</span>}
+      {!o.analyser && <span className="dim shape-overlay-note" title="The spectrum shows a channel's own sound only where QDAW can hear it alone">no spectrum here</span>}
       <button type="button" className="ghost shape-overlay-close" title="Close" aria-label="Close Shape" onClick={closeShape}>{X}</button>
     </span>
   );
