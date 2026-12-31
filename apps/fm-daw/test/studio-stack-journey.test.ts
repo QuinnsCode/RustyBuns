@@ -48,9 +48,11 @@ test.skipIf(!hasChrome)("an effect, an amp and an effect play in the studio as Q
     await edit({ t: "track", track, solo: true }, { t: "auto", track, lanes: [] }, { t: "global", space: 0, squash: 0, warmth: 0 }, { t: "notes", track, notes: [{ s: 0, l: beats, m: 60, v: 1 }] });
     await room.until("the studio's sound, on the shared beat", "qjam.clock().transport.synced");
     await room.page("void qjam.groove(true, false)");
+    const at = `(qjam.clock().transport.abs % ${beats})`;
+    // a groove started just past beat 0 has missed the note until it comes round: be playing before the loop starts, with time for Play to reach the audio thread
+    await room.until("the end of a loop", `qjam.clock().transport.playing && ${at} > ${beats * 0.75} && ${at} < ${beats * 0.95}`);
     /** How loud the room's band is over the middle half of the loop: the same stretch of the note `mix` measures. */
     const heard = async () => {
-      const at = `(qjam.clock().transport.abs % ${beats})`;
       await room.until("the loop's start", `qjam.clock().transport.playing && ${at} < ${beats / 8}`);
       return room.page<number>(`(async () => { let e = 0, n = 0; for (;;) {
         const b = ${at}; if (b > ${beats * 0.75}) return Math.sqrt(e / n);
