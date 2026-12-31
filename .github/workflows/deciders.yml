@@ -14,6 +14,7 @@ defaults: { run: { working-directory: apps/fleet-commander } }
 jobs:
   # What today's code and the hand-written mind do, in a few minutes.
   quick:
+    if: ${{ !contains(github.event.head_commit.message, '[final]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -27,9 +28,10 @@ jobs:
 
   # The same choices on Intel, on ARM, on a Mac, and in a second JavaScript engine.
   same:
+    if: contains(github.event.head_commit.message, '[final]')
     strategy:
       fail-fast: false
-      matrix: { os: [ubuntu-latest] }
+      matrix: { os: [ubuntu-latest, ubuntu-24.04-arm, macos-latest] }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:
@@ -58,3 +60,17 @@ jobs:
       - run: bun scripts/decide/bench.ts --seeds 60 --from 300000 --net net.json | tee -a "$GITHUB_STEP_SUMMARY"
       - run: bun scripts/decide/bench.ts --show 1 --net net.json
       - run: cat net.json
+
+  # The trained minds that are checked in, on battles nobody trained, tuned or looked at.
+  final:
+    if: contains(github.event.head_commit.message, '[final]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with: { bun-version: "1.4.3" }
+      - run: bash scripts/ci-install.sh
+        working-directory: .
+      - run: bun scripts/decide/bench.ts --seeds 120 --net scripts/decide/rules.json,scripts/decide/net.json | tee -a "$GITHUB_STEP_SUMMARY"
+      - run: bun scripts/decide/bench.ts --show 1 --net scripts/decide/rules.json,scripts/decide/net.json
