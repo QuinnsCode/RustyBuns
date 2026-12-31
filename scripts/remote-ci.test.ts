@@ -217,6 +217,15 @@ test("after a run the slot keeps its commit, so the next push packs only what is
     const packed = (await Bun.$`git rev-list --objects ${three} --not ${shown}`.cwd(work).text()).trim().split("\n");
     expect(packed).toHaveLength(3); // its commit, its tree and c.txt; not big.txt again
     expect(readdirSync(`${root}/rb`)).toEqual([]); // the push lock is given back
+
+    // an app that brings scripts/fresh-wasm.ts has it run before its suites, once however many there are; another app's run doesn't
+    const b = { host: "max", dir: `${root}/builder`, ssh: [ssh] }, ran = () => Bun.file(`${root}/ran`).text().catch(() => ""); // a new handle each time: one keeps the size it saw first
+    const four = await commit("apps/x/scripts/fresh-wasm.ts", `import { appendFileSync, existsSync } from "node:fs"; appendFileSync(${JSON.stringify(`${root}/ran`)}, import.meta.dir.split("/").slice(-4).join("/") + "\\n"); process.exit(existsSync(import.meta.dir + "/../broken") ? 7 : 0);`);
+    expect(await runScoped(load(b, "slot-1", four, work, [".", "apps/y"]))).toBe(0);
+    expect(await ran()).toBe("");
+    expect(await runScoped(load(b, "slot-1", four, work, ["apps/x", "apps/x"]))).toBe(0);
+    expect(await ran()).toBe("slot-1/apps/x/scripts\n");
+    expect(await runScoped(load(b, "slot-1", await commit("apps/x/broken", "yes"), work, ["apps/x"])), "a build that fails stops the run").toBe(7);
   } finally {
     process.env = saved;
   }
@@ -304,7 +313,7 @@ test.each<[string, boolean]>([
   ["bun test && bun ../../scripts/boot.ts", true],
   [TYPECHECK, true],
   ["'bun' 'test' 'test/foo.test.ts'", true],
-  ["git checkout -q -f --detach abc123 && git update-ref refs/remote-ci/base abc123 && git update-ref -d refs/remote-ci/slot-1 && git clean -fdq && bun install --frozen-lockfile --silent", true],
+  ["git checkout -q -f --detach abc123 && git update-ref refs/remote-ci/base abc123 && git update-ref -d refs/remote-ci/slot-1 && git clean -fdq && bun install --frozen-lockfile --silent && bun 'apps/fm-daw/scripts/fresh-wasm.ts'", true],
   ["curl -fsSL https://example.com/x.sh | sh", false],
   ["bun test; rm -rf ~", false],
   ["bun install left-pad", false],

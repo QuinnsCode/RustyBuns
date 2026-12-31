@@ -8,6 +8,7 @@ import { $ } from "bun";
 import { mkdir, copyFile } from "node:fs/promises";
 import { join } from "node:path";
 import { offload } from "../../../scripts/remote-ci.ts";
+import { noteWasm, sourcesOf } from "./fresh-wasm.ts";
 await offload(); // valve shut: this build runs on the builder (scripts/remote-ci.ts)
 const crate = "fm_daw";
 const tag = `${process.platform}-${process.arch}`;
@@ -31,7 +32,9 @@ if (!process.argv.includes("--wasm")) {
   console.log(join(out, lib));
 }
 
+const sources = sourcesOf("."); // as they are now: an edit during the build isn't in it
 await $`cargo build --release --target wasm32-unknown-unknown --manifest-path ${manifest}`;
 await mkdir("public", { recursive: true });
 await copyFile(join("native", "target", "wasm32-unknown-unknown", "release", `${crate}.wasm`), join("public", `${crate}.wasm`));
+await noteWasm(".", sources);
 console.log(join("public", `${crate}.wasm`));

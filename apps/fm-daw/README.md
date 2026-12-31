@@ -341,7 +341,7 @@ FM goes from pleasant to screaming in one slider move, so there are limits on ev
 
 `bun run bench [seconds]` races the engines in the terminal on each built-in song: Rust over bun:ffi (after `build:native`) and TypeScript under Bun, the same host lanes as the app's engine race.
 
-`bun test test` runs the safety and parity tests. Look for `max |rust - ts| = 0.00e+0` on both the `cdylib` and `wasm` lines; without `build:native` those two skip with a note.
+`bun test test` runs the safety and parity tests. Look for `max |rust - ts| = 0.00e+0` on both the `cdylib` and `wasm` lines; without `build:native` those two skip with a note. On the builder the wasm is rebuilt before the tests when the Rust under `native/` has changed since it was built (`scripts/fresh-wasm.ts`); on your own machine, run `build:native` again after a pull.
 
 `bun run test:rust` builds the wasm and runs the Rust-backed tests: the circuit amps (`test/circuit.test.ts`) and the speaker boxes (`test/enclosure.test.ts`: the Rust box's curve and audio against TypeScript's on every plan, then a walk through `/speakers.html` at desktop and phone size). The page's handle is `window.qspeakers`: `state()` (plan (a plan or rig box id), boxes, material, braces, explode, engine `rust` | `ts`, air in L, tune, q, down3, down6, portSpeed, dB at 30, 50, 100 and 1000 Hz, walls with hz, db and ringMs, the cabinet's parts, the cut list, frontZ), `pick(planId | boxId)`, `material(id)`, `braces(n)`, `explode(0..1)`, `render('box' | 'flat' | 'knock')` (peak and rms, no sound), `await listen(kind)`, `stop()`, `await glb()` and `parity()` (the largest Rust to TypeScript gap, or null with no wasm). `bun run probe fm-daw /speakers.html --js "qspeakers.state()"` reads it.
 

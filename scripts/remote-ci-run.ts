@@ -51,12 +51,18 @@ const push = (b: Builder, slot: string, sha: string, ref: string, cwd: string) =
 // The ref is the slot's scratch: one a run left behind (it failed before its checkout) is overwritten, not a reason to refuse.
 // After the checkout the commit stays at refs/remote-ci/base, so the next push packs only what is new since this run
 // (a few KB). Without it the slot showed only its setup-day refs, and every push packed 200 MB of history again.
-/** The setup's exit code; Lost when the push failed or hung. */
-export const load = (b: Builder, slot: string, sha: string, cwd: string) => Effect.gen(function* () {
+// An app whose suites read a built file git ignores brings scripts/fresh-wasm.ts: it runs here, once, before any suite
+// (a run's shards share the slot), so none of them reads one left by another day's code. Other apps' runs send nothing more.
+/** The setup's exit code; Lost when the push failed or hung. `dirs`: the folders the suites run in. */
+export const load = (b: Builder, slot: string, sha: string, cwd: string, dirs: readonly string[] = []) => Effect.gen(function* () {
   const ref = `refs/remote-ci/${slot}`;
   yield* push(b, slot, sha, ref, cwd);
+  const fresh = [...new Set(dirs)].flatMap((d) => {
+    const f = `${d}/scripts/fresh-wasm.ts`;
+    return Bun.spawnSync(["git", "cat-file", "-e", `${sha}:${f}`], { cwd, stderr: "ignore" }).exitCode ? [] : [f];
+  });
   return (yield* ssh(b, LOG(slot) + teed(`cd ${q(slot)} && git checkout -q -f --detach ${sha} && git update-ref refs/remote-ci/base ${sha} `
-    + `&& git update-ref -d ${ref} && git clean -fdq && bun install --frozen-lockfile --silent`), "setup")).code;
+    + `&& git update-ref -d ${ref} && git clean -fdq && bun install --frozen-lockfile --silent${fresh.map((f) => ` && bun ${q(f)}`).join("")}`), "setup")).code;
 });
 
 // A code that means Bob, not the branch: the run is neither passed nor failed.
@@ -76,7 +82,7 @@ const runIn = (r: Run, slot: string, cap: number): Effect.Effect<number, Lost | 
   yield* Effect.forkScoped(ssh(r.b, `[ -d locks/${q(slot)} ] && touch locks/${q(slot)}`, "beat", true)
     .pipe(Effect.timeout(HEARTBEAT_MS), Effect.ignore, Effect.delay(HEARTBEAT_MS), Effect.repeat(Schedule.forever)));
   const sent = r.at ?? (yield* Effect.promise(() => snapshot(r.cwd)));
-  const setup = yield* load(r.b, slot, sent, r.cwd);
+  const setup = yield* load(r.b, slot, sent, r.cwd, r.jobs.map((j) => j.dir));
   yield* gone(setup);
   if (setup) return setup;
   console.log(`running ${r.jobs.map((j) => j.label).join(", ")} on ${r.host} (${slot}), ${cap} at a time`);
