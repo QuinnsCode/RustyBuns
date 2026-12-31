@@ -57,15 +57,14 @@ test("a fresh engine is silent: every track starts at gain 0", () => {
 // on its own renders the ones before it first, so each hears the same sound whatever else ran.
 const worst = { e: null as TsEngine | null, quarters: [] as Float32Array[] };
 function worstQuarter(q: number): Float32Array {
-  const e = worst.e ??= everythingLoud();
+  const e = worst.e ??= everythingLoud(new TsEngine(SR));
   while (worst.quarters.length <= q) { const out = new Float32Array(SR / 2); e.render(out, SR / 4); worst.quarters.push(out); }
   return worst.quarters[q]!;
 }
 /** Every param at its max, but for the ones whose max makes it quiet: the two cuts, the attacks and the sidechain. With
  *  those at their max too it peaks at 0.0000003 (#8421); like this it reaches the limiter at 17, 19 times the ceiling. */
 const QUIET_AT_MAX = [P.HICUT, P.LOCUT, P.attack(0), P.attack(1), P.attack(2), P.attack(3), P.FENV_ATTACK, P.DUCK_FROM, P.DUCK];
-function everythingLoud(): TsEngine {
-  const e = new TsEngine(SR);
+function everythingLoud<E extends FmEngine>(e: E): E {
   e.setMaster(1);
   for (let t = 0; t < TRACKS; t++) {
     for (let i = 0; i < NPARAMS; i++) e.setParam(t, i, QUIET_AT_MAX.includes(i) ? 0 : 1e12);
@@ -74,14 +73,16 @@ function everythingLoud(): TsEngine {
   }
   return e;
 }
-for (const [q, when] of ["first", "second"].entries()) test(`worst case: every param at its loudest, every voice on, master full -> loud, and still under the ceiling, ${when} quarter second`, () => {
-  const { peak, finite, flat } = stats(worstQuarter(q));
+/** Loud, and held under the ceiling by the limiter. */
+function loudButHeld(out: Float32Array) {
+  const { peak, finite, flat } = stats(out);
   expect(finite).toBe(true);
   expect(peak, "really loud").toBeGreaterThan(0.5);
   expect(peak).toBeLessThanOrEqual(CEILING);
   // the clamp after the limiter would hold the peak by itself, squashing the sound flat: 39% of it with the limiter out, 0.2% with it
   expect(flat, "turned down by the limiter, not clipped").toBeLessThan(0.05);
-});
+}
+for (const [q, when] of ["first", "second"].entries()) test(`worst case: every param at its loudest, every voice on, master full -> loud, and still under the ceiling, ${when} quarter second`, () => loudButHeld(worstQuarter(q)));
 
 test("garbage in (NaN, Infinity, negative, out of range) never reaches the output", () => {
   const e = new TsEngine(SR);
@@ -144,11 +145,23 @@ async function compare(name: string, make: () => Promise<FmEngine | null>, p0: P
 
 test("rust (cdylib over bun:ffi) matches ts sample for sample", () => compare("cdylib", () => createNativeEngine(SR)));
 
-test("rust (wasm, what the AudioWorklet runs) matches ts sample for sample", () => compare("wasm", async () => {
+/** The engine the browser plays, or null when it isn't built. */
+async function wasmEngine(): Promise<WasmEngine | null> {
   const f = new URL("../public/fm_daw.wasm", import.meta.url);
   if (!existsSync(f)) return null;
   return new WasmEngine(await instantiateFm(readFileSync(f)), SR);
-}));
+}
+test("rust (wasm, what the AudioWorklet runs) matches ts sample for sample", () => compare("wasm", wasmEngine));
+
+test("worst case on rust (wasm, what the AudioWorklet runs): as loud, and still under the ceiling", async () => {
+  const e = await wasmEngine();
+  if (!e) { console.log("  (skipped: wasm not built; run `bun run build:native`)"); return; }
+  const out = new Float32Array(SR);
+  everythingLoud(e).render(out, SR / 2);
+  const { peak, flat } = stats(out);
+  console.log(`  wasm, worst case: peak ${peak.toFixed(6)}, ${(flat * 100).toFixed(2)}% flat at the ceiling`);
+  loudButHeld(out);
+});
 
 test("rust matches ts on the analog voice too (Night Shift's womp bass: saws, filter, LFO, glide, drive)",
   () => compare("cdylib, analog", () => createNativeEngine(SR), nightShift()));
