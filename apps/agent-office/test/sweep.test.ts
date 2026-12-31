@@ -5,6 +5,11 @@ import path from "node:path";
 import { CLAUDE_TREES, cacheKey, dueDaily, inUse, lockVersions, playwrightBuilds, pruneBunCache, pruneBunDaily, prunePlaywright, slug, sweepBuilt, sweepClaudeTrees, sweepFloor, sweepHalfGone, sweepHalfRemoved, sweepScratch, sweepUntracked, WORKTREES } from "../live/sweep.ts";
 
 const tmp = () => mkdtempSync(path.join(tmpdir(), "rb-sweep-"));
+/** Makes `dir` and everything in it look last changed `hours` ago. */
+const age = (dir: string, hours = 30) => {
+  const at = Date.now() / 1000 - hours * 3600;
+  for (const p of [...readdirSync(dir, { recursive: true, encoding: "utf8" }).map((e) => path.join(dir, e)), dir]) utimesSync(p, at, at);
+};
 
 test("a sent-home worker's scratch folder goes; live worktrees, their subfolders and anything unparsed stay", async () => {
   const root = tmp();
@@ -73,8 +78,7 @@ test("node_modules and ignored build output go from worktrees nobody sits at; a 
     writeFileSync(path.join(dir, ".gitignore"), "node_modules\ndist\ntarget\n.wrangler\n");
     git(dir, "init", "-q");
     git(dir, "add", "-f", ".gitignore", "apps/game/main.ts", "apps/docs/dist/index.html");
-    const at = (Date.now() - hoursOld * 3_600_000) / 1000;
-    utimesSync(path.join(dir, ".git"), at, at);
+    age(dir, hoursOld);
     return dir;
   };
   const seated = tree("gizmo-1", 30), left = tree("nibble-2", 30), hiring = tree("bolt-3", 0.1);
@@ -102,12 +106,11 @@ test("Claude Code's own worktrees lose node_modules and ignored dist when idle a
     writeFileSync(path.join(dir, ".gitignore"), "node_modules\ndist\n");
     writeFileSync(path.join(dir, "apps/game/main.ts"), "work");
     Bun.spawnSync(["git", "-C", dir, "init", "-q"], { stdout: "ignore", stderr: "ignore" });
-    const at = (Date.now() - 30 * 3_600_000) / 1000;
-    if (!fresh) for (const f of [".gitignore", "apps/game/main.ts"]) utimesSync(path.join(dir, f), at, at);
+    if (!fresh) age(dir);
     return dir;
   };
   const idle = tree("idle-1"), busy = tree("busy-2"), fresh = tree("fresh-3", true);
-  const procs = [{ pid: 999_999, ppid: 1, pgid: 999_999, age: 0, stat: "S", cwd: path.join(busy, "apps/game"), args: "claude" }];
+  const procs = () => [{ pid: 999_999, ppid: 1, pgid: 999_999, age: 0, stat: "S", cwd: path.join(busy, "apps/game"), args: "claude" }];
   const gone = ["node_modules", "apps/game/node_modules", "apps/game/dist"].map((p) => path.join(idle, p));
 
   const dry = await sweepClaudeTrees(repo, false, procs);
@@ -121,24 +124,40 @@ test("Claude Code's own worktrees lose node_modules and ignored dist when idle a
   expect([busy, fresh].map((t) => existsSync(path.join(t, "node_modules")))).toEqual([true, true]);
 });
 
-// 2026-11-22: six workers whose PR had merged sat at their desks with "go home once merged" off, 6 GB of node_modules each
-test("a seated worker whose PR merged loses its node_modules and build output like an empty desk; one still working keeps them", async () => {
+// #8504: a worker hired without a worktree of its own was working in one the office lists nobody at, and lost its node_modules four times
+test("a floor sweep clears a long-idle worktree and keeps a seated one, one a process runs in and one changed lately, saying why", async () => {
   const repo = tmp();
   const tree = (name: string) => {
     const dir = path.join(repo, WORKTREES, name);
-    mkdirSync(path.join(dir, "node_modules/effect"), { recursive: true });
-    writeFileSync(path.join(dir, "main.ts"), "work");
+    for (const d of ["node_modules/effect", "apps/game/node_modules/three"]) mkdirSync(path.join(dir, d), { recursive: true });
+    writeFileSync(path.join(dir, "apps/game/main.ts"), "work");
     Bun.spawnSync(["git", "-C", dir, "init", "-q"], { stdout: "ignore", stderr: "ignore" });
-    const at = (Date.now() - 30 * 3_600_000) / 1000;
-    utimesSync(path.join(dir, ".git"), at, at);
+    age(dir);
     return dir;
   };
-  const landed = tree("gizmo-1"), working = tree("nibble-2");
-  const desks = [{ id: "g", worktree: { path: path.join(WORKTREES, "gizmo-1") } }, { id: "n", worktree: { path: path.join(WORKTREES, "nibble-2") } }, { id: "shell" }];
-  const live = inUse(repo, desks, new Set(["g"]));
-  expect(live).toEqual([working]);
-  await sweepBuilt(repo, live, true);
-  expect([existsSync(path.join(landed, "node_modules")), existsSync(path.join(landed, "main.ts")), existsSync(path.join(working, "node_modules"))]).toEqual([false, true, true]);
+  const idle = tree("idle-1"), seated = tree("seated-2"), running = tree("running-3"), edited = tree("edited-4");
+  writeFileSync(path.join(edited, "apps/game/main.ts"), "more work");
+  const run = Bun.spawn(["sleep", "60"], { cwd: path.join(running, "apps/game") });
+  const log = spyOn(console, "log").mockImplementation(() => {});
+  let said = "", kept: string[] = [];
+  try {
+    said = await sweepFloor(repo, inUse(repo, [{ id: "s", worktree: { path: path.join(WORKTREES, "seated-2") } }, { id: "shell" }]));
+    kept = log.mock.calls.map(([line]) => String(line)).sort();
+  } finally { log.mockRestore(); run.kill(); }
+  const has = (dir: string) => ["node_modules", "apps/game/node_modules"].map((m) => existsSync(path.join(dir, m)));
+  expect([idle, seated, running, edited].map(has)).toEqual([[false, false], [true, true], [true, true], [true, true]]);
+  expect(existsSync(path.join(idle, "apps/game/main.ts"))).toBe(true);
+  expect(said).toContain("2 node_modules and build folders");
+  expect(kept).toEqual(["🧹 Kept edited-4: apps/game/main.ts changed in the last 4 hours", `🧹 Kept running-3: sleep (pid ${run.pid}) runs in it`]);
+});
+
+test("when the running processes can't be read, no worktree is cleared", async () => {
+  const repo = tmp(), dir = path.join(repo, WORKTREES, "idle-1");
+  mkdirSync(path.join(dir, "node_modules/effect"), { recursive: true });
+  Bun.spawnSync(["git", "-C", dir, "init", "-q"], { stdout: "ignore", stderr: "ignore" });
+  age(dir);
+  expect((await sweepBuilt(repo, [], true, () => [])).paths).toEqual([]);
+  expect(existsSync(path.join(dir, "node_modules/effect"))).toBe(true);
 });
 
 test("Playwright keeps the builds any installed playwright-core names and drops the rest", async () => {
@@ -300,17 +319,17 @@ test("a listed worktree with only deleted files goes through git; one with work,
   git(repo, "push", "-q", "origin", "main");
   const trees = path.join(repo, WORKTREES);
   const at = (n: string) => path.join(trees, n);
-  const names = ["cut-1", "work-1", "ahead-1", "seated-1", "fresh-1"];
+  const names = ["cut-1", "work-1", "ahead-1", "seated-1", "fresh-1", "running-1"];
   for (const n of names) { git(repo, "worktree", "add", "-q", "-b", `office/${n}`, at(n), "main"); rmSync(path.join(at(n), "a.txt")); }
   writeFileSync(path.join(at("work-1"), "new.ts"), "work");
   writeFileSync(path.join(at("ahead-1"), "b.txt"), "changed");
   git(at("ahead-1"), "commit", "-qam", "unpushed");
   rmSync(path.join(at("ahead-1"), "b.txt"));
-  const old = (Date.now() - 2 * 3_600_000) / 1000;
-  for (const n of names.filter((n) => n !== "fresh-1")) utimesSync(at(n), old, old);
+  for (const n of names.filter((n) => n !== "fresh-1")) age(at(n));
 
   const ended: string[] = [];
-  const done = await sweepHalfRemoved(repo, [at("seated-1")], true, async (d) => { ended.push(d); });
+  const run = Bun.spawn(["sleep", "60"], { cwd: at("running-1") });
+  const done = await sweepHalfRemoved(repo, [at("seated-1")], true, async (d) => { ended.push(d); }).finally(() => run.kill());
   expect(done.paths).toEqual([at("cut-1")]);
   expect(ended).toEqual([at("cut-1")]);
   expect(names.map((n) => [n, existsSync(at(n))])).toEqual(names.map((n) => [n, n !== "cut-1"]));
@@ -335,8 +354,7 @@ test("a worktree with only untracked files is pushed to rescue/<name> and remove
   const names = ["scratch-1", "env-1"];
   for (const n of names) { git(repo, "worktree", "add", "-q", "-b", `office/${n}`, at(n), "main"); writeFileSync(path.join(at(n), "try.ts"), `// ${n}\n`); }
   writeFileSync(path.join(at("env-1"), ".env.local"), "TOKEN=x\n");
-  const old = (Date.now() - 2 * 3_600_000) / 1000;
-  for (const n of names) utimesSync(at(n), old, old);
+  for (const n of names) age(at(n));
 
   // origin unreachable: nothing pushed, so nothing removed
   expect((await sweepUntracked(repo, [], async () => {}, Date.now(), path.join(root, "nowhere.git"))).paths).toEqual([]);

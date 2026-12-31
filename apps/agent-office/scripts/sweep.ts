@@ -8,14 +8,14 @@
 //
 // Repos default to every ~/agent-office/<owner>/<repo> with an .agent-office folder. `--keep` adds checkouts whose
 // bun.lock the Bun cache must keep (your own clones elsewhere; a missed one only costs a download, nothing breaks).
-// `modules` deletes node_modules and git-ignored dist/target/.wrangler/tmp of worktrees no worker sits at (asks
-// `office-workers list`, skips if the office is down). `playwright` deletes browser builds no playwright-core names.
+// `modules` deletes node_modules and git-ignored dist/target/.wrangler/tmp of worktrees no worker sits at, no process
+// runs in and nothing changed in for four hours (asks `office-workers list`, skips if the office is down). `playwright` deletes browser builds no playwright-core names.
 // `claude-trees` does the same in `.claude/worktrees` where no process runs and nothing changed for a day; it frees
 // only when named in --only. `worktrees` only lists: sending a worker home is the owner's call. ~/Downloads and anything else you made is never read.
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
-import { arr, bool, check, obj, opt, str } from "@rustybuns/util/guard";
+import { arr, check, obj, opt, str } from "@rustybuns/util/guard";
 import { caches, duKb, gb, inUse, listTrees, officeRepos, pruneBunCache, prunePlaywright, sweepBuilt, sweepClaudeTrees, sweepScratch } from "../live/sweep.ts";
 
 const args = process.argv.slice(2);
@@ -24,7 +24,7 @@ const many = (flag: string) => args.flatMap((a, i) => (a === flag && args[i + 1]
 const only = args.find((a) => a.startsWith("--only="))?.slice(7).split(",");
 const want = (part: string) => (only ? only.includes(part) : part !== "worktrees");
 
-/** The worktree paths workers on `repo`'s floor still use (not "landed: free to go"), from the office; undefined when it doesn't answer. */
+/** The worktree paths workers on `repo`'s floor sit at, from the office; undefined when it doesn't answer. */
 async function seatedTrees(repo: string): Promise<string[] | undefined> {
   try {
     const proc = Bun.spawn(["office-workers", "list", "--json"], { cwd: repo, stdout: "pipe", stderr: "ignore" });
@@ -32,10 +32,10 @@ async function seatedTrees(repo: string): Promise<string[] | undefined> {
     if ((await proc.exited) !== 0) return undefined;
     const got = check(Seated, JSON.parse(text));
     if (!got) return undefined;
-    return inUse(repo, got.workers, new Set(got.workers.filter((w) => w.merged && !w.staying).map((w) => w.id)));
+    return inUse(repo, got.workers);
   } catch { return undefined; }
 }
-const Seated = obj({ workers: arr(obj({ id: str(64), worktree: opt(obj({ path: str(4096) })), merged: opt(bool()), staying: opt(str(200)) }), 1000) });
+const Seated = obj({ workers: arr(obj({ id: str(64), worktree: opt(obj({ path: str(4096) })) }), 1000) });
 
 const repos = many("--repo").length ? many("--repo") : officeRepos();
 const verb = go ? "freed" : "would free";

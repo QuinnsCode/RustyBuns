@@ -11,8 +11,10 @@
 //  3. node_modules and build output (`dist`, `target`, `.wrangler/tmp`, only where git ignores them) in worktrees no
 //     worker sits at (kept on send-home because git sees work main lacks). A seated worker may be serving its `dist`, so
 //     the rule needs the office's list of who sits where: the office runs it after each send-home, with the workers it
-//     has; `office:sweep` asks `office-workers list` and skips without it (#3387). A merged worker at rest counts as
-//     gone, and each floor sweeps every 30 minutes too (see `sweepEvery`, below).
+//     has; `office:sweep` asks `office-workers list` and skips without it (#3387). Each floor sweeps every 30 minutes
+//     too (see `sweepEvery`, below). A worktree the office lists nobody at can still be in use, by a worker hired without
+//     one of its own (#8504), so this rule and the two in 5 that remove a listed worktree also skip one a process runs in
+//     or where something changed in the last few hours (`busyTrees`), and the log says which and why.
 //  4. Playwright's browser builds no installed playwright-core names (`prunePlaywright`, manual, dry run first).
 //  5. Worktree folders a send-home left half deleted: no `.git`, not in `git worktree list`, an hour old (`sweepHalfGone`,
 //     #5657). What still runs in one ends first. Every floor sweep runs it. And listed worktrees nobody sits at whose
@@ -156,6 +158,40 @@ export async function sweepScratch(repoDirs: string[], go: boolean, base = scrat
   return { paths, bytes };
 }
 
+/** A worktree nobody is listed at still counts as in use for this long after something in it changed (#8504). */
+export const QUIET_MIN = 4 * 60;
+
+/**
+ * Which of `trees` are in use whoever the office lists at them, and why: a process's working directory is in it, or
+ * something in it changed in the last `quietMin` (a `node_modules` or `.git` itself counts, what is inside doesn't).
+ * One that can't be checked is in use. The rest are idle.
+ */
+export async function busyTrees(trees: string[], quietMin = QUIET_MIN, procs: () => Proc[] = processes): Promise<Map<string, string>> {
+  const busy = new Map<string, string>();
+  if (!trees.length) return busy;
+  const all = procs(), seen = all.some((p) => p.cwd);
+  for (const t of trees) {
+    // self = -1: the sweep's own shell counts too, so a session sweeping from inside one keeps it
+    const pid = pidsIn(t, all, -1)[0];
+    if (!seen) busy.set(t, "can't see where processes run");
+    else if (pid) busy.set(t, `${path.basename(all.find((p) => p.pid === pid)!.args.split(" ")[0]!)} (pid ${pid}) runs in it`);
+    else {
+      const find = Bun.spawn(["find", "-H", t, "-mmin", `-${quietMin}`, "-print", "-quit", "-o", "(", "-name", "node_modules", "-o", "-name", ".git", ")", "-prune"], { stdout: "pipe", stderr: "ignore" });
+      const changed = (await new Response(find.stdout).text()).trim();
+      if (changed) busy.set(t, `${path.relative(t, changed) || "its folder"} changed in the last ${quietMin / 60} hours`);
+      else if (await find.exited) busy.set(t, "can't read all of it");
+    }
+  }
+  return busy;
+}
+
+/** `trees` less the ones in use, each of those said in the log. */
+async function idleTrees(trees: string[], procs?: () => Proc[]): Promise<string[]> {
+  const busy = await busyTrees(trees, QUIET_MIN, procs);
+  for (const [t, why] of busy) console.log(`🧹 Kept ${path.basename(t)}: ${why}`);
+  return trees.filter((t) => !busy.has(t));
+}
+
 /** Build output a build or dev server puts back; it goes only where git ignores it (an app may check a `dist` in). */
 const BUILT = new Set(["dist", "target"]);
 
@@ -192,15 +228,16 @@ async function rebuildableIn(tree: string, depth = 3): Promise<string[]> {
  * Removes (`go`) or lists the `node_modules` and git-ignored build output of `repo`'s worktrees that no worker sits at
  * (`live`: their paths). A worker sent home with work git can't see on main (a squash-merged branch looks unlanded) keeps
  * its worktree, and the hire step's `bun install` (#3167) left 3-5 GB in each. The code stays; only what `bun install`
- * or a build puts back goes. Never throws.
+ * or a build puts back goes, and only from a worktree not in use (`busyTrees`). Never throws.
  */
-export async function sweepBuilt(repo: string, live: string[], go: boolean, now = Date.now()): Promise<Swept> {
+export async function sweepBuilt(repo: string, live: string[], go: boolean, procs?: () => Proc[]): Promise<Swept> {
   const seated = new Set(live.map((p) => path.resolve(p)));
-  const trees = ((await treesOf(repo)) ?? []).map((n) => path.join(repo, WORKTREES, n)).filter((t) => !seated.has(t));
-  // a worktree made in the last hour may be a hire still installing, before its worker is on the list
-  const old = await Promise.all(trees.map(async (t) => { try { return now - (await lstat(path.join(t, ".git"))).mtimeMs > 3_600_000; } catch { return false; } }));
-  const paths = (await Promise.all(trees.filter((_, i) => old[i]).map((t) => rebuildableIn(t)))).flat();
-  const sizes = await duKb(paths);
+  const trees = ((await treesOf(repo)) ?? []).map((n) => path.join(repo, WORKTREES, n)).filter((t) => !seated.has(t) && existsSync(path.join(t, ".git")));
+  const found = new Map<string, string[]>();
+  for (const [i, p] of (await Promise.all(trees.map((t) => rebuildableIn(t)))).entries()) if (p.length) found.set(trees[i]!, p);
+  const sizes = await duKb([...found.values()].flat());
+  // asked last, just before anything goes: sizing takes a while, and a run may have started
+  const paths = (await idleTrees([...found.keys()], procs)).flatMap((t) => found.get(t)!);
   let bytes = 0;
   for (const p of paths) {
     // a worktree's root node_modules goes to the pool for the next hire (#5656): no files deleted, nothing freed
@@ -215,38 +252,24 @@ export async function sweepBuilt(repo: string, live: string[], go: boolean, now 
 export const CLAUDE_TREES = path.join(".claude", "worktrees");
 
 /**
- * When a Claude Code worktree last changed, as far as git and the files say: its last commit, its index (a checkout or
- * add writes it), and each file it changed or added that git doesn't ignore. Ignored output (node_modules) doesn't count.
- */
-async function lastTouched(tree: string): Promise<number> {
-  const commit = Number(await run(["git", "-C", tree, "log", "-1", "--format=%ct"])) * 1000 || 0;
-  const index = await run(["git", "-C", tree, "rev-parse", "--path-format=absolute", "--git-path", "index"]);
-  const changed = (await run(["git", "-C", tree, "ls-files", "-m", "-o", "--exclude-standard"])).split("\n").filter(Boolean);
-  const mtime = async (p: string) => { try { return (await lstat(p)).mtimeMs; } catch { return 0; } };
-  const times = await Promise.all([index, ...changed.map((f) => path.join(tree, f))].flatMap((p) => (p ? [mtime(p)] : [])));
-  return Math.max(commit, ...times);
-}
-
-/**
  * Removes (`go`) or lists the `node_modules` and git-ignored build output (the `sweepBuilt` rule) of Claude Code's own
  * worktrees under `<repo>/.claude/worktrees` (#6181: 831 node_modules in 45 of them, 59 GB counted). Nothing says
- * whether a session still runs in one, so a tree is skipped while any process's cwd is in it (`procs`, the reaper's
- * list) or while anything in it changed in the last day. Code and the worktree itself always stay. Never throws.
+ * whether a session still runs in one, so a tree in use (`busyTrees`) or changed in the last day is skipped. Code and
+ * the worktree itself always stay. Never throws.
  */
-export async function sweepClaudeTrees(repo: string, go: boolean, procs: Proc[] = processes(), now = Date.now()): Promise<Swept & { skipped: number }> {
+export async function sweepClaudeTrees(repo: string, go: boolean, procs?: () => Proc[]): Promise<Swept & { skipped: number }> {
   let names: string[];
   try { names = await readdir(path.join(repo, CLAUDE_TREES)); } catch { return { paths: [], bytes: 0, skipped: 0 }; }
   const trees = names.map((n) => path.join(repo, CLAUDE_TREES, n)).filter((t) => existsSync(path.join(t, ".git")));
-  // self = -1: the sweep's own shell counts too, so a session sweeping from inside one keeps it
-  const idle = await Promise.all(trees.map(async (t) => !pidsIn(t, procs, -1).length && now - await lastTouched(t) > 86_400_000));
-  const paths = (await Promise.all(trees.filter((_, i) => idle[i]).map((t) => rebuildableIn(t)))).flat();
+  const busy = await busyTrees(trees, 24 * 60, procs);
+  const paths = (await Promise.all(trees.filter((t) => !busy.has(t)).map((t) => rebuildableIn(t)))).flat();
   const sizes = await duKb(paths);
   let bytes = 0;
   for (const p of paths) {
     if (go) try { await rm(p, { recursive: true, force: true }); } catch { continue; }
     bytes += (sizes.get(p) ?? 0) * 1024;
   }
-  return { paths, bytes, skipped: idle.filter((i) => !i).length };
+  return { paths, bytes, skipped: busy.size };
 }
 
 // 2026-11-23 (#5657): 50 of 172 folders in the office's worktrees were half-deleted, about 400 MB each: no `.git`, and
@@ -301,7 +324,8 @@ export async function sweepHalfGone(repo: string, go: boolean, end: (dir: string
 
 /**
  * The worktrees of `repo` that git still lists but a cut-off remove left part deleted: not in `live`, an hour old or
- * more, no commit that no remote has, and a `git status` of only unstaged deletions. None when git can't answer.
+ * more, not in use (`busyTrees`), no commit that no remote has, and a `git status` of only unstaged deletions. None when
+ * git can't answer.
  */
 export const halfRemoved = (repo: string, live: string[], now = Date.now(), scan = idleStatus(repo, live, now)) => idleWith(scan, (l) => l.startsWith(" D "));
 
@@ -347,7 +371,7 @@ export async function statusOf(dirs: string[]): Promise<Map<string, string[]>> {
   return out;
 }
 
-/** Of a scan's worktrees, the ones with changes whose every `git status` line passes `line`, and nothing unpushed. */
+/** Of a scan's worktrees, the ones not in use with changes whose every `git status` line passes `line`, and nothing unpushed. */
 async function idleWith(scan: Promise<Map<string, string[]>>, line: (l: string) => boolean): Promise<string[]> {
   const out: string[] = [];
   for (const [dir, status] of await scan) {
@@ -355,7 +379,7 @@ async function idleWith(scan: Promise<Map<string, string[]>>, line: (l: string) 
     if (await run(["git", "-C", dir, "rev-list", "--count", "HEAD", "--not", "--remotes"]) !== "0") continue;
     out.push(dir);
   }
-  return out;
+  return idleTrees(out);
 }
 
 /** Removes (`go`) or lists `halfRemoved(repo, live)` through git, ending what still runs in each first. Never throws. */
@@ -715,12 +739,11 @@ export async function listTrees(repo: string): Promise<Tree[]> {
   return out.sort((a, b) => b.kb - a.kb);
 }
 
-// --- merged workers still at their desks, and a disk too full to hire on (2026-11-22) ------------------------------
+// --- the floor's timer, and a disk too full to hire on (2026-11-22) --------------------------------------------------
 // The office Mac fell to 5.7 GB free with "go home once merged" off: six workers whose PR had merged sat at their desks
-// ("landed: free to go"), and the sweep above skips every seated worktree, so their 6 GB of node_modules each stayed.
-// A worker at rest whose work landed now counts as an empty desk for node_modules and build output (its code stays),
-// and the sweep runs on a timer, not only after a send-home. A hire under the free-space line says so instead of
-// failing halfway through the checkout.
+// with 6 GB of node_modules each. The sweep runs on a timer, not only after a send-home, and a hire under the free-space
+// line says so (and that `office-workers home --merged` frees it) instead of failing halfway through the checkout. For a
+// while a merged worker at rest counted as an empty desk; a seated worker's worktree is never cleaned now (#8504).
 
 /** How often a floor sweeps on its own. */
 export const SWEEP_MS = 30 * 60_000;
@@ -731,12 +754,9 @@ export interface Desk {
   worktree?: { path: string };
 }
 
-/**
- * The worktree paths (absolute, under `dir`) that are still in use: every seated worker's but those `landed` names (at
- * rest, PR merged, none open: the floor's own `landedWorkers`).
- */
-export function inUse(dir: string, desks: Desk[], landed: Set<string>): string[] {
-  return desks.flatMap((w) => w.worktree && !landed.has(w.id) ? [path.join(dir, w.worktree.path)] : []);
+/** The worktree paths (absolute, under `dir`) workers sit at. */
+export function inUse(dir: string, desks: Desk[]): string[] {
+  return desks.flatMap((w) => w.worktree ? [path.join(dir, w.worktree.path)] : []);
 }
 
 /**

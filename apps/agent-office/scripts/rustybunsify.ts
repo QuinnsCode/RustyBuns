@@ -81,7 +81,7 @@ let shared: Promise<Map<string, string>> | undefined;
 const stamp = path.join(office, ".rustybuns");
 // what a prepared ./office was built with: one string for the check and the write, so a restart skips the prepare (#3385)
 // a new patch in prepare() needs a new word here, or a restart skips it
-const STAMP = `${tag} ${skin} lucide live clock mem pulls checks triage vale podcast codesplitter connect hosts hooktokens env ticks power board guard asks brawl ester dexter reload external box builder askfirst setup storage install sweep fable52 opus56 modules reattach ended checkout pool breaker toldwhilebooting cowcheckout conductor cpu conductorhere nosuspend seat`;
+const STAMP = `${tag} ${skin} lucide live clock mem pulls checks triage vale podcast codesplitter connect hosts hooktokens env ticks power board guard asks brawl ester dexter reload external box builder askfirst setup storage install sweep fable52 opus56 modules reattach ended checkout pool breaker toldwhilebooting cowcheckout conductor cpu conductorhere nosuspend seat sweepseated`;
 if (existsSync(stamp) && readFileSync(stamp, "utf8").trim() === STAMP && !process.argv.includes("--fresh")) {
   console.log(`🥐 Agent Office ${tag} already Rusty Buns-ified in ./office`);
   // the skin is ours and changes far more often than the release, so it's rebuilt every start
@@ -148,8 +148,8 @@ async function prepare(tag: string) {
   prepend("floor.js", "import { liveGitHub as __rbLive } from './rb-live.js';\nimport { mergeTrain as __rbTrain } from './rb-train.js';\nimport { storageGuard as __rbStorage } from './rb-storage.js';\nimport { sweepFloor as __rbSweep, sweepEvery as __rbSweepEvery, inUse as __rbInUse } from './rb-sweep.js';\n");
   patch("floor.js", "        void this.github.refresh();\n        // A floor with people on it",
     "        void this.github.refresh();\n        this.__rbLive = __rbLive(this, def.dir, ctx.__rbDataDir);\n        this.__rbTrain = __rbTrain(this);\n        this.__rbStorage = __rbStorage(this, def.dir, ctx.__rbDataDir);\n        void __rbSweep(def.dir).then((line) => line && console.log(line));\n" +
-    // every 30 minutes, the workers whose PR merged count as empty desks too (2026-11-22: six of them held 36 GB)
-    "        this.__rbSweepEvery = __rbSweepEvery(def.dir, () => __rbInUse(def.dir, this.workers.list(), new Set(landedWorkers(this.workers.list(), this.github.pulls.items, this.queue?.state().tasks ?? [], (id) => this.ctx.floor(id)?.github.pulls.items).map((l) => l.worker.id))), (line) => ctx.toast(this, line, 'info'));\n" +
+    // every 30 minutes, never a worktree a worker sits at, its PR merged or not (#8504)
+    "        this.__rbSweepEvery = __rbSweepEvery(def.dir, () => __rbInUse(def.dir, this.workers.list()), (line) => ctx.toast(this, line, 'info'));\n" +
     "        // A floor with people on it");
   // the board's token comes from the office's own GitHub sign-in first (connect/), which lives in the office's data folder
   patch("office/floors.js", "        agentCmd: cfg.agentCmd,\n", "        agentCmd: cfg.agentCmd,\n        __rbDataDir: cfg.dataDir,\n");
