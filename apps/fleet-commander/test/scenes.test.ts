@@ -26,6 +26,20 @@ test("the story scenes check clean and play to their ends", async () => {
   }
 });
 
+test("the hail stays behind the Commander: whenever they are in the picture, it is from the back, to the last frame", async () => {
+  const c = compile(await read("hail.json"), STORY.resolve), d = new Director<ShotScene>(), him = c.where("bridge.commander", 0);
+  d.play(c.scene);
+  let seen = 0;
+  for (let t = 0; t < c.list.seconds - 0.05; t += 1 / 30) {
+    const { from, at } = d.step(1 / 30).shot!, to = [him.x - from.x, him.z - from.z], look = [at.x - from.x, at.z - from.z];
+    // On the deck's plan: in the picture is inside a wide lens (cos 0.7, 45 degrees either way); they face +z, down the bridge.
+    if ((to[0]! * look[0]! + to[1]! * look[1]!) / (Math.hypot(...to) * Math.hypot(...look)) < 0.7) continue;
+    seen++;
+    expect([t.toFixed(2), from.z < him.z]).toEqual([t.toFixed(2), true]);
+  }
+  expect(seen).toBeGreaterThan(100);
+});
+
 test("a staged film shows what it is about: the camera is on a ship as it breaks, and nobody calls a loss before it", async () => {
   let seen = 0;
   for (const [id, film] of Object.entries(FILMS)) {

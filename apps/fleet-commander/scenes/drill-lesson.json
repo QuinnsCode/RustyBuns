@@ -11,9 +11,9 @@
     { "shot": "push", "seconds": 5, "subject": "you", "far": 2, "near": 1.2, "toward": 3.14, "height": 1.66, "look": 1.6, "lens": [ 36, 32 ], "slow": 0.8 }
   ],
   "events": [
-    { "at": 0.5, "card": { "text": "Pyre Yards", "sub": "Duskwing Fleet, recruit intake" }, "seconds": 3.5 },
-    { "at": 4.4, "line": { "who": "Chief Dane", "text": "You will never fly a fighter, recruit. You fly the plan." }, "seconds": 3.6 },
-    { "at": 8.4, "line": { "who": "Chief Dane", "text": "Every wing you send out is a promise you have to keep." }, "seconds": 3.2 },
+    { "at": 0.5, "card": { "text": "Alkatra Yards", "sub": "Duskwing Fleet, recruit intake" }, "seconds": 3.5 },
+    { "at": 4.4, "line": { "who": "Chief Dayne", "text": "You will never fly a fighter, recruit. You fly the plan." }, "seconds": 3.6 },
+    { "at": 8.4, "line": { "who": "Chief Dayne", "text": "Every wing you send out is a promise you have to keep." }, "seconds": 3.2 },
     { "at": 12, "line": { "who": "Recruit", "text": "Yes, Chief." }, "seconds": 1.8 }
   ]
 }

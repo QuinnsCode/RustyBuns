@@ -1,16 +1,17 @@
 {
   "id": "hail",
-  "about": "The hail ring lights and the Liberation captain appears. Over the shoulder both ways, then the Commander’s face.",
+  "about": "The hail ring lights and the Liberation captain appears. Seen over the Commander’s right shoulder to the end, never the Commander’s face.",
   "seconds": 14,
   "order": 2,
   "cast": { "commander": "bridge.commander", "captain": "hail.captain", "ring": "hail.ring" },
   "assets": { "set.bridge": "bridge.floor", "prop.holotable": "bridge.table", "cast.commander": "bridge.commander", "cast.captain": "hail.captain", "prop.hailring": "hail.ring" },
   "takes": [
-    { "shot": "push", "seconds": 2.5, "subject": "ring", "far": 5, "near": 3.8, "toward": -0.8, "height": 2.1, "look": 0.9 },
+    { "shot": "push", "seconds": 2.5, "subject": "ring", "far": 4.4, "near": 3.4, "toward": 2.4, "height": 2.1, "look": 0.9 },
     { "shot": "overShoulder", "seconds": 3.5, "subject": "commander", "look": "captain" },
-    { "shot": "overShoulder", "seconds": 4, "subject": "captain", "look": "commander" },
-    { "shot": "push", "seconds": 4, "subject": "commander", "far": 2.6, "near": 1.25, "toward": 0, "height": 1.66, "look": 1.6, "lens": [ 36, 32 ], "slow": 0.8 }
+    { "shot": "push", "seconds": 4, "subject": "captain", "far": 2.6, "near": 1.8, "toward": 3.5, "height": 1.62, "look": 1.6, "lens": [ 36, 32 ], "slow": 0.8 },
+    { "shot": "overShoulder", "seconds": 4, "subject": "commander", "look": "captain", "back": 1.3, "side": 0.48, "height": 1.74, "aim": 1.5, "lens": [ 36, 30 ] }
   ],
+  "clips": [ { "on": "captain", "move": [ 0, 0, 0 ], "turn": 3.14, "at": 0, "seconds": 0.05 } ],
   "events": [
     { "at": 0.6, "cue": "hail.open" },
     { "at": 2.8, "line": { "who": "Lumidian captain", "text": "You are a long way from your lane, Commander." }, "seconds": 3 },
