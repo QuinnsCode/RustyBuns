@@ -14,7 +14,7 @@ type Kind = (typeof KINDS)[number];
 export const READS: Reads = {
   see: ["size", "armour", "fish", "on deck", "bomber", "escort", "home hurt", "danger", "outnumbered", "late", "we must escape"],
   kinds: KINDS,
-  facts: ["near", "worth", "hurt", "helped", "covered", "edge", "same", "our guns reach", "their bomber"],
+  facts: ["near", "worth", "hurt", "helped", "covered", "edge", "same", "our ship near", "their bomber"],
   hidden: 16,
 };
 
@@ -27,7 +27,10 @@ const cap = (v: number) => Math.min(1, Math.max(0, v));
 const gap = (a: { x: number; z: number }, b: { x: number; z: number }) => dm.hypot(a.x - b.x, a.z - b.z);
 const flying = (g: Wing) => g.state === "out" && alive(g).length > 0;
 const WORTH: Partial<Record<Ship["kind"], number>> = { carrier: 0.9, destroyer: 0.9, dreadnought: 1, station: 0.6, cruiser: 0.5, bulwark: 0.6, frigate: 0.3, corvette: 0.25 };
-const worth = (s: Ship) => WORTH[s.kind] ?? 0.2;
+/** The ship the battle turns on: a carrier about to jump away, or your flagship. */
+const key = (w: World, s: Ship) => s.id === w.flagship || (!!s.core?.spool && s.core.drive > 0 && !s.core.jumped);
+/** 1 for that ship, and half of its own worth for the rest while there is one. */
+const worth = (w: World, s: Ship) => (key(w, s) ? 1 : (WORTH[s.kind] ?? 0.2) * (w.ships.some((o) => !o.dead && o.side === s.side && key(w, o)) ? 0.5 : 1));
 
 /** What each wing is on now, by its option's id. */
 type Doing = Map<number, string>;
@@ -57,12 +60,12 @@ function options(w: World, g: Wing, home: Ship, doing: Doing): Option[] {
   const add = (kind: Kind, target: number, at: { x: number; z: number }, facts: Facts = {}) => {
     const id = `${kind}:${target}`, on = target ? friends.filter((o) => doing.get(o.id)?.endsWith(`:${target}`)).length : 0;
     const cover = foes.filter((o) => o.role !== "bomber" && o.id !== target && gap(o, at) < BESIDE * k).length;
-    out.push({ id, kind, facts: { near: 1 - cap(gap(g, at) / (FAR * k)), helped: cap(on / 4), covered: cap(cover / 4), same: id === now ? 1 : 0, "our guns reach": gap(home, at) < gunRange(w, home) * 1.5 ? 1 : 0, ...facts } });
+    out.push({ id, kind, facts: { near: 1 - cap(gap(g, at) / (FAR * k)), helped: cap(on / 4), covered: cap(cover / 4), same: id === now ? 1 : 0, "our ship near": 1 - cap((gap(home, at) - gunRange(w, home)) / (2 * BESIDE * k * 1.8)), ...facts } });
   };
   if (g.role === "bomber") {
-    const ships = w.ships.filter((s) => !s.dead && s.side !== g.side && sees(w, g.side, s.id)).sort((a, b) => worth(b) - worth(a) || a.id - b.id).slice(0, 5);
+    const ships = w.ships.filter((s) => !s.dead && s.side !== g.side && sees(w, g.side, s.id)).sort((a, b) => worth(w, b) - worth(w, a) || a.id - b.id).slice(0, 5);
     for (const s of ships) {
-      const facts = { worth: worth(s), hurt: cap(1 - s.hull / s.hullMax) };
+      const facts = { worth: worth(w, s), hurt: cap(1 - s.hull / s.hullMax) };
       add("strike", s.id, s, facts);
       if (s.core && s.core.drive > 0) add("stern", s.id, s, facts);
     }
@@ -144,17 +147,17 @@ export function fight(f: Fight, navy: Hands, rim: Hands, watch?: Watch): Result 
 const BOMBS = ["strike", "stern"], FIGHTS = ["hunt", "guard", "band", "ride"];
 export const RULES: Rule[] = [
   { for: BOMBS, why: "torpedoes aboard", by: (me) => me("fish") - 0.4 },
-  { for: BOMBS, why: "worth sinking", by: (_, it) => it("worth") },
+  { for: BOMBS, why: "worth sinking", by: (_, it) => it("worth") * 1.2 },
   { for: BOMBS, why: "nearly gone", by: (_, it) => it("hurt") * 0.4 },
-  { for: BOMBS, why: "our guns cover the way in", by: (_, it) => it("our guns reach") * 0.5 },
-  { for: BOMBS, why: "too far to go alone", by: (_, it) => it("our guns reach") - 1 },
+  { for: BOMBS, why: "our ship covers the way in", by: (_, it) => it("our ship near") * 0.5 },
+  { for: BOMBS, why: "too far to go alone", by: (_, it) => it("our ship near") - 1 },
   { for: BOMBS, why: "others are on it too", by: (_, it) => it("helped") * 0.5 },
   { for: BOMBS, why: "their fighters are over it", by: (_, it) => it("covered") * -0.6 },
   { for: ["stern"], why: "its drive is at the stern", by: () => 0.2 },
   { for: ["hunt"], why: "good against that kind", by: (_, it) => it("edge") * 0.6 },
   { for: ["hunt"], why: "it carries torpedoes", by: (_, it) => it("their bomber") * 0.5 },
   { for: ["hunt"], why: "close by", by: (_, it) => it("near") * 0.6 },
-  { for: ["hunt"], why: "too far from our guns", by: (_, it) => (it("our guns reach") - 1) * 0.6 },
+  { for: ["hunt"], why: "too far from our ship", by: (_, it) => (it("our ship near") - 1) * 0.6 },
   { for: ["hunt", "ride", "guard"], why: "others have it", by: (_, it) => it("helped") * -0.6 },
   { for: ["guard", "band"], why: "home is in danger", by: (me) => me("danger") * 0.9 },
   { for: ["guard", "band"], why: "home is hurt", by: (me) => me("home hurt") * 0.3 },

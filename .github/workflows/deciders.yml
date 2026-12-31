@@ -42,9 +42,10 @@ jobs:
       - run: bun build --target node scripts/decide/same.ts --outfile "$RUNNER_TEMP/same.mjs" && node --version && node "$RUNNER_TEMP/same.mjs"
 
   train:
+    if: contains(github.event.head_commit.message, '[train]')
     strategy:
       fail-fast: false
-      matrix: { what: [rules], seed: [1, 2] }
+      matrix: { include: [{ what: rules, seed: 1 }, { what: net, seed: 1 }, { what: net, seed: 2 }] }
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -53,7 +54,7 @@ jobs:
         with: { bun-version: "1.4.3" }
       - run: bash scripts/ci-install.sh
         working-directory: .
-      - run: bun scripts/decide/train.ts --what ${{ matrix.what }} --minutes 15 --seed ${{ matrix.seed }} --out net.json
+      - run: bun scripts/decide/train.ts --what ${{ matrix.what }} --minutes 20 --seed ${{ matrix.seed }} --out net.json
       - run: bun scripts/decide/bench.ts --seeds 60 --from 300000 --net net.json | tee -a "$GITHUB_STEP_SUMMARY"
       - run: bun scripts/decide/bench.ts --show 1 --net net.json
       - run: cat net.json
