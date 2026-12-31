@@ -1101,6 +1101,16 @@ A game's cutscenes are director scenes. `?scene=<name>&t=<seconds>` holds any fr
 
 </details>
 
+### In Mythic Masters you are a hiker, and your friends know your pack
+
+You walk the open world in a yellow rain jacket, with a green pack on your back and a lamp on it that stays lit. When friends join you, each pack changes to that player's own colour. Thus you can tell who is who from behind.
+
+<details><summary>More</summary>
+
+The clothes are cut in code onto the same figure as before (`apps/mythic-masters/src/world/bearer-dress.ts`). Your height, your walk and the camera do not change. All of it is one mesh with one draw. The films and Gary still use the plain black figure.
+
+</details>
+
 ### The first five beasts have real skin, fur and eyes
 
 In Mythic Masters, the five starter beasts wear the skin of the animal they are most like: ox, toad, ape, hare and gecko. Their eyes are wet, with eyelids that show a mood. The hodag is cocky and the squonk is shy. They blink, look at the other fighter, and shut their eyes tight when a blow hurts.
