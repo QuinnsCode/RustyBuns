@@ -2,7 +2,7 @@
 import { expect, test } from "bun:test";
 import { FILMS } from "../src/cinema/films/index.ts";
 import { turned } from "../src/cinema/rocks.ts";
-import { poseOf, swung, thrustOf } from "../src/cinema/staging.ts";
+import { minds, poseOf, swung, thrustOf } from "../src/cinema/staging.ts";
 
 const film = FILMS["byrne"]!, who = (id: string) => film.actors.find((a) => a.id === id)!, every = (from: number, to: number) => Array.from({ length: Math.round((to - from) / 0.5) }, (_, i) => from + i * 0.5);
 
@@ -34,6 +34,14 @@ test("each blow swings the Anselm slowly, her thrusters answer, and she stays on
   }
   const first = shoves[0]!;
   expect(Math.max(...every(first.at, first.at + 6).map((t) => Math.abs(swung(hit, t)[0])))).toBeGreaterThan(Math.max(...every(first.at, first.at + 6).map((t) => Math.abs(swung(calm, t)[0]))));
+});
+
+test("the bridge looks up a beat after something happens, and goes back to work", () => {
+  for (const own of [0, 0.5, 0.99]) {
+    expect(minds(10, 10.3, own)).toBe(0); // nobody knows before it happens, or in the same instant
+    expect(minds(10, 11.8, own)).toBe(1);
+    expect(minds(10, 16, own)).toBe(0);
+  }
 });
 
 test("the sniper gives herself away with no jet while she lies low", () => {
