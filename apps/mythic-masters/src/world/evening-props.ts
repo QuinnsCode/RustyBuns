@@ -48,6 +48,19 @@ function hodag(k: Kit, done: boolean) {
   k.tube(0.12, 0.12, 0.03, 0x2f5a9a, [0.4, y + 0.3, 0.75], [Math.PI / 2, 0, 0.5]); for (const s of [-1, 1]) k.box(0.06, 0.24, 0.02, 0x2f5a9a, [0.4 + s * 0.05, y + 0.12, 0.77], [0, 0, s * 0.2]);
 }
 
+/** A nest as wide as a cart, of branches and railway bits; with the egg in it, and a barn star on a post over it. */
+function nest(k: Kit, egg: boolean) {
+  const rnd = mulberry32(64);
+  for (let i = 0; i < 130; i++) { const a = rnd() * Math.PI * 2, r = 1.25 + rnd() * 0.55, y = 0.08 + rnd() * 0.55, t = a + 1.2 + rnd() * 0.7, l = 0.5 + rnd() * 0.6; k.limb([Math.cos(a) * r - Math.cos(t) * l, y, Math.sin(a) * r - Math.sin(t) * l], [Math.cos(a) * r + Math.cos(t) * l, y + (rnd() - 0.3) * 0.3, Math.sin(a) * r + Math.sin(t) * l], 0.03 + rnd() * 0.035, [WOOD, PALE, DARK, 0x6e5a40][i % 4]!); }
+  k.tube(1.3, 1.1, 0.16, 0x8a7a4c, [0, 0.12, 0], undefined, 24);
+  if (!egg) return;
+  k.add(new THREE.SphereGeometry(0.42, 26, 20), 0xc8d0b0, [0, 0.62, 0], [0.12, 0, 0.1], [1, 1.32, 1]);
+  for (let i = 0; i < 26; i++) { const a = rnd() * Math.PI * 2, v = rnd() * 1.6 - 0.6; k.ball(0.03 + rnd() * 0.035, 0x5c6a4a, [Math.cos(a) * Math.cos(v) * 0.415, 0.62 + Math.sin(v) * 0.55, Math.sin(a) * Math.cos(v) * 0.415], [1, 1, 1]); }
+  k.box(0.14, 2.7, 0.14, WOOD, [1.9, 1.35, -0.9]); k.tube(0.56, 0.56, 0.05, 0xf0e4c8, [1.9, 2.5, -0.8], [Math.PI / 2, 0, 0], 30); k.ring(0.56, 0.035, 0x2f5a9a, [1.9, 2.5, -0.78]);
+  const s = new THREE.Shape(Array.from({ length: 14 }, (_, i) => { const a = (i / 14) * Math.PI * 2 + Math.PI / 2, r = i % 2 ? 0.2 : 0.48; return new THREE.Vector2(Math.cos(a) * r, Math.sin(a) * r); }));
+  k.add(new THREE.ExtrudeGeometry(s, { depth: 0.02, bevelEnabled: false }), 0xb83a30, [1.9, 2.5, -0.77]);
+}
+
 /** Builds prop p when it is one of the evenings'. */
 export function eveningProp(k: Kit, p: Prop) {
   switch (p) {
@@ -57,6 +70,8 @@ export function eveningProp(k: Kit, p: Prop) {
       k.tube(0.04, 0.04, 1.3, IRON, [0, 1.9, 0.02]); k.ring(0.4, 0.04, 0xa83a2a, [0, 1.75, 0.3]); for (const a of [0, 1, 2]) k.box(0.76, 0.04, 0.04, 0xa83a2a, [0, 1.75, 0.3], [0, 0, a * Math.PI / 3]);
       k.box(1.3, 0.04, 2.6, 0x3a5a62, [0, 0.05, -1.4]); for (const s of [-1, 1]) k.box(0.25, 0.3, 2.8, 0xb8a078, [s * 0.8, 0.08, -1.4]);
       k.box(1.1, 0.34, 0.05, 0xf0e4c0, [0, 2.42, 0.1], [0, 0, 0.05]); k.box(0.8, 0.06, 0.01, DARK, [0, 2.42, 0.13], [0, 0, 0.05]); break;
+    case "nest": nest(k, false); break;
+    case "nest-egg": nest(k, true); break;
     case "bog-dry": bog(k, false); break;
     case "bog-red": bog(k, true); break;
     case "canoe": canoe(k); break;
