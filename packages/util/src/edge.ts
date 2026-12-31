@@ -11,7 +11,7 @@ export type Marker = { x: number; y: number; off: boolean; angle: number };
 export function edgeMarker(at: { x: number; y: number; z: number }, width: number, height: number, pad: Pad): Marker {
   // Behind you the camera gives the point mirrored through the middle, so turn it back.
   const behind = at.z > 1, flip = behind ? -1 : 1, w = width / 2, h = height / 2;
-  let x = flip * at.x * w, y = -flip * at.y * h;
+  let x = flip * at.x * w, y = -flip * at.y * h + 0; // + 0 turns minus zero, which points the angle the other way about, into zero
   // Dead behind there is no way to point: say down, which reads as "turn round".
   if (behind && Math.hypot(x, y) < 1) y = 1;
   const right = w - pad.side, tall = h - (y < 0 ? pad.top : pad.bottom), off = behind || Math.abs(x) > right || Math.abs(y) > tall;
