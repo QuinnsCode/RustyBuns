@@ -6,13 +6,13 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import { esc } from "@rustybuns/util";
 import type { Prop, Vehicle } from "../road.ts";
 import { eveningProp, GLOWS } from "./evening-props.ts";
-import { ANIMALS, roadAnimal } from "./road-animals.ts";
-import type { Ask, Built } from "./road-animals-worker.ts";
+import { modelled, roadModel } from "./road-things.ts";
+import type { Ask, Built } from "./road-things-worker.ts";
 import { peopled, roadPeople } from "./road-people.ts";
 
 export interface RoadThing { id: string; x: number; z: number; yaw: number; name: string; sub: string; crew?: Vehicle; prop?: Prop; /** Metres off the ground. */ up?: number; /** Turns this fast, radians a second. */ spin?: number }
 const SEE_R = 170, TAG_R = 40;
-/** Nearer than this an animal is built there and then; further off a worker has it ready before you get here. */
+/** Nearer than this a model is built there and then; further off a worker has it ready before you get here. */
 const NOW_R = 40;
 /** The room somebody standing there takes, for `size`. */
 const BODY = new THREE.Box3(new THREE.Vector3(-0.35, 0, -0.3), new THREE.Vector3(0.35, 1.95, 0.35));
@@ -77,27 +77,16 @@ function vehicle(k: Kit, v: Vehicle) {
   else if (v === "barrow") { k.add(new THREE.CylinderGeometry(0.62, 0.36, 0.4, 4), 0x4f6a4a, [0, 0.66, z], [0, Math.PI / 4, 0], [1.3, 1, 0.9]); k.tube(0.24, 0.24, 0.1, 0x22201e, [0.85, 0.24, z], [Math.PI / 2, 0, 0]); for (const s of [-1, 1]) { k.limb([0.85, 0.24, z + s * 0.08], [-1.2, 0.8, z + s * 0.32], 0.03, 0x8a6a44); k.limb([-0.4, 0.55, z + s * 0.28], [-0.45, 0.04, z + s * 0.3], 0.025, 0x8a6a44); } k.box(0.5, 0.5, 0.4, 0x6a6258, [0, 1, z], [0, 0.4, 0]); k.tube(0.2, 0.04, 0.4, 0xc49a4a, [0.2, 1.35, z], [0, 0, -0.7]); }
 }
 
-const four = (k: Kit, hex: number, leg: number, body: [number, number, number], head: [number, number, number], legR: number) => {
-  k.ball(1, hex, [0, leg + body[1] * 0.6, 0], body);
-  for (const x of [-1, 1]) for (const z of [-1, 1]) k.limb([x * body[0] * 0.55, 0.05, z * body[2] * 0.62], [x * body[0] * 0.55, leg + 0.05, z * body[2] * 0.6], legR, hex);
-  k.limb([0, leg + body[1], body[2] * 0.7], head, body[0] * 0.5, hex);
-};
 function prop(k: Kit, p: Prop, id: string) { // whoever is with it is road-people.ts's
   const wood = 0x7a5c3c, dark = 0x3a3028;
   switch (p) {
     case "person": break;
     case "cart": k.box(1.9, 0.08, 1.1, wood, [1.9, 0.8, 0]); for (const s of [-1, 1]) { k.box(1.9, 0.35, 0.06, wood, [1.9, 1, s * 0.55]); k.limb([1, 0.8, s * 0.4], [0.35, 0.85, s * 0.3], 0.035, wood); k.ring(0.5, 0.05, dark, [2.1, 0.5, s * 0.66]); for (let i = 0; i < 4; i++) k.box(0.04, 0.96, 0.03, wood, [2.1, 0.5, s * 0.66], [0, 0, (i * Math.PI) / 4]); } for (let i = 0; i < 9; i++) k.ball(0.2, [0xb8a468, 0x5a7a48, 0x8a4a3a][i % 3]!, [1.25 + (i % 5) * 0.33, 1.05, (i % 2) * 0.5 - 0.25], [1, 0.9, 1]); break;
-    case "light": k.tube(0.12, 0.14, 0.3, 0xffc868, [0, 1.15, 0]); k.ring(0.12, 0.015, dark, [0, 1.42, 0]); k.add(new THREE.ConeGeometry(0.17, 0.12, 12), dark, [0, 1.35, 0]); k.tube(0.15, 0.15, 0.04, dark, [0, 0.98, 0]); break;
     case "phone": k.box(0.95, 0.12, 0.95, 0x8a2a22, [0, 0.06, 0]); k.box(0.95, 0.22, 0.95, 0xa8342a, [0, 2.3, 0]); k.box(0.7, 0.13, 0.04, 0xfff0c0, [0, 2.3, 0.48]); k.ball(0.48, 0xa8342a, [0, 2.4, 0], [1, 0.25, 1]); for (const x of [-1, 1]) for (const z of [-1, 1]) k.box(0.08, 2.2, 0.08, 0xa8342a, [x * 0.43, 1.2, z * 0.43]); for (let i = 1; i < 5; i++) for (const z of [-0.43, 0.43]) k.box(0.8, 0.03, 0.03, 0xa8342a, [0, i * 0.45, z]); k.box(0.3, 0.45, 0.14, 0x23211f, [0, 1.4, -0.34]); k.limb([-0.1, 1.55, -0.22], [0.1, 1.55, -0.22], 0.035, 0x141210); break;
     case "prints": for (let i = 0; i < 9; i++) k.ball(0.13, 0x4a4030, [(i % 2) * 0.28 - 0.14, 0.02, i * 0.42 - 1.6], [0.7, 0.14, 1.35]); break;
     case "piano": k.box(1.5, 1.2, 0.5, 0x4a2c1e, [0, 0.62, -0.2]); k.box(1.5, 0.1, 0.35, 0x4a2c1e, [0, 0.72, 0.2]); k.box(1.36, 0.04, 0.2, 0xf2ead8, [0, 0.79, 0.24]); for (let i = 0; i < 17; i++) if (i % 7 !== 2 && i % 7 !== 6) k.box(0.035, 0.04, 0.11, 0x141210, [-0.62 + i * 0.078, 0.82, 0.2]); k.box(0.5, 0.35, 0.02, 0xf2ead8, [0, 1.05, 0.08], [-0.2, 0, 0]); for (const s of [-1, 1]) k.box(0.08, 0.7, 0.08, 0x4a2c1e, [s * 0.68, 0.35, 0.32]); break;
     case "chair": k.box(0.48, 0.05, 0.48, wood, [0, 0.46, 0]); for (const x of [-1, 1]) { for (const z of [-1, 1]) k.tube(0.022, 0.018, 0.46, wood, [x * 0.2, 0.23, z * 0.2]); k.tube(0.022, 0.022, 0.6, wood, [x * 0.2, 0.76, -0.21], [-0.1, 0, 0]); } for (let i = 0; i < 3; i++) k.box(0.4, 0.07, 0.02, wood, [0, 0.66 + i * 0.15, -0.21 - i * 0.012]); break;
-    case "radio": k.limb([0, 0, 0], [0.1, 2.4, 0], 0.13, 0x5a4632); k.limb([0.06, 1.3, 0], [0.8, 1.55, 0.1], 0.06, 0x5a4632); k.box(0.42, 0.3, 0.18, 0x9a5a34, [0.55, 1.74, 0.1]); k.box(0.2, 0.16, 0.02, 0xd8c8a0, [0.47, 1.75, 0.2]); k.tube(0.035, 0.035, 0.03, 0xf0e4c0, [0.67, 1.78, 0.2], [Math.PI / 2, 0, 0]); k.tube(0.006, 0.006, 0.5, 0xb9b2a4, [0.72, 2.1, 0.1], [0, 0, -0.3]); break;
-    case "sign": k.tube(0.06, 0.07, 2.4, wood, [0, 1.2, 0]); for (const i of [0, 1]) { k.box(1.1, 0.24, 0.05, 0xe2d4b0, [0.42, 2.05 - i * 0.38, 0.07], [0, 0, i ? -0.09 : 0.06]); k.box(0.7, 0.05, 0.01, dark, [0.4, 2.05 - i * 0.38, 0.1], [0, 0, i ? -0.09 : 0.06]); } k.box(0.8, 0.3, 0.04, 0xc8b88a, [0, 1.2, 0.09], [0, 0, 0.05]); break;
-    case "goat": four(k, 0xe4dccb, 0.46, [0.2, 0.23, 0.42], [0, 0.98, 0.52], 0.042); k.ball(0.11, 0xe4dccb, [0, 1.02, 0.58], [0.8, 0.9, 1.5]); k.add(new THREE.ConeGeometry(0.045, 0.2, 7), 0xc8bca4, [0, 0.86, 0.68], [Math.PI, 0, 0]); for (const s of [-1, 1]) { k.limb([s * 0.05, 1.12, 0.52], [s * 0.11, 1.32, 0.36], 0.024, 0x6a5c48); k.ball(0.04, 0xe4dccb, [s * 0.14, 1.04, 0.5], [1.6, 0.6, 0.8]); k.ball(0.018, 0xc8a030, [s * 0.078, 1.05, 0.65]); } k.box(0.42, 0.26, 0.03, 0xc8b88a, [0, 0.66, 0.6], [0.2, 0, 0]); k.box(0.26, 0.06, 0.01, dark, [0, 0.67, 0.62], [0.2, 0, 0]); break;
     case "door": for (const s of [-1, 1]) k.box(0.12, 2.2, 0.16, 0xe8e0d0, [s * 0.52, 1.1, 0]); k.box(1.16, 0.14, 0.18, 0xe8e0d0, [0, 2.24, 0]); k.box(0.92, 2.12, 0.07, 0x2f5a4a, [0, 1.09, 0]); for (const x of [-0.2, 0.2]) for (const y of [0.55, 1.5]) k.box(0.28, 0.65, 0.02, 0x3c6e5b, [x, y, 0.045]); k.ball(0.04, 0xd8b04a, [0.36, 1.05, 0.08]); k.box(0.24, 0.05, 0.02, 0xd8b04a, [0, 1.06, 0.05]); k.box(0.9, 0.03, 0.5, 0x8a6a44, [0, 0.02, 0.5]); break;
-    case "scarecrow": k.tube(0.04, 0.05, 1.9, wood, [0, 0.95, 0]); k.tube(0.03, 0.03, 1.7, wood, [0, 1.35, 0], [0, 0, Math.PI / 2]); if (id === "cactus") { k.turn([[0.2, 0], [0.24, 0.8], [0.22, 1.7], [0.1, 1.95], [0, 2]], 0x4f7a4a, [0, 0, 0]); for (const s of [-1, 1]) { k.limb([s * 0.2, 1, 0], [s * 0.6, 1.1, 0], 0.09, 0x4f7a4a); k.limb([s * 0.6, 1.1, 0], [s * 0.6, 1.6 + s * 0.1, 0], 0.09, 0x4f7a4a); } k.turn([[0.27, 0.6], [0.28, 1.25], [0.2, 1.32]], 0x7a2e3a, [0, 0, 0]); } else { k.turn([[0.3, 0.75], [0.24, 1], [0.27, 1.35], [0.1, 1.45]], 0x7a4a34, [0, 0, 0], [1, 1, 0.7]); for (const s of [-1, 1]) { k.limb([s * 0.25, 1.36, 0], [s * 0.72, 1.33, 0], 0.075, 0x7a4a34); for (let i = 0; i < 4; i++) k.limb([s * 0.74, 1.33, 0], [s * 0.92, 1.24 + i * 0.05, (i - 1.5) * 0.05], 0.01, 0xd8b868); } k.ball(0.16, 0xd8c090, [0, 1.62, 0], [0.9, 1.1, 0.9]); for (const s of [-1, 1]) k.box(0.05, 0.05, 0.01, dark, [s * 0.055, 1.66, 0.145], [0, 0, Math.PI / 4]); } { const y = id === "cactus" ? 2 : 1.77; k.tube(0.27, 0.27, 0.02, 0x5a4430, [0, y, 0]); k.add(new THREE.ConeGeometry(0.15, 0.28, 12), 0x5a4430, [0.02, y + 0.14, 0], [0, 0, -0.15]); } break;
-    case "table": k.tube(0.65, 0.65, 0.05, 0xf0e8d8, [0, 0.72, 0], undefined, 28); k.turn([[0.3, 0], [0.06, 0.1], [0.05, 0.6], [0.2, 0.7]], wood, [0, 0, 0]); for (let i = 0; i < 4; i++) { const a = (i * Math.PI) / 2, x = Math.sin(a), z = Math.cos(a); k.turn([[0.02, 0], [0.05, 0.02], [0.06, 0.08]], 0x7aa0b8, [x * 0.42, 0.75, z * 0.42]); k.tube(0.09, 0.09, 0.01, 0x7aa0b8, [x * 0.42, 0.75, z * 0.42]); k.tube(0.18, 0.18, 0.05, wood, [x * 1.05, 0.45, z * 1.05]); k.tube(0.03, 0.05, 0.45, wood, [x * 1.05, 0.22, z * 1.05]); } k.ball(0.12, 0x7aa0b8, [0, 0.85, 0], [1.1, 0.9, 1.1]); k.limb([0.1, 0.83, 0], [0.22, 0.95, 0], 0.02, 0x7aa0b8); break;
     case "box": k.box(0.09, 1.1, 0.09, wood, [0, 0.55, 0]); k.box(0.26, 0.2, 0.46, 0x4a6a8a, [0, 1.2, 0]); k.tube(0.13, 0.13, 0.46, 0x4a6a8a, [0, 1.3, 0], [Math.PI / 2, 0, 0]); k.box(0.02, 0.22, 0.03, 0xc8402e, [0.15, id === "mailbox-2" ? 1.22 : 1.42, 0.05], [id === "mailbox-2" ? Math.PI / 2 : 0, 0, 0]); break;
     case "well": k.turn([[0.6, 0], [0.62, 0.75], [0.7, 0.78], [0.7, 0.88], [0.5, 0.88], [0.48, 0.3], [0, 0.3]], 0x8a8478, [0, 0, 0]); for (const s of [-1, 1]) k.box(0.09, 1.7, 0.09, wood, [s * 0.6, 1.4, 0]); k.tube(0.05, 0.05, 1.25, wood, [0, 1.75, 0], [0, 0, Math.PI / 2]); for (const s of [-1, 1]) k.box(1.6, 0.05, 0.75, 0x6a3a2a, [0, 2.4, s * 0.3], [s * 0.6, 0, 0]); k.tube(0.012, 0.012, 0.7, 0xb8a478, [0, 1.4, 0]); k.tube(0.13, 0.1, 0.2, wood, [0, 1, 0]); break;
     case "scope": for (let i = 0; i < 3; i++) { const a = (i / 3) * Math.PI * 2; k.limb([0.5, 1.15, 0.35], [0.5 + Math.cos(a) * 0.4, 0.02, 0.35 + Math.sin(a) * 0.4], 0.022, wood); } k.limb([0.36, 1.05, 0.2], [0.75, 1.6, 0.75], 0.065, 0xb08a4a); break;
@@ -111,16 +100,18 @@ export function roadView(scene: THREE.Scene, groundY: (x: number, z: number) => 
   group.name = "road";
   scene.add(group);
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, side: THREE.DoubleSide });
-  const lit = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, emissive: 0xffb050, emissiveIntensity: 0.9 });
+  /** Glows only where its model does: the kit keeps that in a colour's alpha. */
+  const lit = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, side: THREE.DoubleSide });
+  lit.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n  totalEmissiveRadiance = vColor.rgb * vColor.a * 1.5;"); };
   const glow = new THREE.MeshBasicMaterial({ vertexColors: true, fog: false });
   const shapes = new Map<string, THREE.BufferGeometry>(), up = new Map<string, { mesh: THREE.Mesh; tag: HTMLElement; who?: ReturnType<typeof roadPeople> }>();
   const asked = new Set<string>();
   let worker: Worker | undefined;
-  /** Whether `t`, `d` metres away, is an animal still being built. */
+  /** Whether `t`, `d` metres away, is a model still being built. */
   function coming(t: RoadThing, d: number) {
-    if (!t.prop || !ANIMALS.has(t.prop) || d < NOW_R || shapes.has(t.id)) return false;
+    if (!t.prop || !modelled(t.prop) || d < NOW_R || shapes.has(t.id)) return false;
     if (!worker) {
-      worker = new Worker(new URL("./road-animals-worker.ts", import.meta.url), { type: "module" });
+      worker = new Worker(new URL("./road-things-worker.ts", import.meta.url), { type: "module" });
       worker.onmessage = ({ data: b }: MessageEvent<Built>) => {
         if (shapes.has(b.id)) return;
         const g = new THREE.BufferGeometry();
@@ -136,10 +127,10 @@ export function roadView(scene: THREE.Scene, groundY: (x: number, z: number) => 
   function raise(t: RoadThing) {
     const key = t.crew ? `crew:${t.crew}` : t.id;
     let g = shapes.get(key);
-    if (!g && t.prop) g = roadAnimal(t.prop, t.id);
+    if (!g && t.prop) g = roadModel(t.prop, t.id);
     if (!g) { const k = kit(); if (t.crew) vehicle(k, t.crew); else if (t.prop) prop(k, t.prop, t.id); g = k.done(); g.computeVertexNormals(); }
     shapes.set(key, g);
-    const mesh = new THREE.Mesh(g, t.prop && GLOWS.has(t.prop) ? glow : t.prop === "light" ? lit : mat), tag = document.createElement("div");
+    const mesh = new THREE.Mesh(g, t.prop && GLOWS.has(t.prop) ? glow : t.prop === "light" || t.prop === "radio" ? lit : mat), tag = document.createElement("div");
     mesh.castShadow = mesh.receiveShadow = true;
     tag.className = "tag t-rival"; tag.hidden = true;
     tag.style.setProperty("--tier", t.crew ? "#e0b84a" : "#d8c8a0");

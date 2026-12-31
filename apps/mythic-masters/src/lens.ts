@@ -42,21 +42,30 @@ export interface LensHost { renderer: THREE.WebGLRenderer; tier: () => keyof typ
 export function lens({ renderer, tier }: LensHost) {
   const scene = new THREE.Scene(), size = new THREE.Vector2();
   let picture: THREE.WebGLRenderTarget | null = null, pane: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial> | null = null, taps = 0;
+  /** The picture and the pane it is shown on, made for the screen's size and tier. */
+  function up() {
+    const want = TAPS[tier()]; renderer.getDrawingBufferSize(size);
+    if (!picture) { picture = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, samples: tier() === "low" ? 0 : 4 }); picture.depthTexture = new THREE.DepthTexture(size.x, size.y, THREE.UnsignedIntType); }
+    if (picture.width !== size.x || picture.height !== size.y) picture.setSize(size.x, size.y);
+    if (!pane || taps !== want) { if (pane) { pane.removeFromParent(); pane.material.dispose(); } taps = want; pane = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), lensShader(want)); pane.frustumCulled = false; scene.add(pane); }
+    return { picture, pane };
+  }
+  /** Lets the picture go (it is the screen's size) and keeps the pane, its shader compiled. */
+  function rest() { picture?.depthTexture?.dispose(); picture?.dispose(); picture = null; }
   return {
-    scene,
+    scene, rest,
+    /** What a set is drawn into, for compiling its shaders. */
+    target: () => up().picture,
     /** Takes `set` through `eye` into `scene`. */
     shoot(set: THREE.Scene, eye: THREE.PerspectiveCamera, look: Look, time: number) {
-      const want = TAPS[tier()]; renderer.getDrawingBufferSize(size);
-      if (!picture) { picture = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, samples: tier() === "low" ? 0 : 4 }); picture.depthTexture = new THREE.DepthTexture(size.x, size.y, THREE.UnsignedIntType); }
-      if (picture.width !== size.x || picture.height !== size.y) picture.setSize(size.x, size.y);
-      if (!pane || taps !== want) { if (pane) { pane.removeFromParent(); pane.material.dispose(); } taps = want; pane = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), lensShader(want)); pane.frustumCulled = false; scene.add(pane); }
+      const { picture, pane } = up();
       const was = renderer.getRenderTarget(); renderer.setRenderTarget(picture); renderer.clear(); renderer.render(set, eye); renderer.setRenderTarget(was);
       const u = pane.material.uniforms;
       u.tColor!.value = picture.texture; u.tDepth!.value = picture.depthTexture; u.uSize!.value.copy(size); u.uFar!.value = eye.far; u.uFocus!.value = look.focus; u.uAperture!.value = look.aperture; u.uBlur!.value = look.blur ?? 0; u.uFlare!.value = look.flare ?? 0; u.uTime!.value = time;
     },
     close() {
       if (pane) { pane.removeFromParent(); pane.geometry.dispose(); pane.material.dispose(); }
-      picture?.depthTexture?.dispose(); picture?.dispose(); picture = null; pane = null;
+      pane = null; rest();
     },
   };
 }
