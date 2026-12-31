@@ -63,6 +63,8 @@ class FmProcessor extends AudioWorkletProcessor {
   private send = new Float32Array(256);
   /** Each amped track's synth, tapped out of the engine for its amp (FmEngine.render's `taps`). */
   private taps = new Float32Array(256 * TRACKS);
+  /** The same tracks' two sides (FmEngine.render's `sides`), for a pedalboard or the page. */
+  private wide = new Float32Array(256 * TRACKS * 2);
   private meter = new Float32Array(4);
   private sinceReport = 0;
   /** Time spent rendering since the last report, ms: the desk's share of the machine meter. */
@@ -466,9 +468,12 @@ class FmProcessor extends AudioWorkletProcessor {
     if (this.listenTrack >= 0) this.engine.setTap(this.listenTrack, this.tapOf(this.listenTrack));
   }
 
-  /** Where a track's sound leaves for the rest of its stack: its channel of the second output, after its fader and front amp, before the master. */
+  /** Where a track's sound leaves for the rest of its stack: its two channels of the second output (2t, 2t + 1), after its fader and front amp, before its pan and the master. */
   private toPage: Float32Array[] | undefined;
-  private readonly rest = (t: number) => (this.inserts.has(t) && !this.plugins.has(t) ? this.toPage?.[t] : undefined);
+  private readonly rest = (t: number) => {
+    const l = this.toPage?.[2 * t], r = this.toPage?.[2 * t + 1];
+    return l && r && this.inserts.has(t) && !this.plugins.has(t) ? [l, r] as const : undefined;
+  };
 
   /**
    * Each track's return from the page (the fifth input: a track's left on channel 2t, right on 2t + 1) down its PAN and
@@ -543,7 +548,7 @@ class FmProcessor extends AudioWorkletProcessor {
     const out = outputs[0];
     const L = out[0], R = out[1] ?? out[0];
     const frames = L.length, t0 = Date.now();
-    if (this.buf.length < frames * 2) { this.buf = new Float32Array(frames * 2); this.send = new Float32Array(frames * 2); this.send2 = new Float32Array(frames * 2); this.taps = new Float32Array(frames * TRACKS); this.heard = new Float32Array(frames); }
+    if (this.buf.length < frames * 2) { this.buf = new Float32Array(frames * 2); this.send = new Float32Array(frames * 2); this.send2 = new Float32Array(frames * 2); this.taps = new Float32Array(frames * TRACKS); this.wide = new Float32Array(frames * TRACKS * 2); this.heard = new Float32Array(frames); }
     try {
       const grid = this.gridNow();
       if (Number.isFinite(grid)) this.seq.sync(grid);
@@ -552,15 +557,16 @@ class FmProcessor extends AudioWorkletProcessor {
       // with no amp or web effect on any track, and no track's Shape open, no taps: every track stays in the engine's sum
       this.syncDucks();
       const taps = this.amps.any || this.inserts.size || this.listenTrack >= 0 || this.ducks.any || this.metering ? this.taps : undefined;
+      const wide = this.amps.any || this.inserts.size ? this.wide : undefined;
       const keys = this.ducks.hear(frames, (t, mono) => this.outside(t, mono, frames, pos, abs0, bpf, inputs[4]));
-      this.seq.process(this.buf, frames, this.send, taps, this.rig ? this.send2 : undefined, keys);
+      this.seq.process(this.buf, frames, this.send, taps, this.rig ? this.send2 : undefined, keys, wide);
       if (taps && this.metering) for (let f = 0, i = 0; f < frames; f++) for (let t = 0; t < TRACKS; t++, i++) { const a = Math.abs(taps[i]!) * Math.SQRT1_2; if (a > this.trackPeaks[t]!) this.trackPeaks[t] = a; }
       if (taps && this.ducks.any) this.ducks.run(taps, frames, keys);
       const hear = this.monitor && this.armed >= 0 && this.played(this.armed) ? { track: this.armed, input: this.downmix(inputs[0], frames) } : undefined;
       this.blockBeat = abs0; this.blockBpf = bpf;
       this.toPage = outputs[1];
       if (this.toPage) for (const ch of this.toPage) ch.fill(0);
-      this.amps.mix(this.deck, this.buf, frames, pos, this.seq.bpm, this.seq.loopBeats, (t) => !this.muted[t], this.master, playing, hear, taps, this.remotes.size ? this.remoteIn : undefined, this.duck, this.rest);
+      this.amps.mix(this.deck, this.buf, frames, pos, this.seq.bpm, this.seq.loopBeats, (t) => !this.muted[t], this.master, playing, hear, taps, this.remotes.size ? this.remoteIn : undefined, this.duck, this.rest, wide);
       this.mixRemote(frames, abs0, bpf);
       this.tap = inputs[2]?.length ? inputs[2] : null;
       this.heard.fill(0, 0, frames);

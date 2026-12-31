@@ -80,6 +80,7 @@ export class Head {
   wet = 0;
   private wetL = new Float32Array(BLOCK);
   private wetR = new Float32Array(BLOCK);
+  private one = new Float32Array(BLOCK);
   private pending: Extract<ToAmp, { t: "set" }> | null = null;
   private last: Extract<ToAmp, { t: "set" }> | null = null;
   /** Whether the rig playing was built as the first part of a split. */
@@ -130,18 +131,24 @@ export class Head {
 
   /**
    * One block for the speakers: `input` through the rig (or, bypassed, exactly `input`), each side through the
-   * limiter. Bypass fades over `FADE` both ways. Gives back the block's peak.
+   * limiter. Bypass fades over `FADE` both ways. Gives back the block's peak. `inputR`, a stereo sound's right side:
+   * a pedalboard on its own (`unity`) keeps the sides apart, and an amp hears the two as one.
    */
-  play(input: Float32Array, left: Float32Array, right: Float32Array | undefined, n: number): number {
-    if (this.wetL.length < n) { this.wetL = new Float32Array(n); this.wetR = new Float32Array(n); }
-    const played = this.block(input, this.wetL, n, 0, this.wetR);
+  play(input: Float32Array, left: Float32Array, right: Float32Array | undefined, n: number, inputR?: Float32Array): number {
+    if (this.wetL.length < n) { this.wetL = new Float32Array(n); this.wetR = new Float32Array(n); this.one = new Float32Array(n); }
+    let inR = input;
+    if (inputR) {
+      if ((this.pending ?? this.last)?.settings.unity) inR = inputR;
+      else { for (let i = 0; i < n; i++) this.one[i] = (input[i] + inputR[i]) / 2; input = inR = this.one; }
+    }
+    const played = this.block(input, this.wetL, n, 0, this.wetR, inR);
     const scale = this.scale, step = 1 / (FADE * this.sampleRate), to = played && !this.bypass ? 1 : 0;
     if (!played) this.wet = 0;
     let peak = 0, broken = false;
     const release = Math.exp(-1 / (LOOP_RELEASE * this.sampleRate));
     for (let i = 0; i < n; i++) {
       this.wet = to > this.wet ? Math.min(to, this.wet + step) : Math.max(to, this.wet - step);
-      const w = this.wet, x = (1 - w) * input[i];
+      const w = this.wet, x = (1 - w) * input[i], xr = (1 - w) * inR[i];
       let wl = this.wetL[i] / scale, wr = this.wetR[i] / scale;
       if (!Number.isFinite(wl) || !Number.isFinite(wr)) { broken = true; wl = 0; wr = 0; }
       if (this.looped) {
@@ -152,7 +159,7 @@ export class Head {
         wl *= this.loopGain; wr *= this.loopGain;
       }
       const l = heard(this.live, w ? x + w * wl : input[i]);
-      const r = w ? heard(this.live, x + w * wr) : l;
+      const r = heard(this.live, w ? xr + w * wr : inR[i]);
       left[i] = l;
       if (right) right[i] = r;
       peak = Math.max(peak, Math.abs(l), Math.abs(r));
@@ -166,7 +173,7 @@ export class Head {
    * `n` samples of `input` through the rig, its volts into `output`. False when there's no rig to play (bypassed):
    * the caller plays the input dry. `wait` (ms, tests only) blocks for the last part's frame instead of dropping it.
    */
-  block(input: Float32Array, output: Float32Array, n: number, wait = 0, outputR?: Float32Array): boolean {
+  block(input: Float32Array, output: Float32Array, n: number, wait = 0, outputR?: Float32Array, inputR?: Float32Array): boolean {
     // New settings, or the rings came or went since the rig was built: build it (or its first part) again.
     const p = this.pending ?? (this.split !== this.builtSplit ? this.last : null);
     if (p) {
@@ -186,7 +193,7 @@ export class Head {
     if (!rig) return false;
     this.scope.keep(rig, this.split ? this.cuts : [], 0);
     if (this.cable) input = this.rollOff(input, n);
-    if (!this.split) { rig.process(input, output, n, outputR); this.heard = this.version; return true; }
+    if (!this.split) { rig.process(input, output, n, outputR, this.cable ? undefined : inputR); this.heard = this.version; return true; }
     const silence = () => { output.fill(0, 0, n); outputR?.fill(0, 0, n); };
     if (n !== BLOCK) { silence(); this.late++; return true; }
     const f = this.frame++, os = rig.oversample;

@@ -11,7 +11,7 @@ import { PluginRoute } from "./plugin-route.ts";
 import type { PluginEvent } from "../plugin-track.ts";
 import { audible, loopBeats, voiceless, type Project } from "../project.ts";
 import { TakeDeck, clipsOf, deckClips } from "../take.ts";
-import { AmpInserts } from "../amp/insert.ts";
+import { AmpInserts, type Sides } from "../amp/insert.ts";
 import type { AmpSettings } from "../amp/messages.ts";
 import { faderGain, RigReturn, shapeStage, UNITY } from "../mixer.ts";
 import { frontRig, pageStack } from "../amp/stack-rig.ts";
@@ -20,7 +20,7 @@ import { Ducks } from "./duck.ts";
 
 /**
  * The part of a bounce's stacks after an amp at the front (src/stack.ts), in two passes. `tap`: each such track is tapped out of
- * the mix (its synth and takes, through that amp) and its sound kept here, mono, `bounceFrames` long (filled in by
+ * the mix (its synth and takes, through that amp) and its sound kept here, interleaved stereo, `bounceFrames` long (filled in by
  * renderProject), for the devices to play offline. `back`: what they played (interleaved stereo, as long), mixed in down the track's PAN and SEND; a
  * track with none stays in the engine's sum, dry.
  */
@@ -80,12 +80,12 @@ export function renderProject(engine: FmEngine, p: Project, sampleRate: number, 
   // the tracks through a web effect: tapped out for it, or its return mixed in where the tap was
   const fxTap = fx?.tap, rets = new Map<number, [Float32Array, Float32Array]>();
   for (const t of insertedTracks(p)) {
-    if (fxTap) fxTap.set(t, new Float32Array(frames + late));
+    if (fxTap) fxTap.set(t, new Float32Array(2 * (frames + late)));
     else { const b = fx?.back?.(t); if (b) rets.set(t, sides(b)); }
   }
   // a track whose stack already came back needs no amp of its own again
   p.tracks.forEach((t, ti) => { if (!rets.has(ti)) amps.set(ti, frontRig(t)); });
-  const blocks = new Map([...(fxTap?.keys() ?? []), ...rets.keys()].map((t) => [t, new Float32Array(128)]));
+  const blocks = new Map([...(fxTap?.keys() ?? []), ...rets.keys()].map((t): [number, Sides] => [t, [new Float32Array(128), new Float32Array(128)]]));
   const tapped = (t: number) => amps.has(t) || fxTap?.has(t) || rets.has(t);
   // the sidechain on what the engine doesn't play (clips, plugins): the track each ducks under is tapped, a copy
   const ducks = new Ducks(sampleRate);
@@ -94,7 +94,7 @@ export function renderProject(engine: FmEngine, p: Project, sampleRate: number, 
   const tapping = amps.any || !!fxTap?.size || rets.size > 0 || ducks.any, returns = new InsertReturns();
   const hears = audible(p), beats = loopBeats(p);
   /** Where a track's sound goes this block when the rest of its stack plays it (src/amp/insert.ts `to`). */
-  const leaving = (t: number, n: number) => { const b = blocks.get(t); if (!b || b.length >= n) return b; const more = new Float32Array(n); blocks.set(t, more); return more; };
+  const leaving = (t: number, n: number) => { const b = blocks.get(t); if (!b || b[0].length >= n) return b; const more: Sides = [new Float32Array(n), new Float32Array(n)]; blocks.set(t, more); return more; };
   const ret = p.desk?.aux2 ?? { fader: UNITY, mute: false };
   const rig = aux2 && !ret.mute && p.tracks.some((t) => t.params[P.SEND2] > 0) ? new RigReturn(sampleRate, aux2) : null;
   const send2 = rig ? new Float32Array((frames + late) * 2) : undefined;
@@ -132,9 +132,9 @@ export function renderProject(engine: FmEngine, p: Project, sampleRate: number, 
     engine.setMaster(masterGain);
     seq.setEqAuto(p.eqAuto ?? []);
     seq.onEq = (i, v) => { const d = withEqLane(played, i, v); if (d !== played) { played = d; eq.set(d); } };
-  }, send, (block, n, taps) => {
+  }, send, (block, n, taps, wide) => {
     if (ducks.any && taps) { ducks.set(param); ducks.run(taps, n, keys); }
-    if (deck.any || tapping) amps.mix(deck, block, n, pos(),p.bpm, beats, (t) => hears[t], masterGain, true, undefined, taps, undefined, duck, (t) => leaving(t, n));
+    if (deck.any || tapping) amps.mix(deck, block, n, pos(),p.bpm, beats, (t) => hears[t], masterGain, true, undefined, taps, undefined, duck, (t) => leaving(t, n), wide);
     if (rig && send2) {
       for (let f = 0; f < n; f++) bus[f] = (send2[(at + f) * 2] + send2[(at + f) * 2 + 1]) * 0.5;
       rig.process(bus, wet, n);
@@ -142,7 +142,7 @@ export function renderProject(engine: FmEngine, p: Project, sampleRate: number, 
       for (let f = 0; f < n * 2; f++) block[f] += wet[f] * back;
     }
     if (route.any) route.mix(block, n, strip, send.subarray(at * 2, (at + n) * 2));
-    fxTap?.forEach((mono, t) => mono.set(leaving(t, n)?.subarray(0, Math.max(0, Math.min(n, mono.length - at))) ?? [], at));
+    fxTap?.forEach((pcm, t) => { const b = leaving(t, n); if (b) for (let f = 0; f < n && 2 * (at + f) < pcm.length; f++) { pcm[2 * (at + f)] = b[0][f]; pcm[2 * (at + f) + 1] = b[1][f]; } });
     rets.forEach(([l, r], t) => returns.mix(t, l, r, at, block, n, { gain: () => masterGain, pan: (tr) => param(tr, P.PAN), send: (tr) => param(tr, P.SEND) }, send.subarray(at * 2, (at + n) * 2)));
     at += n;
     eq.process(block, n);

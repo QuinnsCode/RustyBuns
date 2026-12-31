@@ -1525,7 +1525,7 @@ Every QDAW track has a **Stack**: amps and effects in a row, in any order, with 
 - Save a pedalboard or an amp by name and put it on another track. Signed in, it's saved to your account: it is in the **+** menu on your other computers, and on a shelf in the Green Room. Signed out, it stays in this browser.
 - **QPedals & QAmps** on the front door opens it. Q Amp's own page is still there for the lessons.
 - Not yet: the 3D studio plays the first amp without its pedals.
-- The Exciter and the Leveler are in `packages/gear/src/circuit/outboard.ts`. They play in mono, as every pedal on a track does.
+- The Exciter and the Leveler are in `packages/gear/src/circuit/outboard.ts`. They keep a stereo track's left and right apart, as every pedalboard with no amp on its track does, live and in the bounce; the Leveler turns both sides down together. A mono sound costs what it did, a stereo one twice that.
 - Built in `apps/fm-daw/src/amp/pedals.ts`, `src/amp/stack-rig.ts`, `src/amp/own-circuit.ts`, `src/ui/PedalsWindow.tsx` and `src/ui/AmpWindow.tsx`; the journey tests are `apps/fm-daw/test/qpedals-journey.test.ts` and `qpedals-own-journey.test.ts`.
 
 </details>
@@ -1652,9 +1652,11 @@ Chat used to sit at the foot of the people panel. Now it has its own button besi
 
 <details><summary>More</summary>
 
-- `apps/fm-daw/src/studio/chat-box.ts` and `chat-box.css`. The lines are the room's own (`src/chat.ts`), the same ones QDAW shows.
+- `apps/fm-daw/src/studio/chat-box.ts` and `chat-box.css`. The lines are the room's own (`src/chat.ts`).
+- QDAW mounts the same box (`src/ui/RoomChat.tsx`). There it also has your name at the top, and your profile keeps its height, and whether it is wide or open.
+- Whoever opened the sesh first can delete a line for everyone, in both places. The line keeps its place, marked deleted.
 - The people panel (`src/studio/social.ts`) keeps the room's link, who is here and your friends.
-- `test/social-hear.test.ts` types on a phone and reads on a laptop, through the real World.
+- `test/social-hear.test.ts` types on a phone and reads on a laptop, through the real World. `test/sesh-strip-journey.test.ts` does the same in QDAW.
 
 </details>
 
