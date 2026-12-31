@@ -357,8 +357,9 @@ export async function idleStatus(repo: string, live: string[], now = Date.now())
 export async function statusOf(dirs: string[]): Promise<Map<string, string[]>> {
   const out = new Map<string, string[]>();
   if (!dirs.length) return out;
-  // each folder's lines, then \x1f and git's exit code, then \x1e; git quotes control characters in paths, so neither can be in a line
-  const script = `for d; do git -C "$d" status --porcelain -uall 2>/dev/null; printf '\\037%s\\036' "$?"; done`;
+  // each folder's lines, then \x1f and git's exit code, then \x1e; git quotes control characters in paths, so neither can be in a line.
+  // No optional locks: a status that writes its index back would make an idle worktree look changed (`busyTrees`).
+  const script = `for d; do git --no-optional-locks -C "$d" status --porcelain -uall 2>/dev/null; printf '\\037%s\\036' "$?"; done`;
   try {
     const proc = Bun.spawn(["sh", "-c", script, "sh", ...dirs], { stdout: "pipe", stderr: "ignore" });
     const chunks = (await new Response(proc.stdout).text()).split("\x1e");
