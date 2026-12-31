@@ -1320,8 +1320,10 @@ const postAt = (id: string): Manned | undefined => (journey ? postsIn(journey, N
 let beside = false;
 /** Turns the camera to a thing on the trail, then opens its page beside it (src/framing.ts); `missed` when a chase began meanwhile. */
 function turnThen(to: { x: number; z: number; yaw: number }, size: { tall: number; reach: number; up: number }, page: () => void, missed: () => void, again = false) {
+  // close up, one of your own could stand right in front of it
+  const pack = size.reach < 1 ? world.walkers().filter((q) => !q.den).map((q) => ({ x: q.x, z: q.z, reach: reachOf(body(creature(q.id))) })) : [];
   const p = world.pose(), s = turnTo({ at: { x: to.x, y: Math.max(0, world.groundAt(to.x, to.z)), z: to.z }, tall: size.tall, reach: size.reach, yaw: Math.PI / 2 - to.yaw },
-    { yaw: 0, reach: size.reach, screen: { w: innerWidth, h: innerHeight }, you: { x: p.x, y: 0, z: p.z }, still: stillPages() }, size.up, LENS, world.groundAt, again);
+    { yaw: 0, reach: size.reach, screen: { w: innerWidth, h: innerHeight }, you: { x: p.x, y: 0, z: p.z }, pack, still: stillPages() }, size.up, LENS, world.groundAt, again);
   if (!director.play(s)) { page(); return; }
   boat = { s, started: false, then: () => { if (world.hunted) { missed(); return; } beside = true; page(); if (!sheet) beside = false; } };
 }
