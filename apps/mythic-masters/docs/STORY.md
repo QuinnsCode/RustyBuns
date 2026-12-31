@@ -42,7 +42,7 @@ Open `docs/story.html` for the map: regions as columns, the four kinds as rows, 
 | The Office's lost reels | sub | 8 | 8 | The Office films its subjects too, and Agent Quist loses a reel in every region. Each one is a page of the Office's file on you and the Book, read over the history of the place, with what the agents would never log said off the record. The last one says where Quist keeps the rest. |
 | The last bearer | sub | 3 | 0 | The rust thumbprint on every page belongs to someone. Their trail runs through lumber camps, a ghost town and a bayou: a hat, a field guide, a pirogue. Who they were is the owner's to write. |
 | Letters between the fires | sub | 8 | 8 | The eight believer groups write to each other but never meet. Carry their letters camp to camp along the road and, at the end, they hold their first convention at the Howl-Back Club's ridge. Each letter makes the next camp trust you sooner. |
-| Evenings in the east | side | 6 | 5 | One place, one evening each: a fire tower, a flooded bog, a logging train, a feud, a county fair, a portage. |
+| Evenings in the east | side | 6 | 6 | One place, one evening each: a fire tower, a flooded bog, a logging train, a feud, a county fair, a portage. |
 | Evenings in the west | side | 6 | 0 | A fallen giant, a missing reel, an island with no cars, a wolf count, a cave of bats, a crater survey. |
 | The low note | sub | 3 | 3 | One note sounds under the roads. It comes from the south, and each region down the road hears it louder. Nobody in the valley will say what it is, and nobody there thinks it is the ahuizotl. What it is stays the owner's to write (docs/ROAD-SOUTH.md). |
 | Evenings in the valley | side | 6 | 6 | A shopkeeper's rumour, a paste in a mining town, a child crying by a canal. |
@@ -139,7 +139,7 @@ Region 2, from level 10.
 
 **side**
 
-- **The Shay up the grade** (Appalachian hollows: Cass, level 12; idea). Ride the geared Shay locomotive from Cass up to Bald Knob. Halfway, the snallygaster drops on the train. Fight on the flatcar while the grade gets steeper.
+- **The Shay up the grade** (Appalachian hollows: Cass, level 12; built). Ride the geared Shay locomotive from Cass up to Bald Knob. Halfway, the snallygaster drops on the train. Fight on the flatcar while the grade gets steeper.
 - **The Skyline Drive Shrieker** (The Skyline Drive Shrieker, level 14; built, from the game). A sighting board in Skyline Drive: the trucker saw the Snallygaster. Three signs lead to its lair.
 - **Feud lines** (Appalachian hollows: Tug Fork, level 14; built). Two families on either side of the Tug Fork both say they saw the wampus cat first, and both want it shot. Walk both banks, read the tracks, and find it saw them. *After: The New River Gorge Shrieker.*
 - **The New River Gorge Shrieker** (The New River Gorge Shrieker, level 17; built, from the game). A sighting board in New River Gorge: the birdwatcher saw the Snallygaster. Three signs lead to its lair.
