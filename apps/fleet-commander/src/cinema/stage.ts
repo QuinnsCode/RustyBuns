@@ -541,7 +541,10 @@ export class WarStage {
   private render() {
     const r = this.renderer, was = { tone: r.toneMapping, clear: r.autoClear, shadow: r.shadowMap.enabled, colour: r.getClearColor(new THREE.Color()), alpha: r.getClearAlpha() };
     r.toneMapping = THREE.NoToneMapping; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap; r.autoClear = true;
+    const gone = [...this.veils].flatMap(([id, v]) => (v.whole ? [this.hulls.get(id)!.root] : [])).filter((h) => h.visible);
+    for (const h of gone) h.visible = false;
     r.setRenderTarget(this.solid); r.setClearColor(0x000000, 1); r.render(this.scene, this.camera);
+    for (const h of gone) h.visible = true;
     this.fire.shared.uDepth.value = this.solid.depthTexture; this.fire.shared.uSolid.value = this.solid.texture;
     const hid = [...this.veils].flatMap(([id, v]) => (v.root.visible ? [this.hulls.get(id)!.root] : []));
     if (hid.length && this.bare) { this.bare.setSize(this.solid.width, this.solid.height); for (const h of hid) h.visible = false; r.setRenderTarget(this.bare); r.setClearColor(0x000000, 1); r.render(this.scene, this.camera); for (const h of hid) h.visible = true; }
