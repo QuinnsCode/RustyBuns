@@ -92,6 +92,8 @@ export interface Machine {
   readonly misses: number;
   /** Its LFO this far on (radians), if it has one: a stereo pair's right side runs half a turn behind. */
   turn?(radians: number): void;
+  /** Both sides at once, this one the left and `right` its twin: for a machine whose sides have to move together. */
+  pair?(right: Machine, l: Float64Array, r: Float64Array, n: number): void;
 }
 
 /**

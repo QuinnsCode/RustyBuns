@@ -1411,14 +1411,15 @@ Qollab Studio's Learn shows paths: Set up the gear (the 18-lesson course), Elect
 
 </details>
 
-### Learn Sound and mixing: six lessons on a song you mix yourself
+### Learn Sound and mixing: nine lessons on a song you mix yourself
 
-A Learn path about making a song clear: what a mix is, level and headroom, pan and width, the ear and frequency, EQ to cut, and EQ to shape. Each lesson opens on a figure that plays QDAW's own demo beat in four parts. You move the faders, clip it, pan it, find a ring and cut it, and hear every change in place. Then the maths, a worked example, problems, and a check on the real desk.
+A Learn path about making a song clear: what a mix is, level and headroom, pan and width, the ear and frequency, EQ to cut, EQ to shape, what a compressor does, compressing drums and a bass, and reverb and depth. Each lesson opens on a figure that plays QDAW's own demo beat in four parts. You move the faders, clip it, pan it, find a ring and cut it, flatten the hits and free them again, send the pad to the back of the room, and hear every change in place. Then the maths, a worked example, problems, and a check on the real desk.
 
 <details><summary>More</summary>
 
 - The song is `demoProject()`, each part rendered by the desk's engine in a worker once a page (`mix-song.ts`, `mix-worker.ts` in `apps/fm-daw/src/learn/figures/`), about 1.5 s. The EQ, the pan law and the strip's three knobs are the desk's own (`TsEq`, `STRIP_SHAPE`).
-- `mixBench` (`mix-bench.ts`) is the frame the six figures share: a new figure says how to mix, draw and read. `mix-maths.ts` holds the numbers. The host's `data-mixed` says `baking` or `ready`.
+- `mixBench` (`mix-bench.ts`) is the frame the nine figures share: a new figure says how to mix, draw and read. `mix-maths.ts` holds the numbers. The host's `data-mixed` says `baking` or `ready`.
+- The compressor with a threshold, ratio, attack and release (`squeeze`) and the room with a decay and a pre-delay (`roomed`) are the lessons' own small sums in `mix-maths.ts`. The desk has neither: its compressor is the Leveler and its reverb is Space, and the checks use those.
 - The numbers the lessons quote are checked against the song in `test/mix-maths.test.ts`. The journey is `test/mix-lessons-journey.test.ts`.
 
 </details>
@@ -1524,7 +1525,7 @@ Every QDAW track has a **Stack**: amps and effects in a row, in any order, with 
 - Save a pedalboard or an amp by name and put it on another track. Signed in, it's saved to your account: it is in the **+** menu on your other computers, and on a shelf in the Green Room. Signed out, it stays in this browser.
 - **QPedals & QAmps** on the front door opens it. Q Amp's own page is still there for the lessons.
 - Not yet: the 3D studio plays the first amp without its pedals.
-- The Exciter and the Leveler are in `packages/gear/src/circuit/outboard.ts`. They play in mono, as every pedal on a track does.
+- The Exciter and the Leveler are in `packages/gear/src/circuit/outboard.ts`. They keep a stereo track's left and right apart, as every pedalboard with no amp on its track does, live and in the bounce; the Leveler turns both sides down together. A mono sound costs what it did, a stereo one twice that.
 - Built in `apps/fm-daw/src/amp/pedals.ts`, `src/amp/stack-rig.ts`, `src/amp/own-circuit.ts`, `src/ui/PedalsWindow.tsx` and `src/ui/AmpWindow.tsx`; the journey tests are `apps/fm-daw/test/qpedals-journey.test.ts` and `qpedals-own-journey.test.ts`.
 
 </details>

@@ -4,6 +4,9 @@
 // Pinning the root or clasping two tips together closes a loop, which is what
 // closed-chain-ik is for.
 import { DOF, Goal, Joint, Link, Solver, IKUtils } from "closed-chain-ik/core";
+import { quicken } from "./solver-math.ts";
+
+quicken();
 
 const LIMIT = Math.PI * 0.8;
 

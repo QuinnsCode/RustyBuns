@@ -139,3 +139,90 @@ export function ringLeft(cut: EqBand): { bump: number; hole: number } {
   const both = curve([RING, cut], FINE);
   return { bump: Math.max(0, ...both), hole: Math.min(0, ...both) };
 }
+
+// ---- level over time: the compressor lessons (#8432) ----
+export interface Squeeze { /** dBFS. */ threshold: number; /** 4 is 4:1. */ ratio: number; attackMs: number; releaseMs: number }
+/** Where a steady level comes out, in dB: untouched under the threshold, and over it 1 dB for each `ratio` dB in. */
+export const squeezedTo = (db: number, c: Squeeze) => (db <= c.threshold ? db : c.threshold + (db - c.threshold) / c.ratio);
+/** How fast the level reading falls between a wave's peaks, so that a bass note reads as one level and not as its wave. */
+const HOLD_MS = 15;
+const falls = (ms: number) => Math.exp(-1 / ((ms / 1000) * RATE));
+/**
+ * A plain compressor over one seamless loop: both sides read together and turned down together. `down` is how many dB it
+ * takes off at each moment. The loop runs twice and the second time is kept, so its start knows what its end did.
+ * The lessons' own small sum, not a device on the desk: ours is the Leveler, which has none of these four controls.
+ */
+export function squeeze(m: Mix, c: Squeeze): { mix: Mix; down: Float32Array } {
+  const n = m.l.length, l = new Float32Array(n), r = new Float32Array(n), down = new Float32Array(n);
+  const hold = falls(HOLD_MS), attack = falls(c.attackMs), release = falls(c.releaseMs);
+  let level = 0, off = 0;
+  for (let i = -n; i < n; i++) {
+    const k = i < 0 ? i + n : i, a = m.l[k]!, b = m.r[k]!;
+    level = Math.max(Math.abs(a), Math.abs(b), level * hold);
+    const db = dbOf(level), want = db - squeezedTo(db, c);
+    off = want + (off - want) * (want > off ? attack : release);
+    if (i < 0) continue;
+    const g = gainOf(-off);
+    l[k] = a * g; r[k] = b * g; down[k] = off;
+  }
+  return { mix: { l, r }, down };
+}
+
+/** The demo bass's twelve notes, as shares of the loop, and how long each is held. */
+export const BASS_HITS: readonly number[] = [0, 0.75, 1.5, 2, 2.75, 3.5, 4, 4.75, 5.5, 6, 6.75, 7.5].map((b) => b / 8);
+const HELD = 0.2 / 8;
+/** How far below the first note each is, in dB: a hand that doesn't pluck evenly. Made for the lesson: the demo's bass is even. */
+export const HAND: readonly number[] = [0, -9, -3, -12, -5, -10, 0, -8, -2, -11, -6, -4];
+/** The bass as an uneven hand plays it: each note turned down by HAND, the change made in the 5 ms before it starts. */
+export function uneven(bass: Float32Array): Float32Array<ArrayBuffer> {
+  const n = bass.length >> 1, ramp = 0.005 * RATE, out = new Float32Array(bass.length);
+  for (let h = 0; h < BASS_HITS.length; h++) {
+    const from = Math.round(BASS_HITS[h]! * n), to = Math.round((BASS_HITS[h + 1] ?? 1) * n), g = gainOf(HAND[h]!), next = gainOf(HAND[(h + 1) % HAND.length]!);
+    for (let i = from; i < to; i++) { const w = Math.max(0, 1 - (to - i) / ramp), k = g + (next - g) * w; out[i * 2] = bass[i * 2]! * k; out[i * 2 + 1] = bass[i * 2 + 1]! * k; }
+  }
+  return out;
+}
+/** Each bass note's average level while it is held, dBFS. */
+export const noteLevels = (m: Mix): number[] => BASS_HITS.map((at) => {
+  const a = Math.round(at * m.l.length), b = a + Math.round(HELD * m.l.length);
+  return measure({ l: m.l.subarray(a, b), r: m.r.subarray(a, b) }).rms;
+});
+/** The loudest note over the quietest, in dB. */
+export const noteSpread = (m: Mix) => { const all = noteLevels(m); return Math.max(...all) - Math.min(...all); };
+
+// ---- a room: the reverb lesson (#8432) ----
+/** The gain once round a loop `seconds` long that dies by 60 dB in `t60` seconds. */
+export const roundGain = (seconds: number, t60: number) => 10 ** ((-3 * seconds) / t60);
+/** How far down a reverb is after `seconds`, in dB. */
+export const tailDb = (seconds: number, t60: number) => (-60 * seconds) / t60;
+/** How far away a part stands against the distance where a room is as loud as the part itself: `send` is the reverb's level against the dry part, dB. */
+export const farOff = (send: number) => gainOf(send);
+/** Loops of eight different lengths in seconds, so their echoes never line up; the right side's are a little longer. */
+const LOOPS = [0.0253, 0.0269, 0.029, 0.0307, 0.0322, 0.0338, 0.0353, 0.0367], PASSES = [0.0126, 0.01, 0.0077, 0.0051], WIDER = 0.0005;
+/**
+ * A part's reverb alone, one seamless loop, as loud as the part (so a send of 0 dB is as much reverb as part): eight
+ * loops side by side, then four all-passes that thicken their echoes. Only 200 Hz to 6 kHz goes in, as a desk would send.
+ */
+export function roomed(part: Float32Array, t60: number): Mix {
+  const n = part.length >> 1, out: Mix = { l: new Float32Array(n), r: new Float32Array(n) }, runIn = Math.ceil((t60 * RATE) / n) * n;
+  const lo = 1 - Math.exp((-2 * Math.PI * 200) / RATE), hi = 1 - Math.exp((-2 * Math.PI * 6000) / RATE);
+  [out.l, out.r].forEach((side, s) => {
+    const loops = LOOPS.map((sec) => { const len = Math.round((sec + s * WIDER) * RATE); return { buf: new Float64Array(len), g: roundGain(len / RATE, t60), at: 0 }; });
+    const passes = PASSES.map((sec) => ({ buf: new Float64Array(Math.round((sec + s * WIDER) * RATE)), at: 0 }));
+    let low = 0, high = 0;
+    for (let i = -runIn; i < n; i++) {
+      const k = ((i % n) + n) % n, x = (part[k * 2]! + part[k * 2 + 1]!) / 2;
+      low += (x - low) * lo; high += (x - low - high) * hi;
+      let y = 0;
+      for (const c of loops) { const was = c.buf[c.at]!; y += was; c.buf[c.at] = high + was * c.g; if (++c.at === c.buf.length) c.at = 0; }
+      for (const p of passes) { const was = p.buf[p.at]!, inn = y + was * 0.5; p.buf[p.at] = inn; y = was - inn * 0.5; if (++p.at === p.buf.length) p.at = 0; }
+      if (i >= 0) side[k] = y;
+    }
+  });
+  return turned(out, 10 * Math.log10(Math.max(part.reduce((p, x) => p + x * x, 0) / part.length, 1e-18)) - measure(out).rms);
+}
+/** `wet` added under `dry` at `send` dB, `lateMs` after it. */
+export function under(dry: Mix, wet: Mix, send: number, lateMs: number): Mix {
+  const n = dry.l.length, late = Math.round((lateMs / 1000) * RATE), g = gainOf(send);
+  return { l: dry.l.map((x, i) => x + g * wet.l[(i - late + n) % n]!), r: dry.r.map((x, i) => x + g * wet.r[(i - late + n) % n]!) };
+}
