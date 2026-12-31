@@ -236,7 +236,12 @@ export class WarStage {
     if (s.dust) { this.dust = new Dust(s.dust, s.world?.at ?? [0, 0, 0]); this.scene.add(this.dust.group); }
     if (s.hazards) { this.dangers = new Dangers(s.hazards, this.fire, this.cube.texture); this.scene.add(this.dangers.solid); this.dangers.lay(); }
     this.staged = { id, s };
+    if (s.bridge?.length) { Watcher.ready(s.bridge); this.crew(); }
     await this.kindle(s);
+  }
+  private crew(): Watcher {
+    if (!this.watcher) { this.watcher = new Watcher(); this.watcher.root.visible = false; this.scene.add(this.watcher.root); }
+    return this.watcher;
   }
   /** A surface's shader is built for so many lights at once, and building one stops the film. So every number of searchlights
    *  this film has lit together is tried now, before it starts, and the fire's shaders with them. */
@@ -307,7 +312,7 @@ export class WarStage {
   }
 
   draw(t: number, shot: SceneShot | null, air: Air, ships: readonly ShipNow[], crafts: readonly CraftNow[], w: number, h: number) {
-    this.fit(w, h);
+    this.fit(w, h); for (const h of this.hulls.values()) h.seenIn(this.size.y);
     this.dress(air, t);
     this.fire.frame();
     for (const b of this.beams) { this.fire.trail(b.at, b.back, 3.6 * b.wide, 0x3f7cff, 1.1 * b.k); this.fire.trail(b.at, b.back, 1.1 * b.wide, 0xa8d0ff, 8 * b.k); }
@@ -343,8 +348,7 @@ export class WarStage {
     const helm = this.staged?.s.actors.find((a) => a.id === "flagship"), sat = helm && poseOf(helm, t), eye = this.camera.position, inside = sat && Math.abs(eye.z - sat.z) < 14 && eye.x > sat.x && eye.x < sat.x + 95;
     const on = inside ? this.staged?.s.bridge?.find((b) => t >= b.from && t < b.to) : undefined;
     this.fire.shared.uRoom.value = on ? 9 : 0;
-    if (on && !this.watcher) { this.watcher = new Watcher(); this.scene.add(this.watcher.root); }
-    this.watcher?.at(this.camera, on, t);
+    (on ? this.crew() : this.watcher)?.at(this.camera, on, t);
     this.field?.look(this.camera); this.dust?.at(t, this.camera, this.fire.shared.uSun.value, this.size.y / 2);
     this.dangers?.at(t, this.camera.position, this.camera.quaternion);
     const flare = this.dangers?.flare(t) ?? 0, at = this.canopy.copy(this.fire.shared.uSun.value).multiplyScalar(1000).add(this.camera.position).project(this.camera);
