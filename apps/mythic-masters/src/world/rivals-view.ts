@@ -18,12 +18,13 @@ import { esc } from "@rustybuns/util";
 import { icon } from "../icons.ts";
 import { folkSoon, type Folk } from "./people.ts";
 import { hash } from "./poi.ts";
+import { placeTag } from "./tag-place.ts";
 
 /** Whose clothes a figure wears: a faction's, a believers' group's, or a leader's on the rival ladder. */
 export type Wear = FactionId | BelieverId | LadderWear;
 
 export interface Figure extends Spot {
-  id: string; faction: Wear; /** Which way it faces (its front is +z); else its own way, from its id. */ yaw?: number; /** A quest step waits here. */ quest?: boolean; /** A beaten post, resting. */ resting?: boolean;
+  id: string; faction: Wear; /** How high it stands, where that is not the open ground (down a cave). */ y?: number; /** Which way it faces (its front is +z); else its own way, from its id. */ yaw?: number; /** A quest step waits here. */ quest?: boolean; /** A beaten post, resting. */ resting?: boolean;
   /** The tag's two lines: who ("Agent Pell"), and of what ("The Office · Form 9-C"). */ name?: string; sub?: string;
 }
 
@@ -197,7 +198,7 @@ export function rivalsView(scene: THREE.Scene, groundY: (x: number, z: number) =
       s.tag.style.setProperty("--tier", COAT_CSS[f.faction]);
       s.tag.innerHTML = `<b>${f.quest ? icon("sparkle") : ""}${esc(f.name!)}</b>${f.sub ? `<small>${esc(f.sub)}${f.resting ? " · resting" : ""}</small>` : ""}`;
     }
-    s.tag.style.left = `${((at.x + 1) / 2) * innerWidth}px`; s.tag.style.top = `${((1 - at.y) / 2) * innerHeight}px`;
+    placeTag(s.tag, at);
   }
 
   return {
@@ -210,7 +211,7 @@ export function rivalsView(scene: THREE.Scene, groundY: (x: number, z: number) =
       for (let i = 0; i < shown; i++) {
         const f = figures[i]!, s = slot(i), resting = !!f.resting, yaw = facing(f);
         s.group.visible = true;
-        s.group.position.set(f.x, Math.max(0, groundY(f.x, f.z)), f.z);
+        s.group.position.set(f.x, f.y ?? Math.max(0, groundY(f.x, f.z)), f.z);
         s.group.rotation.y = yaw;
         const off = camera ? eye.distanceTo(s.group.position) : Infinity, whole = off < NEAR_R ? person(f, clock) : undefined;
         s.body.visible = s.head.visible = !whole;
