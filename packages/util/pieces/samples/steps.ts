@@ -7,7 +7,7 @@ const lane = (x: number, every: number) => ({ x, every, wait: 0, ball: { y: 0, v
 const lanes = [lane(200, 0), lane(440, 1 / 8)];
 const jump = () => { for (const l of lanes) l.jump = true; };
 canvas.addEventListener("pointerdown", jump);
-addEventListener("keydown", (e) => { if (e.code === "Space" && !e.repeat) { e.preventDefault(); jump(); } });
+window.addEventListener("keydown", (e) => { if (e.code === "Space" && !e.repeat) { e.preventDefault(); jump(); } });
 
 let last = performance.now();
 function frame(now: number) {
