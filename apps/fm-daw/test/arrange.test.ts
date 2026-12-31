@@ -39,7 +39,7 @@ test("copies make a row that stays in the room, off each other, until the room i
   for (const a of list) expect(Math.abs(a.at[0]!)).toBeLessThanOrEqual(4.7);
   for (const [i, a] of list.entries()) for (const b of list.slice(i + 1)) expect(Math.hypot(a.at[0]! - b.at[0]!, a.at[1]! - b.at[1]!)).toBeGreaterThan(1.1);
   const full = Array.from({ length: MAX_ADDED }, (_, i) => ({ ...kit, key: `k${i}` }));
-  expect(copied(full, "k0", "one-more", ROOM)).toEqual({ why: `The room is full: ${MAX_ADDED} things at most` });
+  expect(copied(full, "k0", "one-more", ROOM)).toEqual({ why: `The room is full (${MAX_ADDED} things): take one out first` });
 });
 
 test("a thing lifted over your head is one you walk under", () => {
