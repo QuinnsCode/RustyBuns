@@ -61,3 +61,8 @@ Words simple enough for a child, sassy all the way through, with dry, dark Briti
 `ruling` · also: cutscene, trailer, render · see: src/films/script.ts · ruled: 2026-12-27
 
 A film's storyboard needs the owner's yes before any long render (#8482).
+
+## No Blender on the office Mac
+`ruling` · also: 3D modelling program, build a model, office computer · see: docs/BLENDER-TOOLS.md · ruled: 2026-11-23
+
+Nothing starts Blender on the office Mac, not even one small render. Model builds go in the queue: `bun run blender add`.

@@ -63,11 +63,21 @@ export function readEntries(markdown: string, facts: Facts = {}): { entries: Ent
 /** Titles used twice: an answer has to point at one entry. */
 export const twice = (entries: Entry[]) => [...new Set(entries.flatMap((e, i) => entries.findIndex((f) => f.id === e.id) === i ? [] : [e.title]))];
 
+/** Words cut back to the part they share, so "dodging" finds "dodge" and "catches" finds "catch". Rough on purpose: it
+ *  only has to do the same to a question as to an entry. The short words games use are spelled out first: the search
+ *  drops a word under three letters. */
+const SHORT: Record<string, string> = { xp: "experience", hp: "health", ai: "computer opponent" };
+const stems = (text: string) => text.toLowerCase().replace(/\b(xp|hp|ai)\b/g, (w) => SHORT[w] ?? w).replace(/[a-z]{5,}/g, (word) => {
+  const one = word.replace(/ies$/, "y").replace(/s$/, ""), cut = one.replace(/(ing|ed|er)$/, "");
+  const root = cut === one || cut.length < 3 ? one : /([bdgmnprt])\1$/.test(cut) ? cut.slice(0, -1) : cut;
+  return root.length > 4 ? root.replace(/e$/, "") : root;
+});
+
 /** The lookup over a game's entries: a question in plain words, the nearest entries back, best first. What an entry is
  *  called counts for more than what it says. */
 export function compendium(entries: Entry[]) {
-  const ix = bm25Index(entries.map((e) => [e.title, e.title, e.title, ...e.also, ...e.also, e.kind, e.text].join(" ")));
-  return { entries, ask: (question: string, top = 3): Entry[] => bm25(ix, question, top).map((h) => entries[h.doc]!) };
+  const ix = bm25Index(entries.map((e) => [e.title, e.title, e.title, ...e.also, ...e.also, e.kind, e.text].join(" ")).map(stems));
+  return { entries, ask: (question: string, top = 3): Entry[] => bm25(ix, stems(question), top).map((h) => entries[h.doc]!) };
 }
 
 /** An entry as an answer: its title, what it says, and where to look next. */

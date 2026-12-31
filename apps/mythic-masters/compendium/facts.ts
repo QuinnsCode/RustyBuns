@@ -73,9 +73,36 @@ const entry = (title: string, kind: string, text: string, more: { also?: string[
 const regionOf = (n: number): Region | undefined => REGIONS.find((g) => g.n === n);
 const nameOf = (n: number) => regionOf(n)?.name ?? `region ${n}`;
 
+/** What each rule is called here, and what a player calls it: a rule too long for one entry is several, each with a name
+ *  of its own. A rule that grows or is new says so below, by name. */
+const CALLED: Record<number, [title: string, ...also: string[]][]> = {
+  1: [["Controls and stamina", "keys", "buttons", "breath", "tired", "exhausted"], ["Energy", "meter", "special cost", "ultimate cost", "strongest move"], ["What beats what in a swing", "attack circle", "hold an attack", "charge"]],
+  2: [["Fields", "types", "elements", "type chart", "weakness", "resist"]],
+  3: [["Levels", "stats", "stronger", "level cap"], ["When a foe is too strong", "warning", "level gap", "outmatched", "walk away"]],
+  4: [["XP", "experience", "level up", "who earns it", "whole team"]],
+  5: [["Health between fights", "heal", "healing", "campfire", "wild food", "revive"]],
+  6: [["When a creature is knocked out", "fainted", "down", "send in the next"], ["Losing a fight", "defeat", "all knocked out", "penalty", "death"]],
+  7: [["Binding", "catch", "catching", "capture", "tame", "how to catch a creature"], ["Ink and the trace", "tries", "draw", "tracked", "luck", "chance"], ["Knocked out before it is bound", "catch too late", "it gets away"]],
+  8: [["The line-up and the Compendium", "team", "party", "carry limit", "swap", "release", "roster size"]],
+  9: [["The trail", "sections", "stones", "keepers", "progress"], ["Levels of the wild ones", "dens"]],
+  10: [["Roads and gates", "unlock a region", "next region", "flier", "swimmer"]],
+  11: [["Tiers", "rarity", "rare", "common", "legendary", "spawn rate"]],
+  12: [["Night", "dark", "day length", "sleep", "morning", "safe", "lit paths"], ["What stalks you in the dark", "stalker", "chased", "following me", "caught at night"]],
+  13: [["Night-only and seasonal creatures", "after dark", "season", "event", "winter"]],
+  14: [["Sighting boards", "hunts", "reports", "optional"]],
+  15: [["The three factions", "groups", "quests", "steps"]],
+  16: [["The Book's demands", "what it wants next", "spare ink"]],
+  17: [["Joining a friend's fight", "co-op", "team up", "harder with friends"], ["Rewards in a shared fight", "co-op XP", "who gets the creature"]],
+  18: [["Fast travel", "teleport", "campfire", "map", "get around faster"]],
+  19: [["The wild ones of the far south", "regions 10 to 16", "no boss"]],
+  20: [["Saving", "save file", "another device", "phone", "progress", "new journey"]],
+};
 function rules(): string[] {
-  return RULES.flatMap((r) => parts(r.says).map((says, i) =>
-    entry(i ? `${r.title} (part ${i + 1})` : r.title, "mechanic", says.join("\n\n"), { see: ["src/rules.ts", "docs/RULES.md"] })));
+  return RULES.flatMap((r) => {
+    const bits = parts(r.says), names = CALLED[r.n] ?? [];
+    if (bits.length !== names.length) throw new Error(`rule ${r.n} ("${r.title}") makes ${bits.length} entries and CALLED in facts.ts names ${names.length}`);
+    return bits.map((says, i) => { const [title, ...also] = names[i]!; return entry(title, "mechanic", says.join("\n\n"), { also, see: ["src/rules.ts", "docs/RULES.md"] }); });
+  });
 }
 
 function creatures(): string[] {
@@ -133,10 +160,12 @@ function threads(): string[] {
 // Beat titles that something else here is already called.
 const TITLES = new Set<string>([...ROSTER.map((c) => c.name), ...REGIONS.map((g) => g.name), ...TITANS.map((t) => WORDS[t.id].name)]);
 
+/** What you would call the Office, the Institute and the Lamplighters if you had only seen them. */
+const KNOWN = [["government agents", "grey suits"], ["scientists", "research team"], ["locals", "rangers", "who lights the paths"]];
 function people(): string[] {
   const groups = [office, institute, lamplighters].map((f, i) => entry(f.name, "person",
     `One of the three factions. They call you ${f.calls}. ${f.people.map((p) => `${p.name}: ${short(p.role, 12)}`).join(" ")} What they think the Book is (they are wrong): ${short(f.theory, 40)}`,
-    { also: [f.short, "faction"], see: [`content/faction-${["office", "institute", "lamplighters"][i]}.json`, "docs/FACTIONS.md"] }));
+    { also: [f.short, "faction", ...KNOWN[i]!], see: [`content/faction-${["office", "institute", "lamplighters"][i]}.json`, "docs/FACTIONS.md"] }));
   const friends = believers.groups.map((g) => entry(g.name, "person", `Friendly believers at the first campfire of ${nameOf(g.n)}. ${short(g.meet, 70)}`, { also: ["believers"], see: ["content/believers.json"] }));
   const lodges = SOCIETIES.map((s) => entry(s.name, "person", `The secret society of ${nameOf(s.n)}. ${short(s.want, 60)} Their lodge looks like this: ${s.disguise.name}. It opens when you use the things outside it in the order its sign says.`, { also: ["society", "lodge"], see: [`content/society-${s.id}.json`] }));
   const rungs = LADDER.rungs.map((r, i) => entry(`Ladder rung ${i + 1}: ${and(r.sides.map((s) => s.group))}`, "story", `In ${nameOf(r.n)}. ${r.quarrel} You face one of their leaders: ${r.sides.map((s) => s.leader).join(", or ")}.`, { also: ["rival"], see: ["content/ladder.json", "docs/LADDER.md"] }));

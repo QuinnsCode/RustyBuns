@@ -29,7 +29,7 @@ Holding guard cuts a blow to a small part of its damage, and drains stamina for 
 Each hit takes health and also builds your launch number, a percentage. The higher it is, the further the next hit throws you and the longer you are stunned, so a worn-down fighter is easy to throw off the ring even with health left. A guarded hit adds none. A light body flies further than a heavy one from the same blow.
 
 ## Hits from behind
-`mechanic` · also: blind spot, back attack, flank · see: src/sim.ts
+`mechanic` · also: blind spot, back attack, flank, get behind · see: src/sim.ts
 
 A close hit in the back does more damage, stuns longer and ignores the armour that would shrug it off. Thrown and fired moves don't count. Heavy bodies turn slowly, so circling to a big one's blind spot is how a small one wins.
 
@@ -39,7 +39,7 @@ A close hit in the back does more damage, stuns longer and ignores the armour th
 Weight is felt, but squashed: a hare and a tonne of lake monster are both fighters. Heavy ones hit through jabs and are hard to throw. Light ones swing sooner, dodge for longer, turn faster and get behind. Then each creature's damage is set by one number, its edge, that a bot-against-bot tuner fits so that every creature wins about half its fights across the roster, whatever its body.
 
 ## Flying
-`mechanic` · also: flyer, air time, wings, clipped, take off · see: src/roster.ts#body, src/sim.ts#TAKEOFF
+`mechanic` · also: flyer, air time, wings, winged, stay up, clipped, take off · see: src/roster.ts#body, src/sim.ts#TAKEOFF
 
 Nothing hides in the air. Flying spends stamina until you fall, faster the heavier the wings, and climbing spends it faster still. From full and level: a 4 kg wolpertinger {fly.wolpertinger} seconds, the Jersey Devil {fly.jersey}, the 900 kg roc {fly.roc}. Only the Mothman never tires. A take-off needs {fly.takeoff}% of the stamina back, so every other flyer has to land and stand a while. A heavy hit on a flyer clips its wings for a few seconds. Its strong attack with down held is a dive: miss, and it is on the ground beside you.
 
@@ -74,7 +74,7 @@ Sign in with eqosys, pick *Fight a Friend* and send a challenge; you each bring 
 Signed in with eqosys, *Walk together* makes a party link. Friends ready up in the lobby and land beside you, if the region is open to them. They walk as shadowy figures with the Book, their line-up behind them, and can join a wild one's or a keeper's fight.
 
 ## Finding a region's boss
-`mechanic` · also: case, mythic, lair, clues, empty lair, investigation · see: src/cases.ts, content/cases
+`mechanic` · also: case, mythic, lair, clues, where the boss hides, empty lair, investigation · see: src/cases.ts, content/cases
 
 A boss's lair is empty until you have solved its case: what it is, when it walks and where it sleeps. Each question starts with three answers. People in the towns, signs on the trail and the tape in the cave each back an answer or strike one out. Some are wrong or lying, so only a struck answer counts. The dashed ring on the map closes as places are ruled out. When one answer is left for each question, the lair opens after dark.
 
@@ -99,7 +99,7 @@ Wren Ashby of the Lamplighters hands it to you after their first step. It lights
 The Book's first page lists what is open in five kinds: Story, Rivals, Side, Hunt and Catch. Away from fights there are {evenings} evenings (a fire tower watch, a flooded bog, a train ride, a lost dog), cities to ask questions in, lodges that open to a small puzzle, caves with a tape at the bottom, high roads to climb, dungeons to work, Gary's tapes to find, letters to carry between the believers, and the world under the world.
 
 ## Titans
-`mechanic` · also: megalodon, leviathan, blue ox, giant, run away · see: src/world/titans.ts, content/titans.json
+`mechanic` · also: megalodon, shark, leviathan, sea serpent, blue ox, giant, run away · see: src/world/titans.ts, content/titans.json
 
 Legends tens or hundreds of metres long that you can't fight. Once you have cleared a section, one may rise in its own region one day in {titan.every}: the megalodon at sunset, the leviathan after dark, the blue ox at dawn. The Book warns you {titan.stirs} seconds before the first signs. It hunts for a little over a minute and leaves. Get off the sand, under trees or beside a fire.
 
@@ -111,4 +111,9 @@ Each region with a trail has one, through a gate beside the trail's first stretc
 ## Seasonal packs
 `mechanic` · also: Yule Isle, event, winter, Krampus · see: src/packs.ts, packs
 
-A pack is a folder of data: an island off the coast with its own legends, and event creatures that roam the whole continent in season. The first is the Yule Isle, with Krampus, Grýla and the kallikantzaros.
+A pack is a folder of data: an island off the coast with its own legends, and event creatures that roam the whole continent in season. The first is the Yule Isle, with Krampus, Grýla and the kallikantzaros. Take the boat from the pier of a port town on the Great North Woods coast. The Yule Cat walks every open region in its season.
+
+## Pausing a fight
+`mechanic` · also: pause, settings, stop, menu · see: src/main.ts
+
+Open Settings and a fight against the computer pauses. A fight against a friend never does: only your hands stop.
