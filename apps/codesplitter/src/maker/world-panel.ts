@@ -11,6 +11,8 @@ export interface Files {
 
 /** How many kinds show at once; the rest are behind More. */
 const FEW = 6;
+/** What a thing goes by: its kind, and which one it is when there are more ("tree", "tree 2"). */
+const called = (things: World["things"], at: number) => { const { kind } = things[at]!, nth = things.slice(0, at + 1).filter((t) => t.kind === kind).length; return nth > 1 ? `${kind} ${nth}` : kind; };
 const clock = (h: number) => `${String(Math.floor(h) % 24).padStart(2, "0")}:${h % 1 ? "30" : "00"}`;
 
 /** `say` is where the page puts one line of news; `redraw` asks it to draw again. */
@@ -52,14 +54,14 @@ export function worldPanel(files: Files, say: (words: string) => void, redraw: (
     const at = picked, t = at === null ? undefined : world.things[at];
     if (at !== null && t) {
       const to = (v: Partial<typeof t>) => void change({ do: "change", at, was: t.kind, to: v });
-      const color = el("input", { type: "color", value: t.color ?? "#c8553d" });
+      const color = el("input", { type: "color", value: t.color ?? "#808080" });
       color.onchange = () => to({ color: color.value });
       return [
-        el("h2", { textContent: `The ${t.kind}` }),
+        el("h2", { textContent: `The ${called(world.things, at)}` }),
         slider("Where", t.x, { min: 0, max: 1, step: 0.01, says: (v) => (v < 0.34 ? "left" : v > 0.66 ? "right" : "middle") }, (x) => to({ x })),
         slider("Size", t.size ?? 1, { min: 0.4, max: 3, step: 0.1, says: (v) => `${Math.round(v * 100)}%` }, (size) => to({ size })),
-        el("label", {}, el("span", {}, "Colour"), color),
-        row(button("Done", () => { picked = null; redraw(); }, "go"), button("Take it out", () => void change({ do: "remove", at, was: t.kind }))),
+        el("label", {}, el("span", {}, "Colour", el("output", { textContent: t.color ? "" : "its own" })), color),
+        row(button("Done", () => { picked = null; say(""); redraw(); }, "go"), button("Take it out", () => void change({ do: "remove", at, was: t.kind }))),
       ];
     }
     const { kinds, things, hour } = world, shown = more ? kinds : kinds.slice(0, FEW);
@@ -68,7 +70,7 @@ export function worldPanel(files: Files, say: (words: string) => void, redraw: (
       el("h3", { textContent: "Put one in" }),
       row(...shown.map((k) => button(k, () => void change({ do: "add", thing: { kind: k, x: Math.round((0.15 + ((things.length * 0.37) % 0.7)) * 100) / 100 } }))),
         ...(kinds.length > shown.length ? [button("More", () => { more = true; redraw(); })] : [])),
-      ...(things.length ? [el("h3", { textContent: "What is there" }), row(...things.map((x, i) => button(x.kind, () => { picked = i; say(""); redraw(); })))] : []),
+      ...(things.length ? [el("h3", { textContent: "What is there" }), row(...things.map((x, i) => button(called(things, i), () => { picked = i; say(""); redraw(); })))] : []),
     ];
   }
   return { look, draw, began: () => begun(world), has: () => world !== null, saved: () => saving,
