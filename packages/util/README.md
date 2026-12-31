@@ -6,7 +6,8 @@ eqosys sign-in and more. Plain TypeScript files, one per job; import the one you
 
 ## Three sides
 
-Each module says where it runs, in [api.json](api.json):
+Each module says where it runs. A new one says it in its own first comment, `// Side: shared`, and needs no line in
+[api.json](api.json) or `package.json`, so two new modules never clash; the older ones are listed in api.json.
 
 | Side | Runs in | May import |
 | --- | --- | --- |

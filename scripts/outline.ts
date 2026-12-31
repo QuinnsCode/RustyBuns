@@ -131,9 +131,15 @@ export async function entryPoints(target: string): Promise<[string, string][]> {
   const seen = new Set<string>();
   return Object.entries(isRecord(exp) ? exp : { ".": exp }).flatMap(([sub, v]): [string, string][] => {
     const f = pick(v);
-    if (!f || !/\.[cm]?tsx?$/.test(f) || f.includes("*") || seen.has(f)) return [];
-    seen.add(f);
-    return [[sub, join(target, f)]];
+    if (!f || !/\.[cm]?tsx?$/.test(f)) return [];
+    // "./*": "./src/*.ts" is each file it stands for that no other line names, but not a lab's: nothing there is a promise.
+    const files = !f.includes("*") ? [f] : sub.includes("lab/") ? [] : [...new Bun.Glob(f.replace(/^\.\//, "")).scanSync({ cwd: target })].sort().map((p) => `./${p}`);
+    const [head = "", tail = ""] = f.split("*");
+    return files.flatMap((p): [string, string][] => {
+      if (seen.has(p)) return [];
+      seen.add(p);
+      return [[sub.replace("*", p.slice(head.length, p.length - tail.length)), join(target, p)]];
+    });
   });
 }
 
