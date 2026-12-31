@@ -5,8 +5,10 @@
 import { sniffMachine } from "@rustybuns/util/quality";
 
 const SOFTWARE = /swiftshader|llvmpipe|softpipe|microsoft basic render/i;
-let light = false;
+let light = false, soft = false;
 /** Whether this page builds the light ones. */
 export const lean = (): boolean => light;
+/** Whether it draws in software: a full-size frame of these ships takes it seconds, and what comes after waits behind it. */
+export const software = (): boolean => soft;
 /** Settles it, before any ship is built, from the canvas the film is drawn on: a new one would cost seconds in software. */
-export function measure(canvas: HTMLCanvasElement) { const { phone, gpu } = sniffMachine(canvas); light = !!phone || SOFTWARE.test(gpu); }
+export function measure(canvas: HTMLCanvasElement) { const { phone, gpu } = sniffMachine(canvas); soft = SOFTWARE.test(gpu); light = !!phone || soft; }

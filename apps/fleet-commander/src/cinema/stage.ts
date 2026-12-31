@@ -26,7 +26,7 @@ import { HullModel, beamOf, heightOf, lengthOf, sideOf } from "./hull.ts";
 import { Breaking, Field, carve } from "./rocks.ts";
 import { Shield } from "./shield.ts";
 import { Ranks } from "./ranks.ts";
-import { measure } from "./ships/lean.ts";
+import { measure, software } from "./ships/lean.ts";
 import { Watcher } from "./watcher.ts";
 import { along, burnOf, chance, diesAt, poseOf, present, powerOf, swung, type Pose, type Sky, type Staging, type Strike, type World3 } from "./staging.ts";
 
@@ -521,9 +521,9 @@ export class WarStage {
 
   private fit(w: number, h: number) {
     this.renderer.setSize(w, h, false);
-    const k = Math.min(1.5, this.renderer.getPixelRatio()), x = Math.max(2, Math.round(w * k)), y = Math.max(2, Math.round(h * k));
+    const small = this.fine && software(), k = Math.min(1.5, this.renderer.getPixelRatio()) * (small ? 0.35 : 1), x = Math.max(2, Math.round(w * k)), y = Math.max(2, Math.round(h * k));
     if (this.size.x === x && this.size.y === y) return;
-    this.size.set(x, y);
+    this.size.set(x, y); this.solid.samples = small ? 0 : 4;
     for (const r of [this.solid, this.over, this.mixed]) r.setSize(x, y);
     this.bloom.setSize(x, y);
     this.fire.shared.uSize.value.set(x, y);
