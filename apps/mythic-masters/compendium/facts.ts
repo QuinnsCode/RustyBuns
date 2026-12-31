@@ -1,6 +1,7 @@
 // What the compendium takes from the game itself, so none of it can go stale: `facts`, the numbers the .md files here
 // name in braces, and `pages()`, the entries written from the game's data (the rules, creatures, regions, the story
 // bible, and the people you meet). Ask it with `bun run compendium mythic-masters "..."`.
+import { fit, rows, written } from "@rustybuns/util/compendium";
 import factionsDoc from "../docs/FACTIONS.md" with { type: "text" };
 import undergroundDoc from "../docs/UNDERGROUND.md" with { type: "text" };
 import believers from "../content/believers.json";
@@ -57,17 +58,7 @@ export const same = [
 
 // --- entries ----------------------------------------------------------------------------------------------------------
 
-const MAX = 110; // words: under the format's 120, so a heading line never tips one over
 const count = (s: string) => s.split(/\s+/).filter(Boolean).length;
-/** Whole paragraphs together, as many as fit in one entry. */
-function parts(says: readonly string[], max = MAX): string[][] {
-  const out: string[][] = [[]];
-  for (const s of says) {
-    if (out.at(-1)!.length && count([...out.at(-1)!, s].join(" ")) > max) out.push([]);
-    out.at(-1)!.push(s);
-  }
-  return out;
-}
 /** The first whole sentences of a text that fit. */
 function short(text: string, max: number): string {
   const all = text.match(/[^.!?]+[.!?]+["”']?\s*/g) ?? [text];
@@ -75,14 +66,7 @@ function short(text: string, max: number): string {
   for (const s of all) { if (out && count(out + s) > max) break; out += s; }
   return out.trim();
 }
-// Quoted words go in as they are, but a brace or a new heading in them would be read as the format's own.
-const plain = (s: string) => s.replace(/[{}]/g, "").replace(/\s*\n\s*/g, " ");
 const and = (xs: string[]) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}`);
-const entry = (title: string, kind: string, text: string, more: { also?: string[]; see?: string[] } = {}) =>
-  `## ${title}\n\`${kind}\`${more.also?.length ? ` · also: ${more.also.map((a) => a.replaceAll(",", "")).join(", ")}` : ""}${more.see?.length ? ` · see: ${more.see.join(", ")}` : ""}\n\n${plain(text)}\n`;
-
-/** A doc's tables, a row at a time, cells as plain words. */
-const rows = (doc: string) => doc.split("\n").filter((l) => l.startsWith("|") && !/^\|[\s|:-]+$/.test(l)).map((l) => l.split("|").slice(1, -1).map((c) => c.replace(/[`*]/g, "").trim()));
 const regionOf = (n: number): Region | undefined => REGIONS.find((g) => g.n === n);
 const nameOf = (n: number) => regionOf(n)?.name ?? `region ${n}`;
 
@@ -112,9 +96,9 @@ const CALLED: Record<number, [title: string, ...also: string[]][]> = {
 };
 function rules(): string[] {
   return RULES.flatMap((r) => {
-    const bits = parts(r.says), names = CALLED[r.n] ?? [];
+    const bits = fit(r.says), names = CALLED[r.n] ?? [];
     if (bits.length !== names.length) throw new Error(`rule ${r.n} ("${r.title}") makes ${bits.length} entries and CALLED in facts.ts names ${names.length}`);
-    return bits.map((says, i) => { const [title, ...also] = names[i]!; return entry(title, "mechanic", says.join("\n\n"), { also, see: ["src/rules.ts", "docs/RULES.md"] }); });
+    return bits.map((says, i) => { const [title, ...also] = names[i]!; return written(title, "mechanic", says.join("\n\n"), { also, see: ["src/rules.ts", "docs/RULES.md"] }); });
   });
 }
 
@@ -130,7 +114,7 @@ function creatures(): string[] {
       season ? "It roams only in its season." : awake(c.id, false) ? "" : "It roams only after dark.",
       ENTRANCES[c.id] ? `How it comes in: ${ENTRANCES[c.id]!.only}.` : "",
     ];
-    return entry(c.name, "creature", text.filter(Boolean).join(" "), { also: c.aka, see: ["src/creatures.ts", `content/lore/${c.id}.json`].slice(0, PAPERS.has(c.id) ? 2 : 1) });
+    return written(c.name, "creature", text.filter(Boolean).join(" "), { also: c.aka, see: ["src/creatures.ts", `content/lore/${c.id}.json`].slice(0, PAPERS.has(c.id) ? 2 : 1) });
   });
 }
 // Creatures with papers of their own under content/lore.
@@ -140,13 +124,13 @@ function regions(): string[] {
   return REGIONS.filter((g) => g.tier !== "coming-soon").flatMap((g) => {
     const road = TRAIL_REGIONS.includes(g) ? sections(g) : [], feel = story.areas.find((a) => a.region === g.id)?.feel ?? "", city = [...CITIES.values()].find((c) => c.n === g.n);
     const wild = [...new Set(road.flatMap((s) => s.wilds))].map((id) => creature(id).name), gate = GATES[g.n];
-    const page = entry(g.name, "place", [
+    const page = written(g.name, "place", [
       `Region ${g.n}, ${g.block}.`, short(feel, 40),
       road.length ? `Its trail runs from ${road[0]!.name} to ${road.at(-1)!.name}, where its boss waits: ${mythicOf(g).name}.` : "It is built and high level, with no trail, keepers or boss yet.",
       wild.length ? `Wild there: ${and(wild)}.` : "", city ? `Its city is ${city.name}.` : "", gate ? `The road in needs a ${gate.needs} in the line-up.` : "",
     ].filter(Boolean).join(" "), { also: [`region ${g.n}`, ...(g.n === 1 ? ["first region", "where you start"] : [])], see: ["src/regions.ts", "src/journey.ts"] });
-    const lore = g.lore ? [entry(`The legend of ${g.name}`, "lore", `${short(g.lore.legend, 75)} Told by: ${short(g.lore.from, 25)}`, { see: ["src/lore.ts"] })] : [];
-    const stops = road.length ? parts(road.map((s) => `${s.name}: ${short(s.lore, 22)}`), 100).map((p, i) => entry(`Places on the ${g.name} trail${i ? ` (part ${i + 1})` : ""}`, "place", p.join("\n"), { see: ["src/journey.ts"] })) : [];
+    const lore = g.lore ? [written(`The legend of ${g.name}`, "lore", `${short(g.lore.legend, 75)} Told by: ${short(g.lore.from, 25)}`, { see: ["src/lore.ts"] })] : [];
+    const stops = road.length ? fit(road.map((s) => `${s.name}: ${short(s.lore, 22)}`), 100).map((p, i) => written(`Places on the ${g.name} trail${i ? ` (part ${i + 1})` : ""}`, "place", p.join("\n"), { see: ["src/journey.ts"] })) : [];
     return [page, ...lore, ...stops];
   });
 }
@@ -154,19 +138,19 @@ function regions(): string[] {
 /** Beings held sacred today, never a fighter: told by the region that holds them. */
 function sacred(): string[] {
   const held = REGIONS.flatMap((g) => { const names = g.folklore.filter((b) => b.sacred).map((b) => b.name); return names.length ? [`${g.name}: ${and(names)}.`] : []; });
-  return parts(["These are held sacred by living people. They are setting and story, never a creature you fight or bind.", ...held]).map((p, i) =>
-    entry(i ? `Sacred beings (part ${i + 1})` : "Sacred beings", "lore", p.join(" "), { also: ["off limits", "never a fighter"], see: ["src/regions.ts#sacredIds", "src/lore.ts"] }));
+  return fit(["These are held sacred by living people. They are setting and story, never a creature you fight or bind.", ...held]).map((p, i) =>
+    written(i ? `Sacred beings (part ${i + 1})` : "Sacred beings", "lore", p.join(" "), { also: ["off limits", "never a fighter"], see: ["src/regions.ts#sacredIds", "src/lore.ts"] }));
 }
 
 /** The story bible's threads, and every beat the game plays. One the owner has not said yes to says so; one only the
  *  owner may write is an open question. */
 function threads(): string[] {
   return story.arcs.flatMap((a) => [
-    entry(`Story thread: ${a.title}`, "story", `${short(a.pitch, 70)} ${a.beats.filter((b) => b.status === "built").length} of its ${a.beats.length} beats are in the game.`, { see: ["content/story.json", "docs/STORY.md"] }),
+    written(`Story thread: ${a.title}`, "story", `${short(a.pitch, 70)} ${a.beats.filter((b) => b.status === "built").length} of its ${a.beats.length} beats are in the game.`, { see: ["content/story.json", "docs/STORY.md"] }),
     ...a.beats.map((b) => {
       const left = "owner" in b && b.owner && b.status !== "built";
       const note = left ? "The owner writes this one. Not in the game." : b.status === "built" ? "" : "An idea: the owner has not said yes, and it is not in the game.";
-      return entry(a.beats.some((x) => x !== b && x.title === b.title) || TITLES.has(b.title) ? `${b.title} (${a.title})` : b.title, left ? "open" : "story", `${short(b.text, 90)} ${note}`, { also: [a.title], see: ["content/story.json"] });
+      return written(a.beats.some((x) => x !== b && x.title === b.title) || TITLES.has(b.title) ? `${b.title} (${a.title})` : b.title, left ? "open" : "story", `${short(b.text, 90)} ${note}`, { also: [a.title], see: ["content/story.json"] });
     }),
   ]);
 }
@@ -178,16 +162,16 @@ const DOES = (rows(factionsDoc).find((r) => r[0] === "What they do with a crypti
 const KNOWN = [["government agents", "grey suits"], ["scientists", "research team"], ["locals", "rangers", "who lights the paths"]];
 const ABOUT = new Map(cities.cities.map((c) => [c.n, c.about]));
 function people(): string[] {
-  const groups = [office, institute, lamplighters].map((f, i) => entry(f.name, "person",
+  const groups = [office, institute, lamplighters].map((f, i) => written(f.name, "person",
     `One of the three factions. They call you ${f.calls}. What they do with a creature: ${DOES[i]} ${f.people.map((p) => `${p.name}: ${short(p.role, 12)}`).join(" ")} What they think the Book is (they are wrong): ${short(f.theory, 40)}`,
     { also: [f.short, "faction", ...KNOWN[i]!], see: [`content/faction-${["office", "institute", "lamplighters"][i]}.json`, "docs/FACTIONS.md"] }));
-  const friends = believers.groups.map((g) => entry(g.name, "person", `Friendly believers at the first campfire of ${nameOf(g.n)}. ${short(g.meet, 70)}`, { also: ["believers"], see: ["content/believers.json"] }));
-  const lodges = SOCIETIES.map((s) => entry(s.name, "person", `The secret society of ${nameOf(s.n)}. ${short(s.want, 60)} Their lodge looks like this: ${s.disguise.name}. It opens when you use the things outside it in the order its sign says.`, { also: ["society", "lodge"], see: [`content/society-${s.id}.json`] }));
-  const towns = [...CITIES.values()].map((c) => entry(c.name, "place", `The city of ${nameOf(c.n)}. ${ABOUT.get(c.n) ?? ""}`, { also: ["city", "town"], see: ["content/cities.json", "src/world/cities.ts"] }));
-  const rungs = LADDER.rungs.map((r, i) => entry(`Ladder rung ${i + 1}: ${and(r.sides.map((s) => s.group))}`, "story", `In ${nameOf(r.n)}. ${r.quarrel} You face one of their leaders: ${r.sides.map((s) => s.leader).join(", or ")}.`, { also: ["rival"], see: ["content/ladder.json", "docs/LADDER.md"] }));
-  const con = entry(crew.name, "person", `Three con artists who want the Book for their show. ${Object.values(crew.people).map((p) => `${p.name}: ${p.sub.toLowerCase()}.`).join(" ")} They wait once in every region with a new disguise and a worse vehicle (${crew.shows.map((s) => s.vehicle).join(", ")}) and fight you three against three.`, { also: ["con artists", "grifters"], see: ["content/second-opinion.json"] });
-  const pens = underRoads.crews.map((c) => entry(`The pen under ${nameOf(c.n)}`, "story", `${c.leader} of ${c.crew} holds ${and(c.pen.map((id) => creature(id).name))} in the great room of the cave. Win the team fight and the pen is open for good. ${c.kin} of the Underkin is there after.`, { also: ["cave", "held", "cage"], see: ["content/under-roads.json", "docs/UNDERGROUND.md"] }));
-  const titans = TITANS.map((t) => entry(WORDS[t.id].name, "creature", `A titan, ${t.length} m long, in ${nameOf(t.region)}. You cannot fight it: you run or hide. ${short(WORDS[t.id].page, 60)}`, { also: ["titan"], see: ["src/world/titans.ts", "content/titans.json"] }));
+  const friends = believers.groups.map((g) => written(g.name, "person", `Friendly believers at the first campfire of ${nameOf(g.n)}. ${short(g.meet, 70)}`, { also: ["believers"], see: ["content/believers.json"] }));
+  const lodges = SOCIETIES.map((s) => written(s.name, "person", `The secret society of ${nameOf(s.n)}. ${short(s.want, 60)} Their lodge looks like this: ${s.disguise.name}. It opens when you use the things outside it in the order its sign says.`, { also: ["society", "lodge"], see: [`content/society-${s.id}.json`] }));
+  const towns = [...CITIES.values()].map((c) => written(c.name, "place", `The city of ${nameOf(c.n)}. ${ABOUT.get(c.n) ?? ""}`, { also: ["city", "town"], see: ["content/cities.json", "src/world/cities.ts"] }));
+  const rungs = LADDER.rungs.map((r, i) => written(`Ladder rung ${i + 1}: ${and(r.sides.map((s) => s.group))}`, "story", `In ${nameOf(r.n)}. ${r.quarrel} You face one of their leaders: ${r.sides.map((s) => s.leader).join(", or ")}.`, { also: ["rival"], see: ["content/ladder.json", "docs/LADDER.md"] }));
+  const con = written(crew.name, "person", `Three con artists who want the Book for their show. ${Object.values(crew.people).map((p) => `${p.name}: ${p.sub.toLowerCase()}.`).join(" ")} They wait once in every region with a new disguise and a worse vehicle (${crew.shows.map((s) => s.vehicle).join(", ")}) and fight you three against three.`, { also: ["con artists", "grifters"], see: ["content/second-opinion.json"] });
+  const pens = underRoads.crews.map((c) => written(`The pen under ${nameOf(c.n)}`, "story", `${c.leader} of ${c.crew} holds ${and(c.pen.map((id) => creature(id).name))} in the great room of the cave. Win the team fight and the pen is open for good. ${c.kin} of the Underkin is there after.`, { also: ["cave", "held", "cage"], see: ["content/under-roads.json", "docs/UNDERGROUND.md"] }));
+  const titans = TITANS.map((t) => written(WORDS[t.id].name, "creature", `A titan, ${t.length} m long, in ${nameOf(t.region)}. You cannot fight it: you run or hide. ${short(WORDS[t.id].page, 60)}`, { also: ["titan"], see: ["src/world/titans.ts", "content/titans.json"] }));
   return [con, ...towns, ...groups, ...friends, ...lodges, ...rungs, ...pens, ...titans];
 }
 
@@ -196,15 +180,15 @@ function cast(): string[] {
   const named = [factionsDoc, undergroundDoc].flatMap((doc) => {
     const all = rows(doc), groups = all[0] ?? [], who = all.find((r) => r[0] === "People") ?? [];
     return who.slice(1).flatMap((cell, i) => [...cell.matchAll(/([^(),][^(),]*) \(([^)]+)\)/g)].map((m) =>
-      entry(m[1]!.trim().replace(/^the /, "The "), "person", `Of ${groups[i + 1]!.replace(/^The /, "the ")}. ${m[2]!.replace(/^./, (c) => c.toUpperCase())}.`, { also: [groups[i + 1]!], see: [doc === factionsDoc ? "docs/FACTIONS.md" : "docs/UNDERGROUND.md"] })));
+      written(m[1]!.trim().replace(/^the /, "The "), "person", `Of ${groups[i + 1]!.replace(/^The /, "the ")}. ${m[2]!.replace(/^./, (c) => c.toUpperCase())}.`, { also: [groups[i + 1]!], see: [doc === factionsDoc ? "docs/FACTIONS.md" : "docs/UNDERGROUND.md"] })));
   });
   const steps = rows(factionsDoc).flatMap(([id = "", where = "", what = ""]) => {
     const m = /^(office|institute|lamplighters)\.(\d) (.+)$/.exec(id);
-    return m ? [entry(`Step: ${m[3]}`, "story", `The ${m[1]}'s step ${m[2]}, in ${where}. ${what}`, { see: ["docs/FACTIONS.md", `content/faction-${m[1]}.json`] })] : [];
+    return m ? [written(`Step: ${m[3]}`, "story", `The ${m[1]}'s step ${m[2]}, in ${where}. ${what}`, { see: ["docs/FACTIONS.md", `content/faction-${m[1]}.json`] })] : [];
   });
   const cross = factionsDoc.split("## Where the three cross")[1]?.split("\n## ")[0] ?? "";
-  const crossings = parts(rows(cross).slice(1).map(([what = "", how = ""]) => `${what}: ${how}`), 90).map((p, i) =>
-    entry(`What you did changes the factions${i ? ` (part ${i + 1})` : ""}`, "story", p.join("\n"), { also: ["choices", "consequences", "promise", "broken promise"], see: ["docs/FACTIONS.md"] }));
+  const crossings = fit(rows(cross).slice(1).map(([what = "", how = ""]) => `${what}: ${how}`), 90).map((p, i) =>
+    written(`What you did changes the factions${i ? ` (part ${i + 1})` : ""}`, "story", p.join("\n"), { also: ["choices", "consequences", "promise", "broken promise"], see: ["docs/FACTIONS.md"] }));
   return [...named, ...steps, ...crossings];
 }
 

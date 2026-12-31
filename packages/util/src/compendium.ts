@@ -60,6 +60,23 @@ export function readEntries(markdown: string, facts: Facts = {}): { entries: Ent
   return { entries, problems };
 }
 
+// What a game's facts.ts writes entries with, for the ones that come from its data.
+
+/** Whole paragraphs together, as many as fit in one entry (a little under `WORDS_MAX`, so a last word never tips one over). */
+export function fit(says: readonly string[], max = WORDS_MAX - 10): string[][] {
+  const out: string[][] = [[]];
+  for (const s of says) {
+    if (out.at(-1)!.length && words([...out.at(-1)!, s].join(" ")) > max) out.push([]);
+    out.at(-1)!.push(s);
+  }
+  return out;
+}
+/** One entry as the markdown `readEntries` reads. Its text goes in as plain words: a brace in it isn't a number to fill. */
+export const written = (title: string, kind: Kind, text: string, more: { also?: string[]; see?: string[] } = {}) =>
+  `## ${title}\n\`${kind}\`${more.also?.length ? ` · also: ${more.also.map((a) => a.replaceAll(",", "")).join(", ")}` : ""}${more.see?.length ? ` · see: ${more.see.join(", ")}` : ""}\n\n${text.replace(/[{}]/g, "").replace(/\s*\n\s*/g, " ")}\n`;
+/** A doc's tables, a row at a time, cells as plain words. */
+export const rows = (doc: string) => doc.split("\n").filter((l) => l.startsWith("|") && !/^\|[\s|:-]+$/.test(l)).map((l) => l.split("|").slice(1, -1).map((c) => c.replace(/[`*]/g, "").trim()));
+
 /** Titles used twice: an answer has to point at one entry. */
 export const twice = (entries: Entry[]) => [...new Set(entries.flatMap((e, i) => entries.findIndex((f) => f.id === e.id) === i ? [] : [e.title]))];
 

@@ -229,7 +229,7 @@ against a cagey captain; all at once 15, 55 and 3; never 0. In the Armada your c
 up only a scramble sends theirs, and then only their fighters. A captain of yours hunting the spooling carrier stands
 off just outside her guns and sends its wings, because guns don't take a quarry, strikes do. "All at once" launches
 the captains' decks too. On 80 seeds the Armada is won 55 by the book, 39 all at once, 0 never. The Chase hunts
-too (#6901); the lessons and the Theater don't. Test: `test/hunt.test.ts`.
+too (#6901); the lessons before Hold the Deck and the Theater don't. Test: `test/hunt.test.ts`.
 
 **The view** (#6823): the battles are a big map, so the camera goes from one hull up close out to the whole battle on one
 screen (the furthest zoom fits the planet and both fleets, from `mapBounds` in `src/view/minimap.ts`; the theater and
@@ -279,7 +279,7 @@ menu, and not at all under *reduce motion*. Test: `test/hits-journey.test.ts`.
 **The Table:** from the menu, and after every battle. Right-drag a line round the dummy target (pick Maul, Warden or
 Dart first, or tap the line's badge to change it; Shift adds an arm), name it and keep it. Four cards ride in your hand
 on **7 8 9 0**: mark a Lumidian ship, hover a card to see its lines round it, press the key, and the wings hear the
-codeword in half a second (a line sketched live still takes 2 s). The flask flies the card five times against a screened
+codeword in half a second (a line sketched live takes 1 s). The flask flies the card five times against a screened
 carrier and says how many it won, how fast, and what was left of your hull. The debrief lists what you sketched in that
 battle; one tap keeps it. On a phone: the pen button, then drag (each line is another arm); in battle, tap a card to see
 it and tap again to call it. Cards are kept in this browser.
@@ -323,6 +323,13 @@ flagship or a carrier picked on its own, **1 2 3** queue a Dart, Maul or Warden 
 and in the Theater **J** buys thermal sensors.
 
 **Account:** not needed.
+
+## Ask it
+
+`bun run compendium fleet-commander "how do I stop a carrier jumping"` answers from [`compendium/`](compendium): short entries on
+how it plays today, the story, the look, what the owner has decided and what only they can answer. Ships, craft, plays,
+levels, hazards, scenes and people come from the game's own data (`compendium/facts.ts`). Add an entry when you add a
+mechanic; a new scene needs its name in `SCENE` there.
 
 ## Run it
 
