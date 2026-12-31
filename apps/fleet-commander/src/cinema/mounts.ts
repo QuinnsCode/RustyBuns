@@ -122,7 +122,7 @@ export class Mounts {
   ends = ENDS;
   /** When they are all brought round, and to where. */
   ready: { at: number; way: (t: number) => THREE.Vector3 } | null = null;
-  constructor(readonly kind: FilmKind, hull: THREE.Object3D, guns?: FineGuns | null, own?: FilmSpec["guns"]) {
+  constructor(readonly kind: FilmKind, private fine: boolean, hull: THREE.Object3D, guns?: FineGuns | null, own?: FilmSpec["guns"]) {
     const sheet = SHEETS[gameKind(kind)], fits = FITS[gameKind(kind)], solid = solidIn(guns?.metal ?? STEEL), made = own && guns ? guns : null;
     const fit = own ? { size: own.size, seats: own.seats.map((s) => ({ ...s, feed: s.feed as readonly (readonly [number, number])[] | undefined })) } : fits && { size: fits.size, seats: fits.seats.map(([works, x, z, belly]) => ({ works, x, z, belly: !!belly, feed: undefined, size: undefined, alone: undefined, fixed: undefined })) }, side = sheet.side;
     if (made) this.ends = made.ENDS;
@@ -185,7 +185,7 @@ export class Mounts {
   /** The mount a volley comes from: of the right kind, on a side that can see its mark, nearest where it was asked to be
    *  and with the least else to do. `way`: which way the mark is, in the ship's own frame. */
   seat(v: Volley, where: Vec, way: (t: number) => THREE.Vector3): Mount | null {
-    const had = this.seated.get(v), s = fineSpec(this.kind)?.size ?? SHEETS[gameKind(this.kind)], asked = WORKS[v.gun], works = asked === "slag" && !this.all.some((m) => m.works === "slag") ? "guard" : asked;
+    const had = this.seated.get(v), s = fineSpec(this.kind, this.fine)?.size ?? SHEETS[gameKind(this.kind)], asked = WORKS[v.gun], works = asked === "slag" && !this.all.some((m) => m.works === "slag") ? "guard" : asked;
     if (had) return had;
     const to = way(v.start).normalize(), cost = (m: Mount) => Math.abs(m.at.x / (s.length / 2) - where[0]) + Math.abs(m.at.z / (s.beam / 2) - where[2]) * 0.8 + (to.y * m.up < -0.03 ? 6 : 0) + (where[1] * m.up < 0 ? 2 : 0) + (m.works === "bay" ? 0 : Math.max(0, -to.z * Math.sign(m.at.z)) * 0.5) + m.jobs.filter((j) => v.start < j.end + 0.6 && v.end > j.start - 0.6).length * 0.7;
     const m = this.all.filter((m) => m.works === works).sort((a, b) => cost(a) - cost(b))[0];
@@ -271,4 +271,4 @@ export class Mounts {
   }
 }
 /** The lance's mouth: the end of the gun the ship is built round, in metres. */
-export const lanceMouth = (kind: FilmKind, i: number): Vec => { const s = SHEETS[gameKind(kind)], own = fineSpec(kind)?.lance; return own?.length ? own[i % own.length]! : kind === "dreadnought" ? [1800, 60, i % 2 ? 90 : -90] : kind === "destroyer" ? [740, 30, 0] : [s.length * 0.49, 0, (chance(i, 3) - 0.5) * s.beam * 0.1]; };
+export const lanceMouth = (kind: FilmKind, i: number, fine: boolean): Vec => { const s = SHEETS[gameKind(kind)], own = fineSpec(kind, fine)?.lance; return own?.length ? own[i % own.length]! : kind === "dreadnought" ? [1800, 60, i % 2 ? 90 : -90] : kind === "destroyer" ? [740, 30, 0] : [s.length * 0.49, 0, (chance(i, 3) - 0.5) * s.beam * 0.1]; };

@@ -14,7 +14,7 @@ import { Booms, type Boom } from "./boom.ts";
 import { bake, landed, meets, placeOn, TINT } from "./bake.ts";
 import { flames } from "./ships/firing.ts";
 import type { FilmKind } from "./ships/specs.ts";
-import { wornBy } from "./fine.ts";
+import { wearsNew, wornBy } from "./fine.ts";
 import { Dangers } from "./hazards.ts";
 import { Dust } from "./dust.ts";
 import { Fire, NOISE, type Vec } from "./fx.ts";
@@ -116,6 +116,8 @@ export class WarStage {
   private mixer: THREE.ShaderMaterial;
   private grade: THREE.ShaderMaterial;
   private hulls = new Map<string, HullModel>();
+  /** The film on stage wears the film ships (fine.ts). */
+  private fine = false;
   private crafts = new Map<string, THREE.InstancedMesh | Bats>();
   private missiles: readonly Missile[] = [];
   private rounds: Missiles | null = null;
@@ -181,12 +183,12 @@ export class WarStage {
   /** A ship's model, built the first time it is asked for. */
   hull(id: string, kind: FilmKind): HullModel {
     let h = this.hulls.get(id);
-    if (h && h.kind !== kind) { this.scene.remove(h.root); h = undefined; }
-    if (!h) { h = new HullModel(kind); h.root.visible = false; this.hulls.set(id, h); this.scene.add(h.root); }
+    if (h && (h.kind !== kind || h.fine !== this.fine)) { this.scene.remove(h.root); h = undefined; }
+    if (!h) { h = new HullModel(kind, this.fine); h.root.visible = false; this.hulls.set(id, h); this.scene.add(h.root); }
     return h;
   }
   /** Half a ship's length, height and beam, in battle units. */
-  half(kind: FilmKind): Vec { return [lengthOf(kind) / 2, heightOf(kind) / 2, beamOf(kind) / 2]; }
+  half(kind: FilmKind): Vec { return [lengthOf(kind) / 2, heightOf(kind, this.fine) / 2, beamOf(kind, this.fine) / 2]; }
 
   /** Every ship gone, and every spark: before another film or another battle. */
   clear() {
@@ -222,14 +224,14 @@ export class WarStage {
   async load(id: string, film: Staging) {
     let s = film;
     if (this.staged?.id === id) return;
-    this.clear();
-    this.ranks = (s.ranks ?? []).map((r) => new Ranks(r));
+    this.clear(); this.fine = wearsNew(id);
+    this.ranks = (s.ranks ?? []).map((r) => new Ranks(r, this.fine));
     for (const r of this.ranks) this.scene.add(r.group);
     await Promise.all([...s.actors.map((a) => this.hull(a.id, wornBy(a)).load()), ...this.ranks.map((r) => r.load()), s.rocks?.length ? carve() : null]);
     for (const a of s.actors) this.hulls.get(a.id)?.cut(a.breaks?.cuts ?? []);
     s = landed(s, this.hulls);
     const kinds = new Map(s.actors.map((a) => [a.id, wornBy(a)]));
-    ({ struck: this.struck, missiles: this.missiles, booms: this.booms } = bake(this.fire, s, this.hulls, (who) => this.half(kinds.get(who) ?? "destroyer")));
+    ({ struck: this.struck, missiles: this.missiles, booms: this.booms } = bake(this.fire, s, this.hulls, (who) => this.half(kinds.get(who) ?? "destroyer"), this.fine));
     this.strew(s.rocks ?? [], s.ice);
     if (s.dust) { this.dust = new Dust(s.dust, s.world?.at ?? [0, 0, 0]); this.scene.add(this.dust.group); }
     if (s.hazards) { this.dangers = new Dangers(s.hazards, this.fire, this.cube.texture); this.scene.add(this.dangers.solid); this.dangers.lay(); }

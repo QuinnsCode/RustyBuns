@@ -8,6 +8,7 @@ import type { Compiled } from "@rustybuns/util/lab/shotlist";
 import type { Vec } from "../cinema/fx.ts";
 import { along, bowed, craftOf, diesAt, poseOf, powerOf, present, shotsOf, viaOf, type Mark, type Staging, type Tip, type Volley } from "../cinema/staging.ts";
 import { RATE } from "../cinema/bake.ts";
+import { wearsNew } from "../cinema/fine.ts";
 import { heightOf, beamOf, lengthOf } from "../cinema/hull.ts";
 import { arrives } from "../cinema/missiles.ts";
 import { strikesOf } from "../cinema/hazards.ts";
@@ -59,8 +60,8 @@ export function filmSound(c: Compiled, staging: Staging | undefined, /** A set p
   /** The big blows, in scene seconds, and the ones that come with no warning (the score gives none either). */
   const blows: number[] = [], sudden = new Set<number>(), leads = new Map<number, number>();
   if (staging) {
-    const actors = new Map(staging.actors.map((a) => [a.id, a]));
-    const spot = (m: Mark, w: number): Vec => { if (!("on" in m)) return m; const a = actors.get(m.on); if (!a) return [0, 0, 0]; const p = poseOf(a, w), [l, u, s] = m.where ?? [0, 0, 0], h = [(l * lengthOf(a.kind)) / 2, (u * heightOf(a.kind)) / 2, (s * beamOf(a.kind)) / 2] as const; return [p.x + h[0] * Math.cos(p.yaw) + h[2] * Math.sin(p.yaw), p.y + h[1], p.z - h[0] * Math.sin(p.yaw) + h[2] * Math.cos(p.yaw)]; };
+    const actors = new Map(staging.actors.map((a) => [a.id, a])), fine = wearsNew(c.list.id);
+    const spot = (m: Mark, w: number): Vec => { if (!("on" in m)) return m; const a = actors.get(m.on); if (!a) return [0, 0, 0]; const p = poseOf(a, w), [l, u, s] = m.where ?? [0, 0, 0], h = [(l * lengthOf(a.kind)) / 2, (u * heightOf(a.kind, fine)) / 2, (s * beamOf(a.kind, fine)) / 2] as const; return [p.x + h[0] * Math.cos(p.yaw) + h[2] * Math.sin(p.yaw), p.y + h[1], p.z - h[0] * Math.sin(p.yaw) + h[2] * Math.cos(p.yaw)]; };
     for (const a of staging.actors) {
       const at = (w: number) => spot({ on: a.id }, w);
       if (a.comes !== undefined) out("jump", a.comes, at(a.comes), 1.6);

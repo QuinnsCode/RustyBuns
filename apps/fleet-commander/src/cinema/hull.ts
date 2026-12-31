@@ -20,9 +20,9 @@ export const WOUNDS = 28;
 export const lengthOf = (kind: FilmKind) => SHEETS[gameKind(kind)].gameLength;
 export const unitOf = (kind: FilmKind) => SHEETS[gameKind(kind)].gameLength / SHEETS[gameKind(kind)].length;
 /** How big a hull is in metres: the film ship's own size when the kind has one. */
-const sizeOf = (kind: FilmKind): { length: number; height: number; beam: number } => fineSpec(kind)?.size ?? SHEETS[gameKind(kind)];
-export const beamOf = (kind: FilmKind) => sizeOf(kind).beam * unitOf(kind);
-export const heightOf = (kind: FilmKind) => sizeOf(kind).height * unitOf(kind);
+const sizeOf = (kind: FilmKind, fine: boolean): { length: number; height: number; beam: number } => fineSpec(kind, fine)?.size ?? SHEETS[gameKind(kind)];
+export const beamOf = (kind: FilmKind, fine: boolean) => sizeOf(kind, fine).beam * unitOf(kind);
+export const heightOf = (kind: FilmKind, fine: boolean) => sizeOf(kind, fine).height * unitOf(kind);
 export const sideOf = (kind: FilmKind): Side => SHEETS[gameKind(kind)].side;
 
 type Uniforms = {
@@ -160,7 +160,8 @@ export class HullModel {
   private woundN = 0;
   private cuts = "";
 
-  constructor(readonly kind: FilmKind) {
+  /** `fine`: she wears the film ships (fine.ts). */
+  constructor(readonly kind: FilmKind, readonly fine: boolean) {
     this.side = sideOf(kind); this.unit = unitOf(kind); this.len = SHEETS[gameKind(kind)].length;
     this.root.scale.setScalar(this.unit);
   }
@@ -168,11 +169,11 @@ export class HullModel {
   /** The hull's near model, its Blender one or the sheet-built one when there is none. */
   async load(): Promise<void> {
     if (this.level) return;
-    const [film, guns] = await Promise.all([fineShip(this.kind), fineGuns(this.side)]);
+    const [film, guns] = await Promise.all([fineShip(this.kind, this.fine), fineGuns(this.side, this.fine)]);
     if (film) {
       const deck = film.deck.geometry.index ? film.deck.geometry.toNonIndexed() : film.deck.geometry, p = deck.getAttribute("position"), at = (i: number) => new THREE.Vector3().fromBufferAttribute(p, i);
       for (let i = 0; i < p.count; i += 3) this.faces.push(new THREE.Triangle(at(i), at(i + 1), at(i + 2)));
-      this.film = film; this.level = film.model; this.nozzles = [...film.nozzles]; this.mounts = new Mounts(this.kind, film.deck, guns, film.guns);
+      this.film = film; this.level = film.model; this.nozzles = [...film.nozzles]; this.mounts = new Mounts(this.kind, this.fine, film.deck, guns, film.guns);
       if (film.lamps?.length) { this.lamps = await fineLamps(film.lamps, this.side); this.root.add(this.lamps.root); }
       this.cut([]);
       return;
@@ -184,7 +185,7 @@ export class HullModel {
     const { level, nozzles } = bare(near, this.len);
     if (nozzles.length) level.add(bells(nozzles, new THREE.Color(this.side === "navy" ? 0x9fd4ff : 0xff8a30)));
     this.level = level; this.nozzles = nozzles;
-    this.mounts = new Mounts(this.kind, level, guns);
+    this.mounts = new Mounts(this.kind, this.fine, level, guns);
     this.cut([]);
   }
 
@@ -232,7 +233,7 @@ export class HullModel {
    *  film ships are open between their bays, so a place in her box can be thin air, or deep inside her. */
   land(at: Vec, from?: THREE.Vector3): Vec {
     if (!this.faces.length) return at;
-    const s = sizeOf(this.kind), p = new THREE.Vector3((at[0] * s.length) / 2, (at[1] * s.height) / 2, (at[2] * s.beam) / 2), hit = new THREE.Vector3(), best = new THREE.Vector3();
+    const s = sizeOf(this.kind, this.fine), p = new THREE.Vector3((at[0] * s.length) / 2, (at[1] * s.height) / 2, (at[2] * s.beam) / 2), hit = new THREE.Vector3(), best = new THREE.Vector3();
     let far = Infinity;
     if (from) {
       const ray = new THREE.Ray(from.clone().normalize().multiplyScalar(s.length * 2).add(p), from.clone().normalize().negate());
@@ -244,7 +245,7 @@ export class HullModel {
   }
   /** A hit at hull fractions (length, height, beam: -1 to 1), `size` metres across, from second `born`. */
   wound(at: Vec, size: number, born: number) {
-    const s = sizeOf(this.kind), i = this.woundN++ % WOUNDS, on = this.land(at);
+    const s = sizeOf(this.kind, this.fine), i = this.woundN++ % WOUNDS, on = this.land(at);
     this.wounds[i]!.set((on[0] * s.length) / 2, (on[1] * s.height) / 2, (on[2] * s.beam) / 2, size);
     this.woundAt[i] = born;
   }
@@ -273,7 +274,7 @@ export class HullModel {
   }
   /** A point on the hull (fractions, as `wound`'s) in the world. */
   point(at: Vec, out = new THREE.Vector3()) {
-    const s = sizeOf(this.kind);
+    const s = sizeOf(this.kind, this.fine);
     return out.set((at[0] * s.length) / 2, (at[1] * s.height) / 2, (at[2] * s.beam) / 2).applyMatrix4(this.root.matrixWorld);
   }
 }
