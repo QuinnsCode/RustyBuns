@@ -10,6 +10,9 @@ Real metres, its front toward -z, on y = 0. `homeSpots(id)` says where a person 
 their hands go; `homeLod(id)` swaps in the light version from across a room. All of them share one set of materials
 (`home-look.ts`), so a new colour is a new material and never a new picture.
 
+`@rustybuns/models/home-ids` is the same list as plain data, with no three.js, for a guard in a Worker: each id, how wide
+it comes, where it goes, the triangles it may cost, and the short set of colours it is offered in (`swatches(id)`).
+
 What a home needs, what there is and what is missing is `home-list.ts`. `bun packages/models/scripts/home-list.ts` prints
 the counts and what to make next (`--all`: everything, by room). A thing counts as made once `home.ts` builds it.
 `bun packages/models/scripts/home-sheet.ts <dir>` takes the pictures, each with a person using it; `--blind 7` shuffles
