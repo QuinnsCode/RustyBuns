@@ -26,6 +26,7 @@ import { HullModel, beamOf, heightOf, lengthOf, sideOf } from "./hull.ts";
 import { Breaking, Field, carve } from "./rocks.ts";
 import { Shield } from "./shield.ts";
 import { Ranks } from "./ranks.ts";
+import { measure } from "./ships/lean.ts";
 import { Watcher } from "./watcher.ts";
 import { along, burnOf, chance, diesAt, poseOf, present, powerOf, swung, type Pose, type Sky, type Staging, type Strike, type World3 } from "./staging.ts";
 
@@ -224,7 +225,7 @@ export class WarStage {
   async load(id: string, film: Staging) {
     let s = film;
     if (this.staged?.id === id) return;
-    this.clear(); this.fine = wearsNew(id);
+    this.clear(); this.fine = wearsNew(id); if (this.fine) measure(this.renderer.domElement);
     this.ranks = (s.ranks ?? []).map((r) => new Ranks(r, this.fine));
     for (const r of this.ranks) this.scene.add(r.group);
     await Promise.all([...s.actors.map((a) => this.hull(a.id, wornBy(a)).load()), ...this.ranks.map((r) => r.load()), s.rocks?.length ? carve() : null]);
