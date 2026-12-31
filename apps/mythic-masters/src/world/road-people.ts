@@ -236,8 +236,9 @@ export function roadPeople(into: THREE.Object3D, t: { crew?: Vehicle; prop?: Pro
   }
   return {
     update(dt: number, me: { x: number; z: number }, off: number) {
+      let dressing = false; // one of them a frame: their clothes take a few milliseconds to cut
       cast.forEach((c, i) => {
-        let p = up[i]; if (!p) { const f = figureSoon(c.look, c.seed); if (!f) return; p = up[i] = dress(c, i, f); }
+        let p = up[i]; if (!p) { const f = dressing ? undefined : figureSoon(c.look, c.seed); if (!f) return; dressing = true; p = up[i] = dress(c, i, f); }
         const u = p, d = Math.hypot(me.x - c.x, me.z - c.z), round = Math.atan2(me.x - c.x, me.z - c.z) - c.yaw, to = Math.atan2(Math.sin(round), Math.cos(round)), [quick, far] = c.eyes ?? [3, 1];
         // they notice you at fourteen metres; behind them, they don't
         const want = d < 14 && Math.abs(to) < 2 ? clamp(to, -far, far) : 0; u.yaw += (want - u.yaw) * Math.min(1, dt * quick);
