@@ -40,22 +40,26 @@ test.skipIf(!hasChrome)("every skin keeps its colour under strong lamps, and sho
     const all = (await tab.eval(DRAW)) as Look[], of = (skin: string, light: number, shade = false) => all.find((l) => l.skin === skin && l.light === light && l.shade === shade)!;
     const skins = [...new Set(all.map((l) => l.skin))];
     expect(skins.length).toBeGreaterThan(1);
+    // every miss is kept and shown with its number, so one run tells the whole story
+    const misses: string[] = [], over = (what: string, got: number, limit: number) => { if (!(got > limit)) misses.push(`${what}: ${got.toFixed(3)}, wants over ${limit}`); };
+    const under = (what: string, got: number, limit: number) => { if (!(got < limit)) misses.push(`${what}: ${got.toFixed(3)}, wants under ${limit}`); };
     for (const skin of skins) {
       const [none, dim, room, strong] = [0, 0.03, 1, 20].map((light) => of(skin, light)) as [Look, Look, Look, Look];
-      expect(strong.lightness, `${skin} under strong lamps isn't white`).toBeLessThan(0.91);
-      expect(strong.chroma / strong.picked, `${skin} keeps its colour under strong lamps`).toBeGreaterThan(0.6);
-      expect(dim.lightness, `${skin} shows in a dim room`).toBeGreaterThan(0.2);
+      under(`${skin} under strong lamps isn't white`, strong.lightness, 0.91);
+      over(`${skin} keeps its colour under strong lamps`, strong.chroma / strong.picked, 0.6);
+      over(`${skin} shows in a dim room`, dim.lightness, 0.2);
       // and the room still sets the mood: dimmer is darker, and with no light at all a face doesn't glow
-      expect(room.lightness - dim.lightness, `${skin} is darker in a dim room`).toBeGreaterThan(0.04);
-      expect(strong.lightness, `${skin} is lighter under strong lamps`).toBeGreaterThan(room.lightness);
-      expect(none.lightness, `${skin} with the lights out`).toBeLessThan(0.05);
+      over(`${skin} is darker in a dim room`, room.lightness - dim.lightness, 0.04);
+      over(`${skin} is lighter under strong lamps`, strong.lightness - room.lightness, 0);
+      under(`${skin} with the lights out`, none.lightness, 0.05);
     }
-    // a darker skin stays the darker one beside a paler
-    for (const light of [0.03, 1, 20]) { const row = skins.slice(0, 6).map((skin) => of(skin, light).lightness); expect(row).toEqual([...row].sort((a, b) => b - a)); }
-    // and in shade, where most of a face sits in a dim room, the four darker skins are still told apart
-    for (const light of [0.1, 1]) for (let i = 3; i < 6; i++) {
-      const paler = skins[i - 1]!, darker = skins[i]!;
-      expect(of(paler, light, true).lightness - of(darker, light, true).lightness, `${paler} and ${darker} are told apart in shade`).toBeGreaterThan(0.035);
+    // a darker skin stays the darker one beside a paler; and in shade, where most of a face sits in a dim room, the four
+    // darker skins are still told apart
+    for (let i = 1; i < 6; i++) {
+      const paler = skins[i - 1]!, darker = skins[i]!, apart = (light: number, shade: boolean) => of(paler, light, shade).lightness - of(darker, light, shade).lightness;
+      for (const light of [0.03, 1, 20]) over(`${paler} is paler than ${darker} at light ${light}`, apart(light, false), 0);
+      if (i > 2) for (const light of [0.1, 1]) over(`${paler} and ${darker} are told apart in shade at light ${light}`, apart(light, true), 0.035);
     }
+    expect(misses).toEqual([]);
   } finally { await tab.close(); }
 });
