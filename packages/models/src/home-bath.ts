@@ -1,6 +1,6 @@
 // The bathroom's things (home.ts builds them; home-list.ts is the whole list).
 import { both, Q, type Thing } from "./home-kit.ts";
-import { bar, bent, board, cast, draped, lathed, ring, soft, tinted, type Bit, type V3 } from "./home-look.ts";
+import { bar, bent, board, cast, draped, lathed, ring, shaped, soft, tinted, type Bit, type V3 } from "./home-look.ts";
 
 /** A mixer tap at `at`, its spout `reach` out toward -z, its lever on top. */
 function tap([x, y, z]: V3, reach: number, far: boolean): Bit[] {
@@ -18,6 +18,12 @@ const bottle = (r: number, h: number, [x, y, z]: V3, tint: string, cap: number):
   tinted(lathed("ceramic", [[0, 0], [r * 0.94, 0], [r, 0.006], [r, h * 0.78], [r * 0.8, h * 0.87], [cap, h * 0.9]], [x, y, z], { seg: 14 }), tint),
   lathed("iron", [[cap, h * 0.88], [cap, h - 0.003], [cap - 0.003, h], [0, h]], [x, y, z], { seg: 12 }),
 ];
+/** A deep pile: rows of soft tufts with the edge falling away all round. */
+const tufts = (w: number, d: number): Bit => ({ ...shaped("cloth2", [w, 0.02, d], [0, 0.026, 0], [22, 1, 10], (v) => {
+  const i = Math.round((v.x / w + 0.5) * 22), k = Math.round((v.z / d + 0.5) * 10), edge = i === 0 || k === 0 || i === 22 || k === 10;
+  if (v.y > 0) v.y = edge ? -0.004 : ((i + k) % 2 ? 0.0105 : 0.002);
+}), tone: 1.12 });
+
 export const BATH = {
   toilet: {
     bits({ far }) {
@@ -104,7 +110,7 @@ export const BATH = {
     spots: () => [{ does: "stand", at: [0, -0.7, -0.55], yaw: Math.PI, hands: [[-0.22, 0.6, -0.04], [-0.02, 0.6, -0.04]] }],
   },
   "bath-mat": {
-    bits: ({ w, far }) => far ? [board("cloth2", [w, 0.018, 0.5], [0, 0.009, 0], { edge: 0 })] : [soft("cloth2", [w, 0.022, 0.5], [0, 0.011, 0], { r: 0.0105, puff: 0, n: 4, tone: 0.86 }), soft("cloth2", [w - 0.1, 0.03, 0.4], [0, 0.021, 0], { r: 0.0145, puff: 0.004, n: 9, crease: 0.004, seed: 4, tone: 1.15 })],
+    bits: ({ w, far }) => far ? [board("cloth2", [w, 0.018, 0.5], [0, 0.009, 0], { edge: 0 })] : [soft("cloth2", [w, 0.022, 0.5], [0, 0.011, 0], { r: 0.0105, puff: 0, n: 4, tone: 0.86 }), tufts(w - 0.08, 0.42)],
     spots: () => [{ does: "stand", at: [0, 0.036, 0], yaw: 0 }],
   },
   "loo-roll": {

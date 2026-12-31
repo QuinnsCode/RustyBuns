@@ -27,7 +27,7 @@ export const HOME = {
   "sink-unit": { wide: [0.8, 1.2, 2.4], main: "paint", budget: [4200, 320] },
   counter: { wide: [0.4, 0.8, 2.4], main: "paint", budget: [4600, 420] },
   "wall-cupboard": { wide: [0.4, 0.8, 1.6], main: "paint", budget: [1700, 160], goes: "wall", up: 1.42 },
-  "cooker-hood": { wide: [0.6, 0.6, 0.9], main: "steel", budget: [500, 120], goes: "wall", up: 1.6 },
+  "cooker-hood": { wide: [0.6, 0.6, 0.9], main: "enamel", budget: [500, 120], goes: "wall", up: 1.6 },
   "kitchen-island": { wide: [1.2, 1.6, 2.4], main: "paint", budget: [6000, 520] },
   "bar-stool": { wide: [0.4, 0.4, 0.4], main: "wood", budget: [1500, 220] },
   pans: { wide: [0.56, 0.56, 0.56], main: "enamel", budget: [2400, 240], goes: "top", up: 0.945 },
