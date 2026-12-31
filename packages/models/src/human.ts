@@ -1719,8 +1719,10 @@ pT = mix(pT, pT / sqrt(1.0 + pT * pT / 1.96), hHair);
 vec3 pCol = mix(pBase * mix(vec3(0.44, 0.38, 0.66), vec3(0.86, 0.72, 0.94), pDark), pBase * 0.97, smoothstep(0.17, 0.23, pS));
 // a dark face in flat shade has no nose or cheeks: there it darkens a little as it turns away, which draws them
 pCol *= mix(1.0, 0.55 + 0.65 * pow(saturate(dot(geometryNormal, geometryViewDir)), 1.5), pDark * (1.0 - smoothstep(0.17, 0.3, pS)));
-// tone mapping bleaches a pale skin as it brightens: its lit band is its own colour, stronger, and not a warmer one
-pCol = mix(pCol, pBase * mix(vec3(1.2, 1.13, 1.02), 1.1 * pow(pBase / pY0 + 0.001, vec3(smoothstep(0.5, 1.2, pT))), pPale), smoothstep(0.52, 0.58, pS));
+// tone mapping bleaches a pale skin as it brightens: its lit band is its own colour, stronger, and not a warmer one.
+// Green and blue skins (pCool) it bleaches more, so they get more
+float pCool = smoothstep(0.0, 0.12, max(pBase.g, pBase.b) - pBase.r);
+pCol = mix(pCol, pBase * mix(vec3(1.2, 1.13, 1.02), (1.1 - 0.05 * pCool) * pow(pBase / pY0 + 0.001, vec3(smoothstep(0.5, 1.2, pT) * (1.0 + 0.8 * pCool))), pPale), smoothstep(0.52, 0.58, pS));
 pCol = mix(pCol, pBase * vec3(1.12, 0.62, 0.52), hSkin * (smoothstep(0.12, 0.19, pS) - smoothstep(0.24, 0.34, pS)) * 0.8);
 vec2 pC = mat2(0.7071, -0.7071, 0.7071, 0.7071) * gl_FragCoord.xy / 5.0;
 pCol *= 1.0 - 0.3 * step(length(fract(pC) - 0.5), (1.0 - smoothstep(0.0, 0.2, pS)) * 0.45);
