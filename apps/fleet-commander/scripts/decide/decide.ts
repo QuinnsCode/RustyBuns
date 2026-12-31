@@ -32,10 +32,11 @@ export function choose(can: readonly Option[], score: (o: Option) => number, why
 /** One line of a hand-written mind: for these kinds of thing, this reason counts for this much. */
 export interface Rule { for: readonly string[]; why: string; by: (see: (fact: string) => number, it: (fact: string) => number) => number }
 
-export function scored(rules: readonly Rule[]): Mind {
+/** `strengths`: how much each rule counts, a byte each, 64 as it is written. Trained the same way a network is. */
+export function scored(rules: readonly Rule[], strengths?: Int8Array): Mind {
   return (see, can) => {
     const me = (f: string) => see[f] ?? 0;
-    const each = (o: Option) => rules.flatMap((r) => (r.for.includes(o.kind) ? [{ why: r.why, by: r.by(me, (f) => o.facts[f] ?? 0) }] : []));
+    const each = (o: Option) => rules.flatMap((r, i) => (r.for.includes(o.kind) ? [{ why: r.why, by: (r.by(me, (f) => o.facts[f] ?? 0) * (strengths?.[i] ?? 64)) / 64 }] : []));
     return choose(can, (o) => each(o).reduce((a, r) => a + r.by, 0), each);
   };
 }

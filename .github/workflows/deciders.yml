@@ -6,8 +6,6 @@ on:
     branches: [office/deciders]
     paths: ["apps/fleet-commander/scripts/decide/*.ts", ".github/workflows/deciders.yml"]
 
-concurrency: { group: deciders, cancel-in-progress: true }
-
 permissions:
   contents: read
 
@@ -24,7 +22,7 @@ jobs:
         with: { bun-version: "1.4.3" }
       - run: bash scripts/ci-install.sh
         working-directory: .
-      - run: bun scripts/decide/bench.ts --seeds 60 | tee -a "$GITHUB_STEP_SUMMARY"
+      - run: bun scripts/decide/bench.ts --seeds 60 --from 300000 | tee -a "$GITHUB_STEP_SUMMARY"
       - run: bun scripts/decide/bench.ts --show 1
 
   # The same choices on Intel, on ARM, on a Mac, and in a second JavaScript engine.
@@ -46,7 +44,7 @@ jobs:
   train:
     strategy:
       fail-fast: false
-      matrix: { seed: [1, 2, 3] }
+      matrix: { what: [rules, net], seed: [1, 2] }
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -55,7 +53,7 @@ jobs:
         with: { bun-version: "1.4.3" }
       - run: bash scripts/ci-install.sh
         working-directory: .
-      - run: bun scripts/decide/train.ts --minutes 25 --seed ${{ matrix.seed }} --out net.json
-      - run: bun scripts/decide/bench.ts --seeds 60 --net net.json | tee -a "$GITHUB_STEP_SUMMARY"
+      - run: bun scripts/decide/train.ts --what ${{ matrix.what }} --minutes 25 --seed ${{ matrix.seed }} --out net.json
+      - run: bun scripts/decide/bench.ts --seeds 60 --from 300000 --net net.json | tee -a "$GITHUB_STEP_SUMMARY"
       - run: bun scripts/decide/bench.ts --show 1 --net net.json
       - run: cat net.json

@@ -2,22 +2,24 @@
 //   bun scripts/decide/bench.ts --seeds 60 [--net net.json]   who wins, what each choice costs, how settled it is
 //   bun scripts/decide/bench.ts --asks asks.json              forty moments in words, for a language model (lm.mjs)
 //   bun scripts/decide/bench.ts --show 7 [--net net.json]     one battle told, choice by choice, with the reasons
-import { obj, str } from "@rustybuns/util/guard";
-import { network, weights, type Facts, type Mind, type Option } from "./decide.ts";
-import { READS, byHand, fight, type Fight, type Thought } from "./wings.ts";
+import { obj, oneOf, str } from "@rustybuns/util/guard";
+import { network, scored, type Facts, type Mind, type Option } from "./decide.ts";
+import { READS, RULES, byHand, fight, type Fight, type Thought } from "./wings.ts";
 import { hands, pool, type Bout, type Who } from "./pool.ts";
 
 const arg = (name: string, d: string) => { const i = process.argv.indexOf(`--${name}`); return i > 0 ? process.argv[i + 1] ?? d : d; };
 const has = (name: string) => process.argv.includes(`--${name}`);
 const TEMPERS = ["zealot", "pragmatist", "cagey"] as const;
-/** Far from the trainer's seeds. */
-const FROM = 100_000;
-const Net = obj({ weights: str(100_000) });
+/** Far from the trainer's seeds. Rules are tuned with `--from 300000`; nobody looks at these until the end. */
+const FROM = Number(arg("from", "700000"));
+const Net = obj({ what: oneOf(["net", "rules"]), weights: str(100_000) });
 
-const file = arg("net", "");
-const net = file ? new Int8Array(Buffer.from(Net(await Bun.file(file).json()).weights, "base64")) : undefined;
+const files = arg("net", "").split(",").filter(Boolean);
 const minds: { name: string; who: Who; mind: Mind }[] = [{ name: "written by hand", who: "hand", mind: byHand }];
-if (net) minds.push({ name: "tiny network", who: net, mind: network(READS, net) });
+for (const file of files) {
+  const { what, weights } = Net(await Bun.file(file).json()), w = new Int8Array(Buffer.from(weights, "base64"));
+  minds.push(what === "net" ? { name: `tiny network, ${w.length} bytes`, who: { net: w }, mind: network(READS, w) } : { name: `rules, strengths trained, ${w.length} bytes`, who: { rules: w }, mind: scored(RULES, w) });
+}
 
 const at = (i: number, strength: number): Fight => ({ seed: FROM + i, strength, temper: TEMPERS[i % 3] ?? "zealot" });
 
@@ -61,17 +63,17 @@ if (has("asks")) {
   console.log(`\n| Their wings flown by | your book wins, base (2) | your sharp hands win, base (2) |\n|---|---|---|`);
   for (const a of all.filter((x) => x.who !== "sharp")) { const book = await tally("book", a.who, 2), sharp = await tally("sharp", a.who, 2); console.log(`| ${a.name} | ${book.wins} | ${sharp.wins} |`); }
   const [hand, tiny] = minds;
-  if (hand && tiny) { const x = await tally(tiny.who, hand.who, 2), y = await tally(hand.who, tiny.who, 2); console.log(`\nHead to head: the network wins ${x.wins} of ${seeds} flying yours and ${seeds - y.wins} of ${seeds} flying theirs.`); }
+  if (hand && tiny) { const x = await tally(tiny.who, hand.who, 2), y = await tally(hand.who, tiny.who, 2); console.log(`\nHead to head with the hand-written one, ${tiny.name}: wins ${x.wins} of ${seeds} flying yours and ${seeds - y.wins} of ${seeds} flying theirs.`); }
   p.end();
   console.log(`\nAll battles took ${((performance.now() - t0) / 1000).toFixed(0)} s.`);
 
-  console.log(`\n| Mind | one choice | choices a battle | mind changed, a wing a minute | size |\n|---|---|---|---|---|`);
+  console.log(`\n| Mind | one choice | choices a battle | mind changed, a wing a minute |\n|---|---|---|---|`);
   for (const { name, who, mind } of minds) {
     const asked: { see: Facts; can: Option[] }[] = [];
     let changed = 0, minutes = 0;
     for (let i = 0; i < 6; i++) { fight(at(i, 2), hands(who), "book", (t) => { asked.push({ see: t.see, can: t.can }); if (t.changed) changed++; minutes += 3 / 60; }); }
     const rounds = Array.from({ length: 15 }, () => { const s = performance.now(); for (const a of asked) mind(a.see, a.can); return (performance.now() - s) / asked.length; }).sort((a, b) => a - b);
     const mean = asked.reduce((a, x) => a + x.can.length, 0) / asked.length;
-    console.log(`| ${name} | ${((rounds[7] ?? 0) * 1000).toFixed(1)} µs (${mean.toFixed(1)} options) | ${(asked.length / 6).toFixed(0)} | ${(changed / minutes).toFixed(1)} | ${name === "tiny network" ? `${weights(READS)} bytes` : "its rules"} |`);
+    console.log(`| ${name} | ${((rounds[7] ?? 0) * 1000).toFixed(1)} µs (${mean.toFixed(1)} options) | ${(asked.length / 6).toFixed(0)} | ${(changed / minutes).toFixed(1)} |`);
   }
 }

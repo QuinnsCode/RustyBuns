@@ -142,17 +142,19 @@ export function fight(f: Fight, navy: Hands, rim: Hands, watch?: Watch): Result 
 
 // ---- The hand-written mind: plain rules a maker can read and change.
 const BOMBS = ["strike", "stern"], FIGHTS = ["hunt", "guard", "band", "ride"];
-const RULES: Rule[] = [
+export const RULES: Rule[] = [
   { for: BOMBS, why: "torpedoes aboard", by: (me) => me("fish") - 0.4 },
   { for: BOMBS, why: "worth sinking", by: (_, it) => it("worth") },
   { for: BOMBS, why: "nearly gone", by: (_, it) => it("hurt") * 0.4 },
   { for: BOMBS, why: "our guns cover the way in", by: (_, it) => it("our guns reach") * 0.5 },
+  { for: BOMBS, why: "too far to go alone", by: (_, it) => it("our guns reach") - 1 },
   { for: BOMBS, why: "others are on it too", by: (_, it) => it("helped") * 0.5 },
   { for: BOMBS, why: "their fighters are over it", by: (_, it) => it("covered") * -0.6 },
   { for: ["stern"], why: "its drive is at the stern", by: () => 0.2 },
   { for: ["hunt"], why: "good against that kind", by: (_, it) => it("edge") * 0.6 },
   { for: ["hunt"], why: "it carries torpedoes", by: (_, it) => it("their bomber") * 0.5 },
   { for: ["hunt"], why: "close by", by: (_, it) => it("near") * 0.6 },
+  { for: ["hunt"], why: "too far from our guns", by: (_, it) => (it("our guns reach") - 1) * 0.6 },
   { for: ["hunt", "ride", "guard"], why: "others have it", by: (_, it) => it("helped") * -0.6 },
   { for: ["guard", "band"], why: "home is in danger", by: (me) => me("danger") * 0.9 },
   { for: ["guard", "band"], why: "home is hurt", by: (me) => me("home hurt") * 0.3 },

@@ -1,15 +1,16 @@
 // Battles on every core. Run as a worker, it fights what it is sent; imported, it shares fights out among workers.
 import { availableParallelism } from "node:os";
-import { network } from "./decide.ts";
-import { READS, byHand, fight, type Fight, type Hands, type Result } from "./wings.ts";
+import { network, scored } from "./decide.ts";
+import { READS, RULES, byHand, fight, type Fight, type Hands, type Result } from "./wings.ts";
 
-/** Who flies the wings, as plain data: today's code, nobody, the hand-written mind, or a network's weights. */
-export type Who = "book" | "sharp" | "none" | "hand" | Int8Array;
+/** Who flies the wings, as plain data: today's code, nobody, the hand-written mind, that mind with trained strengths, or a network's weights. */
+export type Trained = { net: Int8Array } | { rules: Int8Array };
+export type Who = "book" | "sharp" | "none" | "hand" | Trained;
 export interface Bout { fight: Fight; navy: Who; rim: Who }
 interface Ask { id: number; bout: Bout }
 interface Answer { id: number; result: Result }
 
-export const hands = (who: Who): Hands => (who === "hand" ? byHand : typeof who === "string" ? who : network(READS, who));
+export const hands = (who: Who): Hands => (who === "hand" ? byHand : typeof who === "string" ? who : "net" in who ? network(READS, who.net) : scored(RULES, who.rules));
 
 if (!Bun.isMainThread) {
   self.onmessage = (e: MessageEvent<Ask>) => {
