@@ -11,9 +11,10 @@ import type { Side } from "../src/names.ts";
 import type { Fire, Idea } from "./craft-parts.ts";
 import { NAVY_IDEAS } from "./craft-navy.ts";
 import { RIM_IDEAS } from "./craft-rim.ts";
+import { RIM_ASKED } from "./craft-asked.ts";
 import { Camera } from "./paint.ts";
 
-const canvas = document.getElementById("stage") as HTMLCanvasElement, camera = new Camera(canvas), IDEAS: readonly Idea[] = [...NAVY_IDEAS, ...RIM_IDEAS];
+const canvas = document.getElementById("stage") as HTMLCanvasElement, camera = new Camera(canvas), IDEAS: readonly Idea[] = [...NAVY_IDEAS, ...RIM_IDEAS, ...RIM_ASKED];
 const v = (a: readonly number[]) => new THREE.Vector3(a[0], a[1], a[2]);
 
 const skins: { u: Skin; of: THREE.Object3D }[] = [];

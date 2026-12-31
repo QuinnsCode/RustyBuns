@@ -6,28 +6,28 @@ import { bar, girder, ibeam, mark, ring, stolen as cut } from "../src/cinema/shi
 import { type Idea, blade, block, cab, eyes, face, hinge, hoses, jets, lip, rail, skin, slab, torpedo, tube } from "./craft-parts.ts";
 
 /** What plate goes where. */
-const wear = (coat: Solid, size: readonly [number, number] = [19, 12]) => ({ theirs: true, coat, size }) as const;
+export const wear = (coat: Solid, size: readonly [number, number] = [19, 12]) => ({ theirs: true, coat, size }) as const;
 /** A stolen drive, and what its front end shows once it is out of its ship: the plate it was unbolted from, the round covers over its pumps, and cut pipe. */
-function stolen(k: Kit, x: number, y: number, z: number, r: number, l: number, h: number, w: number, bottles?: readonly (1 | -1)[]) {
+export function stolen(k: Kit, x: number, y: number, z: number, r: number, l: number, h: number, w: number, bottles?: readonly (1 | -1)[]) {
   cut(k, x, y, z, r, l, h, w, bottles); const f = x + r * 0.42 + l; k.block("haze", f + 0.8, y, z, 2.6, h * 0.86, w * 0.86, 0.6); k.block("frame", f + 2.2, y, z, 1.2, h * 0.7, w * 0.16, 0.2);
   for (const s of [1, -1]) for (const e of [1, -1]) { const at: P = [f + 2, y + e * h * 0.21, z + s * w * 0.23], a = w * 0.13; k.lathe(s === e ? "metal" : "armour", at, [1, 0, 0], [[0, a * 1.15], [1, a * 1.15], [1.2, a], [2.4, a * 0.9], [2.8, a * 0.5], [2.8, 0]], 22); for (let i = 0; i < 8; i++) { const t = (i / 8) * Math.PI * 2; k.tube("metal", [f + 2.6, at[1] + Math.cos(t) * a * 1.06, at[2] + Math.sin(t) * a * 1.06], [f + 3.5, at[1] + Math.cos(t) * a * 1.06, at[2] + Math.sin(t) * a * 1.06], 0.34, 0.34, 6, true); } }
   for (const s of [1, -1]) k.tube("metal", [f, y + h * 0.4, z + s * w * 0.12], [f + 4.4, y + h * 0.4, z + s * w * 0.12], 1.3, 1.3, 12, true);
 }
 /** Pipes out of a hot engine's side, swept back, no two quite alike: what it can't burn inside it burns here. */
-function stacks(k: Kit, x0: number, x1: number, y: number, z: number, s: 1 | -1, n: number, r = 1.7) {
+export function stacks(k: Kit, x0: number, x1: number, y: number, z: number, s: 1 | -1, n: number, r = 1.7) {
   for (let i = 0; i < n; i++) {
     const x = x0 + ((x1 - x0) * (i + 0.5)) / n, a: P = [x, y, z - s * 2], b: P = [x - 1, y + 1.4, z + s * 4], c: P = [x - 5, y + 3.6, z + s * 6.6], d: P = [x - 12 - k.span(0, 2.5), y + 4.6, z + s * 7.4];
     k.hot(0.55, () => k.tube("burn", a, b, r, r, 14, true)); k.hot(0.7, () => k.tube("burn", b, c, r, r, 14, true)); k.hot(0.9, () => { k.tube("burn", c, d, r, r * 1.08, 14); k.lathe("dark", d, [c[0] - d[0], c[1] - d[1], c[2] - d[2]], [[0, r * 0.86], [r * 3, r * 0.8]], 12, { inside: true, ao: [0.4, 0.1] }); }); k.block("metal", x, y, z, r * 3, r * 3, 1.4, 0.2);
   }
 }
 /** The blower on top of it: a square scoop on a finned box, with a belt drive down its front. */
-function blower(k: Kit, x: number, y: number, z: number, l: number, h: number, w: number, coat: Solid = "armour") {
+export function blower(k: Kit, x: number, y: number, z: number, l: number, h: number, w: number, coat: Solid = "armour") {
   k.block("metal", x, y + h * 0.22, z, l, h * 0.44, w, 0.5); for (let i = 0; i < 7; i++) k.block("dark", x + ((i + 0.5) / 7 - 0.5) * l, y + h * 0.24, z, l * 0.05, h * 0.4, w * 1.08, 0.1);
   k.block(coat, x - l * 0.04, y + h * 0.72, z, l * 0.86, h * 0.52, w * 0.92, 0.9); k.quad("dark", [[x + l * 0.395, y + h * 0.52, z + w * 0.38], [x + l * 0.395, y + h * 0.52, z - w * 0.38], [x + l * 0.395, y + h * 0.92, z - w * 0.38], [x + l * 0.395, y + h * 0.92, z + w * 0.38]]);
   for (const e of [-0.2, 0, 0.2]) k.block("metal", x + l * 0.4, y + h * 0.72, z + e * w, 0.6, h * 0.42, 0.7); k.block("dark", x + l * 0.56, y + h * 0.1, z, l * 0.07, h * 0.8, w * 0.3, 0.3); k.tube("metal", [x + l * 0.5, y + h * 0.32, z], [x + l * 0.62, y + h * 0.32, z], h * 0.17, h * 0.17, 18, true);
 }
-const quadZ = (x0: number, x1: number, y0: number, y1: number, z: number): Quad => away([[x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z]], [(x0 + x1) / 2, (y0 + y1) / 2, 0]);
-const plateY = (x0: number, x1: number, y: number, z0: number, z1: number, from = -99): Quad => away([[x0, y, z0], [x1, y, z0], [x1, y, z1], [x0, y, z1]], [(x0 + x1) / 2, y + from, (z0 + z1) / 2]);
+export const quadZ = (x0: number, x1: number, y0: number, y1: number, z: number): Quad => away([[x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z]], [(x0 + x1) / 2, (y0 + y1) / 2, 0]);
+export const plateY = (x0: number, x1: number, y: number, z0: number, z1: number, from = -99): Quad => away([[x0, y, z0], [x1, y, z0], [x1, y, z1], [x0, y, z1]], [(x0 + x1) / 2, y + from, (z0 + z1) / 2]);
 
 // ---- fighters ----
 /** A dragster: a warship's thruster, a seat, and a long bare frame to hold the guns out in front. */
@@ -109,8 +109,8 @@ function noise(x: number, y: number, z: number): number {
   return m(m(m(h(i, j, l), h(i + 1, j, l), u), m(h(i, j + 1, l), h(i + 1, j + 1, l), u), v), m(m(h(i, j, l + 1), h(i + 1, j, l + 1), u), m(h(i, j + 1, l + 1), h(i + 1, j + 1, l + 1), u), v), w);
 }
 /** A lump of iron rock: broken faces, a few old craters. */
-function lump(k: Kit, cx: number, R: number) {
-  const NI = 96, NJ = 56, pits = Array.from({ length: 14 }, () => { const a = k.r() * 6.283, c = k.r() * 2 - 1, s = Math.sqrt(1 - c * c); return [c, s * Math.cos(a), s * Math.sin(a), k.span(0.12, 0.36)] as const; });
+export function lump(k: Kit, cx: number, R: number, NI = 96, NJ = 56) {
+  const pits = Array.from({ length: 14 }, () => { const a = k.r() * 6.283, c = k.r() * 2 - 1, s = Math.sqrt(1 - c * c); return [c, s * Math.cos(a), s * Math.sin(a), k.span(0.12, 0.36)] as const; });
   const at = (i: number, j: number): P => { const a = (i / NI) * Math.PI * 2, b = (j / NJ) * Math.PI, d: P = [Math.cos(b), Math.sin(b) * Math.cos(a), Math.sin(b) * Math.sin(a)], n = (f: number, o: number) => noise(d[0] * f + o, d[1] * f + o * 2, d[2] * f + o * 3), crag = (f: number, o: number) => 1 - Math.abs(n(f, o) * 2 - 1); let r = 0.8 + n(1.6, 9) * 0.34 + crag(3.1, 4) * 0.12 + crag(7, 21) * 0.05 + n(16, 5) * 0.03;
     for (const [x, y, z, w] of pits) { const g = Math.hypot(d[0] - x, d[1] - y, d[2] - z) / w; if (g < 1.3) r += g < 1 ? -(1 - g * g) * w * 0.3 : (1.3 - g) * w * 0.12; } return [cx + d[0] * R * r * 1.12, d[1] * R * r, d[2] * R * r]; };
   const lean = (i: number, j: number): P => { const a = at(i - 1, j), b = at(i + 1, j), c = at(i, Math.max(0.2, j - 1)), d = at(i, Math.min(NJ - 0.2, j + 1)), u: P = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], w: P = [d[0] - c[0], d[1] - c[1], d[2] - c[2]], n: P = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]], p = at(i, j), s = Math.sign(n[0] * (p[0] - cx) + n[1] * p[1] + n[2] * p[2]) / (Math.hypot(...n) || 1); return [n[0] * s, n[1] * s, n[2] * s]; };
