@@ -52,7 +52,7 @@ A PR that deletes more than it adds is the goal. codeSplitter's own helpers are 
 - A game's model credits (the `public/baked/credits.json` that `bun run bake <app> --go` writes) are a Cmd+K "Credits"
   entry from `creditsCommand()` in `@rustybuns/util/credits`; `isCredits` is the one guard for both ends.
 - Game pieces: `Steps` in `@rustybuns/util/steps` is the loop that runs a game at one steady rate; don't write another
-  accumulator. Each piece has a card with its good numbers in [pieces/CARDS.md](pieces/CARDS.md), and every mechanic our
+  accumulator. Each piece has a card with its good numbers in [pieces](pieces/README.md), and every mechanic our
   games have is listed in [notes/GAME_PIECES.md](../../notes/GAME_PIECES.md).
 - `clamp`, `clamp01`, `lerp`, `esc`, `mulberry32` and `nextRandom` (a seeded stream kept on a sim's own state) are in
   `@rustybuns/util`: import them. A seeded sim that must play the same on every machine does its trig through

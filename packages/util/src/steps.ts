@@ -1,5 +1,5 @@
 // Fixed steps: a game's rules run at one steady rate, whatever rate the screen draws at. The page adds each frame's
-// time and takes the steps that are due, so a slow phone and a fast monitor play the same game. Card: pieces/CARDS.md.
+// time and takes the steps that are due, so a slow phone and a fast monitor play the same game. Card: pieces/steps.md.
 
 /** The clock between a page's frames and a game's steps. Any unit of time, as long as every number here uses the same one. */
 export class Steps {

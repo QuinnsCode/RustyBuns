@@ -1,7 +1,7 @@
 # Game pieces: what our games already have
 
 Every mechanic in our games, each place it lives, how the copies differ, and which one to lift (#8636). Read from the code on
-2026-12-30. The pieces lifted so far have cards in [packages/util/pieces/CARDS.md](../packages/util/pieces/CARDS.md).
+2026-12-30. The pieces lifted so far have cards in [packages/util/pieces](../packages/util/pieces/README.md).
 
 **The rule for a lift:** one piece a pull request, a real game moved onto it, its own copy deleted, and the same numbers before and
 after. Copies that only look alike are not merged: `min(1, dt * k)` and `1 - exp(-k * dt)` are different curves, so swapping one for the other

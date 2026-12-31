@@ -1,9 +1,3 @@
-# The shelf: game pieces
-
-Small parts lifted out of our own games, for you or your agent to build a game from. Each has one card: what it does, when to
-reach for it, the numbers that make it feel right, and what goes wrong. Every mechanic in every game, and which copy is best:
-[notes/GAME_PIECES.md](../../../notes/GAME_PIECES.md).
-
 ## Fixed steps
 `piece` · also: game loop, tick, timestep, frame rate, accumulator · see: packages/util/src/steps.ts, packages/util/pieces/samples/steps.html
 
