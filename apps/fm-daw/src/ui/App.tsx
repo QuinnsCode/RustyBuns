@@ -1274,7 +1274,7 @@ export function App({ scheme }: { scheme?: SchemeKeeper } = {}) {
       ) : (
         <PatchEditor track={t} color={color} duck={{ names: project.tracks.map((x) => x.name), self: selected }} head={trackSound}
           onSound={(s) => commit({ t: "replace", project: { ...project, tracks: project.tracks.map((x, i) => (i === selected ? { ...x, params: loadSound(x.params, s) } : x)) } })}
-          onParam={(i, v) => commit({ t: "param", track: selected, i, v }, { group: `p:${selected}:${i}` })}
+          onParam={(i, v, group) => commit({ t: "param", track: selected, i, v }, { group: group ? `${group}:${selected}` : `p:${selected}:${i}` })}
           onRandom={() => commit({ t: "replace", project: { ...project, tracks: project.tracks.map((x, i) => (i === selected ? { ...x, params: randomPatch(x.kind, x.params) } : x)) } })}
           onReset={() => commit({ t: "replace", project: { ...project, tracks: project.tracks.map((x, i) => (i === selected ? { ...x, params: KIT[i].params.slice() } : x)) } })}
           onAudition={() => audition(selected)} />);
