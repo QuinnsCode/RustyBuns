@@ -104,11 +104,11 @@
       "devices": {
         "plate": { "name": "A note in a jar", "says": ["For whoever is next: the lamps die in here. Hit the hollow logs. It knocks back."] },
         "k0": { "name": "The hollow log", "says": ["You knock. From the way ahead: knock, knock, knock. Come on."] },
-        "k1": { "name": "The hollow log", "says": ["You knock. From the left: two knocks. From the right: three."] },
-        "k2": { "name": "The hollow log", "says": ["You knock. From the left: one knock, a falling branch. Straight on: two. From the right: three."] },
-        "rule": { "name": "Paint by the slab", "says": ["HOW TO TALK TO IT. It says four things. Answer each in turn: knock one, two or three, then sit. NEVER THE NUMBER IT SAID. NEVER YOUR OWN LAST NUMBER. Your fourth answer must be COME ON."] },
+        "k1": { "name": "The hollow log", "says": ["You knock. From the BLUE glow: two knocks. From the AMBER glow: three."] },
+        "k2": { "name": "The hollow log", "says": ["You knock. From the AMBER glow: one knock, a falling branch. From the BLUE: two. From the WHITE: three."] },
+        "rule": { "name": "Paint by the slab", "says": ["HOW TO TALK TO IT. SIT, and hear its five numbers. Then answer each in turn: knock one, two or three, and sit. NEVER THE NUMBER IT SAID. NEVER YOUR OWN LAST NUMBER. Your fifth answer must be COME ON."] },
         "k3": { "name": "The great log", "says": ["Four knocks. That is not a word. Start this answer again.", "One knock. Sit down to say it, or knock again.", "Two knocks. Sit down to say it, or knock again.", "Three knocks. Sit down to say it.", "The slab is open. It has said all it wants to."] },
-        "seat": { "name": "The sitting stump", "says": ["You sit and listen. It says four things: ONE knock. THREE. TWO. ONE. Then it waits for your answers, in that order.", "It takes your first answer. Now answer its second, its THREE.", "It takes your second answer. Now answer its third, its TWO.", "It takes your third answer. Now the last: answer its ONE.", "Three knocks. Come on. The slab slides back.", "You gave it its own number back. It thinks you are mocking it. Start again, from your first answer.", "You said the same thing twice running. It is bored. Start again, from your first answer.", "Your last word was not COME ON, so it did not. Start again, from your first answer."] },
+        "seat": { "name": "The sitting stump", "says": ["You sit and listen. It says five numbers: ONE. TWO. THREE. ONE. TWO. Then it waits for your answers, in that order.", "It takes your first answer. Now answer its second, its TWO.", "It takes your second answer. Now answer its third, its THREE.", "It takes your third answer. Now answer its fourth, its ONE.", "It takes your fourth answer. Now the last: answer its TWO.", "Three knocks. Come on. The slab slides back.", "You gave it its own number back. It thinks you are mocking it. Start again, from your first answer.", "You said the same thing twice running. It is bored. Start again, from your first answer.", "Your last word was not COME ON, so it did not. Start again, from your first answer."] },
         "folk": { "name": "Paint on the wall", "says": ["What they say on the coast: ONE knock is a tree. TWO is stay away. THREE is come on."] }
       }
     },
@@ -199,7 +199,7 @@
         { "name": "The ticket hall", "omen": "The tour rope is still swinging.", "hint": "The cave sang two notes: low, then high. Sing them back. Touch the stones in that order." },
         { "name": "The organ room", "omen": "The echo of your footsteps arrives from in front of you.", "hint": "It does not want its song. It wants its ECHO. The last note comes back first." },
         { "name": "The curtain", "omen": "Claw marks in the stone, as deep as your hand. The stone is older than the claws. Only just.", "hint": "The same, but longer. Backwards. Write it on your sleeve, not on me." },
-        { "name": "The dark choir", "omen": "One of the voices in here is not the cave.", "hint": "Two howls. After each, the guest tries one note in the cave's voice. Leave out all four sounds, and sing the rest backwards." },
+        { "name": "The dark choir", "omen": "One of the voices in here is not the cave.", "hint": "Cross out every howl, and the guest's one note beside it. After the howl in the first verse, before it in the second. Sing what is left backwards." },
         { "name": "The cold gallery", "omen": "It howls once, close by, and the cave does not answer.", "hint": "You have an audience. Do try to look like someone I would travel with." }
       ],
       "ways": {
@@ -213,11 +213,11 @@
         "sing0": { "name": "The listening post", "says": ["The cave sings: low, high."] },
         "sing1": { "name": "The listening post", "says": ["The cave sings: low, middle, high. Then it waits for its echo."] },
         "sing2": { "name": "The listening post", "says": ["The cave sings: low, low, high, middle. Then it waits for its echo."] },
-        "sing3": { "name": "The listening post", "says": ["The cave sings: low, high, a HOWL, middle, middle, low, a HOWL, high, high. Then it waits."] },
-        "low": { "name": "The low stone", "says": ["Low. Wrong note: the cave goes quiet, and waits for you to start again.", "Low.", "Low. The curtain folds back.", "Low. The cave starts again, and takes this one as your first note."] },
-        "mid": { "name": "The middle stone", "says": ["Middle. Wrong note: the cave goes quiet, and waits for you to start again.", "Middle.", "Middle. The curtain folds back.", "Middle. The cave starts again, and takes this one as your first note."] },
-        "high": { "name": "The high stone", "says": ["High. Wrong note: the cave goes quiet, and waits for you to start again.", "High.", "High. The curtain folds back.", "High. The cave starts again, and takes this one as your first note."] },
-        "guest": { "name": "Scratched by the curtain", "says": ["IT SINGS TOO. It howls, and then it tries ONE note in the cave's own voice, so that you will carry it out for it. Leave them both in here."] },
+        "sing3": { "name": "The listening post", "says": ["The cave sings: low, high, a HOWL, middle, middle, low, a HOWL, high, high. Then it waits for its echo.", "The second verse. Its guest is quicker now: the false note first, THEN the howl. The cave sings: middle, high, a HOWL, low, low, high, middle, a HOWL. Then it waits for its echo."] },
+        "low": { "name": "The low stone", "says": ["Low. Wrong note: the cave goes quiet, and waits for you to start again.", "Low.", "Low. The curtain folds back.", "Low. The cave starts again, and takes this one as your first note.", "Low. The curtain lifts halfway, and stops. The cave sings a second verse: go back and listen."] },
+        "mid": { "name": "The middle stone", "says": ["Middle. Wrong note: the cave goes quiet, and waits for you to start again.", "Middle.", "Middle. The curtain folds back.", "Middle. The cave starts again, and takes this one as your first note.", "Middle. The curtain lifts halfway, and stops. The cave sings a second verse: go back and listen."] },
+        "high": { "name": "The high stone", "says": ["High. Wrong note: the cave goes quiet, and waits for you to start again.", "High.", "High. The curtain folds back.", "High. The cave starts again, and takes this one as your first note.", "High. The curtain lifts halfway, and stops. The cave sings a second verse: go back and listen."] },
+        "guest": { "name": "Scratched by the curtain", "says": ["IT SINGS TOO. It howls, and then it tries ONE note in the cave's own voice, so that you will carry it out for it. Leave its sounds in here."] },
         "folk": { "name": "A card at the till", "says": ["What they say in the hollows: a cave gives your words back TAIL FIRST."] }
       }
     },

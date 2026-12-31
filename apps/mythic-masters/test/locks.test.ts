@@ -113,13 +113,13 @@ describe("the dungeon on the way to each lair (#8228)", () => {
   test("the knocking hall opens to one conversation only, and a wrong answer costs just the conversation", () => {
     const l = LOCKS.get(4)!, use = (id: string) => l.devices.find((d) => d.id === id)!.use, slab = l.ways.find((w) => w.id === "last")!;
     const opens: string[] = [];
-    for (let i = 0; i < 81; i++) {
-      const said = [27, 9, 3, 1].map((k) => (Math.floor(i / k) % 3) + 1);
+    for (let i = 0; i < 243; i++) {
+      const said = [81, 27, 9, 3, 1].map((k) => (Math.floor(i / k) % 3) + 1);
       let s = l.start;
       for (const n of said) { for (let k = 0; k < n; k++) s = use("k3")(s)[0]; s = use("seat")(s)[0]; }
       if (isOpen(slab, s, NONE)) opens.push(said.join());
     }
-    expect(opens).toEqual(["3,2,1,3"]);
+    expect(opens).toEqual(["2,3,1,2,3"]);
   });
 
   test("a loop in the dark brings you back out in its room", () => {

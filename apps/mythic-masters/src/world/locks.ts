@@ -31,7 +31,7 @@ const Words = obj({
     /** Why a way is shut, by way id. */
     ways: rec(said, 12),
     /** Each device: its name, and what using it says, one line for each way it can go. */
-    devices: rec(obj({ name: str(60), says: arr(said, 8, { min: 1 }) }), 16),
+    devices: rec(obj({ name: str(60), says: arr(said, 9, { min: 1 }) }), 16),
   }), 9, { min: 9 }),
 });
 type Words = Of<typeof Words>;
@@ -122,28 +122,30 @@ const boarded: Device["use"] = (s) => { const w = v(s, "w") ? 0 : v(s, "b") ? 1 
 const stand = (room: number): Device["use"] => (s) => v(s, "c") ? [{ ...s, c: 0, l: room }, 1] : v(s, "l") === room ? [{ ...s, c: 1 }, 2] : [s, 0];
 /** What each curtain of the singing cave wants, room by room: 0 low, 1 middle, 2 high. The first is the tune itself, the
  *  rest are its echo; the last leaves out each howl and the note after it, which is the howler's too. The tunes are TUNES. */
-export const ANSWERS = [[0, 2], [2, 1, 0], [1, 2, 0, 0], [2, 0, 1, 2, 0]] as const;
-/** What the cave sings in each room (3 is the howl that is not the cave's). */
-export const TUNES = [[0, 2], [0, 1, 2], [0, 0, 2, 1], [0, 2, 3, 1, 1, 0, 3, 2, 2]] as const;
+export const ANSWERS = [[0, 2], [2, 1, 0], [1, 2, 0, 0], [2, 0, 1, 2, 0, 2, 0, 0, 1]] as const;
+/** How many of the last room's answer are its first verse: then the cave sings the last of TUNES, where the howler's note comes before its howl. */
+export const VERSE = 5;
+/** What the cave sings in each room (3 is the howl that is not the cave's); the last is the fourth room's second verse. */
+export const TUNES = [[0, 2], [0, 1, 2], [0, 0, 2, 1], [0, 2, 3, 1, 1, 0, 3, 2, 2], [1, 2, 3, 0, 0, 2, 1, 3]] as const;
 const NOTE = ["low", "mid", "high"] as const;
-/** Touching note `x` in `room`: the next of its answer goes on, a wrong one starts it again (from this one if it is the first). */
+/** Touching note `x` in `room`: the next of its answer goes on, a wrong one starts its verse again (from this one if it is the first). */
 const touch = (room: number, x: number): Device["use"] => (s) => {
-  const want: readonly number[] = ANSWERS[room]!, k = `q${room}`, at = v(s, k);
+  const want: readonly number[] = ANSWERS[room]!, k = `q${room}`, at = v(s, k), from = room === 3 && at >= VERSE ? VERSE : 0;
   if (at >= want.length) return [s, 1];
-  if (want[at] === x) return [{ ...s, [k]: at + 1 }, at + 1 === want.length ? 2 : 1];
-  return want[0] === x ? [{ ...s, [k]: 1 }, 3] : [{ ...s, [k]: 0 }, 0];
+  if (want[at] === x) return [{ ...s, [k]: at + 1 }, at + 1 === want.length ? 2 : room === 3 && at + 1 === VERSE ? 4 : 1];
+  return want[from] === x ? [{ ...s, [k]: from + 1 }, 3] : [{ ...s, [k]: from }, 0];
 };
 /** What the thing in the dark tube says in the knocking hall. You answer each in turn, never with its number or with your own
- *  last one, and end on three, "come on": only 3, 2, 1, 3 does all of that, and it is found from the end backwards. */
-export const SAYS = [1, 3, 2, 1] as const;
+ *  last one, and end on three, "come on": only 2, 3, 1, 2, 3 does all of that, and it is found from the end backwards. */
+export const SAYS = [1, 2, 3, 1, 2] as const;
 /** The great log: one more knock, up to three; a fourth is no word, and you start that answer again. */
 const knock: Device["use"] = (s) => { if (v(s, "g") === SAYS.length) return [s, 4]; const n = (v(s, "n") + 1) % 4; return [{ ...s, n }, n]; };
 /** The sitting stump: with nothing knocked you hear what it says, else you have said your answer. */
 const sit: Device["use"] = (s) => {
   const { n = 0, g = 0, a = 0 } = s;
-  if (g === SAYS.length) return [s, 4];
+  if (g === SAYS.length) return [s, g];
   if (!n) return [s, 0];
-  const wrong = n === SAYS[g] ? 5 : n === a ? 6 : g === SAYS.length - 1 && n !== 3 ? 7 : 0;
+  const wrong = n === SAYS[g] ? 6 : n === a ? 7 : g === SAYS.length - 1 && n !== 3 ? 8 : 0;
   return wrong ? [{ ...s, n: 0, g: 0, a: 0 }, wrong] : [{ ...s, n: 0, g: g + 1, a: n }, g + 1];
 };
 /** The three stones round the far side of `room`, low to high from the left, on the side (1 is +x) its ways leave free. */
@@ -231,7 +233,7 @@ const RAW: Record<number, Raw> = {
     devices: [
       ["plate", "sign", 0, -3.2, 1.2, read], ["k0", "log", 0, -2.8, -2, once("k0")], ["k1", "log", 1, -2.8, 1.8, once("k1")],
       ["folk", "sign", 2, -0.6, 3.2, read], ["k2", "log", 2, 2.6, 2.4, once("k2")], ["rule", "sign", 3, 2, 3.4, read],
-      ["k3", "log", 3, 3.3, 0.9, knock], ["seat", "seat", 3, 3.1, -1.7, sit],
+      ["k3", "log", 3, 3.3, 0.9, knock], ["seat", "seat", 3, 2.4, -2.9, sit],
     ],
     start: { k0: 0, k1: 0, k2: 0, n: 0, g: 0, a: 0 },
   },
@@ -304,7 +306,7 @@ const RAW: Record<number, Raw> = {
       ["plate", "sign", 0, -3.7, 1.4, read], ["sing0", "post", 0, 3.4, 1.6, read], ["low0", "note", 0, -3, -1.6, touch(0, 0), "low"], ["high0", "note", 0, -0.6, -3.3, touch(0, 2), "high"],
       ["sing1", "post", 1, 3.3, 2.2, read], ...notes(1, 1),
       ["sing2", "post", 2, -3.3, 2.2, read], ...notes(2, -1), ["folk", "sign", 2, -0.6, 3.9, read],
-      ["sing3", "post", 3, 3.3, 2.2, read], ...notes(3, 1), ["guest", "sign", 3, 0.6, 3.9, read],
+      ["sing3", "post", 3, 3.3, 2.2, (s) => [s, v(s, "q3") < VERSE ? 0 : 1]], ...notes(3, 1), ["guest", "sign", 3, 0.6, 3.9, read],
     ],
     start: { q0: 0, q1: 0, q2: 0, q3: 0 },
   },
