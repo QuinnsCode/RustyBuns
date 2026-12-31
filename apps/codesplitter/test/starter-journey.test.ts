@@ -66,6 +66,8 @@ beforeAll(async () => {
     if (pathname === "/ui.js") return new Response(uiKit, { headers: { "content-type": "text/javascript" } });
     if (pathname === "/commands.js") return new Response(commands, { headers: { "content-type": "text/javascript" } });
     if (pathname === "/page-socket.js") return sockGone ? new Response("not found", { status: 404 }) : new Response(sock, { headers: { "content-type": "text/javascript", "cache-control": "no-store" } });
+    // The terminal without its Linux: the page around it is what is tested.
+    if (pathname === "/terminal.js") return new Response('export const unkernelBase = "/"; export const openTerminal = async () => ({ stop() {} });', { headers: { "content-type": "text/javascript" } });
     if (req.headers.get("upgrade")?.toLowerCase() === "websocket") return new Response("no sockets here", { status: 503 });
     if (pathname.startsWith("/fonts/")) return file(join(src, pathname), "text/css");
     // The browser is ana, signed in.
@@ -145,4 +147,46 @@ test.skipIf(!browser)("a file stays on the page when its live-updates script won
     await ev(`location.hash = "#/f/ana/notes/gone.md"`);
     await until(`document.querySelector("#app h1")?.textContent === "Couldn't open this page"`, "the missing file's error");
   } finally { sockGone = false; }
+});
+
+test.skipIf(!browser)("an agent's thread stays on the page when its live-updates script won't load, and still works (#8522)", async () => {
+  const send = async (url: string, body: unknown) => { const res = await call("ana", url, { method: "POST", body: JSON.stringify(body) }); expect(res.ok).toBe(true); return res.json(); };
+  await send("/api/repos", { name: "crew", visibility: "public" });
+  await send("/api/repos/ana/crew/files", { path: "todo.md", content: "buy rope\n" });
+  // An agent that works until it is stopped.
+  let done = () => {};
+  call.env.AGENT_EXEC = () => new Promise((r) => { done = () => r({ code: 0, out: "done" }); });
+  const { id } = obj({ id: int(1, 1e9) })(await send("/api/repos/ana/crew/agents", { path: "todo.md", harness: "claude", task: "coil the rope" }));
+  const thread = `/repos/ana/crew/agents/${id}/thread`, page = `http://localhost:${server.port}/?thread`, msgs = `(document.querySelector(".t-msgs")?.innerText ?? "")`;
+  const drawn = `typeof routing !== "undefined" && !!routing && routing.then(() => true)`;
+  sockGone = true;
+  try {
+    await view.navigate(`${page}1#/t/ana/crew/${id}`);
+    await until(drawn, "the page finished drawing");
+    expect(await ev(msgs)).toContain("coil the rope");
+    expect(await ev(`document.querySelector("#net")?.innerText.trim()`)).toBe("Live updates are off. Reload to retry.");
+    // What you say goes in, and comes back in the answer.
+    await ev(`(() => { const f = document.querySelector(".t-say"); f.text.value = "the red one"; f.requestSubmit(); })()`);
+    await until(`${msgs}.includes("the red one") && !document.querySelector(".t-msg.sending")`, "what ana said, from the server");
+    // This browser kept the thread; what was said since is read when it opens again.
+    await until(`(localStorage.getItem("cs_thread:ana/crew/${id}") ?? "").includes("the red one")`, "the thread kept in the browser");
+    await send(`/api${thread}`, { text: "and the blue one" });
+    await view.navigate(`${page}2#/t/ana/crew/${id}`);
+    await until(drawn, "the page finished drawing again");
+    expect(await ev(msgs)).toContain("and the blue one");
+    // Stop says so without a push.
+    await ev(`document.querySelector(".t-runs [data-stop]").click()`);
+    await until(`!!document.querySelector(".t-runs .st") && !document.querySelector(".t-runs .st.running")`, "the run stopped");
+    // In the app it opens as a modal, which stays open too.
+    await ev(`void openThread("ana", "crew", "${id}")`);
+    await until(`!!threadOpen && !!document.activeElement?.matches("dialog.tdlg[open] input")`, "the thread finished opening in a modal");
+    expect(await ev(`document.querySelector("dialog.tdlg .t-msgs").innerText`)).toContain("and the blue one");
+    await ev("threadOpen()");
+    // The same link with no run in it is the repo's terminal.
+    await ev(`location.hash = "#/t/ana/crew"`);
+    await until(`!!document.querySelector("#term") && !document.querySelector(".t-msgs")`, "the terminal");
+    // A thread that can't be read still says so.
+    await ev(`location.hash = "#/t/ana/crew/999"`);
+    await until(`document.querySelector("#app h1")?.textContent === "Couldn't open this page"`, "the missing thread's error");
+  } finally { sockGone = false; done(); }
 });
