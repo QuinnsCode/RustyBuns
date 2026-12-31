@@ -35,7 +35,7 @@ noncommercial purpose (hobby, study, research, nonprofits); commercial use needs
 bun install --frozen-lockfile        # at the repo root, once
 cd apps/qcrm
 bun run dev                          # http://localhost:5173, in-memory everything
-bun test test                        # the whole journey, in-process
+bun test --isolate test              # the whole journey, in-process
 bun run seed                         # 100,000 contacts into a fresh org; prints the timing
 bun run cli                          # every API operation as a subcommand (QCRM_URL, QCRM_KEY)
 bun run wasm                         # rebuild the checked-in Rust engine

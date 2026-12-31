@@ -1101,6 +1101,16 @@ A game's cutscenes are director scenes. `?scene=<name>&t=<seconds>` holds any fr
 
 </details>
 
+### In Mythic Masters you are a hiker, and your friends know your pack
+
+You walk the open world in a yellow rain jacket, with a green pack on your back and a lamp on it that stays lit. When friends join you, each pack changes to that player's own colour. Thus you can tell who is who from behind.
+
+<details><summary>More</summary>
+
+The clothes are cut in code onto the same figure as before (`apps/mythic-masters/src/world/bearer-dress.ts`). Your height, your walk and the camera do not change. All of it is one mesh with one draw. The films and Gary still use the plain black figure.
+
+</details>
+
 ### The first five beasts have real skin, fur and eyes
 
 In Mythic Masters, the five starter beasts wear the skin of the animal they are most like: ox, toad, ape, hare and gecko. Their eyes are wet, with eyelids that show a mood. The hodag is cocky and the squonk is shy. They blink, look at the other fighter, and shut their eyes tight when a blow hurts.
@@ -1117,7 +1127,7 @@ A scene can show a different set from the game. Mythic Masters has 24 of these f
 
 <details><summary>More</summary>
 
-A director scene names the film and the second to show. `apps/mythic-masters/src/films/stage.ts` builds the set before the fight, prepares the shaders of every shot, and then draws the set in place of the arena. A film plays in full one time on each device. After that, the game plays only its best two seconds. Any key skips a film. With reduced motion, the camera does not move.
+A director scene names the film and the second to show. `apps/mythic-masters/src/films/stage.ts` builds the set before the fight, prepares the shaders of every shot and its shadows, uses each one once out of sight, and then draws the set in place of the arena. A film plays in full one time on each device. After that, the game plays only its best two seconds. Any key skips a film. With reduced motion, the camera does not move.
 
 If the set is not ready, the game plays the usual intro, and thus a fight never waits. `bun scripts/film-strips.ts <dir>` shoots each film as one page of frames, a frame for each half second. A reviewer can then read a film without playing it.
 
@@ -1273,6 +1283,16 @@ The picture and the sound use one rule for each hit, so they always agree. If yo
 
 </details>
 
+### A lost ship in Fleet Commander breaks into her own pieces
+
+When a ship is lost, her own hull tears into three to five burnt pieces. They drift apart for a minute and a half, with small scraps in her side's colours. Before, every ship left the same grey triangles.
+
+<details><summary>More</summary>
+
+At most ten wrecks drift at once, and the oldest goes first. It is only the picture: no battle plays differently. [The README](apps/fleet-commander/README.md) says how it works.
+
+</details>
+
 ### Fleet Commander has sound, and every sound is code
 
 Battles and films in Fleet Commander are heard now. Your guns are tight and electric, and theirs are slow and rough. A shield hit rings and a hull hit thuds. Give an order and you hear the key click, then the wings answer when the radio reaches them.
@@ -1421,15 +1441,15 @@ Qollab Studio's Learn shows paths: Set up the gear (the 18-lesson course), Elect
 
 </details>
 
-### Learn Sound and mixing: nine lessons on a song you mix yourself
+### Learn Sound and mixing: twelve lessons on a song you mix yourself
 
-A Learn path about making a song clear: what a mix is, level and headroom, pan and width, the ear and frequency, EQ to cut, EQ to shape, what a compressor does, compressing drums and a bass, and reverb and depth. Each lesson opens on a figure that plays QDAW's own demo beat in four parts. You move the faders, clip it, pan it, find a ring and cut it, flatten the hits and free them again, send the pad to the back of the room, and hear every change in place. Then the maths, a worked example, problems, and a check on the real desk.
+A Learn path about making a song clear: what a mix is, level and headroom, pan and width, the ear and frequency, EQ to cut, EQ to shape, what a compressor does, compressing drums and a bass, reverb and depth, delay in time, buses and glue, and a finished mix on small speakers. Each lesson opens on a figure that plays QDAW's own demo beat in four parts. You move the faders, clip it, pan it, find a ring and cut it, flatten the hits and free them again, send the pad to the back of the room, play the mix on a phone, and hear every change in place. Then the maths, a worked example, problems, and a check on the real desk.
 
 <details><summary>More</summary>
 
 - The song is `demoProject()`, each part rendered by the desk's engine in a worker once a page (`mix-song.ts`, `mix-worker.ts` in `apps/fm-daw/src/learn/figures/`), about 1.5 s. The EQ, the pan law and the strip's three knobs are the desk's own (`TsEq`, `STRIP_SHAPE`).
-- `mixBench` (`mix-bench.ts`) is the frame the nine figures share: a new figure says how to mix, draw and read. `mix-maths.ts` holds the numbers. The host's `data-mixed` says `baking` or `ready`.
-- The compressor with a threshold, ratio, attack and release (`squeeze`) and the room with a decay and a pre-delay (`roomed`) are the lessons' own small sums in `mix-maths.ts`. The desk has neither: its compressor is the Leveler and its reverb is Space, and the checks use those.
+- `mixBench` (`mix-bench.ts`) is the frame the twelve figures share: a new figure says how to mix, draw and read. `mix-maths.ts` holds the numbers. The host's `data-mixed` says `baking` or `ready`.
+- The compressor with a threshold, ratio, attack and release (`squeeze`) and the room with a decay and a pre-delay (`roomed`) are the lessons' own small sums in `mix-maths.ts`. So are the echoes (`echoed`) and the phone (`onPhone`). The desk's own compressor is the Leveler and its reverb is Space, and the checks use those.
 - The numbers the lessons quote are checked against the song in `test/mix-maths.test.ts`. The journey is `test/mix-lessons-journey.test.ts`.
 
 </details>
@@ -1516,7 +1536,8 @@ Every QDAW track has a **Stack**: amps and effects in a row, in any order, with 
 
 - Notes, recorded audio and your live guitar all go through the stack, and a bounce plays it in the same order.
 - Projects saved with one amp or one effect on a track open with it already in the stack.
-- Not yet: a desktop plugin's own sound (CLAP, VST3, Audio Units) skips the stack, and the 3D studio plays only the first amp in it.
+- The 3D studio plays the whole stack too, for the track and for a guitar plugged into it. A web plugin from a site you haven't allowed is passed by there, and the status line says so: allow it in QDAW. The journey test is `apps/fm-daw/test/studio-stack-journey.test.ts`.
+- Not yet: a desktop plugin's own sound (CLAP, VST3, Audio Units) skips the stack.
 - Built in `apps/fm-daw/src/stack.ts`, `src/ui/stack-pump.ts` and `src/ui/StackPanel.tsx`; the journey test is `apps/fm-daw/test/stack-journey.test.ts`.
 
 </details>
@@ -1534,7 +1555,6 @@ Every QDAW track has a **Stack**: amps and effects in a row, in any order, with 
 - **A web plugin inside the amp:** open QAmps and add one after the preamp and before the power tubes, with pedalboards on either side of it.
 - Save a pedalboard or an amp by name and put it on another track. Signed in, it's saved to your account: it is in the **+** menu on your other computers, and on a shelf in the Green Room. Signed out, it stays in this browser.
 - **QPedals & QAmps** on the front door opens it. Q Amp's own page is still there for the lessons.
-- Not yet: the 3D studio plays the first amp without its pedals.
 - The Exciter and the Leveler are in `packages/gear/src/circuit/outboard.ts`. They keep a stereo track's left and right apart, as every pedalboard with no amp on its track does, live and in the bounce; the Leveler turns both sides down together. A mono sound costs what it did, a stereo one twice that.
 - Built in `apps/fm-daw/src/amp/pedals.ts`, `src/amp/stack-rig.ts`, `src/amp/own-circuit.ts`, `src/ui/PedalsWindow.tsx` and `src/ui/AmpWindow.tsx`; the journey tests are `apps/fm-daw/test/qpedals-journey.test.ts` and `qpedals-own-journey.test.ts`.
 
@@ -1542,12 +1562,12 @@ Every QDAW track has a **Stack**: amps and effects in a row, in any order, with 
 
 ### QDAW: Perform, in three layers
 
-Perform plays many tracks at once, and each control sits where it acts. On top, one stutter for the whole song, with its V B N M keys printed. Then a card per track: a pad labelled Wobble (up) and Bright (across), four studio knobs with their values, and a stutter for that track alone. At the bottom, a strip named for the selected track: a spring bend wheel, the wobble rate, the moves Rec kept and MIDI learn.
+Perform plays many tracks at once, and each control sits where it acts. On top, one stutter for the whole song, with its V B N M keys printed. Then a card per track: a pad labelled Wobble (up) and Bright (across), three studio knobs with their values (Tone, Space, Level), and a stutter for that track alone. At the bottom, a strip named for the selected track: a spring bend wheel, the wobble rate, the moves Rec kept and MIDI learn.
 
 <details><summary>More</summary>
 
 - On an FM voice the pad's across moves the track's low-pass, so it does something on every track (on an analog voice, the filter's cutoff).
-- The knobs are the Mixer tab's mocha knobs (`src/room/desk.ts` geometry, `desk-knob.css`). Cut and Thin stay two knobs for now.
+- The knobs are the Mixer tab's mocha knobs (`src/room/desk.ts` geometry, `desk-knob.css`). **Tone** is flat at twelve o'clock: left makes the track darker, right makes it thinner.
 - The bend wheel springs back to the middle on release; half its height is an octave.
 - Built in `apps/fm-daw/src/ui/Perform.tsx`; the journey test is `apps/fm-daw/test/perform-columns-journey.test.ts`.
 
@@ -1593,7 +1613,7 @@ QDAW's **Kit** menu has three new kits: **808** (kick, snare, hat, clap, cowbell
 
 ### QDAW: 808 knobs on the 808 and 909 sounds
 
-A drum track with an 808 or 909 drum has the old machine's knobs above its patch. The kick has **Tune**, **Decay** and **Tone** (the click). The snare has **Tune**, **Tone** and **Snappy**. The hats and the ride have **Decay** and **Tone**. **808 bass** has **Tune**, **Length** and **Drive**. **808 glide** has **Length**, **Glide** and **Drive**. Accent is the step's velocity (X in the groove).
+A drum track with an 808 or 909 drum has the old machine's knobs above its patch. The kick has **Tune**, **Decay** and **Tone** (the click). The snare has **Tune**, **Tone** and **Snappy**. The hats and the ride have **Decay** and **Tone**. **808 bass** has **Tune**, **Length** and **Drive**. **808 glide** has **Length**, **Glide** and **Drive**. Accent is the step's velocity (X in the groove). One move of a knob is one undo, also when you stop in the middle of a drag.
 
 <details><summary>More</summary>
 
@@ -1714,7 +1734,7 @@ The people in Qollab Studio's rooms, the trailer and the menu are drawn like a c
 <details><summary>More</summary>
 
 - `paintedLook(h)` in `packages/models/src/human.ts` swaps in the painted material and adds the ink line (a second skinned mesh on the same bones). The bands go by how much of the light comes straight from a lamp, so they hold in a dim room and a bright one. Other apps' people (park hide and seek) keep the plain look unless they call it.
-- `HEROES` in the same file has five heroic builds (lean and tall, slim, broad and burly, compact and wiry, heavy-set). Each is a `Build` with a `style`: numbers that push the measured body further, on the same mesh and joints. A build with no `style` is the body it always was. Fleet Commander's cast wear them (`apps/fleet-commander/src/story/crew.ts`), and `bun run wardrobe lineup` shows them side by side. The test is `packages/models/test/human-heroes.test.ts`.
+- `HEROES` in the same file has five heroic builds (lean and tall, slim, broad and burly, compact and wiry, heavy-set). Each is a `Build` with a `style`: numbers that push the measured body further, on the same mesh and joints. A build with no `style` is the body it always was. Fleet Commander's cast wear them (`apps/fleet-commander/src/story/crew.ts`), each in a stance and with the beard, scar or glasses their line in `wardrobe.json` names, and `bun run wardrobe lineup` shows them side by side. `cut` in a `style` also shapes the arm's muscles. The test is `packages/models/test/human-heroes.test.ts`.
 - The idle life is in the walk (`Gait`) for every human: it fades out as the figure walks, crouches or sits, and it is seeded, so a still for a picture is the same each time. The test is `packages/models/test/human-alive.test.ts`.
 
 </details>
@@ -2170,11 +2190,11 @@ You do not press a key to use a tool, and thus it works the same on a keyboard, 
 
 ### Evenings beside the trail
 
-In Mythic Masters, seven small stories now wait beside the trail. Two are short and start just after the first stone: a lost dog called Biscuit, and a tea table with no one at it. The other five take about five minutes each. You watch for odd lights from a fire tower. You flood a cranberry bog. You settle a feud, rebuild a wooden hodag for a fair, and carry a canoe on your head. Each story leaves something behind that stays on your map.
+In Mythic Masters, eight small stories now wait beside the trail. Two are short and start just after the first stone: a lost dog called Biscuit, and a tea table with no one at it. When you find Biscuit he is sitting by the road, with a tuft of grey fur in his mouth. The other six take about five minutes each. You watch for odd lights from a fire tower. You flood a cranberry bog. You settle a feud, rebuild a wooden hodag for a fair, and carry a canoe on your head. You also ride a slow steam train up a mountain, and fight a snallygaster on its flatcar. Each story leaves something behind that stays on your map.
 
 <details><summary>More</summary>
 
-A story opens when you reach its part of the trail. A gold mark on the map shows where it starts, and the line under the region's name says what to do next. Some steps have an order, some wait for dark, and four of the stories have a fight. A lost fight waits for you to try again. The words are in `content/evenings.json`. Agents use `mythicMasters.evenings`.
+A story opens when you reach its part of the trail. A gold mark on the map shows where it starts, and the line under the region's name says what to do next. Some steps have an order, some wait for dark, and five of the stories have a fight. A lost fight waits for you to try again. The words are in `content/evenings.json`. Agents use `mythicMasters.evenings`.
 
 </details>
 
@@ -2557,7 +2577,7 @@ On every Qollab Studio page the logo at the top left opens that app's menu. It n
 
 ### The studio room shows one thing at a time; the logo holds the menus
 
-In the studio room, walking around shows only the Qollab logo at the top left, the faces of who is here and your You chip at the top right, and one prompt at the bottom ("E or click: sit at the bass synth"). Press the logo to open one panel with everything else, in two tabs. **Studio** has this room's tools (Add, Sources, Mixer, Decks, Mic, Guitar), then Keep that and Record. **Apps** has every app under its heading, and the remotes. The Green Room, Search and Keys stay along the bottom. Esc or a click on the room closes it. Sit at an instrument and a small dock comes up at the bottom with the instrument's name, your mic and guitar, the instrument's own button and Keep that / Record. Stand up and it goes.
+In the studio room, walking around shows only the Qollab logo at the top left, the faces of who is here and your You chip at the top right, and one prompt at the bottom ("E or click: sit at the bass synth"). Press the logo to open one panel with everything else, in two tabs. **Studio** has this room's tools (Add, Sources, Mixer, Decks, Mic, Guitar), then Keep that and Record. **Apps** has every app under its heading, and the remotes. The Green Room, Search and Keys stay along the bottom. Esc or a click on the room closes it. Sit at an instrument and a small dock comes up at the bottom with the instrument's name, your mic and guitar, the instrument's own button and Keep that / Record. Stand up and it goes. While someone else is at an instrument, or has a mic or guitar in, the dock stays up as you walk, with just Record and Keep that.
 
 <details><summary>More</summary>
 

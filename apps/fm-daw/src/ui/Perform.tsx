@@ -1,6 +1,6 @@
 // Playing live, on many tracks at once, in three layers. On top, one stutter for the whole song (its V B N M keys
 // printed). Then a card per track: its pad (up: wobble depth; across: brightness, the analog filter's cutoff or, on an
-// FM voice, the track's low-pass), four studio knobs with their values and a stutter that repeats that track alone.
+// FM voice, the track's low-pass), three studio knobs with their values and a stutter that repeats that track alone.
 // Under them a strip named for the selected track: its bend wheel, wobble rate, kept moves and MIDI learn. Stutter
 // and bend are the performance (not saved); the pad, the knobs and the wobble rate move the patch, so they record
 // into undo like a slider. While recording, the moves on every armed card (none armed: the selected track's) also go
@@ -9,7 +9,8 @@ import { useRef, useState } from "react";
 import { P, BEND_RANGE, LANE_BEND, LANE_STUTTER, LFO_DIV_LABELS, RANGES } from "../engine/params.ts";
 import type { Lane, TrackDoc } from "../project.ts";
 import { arc, on as dialAt, SWEEP, THROW } from "../room/desk.ts";
-import { arm, forget, paramName, setLearning, useLearn } from "./learn.ts";
+import { toneAt, toneSays } from "../tone.ts";
+import { arm, armTone, forget, paramName, setLearning, useLearn } from "./learn.ts";
 
 /** Stutter slices, in beats, with the key that holds each. */
 export const STUTTERS: { beats: number; label: string; key: string }[] = [
@@ -19,13 +20,10 @@ export const STUTTERS: { beats: number; label: string; key: string }[] = [
 /** The LFO_SYNC divisions worth a button on stage. */
 const RATES = [3, 4, 5, 6, 7, 8];
 
-const hz = (f: number) => (f >= 1000 ? `${(f / 1000).toFixed(f >= 10_000 ? 0 : 1)}k` : `${Math.round(f)}`);
-/** A card's four macro knobs: track params that sound on every FM and analog voice, with how each reads out. */
-export const MACROS: { i: number; label: string; tip: string; show(v: number): string }[] = [
-  { i: P.HICUT, label: "Cut", tip: "Hi-cut, the track's low-pass: turn up to close it", show: (v) => (v < 0.005 ? "open" : hz(20 * 2 ** (10 * (1 - v)))) },
-  { i: P.LOCUT, label: "Thin", tip: "Lo-cut, the track's high-pass: turn up to thin it", show: (v) => (v < 0.005 ? "off" : hz(20 * 2 ** (10 * v))) },
-  { i: P.SEND, label: "Space", tip: "How much goes to Space, the shared reverb and delay", show: (v) => `${Math.round(v * 100)}%` },
-  { i: P.GAIN, label: "Level", tip: "The track's level", show: (v) => (v < 0.001 ? "-inf" : `${(20 * Math.log10(v)).toFixed(1)} dB`) },
+/** A card's knobs after Tone: track params that sound on every FM and analog voice, with how each reads out. */
+const MACROS: { i: number; label: string; tip: string; rest: number; show(v: number): string }[] = [
+  { i: P.SEND, label: "Space", tip: "How much goes to Space, the shared reverb and delay", rest: 0, show: (v) => `${Math.round(v * 100)}%` },
+  { i: P.GAIN, label: "Level", tip: "The track's level", rest: 0.7, show: (v) => (v < 0.001 ? "-inf" : `${(20 * Math.log10(v)).toFixed(1)} dB`) },
 ];
 /** How far an FM track's pad closes its low-pass at the far left: hi-cut 0.7, about 160 Hz. */
 const FM_DARK = 0.7;
@@ -51,6 +49,8 @@ export function Perform(props: {
   onParam(i: number, v: number): void;
   /** A pad or knob move on a track: heard now, kept as automation while recording if the track takes moves. */
   onPad(track: number, i: number, v: number): void;
+  /** A track's Tone knob turned: -1 dark, 0 the middle, 1 thin, null both filters open. Heard and kept as a pad's move is. */
+  onTone(track: number, x: number | null): void;
   /** The selected track's automation, with a lane taken out. */
   onLanes(lanes: Lane[]): void;
 }) {
@@ -86,7 +86,7 @@ export function Perform(props: {
           <Column key={k} track={tr} index={k} color={props.colors[k]} selected={props.selected === k} armed={props.armed.includes(k)}
             records={props.armed.length ? props.armed.includes(k) : props.selected === k}
             stutter={(s) => ({ on: held?.track === k && held.beats === s && props.repeat === s, ...hold(k, s) })}
-            onArm={(on) => props.onArm(k, on)} onSelect={() => props.onSelect(k)} onPad={(i, v) => props.onPad(k, i, v)} />
+            onArm={(on) => props.onArm(k, on)} onSelect={() => props.onSelect(k)} onPad={(i, v) => props.onPad(k, i, v)} onTone={(x) => props.onTone(k, x)} />
         ))}
       </div>
       <section className="perform" style={{ "--track": props.colors[props.selected] } as React.CSSProperties} aria-label={`Perform on ${t.name}`}>
@@ -127,11 +127,13 @@ export function Perform(props: {
 function Column(props: {
   track: TrackDoc; index: number; color: string; selected: boolean; armed: boolean; records: boolean;
   stutter(beats: number): { on: boolean } & Record<"onPointerDown" | "onPointerUp" | "onPointerCancel", (e: React.PointerEvent) => void>;
-  onArm(on: boolean): void; onSelect(): void; onPad(i: number, v: number): void;
+  onArm(on: boolean): void; onSelect(): void; onPad(i: number, v: number): void; onTone(x: number | null): void;
 }) {
   const { track: t } = props;
   const p = t.params;
   const analog = p[P.MODE] >= 0.5;
+  const tone = { hicut: p[P.HICUT], locut: p[P.LOCUT] };
+  const learn = useLearn();
   const pad = useRef<HTMLDivElement>(null);
   const drag = (e: React.PointerEvent) => {
     if (e.type === "pointerdown") (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
@@ -162,7 +164,14 @@ function Column(props: {
         <div className="puck" style={{ left: `${Math.min(Math.max(brightX, 0), 1) * 100}%`, top: `${(1 - p[P.LFO_CUT]) * 100}%` }} />
       </div>
       <div className="knobs desk-knobs">
-        {MACROS.map((m) => <Knob key={m.i} index={m.i} label={m.label} tip={`${m.tip} · ${t.name}`} value={p[m.i]} show={m.show} onChange={(v) => props.onPad(m.i, v)} />)}
+        <Knob label="Tone" tip={`Left darkens (closes the hi-cut), right thins (opens the lo-cut), a double click clears both · ${t.name}`} x={(toneAt(tone) + 1) / 2} rest={0.5}
+          lit={[[0.5 - tone.hicut / 2, 0.5], [0.5, 0.5 + tone.locut / 2]]} says={toneSays(tone)} armed={!!learn.armed?.tone} arm={armTone}
+          onChange={(x) => props.onTone(Math.abs(x - 0.5) < 0.01 ? 0 : x * 2 - 1)} onRest={() => props.onTone(null)} />
+        {MACROS.map((m) => {
+          const [lo, hi] = RANGES[m.i], x = Math.min(Math.max((p[m.i] - lo) / (hi - lo), 0), 1), turn = (to: number) => props.onPad(m.i, lo + to * (hi - lo));
+          return <Knob key={m.i} label={m.label} tip={`${m.tip} · ${t.name}`} x={x} rest={0} lit={[[0, x]]} says={m.show(p[m.i])}
+            armed={!learn.armed?.plug && !learn.armed?.tone && learn.armed?.i === m.i} arm={() => arm(m.i, false, m.label)} onChange={turn} onRest={() => turn(m.rest)} />;
+        })}
       </div>
       <div className="seg stut" role="group" aria-label={`Stutter ${t.name} alone`}>
         {STUTTERS.map((s) => {
@@ -179,26 +188,31 @@ function Column(props: {
  * Drag up (or right), the arrows or the wheel a step, a double click back to its rest. While MIDI learn is on,
  * touching it arms it for the next knob you move.
  */
-function Knob(props: { index: number; label: string; tip: string; value: number; show(v: number): string; onChange(v: number): void }) {
-  const [lo, hi] = RANGES[props.index];
-  const x = Math.min(Math.max((props.value - lo) / (hi - lo), 0), 1);
+function Knob(props: {
+  label: string; tip: string; says: string;
+  /** Where it points, and where its zero mark is, 0..1 of its travel. */
+  x: number; rest: number;
+  /** The lit parts of its rim, from and to. */
+  lit: [number, number][];
+  armed: boolean; arm(): void; onChange(x: number): void; onRest(): void;
+}) {
+  const { x } = props;
   const learn = useLearn();
-  const armed = !learn.armed?.plug && learn.armed?.i === props.index;
-  const set = (t: number) => props.onChange(lo + Math.min(Math.max(t, 0), 1) * (hi - lo));
+  const set = (to: number) => props.onChange(Math.min(Math.max(to, 0), 1));
+  const deg = (at: number) => -SWEEP + at * 2 * SWEEP;
   const from = useRef<{ y: number; x: number; v: number } | null>(null);
-  const deg = -SWEEP + x * 2 * SWEEP;
-  const [px, py] = dialAt(13, deg);
+  const [px, py] = dialAt(13, deg(x));
   return (
-    <div className={learn.on ? (armed ? "desk-knob knob learn armed" : "desk-knob knob learn") : "desk-knob knob"} title={props.tip}>
+    <div className={learn.on ? (props.armed ? "desk-knob knob learn armed" : "desk-knob knob learn") : "desk-knob knob"} title={props.tip}>
       <span className="desk-label">{props.label}</span>
       <svg className="desk-dial" viewBox="0 0 48 48" role="slider" tabIndex={0} aria-label={props.label} aria-valuemin={0} aria-valuemax={100}
-        aria-valuenow={Math.round(x * 100)} aria-valuetext={props.show(props.value)}
-        onPointerDown={(e) => { if (e.button !== 0) return; e.preventDefault(); arm(props.index, false, props.label); e.currentTarget.setPointerCapture(e.pointerId); e.currentTarget.focus({ preventScroll: true }); from.current = { y: e.clientY, x: e.clientX, v: x }; }}
+        aria-valuenow={Math.round(x * 100)} aria-valuetext={props.says}
+        onPointerDown={(e) => { if (e.button !== 0) return; e.preventDefault(); props.arm(); e.currentTarget.setPointerCapture(e.pointerId); e.currentTarget.focus({ preventScroll: true }); from.current = { y: e.clientY, x: e.clientX, v: x }; }}
         onPointerMove={(e) => { const f = from.current; if (f) set(f.v + ((f.y - e.clientY) + (e.clientX - f.x)) / THROW * (e.shiftKey ? 0.25 : 1)); }}
         onPointerUp={() => { from.current = null; }} onPointerCancel={() => { from.current = null; }}
-        onDoubleClick={() => set(props.index === P.GAIN ? 0.7 : 0)}
+        onDoubleClick={props.onRest}
         onWheel={(e) => set(x + (e.deltaY < 0 ? 0.02 : -0.02))}
-        onFocus={() => arm(props.index, false, props.label)}
+        onFocus={props.arm}
         onKeyDown={(e) => {
           const d = e.key === "ArrowUp" || e.key === "ArrowRight" ? 0.05 : e.key === "ArrowDown" || e.key === "ArrowLeft" ? -0.05 : 0;
           if (d) { e.preventDefault(); set(x + d); }
@@ -206,15 +220,15 @@ function Knob(props: { index: number; label: string; tip: string; value: number;
         <defs><radialGradient id="desk-mocha" cx="40%" cy="32%" r="70%"><stop offset="0" stopColor="var(--mocha-hi)" /><stop offset="1" stopColor="var(--mocha-lo)" /></radialGradient></defs>
         <path className="rim" d={arc(22, -SWEEP, SWEEP)} />
         {Array.from({ length: 11 }, (_, i) => {
-          const a = -SWEEP + (i / 10) * 2 * SWEEP, [x0, y0] = dialAt(17.5, a), [x1, y1] = dialAt(20, a);
-          return <line key={i} className={i === 0 ? "tick zero" : "tick"} x1={x0} y1={y0} x2={x1} y2={y1} />;
+          const a = deg(i / 10), [x0, y0] = dialAt(17.5, a), [x1, y1] = dialAt(20, a);
+          return <line key={i} className={i === props.rest * 10 ? "tick zero" : "tick"} x1={x0} y1={y0} x2={x1} y2={y1} />;
         })}
-        {x > 0.002 && <path className="travel" d={arc(22, -SWEEP, deg)} />}
+        {props.lit.map(([a, b], i) => b - a > 0.002 && <path key={i} className="travel" d={arc(22, deg(a), deg(b))} />)}
         <circle className="body" cx={24} cy={24} r={15} />
         <circle className="cap" cx={24} cy={24} r={10} />
         <line className="pointer" x1={24} y1={24} x2={px} y2={py} />
       </svg>
-      <span className="desk-val">{props.show(props.value)}</span>
+      <span className="desk-val">{props.says}</span>
     </div>
   );
 }
@@ -279,7 +293,7 @@ function Learn() {
     {l.on && <span className="dim keys-help">{l.armed ? `Move a knob for ${l.armed.label}…` : "Touch a slider or knob…"}</span>}
     <ul className="learn-map" aria-label="MIDI mappings">
       {l.map.map((m) => (
-        <li key={m.cc}>CC {m.cc} → {m.plug ? `plugin slider ${m.plug.id}` : paramName(m.i)}
+        <li key={m.cc}>CC {m.cc} → {m.plug ? `plugin slider ${m.plug.id}` : m.tone ? "tone" : paramName(m.i)}
           {l.on && <button className="ghost" onClick={() => forget(m.cc)} title={`Forget CC ${m.cc}`} aria-label={`Forget CC ${m.cc}`}>×</button>}
         </li>
       ))}

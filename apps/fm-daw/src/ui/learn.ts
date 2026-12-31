@@ -6,9 +6,10 @@ import { useSyncExternalStore } from "react";
 import { arr, bool, check, int, num, obj, opt, type Of } from "@rustybuns/util/guard";
 import { NPARAMS, OP_FIELDS, P, RANGES } from "../engine/params.ts";
 
+// `tone`: Perform's Tone knob (../tone.ts), two params at once; `i` is then the hi-cut's.
 /** A plugin track's slider (#5265): the plugin's parameter id and its travel; `i` is then unused. */
 const PLUG = obj({ id: int(0, 2 ** 32 - 1), lo: num(-1e300, 1e300), hi: num(-1e300, 1e300) });
-const MAPPING = obj({ cc: int(0, 119), i: int(0, NPARAMS - 1), log: bool(false), plug: opt(PLUG) });
+const MAPPING = obj({ cc: int(0, 119), i: int(0, NPARAMS - 1), log: bool(false), plug: opt(PLUG), tone: opt(bool()) });
 export type Mapping = Of<typeof MAPPING>;
 const MAP = arr(MAPPING, 120, { drop: true });
 
@@ -32,7 +33,7 @@ export function ccValue(m: Mapping, x: number): number {
 
 /** One CC drives one param: learning a CC (or a param) again replaces the old pairing. */
 export function learn(map: Mapping[], m: Mapping): Mapping[] {
-  const same = (x: Mapping) => (x.plug || m.plug ? x.plug?.id === m.plug?.id : x.i === m.i);
+  const same = (x: Mapping) => (x.plug || m.plug ? x.plug?.id === m.plug?.id : x.i === m.i && !x.tone === !m.tone);
   return [...map.filter((x) => x.cc !== m.cc && !same(x)), m].sort((a, b) => a.cc - b.cc);
 }
 
@@ -45,7 +46,7 @@ export function loadMap(): Mapping[] {
 function saveMap(map: Mapping[]) { try { localStorage.setItem(KEY, JSON.stringify(map)); } catch { /* private window: this session only */ } }
 
 // The learn state the sliders and the MIDI handler share.
-export interface LearnState { on: boolean; armed: { i: number; log: boolean; label: string; plug?: Mapping["plug"] } | null; map: Mapping[] }
+export interface LearnState { on: boolean; armed: { i: number; log: boolean; label: string; plug?: Mapping["plug"]; tone?: boolean } | null; map: Mapping[] }
 let state: LearnState = { on: false, armed: null, map: DEFAULT_MAP };
 let loaded = false;
 const subs = new Set<() => void>();
@@ -62,6 +63,8 @@ export function useLearn(): LearnState {
 }
 export function setLearning(on: boolean) { set({ on, armed: null }); }
 export function arm(i: number, log: boolean, label: string) { if (state.on) set({ armed: { i, log, label } }); }
+/** Arms Perform's Tone knob. */
+export function armTone() { if (state.on) set({ armed: { i: P.HICUT, log: false, label: "Tone", tone: true } }); }
 /** Arms a plugin track's slider: parameter `id`, from `lo` to `hi`. */
 export function armPlugin(id: number, lo: number, hi: number, label: string) { if (state.on) set({ armed: { i: 0, log: false, label, plug: { id, lo, hi } } }); }
 export function forget(cc: number) { const map = learnState().map.filter((m) => m.cc !== cc); saveMap(map); set({ map }); }
@@ -70,15 +73,17 @@ export function forget(cc: number) { const map = learnState().map.filter((m) => 
  * A CC came in. While learning with a slider armed, pair them and return null;
  * otherwise return the param and value it drives, or null if it's unmapped.
  */
-export function onCc(cc: number, x: number): { i: number; v: number } | { plug: number; v: number } | null {
+export function onCc(cc: number, x: number): { i: number; v: number } | { plug: number; v: number } | { tone: number } | null {
   const s = learnState();
   if (s.on && s.armed) {
-    const map = learn(s.map, { cc, i: s.armed.i, log: s.armed.log, ...(s.armed.plug ? { plug: s.armed.plug } : {}) });
+    const map = learn(s.map, { cc, i: s.armed.i, log: s.armed.log, ...(s.armed.plug ? { plug: s.armed.plug } : {}), ...(s.armed.tone ? { tone: true } : {}) });
     saveMap(map);
     set({ map, armed: null });
     return null;
   }
   const m = s.map.find((m) => m.cc === cc);
   if (!m) return null;
+  // a CC has no exact middle (63 and 64 of 127 straddle it): both are twelve o'clock
+  if (m.tone) { const at = Math.min(Math.max(x, 0), 1) * 2 - 1; return { tone: Math.abs(at) < 0.01 ? 0 : at }; }
   return m.plug ? { plug: m.plug.id, v: ccValue(m, x) } : { i: m.i, v: ccValue(m, x) };
 }

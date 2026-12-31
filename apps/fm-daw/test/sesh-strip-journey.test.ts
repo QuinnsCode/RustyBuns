@@ -3,37 +3,18 @@
 // one sesh through the real World (world-kit.ts, behind a socket here: plain vite has none). Both are listed, the
 // track one picks shows their dot on the other's track list, and a line said in the strip reaches the other's strip. The
 // sesh's maker names themself at the top of the chat box, deletes a line for both, and finds the box as wide as they left it.
-import { afterAll, expect, setDefaultTimeout, test } from "bun:test";
+import { expect, setDefaultTimeout, test } from "bun:test";
 import { load, openTab, until } from "../../../scripts/chrome.ts";
 import { chrome, hasChrome, useBrowser, vite } from "./browser-kit.ts";
-import { setup, useWorld, type Sock } from "./world-kit.ts";
+import { worldBridge } from "./world-bridge.ts";
+import { useWorld } from "./world-kit.ts";
 
 setDefaultTimeout(120_000); // slow: two Chrome tabs boot the QDAW page through vite and share one World
 useBrowser();
 useWorld();
 
-/** The sesh's World behind a real socket: each page's /ws is sent here. */
-let room: ReturnType<typeof setup> | null = null;
-let joined: Promise<unknown> = Promise.resolve(), people = 0;
-const bridge = Bun.serve<{ query: string; sock: Promise<Sock> | null }, never>({
-  port: 0, hostname: "127.0.0.1",
-  fetch: (req, server) => (server.upgrade(req, { data: { query: new URL(req.url).search.slice(1), sock: null } }) ? undefined : new Response("no", { status: 400 })),
-  websocket: {
-    open(ws) {
-      // one join at a time: the newest socket the World holds is this one
-      ws.data.sock = joined.then(async () => {
-        const { join } = await (room ??= setup({ LEAVE_GRACE_MS: "0" }, "sesh-strip")), { ws: sock } = await join({ "X-User-Id": `u${++people}` }, "", ws.data.query);
-        for (const m of sock.sent) ws.send(JSON.stringify(m));
-        sock.send = (m: string) => void ws.send(m);
-        return sock;
-      });
-      joined = ws.data.sock;
-    },
-    async message(ws, raw) { const sock = await ws.data.sock; if (sock && room) (await room).world.webSocketMessage(sock, typeof raw === "string" ? raw : new Uint8Array(raw).buffer); },
-    async close(ws) { const sock = await ws.data.sock; if (sock && room) (await room).leave(sock); },
-  },
-});
-afterAll(() => void bridge.stop(true));
+/** The World behind a real socket: each page's /ws is sent here. */
+const bridge = worldBridge();
 
 test.skipIf(!hasChrome)("two people in one sesh: both listed, one's track shows their dot on the other's, and a line reaches the other", async () => {
   const amy = await openTab(chrome.cdp, { w: 1440, h: 900 }, false, true), bo = await openTab(chrome.cdp, { w: 1440, h: 900 }, false, true);

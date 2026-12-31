@@ -1,6 +1,7 @@
 // One track's sound: FM (algorithm, four operators), analog (saws and sub,
 // filter, LFO), a plucked string, a struck bar or blown brass, then the drum-ish extras
 // (pitch envelope, noise) and the mix.
+import { useRef } from "react";
 import { ALGOS, OPS, P, LFO_DIV_LABELS } from "../engine/params.ts";
 import type { TrackDoc } from "../project.ts";
 import { SOUNDS, type Sound } from "../sounds.ts";
@@ -10,7 +11,8 @@ import { Slider } from "./Slider.tsx";
 export function PatchEditor(props: {
   track: TrackDoc;
   color: string;
-  onParam(i: number, v: number): void;
+  /** `group`: changes with the same one are one undo step (a "drag:" group: one gesture, however long it pauses); left out, a param's own. */
+  onParam(i: number, v: number, group?: string): void;
   onRandom(): void;
   onReset(): void;
   onAudition(): void;
@@ -121,8 +123,10 @@ export function PatchEditor(props: {
 }
 
 /** The old machine's own knobs over the patch below (src/machine-knobs.ts): one move sets every value behind it. */
-function MachineKnobs({ voice, p, onParam }: { voice: MachineVoice; p: number[]; onParam(i: number, v: number): void }) {
+function MachineKnobs({ voice, p, onParam }: { voice: MachineVoice; p: number[]; onParam(i: number, v: number, group: string): void }) {
   const STEPS = 1000;
+  /** The move being made: a knob changes several params, and one move of it is one undo step. */
+  const move = useRef("");
   return (
     <div className="voice machine-knobs">
       <fieldset className="op carrier">
@@ -136,7 +140,8 @@ function MachineKnobs({ voice, p, onParam }: { voice: MachineVoice; p: number[];
               <span className="silk">{k.label}</span>
               <input type="range" min={0} max={STEPS} step={1} aria-label={`${voice.name} ${k.label}`}
                 value={Math.round(Math.min(Math.max(toPos(v), 0), 1) * STEPS)}
-                onChange={(e) => { for (const [i, x] of k.set(p, fromPos(Number(e.currentTarget.value) / STEPS))) onParam(i, x); }} />
+                onPointerDown={() => { move.current = `drag:knob:${performance.now()}`; }} onKeyDown={() => { move.current = ""; }}
+                onChange={(e) => { for (const [i, x] of k.set(p, fromPos(Number(e.currentTarget.value) / STEPS))) onParam(i, x, move.current || `knob:${k.label}`); }} />
               <output>{k.format(v)}</output>
             </label>
           );

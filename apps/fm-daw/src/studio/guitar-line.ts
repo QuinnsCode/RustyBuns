@@ -1,8 +1,8 @@
 // The jam room's guitars, the browser half of src/guitar.ts: your input out to each listener who asks, each player's
-// in from them, and every guitar (yours too, so you hear what they hear) through its track's amp on Q Amp's audio
-// thread, then your mutes, then placed where its player stands. Signals go through the sesh's World (`send`).
-// Over budget (src/guitar.ts sendWet), a guitar coming in is asked for wet: its player swaps their amp's output onto
-// that call (replaceTrack, no new offer) and its amp here is bypassed.
+// in from them, and every guitar (yours too, so you hear what they hear) through its track's whole stack: what's at its
+// front on a Q Amp node of the guitar's own, the rest joined after it by a pump (src/ui/stack-pump.ts), then your mutes, then placed where its player stands. Signals go through the sesh's World (`send`).
+// Over budget (src/guitar.ts sendWet), a guitar coming in is asked for wet: its player swaps their stack's output onto
+// that call (replaceTrack, no new offer) and nothing of the stack runs here.
 // A call plays outside FM DAW's audio thread, where the sesh's desk is. So each guitar's chain follows its player's
 // channel on that desk from here: `desk` sets its level (gain, fader, mute, solo), and `sendsTo` taps it after that
 // level into the audio thread's aux buses, where Space and the aux 2 return play what the channel sends them.
@@ -12,8 +12,11 @@ import { GLASS_HZ, GLASS_LEVEL, heardThrough, MONITOR_LEVEL, type Booth } from "
 import shapeWorkletUrl from "./shape-worklet.ts?worker&url";
 import type { EqDoc } from "../engine/eq.ts";
 import type { AmpSettings, ToAmp } from "../amp/messages.ts";
+import { guitarRig } from "../amp/stack-rig.ts";
 import { getJson } from "@rustybuns/util/http";
 import { check, num, obj, oneOf } from "@rustybuns/util/guard";
+import type { StackDevice, Stacked } from "../stack.ts";
+import { ampNodes, StackPump, type StackDeps } from "../ui/stack-pump.ts";
 import { limiter, PEER_DEFAULT } from "./limiter.ts";
 import { IceReply, lagMs, otherEnd, OVER_S, sendWet, STUN, tuneOpus, type IceServer, type Lag, type Line, type RtcServer, type Signal } from "../guitar.ts";
 
@@ -26,10 +29,10 @@ export const askIce = async (): Promise<IceReply> => (await getJson("/ice", IceR
 const BITRATE = 128_000;
 
 /**
- * One guitar's sound here: its dry input, the amp, its level (your mute times its channel on the desk), its aux sends
+ * One guitar's sound here: its dry input, the amp, the rest of its stack (`rest`, joined by the pump under `slot`) into `played`, its level (your mute times its channel on the desk), its aux sends
  * taken after that level, and where it stands (yours isn't placed).
  */
-interface Chain { src: MediaStreamAudioSourceNode | null; amp: AudioWorkletNode; shape: AudioWorkletNode; gain: GainNode; sends: GainNode[]; pan: PannerNode | null; limit: ReturnType<typeof limiter> | null; settings: string; asked: AmpSettings | null; level: number; strip: Strip; tag: HTMLAudioElement | null; tap: MediaStreamAudioDestinationNode | null; meter: AnalyserNode; ears: Ears | null; at: { x: number; z: number } | null }
+interface Chain { src: MediaStreamAudioSourceNode | null; amp: AudioWorkletNode; slot: number; rest: AudioNode[]; played: GainNode; shape: AudioWorkletNode; gain: GainNode; sends: GainNode[]; pan: PannerNode | null; limit: ReturnType<typeof limiter> | null; settings: string; asked: { settings: AmpSettings; after?: StackDevice[] } | null; level: number; strip: Strip; tag: HTMLAudioElement | null; tap: MediaStreamAudioDestinationNode | null; meter: AnalyserNode; ears: Ears | null; at: { x: number; z: number } | null }
 /** Someone else's guitar after its panner: through the control room's glass (a low pass and a level), and its feed to the main monitors (booth-ears.ts). */
 interface Ears { glass: BiquadFilterNode; through: GainNode; monitors: GainNode }
 /** A channel as a call plays it (src/desk.ts `callStrip`): its level, each aux send 0 to 1, and its Shape (left out: flat). */
@@ -60,13 +63,35 @@ export class GuitarLine {
   private buses: ChannelMergerNode | null = null;
   /** Each player's channel as last set, kept for a chain that comes up after it (a call still connecting). */
   private strips = new Map<Who, Strip>();
+  /** What each guitar plays after its front, by its chain's slot: an empty one is free. */
+  private stacks: Stacked[] = [];
+  private pump: StackPump;
   /** `to` is where every guitar ends up: the speakers, or a meter in a test. `servers` says which servers a call may use. */
   /** The listener's ceiling for anyone else's guitar, dBFS (limiter.ts). */
   private peerDb = PEER_DEFAULT;
-  constructor(private ctx: AudioContext, private send: (to: number, line: Line, s: Signal) => void, private to: AudioNode = ctx.destination, private servers: () => Promise<IceReply> = askIce) {
+  constructor(private ctx: AudioContext, private send: (to: number, line: Line, s: Signal) => void, web: StackDeps["web"], private to: AudioNode = ctx.destination, private servers: () => Promise<IceReply> = askIce) {
     this.ready = Promise.all([ctx.audioWorklet.addModule(ampWorkletUrl), ctx.audioWorklet.addModule(shapeWorkletUrl)]).then(() => {});
+    this.pump = new StackPump({ web, amp: ampNodes(ctx, ampWorkletUrl), onChanges: () => {}, chain: (slot, nodes) => this.join(slot, nodes) });
     void this.iceServers();
   }
+
+  /** The rest of a guitar's stack, in order, between its amp and its level. */
+  private join(slot: number, nodes: unknown[]) {
+    const c = [...this.chains.values()].find((x) => x.slot === slot);
+    if (!c) return;
+    c.amp.disconnect(c.rest[0] ?? c.played);
+    for (const n of c.rest) n.disconnect();
+    c.rest = nodes.filter((n) => n instanceof AudioNode);
+    c.rest.reduce<AudioNode>((from, n) => from.connect(n), c.amp).connect(c.played);
+  }
+  /** What `slot` plays after its front, told to the pump when it's new. */
+  private after(slot: number, stack: StackDevice[] | undefined) {
+    if (this.stacks[slot]?.stack === stack) return;
+    this.stacks[slot] = stack ? { stack } : {};
+    this.pump.sync({ tracks: this.stacks });
+  }
+  /** The devices joined after the front of `who`'s stack now, by id in order. */
+  joined(who: Who): string[] { const c = this.chains.get(who); return c ? this.pump.joined(c.slot) : []; }
 
   /** Asked once and kept until half its pass is gone; a reply with no ttl (STUN alone) is asked again in a minute. */
   private iceServers(): Promise<IceServer[]> {
@@ -130,7 +155,7 @@ export class GuitarLine {
     this.wet.add(peer);
     this.send(peer, "in", { k: "wet" });
     const c = this.chains.get(peer);
-    if (c?.asked) { c.settings = ""; this.set(peer, c.asked); }
+    if (c?.asked) { c.settings = ""; this.set(peer, c.asked.settings, c.asked.after); }
   }
   /** They left: every call with them goes. */
   gone(peer: number) { const c = this.calls.get(key(peer, "out")); if (c) this.hang(c); this.stopHearing(peer); }
@@ -157,13 +182,14 @@ export class GuitarLine {
     }
   }
 
-  /** What `who`'s guitar plays through (a new amp or knob is sent on; the same settings are not). */
-  set(who: Who, settings: AmpSettings) {
+  /** What `who`'s guitar plays through (a new amp or knob is sent on; the same settings are not): `settings`, then what follows the front rig of the stack `after`. */
+  set(who: Who, settings: AmpSettings, after?: StackDevice[]) {
     const c = this.chains.get(who);
     if (!c) return;
-    c.asked = settings;
-    // a guitar coming in wet went through its player's amp already
-    const run = typeof who === "number" && this.wet.has(who) ? { ...settings, bypass: true } : settings, k = JSON.stringify(run);
+    c.asked = { settings, after };
+    // a guitar coming in wet went through its player's stack already
+    const wet = typeof who === "number" && this.wet.has(who), run = wet ? guitarRig(undefined) : settings, k = JSON.stringify(run);
+    this.after(c.slot, wet ? undefined : after);
     if (c.settings === k) return;
     c.settings = k;
     c.amp.port.postMessage({ t: "set", settings: run } satisfies ToAmp);
@@ -246,7 +272,7 @@ export class GuitarLine {
   private metered(who: Who, v: unknown) {
     const m = check(Meter, v);
     if (!m || !this.chains.has(who)) return;
-    this.loads.set(who, m.load);
+    this.loads.set(who, m.load + this.pump.meter(this.chains.get(who)?.slot).load);
     const now = this.ctx.currentTime, pick = sendWet(this.loads, this.wet);
     if (pick === null) { this.overSince = null; return; }
     this.overSince ??= now;
@@ -254,13 +280,13 @@ export class GuitarLine {
     this.overSince = null;
     this.wetFrom(pick);
   }
-  /** A listener asked for your amp's output: it goes out on their call in place of your dry input. */
+  /** A listener asked for your stack's output: it goes out on their call in place of your dry input. */
   private async goWet(peer: number) {
     const c = this.calls.get(key(peer, "out")), me = this.chains.get("me");
     if (!c || !me) return;
     if (!me.tap) {
       me.tap = new MediaStreamAudioDestinationNode(this.ctx, { channelCount: 1, channelCountMode: "explicit" });
-      me.amp.connect(me.tap);
+      me.played.connect(me.tap);
     }
     const track = me.tap.stream.getAudioTracks()[0];
     for (const tx of c.pc.getSenders()) if (tx.track?.kind === "audio") await tx.replaceTrack(track).catch(() => {});
@@ -332,7 +358,8 @@ export class GuitarLine {
     amp.port.onmessage = (e: MessageEvent<unknown>) => this.metered(who, e.data);
     // the channel's Shape after the amp, as the desk's audio thread runs it on a player's channel (shape-worklet.ts)
     const shape = new AudioWorkletNode(ctx, "q-shape", { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2] });
-    amp.connect(shape).connect(gain);
+    const played = new GainNode(ctx, { channelCount: 2, channelCountMode: "explicit" });
+    amp.connect(played).connect(shape).connect(gain);
     // someone else's guitar through the listener's limiter, so a cranked amp or fader can't blow past the band
     const limit = who === "me" ? null : limiter(ctx, this.peerDb);
     const out = limit ? gain.connect(limit.node) : gain;
@@ -357,7 +384,10 @@ export class GuitarLine {
     src.connect(amp);
     // how hard it's played, before any amp or fader: what a player's strumming hand follows on every page
     src.connect(meter);
-    const c: Chain = { src, amp, shape, gain, sends, pan, limit, settings: "", asked: null, level: 1, strip: PLAIN, tag, tap: null, meter, ears, at: null };
+    const taken = new Set([...this.chains.values()].map((x) => x.slot));
+    let slot = 0;
+    while (taken.has(slot)) slot++;
+    const c: Chain = { src, amp, slot, rest: [], played, shape, gain, sends, pan, limit, settings: "", asked: null, level: 1, strip: PLAIN, tag, tap: null, meter, ears, at: null };
     this.chains.set(who, c);
     this.play(c, this.strips.get(who) ?? PLAIN);
   }
@@ -377,9 +407,10 @@ export class GuitarLine {
     if (!c) return;
     this.chains.delete(who);
     this.loads.delete(who);
+    this.after(c.slot, undefined);
     c.amp.port.onmessage = null;
     for (const t of c.tap?.stream.getTracks() ?? []) t.stop();
-    c.src?.disconnect(); c.meter.disconnect(); c.amp.disconnect(); c.shape.disconnect(); c.gain.disconnect(); c.limit?.node.disconnect(); c.pan?.disconnect();
+    c.src?.disconnect(); c.meter.disconnect(); c.amp.disconnect(); c.played.disconnect(); c.shape.disconnect(); c.gain.disconnect(); c.limit?.node.disconnect(); c.pan?.disconnect();
     if (c.ears) { c.ears.glass.disconnect(); c.ears.through.disconnect(); c.ears.monitors.disconnect(); }
     for (const s of c.sends) s.disconnect();
     if (c.tag) c.tag.srcObject = null;
