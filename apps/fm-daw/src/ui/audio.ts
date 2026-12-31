@@ -21,9 +21,9 @@ export class AudioOut {
   readonly heard: AnalyserNode;
   /** Each page plugin's own sound, before its fader, on its track's channel: the engine's fourth input, sent to the sesh (src/studio/plugin-line.ts). */
   readonly webTaps: ChannelMergerNode;
-  /** Each track's FM sound bound for a web effect (src/ui/wam.ts), a channel a track: the engine's second output. */
+  /** Each track's FM sound bound for a web effect (src/ui/wam.ts), two channels a track (2t, 2t + 1): the engine's second output. */
   readonly inserts: ChannelSplitterNode;
-  /** What each track's web effect hears: its channel of `inserts`, and a page plugin's sound when the track has one (#5551). */
+  /** What each track's web effect hears: its two channels of `inserts`, and a page plugin's sound when the track has one (#5551). */
   readonly fxIn: GainNode[];
   /** Each page plugin's own sound, before its fader: on to `webPost`, or into its track's effect while it has one. */
   readonly webIn: GainNode[];
@@ -46,9 +46,14 @@ export class AudioOut {
     node.connect(this.heard, 2);
     this.webTaps = new ChannelMergerNode(ctx, { numberOfInputs: TRACKS });
     this.webTaps.connect(node, 0, 3);
-    this.inserts = new ChannelSplitterNode(ctx, { numberOfOutputs: TRACKS });
+    this.inserts = new ChannelSplitterNode(ctx, { numberOfOutputs: 2 * TRACKS });
     node.connect(this.inserts, 1);
-    this.fxIn = Array.from({ length: TRACKS }, (_, t) => { const g = new GainNode(ctx); this.inserts.connect(g, t); return g; });
+    this.fxIn = Array.from({ length: TRACKS }, (_, t) => {
+      const g = new GainNode(ctx), both = new ChannelMergerNode(ctx, { numberOfInputs: 2 });
+      this.inserts.connect(both, 2 * t, 0); this.inserts.connect(both, 2 * t + 1, 1);
+      both.connect(g);
+      return g;
+    });
     this.returns = new ChannelMergerNode(ctx, { numberOfInputs: 2 * TRACKS });
     this.returns.connect(node, 0, 4);
     const stereo = { channelCount: 2, channelCountMode: "explicit", channelInterpretation: "speakers" } as const;
@@ -97,9 +102,9 @@ export class AudioOut {
     const ctx = new AudioContext({ latencyHint: latency });
     await ctx.audioWorklet.addModule(workletUrl);
     // inputs: yours (a guitar or mic), nothing (it was the page's own plugins, which come back on the returns now), the aux sends of guitars heard on calls (CALL_SENDS), the
-    // page's plugins one track a channel, and the page's returns (two channels a track: web effects and page plugins). Outputs: the mix, each track's sound for its web effect, a channel each,
+    // page's plugins one track a channel, and the page's returns (two channels a track: web effects and page plugins). Outputs: the mix, each track's sound for its web effect, two channels each,
     // and the channel being listened to (mono), for its Shape's spectrum
-    const node = new AudioWorkletNode(ctx, "fm-daw", { numberOfInputs: 5, numberOfOutputs: 3, outputChannelCount: [2, TRACKS, 1] });
+    const node = new AudioWorkletNode(ctx, "fm-daw", { numberOfInputs: 5, numberOfOutputs: 3, outputChannelCount: [2, 2 * TRACKS, 1] });
     node.port.onmessage = (e: MessageEvent<FromWorklet>) => onMessage(e.data);
     const to = speakers(ctx);
     node.connect(to);

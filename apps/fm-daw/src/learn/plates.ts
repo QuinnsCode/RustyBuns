@@ -133,6 +133,10 @@ const D: Record<string, (o?: string) => string> = {
   faders: (o) => map([0, 1, 2, 3], (i) => { const x = 48 + i * 48, y = [44, 62, 88, 74][i]!; return P(`M${x} 22V112`, "k th") + Re(x - 13, y - 8, 26, 16, 4, i === 0 ? "k fc" : "k bt") + (o === "top" ? P("M20 30H220", "c ds") : ""); }),
   pan: () => spkBox(20, 74, 34, 48) + spkBox(186, 74, 34, 48) + P("M44 66 C80 16 160 16 196 66", "k th ds") + Ci(120, 30, 8, "fc") + Ci(76, 44, 6, "ft") + Ci(164, 44, 6, "ft") + P("M120 126V100M112 108L120 98L128 108"),
   bell: (o) => P("M20 70H220", "k th ds") + (o === "cut" ? P("M20 70 C100 70 104 70 112 100 C116 116 124 116 128 100 C136 70 140 70 220 70", "t") + Ci(120, 112, 6, "fc") : P("M20 44 C64 44 70 70 96 70 C112 70 124 52 140 52 C156 52 164 70 176 58 C190 40 200 36 220 36", "t") + Ci(48, 46, 6, "fc") + Ci(140, 52, 6, "fc") + Ci(196, 38, 6, "fc")),
+  squeeze: (o) => o === "two"
+    ? P("M14 72H226", "c ds") + map([0, 1, 2, 3], (i) => P(`M${22 + i * 26} 116V${[34, 60, 40, 66][i]}`, "k th") + P(`M${22 + i * 26} 116V${[62, 69, 64, 71][i]}`, "c")) + map([0, 1, 2, 3], (i) => Re(134 + i * 24, [40, 78, 54, 86][i]!, 14, 116 - [40, 78, 54, 86][i]!, 2, "k ds") + Re(134 + i * 24, [64, 74, 68, 76][i]!, 14, 116 - [64, 74, 68, 76][i]!, 2, "bt"))
+    : P("M40 120H200M40 120V16", "k th") + P("M40 120L144 16", "k th ds") + P("M40 120L96 64L200 38", "t") + Ci(96, 64, 6, "fc") + P("M168 24V42", "c") + arrow(168, 44, 90, "fc"),
+  room: () => Re(24, 14, 192, 112, 4, "k bt") + P("M56 112A64 64 0 0 1 184 112", "c ds") + Ci(120, 112, 6, "fk") + Ci(98, 84, 8, "fc") + Ci(150, 66, 7, "ft") + Ci(104, 30, 6, "ft") + map([0, 1, 2], (i) => Ci(104, 30, 11 + i * 6, "t th")),
   ear: () => P("M20 112H220", "k th") + map([24, 40, 62, 80, 74, 58, 40, 26, 14], (y, i) => Re(26 + i * 22, 112 - y, 14, y, 2, i % 3 ? "bt" : "bc")) + P("M22 104 C70 60 120 34 160 28 C184 26 200 34 218 50", "t ds"),
 };
 
@@ -147,6 +151,7 @@ export const PLATE: Readonly<Record<string, string>> = {
   "schematic-netlist": "schem", "layout-routing": "layout", "ground-planes": "plane", "fab-files": "fab", soldering: "solder", "board-test": "meter",
   microcontroller: "mcu", "adc-dac": "adc", firmware: "fw", midi: "midi",
   "mix-what": "faders", "mix-headroom": "faders:top", "mix-pan": "pan", "mix-ear": "ear", "mix-cut": "bell:cut", "mix-shape": "bell",
+  "mix-comp": "squeeze", "mix-comp-two": "squeeze:two", "mix-room": "room",
   guitar: "guitar", signal: "chain", gain: "meterbar", safe: "knob", pa: "pa", plugs: "xlr", rack: "rack", voice: "patch",
   wall: "patch", split: "pedals", loop: "loop", subs: "stack", sheet: "fab",
   amp: "amp", build: "swap", beat: "beat", mix: "decks", plan: "field",

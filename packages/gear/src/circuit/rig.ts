@@ -4,7 +4,8 @@
 // through a mic (cab.ts). Between the preamp and the power stage sits the effects
 // loop: machines (machines.ts) at the output rate, as on a real amp's send and
 // return. The chain is in slots (a pedalboard's): each slot runs as its own stage over
-// a block, timed (`loads`), and from the first stereo slot on every stage runs once per side.
+// a block, timed (`loads`), and from the first stereo slot on every stage runs once per side: every slot, while what
+// comes in is stereo itself (`process`'s `inputR`).
 // `Rig` streams block by block (the amp page's audio thread runs it); `runRig` does a whole buffer at once.
 import { Circuit, controlSlots, type Netlist } from "./mna.ts";
 import { Convolver, cabIR, type Mic } from "./cab.ts";
@@ -413,6 +414,37 @@ class PowerStage {
   }
 }
 
+/** `x` and all it holds, copied. What's shared inside it is shared in the copy. (An audio thread has no structuredClone.) */
+function copied(x: unknown, seen: Map<unknown, unknown>): unknown {
+  if (typeof x !== "object" || x === null) return x;
+  const was = seen.get(x);
+  if (was) return was;
+  if (x instanceof Float64Array || x instanceof Float32Array || x instanceof Int32Array || x instanceof Uint8Array) { const to = x.slice(); seen.set(x, to); return to; }
+  if (x instanceof Map) { const to = new Map(x); seen.set(x, to); return to; }
+  const to: object = Array.isArray(x) ? [] : Object.create(Object.getPrototypeOf(x));
+  pour(x, to, seen);
+  return to;
+}
+/**
+ * Everything `from` holds now, into `to`, one built the same way: a running stage's state for its other side. It fills
+ * what the constructors made, as a filter copied from nothing has a layout of its own, and one of those slows down
+ * every filter on the thread.
+ */
+function pour(from: object, to: object, seen = new Map<unknown, unknown>()): void {
+  seen.set(from, to);
+  const has = new Map<string, unknown>(Object.entries(to)), all: [string, unknown][] = Object.entries(from);
+  for (const [k, v] of all) {
+    const at = has.get(k);
+    const alike = typeof v === "object" && v !== null && typeof at === "object" && at !== null && !seen.has(v) && Object.getPrototypeOf(v) === Object.getPrototypeOf(at);
+    if (alike && v instanceof Float64Array && at instanceof Float64Array && v.length === at.length) { at.set(v); seen.set(v, at); }
+    else if (alike && !ArrayBuffer.isView(v) && !(v instanceof Map) && !(Array.isArray(v) && Array.isArray(at) && v.length !== at.length)) pour(v, at, seen);
+    else Reflect.set(to, k, copied(v, seen));
+  }
+}
+
+/** How alike two sides are (volts) before one plays for both again, and for how long (seconds). */
+const ALIKE = 1e-6, ALIKE_FOR = 1;
+
 /** One side's end of the rig: its power tubes, their filters, its cab. */
 interface Side { amp: PushPull; power: PowerStage; cab: Convolver | null }
 
@@ -429,6 +461,15 @@ export class Rig {
   /** Each slot's right-side copy, from the first stereo slot on. */
   private right: (Stage | null)[] = [];
   private split: number;
+  /** The slot a stereo machine starts the two sides at, when what comes in is mono. */
+  private fork: number;
+  /** What comes in is stereo: every slot runs once per side. */
+  private wide = false;
+  /** Another of each slot's stage, and of the end of the rig, new: what a second side is built from. */
+  private another: (() => Stage)[] = [];
+  private anotherEnd: () => Side;
+  /** Samples the two sides have come out alike, while `wide`. */
+  private alike = 0;
   private send: number;
   /** Links are numbered across the slots: each one's slot and its place in it. */
   private linkAt: [number, number][] = [];
@@ -463,13 +504,15 @@ export class Rig {
     const used = slots.reduce((n, s) => n + ("links" in s ? s.links : 0), 0);
     if (used !== spec.links.length) throw new Error(`the slots hold ${used} links, the rig has ${spec.links.length}`);
     const st = slots.findIndex((s) => "machine" in s && s.stereo);
-    this.split = st < 0 ? slots.length : st;
+    this.fork = st < 0 ? slots.length : st;
     this.tapIn = spec.tap === "in" || spec.tap === "both";
     this.tapOut = spec.tap === "out" || spec.tap === "both";
     if (this.tapIn && !("links" in (slots[0] ?? {}))) throw new Error("a part that takes a hand-over starts with links");
     if (this.tapOut && !("links" in (slots[slots.length - 1] ?? {}))) throw new Error("a part that hands over ends with links");
     // What the last rig had, to carry over: each stage once, by what it was built from.
     const same = prev && prev.sampleRate === sampleRate && prev.oversample === oversample;
+    this.wide = !!same && prev.wide;
+    this.split = this.wide ? 0 : this.fork;
     const pool = same ? prev.left.map((s, i) => ({ s, r: prev.right[i] })) : [];
     const take = (key: string) => { const at = pool.findIndex((p) => p.s.key === key); return at < 0 ? null : pool.splice(at, 1)[0]; };
     let li = 0;
@@ -490,7 +533,7 @@ export class Rig {
         const old = take(key);
         const l = old?.s instanceof LinkStage ? old.s.retune(links, blends, this.noise) : make();
         const r = !stereo ? null : old?.r instanceof LinkStage ? old.r.retune(links, blends, this.noise) : make();
-        this.left.push(l); this.right.push(r);
+        this.left.push(l); this.right.push(r); this.another.push(make);
         return;
       }
       const sp = sl.machine;
@@ -498,7 +541,8 @@ export class Rig {
       const old = take(`machine:${sp.kind}`);
       const reuse = (s: Stage | null | undefined) => (s instanceof MachineStage ? (s.m.set(sp), s) : null);
       this.left.push(reuse(old?.s) ?? make(false));
-      this.right.push(stereo ? reuse(old?.r) ?? make(i === this.split) : null);
+      this.another.push(() => make(false));
+      this.right.push(stereo ? reuse(old?.r) ?? make(i === this.fork) : null);
     });
     this.ms = new Float64Array(this.left.length + 1);
     const ir = spec.cab ? cabIR(spec.cab, sampleRate) : null;
@@ -506,15 +550,16 @@ export class Rig {
     // The same power tubes carry over too (their sag, the tremolo's phase), just replugged and retuned.
     this.outKey = JSON.stringify([out.pairs, out.sag]);
     const keep = same && prev.outKey === this.outKey ? prev.sides : [];
+    this.anotherEnd = () => ({ amp: new PushPull(out, this.sampleRateHi), power: new PowerStage(sampleRate, oversample), cab: ir ? new Convolver(ir) : null });
     const side = (k: number): Side => {
       const old = keep[k];
-      if (!old) return { amp: new PushPull(out, this.sampleRateHi), power: new PowerStage(sampleRate, oversample), cab: ir ? new Convolver(ir) : null };
+      if (!old) return this.anotherEnd();
       old.amp.setLoad(out.load);
       old.amp.setTrem(out.trem);
       if (!ir) old.cab = null; else if (old.cab) old.cab.set(ir); else old.cab = new Convolver(ir);
       return old;
     };
-    this.sides = this.split < slots.length ? [side(0), side(1)] : [side(0)];
+    this.sides = this.wide || this.split < slots.length ? [side(0), side(1)] : [side(0)];
   }
 
   private each(i: number, f: (s: LinkStage, k: number) => void): void {
@@ -558,8 +603,11 @@ export class Rig {
       s.m.set(sp);
       return s;
     })];
+    this.another = [this.another[0], ...specs.map((sp) => () => new MachineStage(machine(sp, this.sampleRate, this.machines)))];
     this.right = this.left.map(() => null);
-    this.split = this.left.length;
+    this.split = this.fork = this.left.length;
+    this.wide = false;
+    this.sides.length = 1;
     this.ms = new Float64Array(this.left.length + 1);
   }
 
@@ -588,27 +636,44 @@ export class Rig {
     for (const s of [this.left[i], this.right[i]]) if (s instanceof MachineStage && s.m.kind === spec.kind) s.m.set(spec);
   }
 
+  /** A second side from here on: a copy of the first as it plays now, so an echo or a squeeze goes on in both. */
+  private widen(): void {
+    for (let i = 0; i < this.fork; i++) { const r = this.another[i](); pour(this.left[i], r); this.right[i] = r; }
+    if (!this.sides[1]) { const end = this.anotherEnd(); pour(this.sides[0], end); this.sides[1] = end; }
+    this.split = 0; this.wide = true; this.alike = 0;
+  }
+  /** Back to one side up to the stereo slot, if there is one. */
+  private narrow(): void {
+    for (let i = 0; i < this.fork; i++) this.right[i] = null;
+    if (this.fork >= this.left.length) this.sides.length = 1;
+    this.split = this.fork; this.wide = false;
+  }
+
   /**
    * `n` samples from `input` (full scale ±1) to `output` (volts at the speaker). With `outputR`, the right
-   * side goes there: a copy of the left until a stereo slot. A part of a split rig (`tap`) takes and hands on
+   * side goes there: a copy of the left until a stereo slot. With `inputR`, that is the right side coming in: while it
+   * differs from the left the whole rig runs once per side (twice the work), and once again when the two come out alike. A part of a split rig (`tap`) takes and hands on
    * `n × oversample` oversampled volts instead.
    */
-  process(input: Float32Array | Float64Array, output: Float32Array | Float64Array, n = this.tapIn ? input.length / this.oversample : input.length, outputR?: Float32Array | Float64Array): void {
+  process(input: Float32Array | Float64Array, output: Float32Array | Float64Array, n = this.tapIn ? input.length / this.oversample : input.length, outputR?: Float32Array | Float64Array, inputR?: Float32Array | Float64Array): void {
+    if (inputR && !this.wide && !this.tapIn && !this.tapOut) for (let s = 0; s < n; s++) if (input[s] !== inputR[s]) { this.widen(); break; }
     if (this.bufL.length < n) { this.bufL = new Float64Array(n); this.bufR = new Float64Array(n); }
     const { left, right, ms, sides, split, send, power, tapIn, tapOut } = this, L = this.bufL, R = this.bufR, count = left.length;
     if (!tapIn) for (let s = 0; s < n; s++) L[s] = input[s] * this.inputVolts;
+    if (this.wide) for (let s = 0, r = inputR ?? input; s < n; s++) R[s] = r[s] * this.inputVolts;
     const looped = send < count;
     // Links last and no loop after them: the power stage runs inside their oversampling, no second pair of filters.
     const fold = !looped && !tapOut && left[count - 1] instanceof LinkStage;
     let t = now();
     for (let i = 0; i < count; i++) {
-      if (i === split) R.set(L.subarray(0, n));
+      if (i === split && !this.wide) R.set(L.subarray(0, n));
       if (i === send) for (const b of i >= split ? [L, R] : [L]) for (let s = 0; s < n; s++) b[s] /= LOOP_VOLTS;
       const f = fold && i === count - 1;
       const tin = tapIn && i === 0 ? input : undefined, tout = tapOut && i === count - 1 ? output : undefined;
       const l = left[i], r = right[i];
-      if (l instanceof LinkStage) l.run(L, n, f ? sides[0].amp : null, power, tin, tout); else l.run(L, n);
-      if (r instanceof LinkStage) r.run(R, n, f ? sides[1].amp : null, power); else r?.run(R, n);
+      if (l instanceof MachineStage && r instanceof MachineStage && l.m.pair) l.m.pair(r.m, L, R, n);
+      else if (l instanceof LinkStage) l.run(L, n, f ? sides[0].amp : null, power, tin, tout); else l.run(L, n);
+      if (r instanceof LinkStage) r.run(R, n, f ? sides[1].amp : null, power); else if (!(l instanceof MachineStage && l.m.pair)) r?.run(R, n);
       const t2 = now();
       ms[i] += t2 - t;
       t = t2;
@@ -624,6 +689,11 @@ export class Rig {
     });
     for (let s = 0; s < n; s++) output[s] = L[s];
     if (outputR) { const b = sides.length > 1 ? R : L; for (let s = 0; s < n; s++) outputR[s] = b[s]; }
+    if (this.wide && this.fork > 0) {
+      for (let s = 0; s < n && this.alike >= 0; s++) if (Math.abs(L[s] - R[s]) > ALIKE || input[s] !== (inputR ?? input)[s]) this.alike = -1;
+      this.alike = this.alike < 0 ? 0 : this.alike + n;
+      if (this.alike > ALIKE_FOR * this.sampleRate) this.narrow();
+    }
     ms[count] += now() - t;
   }
 
@@ -645,7 +715,7 @@ export class Rig {
     this.ms.fill(0);
     return out;
   }
-  /** Two sides from a stereo slot on. */
+  /** Two sides: from a stereo slot on, or all of it while what comes in is stereo. */
   get stereo(): boolean { return this.sides.length > 1; }
 
   /**
