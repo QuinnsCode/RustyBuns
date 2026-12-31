@@ -110,6 +110,7 @@ import { drowner } from "./drown.ts";
 import { calledOf, film, filmed, isLair, isLegend, lairOf, type Part, seenFilms, type Star, STARS } from "./films/script.ts";
 import { filmSound, heardIn } from "./films/sound.ts";
 import { filmStage } from "./films/stage.ts";
+import { firstUses } from "./films/warm.ts";
 import { ambience } from "./world/ambience.ts";
 import { findTape, ISLE_N, isleTapesFound, lightFire, sight, tapeOf, tapesFound, type Poi } from "./world/poi.ts";
 import { lairLook, PACKS, type Pack } from "./packs.ts";
@@ -240,7 +241,7 @@ let worldWarm: "cold" | "warming" | "warm" = "cold";
  *  back and forth would have every material looked at again each frame), and it goes in once the GPU has them. */
 async function slipIn(light: THREE.Light, to: THREE.Object3D) {
   if (!DRAW || worldWarm !== "warm") { to.add(light); return; } // the world's first compile is still to come, and takes it in
-  const had = new Set(renderer.info.programs), seen = new Set<string>(), parts: THREE.Object3D[] = [];
+  const had = new Set<unknown>(renderer.info.programs), seen = new Set<string>(), parts: THREE.Object3D[] = [];
   scene.traverse((o) => {
     if (!(o instanceof THREE.Mesh || o instanceof THREE.Points || o instanceof THREE.Line || o instanceof THREE.Sprite)) return;
     const k = [[o.material].flat().map((m: THREE.Material) => m.uuid), o.type, o.receiveShadow, o instanceof THREE.InstancedMesh && !!o.instanceColor].join();
@@ -257,12 +258,7 @@ async function slipIn(light: THREE.Light, to: THREE.Object3D) {
     renderer.setRenderTarget(was);
     await nextFrame();
   }
-  for (const p of (renderer.info.programs ?? []).filter((x) => !had.has(x))) {
-    const ready = arg(p, "isReady"), uniforms = arg(p, "getUniforms");
-    for (let n = 0; n < 300 && typeof ready === "function" && !ready.call(p); n++) await nextFrame();
-    if (typeof uniforms === "function") uniforms.call(p); // its first use: one at a time
-    await nextTask();
-  }
+  await firstUses(renderer, had);
   to.add(light);
 }
 /** The arena skin's light colour grade (gradeOf): a tint and saturation on the linear image, before tone mapping. */
@@ -598,7 +594,7 @@ const director = new Director();
 // landmarks, a first binding. A passing gag or a fight's faceoff never is.
 const memories = new Memories("mythic-masters.memories");
 // The mythics' films (src/films/): a set built while you are on the last stretch of its trail, never waited for.
-const films = filmStage({ renderer, tier: () => drawn, env: () => scene.environment, still: () => matchMedia("(prefers-reduced-motion: reduce)").matches, low: () => drawn === "low", warm: (s, c) => compileFor(s, c, s) });
+const films = filmStage({ renderer, tier: () => drawn, env: () => scene.environment, still: () => matchMedia("(prefers-reduced-motion: reduce)").matches, low: () => drawn === "low", blind: !DRAW, screen: () => composer ? composer.readBuffer : null });
 const filmsSeen = seenFilms(localStorage);
 /** Plays `id`'s film if its set is up: whole the first time, its two seconds after that. False: the plain scene plays instead. */
 function rollFilm(id: string, part: Part): boolean {

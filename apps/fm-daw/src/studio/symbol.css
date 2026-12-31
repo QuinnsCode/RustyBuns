@@ -1,0 +1,3 @@
+/* The count on a round button (symbol.ts): the people button's and the chat's. */
+.social-badge { position: absolute; top: -6px; right: -6px; min-width: 20px; padding: 0 5px; border-radius: 10px; background: var(--hot); color: #17191c; font: 700 12px/20px var(--q-thick, var(--q-thin)), sans-serif; }
+.social-badge[hidden] { display: none; }

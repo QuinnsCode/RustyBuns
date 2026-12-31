@@ -130,7 +130,7 @@ import { fadeSlice, mountTune, stageMix, stageSpl } from "./hear.ts";
 import { mountChat } from "./chat-box.ts";
 import { mountSocial } from "./social.ts";
 import type { ToWorklet } from "../engine/messages.ts";
-import { PaLine } from "./pa-line.ts";
+import { lostWords, PaLine } from "./pa-line.ts";
 import { paBoxes, PaRoom, roomCrossover, paSpeakers, rigStacks, roomLevel, roomRig, stagePas, withRig } from "./pa-room.ts";
 import { crossoverCommands, crossoverState, resetCrossover, setCrossover, type CrossoverDeps } from "./crossover-commands.ts";
 import { crossoverPanel } from "@rustybuns/gear/crossover-panel";
@@ -2556,7 +2556,7 @@ const social = here ? mountSocial({
   opened: () => { chatBox?.open(false); releaseAll(); keys.clear(); document.exitPointerLock?.(); },
 }) : null;
 const chatBox = here ? mountChat({
-  send: (text) => net?.chat({ t: "say", text }), online: () => status.state === "online", maySpeak: () => may(player).speak,
+  send: (text) => net?.chat({ t: "say", text }), unsay: (id) => net?.chat({ t: "unsay", id }), online: () => status.state === "online", maySpeak: () => may(player).speak,
   opened: () => { social?.open(false); releaseAll(); keys.clear(); document.exitPointerLock?.(); },
 }) : null;
 addCommands([
@@ -2880,6 +2880,7 @@ function frame(now: number) {
   camera.updateMatrixWorld();
   arrange?.frame();
   $("cross").hidden = !!arrange?.on() || jam.me.cam !== "first" && !atWall.wants(jam);
+  setText($("set-lost"), lostWords((pa?.lost() ?? []).map((p) => jam.others.get(p)?.name || "Someone")));
   setText($("hint"), now < flash.until ? flash.text : away() ? "Click to look around. Esc: pause" : roomTubes.note() ?? videos?.note() ?? hint());
   help.frame(phase === "play");
   seatBar.sync(phase === "play" && !desk.isOpen() && !decks?.isOpen() && !lane?.isOpen() && !help.isOpen());

@@ -31,7 +31,7 @@ per person. Everyone of a rank looks the same.
 exist or belongs to the other side.
 
 **Change their body:** `"body"` on their line: `build` (`leanTall`, `slimUpright`, `broadBurly`, `compactWiry`, `heavySet`),
-`height`, skin, hair, hat, and `seed` for the face. See them with `bun run wardrobe lineup`.
+`height`, skin, hair, hat, `seed` for the face, `stance` and `marks` (a beard, a scar, glasses). See them with `bun run wardrobe lineup`.
 
 **Models:** `<person>.glb` (`cast.admiral.glb`) is that person. `<uniform>.glb` (`uni.navy.flag.glb`), a mannequin,
 stands in for anyone in that uniform who has none of their own. Until then the shared human wears the uniform's colours.

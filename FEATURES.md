@@ -1101,6 +1101,16 @@ A game's cutscenes are director scenes. `?scene=<name>&t=<seconds>` holds any fr
 
 </details>
 
+### In Mythic Masters you are a hiker, and your friends know your pack
+
+You walk the open world in a yellow rain jacket, with a green pack on your back and a lamp on it that stays lit. When friends join you, each pack changes to that player's own colour. Thus you can tell who is who from behind.
+
+<details><summary>More</summary>
+
+The clothes are cut in code onto the same figure as before (`apps/mythic-masters/src/world/bearer-dress.ts`). Your height, your walk and the camera do not change. All of it is one mesh with one draw. The films and Gary still use the plain black figure.
+
+</details>
+
 ### The first five beasts have real skin, fur and eyes
 
 In Mythic Masters, the five starter beasts wear the skin of the animal they are most like: ox, toad, ape, hare and gecko. Their eyes are wet, with eyelids that show a mood. The hodag is cocky and the squonk is shy. They blink, look at the other fighter, and shut their eyes tight when a blow hurts.
@@ -1117,7 +1127,7 @@ A scene can show a different set from the game. Mythic Masters has 24 of these f
 
 <details><summary>More</summary>
 
-A director scene names the film and the second to show. `apps/mythic-masters/src/films/stage.ts` builds the set before the fight, prepares the shaders of every shot, and then draws the set in place of the arena. A film plays in full one time on each device. After that, the game plays only its best two seconds. Any key skips a film. With reduced motion, the camera does not move.
+A director scene names the film and the second to show. `apps/mythic-masters/src/films/stage.ts` builds the set before the fight, prepares the shaders of every shot and its shadows, uses each one once out of sight, and then draws the set in place of the arena. A film plays in full one time on each device. After that, the game plays only its best two seconds. Any key skips a film. With reduced motion, the camera does not move.
 
 If the set is not ready, the game plays the usual intro, and thus a fight never waits. `bun scripts/film-strips.ts <dir>` shoots each film as one page of frames, a frame for each half second. A reviewer can then read a film without playing it.
 
@@ -1260,6 +1270,16 @@ A hit on a shield flares blue on the side it came from. A hit on the hull throws
 <details><summary>More</summary>
 
 The picture and the sound use one rule for each hit, so they always agree. If your device asks for reduced motion, the view stays still. [The README](apps/fleet-commander/README.md) has the numbers.
+
+</details>
+
+### A lost ship in Fleet Commander breaks into her own pieces
+
+When a ship is lost, her own hull tears into three to five burnt pieces. They drift apart for a minute and a half, with small scraps in her side's colours. Before, every ship left the same grey triangles.
+
+<details><summary>More</summary>
+
+At most ten wrecks drift at once, and the oldest goes first. It is only the picture: no battle plays differently. [The README](apps/fleet-commander/README.md) says how it works.
 
 </details>
 
@@ -1411,15 +1431,15 @@ Qollab Studio's Learn shows paths: Set up the gear (the 18-lesson course), Elect
 
 </details>
 
-### Learn Sound and mixing: nine lessons on a song you mix yourself
+### Learn Sound and mixing: twelve lessons on a song you mix yourself
 
-A Learn path about making a song clear: what a mix is, level and headroom, pan and width, the ear and frequency, EQ to cut, EQ to shape, what a compressor does, compressing drums and a bass, and reverb and depth. Each lesson opens on a figure that plays QDAW's own demo beat in four parts. You move the faders, clip it, pan it, find a ring and cut it, flatten the hits and free them again, send the pad to the back of the room, and hear every change in place. Then the maths, a worked example, problems, and a check on the real desk.
+A Learn path about making a song clear: what a mix is, level and headroom, pan and width, the ear and frequency, EQ to cut, EQ to shape, what a compressor does, compressing drums and a bass, reverb and depth, delay in time, buses and glue, and a finished mix on small speakers. Each lesson opens on a figure that plays QDAW's own demo beat in four parts. You move the faders, clip it, pan it, find a ring and cut it, flatten the hits and free them again, send the pad to the back of the room, play the mix on a phone, and hear every change in place. Then the maths, a worked example, problems, and a check on the real desk.
 
 <details><summary>More</summary>
 
 - The song is `demoProject()`, each part rendered by the desk's engine in a worker once a page (`mix-song.ts`, `mix-worker.ts` in `apps/fm-daw/src/learn/figures/`), about 1.5 s. The EQ, the pan law and the strip's three knobs are the desk's own (`TsEq`, `STRIP_SHAPE`).
-- `mixBench` (`mix-bench.ts`) is the frame the nine figures share: a new figure says how to mix, draw and read. `mix-maths.ts` holds the numbers. The host's `data-mixed` says `baking` or `ready`.
-- The compressor with a threshold, ratio, attack and release (`squeeze`) and the room with a decay and a pre-delay (`roomed`) are the lessons' own small sums in `mix-maths.ts`. The desk has neither: its compressor is the Leveler and its reverb is Space, and the checks use those.
+- `mixBench` (`mix-bench.ts`) is the frame the twelve figures share: a new figure says how to mix, draw and read. `mix-maths.ts` holds the numbers. The host's `data-mixed` says `baking` or `ready`.
+- The compressor with a threshold, ratio, attack and release (`squeeze`) and the room with a decay and a pre-delay (`roomed`) are the lessons' own small sums in `mix-maths.ts`. So are the echoes (`echoed`) and the phone (`onPhone`). The desk's own compressor is the Leveler and its reverb is Space, and the checks use those.
 - The numbers the lessons quote are checked against the song in `test/mix-maths.test.ts`. The journey is `test/mix-lessons-journey.test.ts`.
 
 </details>
@@ -1652,9 +1672,11 @@ Chat used to sit at the foot of the people panel. Now it has its own button besi
 
 <details><summary>More</summary>
 
-- `apps/fm-daw/src/studio/chat-box.ts` and `chat-box.css`. The lines are the room's own (`src/chat.ts`), the same ones QDAW shows.
+- `apps/fm-daw/src/studio/chat-box.ts` and `chat-box.css`. The lines are the room's own (`src/chat.ts`).
+- QDAW mounts the same box (`src/ui/RoomChat.tsx`). There it also has your name at the top, and your profile keeps its height, and whether it is wide or open.
+- Whoever opened the sesh first can delete a line for everyone, in both places. The line keeps its place, marked deleted.
 - The people panel (`src/studio/social.ts`) keeps the room's link, who is here and your friends.
-- `test/social-hear.test.ts` types on a phone and reads on a laptop, through the real World.
+- `test/social-hear.test.ts` types on a phone and reads on a laptop, through the real World. `test/sesh-strip-journey.test.ts` does the same in QDAW.
 
 </details>
 
@@ -1702,7 +1724,7 @@ The people in Qollab Studio's rooms, the trailer and the menu are drawn like a c
 <details><summary>More</summary>
 
 - `paintedLook(h)` in `packages/models/src/human.ts` swaps in the painted material and adds the ink line (a second skinned mesh on the same bones). The bands go by how much of the light comes straight from a lamp, so they hold in a dim room and a bright one. Other apps' people (park hide and seek) keep the plain look unless they call it.
-- `HEROES` in the same file has five heroic builds (lean and tall, slim, broad and burly, compact and wiry, heavy-set). Each is a `Build` with a `style`: numbers that push the measured body further, on the same mesh and joints. A build with no `style` is the body it always was. Fleet Commander's cast wear them (`apps/fleet-commander/src/story/crew.ts`), and `bun run wardrobe lineup` shows them side by side. The test is `packages/models/test/human-heroes.test.ts`.
+- `HEROES` in the same file has five heroic builds (lean and tall, slim, broad and burly, compact and wiry, heavy-set). Each is a `Build` with a `style`: numbers that push the measured body further, on the same mesh and joints. A build with no `style` is the body it always was. Fleet Commander's cast wear them (`apps/fleet-commander/src/story/crew.ts`), each in a stance and with the beard, scar or glasses their line in `wardrobe.json` names, and `bun run wardrobe lineup` shows them side by side. `cut` in a `style` also shapes the arm's muscles. The test is `packages/models/test/human-heroes.test.ts`.
 - The idle life is in the walk (`Gait`) for every human: it fades out as the figure walks, crouches or sits, and it is seeded, so a still for a picture is the same each time. The test is `packages/models/test/human-alive.test.ts`.
 
 </details>
@@ -2158,7 +2180,7 @@ You do not press a key to use a tool, and thus it works the same on a keyboard, 
 
 ### Evenings beside the trail
 
-In Mythic Masters, seven small stories now wait beside the trail. Two are short and start just after the first stone: a lost dog called Biscuit, and a tea table with no one at it. The other five take about five minutes each. You watch for odd lights from a fire tower. You flood a cranberry bog. You settle a feud, rebuild a wooden hodag for a fair, and carry a canoe on your head. Each story leaves something behind that stays on your map.
+In Mythic Masters, seven small stories now wait beside the trail. Two are short and start just after the first stone: a lost dog called Biscuit, and a tea table with no one at it. When you find Biscuit he is sitting by the road, with a tuft of grey fur in his mouth. The other five take about five minutes each. You watch for odd lights from a fire tower. You flood a cranberry bog. You settle a feud, rebuild a wooden hodag for a fair, and carry a canoe on your head. Each story leaves something behind that stays on your map.
 
 <details><summary>More</summary>
 

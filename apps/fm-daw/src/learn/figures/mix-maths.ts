@@ -226,3 +226,56 @@ export function under(dry: Mix, wet: Mix, send: number, lateMs: number): Mix {
   const n = dry.l.length, late = Math.round((lateMs / 1000) * RATE), g = gainOf(send);
   return { l: dry.l.map((x, i) => x + g * wet.l[(i - late + n) % n]!), r: dry.r.map((x, i) => x + g * wet.r[(i - late + n) % n]!) };
 }
+
+// ---- echoes: the delay lesson (#8432) ----
+/** Note lengths a delay can be set to, in beats. */
+export const NOTES_LONG = { sixteenth: 0.25, eighth: 0.5, dotted: 0.75, quarter: 1 } as const;
+/** A note length in milliseconds at a tempo. */
+export const noteMs = (beats: number, bpm: number) => (60_000 / bpm) * beats;
+/** How far each echo falls under the one before, dB, when `back` (0 to 1) of it is fed in again. */
+export const echoStep = (back: number) => dbOf(back);
+/** How many echoes until they are 60 dB under the first. */
+export const echoesTo60 = (back: number) => (back <= 0 ? 1 : 1 + Math.floor(60 / -echoStep(back)));
+/** A part's echoes alone, one seamless loop: the part `ms` late, and again each `ms` after that, `back` times as tall each time. */
+export function echoed(part: Float32Array, ms: number, back: number): Mix {
+  const n = part.length >> 1, d = Math.max(1, Math.round((ms / 1000) * RATE)), l = new Float32Array(n), r = new Float32Array(n);
+  // the loop runs until what it still remembers of its start is gone; each round is written over the last
+  const rounds = 1 + Math.ceil((echoesTo60(back) * d) / n);
+  for (let i = 0; i < n * rounds; i++) {
+    const k = i % n, was = (((i - d) % n) + n) % n;
+    l[k] = part[was * 2]! + back * l[was]!; r[k] = part[was * 2 + 1]! + back * r[was]!;
+  }
+  return { l, r };
+}
+
+// ---- a bus: the glue lesson (#8432) ----
+/** A mix turned down moment by moment by `down` dB, what a bus compressor does to each part in it. */
+export const turnedBy = (m: Mix, down: Float32Array): Mix => ({ l: m.l.map((x, i) => x * gainOf(-down[i]!)), r: m.r.map((x, i) => x * gainOf(-down[i]!)) });
+/** How far a compressor's hold swings over the loop, dB: its most less its least. */
+export const swing = (down: Float32Array) => down.reduce((a, v) => Math.max(a, v), 0) - down.reduce((a, v) => Math.min(a, v), Infinity);
+
+// ---- small speakers: the last lesson (#8432) ----
+/** A phone's own speaker, roughly: almost nothing under 400 Hz, and one of it. */
+export const PHONE = [band("lowCut", 400, 0, Math.SQRT1_2, 24)];
+/** A part driven into a soft curve, as loud on average as it was. `drive` 0 leaves it alone; more adds harmonics, multiples of each note. */
+export function driven(part: Float32Array, drive: number): Float32Array<ArrayBuffer> {
+  const out = new Float32Array(part.length);
+  if (drive <= 0) { out.set(part); return out; }
+  const top = part.reduce((a, x) => Math.max(a, Math.abs(x)), 1e-9), push = gainOf(drive) / top;
+  let was = 0, is = 0;
+  for (let i = 0; i < part.length; i++) { out[i] = Math.tanh(part[i]! * push); was += part[i]! ** 2; is += out[i]! ** 2; }
+  const g = Math.sqrt(was / Math.max(is, 1e-18));
+  return out.map((x) => x * g);
+}
+/** How much of a spectrum's level is left through an EQ curve, dB. */
+export const leftOf = (power: ArrayLike<number>, eqDb: ArrayLike<number>) =>
+  10 * Math.log10(BANDS.reduce((s, _, i) => s + power[i]! * 10 ** (eqDb[i]! / 10), 0) / Math.max(BANDS.reduce((s, _, i) => s + power[i]!, 0), 1e-18));
+/** A bass with its top taken off: nearly only the notes themselves, as a deep synth bass has them. */
+export const roundBass = (bass: Float32Array) => Float32Array.from(shaped(bass, [band("highCut", 120, 0, Math.SQRT1_2, 24)]));
+/** A mix as one phone speaker plays it: both sides added, and PHONE's curve. */
+export function onPhone(m: Mix): Mix {
+  const one = mono(m).l, both = new Float32Array(one.length * 2);
+  one.forEach((x, i) => { both[i * 2] = both[i * 2 + 1] = x; });
+  const out = shaped(both, PHONE), l = one.map((_, i) => out[i * 2]!);
+  return { l, r: l };
+}

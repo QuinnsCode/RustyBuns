@@ -5,11 +5,22 @@
 // Audio once one holds it), then its level (your mute, the room's PA level), into `to`: the room's speakers (pa-room.ts)
 // play it from where they stand, heard from where you stand. You hear your own set from the decks, not from here.
 // Signals go through the sesh's World (`send`), on the lines `pa-out` (the player's side) and `pa-in` (a listener's).
+// A listener asks again for as long as the set is on; after LOST_AFTER tries that didn't connect the page says so (`lost`).
 import { limiter, PEER_DEFAULT } from "./limiter.ts";
 import { otherEnd, tuneOpus, type IceServer, type Line, type RtcServer, type Signal } from "../guitar.ts";
 
 /** Opus's ceiling for a set, bits a second: a stereo mix wants twice a guitar's. */
 export const PA_BITRATE = 256_000;
+/** How long one try may take, ms. Chrome fails a call 15 s after its routes prove dead, but one with no route at all never says. */
+export const TRY_MS = 16_000;
+/** From a try that failed to the next, ms. */
+const AGAIN_MS = 1500;
+/** Tries that didn't connect before the listener is told. */
+export const LOST_AFTER = 3;
+/** How long an answer about the servers is used again, ms: GET /ice hands out six a minute to one address. */
+const ICE_MS = 60_000;
+/** What the page says while these players' sets can't get through to you ("" when they all can). */
+export const lostWords = (names: string[]) => (names.length ? `${names.join(" and ")}'s set can't reach you. Still trying` : "");
 
 interface Call { pc: RTCPeerConnection; peer: number; line: Line; early: RTCIceCandidateInit[] }
 interface Heard { tag: HTMLAudioElement; src: MediaStreamAudioSourceNode; limit: ReturnType<typeof limiter>; gain: GainNode; name: string }
@@ -21,6 +32,10 @@ export class PaLine {
   /** Who says they're playing a set, and what's on. */
   private live = new Map<number, string>();
   private levels = new Map<number, number>();
+  /** The sets asked for and not here yet: how many tries didn't connect, and what comes next (this one's end, or another). */
+  private tries = new Map<number, { failed: number; next: ReturnType<typeof setTimeout> }>();
+  private servers: { at: number; list: Promise<IceServer[]> } | null = null;
+  private last: Promise<void> = Promise.resolve();
   /** The room's PA level for every set coming in (0 to 1). */
   private master = 1;
   /** The listener's ceiling for anyone else's set or mic, dBFS (limiter.ts). */
@@ -48,11 +63,32 @@ export class PaLine {
 
   /** `peer` says they're playing a set (or stopped): ask them for it, or let it go. */
   heardSay(peer: number, on: boolean, name = "") {
-    if (on) { const had = this.live.has(peer); this.live.set(peer, name); if (!had || !this.heard.has(peer)) this.send(peer, "pa-in", { k: "want" }); }
-    else { this.live.delete(peer); this.drop(peer); }
+    if (on) { const had = this.live.has(peer); this.live.set(peer, name); if (!had || !this.heard.has(peer)) this.ask(peer); }
+    else { this.live.delete(peer); this.settled(peer); this.drop(peer); }
   }
+  /** Whose set is on and can't get here: LOST_AFTER tries failed and none has connected since. */
+  lost(): number[] { return [...this.tries].flatMap(([peer, t]) => (t.failed >= LOST_AFTER ? [peer] : [])); }
+  /** Ask for `peer`'s set, and count it as failed if it isn't connected in TRY_MS. */
+  private ask(peer: number) {
+    this.wait(peer, TRY_MS, () => this.missed(peer));
+    this.send(peer, "pa-in", { k: "want" });
+  }
+  /** That try didn't connect, or the call dropped: ask again while the set is still on, so a blip doesn't end the night. */
+  private missed(peer: number) {
+    const c = this.calls.get(key(peer, "pa-in"));
+    if (c) this.hang(c);
+    this.drop(peer);
+    this.wait(peer, AGAIN_MS, () => this.ask(peer), 1);
+  }
+  private wait(peer: number, ms: number, then: () => void, failed = 0) {
+    const t = this.tries.get(peer);
+    clearTimeout(t?.next);
+    this.tries.set(peer, { failed: (t?.failed ?? 0) + failed, next: setTimeout(then, ms) });
+  }
+  /** It connected, or it's over: nothing more to try. */
+  private settled(peer: number) { clearTimeout(this.tries.get(peer)?.next); this.tries.delete(peer); }
   /** They left: every call with them goes. */
-  gone(peer: number) { this.live.delete(peer); this.drop(peer); for (const l of ["pa-out", "pa-in"] as const) { const c = this.calls.get(key(peer, l)); if (c) this.hang(c); } }
+  gone(peer: number) { this.live.delete(peer); this.settled(peer); this.drop(peer); for (const l of ["pa-out", "pa-in"] as const) { const c = this.calls.get(key(peer, l)); if (c) this.hang(c); } }
   /** How loud `peer`'s set is for you (0 muted, 1 as played). */
   level(peer: number, v: number) { this.levels.set(peer, v); this.apply(peer); }
   /** The room's PA level, for every set. */
@@ -60,11 +96,21 @@ export class PaLine {
   private apply(peer: number) { const h = this.heard.get(peer); if (h) h.gain.gain.setTargetAtTime(this.master * (this.levels.get(peer) ?? 1), this.ctx.currentTime, 0.02); }
 
   /** A signal from the World on a PA line. The line is the sender's side, so the call here is the other end of it. */
-  async signal(m: RtcServer) {
-    const ice = await this.ice();
+  signal(m: RtcServer): Promise<void> {
+    // one at a time: a route that comes right behind its offer would find no call yet, and be lost
+    const done = this.last.then(() => this.handle(m));
+    this.last = done.catch(() => {});
+    return done;
+  }
+  private iceServers(): Promise<IceServer[]> {
+    if (!this.servers || Date.now() - this.servers.at > ICE_MS) this.servers = { at: Date.now(), list: this.ice() };
+    return this.servers.list;
+  }
+  private async handle(m: RtcServer) {
     const { from, s } = m, here = otherEnd(m.line);
-    if (s.k === "want") { if (here === "pa-out" && this.mine) await this.callOut(from, ice); return; }
-    if (s.k === "sdp" && s.type === "offer" && here === "pa-in") return this.answer(from, s.sdp, ice);
+    if (s.k === "want") { if (here === "pa-out" && this.mine) await this.callOut(from, await this.iceServers()); return; }
+    // an offer for a set that has since gone off, or after its player left, would be a call nobody hangs up
+    if (s.k === "sdp" && s.type === "offer" && here === "pa-in") { if (this.live.has(from)) await this.answer(from, s.sdp, await this.iceServers()); return; }
     const c = this.calls.get(key(from, here));
     if (!c) return;
     if (s.k === "sdp" && s.type === "answer" && here === "pa-out") {
@@ -84,6 +130,7 @@ export class PaLine {
     return {
       playing: !!this.mine,
       live: [...this.live].map(([peer, name]) => ({ peer, name, heard: this.heard.has(peer) })),
+      lost: this.lost(),
       calls: [...this.calls.values()].map((c) => ({ peer: c.peer, line: c.line, state: c.pc.connectionState })),
     };
   }
@@ -137,8 +184,8 @@ export class PaLine {
     pc.onicecandidate = (e) => this.send(peer, line, { k: "ice", candidate: e.candidate?.candidate ?? "", mid: e.candidate?.sdpMid ?? "", index: e.candidate?.sdpMLineIndex ?? 0 });
     pc.onconnectionstatechange = () => {
       if (this.calls.get(key(peer, line)) !== c) return;
-      // a listener whose call drops asks again while the set is still on: a blip on the network doesn't end the night
-      if (pc.connectionState === "failed") { this.hang(c); if (line === "pa-in" && this.live.has(peer)) { this.drop(peer); setTimeout(() => { if (this.live.has(peer)) this.send(peer, "pa-in", { k: "want" }); }, 1500); } }
+      if (pc.connectionState === "connected" && line === "pa-in") this.settled(peer);
+      if (pc.connectionState === "failed") { if (line === "pa-in" && this.live.has(peer)) this.missed(peer); else this.hang(c); }
     };
     this.calls.set(key(peer, line), c);
     return c;
