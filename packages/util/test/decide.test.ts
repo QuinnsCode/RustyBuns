@@ -1,0 +1,33 @@
+import { expect, test } from "bun:test";
+import { network, scored, weights, type Option, type Reads, type Rule } from "../src/decide.ts";
+
+const rules: Rule[] = [
+  { for: ["run"], why: "it is close", by: (_, it) => it("near") },
+  { for: ["run", "hide"], why: "hurt", by: (me) => me("hurt") * 0.5 },
+  { for: ["hide"], why: "a bush is near", by: (_, it) => it("near") * 0.8 },
+];
+const can: Option[] = [
+  { id: "run:1", kind: "run", facts: { near: 0.4 } },
+  { id: "hide:7", kind: "hide", facts: { near: 0.9 } },
+  { id: "hide:8", kind: "hide", facts: { near: 0.9 } },
+];
+
+test("the reasons it gives are the score it made, strongest first", () => {
+  const c = scored(rules)({ hurt: 0.5 }, can);
+  expect(c?.option.id).toBe("hide:7"); // a tie goes to the first listed
+  const why = c?.why() ?? [];
+  expect(why.map((r) => r.why)).toEqual(["a bush is near", "hurt"]);
+  expect(why.reduce((a, r) => a + r.by, 0)).toBeCloseTo(c?.score ?? NaN, 12);
+});
+
+test("a network's scores stay whole and inside 32 bits, even with every weight at its largest", () => {
+  const reads: Reads = { see: Array.from({ length: 16 }, (_, i) => `s${i}`), kinds: ["run", "hide"], facts: ["near"], hidden: 16 };
+  const c = network(reads, new Int8Array(weights(reads)).fill(127))(Object.fromEntries(reads.see.map((s) => [s, 5])), can);
+  expect(Number.isInteger(c?.score)).toBe(true);
+  expect(Math.abs(c?.score ?? Infinity)).toBeLessThan(2 ** 31);
+  expect(c?.option.id).toBe("hide:7");
+});
+
+test("nothing to do is no choice, not a crash", () => {
+  expect(scored(rules)({}, [])).toBeNull();
+});
