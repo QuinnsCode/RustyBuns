@@ -1154,6 +1154,18 @@ Each one stands near its own stone on the trail. `SPOTS` in `apps/mythic-masters
 
 </details>
 
+### Skate all 64 national parks, on their real ground
+
+Every US national park is a skate park in Skate Tech Park, shaped from the real hills. The newest is Chiricahua in Arizona, where you ride up into the rock stacks and jump between them.
+
+<details><summary>More</summary>
+
+- Each park starts from 2 km of public height data round its best-known spot. `scripts/survey.ts` reads that ground and finds the flat places for a street line, a bowl and a rail.
+- Chiricahua's line, Up the Stacks, goes ramp, ledge, ramp, a gap between two stacks, and one long way down. A test rides it from end to end at three speeds.
+- The tall columns and balanced rocks are built in code (`scripts/stacks.ts`). They are solid, and they draw together with the ramps, so they add no draw calls of their own.
+
+</details>
+
 ### Bake a game's models smaller, with lower-detail copies and a credits list
 
 `bun run bake <app>` shrinks every GLB under the app's `public/`, turns its textures into KTX2, and makes two lower-detail copies of each. The originals are not changed. Mythic Masters' 124 models go from 31 MB to 17 MB, and its beasts now load the baked copies, the lower-detail ones when far off.
@@ -2825,6 +2837,20 @@ Q Builder has a rail of four modes on the left: Signal (the scope), Circuit (the
 <details><summary>More</summary>
 
 `apps/fm-daw/src/builder/main.ts`. The rail is a tablist: the arrow keys walk it. Agents use `qbuilder.mode("signal" | "circuit" | "edit" | "pcb")` and `qbuilder.state().mode`.
+
+</details>
+
+### Hide among the stone columns of the newest national park
+
+Park Hide & Seek has all 64 US national parks. The new one is Chiricahua, in Arizona, a national park since October 2026. You land in Echo Canyon, on its real ground, between tall columns of volcanic rock and boulders that balance on thin necks.
+
+<details><summary>More</summary>
+
+- A column hides you. A ranger can't see through it, so you can keep it between you and them and move round it.
+- Oaks, junipers, pines and agaves grow between the rocks, and there is always room to walk between two columns.
+- The columns are props, not ground: `rocks: "columns"` on a zone's row in `apps/park-hide-seek/src/zones/index.ts` turns on `raiseColumns` in `src/zones/zone.ts`.
+- `column`, `balanced`, `oak`, `juniper` and `agave` are in `packages/models/src/flora.ts`, built from a seed, for any app.
+- The test is `apps/park-hide-seek/tests/chiricahua.test.ts`: the columns block sight, every bush can be walked to, and bots play a whole match there.
 
 </details>
 

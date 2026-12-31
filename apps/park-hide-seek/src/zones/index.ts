@@ -5,7 +5,7 @@
 // itself arrives (loadZoneData in zone.ts) the first time a round lands there.
 import type { ZoneData } from "./types.ts";
 
-export type ZoneMeta = Pick<ZoneData, "id" | "park" | "name" | "blurb" | "trees">;
+export type ZoneMeta = Pick<ZoneData, "id" | "park" | "name" | "blurb" | "trees" | "rocks">;
 
 const pine = "pine" as const, sequoia = "sequoia" as const, desert = "desert" as const;
 export const ZONE_INDEX: ZoneMeta[] = [
@@ -21,6 +21,7 @@ export const ZONE_INDEX: ZoneMeta[] = [
   { id: "capitol-reef", park: "CARE", name: "Fruita", blurb: "Orchards under the Waterpocket Fold, a wrinkle in the earth 160 km long", trees: pine },
   { id: "carlsbad-caverns", park: "CAVE", name: "Natural Entrance", blurb: "A desert ridge over the cave mouth, 250 m of cave below your feet", trees: pine },
   { id: "channel-islands", park: "CHIS", name: "Scorpion Anchorage", blurb: "Grassy hills on Santa Cruz Island falling to a cobble cove", trees: pine },
+  { id: "chiricahua", park: "CHIR", name: "Echo Canyon", blurb: "Stone columns and balanced rocks, cut from the ash of a volcano 27 million years ago", trees: "oak", rocks: "columns" },
   { id: "congaree", park: "CONG", name: "Floodplain Forest", blurb: "Old-growth bottomland, level ground and the tallest trees in the east", trees: pine },
   { id: "crater-lake", park: "CRLA", name: "Rim Village", blurb: "The rim over the deepest lake in the country, Wizard Island out in the blue", trees: pine },
   { id: "cuyahoga-valley", park: "CUVA", name: "Brandywine Falls", blurb: "A 20 m ribbon of water in a wooded valley between two cities", trees: pine },
@@ -75,7 +76,7 @@ export const ZONE_INDEX: ZoneMeta[] = [
 /** The state each park is in (the first one, where it spans several), for the lobby's regions. */
 export const PARK_STATES: Record<string, string> = {
   ACAD: "ME", NPSA: "AS", ARCH: "UT", BADL: "SD", BIBE: "TX", BISC: "FL", BLCA: "CO", BRCA: "UT", CANY: "UT", CARE: "UT",
-  CAVE: "NM", CHIS: "CA", CONG: "SC", CRLA: "OR", CUVA: "OH", DEVA: "CA", DENA: "AK", DRTO: "FL", EVER: "FL", GAAR: "AK",
+  CAVE: "NM", CHIR: "AZ", CHIS: "CA", CONG: "SC", CRLA: "OR", CUVA: "OH", DEVA: "CA", DENA: "AK", DRTO: "FL", EVER: "FL", GAAR: "AK",
   JEFF: "MO", GLAC: "MT", GLBA: "AK", GRCA: "AZ", GRTE: "WY", GRBA: "NV", GRSA: "CO", GRSM: "TN", GUMO: "TX", HALE: "HI",
   HAVO: "HI", HOSP: "AR", INDU: "IN", ISRO: "MI", JOTR: "CA", KATM: "AK", KEFJ: "AK", KICA: "CA", KOVA: "AK", LACL: "AK",
   LAVO: "CA", MACA: "KY", MEVE: "CO", MORA: "WA", NERI: "WV", NOCA: "WA", OLYM: "WA", PEFO: "AZ", PINN: "CA", REDW: "CA",

@@ -52,6 +52,18 @@ test("on the trail the camera turns, rests, and hands over with the thing beside
   for (let t = 0.5; t < held.seconds; t += 0.5) expect(held.shot!(t)).toEqual(held.shot!(0));
 });
 
+test("close up on the trail, one of your own beside you is not in front of the thing, on any screen (#8551)", () => {
+  const at = { x: 40, y: 0, z: -9 }, dog = { at, tall: 1, reach: 0.7, yaw: 1 };
+  for (const screen of Object.values(SCREENS)) {
+    const v: View = { yaw: 0, reach: 0.7, screen, you: { x: 43, y: 0, z: -5 } };
+    const plain = turnTo(dog, v, 0.16, 55, () => 0), { from } = plain.shot!(plain.seconds)!;
+    // it stands halfway along where the camera would have looked from
+    const mine = { x: (from.x + at.x) / 2, z: (from.z + at.z) / 2, reach: 0.8 }, round = turnTo(dog, { ...v, pack: [mine] }, 0.16, 55, () => 0), to = round.shot!(round.seconds)!.from;
+    const dx = at.x - to.x, dz = at.z - to.z, past = Math.abs((mine.x - to.x) * dz - (mine.z - to.z) * dx) / Math.hypot(dx, dz), front = (mine.x - at.x) * dx + (mine.z - at.z) * dz < 0;
+    expect({ clear: !front || past >= 0.79, near: Math.hypot(to.x - at.x, to.z - at.z) < 5 }).toEqual({ clear: true, near: true });
+  }
+});
+
 test("a fight's last frame shows the whole loser between the bar and the caption, and never through the one still standing (#8542)", () => {
   const off: string[] = [];
   for (const [size, screen] of Object.entries(SCREENS)) for (const { id } of ROSTER) for (const yaw of [0, 2, 4]) {

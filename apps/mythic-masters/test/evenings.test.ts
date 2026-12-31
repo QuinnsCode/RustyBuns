@@ -1,7 +1,10 @@
 // The evenings (#8425): stories you play beside the trail. The journey carries a canoe up the portage in the running game;
 // the rest checks that all of them can be found, played and finished, and that a half-played one survives a reload.
 import { expect, setDefaultTimeout, test } from "bun:test";
+import * as THREE from "three";
 import { chromePath, launchChrome, load, openTab, startVite, waitFor } from "./chrome-kit.ts";
+import { eveningDesk } from "../src/evening-desk.ts";
+import { besidePage, turnTo } from "../src/framing.ts";
 import { clearSection, loadJourney, newJourney } from "../src/journey.ts";
 import { HUNTS } from "../src/world/hunts.ts";
 import { TALK_R } from "../src/world/posts.ts";
@@ -57,6 +60,32 @@ test("the night watch waits for dark, and a wrong light is asked again", () => {
   expect(reply(j, e, first!, "red")?.right).toBe(false);
   expect(stepOf(j, e)).toBe(2);
   expect(reply(j, e, first!, "gold")?.right).toBe(true);
+});
+
+/** Walks up to spot `id` of a story with everything before it done: where the camera is told to turn, and how much it is to hold. */
+function turned(id: string) {
+  const [story, spot] = id.split("/"), { e, j } = reached(story!), spots = e.steps.flatMap((s) => s.spots), i = spots.findIndex((s) => s.id === spot), at = spotAt(e, spots[i]!)!;
+  j.evenings = { [e.id]: spots.slice(0, i).map((s) => s.id) };
+  const tag = () => ({ style: { setProperty() {} }, remove() {}, hidden: true }), doc = Object.getOwnPropertyDescriptor(globalThis, "document");
+  Object.defineProperty(globalThis, "document", { configurable: true, value: { createElement: tag } });
+  let got: { to: { x: number; z: number; yaw: number }; size: { tall: number; reach: number; up: number } } | undefined;
+  try {
+    const tags = { append() {} } as unknown as HTMLElement; // the desk only hangs name tags in it
+    eveningDesk(new THREE.Scene(), () => 0, new THREE.PerspectiveCamera(), tags, { journey: () => j, pose: () => ({ x: at.x, z: at.z, region: e.n, yaw: 0 }), dark: () => false, busy: () => false,
+      turn: (to, size) => { got = { to, size }; }, show() {}, saved() {}, murmur() {} }).step(1000);
+  } finally { if (doc) Object.defineProperty(globalThis, "document", doc); else Reflect.deleteProperty(globalThis, "document"); }
+  return got;
+}
+
+test("the lost dog fills a good part of what his page leaves free, and the bog and the tea table are seen from as far as ever (#8551)", () => {
+  const { to, size } = turned("lost-dog/biscuit")!, LENS = 55;
+  for (const screen of [{ w: 1280, h: 720 }, { w: 390, h: 844 }]) {
+    const s = turnTo({ at: { x: to.x, y: 0, z: to.z }, tall: size.tall, reach: size.reach, yaw: Math.PI / 2 - to.yaw }, { yaw: 0, reach: size.reach, screen }, size.up, LENS, () => 0), { from } = s.shot!(s.seconds)!;
+    // he is 0.86 m tall and 1.2 m long: his share of the free height, or on a tall phone of its width
+    const far = Math.hypot(from.x - to.x, from.y - 0.43, from.z - to.z), lens = 2 * far * Math.tan(LENS * Math.PI / 360), c = besidePage(screen);
+    expect(Math.max(0.86 / lens / (c.bottom - c.top), 1.2 / (lens * screen.w / screen.h) / (c.right - c.left))).toBeGreaterThan(0.5);
+  }
+  for (const id of ["flood-the-bog/rise", "tea-table/cup"]) expect([id, turned(id)?.size]).toEqual([id, { tall: 1, reach: 6.5, up: 0.42 }]);
 });
 
 test("a story that names something that is not there is refused", () => {
