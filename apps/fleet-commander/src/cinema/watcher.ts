@@ -23,6 +23,7 @@ function figure(who: string, wears: string | undefined, pose: Pose, coarse = 1):
   return f;
 }
 
+const seated = (who: string) => figure(who, undefined, "seated", 2.3);
 /** Whoever stands on his deck. The first is always him, his hands behind his back. */
 const stood = (s: { who?: string | undefined; wears?: string | undefined }, him: boolean) => figure(s.who ?? HIM, s.wears, him ? "clasped" : s.who === "cast.flagcaptain" ? "slate" : "hang");
 
@@ -119,13 +120,17 @@ export class Watcher {
     const glass = new THREE.Mesh(new THREE.PlaneGeometry(12, GLASS.head - GLASS.sill).translate(0, (GLASS.head + GLASS.sill) / 2, GLASS.z + 0.01), new THREE.ShaderMaterial({ uniforms: { ...this.light }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexShader: "varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }", fragmentShader: PANE }));
     for (const m of [walls, screens, glass]) { m.frustumCulled = false; this.root.add(m); this.set.push(m); }
     CREW.forEach(({ who, x, tint: hue }, i) => {
-      const p = this.person(`crew ${i}`, figure(who, undefined, "seated", 2.3), 0.8, 1.6);
+      const p = this.person(`crew ${i}`, seated(who), 0.8, 1.6);
       p.own.uGlow.value.set(hue).multiplyScalar(0.12); p.own.uGlowAt.value.set(x, 0.32, PIT.z - 0.6);
     });
   }
 
-  /** Everybody this film's bridge will show, modelled now: at the first look it stopped the film for most of a second. */
-  static ready(bridges: readonly Bridge[]) { for (const b of bridges) for (const [i, s] of [b, ...(b.others ?? [])].entries()) stood(s, i === 0); }
+  /** Everybody this film's bridge will show, modelled before it starts: at the first look it stopped the film for most of a
+   *  second. One at a time, so the page still answers in between, and no more once nobody is `waiting` for them. */
+  static async ready(bridges: readonly Bridge[], waiting: () => boolean) {
+    const all = [...CREW.map(({ who }) => () => seated(who)), ...bridges.flatMap((b) => [b, ...(b.others ?? [])].map((s, i) => () => stood(s, i === 0)))];
+    for (const one of all) { await new Promise((r) => setTimeout(r)); if (!waiting()) return; one(); }
+  }
 
   private person(key: string, f: Figure, shade: number, fill: number) {
     const { own, material: skin } = material(this.light, shade, fill), mesh = new THREE.Mesh(f.geometry, skin), p = { mesh, own, height: f.height };
