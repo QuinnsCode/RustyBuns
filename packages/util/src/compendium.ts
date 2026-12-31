@@ -10,7 +10,7 @@
 // `also` is what else people call it, `see` the files it describes. A number in braces comes from the game's own code
 // (facts.ts beside the entries), so it can't go stale. A `ruling` needs its date. A gap is an `open` entry: a question
 // for the owner, never a guess. A `piece` is a card on the shelf of game parts (#8636): lines for When, Feel and Wrong.
-import { bm25, bm25Index } from "./bm25.ts";
+import { bm25, bm25Index, tokens } from "./bm25.ts";
 
 export const KINDS = ["mechanic", "story", "lore", "place", "person", "creature", "ruling", "piece", "open"] as const;
 export type Kind = (typeof KINDS)[number];
@@ -73,11 +73,22 @@ const stems = (text: string) => text.toLowerCase().replace(/\b(xp|hp|ai)\b/g, (w
   return root.length > 4 ? root.replace(/e$/, "") : root;
 });
 
+/** How much more an entry counts when the question holds its whole title. */
+const NAMED = 0.5;
+
 /** The lookup over a game's entries: a question in plain words, the nearest entries back, best first. What an entry is
  *  called counts for more than what it says. */
 export function compendium(entries: Entry[]) {
   const ix = bm25Index(entries.map((e) => [e.title, e.title, e.title, ...e.also, ...e.also, e.kind, e.text].join(" ")).map(stems));
-  return { entries, ask: (question: string, top = 3): Entry[] => bm25(ix, stems(question), top).map((h) => entries[h.doc]!) };
+  const titles = entries.map((e) => new Set(tokens(stems(e.title))));
+  const ask = (question: string, top = 3): Entry[] => {
+    const q = stems(question), asked = new Set(tokens(q));
+    // "Who is Gary" means the entry called Gary, not one of the many about Gary: the more of its title is asked for, the better.
+    const named = (t: Set<string>) => 1 + NAMED * (t.size ? [...t].filter((w) => asked.has(w)).length / t.size : 0);
+    return bm25(ix, q, entries.length).map((h) => ({ e: entries[h.doc]!, s: h.score * named(titles[h.doc]!) }))
+      .sort((a, b) => b.s - a.s).slice(0, top).map((h) => h.e);
+  };
+  return { entries, ask };
 }
 
 /** An entry as an answer: its title, what it says, and where to look next. */
