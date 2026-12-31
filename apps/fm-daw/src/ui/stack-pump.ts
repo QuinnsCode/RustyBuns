@@ -2,12 +2,11 @@
 // a rig of pedals and an amp (src/amp/stack-rig.ts) on Q Amp's own worklet or a web plugin (src/ui/wam.ts), joined in the stack's order between the engine's
 // second output and its returns. A device still loading, off or stopped is passed by, so the rest plays on. There is
 // no limit on how many: each amp says its share of the audio thread, and the desk shows the sum.
-import { useSyncExternalStore } from "react";
 import { check, num, obj, oneOf, type Of } from "@rustybuns/util/guard";
 import type { AmpSettings, ToAmp } from "../amp/messages.ts";
 import { pageStack, type Segment } from "../amp/stack-rig.ts";
 import type { ParamChange, PluginParam } from "../plugin-track.ts";
-import type { Project } from "../project.ts";
+import type { Stacked } from "../stack.ts";
 import type { AudioOut } from "./audio.ts";
 import type { WamRack } from "./wam.ts";
 
@@ -35,17 +34,20 @@ const nameOf = (t: number, id: string) => `${t}:${id}`;
 const keyOf = (d: Segment) => (d.kind === "rig" ? "rig" : `web:${d.device.plugin.path}#${d.device.plugin.index}`);
 const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
+/** What a pump reads of a project: its tracks' stacks. The 3D studio's guitars (src/studio/guitar-line.ts) hand it theirs. */
+export interface Stacks { tracks: readonly Stacked[] }
+
 export class StackPump {
   private runs = new Map<string, Run>();
   private wired = new Map<number, string>();
-  private project: Project | null = null;
+  private project: Stacks | null = null;
   private nextSlot = 0;
   private shown: ReadonlyMap<string, DeviceShown> = new Map();
   private subs = new Set<() => void>();
   constructor(private d: StackDeps) {}
 
   /** Every device as the project says: started, stopped, its knobs sent on, and joined in order. */
-  sync(p: Project) {
+  sync(p: Stacks) {
     this.project = p;
     const want = new Set<string>();
     p.tracks.forEach((track, t) => {
@@ -155,10 +157,10 @@ export class StackPump {
     return open ? null : "This plugin has no panel of its own; its sliders are here.";
   }
 
-  /** The amps' share of the audio thread, 0 to 1 and past it when they can't keep up, and the samples their circuits missed. */
-  meter(): { load: number; misses: number } {
+  /** The amps' share of the audio thread (all of them, or track `t`'s), 0 to 1 and past it when they can't keep up, and the samples their circuits missed. */
+  meter(t?: number): { load: number; misses: number } {
     let load = 0, misses = 0;
-    for (const r of this.runs.values()) { load += r.meter?.load ?? 0; misses += r.meter?.misses ?? 0; }
+    for (const r of this.runs.values()) if (t === undefined || r.t === t) { load += r.meter?.load ?? 0; misses += r.meter?.misses ?? 0; }
     return { load, misses };
   }
 
@@ -183,26 +185,25 @@ export class StackPump {
   subscribe = (f: () => void) => { this.subs.add(f); return () => { this.subs.delete(f); }; };
 }
 
-const NONE: ReadonlyMap<string, DeviceShown> = new Map();
-/** The desk drawn again when a device's sliders or its trouble change. */
-export function useStacks(pump: StackPump | null): ReadonlyMap<string, DeviceShown> {
-  return useSyncExternalStore((f) => pump?.subscribe(f) ?? (() => {}), () => pump?.state ?? NONE);
+/** Amps as nodes on `ctx`: Q Amp's own worklet, at `ampWorklet`, fetched for the first one. */
+export function ampNodes(ctx: AudioContext, ampWorklet: string): StackDeps["amp"] {
+  let worklet: Promise<void> | null = null;
+  return async (onMeter) => {
+    await (worklet ??= ctx.audioWorklet.addModule(ampWorklet));
+    const node = new AudioWorkletNode(ctx, "q-amp", { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2], channelCount: 2, channelCountMode: "explicit" });
+    node.onprocessorerror = (e) => console.error("an amp in a stack stopped", e);
+    node.port.onmessage = (e: MessageEvent<unknown>) => { const m = check(AmpMeter, e.data); if (m) onMeter(m); };
+    const say = (m: ToAmp) => node.port.postMessage(m);
+    return { node, turn: (settings) => say({ t: "set", settings }), stop: () => { node.port.onmessage = null; say({ t: "stop" }); node.disconnect(); } };
+  };
 }
 
 /** The pump on the page's audio: `a`'s engine, amps as nodes on its context (Q Amp's worklet, at `ampWorklet`), web plugins on `web`. */
 export function pageStacks(a: AudioOut, web: WamRack, ampWorklet: string, onChanges: StackDeps["onChanges"]): StackPump {
   const { ctx } = a, wired = new Map<number, AudioNode[]>();
-  let worklet: Promise<void> | null = null;
   return new StackPump({
     web, onChanges,
-    async amp(onMeter) {
-      await (worklet ??= ctx.audioWorklet.addModule(ampWorklet));
-      const node = new AudioWorkletNode(ctx, "q-amp", { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2], channelCount: 2, channelCountMode: "explicit" });
-      node.onprocessorerror = (e) => console.error("an amp in a stack stopped", e);
-      node.port.onmessage = (e: MessageEvent<unknown>) => { const m = check(AmpMeter, e.data); if (m) onMeter(m); };
-      const say = (m: ToAmp) => node.port.postMessage(m);
-      return { node, turn: (settings) => say({ t: "set", settings }), stop: () => { node.port.onmessage = null; say({ t: "stop" }); node.disconnect(); } };
-    },
+    amp: ampNodes(ctx, ampWorklet),
     chain(t, list) {
       const fxIn = a.fxIn[t], fxOut = a.fxOut[t], nodes = list.filter((n) => n instanceof AudioNode), was = wired.get(t);
       if (!fxIn || !fxOut) return;

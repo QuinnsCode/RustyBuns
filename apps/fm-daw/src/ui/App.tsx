@@ -34,8 +34,9 @@ import { SongStrip } from "./SongStrip.tsx";
 import { Bpm, MuteSolo, PlayButton, RecButton } from "./Transport.tsx";
 import { useImports } from "./import.ts";
 import { withValue, type TrackPlugin } from "../plugin-track.ts";
-import { pageRack, type PageAudio } from "./wam.ts";
-import { pageStacks, useStacks, type StackPump } from "./stack-pump.ts";
+import { pageAudio, pageRack } from "./wam.ts";
+import { pageStacks, type StackPump } from "./stack-pump.ts";
+import { useStacks } from "./use-stacks.ts";
 import { StackPanel, type StackActs } from "./StackPanel.tsx";
 import { turnWeb, type StackDevice } from "../stack.ts";
 import { frontRig, segments } from "../amp/stack-rig.ts";
@@ -167,8 +168,6 @@ function opMsg(op: Op, next: Project): ToWorklet {
 
 /** The Shape tab's pick (`master`, a channel's id, `aux-<n>`) as the desk names it. */
 const shapeAtKey = (key: string): ShapeAt => (key === "master" ? { master: true } : key.startsWith("aux-") ? { aux: Number(key.slice(4)) } : { channel: key });
-/** What the page's web plugins play into, once the audio is on. */
-const pageAudio = (a: AudioOut | null): PageAudio | null => a && { ctx: a.ctx, taps: a.webTaps, webIn: a.webIn, web: (t, g) => a.web(t, g) };
 
 /** Whether the transport (`t`) fits in the bar's middle, beside what else is there: its parts' own widths, so the
  * answer is the same wherever it sits now. */
