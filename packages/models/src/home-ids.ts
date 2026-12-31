@@ -46,7 +46,7 @@ export const HOME = {
   "bathroom-mirror": { wide: [0.45, 0.6, 0.9], main: "paint", budget: [900, 120], goes: "wall", up: 1.2 },
   "towel-rail": { wide: [0.5, 0.6, 0.6], main: "cloth2", budget: [3000, 300], goes: "wall", up: 0.7 },
   "bath-mat": { wide: [0.6, 0.75, 0.9], main: "cloth2", budget: [1300, 40] },
-  "loo-roll": { wide: [0.16, 0.16, 0.16], main: "chrome", budget: [900, 80], goes: "wall", up: 0.62 },
+  "loo-roll": { wide: [0.16, 0.16, 0.16], main: "chrome", budget: [1000, 80], goes: "wall", up: 0.62 },
   "bathroom-shelf": { wide: [0.4, 0.5, 0.8], main: "wood", budget: [2600, 200], goes: "wall", up: 1.3 },
 } as const satisfies Record<string, HomeFacts>;
 export type HomeId = keyof typeof HOME;

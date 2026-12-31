@@ -58,7 +58,7 @@ const HEIGHT: Record<MapName, (u: number, v: number, rnd: (i: number) => number)
     return 0.68 + 0.32 * Math.sin(Math.PI * (over ? b : a)) * (0.72 + 0.28 * Math.sin(Math.PI * (over ? a : b)));
   },
   linen: (u, v, rnd) => 0.95 - 0.045 * rnd(Math.floor(u * 128)) - 0.045 * rnd(977 + Math.floor(v * 128)),
-  brushed: (_u, v, rnd) => 0.86 + 0.14 * rnd(Math.floor(v * 128)),
+  brushed: (_u, v, rnd) => 0.92 + 0.07 * rnd(Math.floor(v * 128)),
   speckle: (u, v, rnd) => { const k = rnd(Math.floor(u * 128) * 131 + Math.floor(v * 128)); return k > 0.93 ? 0.66 : k < 0.08 ? 1 : 0.92; },
 };
 function picture(name: MapName): { map: THREE.DataTexture; normal: THREE.DataTexture } {
@@ -138,9 +138,12 @@ export function bar(slot: HomeSlot, a: V3, b: V3, r: number, { seg = 10, r2 = r 
   const g = new THREE.CylinderGeometry(r2, r, len, seg).translate(0, len / 2, 0).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize())).translate(...a);
   return { ...loose(g, slot), grain: longest([Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1]), Math.abs(b[2] - a[2])]) };
 }
-/** A bent bar through `path` (a handle, a tap, the piping round a cushion). */
-export const bent = (slot: HomeSlot, path: readonly V3[], r: number, { seg = 6, steps = path.length * 4, closed = false }: { seg?: number; steps?: number; closed?: boolean } = {}): Bit =>
-  loose(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(path.map((p) => new THREE.Vector3(...p)), closed, "centripetal"), steps, r, seg, closed), slot);
+/** A bent bar through `path` (a handle, a tap, the piping round a cushion); `r2`: its radius at the far end. */
+export const bent = (slot: HomeSlot, path: readonly V3[], r: number, { seg = 6, steps = path.length * 4, closed = false, r2 = r }: { seg?: number; steps?: number; closed?: boolean; r2?: number } = {}): Bit => {
+  const line = new THREE.CatmullRomCurve3(path.map((p) => new THREE.Vector3(...p)), closed, "centripetal"), g = new THREE.TubeGeometry(line, steps, r, seg, closed), p = g.getAttribute("position"), v = new THREE.Vector3();
+  if (r2 !== r) for (let i = 0; i < p.count; i++) { const u = Math.floor(i / (seg + 1)) / steps, c = line.getPointAt(u); v.fromBufferAttribute(p, i).sub(c).multiplyScalar(1 + (r2 / r - 1) * u).add(c); p.setXYZ(i, v.x, v.y, v.z); }
+  return loose(g, slot);
+};
 /** A turned shape (a knob, a bowl): radius and height, from the foot up. */
 export const lathed = (slot: HomeSlot, profile: readonly (readonly [r: number, y: number])[], at: V3, { seg = 16, rot = [0, 0, 0] }: { seg?: number; rot?: V3 } = {}): Bit =>
   ({ ...loose(new THREE.LatheGeometry(profile.map(([r, y]) => new THREE.Vector2(r, y)), seg).applyMatrix4(turned(at, rot)), slot), grain: 1 });
@@ -180,6 +183,12 @@ export function soft(slot: HomeSlot, [w, h, d]: V3, at: V3, { r = 0.05, puff = 0
     p.setXYZ(i, v.x, v.y, v.z);
   }
   return { ...loose(smoothed(g).applyMatrix4(turned(at, rot)), slot), tone, grain: longest([w, h, d]) };
+}
+/** A box cut `cuts` ways and bent by `bend`, which moves each point of it (pleats, a leaf, a shirt). Smooth all over. */
+export function shaped(slot: HomeSlot, [w, h, d]: V3, at: V3, cuts: V3, bend: (v: THREE.Vector3) => void): Bit {
+  const g = new THREE.BoxGeometry(w, h, d, ...cuts), p = g.getAttribute("position"), v = new THREE.Vector3();
+  for (let i = 0; i < p.count; i++) { bend(v.fromBufferAttribute(p, i)); p.setXYZ(i, v.x, v.y, v.z); }
+  return { ...loose(smoothed(g).translate(...at), slot), grain: longest([w, h, d]) };
 }
 /** A cloth hung over a bar at `at`: `front` down before it, `back` behind, in folds that open toward its ends. */
 export function draped(slot: HomeSlot, w: number, at: V3, front: number, back: number, { r = 0.017, t = 0.011, n = 8, seed = 1, tone }: { r?: number; t?: number; n?: number; seed?: number; tone?: number } = {}): Bit {
