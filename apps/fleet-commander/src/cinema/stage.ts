@@ -518,7 +518,7 @@ export class WarStage {
     this.scene.background = this.cube.texture;
     this.env?.dispose();
     this.env = this.pmrem.fromCubemap(this.cube.texture);
-    this.scene.environment = this.env.texture; this.scene.environmentIntensity = 1.6;
+    this.scene.environment = this.env.texture; this.scene.environmentIntensity = sky.around ?? 1.6;
     this.planet.visible = !!world;
     this.dots.material.color.setScalar(sky.stars ?? 1);
     if (this.ring) { this.scene.remove(this.ring); this.ring.geometry.dispose(); this.ring.material.dispose(); this.ring = null; }

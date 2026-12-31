@@ -110,6 +110,8 @@ const ICE = [...PEAKS, ...LOOSE].map((r, i) => swept(i === lifted ? { ...r, at: 
 
 /** Three slugs down one swing, each let go a little further round it, and all of them come in at one place. */
 const sling = (s: ReturnType<typeof sent>): Volley => ({ from: { on: "eel", where: [0.2, 0.6, 0] }, to: s.on ? { on: s.on, where: [s.x, 0.1, 0] } : { on: "anselm", where: [s.x, 0.05, -0.5] }, gun: "sling", side: "rim", start: s.t, end: s.t + EACH * 2.1, every: EACH, spread: [1.5, 1, 1], size: s.on ? 1.6 : 0.5, held: Boolean(s.on), via: { at: s.at, fan: s.fan } });
+/** What turns heads on the bridge (the first wake in the ring, the Anselm coming apart, the sniper's end), and the orders the crew bend to: "Keep formation tight!" and "Destroy the field". */
+const STIRS = [{ at: 53.5, across: -1.2 }, { at: ENDS + 1.2, across: -0.1 }, { at: GONE + 1.6, across: 0 }], ORDERS = [94.9, 105.6];
 /** What each throw at the Anselm does to her as it goes through: she swings away from the blow and leans over, a little
  *  further each time, and a little longer before her thrusters have her back. The blows land ahead of her middle. */
 const SHOVES = THROWS.flatMap((thrown, i) => { if (thrown[3]) return []; const s = sent(thrown); const hard = 0.022 + i * 0.005; return [{ at: s.t + bowed(s.me, s.at, struck(s)) / 1000 + EACH, by: [-hard, hard * 0.25, hard * 1.6] as Vec, over: 2.6 + i * 0.35 }]; });
@@ -122,7 +124,7 @@ const HELD = 122;
 const lost = { shield: { until: 1e4 } };
 const FIELD = [2100, 30, -2700] as const, seeks = (from: number) => [{ from, to: TURN + 6, at: FIELD, bright: 0.45 }, { from: 150, to: 183, at: { on: "eel" }, bright: 0.35 }];
 export const byrne: Staging = {
-  sky: { deep: "#04070c", dust: "#1d2c3a", glow: "#0d1c28", sun: [-0.78, 0.36, 0.3], sunTint: "#e6f2ff", sunSize: 0.9, fill: 0.4 },
+  sky: { deep: "#04070c", dust: "#1d2c3a", glow: "#0d1c28", sun: [-0.78, 0.36, 0.3], sunTint: "#e6f2ff", sunSize: 0.9, fill: 0.05, around: 0.6 },
   world: { at: [7000, 0, -21000], r: 8300, land: "#4a5c6a", sea: "#2c4458", air: "#6f9cc4", seed: 8.1, shine: 0.12, ring: { inner: 10600, outer: 36000, tint: "#64798a" } },
   grade: { exposure: 1.1, dark: "#1f3a52", light: "#f0f6ff", bleach: 0.24 }, hand: 0.05, still: true, vacuum: true, adrift: [0.24, 0, 0.03], ice: true, rocks: ICE, dust: { y: 0, thick: 20, tint: "#b9d2e4", cover: 0.26 },
   actors: [
@@ -145,7 +147,7 @@ export const byrne: Staging = {
     beam(164.5, DOWN + 0.8, 0.27), beam(166, DOWN + 0.8, -0.27),
     ...[175.4, 176.4, 177.4, 178.3, 179.8, 181.2, 182.6].map((t, i) => rod(t, [0.12, 0.05, 0.2, -0.1, 0.3, -0.3, 0.1][i]!, i % 3 === 2 ? "vigil" : "flagship")),
   ],
-  bridge: ([[10, 23], [52, 61], [92, 107], [185, 194]] as const).map(([from, to]) => ({ from, to, tall: 1.35, side: -0.82, who: "cast.recruit", ahead: 0.3, others: [{ who: "cast.admiral", side: 0.62, ahead: 0.9 }, { who: "cast.flagcaptain", side: 1.5, ahead: 0.5 }] })),
+  bridge: ([[10, 23], [52, 61], [92, 107], [185, 194]] as const).map(([from, to]) => ({ from, to, tall: 1.35, side: -0.82, who: "cast.recruit", ahead: 0.3, others: [{ who: "cast.admiral", side: 0.62, ahead: 0.9 }, { who: "cast.flagcaptain", side: 1.5, ahead: 0.5 }], stirs: STIRS, orders: ORDERS })),
 };
 /** Where the flagship is and which way she looks, for whoever sets the cameras. */
 export const headed = (t: number) => poseOf(byrne.actors.find((a) => a.id === "flagship")!, t);

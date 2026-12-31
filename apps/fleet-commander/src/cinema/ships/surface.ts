@@ -15,7 +15,7 @@ import * as THREE from "three";
 import type { Side } from "../../names.ts";
 import { ENDS } from "./guns.ts";
 import { type Lit, SOLID, type Solid } from "./kit.ts";
-import { TEAR } from "../tear.ts";
+import { HOLES, TEAR } from "../tear.ts";
 import type { FilmSpec } from "./specs.ts";
 
 /** Wounds one hull carries at once: as many as the stage hands over. */
@@ -23,7 +23,7 @@ const WOUNDS = 28;
 /** What the stage tells a hull's skin each frame (`cinema/hull.ts` has the same shape). */
 export type Skin = {
   uT: { value: number }; /** World to hull metres. */ uToHull: { value: THREE.Matrix4 }; /** Hull metres along x this piece keeps. */ uKeep: { value: THREE.Vector2 }; /** When it broke (far in the future: it hasn't). */ uBroke: { value: number };
-  uPower: { value: number }; /** How hard its drives burn, 0 to 1. */ uDrive: { value: number }; uWound: { value: THREE.Vector4[] }; uWoundAt: { value: number[] }; uLen: { value: number }; uWindow: { value: THREE.Color };
+  uPower: { value: number }; /** How hard its drives burn, 0 to 1. */ uDrive: { value: number }; uWound: { value: THREE.Vector4[] }; uWoundAt: { value: number[] }; /** Where along her a round went right through (hull metres), and when: the cabins there lose their light. */ uDark: { value: THREE.Vector2[] }; uLen: { value: number }; uWindow: { value: THREE.Color };
 };
 
 /** The most places one hull is burnt. */
@@ -165,8 +165,10 @@ const RIM: { readonly [C in Solid]: Look } = {
 
 /** The torn end of a piece, and what has been done to her. */
 const TORN = /* glsl */ `
-uniform float uT, uBroke, uPower, uDrive, uLen; uniform vec2 uKeep; uniform vec4 uWound[${WOUNDS}]; uniform float uWoundAt[${WOUNDS}]; uniform vec3 uWindow;
+uniform float uT, uBroke, uPower, uDrive, uLen; uniform vec2 uKeep; uniform vec4 uWound[${WOUNDS}]; uniform float uWoundAt[${WOUNDS}]; uniform vec2 uDark[${HOLES}]; uniform vec3 uWindow;
 varying vec3 vHull;
+/* Whether the cabins here still have light: they go section by section outward from each hole, each with a stutter first. */
+float cabins(){ float on = 1., wide = uLen / 26., here = floor(vHull.x / wide); for (int i = 0; i < ${HOLES}; i++) { float far = abs(here - floor(uDark[i].x / wide)), late = uT - uDark[i].y - .25 - far * .8; if (far < 3.5 && late > 0.) on *= late > .5 ? 0. : step(.5, fract(sin(floor(uT * 15.) * 12.9 + here) * 43.)); } return on; }
 ${TEAR}/* Soot round each wound, and the metal in it still hot. */
 void hurt(out float soot, out float hot, out float hole){ soot = 0.; hot = 0.; hole = 0.;
   for (int i = 0; i < ${WOUNDS}; i++) { float age = uT - uWoundAt[i]; if (age < 0. || uWound[i].w <= 0.) continue;
@@ -298,7 +300,7 @@ const LIGHTS: { readonly [L in Lit]: (u: Skin, side: Side) => THREE.Material } =
     float room = floor(w / 5.), on = step(.44, h13(vec3(room, 7., vTone.y * 91.))) * step(.16, h13(vec3(c, 3., vTone.y * 57.))), pane = smoothstep(.2, .2 + px + .03, f) * smoothstep(.8, .8 - px - .03, f) * smoothstep(.1, .22, tall) * smoothstep(.9, .78, tall);
     float dying = uPower >= .99 ? 1. : uPower > .17 ? step(h13(vec3(c, 11., 1.)), .35 + uPower) : step(h13(vec3(c, 11., 1.)), uPower) * step(.3, fract(sin(floor(uT * 17.) * 12.9 + c) * 43.));
     float soot, hot, hole; hurt(soot, hot, hole); vec3 warm = mix(uWindow, vec3(.8, .92, 1.1), step(.84, h13(vec3(room, 5., 2.)))) * (.35 + .9 * h13(vec3(c, 1., 4.)));
-    col = vec3(.012, .014, .017) + mix(uWindow * .13, warm * on * pane * 2.1, sharp) * dying * (1. - soot) * mix(1., .3, smoothstep(.35, 1.6, fwidth(tall)));`),
+    col = vec3(.012, .014, .017) + mix(uWindow * .13, warm * on * pane * 2.1, sharp) * dying * cabins() * (1. - soot) * mix(1., .3, smoothstep(.35, 1.6, fwidth(tall)));`),
   // A lamp: never drawn narrower than a pixel and a half, only dimmer, so that a row of them far off doesn't twinkle.
   lamp: (u) => lit(u, {}, /* glsl */ `
     { vec4 at = modelViewMatrix * vec4(position, 1.); float r = aSize.x * .01 * length(modelMatrix[0].xyz), least = -at.z / projectionMatrix[1][1] / 540. * .8, wide = max(r, least); at.xy += uv * wide * 1.6; vPlate = vec4(uv * 1.6, r * r / (wide * wide), 0.); gl_Position = projectionMatrix * at; }`,

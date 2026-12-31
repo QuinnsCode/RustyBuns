@@ -2,6 +2,9 @@
 // own and the film ships'): cut by different lines, one shows through the other.
 import { NOISE } from "../view/hazard-glsl.ts";
 
+/** The most holes that put a ship's cabins out. */
+export const HOLES = 12;
+
 /** Wants `uKeep` (hull metres along x this piece keeps), `uLen` (the ship's length) and `vHull` declared before it.
  *  `inside(p)`: metres inside the piece's nearer torn end, negative where it is torn away. */
 export const TEAR = /* glsl */ `

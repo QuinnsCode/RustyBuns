@@ -108,7 +108,7 @@ export const bowed = (a: Vec, via: Vec, b: Vec): number => { let far = 0, p = a;
 export const viaOf = (v: Volley, n: number): Vec | null => v.via ? [v.via.at[0] + v.via.fan[0] * n, v.via.at[1] + v.via.fan[1] * n, v.via.at[2] + v.via.fan[2] * n] : null;
 export interface Blast { at: number; where: Mark; size: number; kind?: "hit" | "kill" | "nuke" | "pop" }
 
-export interface Sky { deep: string; dust: string; glow: string; /** Which way the sun is. */ sun: Vec; sunTint: string; sunSize?: number; fill?: number; /** How bright the stars are (1). */ stars?: number }
+export interface Sky { deep: string; dust: string; glow: string; /** Which way the sun is. */ sun: Vec; sunTint: string; sunSize?: number; fill?: number; /** How much of what is around them ships and rocks mirror in their shade (1.6): the less, the more one sun does all the lighting. */ around?: number; /** How bright the stars are (1). */ stars?: number }
 export interface World3 { at: Vec; r: number; land: string; sea: string; air: string; seed: number; burning?: number; /** How bright the sun is in its seas (1). */ shine?: number; /** How far it moves a second: a sun coming up behind it. */ drift?: Vec; /** Its ring, lying flat: from its middle, and its colour. */ ring?: { inner: number; outer: number; tint: string } }
 export interface Staging {
   sky: Sky;
@@ -166,7 +166,9 @@ export interface Mine { at: Vec; vel?: Vec; /** Flown instead: it has started to
 /** Somebody on the bridge: who they are in the wardrobe, their uniform when it isn't their own, how far across they stand (metres, left is below 0) and how much nearer the glass than the commander's place. */
 export interface Stood { who?: string; wears?: string; side: number; ahead: number }
 /** The commander's place (a pair: it changes over the shot), who else is there, and the second its lamps go red. */
-export interface Bridge { from: number; to: number; tall: number | readonly [number, number]; side: number | readonly [number, number]; ahead?: number; who?: string; wears?: string; others?: readonly Stood[]; alarm?: number }
+export interface Bridge { from: number; to: number; tall: number | readonly [number, number]; side: number | readonly [number, number]; ahead?: number; who?: string; wears?: string; others?: readonly Stood[]; alarm?: number; /** What makes them look up: when, and how far across the glass it is (metres, left is below 0). */ stirs?: readonly { at: number; across: number }[]; /** Seconds an order is given: the crew below bend to their screens. */ orders?: readonly number[] }
+/** How much of somebody's mind is on what happened at `at`: nothing for a beat, a beat of their own (`own`, 0 to 1), then all of it, and slowly back to their work. */
+export const minds = (at: number, t: number, own: number) => { const on = t - at - 0.35 - own * 0.45, up = Math.min(1, Math.max(0, on / 0.6)), gone = Math.min(1, Math.max(0, (on - 1.8 - own) / 1.6)); return up * up * (3 - 2 * up) * (1 - gone * gone * (3 - 2 * gone)); };
 /** One hull many times over. `lamps`: when they light, one by one; `out`: a share of them die; `leaves`: they jump, one after the next; `drive`: when their drives light, `wave` seconds later for each unit further along. */
 export interface Rank { id: string; kind: ShipKind; at: readonly Vec[]; yaw: number; vel?: Vec; lamps?: { from: number; over: number; /** Bigger lamps than its own. */ k?: number }; out?: { from: number; over: number; share: number }; leaves?: { from: number; over: number }; drive?: { from: number; k: number; wave: number } }
 export interface Rock { at: Vec; r: number; seed: number; /** Shells that land on it: when, and which way from its middle. */ shelled?: readonly { at: number; way: Vec }[]; /** The second it comes apart. */ gone?: number; /** Times as hard as its pieces are thrown (1: they part and drift). */ hard?: number;

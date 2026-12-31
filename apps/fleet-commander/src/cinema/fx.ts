@@ -84,6 +84,9 @@ const OVER = { side: THREE.DoubleSide, transparent: true, depthWrite: false, dep
 
 const rgb = (c: THREE.ColorRepresentation, k = 1): [number, number, number] => { const v = new THREE.Color(c); return [v.r * k, v.g * k, v.b * k]; };
 
+/** How much of a fire's life is left to it with no air: 0 is a flash and gone, 1 is as it burns in air. */
+export const FIRE_KEPT = 0.35;
+
 export class Fire {
   readonly shared = shared();
   /** Laid down as in a real vacuum: gas has nothing to hold it, so a fireball is a flash that races out and is gone within a
@@ -130,7 +133,7 @@ export class Fire {
   }
 
   puff(p: Puff) {
-    if (this.airless && (p.kind === "fire" || p.kind === "shell")) p = { ...p, life: p.kind === "fire" ? Math.min(0.9, p.life * 0.35) : p.life * 0.42 };
+    if (this.airless && (p.kind === "fire" || p.kind === "shell")) p = { ...p, life: p.kind === "fire" ? Math.min(2.6, p.life) * FIRE_KEPT : p.life * 0.42 };
     const v = p.vel ?? [0, 0, 0];
     this.puffs.put({ aAt: [...p.at, p.seed], aVel: [...v, PUFF[p.kind]], aTime: [p.born, p.life, p.heat ?? 1, 0], aSize: [p.from, p.to], aTint: rgb(p.tint ?? 0xffffff) });
   }
