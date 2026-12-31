@@ -25,6 +25,14 @@ test.skipIf(noChrome)("named, made, played, changed by an AI and joined by a fri
   expect(await host.game.run<string>("self.origin")).toBe("null");
   expect(await host.game.run<string[]>("window.__playErrors")).toEqual([]);
 
+  // A tap that never slides sends the basket there, and it stops when an arrow key is let go.
+  await host.game.run(`(() => { window.moonGolf.start(); const c = document.getElementById("stage"), r = c.getBoundingClientRect(); c.dispatchEvent(new PointerEvent("pointerdown", { clientX: r.left + r.width / 4 })); })()`);
+  await host.game.wait("the basket under the tap", `Math.abs(${state}.x - 100) < 3`, 5_000, state);
+  await host.game.run(`document.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight" }))`);
+  await host.game.wait("the basket on its way", `${state}.x > 150`, 5_000, state);
+  const [stopped, later] = await host.game.run<number[]>(`(async () => { document.dispatchEvent(new KeyboardEvent("keyup", { key: "ArrowRight" })); const x = ${state}.x; await new Promise((r) => setTimeout(r, 300)); return [x, ${state}.x]; })()`); // sleep: standing still is only seen over time
+  expect(later).toBe(stopped!);
+
   // Her AI saves a file with the pasted key: the open game reloads into it.
   const at = `${CS}/api/repos/${ada.repo}/play/src/style.css`, css = await (await fetch(`${at}?source`)).text();
   const saved = await (await fetch(at, { method: "PUT", headers: { authorization: `Bearer ${ada.key}` }, body: `${css}\n#title { letter-spacing: 9px; }` })).json();
