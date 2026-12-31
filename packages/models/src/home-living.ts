@@ -154,9 +154,9 @@ export const LIVING = {
       const lean = (b: Bit) => { b.geo.rotateX(tilt).translate(0, 0.022, -0.085); return b; };
       for (const x of both) out.push(lean(board("wood", [r, h, 0.03], [x * (w - r) / 2, h / 2, 0], { edge: e })));
       for (const y of [r / 2, h - r / 2]) out.push(lean(board("wood", [w - r * 2, r, 0.03], [0, y, 0], { edge: e })));
-      out.push(lean(board("chrome", [w - r * 2 + 0.004, h - r * 2 + 0.004, 0.004], [0, h / 2, -0.004], { edge: 0 })), lean(board("woodDark", [w - r * 2, h - r * 2, 0.006], [0, h / 2, 0.006], { edge: 0 })));
+      out.push(lean(tinted(board("enamel", [w - r * 2 + 0.004, h - r * 2 + 0.004, 0.004], [0, h / 2, -0.004], { edge: 0 }), "#b4cbdc")), lean(board("woodDark", [w - r * 2, h - r * 2, 0.006], [0, h / 2, 0.006], { edge: 0 })));
       // two glints the light leaves on the glass, and the leg it leans back on
-      if (!far) for (const [o, t] of [[0, 0.03], [0.06, 0.011]] as const) out.push(lean(board("paint", [t, 0.34, 0.0006], [-0.06 + o, h * 0.7, -0.0066], { edge: 0, rot: [0, 0, -0.6] })));
+      if (!far) for (const [o, t] of [[0, 0.022], [0.045, 0.008]] as const) out.push(lean(tinted(board("enamel", [t, 0.24, 0.0004], [-0.04 + o, h * 0.72, -0.0063], { edge: 0, rot: [0, 0, 0.6] }), "#d6e6f0")));
       for (const x of far ? [0] : both) out.push(bar("wood", [x * w * 0.3, 0, 0.2], [x * w * 0.17, 1.18, 0.052], 0.013, { seg: far ? 4 : 10 }));
       if (!far) out.push(bar("wood", [-w * 0.27, 0.3, 0.163], [w * 0.27, 0.3, 0.163], 0.009, { seg: 8 }));
       return out;
