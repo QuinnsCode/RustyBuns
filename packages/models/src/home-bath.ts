@@ -88,7 +88,7 @@ export const BATH = {
     bits({ w, far }) {
       const h = 0.7, d = 0.13, n = w > 0.55 ? 2 : 1, dw = w / n, e = far ? 0 : 0.003, out: Bit[] = [board("paint", [w, h, d - 0.02], [0, h / 2, 0.01], { edge: e })];
       for (let i = 0; i < n; i++) { const x = -w / 2 + dw * (i + 0.5); out.push(board("paint", [dw - 0.004, h - 0.004, 0.012], [x, h / 2, -d / 2 + 0.012], { edge: e }), board("chrome", [dw - 0.018, h - 0.018, 0.005], [x, h / 2, -d / 2 + 0.0035], { edge: far ? 0 : 0.002 })); }
-      if (!far) for (let i = 0; i < n; i++) out.push(board("steel", [0.08, 0.01, 0.024], [n === 1 ? w / 2 - 0.07 : (i ? 1 : -1) * 0.058, 0.005, -d / 2 + 0.002], { edge: 0.002 }), ...[[0, 0.022], [0.045, 0.009]].map(([o = 0, t = 0]) => tinted(board("light", [t, 0.24, 0.0006], [-w / 2 + dw * (i + 0.5) + dw * 0.16 + o, h * 0.72, -d / 2 + 0.0008], { edge: 0, rot: [0, 0, 0.62] }), "#6d7375")));
+      if (!far) for (let i = 0; i < n; i++) out.push(board("steel", [0.08, 0.01, 0.024], [n === 1 ? w / 2 - 0.07 : (i ? 1 : -1) * 0.058, 0.005, -d / 2 + 0.002], { edge: 0.002 }), ...[[0, 0.022], [0.045, 0.009]].map(([o = 0, t = 0]) => (board("paint", [t, 0.24, 0.0006], [-w / 2 + dw * (i + 0.5) + dw * 0.16 + o, h * 0.72, -d / 2 + 0.0008], { edge: 0, rot: [0, 0, 0.62] }))));
       return out;
     },
     spots: () => [{ does: "stand", at: [0, -1.2, -0.6], yaw: Math.PI, hands: [[0.05, 0.02, -0.07]] }],

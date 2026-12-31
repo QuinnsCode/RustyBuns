@@ -76,13 +76,14 @@ export function settle(h: Human, s: Spot, floor = 0): number {
   const down = fwd.clone().addScaledVector(UP, -0.3).normalize(), reach = (b.foreR.position.length() + b.handR.position.length()) * 0.97;
   // someone stood too far from it bends at the waist until the hands get there
   const need = () => Math.max(0, ...[...mine].map(([n, v]) => where(b[`arm${n}`]).distanceTo(inRoom(v.clone()).addScaledVector(down, -0.09 * k)) - reach));
-  if (s.does === "stand") for (let a = 0.04; a <= 1.1 && need() > 0; a += 0.04) { pitch(b.spine, a * 0.6); pitch(b.chest, a * 0.4); pitch(b.neck, -a * 0.2); root.updateWorldMatrix(true, true); }
+  let waist = 0;
+  if (s.does === "stand") for (let a = 0.04; a <= 1.1 && need() > 0; a += 0.04) { waist = a; pitch(b.spine, a * 0.6); pitch(b.chest, a * 0.4); pitch(b.neck, -a * 0.2); root.updateWorldMatrix(true, true); }
   // and for something low, at the knees too
   if (s.does === "stand") for (let d = 0.02; d <= 0.42 && need() > 0; d += 0.02) {
     root.position.y = at.y - d; root.updateWorldMatrix(true, true);
     legs((side) => at.clone().addScaledVector(left, side * 0.11 * k).setY(at.y + ankle), fwd.clone().addScaledVector(UP, 0.2), 0);
   }
-  if (root.position.y < at.y - 0.01 && s.does === "stand") onThigh();
+  if (waist > 0.35) onThigh();
   let off = 0;
   for (const [n, v] of mine) off = Math.max(off, lay(h, n, inRoom(v.clone()), down, UP.clone().negate(), left.clone().multiplyScalar(n === "R" ? -0.7 : 0.7).addScaledVector(UP, -1).addScaledVector(fwd, -0.5)));
   return off;

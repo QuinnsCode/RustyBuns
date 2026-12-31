@@ -181,6 +181,12 @@ export function soft(slot: HomeSlot, [w, h, d]: V3, at: V3, { r = 0.05, puff = 0
   }
   return { ...loose(smoothed(g).applyMatrix4(turned(at, rot)), slot), tone, grain: longest([w, h, d]) };
 }
+/** A box cut `cuts` ways and bent by `bend`, which moves each point of it (pleats, a leaf, a shirt). Smooth all over. */
+export function shaped(slot: HomeSlot, [w, h, d]: V3, at: V3, cuts: V3, bend: (v: THREE.Vector3) => void): Bit {
+  const g = new THREE.BoxGeometry(w, h, d, ...cuts), p = g.getAttribute("position"), v = new THREE.Vector3();
+  for (let i = 0; i < p.count; i++) { bend(v.fromBufferAttribute(p, i)); p.setXYZ(i, v.x, v.y, v.z); }
+  return { ...loose(smoothed(g).translate(...at), slot), grain: longest([w, h, d]) };
+}
 /** A cloth hung over a bar at `at`: `front` down before it, `back` behind, in folds that open toward its ends. */
 export function draped(slot: HomeSlot, w: number, at: V3, front: number, back: number, { r = 0.017, t = 0.011, n = 8, seed = 1, tone }: { r?: number; t?: number; n?: number; seed?: number; tone?: number } = {}): Bit {
   const over = Math.PI * r, len = front + over + back, g = new THREE.BoxGeometry(1, 1, 1, n, n > 2 ? 22 : 5, 1), p = g.getAttribute("position"), rnd = mulberry32(seed), ph = rnd() * 7;

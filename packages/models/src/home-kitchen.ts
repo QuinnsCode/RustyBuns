@@ -111,7 +111,7 @@ export const KITCHEN = {
       out.push(board("enamel", [0.335, h - 0.03, 0.016], [0.066, h / 2 + 0.006, z - 0.008], { edge: far ? 0 : 0.005, tone: 1.04 }));
       if (far) return [...out, board("iron", [w - 0.06, 0.012, d - 0.06], [0, 0.006, 0], { edge: 0 })];
       // the plate seen in the window's light, the handle, a clock over two dials
-      out.push(tinted(board("light", [0.17, 0.004, 0.001], [0.075, 0.098, z - 0.0195], { edge: 0 }), "#8a6a40"), tinted(board("light", [0.23, 0.003, 0.001], [0.075, 0.208, z - 0.0195], { edge: 0 }), "#5a4630"));
+      out.push(tinted(board("steel", [0.17, 0.004, 0.001], [0.075, 0.098, z - 0.0195], { edge: 0 }), "#8a6a40"), tinted(board("steel", [0.23, 0.003, 0.001], [0.075, 0.208, z - 0.0195], { edge: 0 }), "#5a4630"));
       out.push(...feet(w - 0.08, d - 0.08), bar("steel", [-0.078, 0.06, z - 0.042], [-0.078, h - 0.045, z - 0.042], 0.007, { seg: 10 }), board("shadow", [0.003, h - 0.03, 0.002], [-0.106, h / 2 + 0.006, z - 0.0005], { edge: 0 }));
       for (const y of [0.075, h - 0.06]) out.push(bar("steel", [-0.078, y, z - 0.014], [-0.078, y, z - 0.042], 0.005, { seg: 7 }));
       out.push(board("iron", [0.09, 0.035, 0.003], [-0.172, h - 0.045, z - 0.001], { edge: 0 }), board("light", [0.05, 0.015, 0.003], [-0.172, h - 0.045, z - 0.0025], { edge: 0 }));
