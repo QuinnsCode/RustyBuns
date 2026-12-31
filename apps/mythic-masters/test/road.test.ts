@@ -4,7 +4,7 @@ import { expect, setDefaultTimeout, test } from "bun:test";
 import { chromePath, launchChrome, load, openTab, startVite, waitFor } from "./chrome-kit.ts";
 import { loadJourney, newJourney, TRAIL_REGIONS } from "../src/journey.ts";
 import { answer, crewFought, crewSpot, crewTeam, hail, lastShow, MEETINGS, meetingsIn, OPINION, type Prop, readMeetings, showIn } from "../src/road.ts";
-import { ANIMALS, roadAnimal } from "../src/world/road-animals.ts";
+import { modelled, roadModel } from "../src/world/road-things.ts";
 import { TRAILS } from "../src/world/trail.ts";
 
 setDefaultTimeout(180_000); // slow: vite serves the game cold, then the world builds in headless Chrome
@@ -38,9 +38,9 @@ test("no meeting stands on a keeper's stone or in the Second Opinion's section, 
   expect(j.talk?.ink).toBeLessThanOrEqual(3);
 });
 
-test("the road's animals stand on the ground at the size the camera frames, and only Biscuit sits", () => {
-  const box = (prop: Prop, id: string) => { const g = roadAnimal(prop, id)!; g.computeBoundingBox(); return g.boundingBox!; }, long = (id: string) => { const b = box("dog", id); return b.max.z - b.min.z; };
-  for (const m of MEETINGS) if (ANIMALS.has(m.prop)) { const b = box(m.prop, m.id); expect([m.id, Math.abs(b.min.y) < 0.02, b.max.y > 0.5 && b.max.y < 1.5]).toEqual([m.id, true, true]); }
+test("the road's animals and things stand on the ground at the size the camera frames, and only Biscuit sits", () => {
+  const box = (prop: Prop, id: string) => { const g = roadModel(prop, id)!; g.computeBoundingBox(); return g.boundingBox!; }, long = (id: string) => { const b = box("dog", id); return b.max.z - b.min.z; };
+  for (const m of MEETINGS) if (modelled(m.prop)) { const b = box(m.prop, m.id), held = m.prop === "light"; expect([m.id, held ? b.min.y > 0.9 : b.min.y < 0.02 && b.min.y > -0.2, b.max.y > 0.5 && b.max.y < 3.2]).toEqual([m.id, true, true]); }
   const him = box("dog", "lost-dog/dog");
   expect([Math.abs(him.min.y) < 0.02, him.max.y > 0.8 && him.max.y < 0.95]).toEqual([true, true]);
   expect(long("lost-dog/dog")).toBeLessThan(long("limp") - 0.15); // sat down, he is shorter nose to tail than a dog on its feet

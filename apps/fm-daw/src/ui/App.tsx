@@ -34,8 +34,9 @@ import { SongStrip } from "./SongStrip.tsx";
 import { Bpm, MuteSolo, PlayButton, RecButton } from "./Transport.tsx";
 import { useImports } from "./import.ts";
 import { withValue, type TrackPlugin } from "../plugin-track.ts";
-import { pageRack, type PageAudio } from "./wam.ts";
-import { pageStacks, useStacks, type StackPump } from "./stack-pump.ts";
+import { pageAudio, pageRack } from "./wam.ts";
+import { pageStacks, type StackPump } from "./stack-pump.ts";
+import { useStacks } from "./use-stacks.ts";
 import { StackPanel, type StackActs } from "./StackPanel.tsx";
 import { turnWeb, type StackDevice } from "../stack.ts";
 import { frontRig, segments } from "../amp/stack-rig.ts";
@@ -102,6 +103,8 @@ const UNDO_LIMIT = 100;
 const bounceLoops = (p: Project) => (p.bars > 32 ? 1 : 4);
 /** The jam room this page was opened from (its Open in QDAW), for Back to the room. */
 const roomBack = backToRoom(location.search);
+/** lucide (ISC) door-open: the way to the 3D room, where a phone's bar has no place for the words. */
+const DOOR = ["M11 20H2", "M11 4.562v16.157a1 1 0 0 0 1.242.97L19 20V5.562a2 2 0 0 0-1.515-1.94l-4-1A2 2 0 0 0 11 4.561z", "M11 4H8a2 2 0 0 0-2 2v14", "M14 12h.01", "M22 20h-3"];
 /** The 3D room of this sesh, for Walk in when the page wasn't opened from it. */
 const roomDoor = doors("desk", location.search).find((d) => d.to === "jam")?.href;
 
@@ -165,8 +168,6 @@ function opMsg(op: Op, next: Project): ToWorklet {
 
 /** The Shape tab's pick (`master`, a channel's id, `aux-<n>`) as the desk names it. */
 const shapeAtKey = (key: string): ShapeAt => (key === "master" ? { master: true } : key.startsWith("aux-") ? { aux: Number(key.slice(4)) } : { channel: key });
-/** What the page's web plugins play into, once the audio is on. */
-const pageAudio = (a: AudioOut | null): PageAudio | null => a && { ctx: a.ctx, taps: a.webTaps, webIn: a.webIn, web: (t, g) => a.web(t, g) };
 
 /** Whether the transport (`t`) fits in the bar's middle, beside what else is there: its parts' own widths, so the
  * answer is the same wherever it sits now. */
@@ -1454,8 +1455,8 @@ export function App({ scheme }: { scheme?: SchemeKeeper } = {}) {
           <h1>QDAW</h1>
           <span className={`dot ${solo ? "online" : netStatus.state}`} role="img" aria-label={statusText} title={statusText} />
           {roomBack
-            ? <a className="room-back" href={roomBack} title="Back to the studio, at the instrument you left">Back to the room</a>
-            : roomName() && !solo && roomDoor && <a className="room-back" href={roomDoor} title="This sesh as a 3D room: walk about, and sit at an instrument to play its track">Walk in</a>}
+            ? <a className="room-back" href={roomBack} title="Back to the studio, at the instrument you left"><Glyph d={DOOR} /><span>Back to the room</span></a>
+            : roomName() && !solo && roomDoor && <a className="room-back" href={roomDoor} title="This sesh as a 3D room: walk about, and sit at an instrument to play its track"><Glyph d={DOOR} /><span>Walk in</span></a>}
         </div>, shell.menu.mid)}
       {narrow ? <div className="phone-bar">{transport}</div> : createPortal(transport, shell.menu.mid)}
       {createPortal(

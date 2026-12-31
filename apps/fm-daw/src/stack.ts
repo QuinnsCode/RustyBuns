@@ -53,7 +53,7 @@ export function withDevice(stack: readonly StackDevice[], d: StackDevice, at?: n
   return rest;
 }
 
-/** The first amp in the stack that's on: what a guitar plugged into this track plays through in the 3D studio. */
+/** The first amp in the stack that's on. A track with one is where a guitar in the 3D studio goes (src/guitar.ts guitarTrack). */
 export function stackAmp(t: Stacked | undefined): TrackAmp | undefined {
   for (const d of t?.stack ?? []) if (d.kind === "amp" && d.on) return d.amp;
   return undefined;
