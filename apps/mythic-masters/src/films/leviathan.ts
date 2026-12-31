@@ -9,7 +9,7 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import { lantern, water } from "./props.ts";
 import { noise } from "../world/cavity.ts";
 import { leviathan } from "../world/titan-models/leviathan.ts";
-import { type Film, group, Kit, lerp, mulberry32, over, type P, solid, type Take } from "./kit.ts";
+import { type Film, group, joined, Kit, lerp, mulberry32, over, type P, solid, type Take } from "./kit.ts";
 
 /** The lighthouse on its rock: its foot, and how high the lamp is. */
 const TOWER: P = [-46, 7, -78], LAMP: P = [-46, 31, -78];
@@ -35,7 +35,7 @@ function tower() {
   for (const y of [22.8, 23.3]) all.add(solid(new THREE.TorusGeometry(2.8, 0.035, 6, 40).rotateX(Math.PI / 2).translate(0, y, 0), 0x2c2a2a));
   for (let i = 0; i < 14; i++) { const a = (i / 14) * 6.283; all.add(solid(new THREE.CylinderGeometry(0.03, 0.03, 1.1, 5).translate(Math.cos(a) * 2.8, 22.75, Math.sin(a) * 2.8), 0x2c2a2a)); }
   for (const [y, a] of [[4, 0.9], [11, 1.3], [17.5, 0.8]] as const) { const w = solid(new THREE.BoxGeometry(0.5, 1.1, 0.7), 0xffc46a, { emissive: 0xffa040, emissiveIntensity: 1.2 }); const r = 2.75 - y * 0.045; w.position.set(Math.cos(a) * r, y, Math.sin(a) * r); w.rotation.y = -a; all.add(w); }
-  return { all, glass };
+  return { all: joined(all), glass };
 }
 
 /** Broken cloud over the whole sky, lit round the moon. A flat layer seen from under it, so it closes up toward the horizon. */
@@ -78,7 +78,7 @@ export function set(env: THREE.Texture | null, low: boolean) {
   const cone = new THREE.CylinderGeometry(13, 0.9, 300, 30, 24, true).rotateZ(-Math.PI / 2).translate(150, 0, 0), at = cone.getAttribute("position"), shade = new Float32Array(at.count * 3);
   for (let i = 0; i < at.count; i++) shade.fill(0.036 * (1 - at.getX(i) / 300) ** 1.7, i * 3, i * 3 + 3);
   cone.setAttribute("color", new THREE.BufferAttribute(shade, 3));
-  const air = new THREE.MeshBasicMaterial({ color: 0xffe6b8, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }), beam = kit.prop(group(...Array.from({ length: 16 }, (_, i) => 1 - i / 16.5).map((k) => { const m = new THREE.Mesh(cone, air); m.scale.set(1, k, k); return m; })));
+  const air = new THREE.MeshBasicMaterial({ color: 0xffe6b8, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }), beam = kit.prop(new THREE.Mesh(mergeGeometries(Array.from({ length: 16 }, (_, i) => cone.clone().scale(1, 1 - i / 16.5, 1 - i / 16.5))), air));
   const spot = new THREE.SpotLight(0xffe6b8, 0, 420, 0.13, 0.6, 0.55), flare = kit.prop(kit.glow(0xffdf9c, 26, 0.9)); spot.position.set(...LAMP); kit.scene.add(spot, spot.target);
   /** The lighthouse, its beam turned to `a` (0 is +x, toward you is +), dipped by `dip`, `k` as bright as it goes, `cast` how much of that lands on what it hits. */
   const shine = (a: number, k = 1, dip = 0.09, cast = 1) => {

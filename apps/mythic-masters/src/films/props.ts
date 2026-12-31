@@ -1,7 +1,7 @@
 // What more than one film's set has in it: still water with rings on it, and the lantern you carry.
 import * as THREE from "three";
 import { Reflector } from "three/examples/jsm/objects/Reflector.js";
-import { group, type Kit, post, solid } from "./kit.ts";
+import { group, joined, type Kit, post, solid } from "./kit.ts";
 
 const bow = (x: number) => 5 * Math.sin(x * 0.031 + 1) + 2.4 * Math.sin(x * 0.083), crest = (x: number) => 0.9 + 0.1 * Math.sin(x * 0.047 + 2) + 0.06 * Math.sin(x * 0.12);
 /** How far the water stands up at (x, z): `s` a round swell (its middle, its reach, its height), `w` a wall across the whole sea,
@@ -86,6 +86,7 @@ export function lantern(kit: Kit) {
   const iron = 0x2a2624, g = group(post(0.075, 0.03, iron), post(0.055, 0.17, 0xffc46a, [0, 0.03, 0], 0.05), post(0.075, 0.03, iron, [0, 0.2, 0]), solid(new THREE.ConeGeometry(0.06, 0.06, 12).translate(0, 0.26, 0), iron, { metalness: 0.6, roughness: 0.5 }), solid(new THREE.TorusGeometry(0.075, 0.006, 6, 20).translate(0, 0.33, 0), iron));
   for (let i = 0; i < 4; i++) { const a = (i / 4) * 6.283; g.add(post(0.005, 0.18, iron, [Math.cos(a) * 0.068, 0.03, Math.sin(a) * 0.068])); }
   const glass = g.children[1]; if (glass instanceof THREE.Mesh && glass.material instanceof THREE.MeshStandardMaterial) { glass.material.emissive.setHex(0xffa040); glass.material.emissiveIntensity = 2.6; }
+  joined(g);
   const light = new THREE.PointLight(0xffb060, 5, 14, 1.7), halo = kit.glow(0xffb060, 0.9, 0.55); light.position.y = halo.position.y = 0.12; g.add(light, halo);
   return Object.assign(kit.prop(g), { shine(power: number, size: number) { light.intensity = power; halo.scale.setScalar(size); } });
 }

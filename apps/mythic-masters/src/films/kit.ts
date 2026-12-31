@@ -2,6 +2,7 @@
 // already ships, you, townspeople, and the Book. A film's set is built once, off the page's frame, and posed from the
 // film's second alone, so `?scene=<name>&t=<seconds>` holds any frame of it.
 import * as THREE from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { clone as cloneRig } from "three/examples/jsm/utils/SkeletonUtils.js";
 import { clamp01, lerp, mulberry32, span as over } from "@rustybuns/util";
 import { BUILDS, human, type Human, type Outfit, type Palette } from "@rustybuns/models/human";
@@ -190,15 +191,27 @@ export class Kit {
   }
   /** Bursts (snow, dust, spray): each `[second, where]` throws up a puff that settles; the answer shows second `t`. */
   puffs(color: number, all: readonly (readonly [at: number, p: P])[], size = 0.5, life = 0.8) {
-    const bursts = all.map(([at, p], i) => ({ at, p, bits: Array.from({ length: 6 }, (_, k) => { const s = this.glow(color, 1, 0); s.material.blending = THREE.NormalBlending; this.scene.add(s); return { s, a: (k / 6) * 6.28 + i, v: 0.6 + ((k * 7 + i) % 5) * 0.14 }; }) }));
+    const bits = all.flatMap(([at, p], i) => Array.from({ length: 6 }, (_, k) => ({ at, p, a: (k / 6) * 6.28 + i, v: 0.6 + ((k * 7 + i) % 5) * 0.14 })));
+    // one draw for all of them, not one each: a film's sand was 200 draws, and its sea mirrors them (#8620)
+    const g = new THREE.InstancedBufferGeometry(), quad = new THREE.PlaneGeometry(1, 1); g.setIndex(quad.index); for (const n of ["position", "uv"]) g.setAttribute(n, quad.getAttribute(n));
+    const spot = new THREE.InstancedBufferAttribute(new Float32Array(bits.length * 4), 4), fade = new THREE.InstancedBufferAttribute(new Float32Array(bits.length), 1); g.setAttribute("aSpot", spot); g.setAttribute("aFade", fade);
+    const m = new THREE.MeshBasicMaterial({ map: soft(), color, transparent: true, depthWrite: false });
+    m.onBeforeCompile = (s) => {
+      s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute vec4 aSpot; attribute float aFade; varying float vFade;")
+        .replace("#include <project_vertex>", "vFade = aFade; vec4 mvPosition = modelViewMatrix * vec4(aSpot.xyz, 1.0); mvPosition.xy += position.xy * aSpot.w; gl_Position = projectionMatrix * mvPosition;");
+      s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying float vFade;").replace("#include <map_fragment>", "#include <map_fragment>\ndiffuseColor.a *= vFade;");
+    };
+    m.customProgramCacheKey = () => "film-puffs";
+    const cloud = new THREE.Mesh(g, m), mid = new THREE.Vector3(); cloud.frustumCulled = false; this.scene.add(cloud);
     const show = (t: number) => {
-      for (const { at, p, bits } of bursts) for (const { s, a, v } of bits) {
+      const up = bits.filter(({ at }) => t > at && t < at + life); cloud.visible = up.length > 0; g.instanceCount = up.length;
+      if (!up.length) return;
+      mid.set(0, 0, 0); for (const { p } of up) mid.add(cloud.position.set(...p)); cloud.position.copy(mid.divideScalar(up.length)); // where it sorts among what else is see-through
+      up.forEach(({ at, p, a, v }, i) => {
         const u = (t - at) / life, d = size * v * (1 - (1 - u) ** 3);
-        s.visible = u > 0 && u < 1;
-        if (!s.visible) continue;
-        s.position.set(p[0] + Math.cos(a) * d, p[1] + size * 1.1 * v * u * (1.6 - u * 1.3), p[2] + Math.sin(a) * d);
-        s.scale.setScalar(size * (0.5 + u)); s.material.opacity = 0.5 * (1 - u);
-      }
+        spot.setXYZW(i, p[0] + Math.cos(a) * d - mid.x, p[1] + size * 1.1 * v * u * (1.6 - u * 1.3) - mid.y, p[2] + Math.sin(a) * d - mid.z, size * (0.5 + u)); fade.setX(i, 0.5 * (1 - u));
+      });
+      spot.needsUpdate = fade.needsUpdate = true;
     };
     this.cast.push({ hide: () => show(-99) });
     return show;
@@ -235,6 +248,19 @@ export const box = (w: number, h: number, d: number, color: number, at: P = [0, 
 /** A post standing on `at`, `r` thick at its foot and `r2` at its head. */
 export const post = (r: number, h: number, color: number, at: P = [0, 0, 0], r2 = r) => { const m = solid(new THREE.CylinderGeometry(r2, r, h, 9), color); m.position.set(at[0], at[1] + h / 2, at[2]); return m; };
 export const group = (...o: THREE.Object3D[]) => new THREE.Group().add(...o);
+/** The solids in `g` that differ only in colour become one mesh: for things built of many small parts that never move apart. A part with a look of its own stays itself. */
+export function joined(g: THREE.Group) {
+  const alike = new Map<string, THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>[]>();
+  for (const o of g.children) if (o instanceof THREE.Mesh && o.material instanceof THREE.MeshStandardMaterial) { const m = o.material, k = [m.roughness, m.metalness, m.emissive.getHex(), m.emissiveIntensity, m.opacity].join(); alike.set(k, [...alike.get(k) ?? [], o]); }
+  for (const all of alike.values()) {
+    if (all.length < 2) continue;
+    const one = mergeGeometries(all.map((o) => { const { r, g: green, b } = o.material.color, n = o.geometry.getAttribute("position").count, c = new Float32Array(n * 3); for (let i = 0; i < n; i++) c.set([r, green, b], i * 3); o.updateMatrix(); return o.geometry.setAttribute("color", new THREE.BufferAttribute(c, 3)).applyMatrix4(o.matrix); }));
+    const m = all[0]!.material.clone(); m.color.setHex(0xffffff); m.vertexColors = true;
+    for (const o of all) { g.remove(o); o.geometry.dispose(); o.material.dispose(); }
+    const mesh = new THREE.Mesh(one, m); mesh.castShadow = mesh.receiveShadow = true; g.add(mesh);
+  }
+  return g;
+}
 /** A pitched roof along x: `w` long, `d` from eave to eave, `h` high, its eaves at y 0. */
 export function gable(w: number, d: number, h: number, color: number) {
   const a = Math.atan2(h, d / 2), l = Math.hypot(h, d / 2) + 0.35;
