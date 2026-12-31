@@ -64,25 +64,35 @@ export function readEntries(markdown: string, facts: Facts = {}): { entries: Ent
 export const twice = (entries: Entry[]) => [...new Set(entries.flatMap((e, i) => entries.findIndex((f) => f.id === e.id) === i ? [] : [e.title]))];
 
 /** Words cut back to the part they share, so "dodging" finds "dodge" and "catches" finds "catch". Rough on purpose: it
- *  only has to do the same to a question as to an entry. The short words games use are spelled out first: the search
- *  drops a word under three letters. */
-const SHORT: Record<string, string> = { xp: "experience", hp: "health", ai: "computer opponent" };
-const stems = (text: string) => text.toLowerCase().replace(/\b(xp|hp|ai)\b/g, (w) => SHORT[w] ?? w).replace(/[a-z]{5,}/g, (word) => {
+ *  only has to do the same to a question as to an entry. */
+const stems = (text: string) => text.replace(/[a-z]{5,}/g, (word) => {
   const one = word.replace(/ies$/, "y").replace(/s$/, ""), cut = one.replace(/(ing|ed|er)$/, "");
   const root = cut === one || cut.length < 3 ? one : /([bdgmnprt])\1$/.test(cut) ? cut.slice(0, -1) : cut;
   return root.length > 4 ? root.replace(/e$/, "") : root;
 });
+
+/** Words that mean one thing in a game, the word its entries use first: `["creature", "monster", "beast"]`. A player asks
+ *  about "the boss" where the game says "the mythic", and a word search only finds words. */
+export type Same = readonly (readonly string[])[];
+/** The short words every game's players use: the search drops a word under three letters. */
+const SHORT: Same = [["experience", "xp"], ["health", "hp"], ["computer opponent", "ai"]];
+function oneWord(same: Same): (text: string) => string {
+  const to = new Map(same.flatMap(([first = "", ...rest]) => rest.map((w): [string, string] => [w, first])));
+  const any = [...to.keys()].sort((a, b) => b.length - a.length).map((w) => w.replace(/[^\w ]/g, "\\$&")).join("|");
+  return any ? (text) => text.replace(new RegExp(`\\b(${any})(s?)\\b`, "g"), (_, w: string, s: string) => to.get(w)! + s) : (text) => text;
+}
 
 /** How much more an entry counts when the question holds its whole title. */
 const NAMED = 0.5;
 
 /** The lookup over a game's entries: a question in plain words, the nearest entries back, best first. What an entry is
  *  called counts for more than what it says. */
-export function compendium(entries: Entry[]) {
-  const ix = bm25Index(entries.map((e) => [e.title, e.title, e.title, ...e.also, ...e.also, e.kind, e.text].join(" ")).map(stems));
-  const titles = entries.map((e) => new Set(tokens(stems(e.title))));
+export function compendium(entries: Entry[], same: Same = []) {
+  const short = oneWord(SHORT), own = oneWord(same), plain = (text: string) => stems(own(short(text.toLowerCase())));
+  const ix = bm25Index(entries.map((e) => [e.title, e.title, e.title, ...e.also, ...e.also, e.kind, e.text].join(" ")).map(plain));
+  const titles = entries.map((e) => new Set(tokens(plain(e.title))));
   const ask = (question: string, top = 3): Entry[] => {
-    const q = stems(question), asked = new Set(tokens(q));
+    const q = plain(question), asked = new Set(tokens(q));
     // "Who is Gary" means the entry called Gary, not one of the many about Gary: the more of its title is asked for, the better.
     const named = (t: Set<string>) => 1 + NAMED * (t.size ? [...t].filter((w) => asked.has(w)).length / t.size : 0);
     return bm25(ix, q, entries.length).map((h) => ({ e: entries[h.doc]!, s: h.score * named(titles[h.doc]!) }))

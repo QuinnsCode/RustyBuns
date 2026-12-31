@@ -4,9 +4,14 @@ What the fight and the world do that the rules sheet (`src/rules.ts`, read in by
 Numbers in braces come from the code, through `facts.ts`.
 
 ## The fight in one breath
-`mechanic` · also: combat, goal of a fight, ring, arena, how a fight is won · see: src/sim.ts, src/moves.ts, docs/ATTACKS.md
+`mechanic` · also: combat, lose without running out of health, goal of a fight, ring, arena, how a fight is won · see: src/sim.ts, src/moves.ts, docs/ATTACKS.md
 
 Two creatures in a round ring {fight.ring} m across, for up to {fight.seconds} seconds. You lose at zero health, or when you fall off the ring. Few buttons, and the direction you hold picks the move: a quick attack, a strong one, a launcher that goes up, a special, a big move and an ultimate. The ceiling is low and there is a lake on one side. Every arena has this same layout; only its look changes.
+
+## The creatures you start with
+`mechanic` · also: starters, first creature, choose, pick · see: src/journey.ts#STARTERS
+
+The Book offers five it caught long ago, all commons: {starters}. You take three of them into your first line-up.
 
 ## Quick, strong and big
 `mechanic` · also: jab, light attack, heavy attack, charge, counter, rock paper scissors · see: src/sim.ts#poise, src/tells.ts
@@ -34,7 +39,7 @@ Each hit takes health and also builds your launch number, a percentage. The high
 A close hit in the back does more damage, stuns longer and ignores the armour that would shrug it off. Thrown and fired moves don't count. Heavy bodies turn slowly, so circling to a big one's blind spot is how a small one wins.
 
 ## Size and weight
-`mechanic` · also: mass, small beats big, balance, fair fight, edge · see: src/roster.ts#fightMass, src/roster.ts#body, scripts/tune.ts
+`mechanic` · also: mass, small beats big, tiny, giant, balance, fair fight, edge · see: src/roster.ts#fightMass, src/roster.ts#body, scripts/tune.ts
 
 Weight is felt, but squashed: a hare and a tonne of lake monster are both fighters. Heavy ones hit through jabs and are hard to throw. Light ones swing sooner, dodge for longer, turn faster and get behind. Then each creature's damage is set by one number, its edge, that a bot-against-bot tuner fits so that every creature wins about half its fights across the roster, whatever its body.
 
@@ -66,7 +71,7 @@ In the first region only, a keeper or wild one holds back until you have beaten 
 ## Fighting a friend
 `mechanic` · also: duel, versus, PvP, lockstep, online, in sync · see: src/net/duel.ts, src/edge/duel.ts
 
-Sign in with eqosys, pick *Fight a Friend* and send a challenge; you each bring one creature from your line-up. Only the two players' button presses cross the wire. The fight plays the same from the same presses on any machine, {fight.hz} steps a second, so both pages run it themselves, with presses sent {duel.min} to {duel.max} frames ahead to cover the trip. The pages compare a checksum as they go.
+Sign in with eqosys, pick *Fight a Friend* and send a challenge; you each bring one creature from your line-up. Only the two players' button presses cross the wire. The fight plays the same from the same presses on any machine, {fight.hz} steps a second, so both pages run it themselves, with presses sent {duel.min} to {duel.max} frames ahead to cover the trip. The pages compare a checksum as they go; if they part, or a friend drops out, it is no contest.
 
 ## Walking together
 `mechanic` · also: co-op, party, multiplayer, play with friends · see: src/net/party.ts, src/edge/region.ts
@@ -84,7 +89,7 @@ A boss's lair is empty until you have solved its case: what it is, when it walks
 At a boss's stone in each region with a trail you first go down through a few rooms built round one mechanism: water, mirrors, a hoist, a drum in the dark, the tide, sun and shade, roots that hate light, echoes, or one spring for three channels.
 
 ## Crossing deep water
-`mechanic` · also: canoe, boat, swim, river, lake · see: src/world/tools.ts, content/tools.json
+`mechanic` · also: canoe, boat, swim, cross a river, lake, wade · see: src/world/tools.ts, content/tools.json
 
 You wade the shallows slowly. The folding canoe is under you by itself in any deep, slow water once you have it: you are handed it at the end of the evening called the Portage, in the Great North Woods. A swimmer in the line-up carries you too. The gulf to the south can't be waded: that road needs a swimmer.
 

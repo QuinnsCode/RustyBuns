@@ -6,7 +6,7 @@
   {"q":"what happens when I lose a fight","want":["when-a-creature-is-knocked-out","losing-a-fight"]},
   {"q":"how many creatures can I carry with me","want":["the-line-up-and-the-compendium"]},
   {"q":"where can I swap who is on my team","want":["the-line-up-and-the-compendium"]},
-  {"q":"which creatures can I start with","want":["how-it-begins","the-line-up-and-the-compendium"]},
+  {"q":"which creatures can I start with","want":["the-creatures-you-start-with","how-it-begins","the-line-up-and-the-compendium"]},
   {"q":"how do creatures level up","want":["xp","levels"]},
   {"q":"what does ink do","want":["ink-and-the-trace","the-books-demands"]},
   {"q":"how do I find the boss of a region","want":["finding-a-regions-boss"]},

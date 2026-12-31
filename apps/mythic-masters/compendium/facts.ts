@@ -1,6 +1,8 @@
 // What the compendium takes from the game itself, so none of it can go stale: `facts`, the numbers the .md files here
 // name in braces, and `pages()`, the entries written from the game's data (the rules, creatures, regions, the story
 // bible, and the people you meet). Ask it with `bun run compendium mythic-masters "..."`.
+import factionsDoc from "../docs/FACTIONS.md" with { type: "text" };
+import undergroundDoc from "../docs/UNDERGROUND.md" with { type: "text" };
 import believers from "../content/believers.json";
 import crew from "../content/second-opinion.json";
 import institute from "../content/faction-institute.json";
@@ -44,6 +46,14 @@ export const facts = {
   evenings: EVENINGS.length,
 };
 
+/** What players call things here, after the word the entries use. */
+export const same = [
+  ["creature", "monster", "beast", "animal", "cryptid", "critter"], ["boss", "mythic"], ["bind", "catch", "caught", "capture", "captured", "tame"],
+  ["line-up", "line up", "team", "party", "squad"], ["release", "let go", "let one go", "let it go", "set free", "get rid of"], ["region", "area", "zone"],
+  ["fight", "match", "battle", "combat"], ["foe", "enemy", "enemies", "opponent"], ["level", "levelling", "leveling"], ["fast", "faster", "speed", "quicker"],
+  ["office", "government", "suits"], ["institute", "scientist"], ["underkin", "cave people", "cave folk"], ["deepcut", "mining company"], ["friend", "mate", "buddy", "buddies"],
+];
+
 // --- entries ----------------------------------------------------------------------------------------------------------
 
 const MAX = 110; // words: under the format's 120, so a heading line never tips one over
@@ -83,7 +93,7 @@ const CALLED: Record<number, [title: string, ...also: string[]][]> = {
   5: [["Health between fights", "heal", "healing", "campfire", "wild food", "revive"]],
   6: [["When a creature is knocked out", "fainted", "down", "send in the next"], ["Losing a fight", "defeat", "all knocked out", "penalty", "death"]],
   7: [["Binding", "catch", "catching", "capture", "tame", "how to catch a creature"], ["Ink and the trace", "tries", "draw", "tracked", "luck", "chance"], ["Knocked out before it is bound", "catch too late", "it gets away"]],
-  8: [["The line-up and the Compendium", "team", "party", "carry limit", "swap", "release", "roster size"]],
+  8: [["The line-up and the Compendium", "carry with me", "carry limit", "how many can I own", "swap", "release", "roster size"]],
   9: [["The trail", "sections", "stones", "keepers", "progress"], ["Levels of the wild ones", "dens"]],
   10: [["Roads and gates", "unlock a region", "next region", "flier", "swimmer"]],
   11: [["Tiers", "rarity", "rare", "common", "legendary", "spawn rate"]],
@@ -92,7 +102,7 @@ const CALLED: Record<number, [title: string, ...also: string[]][]> = {
   14: [["Sighting boards", "hunts", "reports", "optional"]],
   15: [["The three factions", "groups", "quests", "steps"]],
   16: [["The Book's demands", "what it wants next", "spare ink"]],
-  17: [["Joining a friend's fight", "co-op", "team up", "harder with friends"], ["Rewards in a shared fight", "co-op XP", "who gets the creature"]],
+  17: [["Joining a friend's fight", "co-op", "team up", "harder with friends", "how many players", "gang up"], ["Rewards in a shared fight", "co-op XP", "who gets the creature"]],
   18: [["Fast travel", "teleport", "campfire", "map", "get around faster"]],
   19: [["The wild ones of the far south", "regions 10 to 16", "no boss"]],
   20: [["Saving", "save file", "another device", "phone", "progress", "new journey"]],
@@ -131,7 +141,7 @@ function regions(): string[] {
       `Region ${g.n}, ${g.block}.`, short(feel, 40),
       road.length ? `Its trail runs from ${road[0]!.name} to ${road.at(-1)!.name}, where its boss waits: ${mythicOf(g).name}.` : "It is built and high level, with no trail, keepers or boss yet.",
       wild.length ? `Wild there: ${and(wild)}.` : "", city ? `Its city is ${city.name}.` : "", gate ? `The road in needs a ${gate.needs} in the line-up.` : "",
-    ].filter(Boolean).join(" "), { also: [`region ${g.n}`], see: ["src/regions.ts", "src/journey.ts"] });
+    ].filter(Boolean).join(" "), { also: [`region ${g.n}`, ...(g.n === 1 ? ["first region", "where you start"] : [])], see: ["src/regions.ts", "src/journey.ts"] });
     const lore = g.lore ? [entry(`The legend of ${g.name}`, "lore", `${short(g.lore.legend, 75)} Told by: ${short(g.lore.from, 25)}`, { see: ["src/lore.ts"] })] : [];
     const stops = road.length ? parts(road.map((s) => `${s.name}: ${short(s.lore, 22)}`), 100).map((p, i) => entry(`Places on the ${g.name} trail${i ? ` (part ${i + 1})` : ""}`, "place", p.join("\n"), { see: ["src/journey.ts"] })) : [];
     return [page, ...lore, ...stops];
@@ -170,9 +180,25 @@ function people(): string[] {
   const lodges = SOCIETIES.map((s) => entry(s.name, "person", `The secret society of ${nameOf(s.n)}. ${short(s.want, 60)} Their lodge looks like this: ${s.disguise.name}. It opens when you use the things outside it in the order its sign says.`, { also: ["society", "lodge"], see: [`content/society-${s.id}.json`] }));
   const rungs = LADDER.rungs.map((r, i) => entry(`Ladder rung ${i + 1}: ${and(r.sides.map((s) => s.group))}`, "story", `In ${nameOf(r.n)}. ${r.quarrel} You face one of their leaders: ${r.sides.map((s) => s.leader).join(", or ")}.`, { also: ["rival"], see: ["content/ladder.json", "docs/LADDER.md"] }));
   const con = entry(crew.name, "person", `Three con artists who want the Book for their show. ${Object.values(crew.people).map((p) => `${p.name}: ${p.sub.toLowerCase()}.`).join(" ")} They wait once in every region with a new disguise and a worse vehicle (${crew.shows.map((s) => s.vehicle).join(", ")}) and fight you three against three.`, { also: ["con artists", "grifters"], see: ["content/second-opinion.json"] });
-  const pens = underRoads.crews.map((c) => entry(`The pen under ${nameOf(c.n)}`, "story", `${c.leader} of ${c.crew} holds ${and(c.pen.map((id) => creature(id).name))} in the great room of the cave. Win the team fight and the pen is open for good. ${c.kin} of the Underkin is there after.`, { also: ["cave", "deepcut"], see: ["content/under-roads.json", "docs/UNDERGROUND.md"] }));
+  const pens = underRoads.crews.map((c) => entry(`The pen under ${nameOf(c.n)}`, "story", `${c.leader} of ${c.crew} holds ${and(c.pen.map((id) => creature(id).name))} in the great room of the cave. Win the team fight and the pen is open for good. ${c.kin} of the Underkin is there after.`, { also: ["cave", "held", "cage"], see: ["content/under-roads.json", "docs/UNDERGROUND.md"] }));
   const titans = TITANS.map((t) => entry(WORDS[t.id].name, "creature", `A titan, ${t.length} m long, in ${nameOf(t.region)}. You cannot fight it: you run or hide. ${short(WORDS[t.id].page, 60)}`, { also: ["titan"], see: ["src/world/titans.ts", "content/titans.json"] }));
   return [con, ...groups, ...friends, ...lodges, ...rungs, ...pens, ...titans];
 }
 
-export const pages = () => [...rules(), ...creatures(), ...regions(), ...sacred(), ...threads(), ...people()].join("\n");
+/** A doc's tables, a row at a time, cells as plain words. */
+const rows = (doc: string) => doc.split("\n").filter((l) => l.startsWith("|") && !/^\|[\s|:-]+$/.test(l)).map((l) => l.split("|").slice(1, -1).map((c) => c.replace(/[`*]/g, "").trim()));
+/** The factions' steps, and everyone named in a "People" row of their pages. */
+function cast(): string[] {
+  const named = [factionsDoc, undergroundDoc].flatMap((doc) => {
+    const all = rows(doc), groups = all[0] ?? [], who = all.find((r) => r[0] === "People") ?? [];
+    return who.slice(1).flatMap((cell, i) => [...cell.matchAll(/([^(),][^(),]*) \(([^)]+)\)/g)].map((m) =>
+      entry(m[1]!.trim().replace(/^the /, "The "), "person", `Of ${groups[i + 1]!.replace(/^The /, "the ")}. ${m[2]!.replace(/^./, (c) => c.toUpperCase())}.`, { also: [groups[i + 1]!], see: [doc === factionsDoc ? "docs/FACTIONS.md" : "docs/UNDERGROUND.md"] })));
+  });
+  const steps = rows(factionsDoc).flatMap(([id = "", where = "", what = ""]) => {
+    const m = /^(office|institute|lamplighters)\.(\d) (.+)$/.exec(id);
+    return m ? [entry(`Step: ${m[3]}`, "story", `The ${m[1]}'s step ${m[2]}, in ${where}. ${what}`, { see: ["docs/FACTIONS.md", `content/faction-${m[1]}.json`] })] : [];
+  });
+  return [...named, ...steps];
+}
+
+export const pages = () => [...rules(), ...creatures(), ...regions(), ...sacred(), ...threads(), ...people(), ...cast()].join("\n");
