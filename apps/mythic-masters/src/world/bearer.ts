@@ -16,6 +16,7 @@ import { clone as cloneRig } from "three/examples/jsm/utils/SkeletonUtils.js";
 import { clamp } from "@rustybuns/util";
 import { hum, PALETTE } from "./hues.ts";
 import { gltfOf } from "../baked.ts";
+import { dress, LOOKS, type LookId } from "./bearer-looks.ts";
 import { Eased, wrap } from "./ease.ts";
 import { KNELT, Paddler, type Seat } from "./paddler.ts";
 
@@ -311,6 +312,11 @@ export class Gaits {
 /** How fast (rad/s, src/world/ease.ts) the figure turns to a new heading and follows the ground's height. */
 const TURN = 18, LIFT = 26;
 
+/** What you wear. (Until the owner has picked, `?bearer=coat`, `trail`, `cursed` or `black` tries one on.) */
+const trying = typeof location === "undefined" ? null : new URLSearchParams(location.search).get("bearer");
+const isLook = (v: unknown): v is LookId => typeof v === "string" && v in LOOKS;
+const WORN: LookId | null = trying === "black" ? null : isLook(trying) ? trying : "coat";
+
 /** One player in the world: their figure, the disc of their ground under it, and the trail of prints behind. */
 export class Bearer {
   readonly group = new THREE.Group();
@@ -327,6 +333,7 @@ export class Bearer {
   private readonly turn = new Eased();
   private readonly lift = new Eased();
   private fig: THREE.Object3D | null = null;
+  private dye: ((mark: number) => void) | undefined;
   private paddler: Paddler | null = null;
   /** The model's parts that change when the Book is put down: its cover, and the glow of its pages. */
   private readonly book: { cover?: THREE.Mesh; glow?: THREE.Mesh; whole?: THREE.BufferGeometry } = {};
@@ -348,6 +355,8 @@ export class Bearer {
       if (!m || this.gone) return;
       const fig = cloneRig(m.scene);
       fig.rotation.y = FACE;
+      // Gary, who isn't a player, stays the dark figure he was
+      if (WORN && colour !== null) this.dye = dress(m.scene, fig, WORN, hexOf(this.poured));
       this.body.add(fig);
       this.fig = fig; this.paddler = Paddler.of(fig);
       fig.traverse((o) => { if (!(o instanceof THREE.Mesh) || Array.isArray(o.material)) return; if (o.material.name === "cover") this.book.cover = o; if (o.material.name === "glow") { this.book.glow = o; this.book.whole = o.geometry; } });
@@ -370,7 +379,7 @@ export class Bearer {
   set visible(v: boolean) { this.group.visible = v; }
   /** The colour this player wears (world/hues.ts), changed in place when they pick another. */
   get colour() { return this.worn; }
-  set colour(i: number) { if (i !== this.worn) { this.worn = i; this.patch.material = humMat(this.poured); this.trail.colour = this.poured; } }
+  set colour(i: number) { if (i !== this.worn) { this.worn = i; this.patch.material = humMat(this.poured); this.trail.colour = this.poured; this.dye?.(hexOf(this.poured)); } }
   /** What their lines are drawn in: the dark red while you walk alone, your colour once there are others to tell you from. */
   private get poured() { return this.id === NO_ID ? BLOOD : this.worn; }
   /** Trail stones still showing behind them. */
