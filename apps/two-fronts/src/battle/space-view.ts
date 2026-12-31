@@ -7,6 +7,7 @@
 // goes up leaves a fireball, debris and a shock ring (space-fx.ts). Arrows at the screen's edge
 // point to the enemy's cruisers out of sight, and a bracket marks what your guns would hit.
 import * as THREE from "three";
+import { Steps } from "@rustybuns/util/steps";
 import { FACTION_COLORS, type Side, type SpaceBattleResult, type SpaceBattleSpec } from "./contract.ts";
 import { animate, cruiser, fighter } from "./models.ts";
 import { buildOrbit } from "./orbit.ts";
@@ -287,19 +288,19 @@ export function playSpaceBattle(spec: SpaceBattleSpec, canvas: HTMLCanvasElement
   };
 
   return new Promise((resolve) => {
-    let last = performance.now(), acc = 0, hudAt = 0, raf = 0, endAt = 0;
+    const steps = new Steps(DT, 0.25);
+    let last = performance.now(), hudAt = 0, raf = 0, endAt = 0;
     const rec = spaceRecorder();
     const frame = (now: number) => {
       if (paused.on) { battlePad.poll(); firing = padFire = false; keys.clear(); last = now; raf = requestAnimationFrame(frame); return; }
       readPad();
       const dt = Math.min(0.25, (now - last) / 1000);
-      acc += dt;
+      steps.add(dt);
       last = now;
       while (handOver && !b.over) stepSpace(b, null);
-      while (acc >= DT && !b.over) {
+      while (!b.over && steps.next()) {
         const input = rec.take({ yaw: aimYaw, pitch: aimPitch, throttle: (keys.has(settings.keys.forward) ? 1 : 0) - (keys.has(settings.keys.back) ? 1 : 0), fire: firing || padFire });
         stepSpace(b, opts.watch ? null : input);
-        acc -= DT;
       }
 
       // Sync meshes. Fighters bank into their turns; a cruiser rides a slow swell, and anything hit flashes.
@@ -360,11 +361,11 @@ export function playSpaceBattle(spec: SpaceBattleSpec, canvas: HTMLCanvasElement
       // Bolts fly the gap; one that lands on something throws sparks.
       boltDraws.length = 0;
       for (const f of b.bolts) {
-        const at = Math.min(1, 1 - (f.t - acc) / f.life);
+        const at = Math.min(1, 1 - (f.t - steps.owed) / f.life);
         const o = muzzles.get(f);
         // A torpedo: a hot ball on a sputtering trail, slow enough to watch go in.
         if (f.torp) {
-          const k = Math.min(1, 1 - (f.t - acc) / f.life), px = f.x + (f.tx - f.x) * k, py = f.y + (f.ty - f.y) * k, pz = f.z + (f.tz - f.z) * k;
+          const k = Math.min(1, 1 - (f.t - steps.owed) / f.life), px = f.x + (f.tx - f.x) * k, py = f.y + (f.ty - f.y) * k, pz = f.z + (f.tz - f.z) * k;
           glows.add({ x: px, y: py, z: pz, vx: 0, vy: 0, vz: 0, life: 0.05, size: 4.5, grow: 0, color: 0xffffff });
           glows.add({ x: px, y: py, z: pz, vx: rnd(1), vy: rnd(1), vz: rnd(1), life: 0.5, size: 2.4, grow: -0.5, color: BOLT_COLORS[spec.factions[f.side]] });
           if (f.t <= DT + 1e-6 && !landed.has(f)) { landed.add(f); if (f.hit) { explode(f.tx, f.ty, f.tz, false); sparks(f.tx, f.ty, f.tz, 26, 45); } }

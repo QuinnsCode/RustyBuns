@@ -21,6 +21,9 @@ Dexter counts code-mode programs and tool calls per reply: a session at 0 progra
   A lead doesn't hand-roll `git commit --allow-empty && git push origin <branch>` onto another worker's branch: auto mode's
   classifier reads that as pushing someone else's work and turns it away (#5839). If `kick` is turned away too, tell the
   PR's worker to run it (`office-workers tell <name>`), or hand the PR number to the owner; don't look for another way to push.
+- `bun run compendium <game> "how does a dodge work"`: the three entries of the game's compendium that answer it best (its
+  mechanics, story, lore and the owner's rulings, `apps/<game>/compendium/`). Ask it before paging a game's README; when you
+  add a mechanic, add its entry. `--check`, `--score`, and `--new` for a game that has none.
 - `bun run issue <n> [n ...]`: an issue's brief (header, PRs that close it, body cut at a paragraph, last three comments); `--full` for all of it.
 - `bun run flow <app>`: the app as a flow of screens, with pictures on each device and a read of each look (`--shots` takes them, `--find` drafts
   the list for an app that has none). A new screen is a row in `apps/<app>/scripts/flow.ts`.

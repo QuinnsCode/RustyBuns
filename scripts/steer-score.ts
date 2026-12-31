@@ -1,51 +1,7 @@
-// The scoring behind `bun run steer` (scripts/steer.ts, #5844): BM25 over past tasks' words, a graph of which files
-// change together on main, and the guesses read off them (app, files, kind of job). Pure: no git, gh or disk.
+// The scoring behind `bun run steer` (scripts/steer.ts, #5844): a graph of which files change together on main, and the
+// guesses read off it (app, files, kind of job). The word search is @rustybuns/util/bm25. Pure: no git, gh or disk.
 import { GENERATED } from "../packages/util/src/overlap.ts";
 import { features, level, type Level } from "./task-specs.ts";
-
-const STOP = new Set(("the and for with that this from into not are was were but has have had its it's you your our they them then " +
-  "than when what which who will would can could should does did done just also only one two all any each more most some such " +
-  "there their here out off one use used using make made way get got new now see may per via run runs how why where").split(" "));
-
-/** A text's search words: lower case, no stop words, a plural's trailing s dropped. */
-export function tokens(text: string): string[] {
-  const out: string[] = [];
-  for (const w of text.toLowerCase().split(/[^a-z0-9]+/)) {
-    if (w.length < 3 || STOP.has(w) || /^\d+$/.test(w)) continue;
-    out.push(w.length > 4 && w.endsWith("s") && !w.endsWith("ss") ? w.slice(0, -1) : w);
-  }
-  return out;
-}
-
-/** An inverted index: each word's postings (the tasks it is in, how often), each task's length in words. */
-export interface Bm25 { words: Map<string, { doc: number[]; tf: number[] }>; len: number[]; avg: number }
-
-/** The index over one text per past task. */
-export function bm25Index(texts: string[]): Bm25 {
-  const words: Bm25["words"] = new Map(), len: number[] = [];
-  texts.forEach((t, d) => {
-    const ws = tokens(t), m = new Map<string, number>();
-    for (const w of ws) m.set(w, (m.get(w) ?? 0) + 1);
-    for (const [w, n] of m) { const p = words.get(w); if (p) { p.doc.push(d); p.tf.push(n); } else words.set(w, { doc: [d], tf: [n] }); }
-    len.push(ws.length);
-  });
-  return { words, len, avg: len.reduce((x, y) => x + y, 0) / Math.max(1, len.length) };
-}
-
-/** The past tasks nearest a query, best first (Okapi BM25, k1 1.2, b 0.75); tasks sharing no word are left out. */
-export function bm25(ix: Bm25, query: string, top = 10): { doc: number; score: number }[] {
-  const n = ix.len.length, score = new Map<number, number>();
-  for (const w of new Set(tokens(query))) {
-    const p = ix.words.get(w);
-    if (!p) continue;
-    const idf = Math.log(1 + (n - p.doc.length + 0.5) / (p.doc.length + 0.5));
-    p.doc.forEach((d, i) => {
-      const f = p.tf[i]!;
-      score.set(d, (score.get(d) ?? 0) + (idf * f * 2.2) / (f + 1.2 * (0.25 + (0.75 * ix.len[d]!) / ix.avg)));
-    });
-  }
-  return [...score].map(([doc, s]) => ({ doc, score: s })).sort((x, y) => y.score - x.score || x.doc - y.doc).slice(0, top);
-}
 
 /** A file worth naming as a place to start: not a lock, generated, a picture or a ratchet allowance. */
 export const startable = (f: string) => !GENERATED.some((g) => g.test(f)) &&
