@@ -5,7 +5,8 @@ import { AudioOut, START_DB, dbToGain, fetchWasm } from "./audio.ts";
 import { connect, roomName, shareBounce, type Net, type NetStatus } from "./net.ts";
 import { Cursors, dropAllCursors, dropCursor, moveCursor } from "./Cursors.tsx";
 import { FullCard } from "./Full.tsx";
-import { ChatDock, useChat } from "./Chat.tsx";
+import { useChat } from "./Chat.tsx";
+import { RoomChat, type ChatBox } from "./RoomChat.tsx";
 import { LockButton } from "./Lock.tsx";
 import { People } from "./People.tsx";
 import { InviteButton, NOT_NAMED, SeshStrip, TrackDots } from "./Sesh.tsx";
@@ -314,7 +315,7 @@ export function App({ scheme }: { scheme?: SchemeKeeper } = {}) {
   const [rewound, setRewound] = useState<Rewound | null>(null);
   // the keyboard and MIDI handlers are registered once; they read these
   // the sesh's floor and the leader's grants (src/grants.ts): what this page may send; the rest stays in it
-  const chat = useChat();
+  const chat = useChat(), chatBox = useRef<ChatBox | null>(null);
   // the panel under the grid: how it shows and whether it is open are the person's (their profile, src/profile.ts)
   const panel = chat.me.panel;
   const setPanel = (p: PanelLayout) => chat.update({ ...chat.me, panel: p });
@@ -1492,7 +1493,7 @@ export function App({ scheme }: { scheme?: SchemeKeeper } = {}) {
           {allowed.edit && <AddTrackButton open={adding?.ask === "kind"} onAdd={() => { markTried(); setAdding((a) => (a?.ask === "kind" ? null : { ask: "kind" })); }} />}
           {roomName() && !solo && (
             <SeshStrip on={onNow} chat={chat.view} you={you} trackNames={project.tracks.map((x) => x.name)} online={netStatus.state === "online" && !!chat.view.you} quiet={!allowed.speak} locked={!!netStatus.locked}
-              onSay={(text) => net.current?.chat({ t: "say", text })} onOpenChat={() => { if (!chat.me.chat.open) chat.update({ ...chat.me, chat: { ...chat.me.chat, open: true } }); }} />
+              onSay={(text) => net.current?.chat({ t: "say", text })} onOpenChat={() => chatBox.current?.open(true)} />
           )}
         </nav>
 
@@ -1602,7 +1603,7 @@ export function App({ scheme }: { scheme?: SchemeKeeper } = {}) {
       </div>
 
       <Cursors />
-      {roomName() && !solo && <ChatDock chat={chat} net={net.current} online={netStatus.state === "online"} quiet={!allowed.speak} />}
+      {roomName() && !solo && <RoomChat box={chatBox} chat={chat} net={net.current} online={netStatus.state === "online"} quiet={!allowed.speak} />}
       {netStatus.state === "full" && !solo && (
         <FullCard why={netStatus.full ?? "rooms"} room={roomName()} onSolo={goSolo}
           onRetry={() => { setSolo(false); setAttempt((a) => a + 1); }} />

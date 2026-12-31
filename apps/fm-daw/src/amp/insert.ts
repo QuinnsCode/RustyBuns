@@ -1,6 +1,6 @@
 // A track's Amp insert on FM DAW's audio thread: the track's synth voices (the engine's tap, after the track's
 // Shape), its take, and the guitar coming in live when the track is armed and Monitor is on, through one of Q Amp's heads (src/amp/live.ts builds and turns it),
-// out to both sides at line level through the amp's own limiter. The bounce plays it the same way.
+// out to both sides at line level through the amp's own limiter. An amp hears a stereo track as one; a pedalboard alone keeps its sides apart. The bounce plays it the same way.
 import { applySettings, heard, limit, type Live } from "./live.ts";
 import type { AmpSettings } from "./messages.ts";
 import type { TakeDeck } from "../take.ts";
@@ -14,12 +14,17 @@ export interface LiveIn { track: number; input: Float32Array }
 /** Someone else's guitar coming in on its beat (src/engine/remote.ts), bound for a track's amp. */
 export interface RemoteIn { has(track: number): boolean; add(track: number, dry: Float32Array, frames: number): void }
 
+/** A sound's left and right. */
+export type Sides = readonly [Float32Array, Float32Array];
+
 export class AmpInserts {
   private live: (Live | null)[];
   /** Tracks whose rig is a pedalboard alone: as loud out as in. */
   private unity: boolean[] = [];
   private dry = new Float32Array(256);
   private wet = new Float32Array(256);
+  private dryR = new Float32Array(256);
+  private wetR = new Float32Array(256);
   constructor(tracks: number, private sampleRate: number) { this.live = Array.from({ length: tracks }, () => null); }
 
   /** The front of a track's stack (stack-rig.ts), or null to take it out. Knobs turn the rig in place; a new head or pedal builds a new one. */
@@ -40,15 +45,16 @@ export class AmpInserts {
    * track's amp, and `remote`: the other players' guitars plugged into a track. An amp only runs while it has
    * something to play: a take while the transport runs, the input, a remote guitar, or its synth sounding. `gain` is the master's, as on a take without an amp.
    * `to`: where a track's sound goes instead of `out` when more of its stack plays in the page (src/stack.ts): the same
-   * sound, amped or not, one side, before the master.
+   * sound, amped or not, before its pan and the master. `sides`: each track's synth in stereo (FmEngine.render's), for a
+   * track with no amp here; a take, the input and a player's guitar are in the middle of it.
    */
-  mix(deck: TakeDeck, out: Float32Array, frames: number, pos: number, bpm: number, loopBeats: number, audible: (t: number) => boolean, gain: number, playing: boolean, input?: LiveIn, synth?: Float32Array, remote?: RemoteIn, duck?: (t: number) => Float32Array | undefined, to?: (t: number) => Float32Array | undefined) {
+  mix(deck: TakeDeck, out: Float32Array, frames: number, pos: number, bpm: number, loopBeats: number, audible: (t: number) => boolean, gain: number, playing: boolean, input?: LiveIn, synth?: Float32Array, remote?: RemoteIn, duck?: (t: number) => Float32Array | undefined, to?: (t: number) => Sides | undefined, sides?: Float32Array) {
     const n = TRACKS;
     if (playing && deck.any) deck.mix(out, frames, pos, bpm, loopBeats, (t) => audible(t) && !this.live[t] && !to?.(t), gain, duck);
-    if (this.dry.length < frames) { this.dry = new Float32Array(frames); this.wet = new Float32Array(frames); }
+    if (this.dry.length < frames) for (const k of ["dry", "wet", "dryR", "wetR"] as const) this[k] = new Float32Array(frames);
     for (let t = 0; t < this.live.length; t++) {
       const l = this.live[t], sent = to?.(t);
-      sent?.fill(0, 0, frames);
+      sent?.[0].fill(0, 0, frames); sent?.[1].fill(0, 0, frames);
       if (!(l || sent) || !audible(t)) continue;
       const hear = input?.track === t, take = playing && deck.has(t), far = !!remote?.has(t);
       let voice = false;
@@ -61,27 +67,38 @@ export class AmpInserts {
       // the sidechain where the engine ducks the synth: into the amp (the synth's tap is ducked already)
       const g = duck?.(t);
       if (g) for (let f = 0; f < frames; f++) dry[f] *= g[f];
-      if (voice && synth) for (let f = 0; f < frames; f++) dry[f] += synth[f * n + t] * (l && !this.unity[t] ? 1 : Math.SQRT1_2);   // the tap is (L+R)/√2, as an amp hears it; without one (L+R)/2, so a centred track comes back as loud
-      if (l) l.rig.process(dry, wet, frames);
-      if (sent) for (let f = 0; f < frames; f++) sent[f] = l ? limit(wet[f] / l.scale) : dry[f];
+      const amp = l && !this.unity[t], { dryR, wetR } = this;
+      if (!amp) dryR.set(dry.subarray(0, frames));
+      // the tap is (L+R)/√2, as an amp hears it; without one (L+R)/2, so a centred track comes back as loud
+      if (voice && synth) for (let f = 0; f < frames; f++) {
+        const i = f * n + t;
+        if (amp) { dry[f] += synth[i]; continue; }
+        dry[f] += (sides ? sides[2 * i] : synth[i]) * Math.SQRT1_2;
+        dryR[f] += (sides ? sides[2 * i + 1] : synth[i]) * Math.SQRT1_2;
+      }
+      if (l) l.rig.process(dry, wet, frames, amp ? undefined : wetR, amp ? undefined : dryR);
+      const right = amp ? wet : wetR;
+      if (sent) for (let f = 0; f < frames; f++) { sent[0][f] = l ? limit(wet[f] / l.scale) : dry[f]; sent[1][f] = l ? limit(right[f] / l.scale) : dryR[f]; }
       else if (l) for (let f = 0; f < frames; f++) {
-        const y = limit(wet[f] / l.scale) * gain;
-        out[f * 2] += y; out[f * 2 + 1] += y;
+        out[f * 2] += limit(wet[f] / l.scale) * gain; out[f * 2 + 1] += limit(right[f] / l.scale) * gain;
       }
     }
   }
 }
 
-/** `pcm` (interleaved stereo) through a fresh rig, for a bounce: heard as one, played to both sides, as the page's amp node does it. */
+/** `pcm` (interleaved stereo) through a fresh rig, for a bounce, as the page's amp node does it: an amp hears the sides as one, a pedalboard alone keeps them apart. */
 export function bounceRig(settings: AmpSettings, pcm: Float32Array, sampleRate: number): Float32Array {
   const l = applySettings(settings, null, sampleRate), n = pcm.length >> 1, out = new Float32Array(pcm.length);
-  const dry = new Float32Array(128), wet = new Float32Array(128);
+  const dry = new Float32Array(128), wet = new Float32Array(128), dryR = new Float32Array(128), wetR = new Float32Array(128);
   for (let at = 0; at < n; at += 128) {
     const k = Math.min(128, n - at);
-    dry.fill(0);
-    for (let f = 0; f < k; f++) dry[f] = (pcm[2 * (at + f)] + pcm[2 * (at + f) + 1]) / 2;
-    l.rig.process(dry, wet, 128);
-    for (let f = 0; f < k; f++) out[2 * (at + f)] = out[2 * (at + f) + 1] = heard(l, wet[f] / l.scale);
+    dry.fill(0); dryR.fill(0);
+    for (let f = 0; f < k; f++) {
+      const a = pcm[2 * (at + f)], b = pcm[2 * (at + f) + 1];
+      dry[f] = settings.unity ? a : (a + b) / 2; dryR[f] = settings.unity ? b : dry[f];
+    }
+    l.rig.process(dry, wet, 128, wetR, dryR);
+    for (let f = 0; f < k; f++) { out[2 * (at + f)] = heard(l, wet[f] / l.scale); out[2 * (at + f) + 1] = heard(l, wetR[f] / l.scale); }
   }
   return out;
 }

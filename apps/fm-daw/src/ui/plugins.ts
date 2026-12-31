@@ -109,10 +109,8 @@ export async function bounceInserts(p: Project, sampleRate: number, frames: numb
   if (!tracks.length) return { back, missed };
   const taps = await tap();
   for (const t of tracks) {
-    const mono = taps.get(t);
-    if (!mono) continue;
-    const pcm = new Float32Array(2 * frames);
-    for (let f = 0; f < frames; f++) pcm[2 * f] = pcm[2 * f + 1] = mono[f] ?? 0;
+    const pcm = taps.get(t);
+    if (!pcm) continue;
     const out = await throughStack(p, t, pcm, sampleRate, frames, fx, missed);
     if (out) back.set(t, out);
   }
