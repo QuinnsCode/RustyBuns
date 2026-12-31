@@ -11,7 +11,7 @@ import { readJson } from "@rustybuns/util/http";
 import { GIT_BOT, GIT_EMAIL_DOMAIN, push, type Change } from "./git.ts";
 import { mirrorIdentity } from "./mirror.ts";
 import { noodles, type Noodle } from "./noodles.ts";
-import { copying, stillCopying, unread, type ArtifactsRepo, type Env, type TreeEntry } from "./env.ts";
+import { code, copying, fail, stillCopying, unread, type ArtifactsRepo, type Env, type TreeEntry } from "./env.ts";
 import { repoRow } from "./repos.ts";
 import { TreeItem, TreeReply } from "./reply-shapes.ts";
 export { TreeItem, TreeReply };
@@ -265,15 +265,21 @@ export async function materialize(env: Env, owner: string, repo: string, path: s
   return { ok: true };
 }
 
-/** materialize, for a route that only needs the file there: null once it is, or the answer that says why not (StillCopying while the repo's git is landing). */
+/** What to answer when reading the repo's git threw: StillCopying while it's landing, CopyFailed when it never did. Anything else is thrown on. */
+export async function notLanded(env: Env, owner: string, repo: string, e: unknown): Promise<Response> {
+  if (copying(e)) return stillCopying();
+  // No git behind the repo's row: its import failed. Asked of the repo itself, so a NOT_FOUND from anything else stays an error.
+  if (code(e) === "NOT_FOUND" && await handleFor(env, owner, repo).then(() => false, (x) => code(x) === "NOT_FOUND"))
+    return fail("CopyFailed", "this repo's copy never landed: dig it up again under another name");
+  throw e;
+}
+
+/** materialize, for a route that only needs the file there: null once it is, or the answer that says why not. */
 export async function unopened(env: Env, owner: string, repo: string, path: string): Promise<Response | null> {
   try {
     const m = await materialize(env, owner, repo, path);
     return "error" in m ? unread(m) : null;
-  } catch (e) {
-    if (copying(e)) return stillCopying();
-    throw e;
-  }
+  } catch (e) { return notLanded(env, owner, repo, e); }
 }
 
 /**
