@@ -51,6 +51,9 @@ A PR that deletes more than it adds is the goal. codeSplitter's own helpers are 
   tscircuit-desktop gets one when it is brought back.
 - A game's model credits (the `public/baked/credits.json` that `bun run bake <app> --go` writes) are a Cmd+K "Credits"
   entry from `creditsCommand()` in `@rustybuns/util/credits`; `isCredits` is the one guard for both ends.
+- Game pieces: `Steps` in `@rustybuns/util/steps` is the loop that runs a game at one steady rate; don't write another
+  accumulator. Each piece has a card with its good numbers in [pieces](pieces/README.md), and every mechanic our
+  games have is listed in [notes/GAME_PIECES.md](../../notes/GAME_PIECES.md).
 - `clamp`, `clamp01`, `lerp`, `esc`, `mulberry32` and `nextRandom` (a seeded stream kept on a sim's own state) are in
   `@rustybuns/util`: import them. A seeded sim that must play the same on every machine does its trig through
   `@rustybuns/util/dmath` (`sin`, `cos`, `atan2`, `exp`, `log`, `pow`, `hypot`: fdlibm in plain arithmetic), never `Math`,
@@ -76,6 +79,9 @@ A PR that deletes more than it adds is the goal. codeSplitter's own helpers are 
 - What a route answers is one guard that both the server and the page import (`apps/park-hide-seek/src/api.ts`,
   `CheckoutReply` in skate-tech-park's `shop.ts`): the server writes `json(x satisfies Reply)`, the page reads
   `getJson(url, Reply)`. Never a `Record<string, unknown>` or an `as { ... }` on each side of the wire.
+- Word search over texts in memory is `bm25Index` and `bm25` in `@rustybuns/util/bm25`: no server, no model, works in a page
+  offline. A game's compendium (mechanics, story, lore, rulings) is entries in markdown read by `@rustybuns/util/compendium`;
+  ask one with `bun run compendium <game> "..."`.
 - An MCP server over a list of commands is `mcpAnswer(tools, msg, server)` in `@rustybuns/util/mcp`, with `McpMessage` the
   guard for what comes in: initialize, ping, tools/list, tools/call. The app keeps only its transport (a stdio line in
   fm-daw's `scripts/studio-mcp.ts`, one POST in Excalibrawl's `/api/mcp`).

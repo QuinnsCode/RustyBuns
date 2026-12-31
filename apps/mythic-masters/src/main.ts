@@ -1564,7 +1564,7 @@ function stepRoad(now: number) {
     onRoad = [...(show && at ? [{ id: `crew:${show.n}`, crew: show.vehicle, name: OPINION.name, sub: show.disguise, ...at }] : []),
       ...meetings.map((q) => ({ id: q.m.id, prop: q.m.prop, name: q.m.who, sub: "", ...q.at }))];
   }
-  road.update(onRoad, now / 1000, p);
+  road.update(onRoad, now / 1000, p, world.ambient().night);
   if (sheet || talking || camp || director.beat || world.foe() < 40 || roadAt === Infinity) return;
   const up = walkedUp(p, onRoad, roadReached)[0];
   if (!up) return;
