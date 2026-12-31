@@ -1,0 +1,45 @@
+<!--POINTS: filled from the final run-->
+<h2>All ways side by side</h2>
+<div class="scroll"><table>
+<thead><tr><th>Way</th><th>Your battles won, base / fortress</th><th>One choice</th><th>Download</th><th>Memory</th><th>On a phone</th></tr></thead>
+<tbody>
+<!--ROWS-->
+<tr><td>Small language model</td><td>Not played: too slow to fly a wing</td><td class="n">300 to 1,468 ms</td><td class="n">118 to 919 MB</td><td class="n">657 to 2,310 MB</td><td>Newer phones only, and not tried on one</td></tr>
+</tbody></table></div>
+
+<h2>A language model picks by place in the list</h2>
+<p>We gave three models the same 40 battle moments, then the same moments with the list turned round. A mind that understood would choose the same thing twice.</p>
+<div class="duel" role="img" aria-label="Same choice after the list was turned round: SmolLM2 135M 0 percent, SmolLM2 360M 0 percent, Qwen3 0.6B 18 percent, blind luck 17 percent">
+<div><span>SmolLM2 135M</span><span class="track"><i style="width:9%">0%</i></span></div>
+<div><span>SmolLM2 360M</span><span class="track"><i style="width:9%">0%</i></span></div>
+<div><span>Qwen3 0.6B</span><span class="track"><i style="width:18%">18%</i></span></div>
+<div><span>Blind luck</span><span class="track"><i style="width:17%">17%</i></span></div>
+</div>
+<p>They can say a line of talk in 0.2 to 1.9 seconds. Some lines are good. Some invent things that did not happen.</p>
+
+<details><summary>Language models: sizes, licences and phones</summary>
+<div class="scroll"><table>
+<thead><tr><th>Model</th><th>Download</th><th>Memory taken in our run</th><th>One choice, middle / slowest</th><th>Licence</th></tr></thead>
+<tbody>
+<tr><td><a href="https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct">SmolLM2 135M</a></td><td class="n">118 to 182 MB</td><td class="n">657 MB</td><td class="n">300 / 421 ms</td><td>Apache 2.0</td></tr>
+<tr><td><a href="https://huggingface.co/HuggingFaceTB/SmolLM2-360M-Instruct">SmolLM2 360M</a></td><td class="n">273 to 388 MB</td><td class="n">1,014 MB</td><td class="n">623 / 1,479 ms</td><td>Apache 2.0</td></tr>
+<tr><td><a href="https://huggingface.co/Qwen/Qwen3-0.6B">Qwen3 0.6B</a></td><td class="n">570 to 919 MB</td><td class="n">2,310 MB</td><td class="n">1,468 / 3,131 ms</td><td>Apache 2.0</td></tr>
+<tr><td>Gemma 3 270M</td><td class="n">273 to 323 MB</td><td>Not run</td><td>Not run</td><td><a href="https://ai.google.dev/gemma/terms">Google's own terms</a></td></tr>
+<tr><td>LFM2 350M</td><td class="n">255 to 294 MB</td><td>Not run</td><td>Not run</td><td>Its own licence, with a limit at $10M yearly revenue</td></tr>
+</tbody></table></div>
+<ul>
+<li>These times are from GitHub's 4-core computers, on the processor. A graphics chip should be faster. We did not measure one.</li>
+<li>On a graphics chip, <a href="https://github.com/mlc-ai/web-llm/blob/main/src/config.ts">WebLLM's own list</a> says SmolLM2 360M needs 376 MB and Qwen3 0.6B needs 1,403 MB.</li>
+<li><a href="https://web.dev/blog/webgpu-supported-major-browsers">Browser graphics on phones</a> needs Android 12 with a newer chip, or iOS 26.</li>
+<li><a href="https://developer.chrome.com/docs/ai/prompt-api">Chrome's built-in model</a> does not run on phones, and needs 22 GB of free space on a computer.</li>
+</ul>
+</details>
+<details><summary>How the battles were scored</summary>
+<ul>
+<!--HOW-->
+<li>Only the wings changed hands. The big ships flew by today's rules in every battle, and no rule of the game was changed.</li>
+<li>Training ran on GitHub's free computers. No cloud model was called and nothing was paid for.</li>
+<li>No real phone was used for any number here.</li>
+</ul>
+</details>
+<p style="margin-top:20px"><a href="https://github.com/QuinnsCode/RustyBuns/issues/8639">Issue #8639</a></p>
