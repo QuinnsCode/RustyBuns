@@ -169,6 +169,65 @@
     "book": "They wanted to know who saw it first. Nobody asked who had been reading them. People never do.",
     "after": { "on": "table", "who": "Granny Grubb and Old Man Lovelace", "says": ["We are having tea. We do not like it. But if that cat comes back, it will see us being nice, and that will bore it to death.", "Nobody shot anything. It has been a very odd week."] } },
 
+  { "id": "shay-up-the-grade", "n": 2, "k": 4, "title": "The Shay up the grade",
+    "driver": { "who": "Engine driver", "says": [
+      "Back again? Good. I kept the engine warm. I did not keep it calm."
+    ], "replies": [
+      { "id": "yes", "say": "Climb on", "said": "Hold on to something. Not the box." },
+      { "id": "no", "say": "Not now", "said": "I will wait. The box will wait as well. I wish it would not." }
+    ] },
+    "things": [
+      { "id": "driver", "at": { "along": 0.26, "off": -13 }, "prop": "person", "name": "Engine driver", "to": "end" },
+      { "id": "nest", "at": { "along": 0.78, "off": -88 }, "prop": "nest", "to": "end" },
+      { "id": "nest-egg", "at": { "along": 0.78, "off": -88 }, "prop": "nest-egg", "from": "end" },
+      { "id": "driver-top", "at": { "along": 0.7, "off": -78 }, "prop": "person", "name": "Engine driver", "from": "end" }
+    ],
+    "steps": [
+      { "id": "meet", "goal": "An engine is waiting at Cass.", "spots": [
+        { "id": "job", "on": "driver", "who": "Engine driver", "says": [
+          "This is a Shay. It is the slowest engine in the world. It goes up hills that other engines only look at.",
+          "I need somebody to sit with the box. It is cheese. It is going to Bald Knob. Please do not ask the cheese anything."
+        ], "replies": [
+          { "id": "yes", "say": "I will sit with it", "said": "Good. If it knocks, do not knock back." },
+          { "id": "why", "say": "Why is the box moving?", "said": "All good cheese moves. Get on, please, before it moves again." }
+        ] }
+      ] },
+      { "id": "climb", "goal": "Ride the Shay up the grade.", "passing": [
+        { "at": 0.14, "line": "We are going as fast as a cow. The cow is not in a hurry." },
+        { "at": 0.32, "line": "Something large has flown over us twice. It did not look lost." }
+      ], "spots": [
+        { "id": "beast", "stop": 0.52, "who": "The flatcar", "says": [
+          "It drops out of the sky and lands on the flatcar. The whole train sits down a little.",
+          "It has a beak, and teeth in the beak, which is showing off. It is not looking at you. It is looking at the box."
+        ], "fight": { "id": "snallygaster", "up": 1, "title": "The thing on the train", "at": "flatcar",
+          "won": "It falls off the side and flies away low, through the trees. It does not go far. It is keeping up.",
+          "lost": "It knocks you off the flatcar. The train rolls back down to Cass to see if you are dead. You are not. How nice." } }
+      ] },
+      { "id": "box", "goal": "Find out what is in the box.", "passing": [
+        { "at": 0.6, "line": "The hill is steeper now. The box slides down to you. It knocks." }
+      ], "spots": [
+        { "id": "lid", "stop": 0.68, "who": "The box", "says": [
+          "The lid says CHEESE. Under that, in very small writing, it says: not cheese.",
+          "Inside is an egg as big as a bucket. It is warm. Something in it knocks, twice, and waits for you to answer."
+        ], "replies": [
+          { "id": "home", "say": "Take it home to its nest", "said": "The driver goes red. A man paid me to take it, the driver says. He had a big spoon. I did not like the spoon. Hold on. We are going to the top." },
+          { "id": "shut", "say": "Shut the lid", "said": "You shut the lid. The lid opens. A small voice inside the egg says something rude. Try again.", "wrong": true }
+        ] }
+      ] },
+      { "id": "top", "goal": "Take the egg to the top of Bald Knob.", "passing": [
+        { "at": 0.8, "line": "It is flying next to us. It is not biting anything. It is only counting." }
+      ], "spots": [
+        { "id": "knob", "stop": 1, "who": "Bald Knob", "says": [
+          "The top. There is no hair on it at all. There is a nest as wide as a cart, and nobody in it.",
+          "You put the egg down very slowly. Big wings come over your head. It sits. It looks at you as if you were late."
+        ], "ink": 2 }
+      ] }
+    ],
+    "book": "It bit you, and you took its egg home. That is either kind or stupid. I have left a space for which.",
+    "after": { "on": "driver-top", "who": "Engine driver", "says": [
+      "I painted it a star. Seven points. It is meant to keep them away. This one likes it.",
+      "I bring it cheese now. Real cheese. It eats the box and leaves the cheese."
+    ] } },
   { "id": "fair-hodag", "n": 3, "k": 0, "title": "The wooden hodag", "needs": "office.3",
     "things": [
       { "id": "judge", "at": { "along": 0.16, "off": 7 }, "prop": "person", "name": "Fair lady" },

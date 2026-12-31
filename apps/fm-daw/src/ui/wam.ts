@@ -12,6 +12,7 @@
 import { check, field, num, obj, opt, raw, rec, str } from "@rustybuns/util/guard";
 import type { ParamChange, PluginChoice, PluginEvent, PluginParam, TrackPlugin } from "../plugin-track.ts";
 import { speakers } from "../sound-card.ts";
+import type { AudioOut } from "./audio.ts";
 
 /** The modules FM DAW carries itself: no site to trust, and there with no network. `effect`: one for a track's stack. */
 export const BUILT_IN: Record<string, { name: string; effect?: boolean; load: () => Promise<unknown> }> = {
@@ -335,6 +336,9 @@ function wamHost(ctx: BaseAudioContext): Promise<string> {
 
 /** What the page's rack plays into: src/ui/audio.ts's AudioOut, as the page hands it over. */
 export interface PageAudio { ctx: AudioContext; taps: AudioNode; webIn: AudioNode[]; web(t: number, fader: AudioNode | null): void }
+
+/** What the page's web plugins play into, once the audio is on. */
+export const pageAudio = (a: AudioOut | null): PageAudio | null => a && { ctx: a.ctx, taps: a.webTaps, webIn: a.webIn, web: (t, g) => a.web(t, g) };
 
 /** A module rendered on an OfflineAudioContext of its own: the bounce's copy of a web plugin. */
 export function offlineRig(sampleRate: number, frames: number): OfflineRig {

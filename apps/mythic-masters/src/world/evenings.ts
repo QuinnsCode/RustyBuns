@@ -10,6 +10,7 @@ import { giveInk, PROPS, verge, type Prop, type Spot as Place } from "../road.ts
 import type { Foe } from "../factions/engine.ts";
 import { DONE, HUNTS, stageOf } from "./hunts.ts";
 import { propsOf } from "./props.ts";
+import { byLine, CASS, lineAt, rideAt } from "./shay.ts";
 import { TRAILS } from "./trail.ts";
 import raw from "../../content/evenings.json";
 
@@ -17,21 +18,25 @@ import raw from "../../content/evenings.json";
  *  `by` the nearest of the region's own props (world/props.ts), a few steps off its edge. */
 const At = obj({ along: num(0, 1), off: num(-90, 90), by: opt(str(24)) });
 const Reply = obj({ id: str(16), say: str(60), said: str(300), /** Not this one: they say so, and ask again. */ wrong: opt(bool()) });
-const Fight = obj({ id: str(40), /** Levels over the section's own. */ up: int(0, 6), title: opt(str(40)), won: str(300), lost: str(300) });
+const Fight = obj({ id: str(40), /** Levels over the section's own. */ up: int(0, 6), title: opt(str(40)), /** The arena it is in (regions.ts ALL_SKINS), when not the region's. */ at: opt(str(24)), won: str(300), lost: str(300) });
 const Spot = obj({
   id: str(16), /** The thing that stands there, by id, when it is one of `things`. */ on: opt(str(16)),
   at: opt(At), prop: opt(oneOf(PROPS)), /** The thing the camera turns to before the page opens, by id. */ look: opt(str(16)), who: str(60), says: arr(str(300), 4, { min: 1 }),
   replies: opt(arr(Reply, 4)), fight: opt(Fight), ink: opt(int(1, 3)),
+  /** The Shay carries you to it, this far up its line (shay.ts): 0 at Cass, 1 at the top. You walk up to the train. */ stop: opt(num(0, 1)),
 });
 const Step = obj({
   id: str(16), /** What to do, under the region's name. */ goal: str(120), spots: arr(Spot, 5, { min: 1 }),
   /** Only in this order; the wrong one undoes the step, and this is said. */ order: opt(str(300)),
   /** Only after dark; before it, this is said. */ night: opt(str(300)), /** What rides over your head meanwhile. */ carry: opt(oneOf(PROPS)),
+  /** Said on the way as the train passes this far up the line. */ passing: opt(arr(obj({ at: num(0, 1), line: str(200) }), 3)),
 });
 /** Stands from step `from` ("start" by default) until step `to`; "end" is once it is over, and no `to` is for good. */
 const Thing = obj({ id: str(16), at: At, prop: oneOf(PROPS), name: opt(str(60)), from: opt(str(16)), to: opt(str(16)), spin: opt(num(-2, 2)) });
 const Evening = obj({
   id: str(40), n: int(1, 64), k: int(0, SECTIONS - 1), title: str(60), /** A faction's step ("lamplighters.1") or a closed board ("2:6") that comes first. */ needs: opt(str(24)),
+  /** The train's driver, who stands at Cass until you ride and in the cab while you do, and what they say when you come back to board again. */
+  driver: opt(obj({ who: str(60), says: arr(str(300), 2, { min: 1 }), /** "yes" boards. */ replies: arr(Reply, 2, { min: 2 }) })),
   things: arr(Thing, 16), steps: arr(Step, 8, { min: 3 }), /** The Book, once it is over. */ book: str(300),
   /** Who is still there, and what they say from then on. */ after: obj({ on: str(16), who: str(60), says: arr(str(300), 2, { min: 1 }) }),
 });
@@ -51,8 +56,10 @@ export function readEvenings(json: unknown): Evening[] {
     for (const t of e.things) for (const s of [t.from, t.to]) if (s && !steps.has(s)) bad(`${t.id} waits for a step "${s}"`);
     for (const s of [...spots, e.after]) if (s.on && !things.has(s.on)) bad(`nothing called "${s.on}" stands there`);
     for (const s of spots) {
-      if (!s.on && !(s.at && s.prop)) bad(`${s.id} is nowhere`);
+      if (s.stop !== undefined && !e.driver) bad(`${s.id} is up the line, and nobody drives the train`);
+      if (!s.on && !(s.at && s.prop) && s.stop === undefined) bad(`${s.id} is nowhere`);
       if (s.look && !things.has(s.look)) bad(`${s.id} looks at "${s.look}", which is not there`);
+      if (e.driver && !e.driver.replies.some((r) => r.id === "yes")) bad("no way to say yes to the driver");
       if (s.replies?.every((r) => r.wrong)) bad(`${s.id} has no right answer`);
     }
   }
@@ -77,7 +84,8 @@ function beside(e: Evening, kind: string): Place | undefined {
   const dx = p.from.x - p.x, dz = p.from.z - p.z, l = Math.hypot(dx, dz) || 1, out = Math.max(...p.kind.foot) * p.s + 1.5;
   return { x: p.x + (dx / l) * out, z: p.z + (dz / l) * out, yaw: Math.atan2(dx, dz) };
 }
-export function spotAt(e: Evening, s: { on?: string; at?: Where }): Place | undefined {
+export function spotAt(e: Evening, s: { on?: string; at?: Where; stop?: number }): Place | undefined {
+  if (s.stop !== undefined) { const to = lineAt(rideAt(0)); return { ...CASS, yaw: Math.atan2(to.x - CASS.x, to.z - CASS.z) }; }
   const at = s.at ?? e.things.find((t) => t.id === s.on)?.at;
   return at && place(e, at);
 }
@@ -135,6 +143,8 @@ export const GOAL_R = 450;
 export function eveningGoal(j: Journey, me: { x: number; z: number; region: number }) {
   for (const e of EVENINGS) if (e.n === me.region && ready(j, e) && begun(j, e)) {
     const g = goalOf(j, e);
+    const stop = e.steps[stepOf(j, e)]?.spots[0]?.stop;
+    if (g && stop !== undefined && byLine(me.x, me.z)) g.at = lineAt(rideAt(stop)); // on the train, it is up the line
     if (g && Math.hypot(g.at.x - me.x, g.at.z - me.z) < GOAL_R) return g;
   }
   return null;
@@ -156,7 +166,7 @@ export function come(j: Journey, e: Evening, s: EveningSpot, dark: boolean): Hea
     return { how: "wrong", said: [step.order] };
   }
   if (s.replies) return { how: "ask", said: s.says, ink: 0 };
-  if (s.fight) return { how: "fight", said: s.says, team: [{ id: s.fight.id, level: sections(REGIONS[e.n - 1]!)[e.k]!.level + s.fight.up, ...(s.fight.title && { title: s.fight.title }) }] };
+  if (s.fight) return { how: "fight", said: s.says, team: [{ id: s.fight.id, level: sections(REGIONS[e.n - 1]!)[e.k]!.level + s.fight.up, ...(s.fight.title && { title: s.fight.title }), ...(s.fight.at && { at: s.fight.at }) }] };
   return { how: "done", said: s.says, ink: finish(j, e, s) };
 }
 /** Your reply to spot s: what they say, and whether that was it. */

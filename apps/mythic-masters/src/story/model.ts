@@ -30,8 +30,9 @@ export const ID = /^[a-z0-9]+(-[a-z0-9]+)*$/;
  *   stage:<faction>.<n>    a faction quest stage (content/faction-*.json)
  *   board:<n>:<k>          the sighting board in section k of region n (src/world/hunts.ts)
  *   believers:<id>         a believers' camp (src/believers.ts)
- *   lair:<pocket id>       a pocket (src/pockets.ts) */
-export const ANCHOR = /^(region:[a-z0-9-]+|section:\d{1,2}:\d{1,2}|mythic:\d{1,2}|stage:(office|institute|lamplighters)\.[1-8]|board:\d{1,2}:\d{1,2}|believers:[a-z]+|lair:[a-z0-9-]+)$/;
+ *   lair:<pocket id>       a pocket (src/pockets.ts)
+ *   cave:<n>               region n's cave (src/world/caves.ts) */
+export const ANCHOR = /^(region:[a-z0-9-]+|section:\d{1,2}:\d{1,2}|mythic:\d{1,2}|stage:(office|institute|lamplighters)\.[1-8]|board:\d{1,2}:\d{1,2}|believers:[a-z]+|lair:[a-z0-9-]+|cave:\d{1,2})$/;
 
 export const Beat = obj({
   id: str(48, { re: ID }),

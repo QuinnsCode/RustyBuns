@@ -126,11 +126,13 @@ function drops() {
 }
 
 const trails = new Map<number, THREE.MeshBasicMaterial>();
+/** Blood is only a faint mark on the ground (the owner's pick). It is mixed in linear light, so 0.72 looks like half. */
+const BLOOD_FAINT = 0.72;
 /** Colour `i`'s trail material: prints in that colour, a faint glow so they show at night, each faded by its vertex alpha. */
 function trailMat(i: number) {
   let m = trails.get(i);
   if (!m) {
-    m = new THREE.MeshBasicMaterial({ color: hexOf(i), alphaMap: i === BLOOD ? drops() : stone(), vertexColors: true, transparent: true, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    m = new THREE.MeshBasicMaterial({ color: hexOf(i), alphaMap: i === BLOOD ? drops() : stone(), opacity: i === BLOOD ? BLOOD_FAINT : 1, vertexColors: true, transparent: true, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
     trails.set(i, m);
   }
   return m;
