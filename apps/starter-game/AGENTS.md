@@ -37,7 +37,7 @@ allows. With the repo on your own machine, `bun install`, then `bun run dev` sho
 ## Friends
 
 `const p = party()` from `./eqosys.ts`. `p.onStart(({ room, seat }) => …)` runs for everyone when the host starts, and
-`room` is the same text for all, so seed the random numbers from it and everyone gets the same round. The
+`room` is the same text for all, so seed `world.rand` from it when the round starts and everyone gets the same one. The
 starter doesn't do that yet: each player gets their own stars. `p.say(text)` sends up to 280 characters to everyone, at most
 once a second, and `p.onSay(({ from: { id, name }, text }) => …)` hears it.
 `p.game(text)` and `p.onGame(…)` are the same for the host alone. `p.me()` is your own id. This carries scores, turns
@@ -45,7 +45,8 @@ and races, not players moving in one shared world.
 
 ## Three good first asks
 
-If they don't know where to start, offer these. Each is one small change you can see at once.
+If they don't know where to start, offer these. Each is one small change you can see at once. They fit a game of stars and a
+basket: once the game is something else, write three new ones here in the same shape, because the maker is shown them.
 
 1. **"Make it snow at night."** Dark sky, falling snow behind the stars. Only `draw()` changes.
 2. **"Let me catch with a fox."** Draw a fox where the basket is, the same width. Only `draw()` changes.
@@ -53,9 +54,9 @@ If they don't know where to start, offer these. Each is one small change you can
 
 ## As it grows
 
-Write down here what the next agent needs to know, one entry for each: a rule of the game, a number that took a while to
+Write down here, in `AGENTS.md`, what the next agent needs to know, one entry for each: a rule of the game, a number that took a while to
 get right, a place, a creature, what the person decided. A `##` title, one line saying what kind it is and where it lives,
-then at most 120 words:
+then at most 120 words. This one is only an example, so put your own in its place:
 
 ```
 ## Falling speed
