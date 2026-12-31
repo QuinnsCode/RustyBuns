@@ -413,7 +413,7 @@ function drawTogether() {
 /** The party's others where they are this frame, in the region you stand in. */
 const friendsNow = (o: Online, region: number, now: number): Friend[] => [...o.ghosts.values()].flatMap((g) => {
   const at = g.at(now);
-  return at && at.region === region ? [{ id: g.id, name: g.name, lead: at.lead, follow: at.follow, x: at.x, z: at.z, yaw: at.yaw, colour: at.colour ?? firstColour(g.id) }] : [];
+  return at && at.region === region ? [{ id: g.id, name: g.name, lead: at.lead, follow: at.follow, x: at.x, z: at.z, yaw: at.yaw, colour: at.colour ?? firstColour(g.id), train: at.train }] : [];
 });
 /** The colour your ground hums in (world/hues.ts): the one you picked in Settings (saved per browser; until then one seeded
  *  from this browser), unless a friend in the room was wearing it first. */
@@ -1581,7 +1581,7 @@ function stepRoad(now: number) {
 const evenings = eveningDesk(scene, (x, z) => world.groundAt(x, z), camera, $("#worldHud"), {
   journey: () => journey, pose: world.pose, dark: () => world.ambient().night > 0.5,
   busy: (aboard) => !!(sheet || talking || camp || director.beat || world.hunted) || !world.shown || (!aboard && world.foe() < 25),
-  ride: world.ride, say: (l) => world.note(esc(l), 6000),
+  ride: world.ride, say: (l) => world.note(esc(l), 6000), riders: (now) => (online ? friendsNow(online, world.pose().region, now).filter((f) => f.train) : []),
   wait: () => (online ? undefined : () => world.waitFor(21)),
   turn: turnThen, show: (t) => { keys.clear(); sheet = t; drawSheet(); }, saved: () => saveJourney(), murmur: (line) => murmur(line),
 });
@@ -3375,7 +3375,7 @@ function frame(now: number) {
     world.update(dt * director.stage.slow, still ? new Set() : actions(), held || still ? NO_STICK : stickFinger ? touchMove : padMove, turn);
     const hue = hueWorn();
     world.hue(hue);
-    if (online) { const p = world.pose(); online.update(p.region, p.x, p.z, p.yaw, p.lead, now, p.follow, hue); if (online.you) world.seat(online.you); world.friends(friendsNow(online, p.region, now), dt); }
+    if (online) { const p = world.pose(); online.update(p.region, p.x, p.z, p.yaw, p.lead, now, p.follow, hue, p.train); if (online.you) world.seat(online.you); world.friends(friendsNow(online, p.region, now), dt); }
   }
   else if (m) { const t = director.stage.freeze > 0.5 || staged?.still ? 0 : dt * director.stage.slow; draw(m, t); moveFx.update(t); cosmic.update(m, t); } else if (titans) titans.update(dt); else if (shelf) shelf.update(dt); else if (crowdView) crowdCam(now); else if (!world.shown) { camera.position.set(Math.cos(now / 4000) * 22, 9, Math.sin(now / 4000) * 22); camera.lookAt(0, 0, 0); }
   frameShot(director.stage.shot);
