@@ -110,6 +110,7 @@ test.skipIf(!browser)("From the starter on your repo bar makes a new app of your
   expect(await ev(`rbCommands.listCommands().some((c) => c.title === "New app from the starter")`)).toBe(true);
   await ev(`document.querySelector("#newrepo [data-starter]").click()`);
   await until(`!!document.querySelector("#starterform")`, "the starter dialog");
+  expect(await ev(`document.querySelector("#starter-who").textContent`)).toContain("anyone can see it");
   // the words people see say nothing of git
   expect(await ev(`/\\b(git|commit|branch|clone|push|pull|fork)\\b/i.test(document.querySelector("#starterform").closest("dialog, [role=dialog]")?.textContent ?? document.querySelector("#starterform").textContent)`)).toBe(false);
   await ev(`(() => { const f = document.querySelector("#starterform"); f.name.value = "rocket-golf"; f.title.value = "Rocket Golf!"; f.requestSubmit(); })()`);
@@ -133,6 +134,15 @@ test.skipIf(!browser)("From the starter on your repo bar makes a new app of your
   await until(`(() => { if (window.__route !== routing) { window.__route = routing; window.__drawn = false; routing.then(() => (window.__drawn = window.__route === routing)); }
     const by = [...document.querySelectorAll("#lines .ln .by")].map((b) => b.textContent);
     return window.__drawn && by.length > 5 && by.every((b) => b === "ana"); })()`, "every line of the README by ana on the finished page");
+});
+
+test.skipIf(!browser)("a game's title from a link is shown as text, never run as a page", async () => {
+  const title = `Golf <img src=x onerror="window.ran = 1"> "quoted"`;
+  await view.navigate(`http://localhost:${server.port}/?starter=not-made-yet&title=${encodeURIComponent(title)}`);
+  await until(`!!document.querySelector("#starterform")`, "the starter dialog");
+  expect(await ev(`document.querySelector(".ui-dialog h2").textContent`)).toBe(`Make ${title}`);
+  expect(await ev(`document.querySelector("#starterform").title.value`)).toBe(title);
+  expect(await ev(`document.querySelectorAll(".ui-dialog img").length + (window.ran ?? 0)`)).toBe(0);
 });
 
 test.skipIf(!browser)("a file stays on the page when its live-updates script won't load, and one line says updates are off (#8517)", async () => {

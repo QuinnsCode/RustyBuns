@@ -4,7 +4,7 @@
 import { KIT, type Kind } from "./kit.ts";
 
 /** Something to hear: how loud it reaches you (0 to 1, distance done), and which side it is on (-1 left, 1 right). */
-export interface Heard { kind: Kind; near: number; pan: number }
+export interface Heard { kind: Kind; near: number; pan: number; /** We are in the wheelhouse and it is outside: it comes through the deck, low and dull. */ within?: boolean }
 /** What to play: `gain` into the mix, and `cut`, the pitch in Hz it is muffled above. `take` picks among a kind's takes. */
 export interface Voice extends Heard { gain: number; cut: number; take: number; id: number; /** The voice that gives way to it. */ drops: number | null }
 
@@ -16,7 +16,7 @@ const QUIET = 0.015;
 /** How much each matters (a full room drops the least) and the shortest time between two of it, in seconds. */
 const RANK: Record<Kind, readonly [rank: number, gap: number]> = {
   alarm: [9, 2.5], nuke: [9, 1], breakup: [8, 0.5], winglost: [8, 0.6], ack: [8, 0.25], click: [8, 0.1], toll: [8, 1], ping: [8, 0.5], pulse: [7, 0.5],
-  thunder: [7, 0.5], flare: [7, 3], rail: [7, 0.25], wakes: [6, 0.6],
+  thunder: [7, 0.5], flare: [7, 3], rail: [7, 0.25], boom: [7, 0.25], wakes: [6, 0.6],
   jump: [6, 0.15], break: [6, 0.2], torp: [6, 0.09], heat: [6, 0.2], crack: [7, 0.5], phase: [6, 0.6], give: [6, 0.35], launch: [5, 0.25], dark: [5, 0.5], rake: [4, 0.3], hull: [4, 0.12], shield: [4, 0.16], pop: [3, 0.07], flyby: [3, 0.35],
   "bolt.navy": [2, 0.09], "bolt.rim": [2, 0.09], pdc: [1, 0.22], "gun.navy": [0, 0.08], "gun.rim": [0, 0.08],
 };
@@ -48,12 +48,12 @@ export class Mix {
     // The more there has been in the last second or so, the less of the room each new one gets.
     this.crowd = this.crowd * Math.exp(-(now - this.crowdAt) / 0.8) + (inside ? 0 : 1);
     this.crowdAt = now;
-    const gain = KIT[h.kind].loud * h.near * (inside ? 1 : 1 / Math.sqrt(1 + this.crowd / 6)), id = ++this.n;
+    const gain = KIT[h.kind].loud * h.near * (inside ? 1 : (h.within ? 0.7 : 1) / Math.sqrt(1 + this.crowd / 6)), id = ++this.n;
     this.last.set(h.kind, now);
     this.live.push({ id, until: now + KIT[h.kind].seconds, rank, gain });
     this.most = Math.max(this.most, this.live.length);
     this.played[h.kind] = (this.played[h.kind] ?? 0) + 1;
-    return { ...h, gain, cut: inside ? 9000 : 260 + 5200 * h.near ** 1.4, take: id, id, drops };
+    return { ...h, gain, cut: inside ? 9000 : h.within ? 190 + 260 * h.near : 260 + 5200 * h.near ** 1.4, take: id, id, drops };
   }
 
   /** Everything stops: a scene cut, a new battle. The counts stay. */

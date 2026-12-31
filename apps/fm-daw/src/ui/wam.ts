@@ -335,10 +335,10 @@ function wamHost(ctx: BaseAudioContext): Promise<string> {
 }
 
 /** What the page's rack plays into: src/ui/audio.ts's AudioOut, as the page hands it over. */
-export interface PageAudio { ctx: AudioContext; taps: AudioNode; webIn: AudioNode[]; web(t: number, fader: AudioNode | null): void }
+export interface PageAudio { ctx: AudioContext; webIn: AudioNode[]; web(t: number, fader: AudioNode | null): void }
 
 /** What the page's web plugins play into, once the audio is on. */
-export const pageAudio = (a: AudioOut | null): PageAudio | null => a && { ctx: a.ctx, taps: a.webTaps, webIn: a.webIn, web: (t, g) => a.web(t, g) };
+export const pageAudio = (a: AudioOut | null): PageAudio | null => a && { ctx: a.ctx, webIn: a.webIn, web: (t, g) => a.web(t, g) };
 
 /** A module rendered on an OfflineAudioContext of its own: the bounce's copy of a web plugin. */
 export function offlineRig(sampleRate: number, frames: number): OfflineRig {

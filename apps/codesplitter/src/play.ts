@@ -102,6 +102,8 @@ async function problemsIn(env: Env, owner: string, repo: string, path: string, t
   if (!SCRIPT.has(ext)) return [];
   let js: string;
   try { js = browserJs(path, text); } catch (e) { return [sayOf(e)]; }
+  // A test never runs here, so what it imports (bun:test) is no problem of the game's.
+  if (path.startsWith("test/")) return [];
   const out: string[] = [];
   let known: Record<string, string> | undefined;
   for (const from of new Set(importsOf(js))) {
@@ -259,7 +261,15 @@ const PLAYED = `## While it plays from its repo
 
 - This is you if you were given a \`play-guide\` address and a key. Saving a file changes the running game within a few seconds: skip
   the install, build and deploy steps the game's own files mention. Those are for a copy on your own machine, and for putting it online.
-- You can't run the tests from here. Read the "problems" each save answers with, and ask the person what they see.
+- You can't see the game or run its tests from here. An empty "problems" means a file can be read and what it imports is there, not that
+  the game works: say what you couldn't check, and ask the person what they see.
+- There is no undo. Before every change, not only the first, keep a copy of the files it touches, so you can put that one change back.
+- When you build one of the first asks, put a new one in its place: the person is shown them.
+- The game reloads after each save. When a change needs several files, have them all ready, then send them one straight after another.
+- \`files\` has each file as it was written, all but the README, AGENTS.md and the tests. Read one of those, or any file again, with
+  \`?source\` on its address: \`/play/README.md?source\`. Without it a script comes back with its types gone, so never save that copy.
+- When the game has an \`AGENTS.md\`, everything above this part is that file. To add to it, send all of it back with your part in it.
+- Every new game starts as the same star game, whatever it is called. When its name says something else, ask if they want that instead.
 - Write TypeScript or JavaScript.
 - A library such as three: add it to package.json's dependencies with its version, then import it by name. It loads from esm.sh.
 - The game has no network of its own and no other sites' pictures or sounds. Draw with code, and make sound with WebAudio.
@@ -313,9 +323,10 @@ I'm watching it here: ${o.play}
 It changes on my screen a few seconds after you save a file. There is nothing to install, build or deploy.
 
 How you work on it (from a shell):
-1. Read the guide and every file in one go:
-   curl -s -H "Authorization: Bearer ${o.token}" ${at}/play-guide
-2. Save a file, whole:
+1. Read the guide and the game's files in one go, into a file so nothing gets cut off:
+   curl -s -o game.json -H "Authorization: Bearer ${o.token}" ${at}/play-guide
+   It is JSON. "guide" is what to read first, and "files" has the whole text of each file.
+2. To change a file, write all of it on your side, then send it to its own path:
    curl -s -T game.ts -H "Authorization: Bearer ${o.token}" ${at}/play/src/game.ts
    The answer lists "problems". Fix them until it is empty.
 If you have codeSplitter's own tools instead, do it in one execute program: tools.read_game({owner: "${o.owner}", repo: "${o.repo}"}), then tools.save_game_file({owner, repo, body: {path, content}}).
