@@ -1820,7 +1820,7 @@ export function human(build: Build | BuildName, outfit: Outfit, palette: Palette
   paint(palette);
   const gait = new Gait(d, bones, seed);
   const me: Human = { root, mesh, bones, height: d.height, headAt: gait.headAt, paint, pose: (mv, dt) => gait.step(mv, dt),
-    stride: (at) => (at === undefined ? gait.phase : (gait.phase = ((at % 1) + 1) % 1)), dispose: () => geo.dispose() };
+    stride: (at) => (at === undefined ? gait.phase : (gait.phase = ((at % 1) + 1) % 1)), dispose: () => { geo.dispose(); mesh.skeleton.dispose(); } }; // the bones are a texture on the GPU
   me.pose({ speed: 0 }, 0);
   return me;
 }

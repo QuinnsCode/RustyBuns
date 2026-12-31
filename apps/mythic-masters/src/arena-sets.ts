@@ -8,6 +8,7 @@
 // with smaller pieces round the sides. Nothing comes inside the ring or between the camera and the fighters.
 // Everything is made here from boxes, cylinders and a few canvas textures; no models to load.
 import * as THREE from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { mulberry32 } from "@rustybuns/util";
 
 /** A region's air and light: where the sun is and its colour, the fog's reach, the sky fill's strength. */
@@ -213,21 +214,46 @@ export function volcanoes(g: THREE.Object3D, R: number): (t: number) => void {
       col.set([c.r, c.g, c.b], i * 3);
     }
     geo.setAttribute("color", new THREE.BufferAttribute(col, 3)); geo.computeVertexNormals();
-    return new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }));
+    return geo;
   };
-  const popo = cone(17, 19, 5); popo.position.set(R + 38, 8, 15); g.add(popo);
+  const cones = [cone(17, 19, 5).translate(R + 38, 8, 15)];
   // head, chest, knees, feet: four low cones run together
-  for (const [z, r, h, s] of [[-3, 8, 9, 6], [-11, 11, 13, 7], [-20, 9, 10, 8], [-28, 7, 8, 9]] as const) { const m = cone(r, h, s); m.position.set(R + 39, h / 2 - 1.5, z); g.add(m); }
-  const c = document.createElement("canvas"), x = c.getContext("2d")!;
-  c.width = c.height = 64;
-  const grad = x.createRadialGradient(32, 32, 2, 32, 32, 32); grad.addColorStop(0, "rgba(255,255,255,1)"); grad.addColorStop(1, "rgba(255,255,255,0)");
-  x.fillStyle = grad; x.fillRect(0, 0, 64, 64);
-  const tex = new THREE.CanvasTexture(c), puffs = Array.from({ length: 9 }, (_, i) => {
-    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, color: 0xe6e2e0, transparent: true, depthWrite: false }));
-    s.userData.u = i / 9; g.add(s);
-    return s;
+  for (const [z, r, h, s] of [[-3, 8, 9, 6], [-11, 11, 13, 7], [-20, 9, 10, 8], [-28, 7, 8, 9]] as const) cones.push(cone(r, h, s).translate(R + 39, h / 2 - 1.5, z));
+  g.add(new THREE.Mesh(mergeGeometries(cones), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }))); for (const q of cones) q.dispose();
+  // nine soft puffs in one draw, each turned to the camera and drifting up and off from the crater
+  const puff = new THREE.InstancedBufferGeometry().copy(new THREE.PlaneGeometry(1, 1) as THREE.BufferGeometry as THREE.InstancedBufferGeometry); puff.instanceCount = 9;
+  puff.setAttribute("aAt", new THREE.InstancedBufferAttribute(Float32Array.from({ length: 9 }, (_, i) => i / 9), 1));
+  puff.boundingSphere = new THREE.Sphere(new THREE.Vector3(R + 38, 22, 23), 18);
+  const smoke = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, fog: true,
+    uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), uT: { value: 0 }, uFrom: { value: new THREE.Vector3(R + 38, 17.5, 15) }, uColor: { value: new THREE.Color(0xe6e2e0) } },
+    vertexShader: `#include <common>
+#include <fog_pars_vertex>
+#include <logdepthbuf_pars_vertex>
+attribute float aAt; uniform float uT; uniform vec3 uFrom; varying vec2 vP; varying float vA;
+void main() {
+  float u = fract(aAt + uT * 0.018), size = 2.4 + u * 9.0;
+  vP = position.xy * 2.0; vA = 0.75 * min(1.0, u * 8.0) * (1.0 - u);
+  vec4 mvPosition = modelViewMatrix * vec4(uFrom + vec3(0.0, u * 9.0, u * u * 16.0), 1.0);
+  mvPosition.xy += position.xy * size * vec2(length(modelMatrix[0].xyz), length(modelMatrix[1].xyz));
+  gl_Position = projectionMatrix * mvPosition;
+  #include <logdepthbuf_vertex>
+  #include <fog_vertex>
+}`,
+    fragmentShader: `#include <common>
+#include <fog_pars_fragment>
+#include <logdepthbuf_pars_fragment>
+uniform vec3 uColor; varying vec2 vP; varying float vA;
+void main() {
+  #include <logdepthbuf_fragment>
+  gl_FragColor = vec4(uColor, vA * clamp((1.0 - length(vP)) / 0.9375, 0.0, 1.0));
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+  #include <fog_fragment>
+}`,
   });
-  return (t) => { for (const s of puffs) { const u = ((s.userData.u as number) + t * 0.018) % 1; s.position.set(R + 38, 17.5 + u * 9, 15 + u * u * 16); s.scale.setScalar(2.4 + u * 9); s.material.opacity = 0.75 * Math.min(1, u * 8) * (1 - u); } };
+  g.add(new THREE.Mesh(puff, smoke));
+  return (t) => { smoke.uniforms.uT!.value = t; };
 }
 /** A trajinera: a flat-bottomed canal boat with a painted arch and a canopy, moored to a pole. */
 function trajinera(g: THREE.Object3D, x: number, z: number, ry: number) {

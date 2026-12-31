@@ -221,6 +221,38 @@ function building(g: Bags, b: Building, i: number, n: number, awnings?: Awnings)
 const EARTH: Record<Ground, number> = { sand: 0xc4b084, boards: 0x9a7a56, cobble: 0x8c867a, dirt: 0x7c664a, asphalt: 0x4a4a4e, logs: 0x7a5636, stone: 0x9a9488, grass: 0x5e7240 };
 /** The desert strip's ground: redder than a beach, and what each floor of it wears as. */
 const DESERT: Partial<Record<Ground, readonly [color: number, wear: number]>> = { sand: [0xc89e72, WEAR.sand], cobble: [0xa8967c, WEAR.stone], asphalt: [0x565452, WEAR.asphalt] };
+/** A flat patch on the ground, its face up and no wall round it: a wall, however low, is a black line after dark. */
+const flatRound = (r: number, seg: number, long: number, deep: number) => new THREE.CircleGeometry(r, seg).rotateX(-Math.PI / 2).scale(long, 1, deep);
+/** A set stone, its edge worn round: the light goes over it and does not stop at its side. */
+function setStone(rad: number, turn: number) {
+  const q = new THREE.CylinderGeometry(rad, rad * 1.1, 0.05, 6).rotateY(turn).scale(1.2, 1, 0.85), n = q.getAttribute("normal"), v = new THREE.Vector3();
+  for (let i = 0; i < n.count; i++) { v.fromBufferAttribute(n, i); v.set(v.x * 0.5, 1, v.z * 0.5).normalize(); n.setXYZ(i, v.x, v.y, v.z); }
+  return q;
+}
+/** What colour the ground is at (x, z) by height `y`. */
+export function earthAt(p: Plan, x: number, z: number, y: number): number {
+  const f = [...p.floors, ...p.land].find((q) => x > q.x0 && x < q.x1 && z > q.z0 && z < q.z1 && Math.abs(floorY(q, x, z) - y) < 0.3);
+  return EARTH[f?.mat ?? "dirt"];
+}
+/** Where set stones stop and soft ground begins: a few stones strayed out, the soft blown in, so no ruled line shows. */
+function seams(g: Bags, p: Plan, r: () => number) {
+  const soft = [...p.floors, ...p.land].filter((q) => q.to === undefined && (q.mat === "sand" || q.mat === "dirt" || q.mat === "grass"));
+  for (const f of p.floors) {
+    if (f.to !== undefined || (f.mat !== "cobble" && f.mat !== "stone")) continue;
+    for (const [ax, az, bx, bz, nx, nz] of [[f.x0, f.z0, f.x1, f.z0, 0, -1], [f.x0, f.z1, f.x1, f.z1, 0, 1], [f.x0, f.z0, f.x0, f.z1, -1, 0], [f.x1, f.z0, f.x1, f.z1, 1, 0]] as const) {
+      const n = Math.round((Math.abs(bx - ax) + Math.abs(bz - az)) / 0.5);
+      for (let i = 0; i < n; i++) {
+        const u = (i + r()) / n, x = ax + (bx - ax) * u, z = az + (bz - az) * u, ox = x + nx * 0.4, oz = z + nz * 0.4;
+        const by = soft.find((q) => ox > q.x0 && ox < q.x1 && oz > q.z0 && oz < q.z1 && Math.abs(q.y - f.y) < 0.12);
+        if (!by || p.floors.some((q) => q !== f && q !== by && q.mat === f.mat && ox > q.x0 && ox < q.x1 && oz > q.z0 && oz < q.z1)) continue;
+        const out = r() * 0.45, back = r() * 0.4, rad = 0.2 + r() * 0.24;
+        g.small.add(setStone(rad, r() * 3).translate(x + nx * out, by.y + 0.012, z + nz * out), EARTH[f.mat], 0.13);
+        // small and close together at the line, fewer and smaller further in
+        for (let k = 0; k < 3; k++) { const far = back * (k + 0.4); g.small.add(flatRound(0.24 - k * 0.06 + r() * 0.08, 7, 1.3, 0.9).rotateY(r() * 3).translate(x - nx * far + nz * r() * 0.5, f.y + 0.034 + ((i + k) % 7) * 0.002, z - nz * far + nx * r() * 0.5), EARTH[by.mat], 0.04); }
+      }
+    }
+  }
+}
 /** Every floor, topped with what it is made of: planks across the way you walk, set stones, ruts, painted lines, logs. */
 function floor(g: Bags, f: Floor, base: number, r: () => number, n: number, roads: readonly Floor[]) {
   const s = g.solid, w = f.x1 - f.x0, d = f.z1 - f.z0, cx = (f.x0 + f.x1) / 2, cz = (f.z0 + f.z1) / 2, own = n === 6 ? DESERT[f.mat] : undefined, c = own?.[0] ?? EARTH[f.mat], long = w > d;
@@ -251,7 +283,7 @@ function floor(g: Bags, f: Floor, base: number, r: () => number, n: number, road
     s.box(cx, f.y - deep / 2, cz, w, deep, d, c, 0.02);
     const area = w * d;
     if (f.mat === "cobble" || f.mat === "stone") for (let i = 0; i < Math.min(700, area * 0.55); i++) {
-      const rad = 0.24 + r() * 0.24, q = new THREE.CylinderGeometry(rad, rad * 1.1, 0.05, 6).rotateY(r() * 3).scale(1.2, 1, 0.85);
+      const rad = 0.24 + r() * 0.24, turn = r() * 3, q = own ? new THREE.CylinderGeometry(rad, rad * 1.1, 0.05, 6).rotateY(turn).scale(1.2, 1, 0.85) : setStone(rad, turn);
       s.add(q.translate(f.x0 + rad + r() * (w - rad * 2), f.y + 0.005, f.z0 + rad + r() * (d - rad * 2)), c, 0.13);
     } else if (f.mat === "asphalt") {
       for (let z = f.z0 + 1.5; z < f.z1; z += 4.4) s.box(cx, f.y + 0.005, z, 0.22, 0.02, 2.4, 0xe0b040);
@@ -260,7 +292,7 @@ function floor(g: Bags, f: Floor, base: number, r: () => number, n: number, road
       for (let i = 0; i < 12; i++) s.box(f.x0 + 1.6 + r() * (w - 3.2), f.y + 0.003, f.z0 + 3 + r() * (d - 6), 0.9 + r() * 1.4, 0.015, 1.2 + r() * 3, 0x46444a, 0.08);
     } else if (!own) for (let i = 0; i < Math.min(160, area * 0.12); i++) {
       const rad = 0.3 + r() * 0.8;
-      s.add(new THREE.CylinderGeometry(rad, rad, 0.02, 9).scale(1.5, 1, 0.8).rotateY(r() * 3).translate(f.x0 + 1 + r() * Math.max(0.1, w - 2), f.y + 0.012 + (i % 9) * 0.004, f.z0 + r() * d), shade(c, 0.87 + r() * 0.15), 0.02);
+      s.add(flatRound(rad, 9, 1.5, 0.8).rotateY(r() * 3).translate(f.x0 + 1 + r() * Math.max(0.1, w - 2), f.y + 0.022 + (i % 9) * 0.004, f.z0 + r() * d), shade(c, 0.87 + r() * 0.15), 0.02);
     }
   }
   if (f.posts) {
@@ -497,7 +529,7 @@ function skyline(g: Bags, p: Plan, r: () => number) {
 }
 
 // --- a city, walked ---------------------------------------------------------------------------------------------------------------
-let mats: { solid: THREE.MeshStandardMaterial; wet: THREE.MeshStandardMaterial; pool: THREE.ShaderMaterial; blob: THREE.ShaderMaterial } | null = null;
+let mats: { solid: THREE.MeshStandardMaterial; wet: THREE.MeshStandardMaterial; /** Standing water: next to all you see of it is the sky. */ water: THREE.MeshStandardMaterial; pool: THREE.ShaderMaterial; blob: THREE.ShaderMaterial } | null = null;
 /** A soft round patch: a lamp's light on the ground (added), or someone's shadow (under them). */
 const patch = (color: number, add: boolean) => new THREE.ShaderMaterial({
   transparent: true, depthWrite: false, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
@@ -505,7 +537,7 @@ const patch = (color: number, add: boolean) => new THREE.ShaderMaterial({
   vertexShader: "#include <common>\n#include <logdepthbuf_pars_vertex>\nvarying vec2 vP; varying vec3 vC; void main() { vP = uv * 2.0 - 1.0; vC = vec3(1.0);\n#ifdef USE_INSTANCING_COLOR\nvC = instanceColor;\n#endif\ngl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0);\n#include <logdepthbuf_vertex>\n}",
   fragmentShader: "#include <common>\n#include <logdepthbuf_pars_fragment>\nuniform vec3 uColor; uniform float uPower; varying vec2 vP; varying vec3 vC; void main() {\n#include <logdepthbuf_fragment>\nfloat a = max(0.0, 1.0 - length(vP)); gl_FragColor = vec4(uColor * vC, a * a * uPower); }",
 });
-const shared = () => mats ??= { solid: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92 }), wet: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.06, metalness: 0.35 }), pool: patch(0xffffff, true), blob: patch(0x000000, false) };
+const shared = () => mats ??= { solid: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92 }), wet: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.06, metalness: 0.35 }), water: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.04, metalness: 0.9 }), pool: patch(0xffffff, true), blob: patch(0x000000, false) };
 
 /** What else throws light down the desert strip: the big star, and the dinosaur where the road ends. */
 const stripLights = (p: Plan) => [
@@ -526,10 +558,11 @@ export function buildCity(c: City) {
       g.solid.box(cx, l.y / 2 - 1, cz, w, l.y + 1.6, d, c.n === 8 ? 0x9a8c74 : 0x6c655a, 0.02); g.solid.box(cx, l.y - 0.15, cz, w + 0.2, 0.3, d + 0.2, col);
       // the face toward the gate: courses of rough stone
       for (let i = 0; i < Math.min(260, w * l.y * 0.5); i++) { const u = l.x0 + r() * w, v = l.y * r(); if (v < l.y - 5.4) continue; const k = 0.5 + r() * 0.7; g.solid.box(u, v - 0.2, l.z1, k * 1.6, k * 0.7, 0.24 + r() * 0.5, shade(c.n === 8 ? 0xa89a80 : 0x787064, 0.75 + r() * 0.45), 0.05); }
-    } else { g.solid.box(cx, l.y - 0.9, cz, w, 1.8, d, col, 0.02); for (let i = 0; i < 90; i++) { const k = 0.8 + r() * 2.2; if (!own) g.solid.add(new THREE.CylinderGeometry(k, k, 0.02, 8).scale(1.5, 1, 1).translate(l.x0 + r() * w, l.y + 0.002 + (i % 9) * 0.003, l.z0 + r() * d), shade(col, 0.86 + r() * 0.16), 0.02); if (i % 2) for (let j = 0; j < 3; j++) { const tx = l.x0 + r() * w, tz = l.z0 + r() * d; if (!p.floors.some((f) => tx > f.x0 && tx < f.x1 && tz > f.z0 && tz < f.z1)) g.solid.add(new THREE.ConeGeometry(0.07, 0.45, 3).translate(tx, l.y + 0.2, tz), c.n === 6 ? 0xb8a468 : 0x66783e, 0.15); } } }
+    } else { g.solid.box(cx, l.y - 0.9, cz, w, 1.8, d, col, 0.02); for (let i = 0; i < 90; i++) { const k = 0.8 + r() * 2.2; if (!own) g.solid.add(flatRound(k, 8, 1.5, 1).translate(l.x0 + r() * w, l.y + 0.012 + (i % 9) * 0.003, l.z0 + r() * d), shade(col, 0.86 + r() * 0.16), 0.02); if (i % 2) for (let j = 0; j < 3; j++) { const tx = l.x0 + r() * w, tz = l.z0 + r() * d; if (!p.floors.some((f) => tx > f.x0 && tx < f.x1 && tz > f.z0 && tz < f.z1)) g.solid.add(new THREE.ConeGeometry(0.07, 0.45, 3).translate(tx, l.y + 0.2, tz), c.n === 6 ? 0xb8a468 : 0x66783e, 0.15); } } }
   }
   for (const f of p.floors) floor(g, f, base, r, c.n, p.floors.filter((q) => q.mat === "asphalt"));
   g.solid.wear = 0;
+  if (c.n !== 6) seams(g, p, mulberry32(c.n * 77 + 9)); // the desert strip wears its own
   rails(g, p, base);
   p.buildings.forEach((b, i) => building(g, b, i, c.n, awnings));
   p.things.forEach((t, i) => thing(g, t, c, i));
@@ -551,7 +584,7 @@ export function buildCity(c: City) {
   const lampMat = new THREE.MeshBasicMaterial({ vertexColors: true }), litMat = new THREE.MeshBasicMaterial({ vertexColors: true });
   const lamp = g.lamp.mesh(lampMat), lit = g.lit.mesh(litMat), day = g.day.mesh(coat), dusk = g.night.mesh(coat);
   day.receiveShadow = dusk.receiveShadow = true;
-  const small = g.small.mesh(coat), wet = g.wet.mesh(M.wet), damp = g.nightWet.mesh(M.wet);
+  const small = g.small.mesh(coat), wet = g.wet.mesh(M.water), damp = g.nightWet.mesh(M.wet);
   wet.visible = wet.geometry.getAttribute("position").count > 0; small.receiveShadow = wet.receiveShadow = true;
   group.add(solid, small, lamp, lit, day, dusk, wet, damp);
   // the part that moves: the wheel turns, the car climbs, the paddles roll
