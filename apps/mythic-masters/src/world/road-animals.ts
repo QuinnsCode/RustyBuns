@@ -3,6 +3,7 @@
 import type * as THREE from "three";
 import type { Prop } from "../road.ts";
 import { Kit, type V3 } from "./prop-models/kit.ts";
+import { lettering } from "./road-letters.ts";
 
 const SIDES = [1, -1] as const, BLACK = 0x2b2726, WHITE = 0xf3ece0;
 
@@ -15,7 +16,7 @@ function paw(k: Kit, x: number, z: number, r: number, hex: number) {
 }
 
 /** A black and white sheepdog: `sat`, or on its feet; `won`, the tuft of grey fur it will not discuss. */
-function dog(k: Kit, sat: boolean, won: boolean) {
+function dog(k: Kit, sat: boolean, won: boolean, errand = false) {
   const coat = (x: number, y: number, z: number) => (x > (sat ? 0.1 : 0.29) + Math.abs(z) * 0.75 && y < 0.62 ? WHITE : BLACK), sock = (_x: number, y: number) => (y < 0.17 ? WHITE : BLACK);
   if (sat) {
     k.flesh([{ a: [-0.2, 0.17, 0], r: 0.155 }, { a: [-0.17, 0.24, 0], b: [0.03, 0.45, 0], r: 0.15, r1: 0.135 }, { a: [0.05, 0.4, 0], r: 0.135 }, { a: [0.03, 0.48, 0], b: [0.075, 0.64, 0], r: 0.115, r1: 0.082 }], coat, 0.02, 0.03);
@@ -29,9 +30,16 @@ function dog(k: Kit, sat: boolean, won: boolean) {
     k.flesh([{ a: [-0.24, 0.47, 0], b: [0.14, 0.47, 0], r: 0.13, r1: 0.15 }, { a: [0.18, 0.45, 0], r: 0.135 }, { a: [0.2, 0.5, 0], b: [0.275, 0.64, 0], r: 0.115, r1: 0.082 }], coat, 0.02, 0.03);
     for (const s of SIDES) {
       k.flesh([{ a: [-0.25, 0.44, s * 0.07], b: [-0.2, 0.28, s * 0.09], r: 0.11, r1: 0.055 }, { a: [-0.2, 0.28, s * 0.09], b: [-0.3, 0.17, s * 0.09], r: 0.048, r1: 0.032 }, { a: [-0.3, 0.17, s * 0.09], b: [-0.27, 0.05, s * 0.09], r: 0.032, r1: 0.032 }], sock, 0.018, 0.016); paw(k, -0.245, s * 0.09, 0.042, WHITE);
-      k.tube([[0.17, 0.42, s * 0.085], [0.15, 0.27, s * 0.088], [0.17, 0.14, s * 0.085], [0.175, 0.04, s * 0.085]], [0.075, 0.05, 0.035, 0.037], sock, { seg: 10, steps: 10 }); paw(k, 0.2, s * 0.085, 0.043, WHITE);
+      if (errand && s > 0) { k.tube([[0.17, 0.42, 0.085], [0.19, 0.28, 0.088], [0.245, 0.17, 0.085], [0.2, 0.1, 0.085]], [0.075, 0.05, 0.036, 0.034], (_x, y) => (y < 0.2 ? WHITE : BLACK), { seg: 10, steps: 12 }); k.ball(0.05, 0.036, 0.042, 0.19, 0.085, 0.085, WHITE, { rz: 0.9, seg: 10 }); } // the paw it keeps off the ground
+      else { k.tube([[0.17, 0.42, s * 0.085], [0.15, 0.27, s * 0.088], [0.17, 0.14, s * 0.085], [0.175, 0.04, s * 0.085]], [0.075, 0.05, 0.035, 0.037], sock, { seg: 10, steps: 10 }); paw(k, 0.2, s * 0.085, 0.043, WHITE); }
     }
     k.tube([[-0.34, 0.52, 0], [-0.46, 0.47, 0], [-0.58, 0.5, 0], [-0.67, 0.62, 0]], [0.035, 0.058, 0.055, 0.008], (x) => (x < -0.57 ? WHITE : BLACK), { seg: 9, steps: 14 });
+  }
+  if (errand) { // a string bag on its neck: the list, and the right money
+    const rope = 0xd8c08a, bag = (a: number, y: number): V3 => { const r = Math.sin(Math.min(1, (0.44 - y) / 0.17) * Math.PI * 0.5 + 0.25) * 0.075; return [0.365 + Math.cos(a) * r, y, Math.sin(a) * r]; };
+    for (const s of SIDES) k.tube([[0.2, 0.62, s * 0.085], [0.3, 0.55, s * 0.08], [0.36, 0.43, s * 0.03]], 0.0065, rope, { seg: 5 });
+    for (let i = 0; i < 9; i++) for (const s of SIDES) k.tube([0, 1, 2, 3].map((j) => bag((i / 9 + s * j * 0.055) * Math.PI * 2, 0.43 - j * 0.055)), 0.0036, rope, { seg: 4, steps: 6 });
+    k.at(0.365, 0.345, 0, { rz: 0.12, ry: 0.3 }, () => { k.box(0.02, 0.13, 0.085, 0, 0, 0, 0xfaf4e2, { b: 0 }); for (let i = 0; i < 4; i++) k.box(0.022, 0.006, 0.055, 0, 0.04 - i * 0.024, 0, 0x5a4a40, { b: 0 }); }); k.ball(0.024, 0.02, 0.024, 0.365, 0.285, 0.02, 0xd8a83c, { seg: 9 });
   }
   // the chest's long fur, and the rest from the collar up, which is the same dog either way
   k.at(sat ? 0 : 0.195, 0, 0, {}, () => {
@@ -80,9 +88,35 @@ function raccoon(k: Kit, fur: number) {
   });
 }
 
-/** A crow with its wings shut. */
-function crow(k: Kit, buckle: boolean) {
-  const back = 0x20222c, sheen = 0x343c54, horn = 0x3d3c40;
+/** A goat on its toll, the sign round its neck. */
+function goat(k: Kit) {
+  const coat = 0xe4dccb, shade = 0xc9bda6, horn = 0x6a5c48, hoof = 0x3a322c;
+  k.flesh([{ a: [-0.27, 0.68, 0], b: [0.16, 0.68, 0], r: 0.185, r1: 0.18, sy: 1.08 }, { a: [-0.05, 0.6, 0], r: 0.2 }, { a: [0.17, 0.74, 0], b: [0.37, 1.02, 0], r: 0.13, r1: 0.082 }], (_x, y, z) => (y < 0.5 + Math.sin(z * 40) * 0.015 ? shade : coat), 0.024, 0.035);
+  for (const s of SIDES) {
+    k.flesh([{ a: [-0.29, 0.62, s * 0.09], b: [-0.24, 0.42, s * 0.11], r: 0.115, r1: 0.055 }, { a: [-0.24, 0.42, s * 0.11], b: [-0.34, 0.28, s * 0.11], r: 0.045, r1: 0.032 }, { a: [-0.34, 0.28, s * 0.11], b: [-0.31, 0.08, s * 0.11], r: 0.031, r1: 0.03 }], coat, 0.019, 0.016);
+    k.flesh([{ a: [0.17, 0.6, s * 0.1], b: [0.18, 0.33, s * 0.105], r: 0.08, r1: 0.04 }, { a: [0.185, 0.32, s * 0.105], r: 0.043 }, { a: [0.18, 0.3, s * 0.105], b: [0.18, 0.08, s * 0.105], r: 0.031, r1: 0.03 }], coat, 0.019, 0.014);
+    for (const x of [-0.3, 0.19]) for (const t of SIDES) k.tube([[x, 0.095, s * 0.107 + t * 0.014], [x + 0.012, 0.05, s * 0.107 + t * 0.018], [x + 0.03, 0.004, s * 0.107 + t * 0.021]], [0.021, 0.024, 0.027], hoof, { seg: 7 });
+    for (let i = 0; i < 8; i++) locks(k, [[[-0.24 + i * 0.055, 0.58, s * 0.165], [-0.26 + i * 0.055, 0.44 - (i % 3) * 0.02, s * 0.165]]], 0.028, i % 2 ? coat : shade);
+  }
+  k.tube([[-0.44, 0.76, 0], [-0.52, 0.84, 0], [-0.56, 0.93, 0]], [0.04, 0.045, 0.006], coat, { seg: 7 });
+  k.at(0.4, 1.06, 0, { rz: -0.1 }, () => {
+    k.flesh([{ a: [-0.01, 0.01, 0], b: [0.05, 0, 0], r: 0.09, r1: 0.076 }, { a: [0.05, -0.01, 0], b: [0.2, -0.065, 0], r: 0.066, r1: 0.046 }, { a: [0.08, -0.06, 0], b: [0.185, -0.095, 0], r: 0.036, r1: 0.028 }], (x, y) => (x > 0.205 ? 0xd2a99a : y < -0.1 ? shade : coat), 0.0115, 0.014);
+    for (const s of SIDES) {
+      k.ball(0.021, 0.021, 0.014, 0.075, 0.03, s * 0.064, 0xe0b23a, { seg: 12 }); k.ball(0.015, 0.0055, 0.006, 0.078, 0.03, s * 0.0765, 0x17120e, { seg: 8 }); k.tube([[0.045, 0.052, s * 0.062], [0.08, 0.057, s * 0.07], [0.108, 0.04, s * 0.062]], 0.0075, shade, { seg: 5 });
+      k.ball(0.007, 0.005, 0.005, 0.238, -0.045, s * 0.018, 0x5a3a34, { seg: 6 });
+      k.tube([[0.0, 0.03, s * 0.07], [-0.03, 0.03, s * 0.14], [-0.03, -0.005, s * 0.21]], [0.024, 0.038, 0.006], coat, { seg: 8, steps: 8, flat: 0.6 });
+      const up = Array.from({ length: 8 }, (_, i): V3 => { const a = i / 7 * 1.75; return [0.025 - Math.sin(a) * 0.05 - i * 0.021, 0.07 + Math.sin(a) * 0.2, s * (0.032 + i * 0.008)]; }); k.tube(up, [0.026, 0.0255, 0.0235, 0.021, 0.018, 0.0145, 0.01, 0.003], (_x, y) => (Math.sin(y * 260) > 0.2 ? 0x584a3a : horn), { seg: 9, steps: 34 });
+    }
+    k.tube([[0.225, -0.083, 0.006], [0.2, -0.083, 0.034], [0.13, -0.068, 0.056]], 0.0035, 0x6a4a40, { seg: 4 }); k.tube([[0.225, -0.083, -0.006], [0.2, -0.083, -0.034], [0.13, -0.068, -0.056]], 0.0035, 0x6a4a40, { seg: 4 });
+    for (let i = 0; i < 9; i++) { const a = i / 9 * 6.28; k.tube([[0.15 + Math.cos(a) * 0.016, -0.11, Math.sin(a) * 0.016], [0.155 + Math.cos(a) * 0.024, -0.18, Math.sin(a) * 0.02], [0.16 + Math.cos(a) * 0.006, -0.235 - (i % 3) * 0.02, Math.sin(a) * 0.006]], [0.014, 0.012, 0.002], i % 2 ? shade : 0xf0eadb, { seg: 5, steps: 4 }); }
+  });
+  for (const s of SIDES) k.tube([[0.2, 0.99, 0], [0.27, 0.95, s * 0.1], [0.37, 0.86, s * 0.12], [0.405, 0.76, s * 0.15]], 0.009, 0xb89a64, { seg: 5, steps: 12 });
+  k.at(0.41, 0.66, 0, { ry: Math.PI / 2, rx: 0.06 }, () => { k.box(0.44, 0.23, 0.028, 0, 0, 0, 0xc8a878, { b: 0.008 }); lettering(k, "TOLL", 0, 0, 0.017, 0.13, 0x3a2c22, 0.36); });
+}
+
+/** A crow with its wings shut; `old`, gone grey and dusty. */
+function crow(k: Kit, buckle: boolean, old = false) {
+  const back = old ? 0x34343a : 0x20222c, sheen = old ? 0x6c6c74 : 0x343c54, horn = 0x3d3c40;
   k.flesh([{ a: [-0.12, 0.15, 0], b: [0.03, 0.2, 0], r: 0.06, r1: 0.09 }, { a: [0.03, 0.21, 0], b: [0.075, 0.29, 0], r: 0.085, r1: 0.062 }, { a: [0.095, 0.325, 0], r: 0.064 }], (_x, y) => (y > 0.36 ? sheen : back), 0.0135, 0.016);
   k.tube([[0.14, 0.333, 0], [0.19, 0.328, 0], [0.238, 0.3, 0]], [0.026, 0.021, 0.003], horn, { seg: 8 }); k.tube([[0.14, 0.312, 0], [0.215, 0.303, 0]], [0.016, 0.004], 0x2c2b30, { seg: 7 });
   k.eyes(0.0135, 0.123, 0.342, 0.047, 0xc9c2b4);
@@ -98,21 +132,27 @@ function crow(k: Kit, buckle: boolean) {
 }
 
 /** The road's things that are animals. */
-export const ANIMALS: ReadonlySet<Prop> = new Set<Prop>(["dog", "pie", "bird"]);
+export const ANIMALS: ReadonlySet<Prop> = new Set<Prop>(["dog", "pie", "bird", "goat"]);
 
 /** The animals of road thing `id`, feet on the ground and facing z; undefined when `p` is not one of these. */
 export function roadAnimal(p: Prop, id: string): THREE.BufferGeometry | undefined {
   const k = new Kit(0, 7, true), Z = -Math.PI / 2, wood = 0x7a5c3c;
-  if (p === "dog") k.at(0, 0, 0, { ry: Z }, () => dog(k, id.startsWith("lost-dog/"), id === "lost-dog/dog"));
+  if (p === "dog") k.at(0, 0, 0, { ry: Z }, () => dog(k, id.startsWith("lost-dog/"), id === "lost-dog/dog", id === "limp"));
+  else if (p === "goat") k.at(0, 0, 0, { ry: Z }, () => goat(k));
   else if (p === "pie") {
-    for (const s of SIDES) k.at(s * 0.53, 0, 0, { ry: s > 0 ? Math.PI + 0.22 : -0.22 }, () => raccoon(k, s > 0 ? 0x77716b : 0x867c70));
+    // over the pie; then side by side with your sock; then stepped back from what they brought you
+    const apart = id === "pie-2" ? 0.4 : 0.53, back = id === "pie-3" ? -0.2 : 0;
+    for (const s of SIDES) k.at(s * apart, 0, back, { ry: id === "pie" ? (s > 0 ? Math.PI + 0.22 : -0.22) : s > 0 ? Math.PI + 1.05 : -1.05 }, () => raccoon(k, s > 0 ? 0x77716b : 0x867c70));
+    if (id === "pie-2") { k.tube([[-0.24, 0.17, 0.28], [-0.25, 0.08, 0.3], [-0.25, 0.028, 0.35], [-0.24, 0.026, 0.45]], [0.034, 0.036, 0.036, 0.026], (_x, y, z) => (z > 0.415 || y > 0.15 ? 0xf0e6d0 : Math.floor((y - z) / 0.028) % 2 ? 0xb8382c : 0xf0e6d0), { seg: 10, steps: 30 }); return k.done(0).deleteAttribute("limb"); }
+    if (id === "pie-3") { k.lathe([[0, 0], [0.055, 0], [0.062, 0.012], [0.062, 0.075], [0.026, 0.1], [0.024, 0.125], [0.031, 0.13]], 0, 0, 0.3, (_x, y) => (y > 0.03 && y < 0.062 ? 0xf0e6d0 : 0x24305a), { seg: 18 }); k.cyl(0.021, 0.024, 0.04, 0, 0.118, 0.3, 0xa87a4a); return k.done(0).deleteAttribute("limb"); }
     k.lathe([[0, 0], [0.2, 0], [0.27, 0.095]], 0, 0.02, 0.1, 0xb8b4ac, { seg: 28 }); k.lathe([[0.265, 0.085], [0.24, 0.12], [0.12, 0.15], [0, 0.16]], 0, 0.02, 0.1, 0xcf9448, { seg: 28 });
     for (let i = 0; i < 26; i++) { const a = (i / 26) * Math.PI * 2; k.ball(0.034, 0.02, 0.026, Math.cos(a) * 0.25, 0.125, 0.1 + Math.sin(a) * 0.25, 0xb87a34, { ry: -a, seg: 6 }); }
     for (const a of [0.4, 1.97, 3.54, 5.11]) k.tube([[Math.cos(a) * 0.05, 0.178, 0.1 + Math.sin(a) * 0.05], [Math.cos(a) * 0.14, 0.166, 0.1 + Math.sin(a) * 0.14]], [0.011, 0.006], 0x7a2a34, { seg: 4 });
   } else if (p === "bird") {
     k.cyl(0.06, 0.05, 0.93, 0, 0, 0, wood); k.box(1.6, 0.07, 0.06, 0, 0.95, 0, wood);
     const row = id === "crow-2" ? [-0.65, -0.35, 0, 0.35, 0.65] : [0];
-    for (const x of row) k.at(x, 0.988, 0, { ry: Z + (x ? k.roll(-0.4, 0.4) : 0.15), rx: x ? k.roll(-0.08, 0.08) : 0, s: 1.02 }, () => crow(k, row.length > 1 && !x));
+    if (id === "crow-3") { k.at(0.12, 0.988, 0, { ry: Z + 0.1, s: 1.14 }, () => crow(k, false, true)); k.at(-0.34, 0.988, 0, { ry: Z + 0.5, s: 0.94 }, () => crow(k, false)); }
+    else for (const x of row) k.at(x, 0.988, 0, { ry: Z + (x ? k.roll(-0.4, 0.4) : 0.15), rx: x ? k.roll(-0.08, 0.08) : 0, s: 1.02 }, () => crow(k, row.length > 1 && !x));
   } else return undefined;
   return k.done(0).deleteAttribute("limb"); // they stand still, so no joints
 }
