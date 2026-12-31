@@ -12,6 +12,7 @@ import { type Fighter, frames, newMatch } from "../sim.ts";
 import { bearerModel } from "../world/bearer.ts";
 import { grown, grownMaterial, isGrown, scenery, type Kind } from "../world/flora.ts";
 import type { Look } from "../lens.ts";
+import { ownShadows } from "./warm.ts";
 import type { Part } from "./script.ts";
 
 export { clamp01, lerp, mulberry32, over };
@@ -215,6 +216,8 @@ export class Kit {
   }
   /** Before each frame: everybody off, so a shot only has who it asks for. */
   clear() { for (const c of this.cast) c.hide(); }
+  /** Its shadows' own shaders (warm.ts), and one of each kind to compile. */
+  shadows() { const s = ownShadows(this.scene); this.cast.push({ hide: () => {}, dispose: s.dispose }); return s.stand; }
   dispose() {
     for (const c of this.cast) c.dispose?.();
     // the plants', the beasts' and your own shapes are the game's, shared: only what this set made is freed
