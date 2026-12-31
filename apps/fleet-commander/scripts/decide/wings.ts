@@ -32,8 +32,9 @@ const key = (w: World, s: Ship) => s.id === w.flagship || (!!s.core?.spool && s.
 /** 1 for that ship, and half of its own worth for the rest while there is one. */
 const worth = (w: World, s: Ship) => (key(w, s) ? 1 : (WORTH[s.kind] ?? 0.2) * (w.ships.some((o) => !o.dead && o.side === s.side && key(w, o)) ? 0.5 : 1));
 
-/** What each wing is on now, by its option's id. */
-type Doing = Map<number, string>;
+/** What is remembered between thoughts: what each wing is on, by its option's id, and the ships each side has ever seen.
+ *  A carrier behind a moon is still there: without that, a strike turned round the moment it lost sight of her. */
+interface Memory { doing: Map<number, string>; known: Record<Side, Set<number>> }
 
 /** What a wing can see of itself and its side. */
 function look(w: World, g: Wing, home: Ship): Facts {
@@ -53,8 +54,8 @@ function look(w: World, g: Wing, home: Ship): Facts {
   };
 }
 
-/** What a wing can do now. Only at things its side can see. */
-function options(w: World, g: Wing, home: Ship, doing: Doing): Option[] {
+/** What a wing can do now. Only at wings its side can see, and ships it has seen. */
+function options(w: World, g: Wing, home: Ship, { doing, known }: Memory): Option[] {
   const k = w.scale.spread, out: Option[] = [], now = doing.get(g.id);
   const friends = w.wings.filter((o) => o.side === g.side && o.id !== g.id), foes = w.wings.filter((o) => o.side !== g.side && flying(o) && sees(w, g.side, o.id));
   const add = (kind: Kind, target: number, at: { x: number; z: number }, facts: Facts = {}) => {
@@ -63,7 +64,7 @@ function options(w: World, g: Wing, home: Ship, doing: Doing): Option[] {
     out.push({ id, kind, facts: { near: 1 - cap(gap(g, at) / (FAR * k)), helped: cap(on / 4), covered: cap(cover / 4), same: id === now ? 1 : 0, "our ship near": 1 - cap((gap(home, at) - gunRange(w, home)) / (2 * BESIDE * k * 1.8)), ...facts } });
   };
   if (g.role === "bomber") {
-    const ships = w.ships.filter((s) => !s.dead && s.side !== g.side && sees(w, g.side, s.id)).sort((a, b) => worth(w, b) - worth(w, a) || a.id - b.id).slice(0, 5);
+    const ships = w.ships.filter((s) => !s.dead && s.side !== g.side && known[g.side].has(s.id)).sort((a, b) => worth(w, b) - worth(w, a) || a.id - b.id).slice(0, 5);
     for (const s of ships) {
       const facts = { worth: worth(w, s), hurt: cap(1 - s.hull / s.hullMax) };
       add("strike", s.id, s, facts);
@@ -94,7 +95,9 @@ export interface Thought { t: number; wing: Wing; see: Facts; can: Option[]; cho
 type Watch = (s: Thought) => void;
 
 /** One side's wings think with `mind`: each every `THINK` seconds, in turn. */
-function wingsThink(w: World, side: Side, mind: Mind, doing: Doing, watch?: Watch) {
+function wingsThink(w: World, side: Side, mind: Mind, memory: Memory, watch?: Watch) {
+  const { doing, known } = memory;
+  for (const s of w.ships) if (s.side !== side && !known[side].has(s.id) && sees(w, side, s.id)) known[side].add(s.id);
   for (const g of w.wings) {
     if (g.side !== side || g.role === "scout" || g.dive) continue;
     const deck = onDeck(g);
@@ -105,7 +108,7 @@ function wingsThink(w: World, side: Side, mind: Mind, doing: Doing, watch?: Watc
     if (Math.floor(at / THINK) === Math.floor((at - 0.1) / THINK)) continue;
     const home = ship(w, g.home) ?? w.ships.find((s) => !s.dead && s.side === side);
     if (!home) continue;
-    const see = look(w, g, home), can = options(w, g, home, doing), choice = mind(see, can);
+    const see = look(w, g, home), can = options(w, g, home, memory), choice = mind(see, can);
     if (!choice) continue;
     const changed = choice.option.kind !== "wait" && doing.get(g.id) !== choice.option.id;
     watch?.({ t: w.t, wing: g, see, can, choice, changed });
@@ -124,19 +127,19 @@ export interface Result { outcome: "win" | "loss" | "draw"; t: number; flagship:
 /** One battle to its end. Your ships are moved by today's plain commander (`sharp` moves its own), theirs by today's
  *  captains, who are shown no wings of their own while a mind flies them. */
 export function fight(f: Fight, navy: Hands, rim: Hands, watch?: Watch): Result {
-  const w = battle({ ...f, kind: "assault", ground: quickGround(f.seed) }), doing: Doing = new Map();
+  const w = battle({ ...f, kind: "assault", ground: quickGround(f.seed) }), memory: Memory = { doing: new Map(), known: { navy: new Set(), rim: new Set() } };
   const captains = (o: World) => {
     if (rim === "book" || rim === "sharp") return rimCaptains(o);
     const all = o.wings;
     o.wings = all.filter((g) => g.side !== "rim");
     try { rimCaptains(o); } finally { o.wings = all; }
-    if (rim !== "none") wingsThink(o, "rim", rim, doing, watch);
+    if (rim !== "none") wingsThink(o, "rim", rim, memory, watch);
   };
   const brains = [groundBrain, courier, rimAdmiral, rimYards, rimTenders, captains, navyCaptains];
   for (let i = 0; i < 6100 && !w.outcome; i++) {
     if (navy === "book") autoCommander(w);
     else if (navy === "sharp") sharpMicro(w);
-    else { autoCommander(w, "torpedo-run", "never"); if (navy !== "none") wingsThink(w, "navy", navy, doing, watch); }
+    else { autoCommander(w, "torpedo-run", "never"); if (navy !== "none") wingsThink(w, "navy", navy, memory, watch); }
     step(w, brains);
   }
   const fl = flagship(w), q = w.ships.find((s) => s.core?.spool), drive = q?.core ? q.core.drive / Math.max(1, q.core.driveMax) : 0;
@@ -150,7 +153,7 @@ export const RULES: Rule[] = [
   { for: BOMBS, why: "worth sinking", by: (_, it) => it("worth") * 1.2 },
   { for: BOMBS, why: "nearly gone", by: (_, it) => it("hurt") * 0.4 },
   { for: BOMBS, why: "our ship covers the way in", by: (_, it) => it("our ship near") * 0.5 },
-  { for: BOMBS, why: "too far to go alone", by: (_, it) => it("our ship near") - 1 },
+  { for: BOMBS, why: "too far to go alone", by: (_, it) => (it("our ship near") - 1) * 1.6 },
   { for: BOMBS, why: "others are on it too", by: (_, it) => it("helped") * 0.5 },
   { for: BOMBS, why: "their fighters are over it", by: (_, it) => it("covered") * -0.6 },
   { for: ["stern"], why: "its drive is at the stern", by: () => 0.2 },
