@@ -2691,6 +2691,8 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
     peace(on: boolean) { peace = on; },
     /** Every creature walking now: whose it is, where its body is, its heading and speed, and how far (m) its planted feet stand off the ground. */
     walkers: () => [...followers.map((b) => ({ den: "", b })), ...[...roamers].map(([den, { b }]) => ({ den, b }))].map(({ den, b }) => ({ den, id: b.c.id, loaded: b.loaded, ...b.at, off: b.off(den ? onFloor : footY) })),
+    /** Your friends as drawn: whether the Shay is carrying them, the height of its boards and how far over the ground that is, and where their line-up is. */
+    company: () => [...friends].map(([id, o]) => ({ id, aboard: o.on !== null, y: o.on?.y ?? 0, over: o.on ? o.on.y - groundAt(o.on.x, o.on.z) : 0, team: o.team.map((w) => { const p = o.foot.localToWorld(new THREE.Vector3(w.at.x, w.at.y, w.at.z)); return { x: p.x, y: p.y, z: p.z }; }) })),
     /** What is round you, for the soundscape (src/world/ambience.ts). */
     ambient: (): Ambient => ({ wind: wind(clock), rain: W.rain + W.snow * 0.2, night: L.night, birds: life.birds, flush: streetHeard ? streetHeard.flap : life.flushed, ...(streetHeard && { clack: streetHeard.clack, radio: streetHeard.radio }), startle: trailLife.startled || props.startled, fire: trailLife.fire, shrieks, stomp: titans.stomp, water: clamp(riverAt(me.x, me.z) * 2.5, 0, 1), pines: me.region === PINE_N ? 1 : 0, hum: me.region === PINE_N ? neonHum(me.x, me.z) : 0, hour: L.hour, ...(inTheOpen() ? { land: grounds.sound() } : {}), ...darkNow() }),
     /** The Book's line for whose land you just walked into, or out of (ground-of.ts); null when there is nothing new. */
