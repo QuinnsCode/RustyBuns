@@ -64,7 +64,7 @@ beforeAll(async () => {
     return call("ana", pathname + search, { method: req.method, headers, body: req.body });
   });
   view = await openView(`http://localhost:${server.port}/make.html?repo=ana/moon-golf`);
-}, 60_000);
+}, 60_000); // slow: builds the play kit and the page, and starts a browser
 afterAll(() => { if (browser) { closeView(view); server?.stop(true); } rmSync(dir, { recursive: true, force: true }); });
 
 const ev = (js: string) => view.evaluate(js);
