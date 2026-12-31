@@ -47,7 +47,7 @@ import { handLamp, toolsView } from "./tools-view.ts";
 import { HUNTS, isleHunts, stageOf, waiting } from "./hunts.ts";
 import { beside, DOORSTEP, line as townLine, onLot, outside, roomAt, roomNames, step as townStep, toLocal, toWorld, TOWNS, type Town } from "./towns.ts";
 import { buildTown } from "./town-view.ts";
-import { atCache, CAVES, metAt, MOUTH as CAVE_MOUTH, outside as caveOutside, pace as cavePace, step as caveStep, toWorld as caveToWorld, chamberAt, floors, landing, type Cave, type P3, caveOf, ropeOf, ROPED, BODY as CAVE_BODY } from "./caves.ts";
+import { atCache, outsidePen, CAVES, metAt, MOUTH as CAVE_MOUTH, outside as caveOutside, pace as cavePace, step as caveStep, toWorld as caveToWorld, chamberAt, floors, landing, type Cave, type P3, caveOf, ropeOf, ROPED, BODY as CAVE_BODY } from "./caves.ts";
 import { buildCave, type CaveRoom, glowMap } from "./cave-view.ts";
 import { HOLE_UP, holedStone, stony } from "./stony.ts";
 import { again, beastsOf, LOCKS, newRun, pass, PASSED, play, skipTo, solve, type Lock, type Run } from "./locks.ts";
@@ -139,6 +139,8 @@ export interface WorldHooks {
   arena(g: Region): void;
   /** A wild creature: one you walked into (`foe`), or the deadly south's ambush (none). */
   wild(g: Region, foe?: Foe): void;
+  /** Whether the pen in region n's cave is open (../under-roads.ts). */
+  penOpen?(n: number): boolean;
   /** Reached the stone of section k, the next to clear on region g's trail. */
   keeper(g: Region, k: number): void;
   /** How many of region n's sections are cleared. */
@@ -1524,13 +1526,13 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
   }
   // --- caves (caves.ts, cave-view.ts, #7564): a cave mouth walks you down into its own scene, as a town's door does.
   // Walk into a wild one at the bottom and its fight starts; you come back out at the mouth.
-  interface Down { c: Cave; at: P3; facing: number; y: number; room: CaveRoom; you: Bearer }
+  interface Down { c: Cave; /** Its pen is open. */ open: boolean; at: P3; facing: number; y: number; room: CaveRoom; you: Bearer }
   let down: Down | null = null, roped = false; // roped: the rope at the back of the show cave has been remarked on
   /** Walks into cave `id` (its mouth's place id) at the mouth. False if there is no such cave or you are somewhere inside. */
   function enterCave(id: string): boolean {
     const c = CAVES.get(id);
     if (!c || down || inside || !group.visible) return false;
-    const room = buildCave(c, shrouded), y = Math.max(0, groundY(c.door.x, c.door.z));
+    const open = hooks.penOpen?.(c.n) ?? false, room = buildCave(c, shrouded, open), y = Math.max(0, groundY(c.door.x, c.door.z));
     room.group.position.set(c.door.x, y, c.door.z); room.group.rotation.y = c.yaw;
     if (marked(hooks.places?.log() ?? null, c.cache.tape)) room.took();
     scene.add(room.group);
@@ -1538,7 +1540,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
     if (mouth) hooks.places?.down?.(mouth);
     if (c.n === ROPED) void import("./inner-view.ts").then((m) => { const r = m.ropeAcross(), at = ropeOf(c); r.position.set(at.x, landing(c, at.x, at.z + 1, c.chambers.at(-1)!.y) ?? c.chambers.at(-1)!.y, at.z); room.group.add(r); });
     hud.classList.add("in-cave");
-    down = { c, at: { ...CAVE_MOUTH }, facing: -Math.PI / 2, y, room, you: new Bearer(bearer?.id ?? NO_ID, room.group, (x, z) => { const h = down?.at.y ?? 0; return landing(c, x, z, h) ?? h; }, colour) };
+    down = { c, open, at: { ...CAVE_MOUTH }, facing: -Math.PI / 2, y, room, you: new Bearer(bearer?.id ?? NO_ID, room.group, (x, z) => { const h = down?.at.y ?? 0; return landing(c, x, z, h) ?? h; }, colour) };
     group.visible = false; roadEl.hidden = true;
     scene.background = new THREE.Color(c.theme.fog.color); scene.fog = new THREE.Fog(c.theme.fog.color, c.theme.fog.near, c.theme.fog.far);
     scene.environmentIntensity = ROOM * 0.2;
@@ -1564,6 +1566,7 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
     if (mx || mz) {
       const co = Math.cos(c.yaw), sn = Math.sin(c.yaw), lx = mx * co - mz * sn, lz = mx * sn + mz * co, v = (on("dash") ? 3.5 : PACE.walk) * cavePace(c, s.at) * Math.min(dt, 0.05);
       const was = s.at; s.at = caveStep(c, was, lx * v, lz * v); s.facing = Math.atan2(lz, lx);
+      if (!s.open) s.at = outsidePen(c, s.at);
       if (caveOutside(s.at)) { leaveCave(); return; }
       if (c.n === ROPED && s.at.z < ropeOf(c).z + CAVE_BODY) s.at = was; // nobody walks through the rope
     }
@@ -2365,6 +2368,12 @@ export function worldView(scene: THREE.Scene, camera: THREE.PerspectiveCamera, h
     /** The world under the world (inner-walk.ts): in, out, stood at (x, z) looking along `heading` (0 is into it), and how it stands. */
     inner: { enter: enterInner, leave: () => { if (below) leaveInner(); }, stand: (x: number, z: number, heading = 0) => { const ok = below?.stand(x, z) ?? false; if (ok) yaw = heading; return ok; }, state: () => below?.state() ?? null, hour: (h: number) => { dayOff = ((h - DAWN_HOUR) / 24) * DAY - clock; } },
     standCave(x: number, z: number) { if (!down) return false; const f = floors(down.c, x, z); if (!f.length) return false; down.at = { x, z, y: Math.max(...f) }; snap = true; return true; },
+    /** The cave you are down: its layout, where you stand in the world's metres, and where a spot of its own is (`y` its floor there). */
+    cave() {
+      if (!down) return null;
+      const { c, y, at } = down;
+      return { c, me: caveToWorld(c, at), spot: (p: { x: number; z: number; yaw: number }) => ({ ...caveToWorld(c, p), y: y + (landing(c, p.x, p.z, c.chambers.at(-1)!.y + 1) ?? c.chambers.at(-1)!.y), yaw: p.yaw + c.yaw }) };
+    },
     /** Turns the camera toward (x, z) in the cave, in its own metres. */
     faceCave(x: number, z: number) { if (!down) return; const a = caveToWorld(down.c, down.at), b = caveToWorld(down.c, { x, z }); yaw = Math.atan2(b.x - a.x, -(b.z - a.z)); snap = true; },
     /** Into region n's dungeon as its lair's mouth does, and out again. For an agent: stand at (x, z) in it, or in room `k`

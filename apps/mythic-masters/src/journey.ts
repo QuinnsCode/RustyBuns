@@ -258,6 +258,8 @@ export const Journey = obj({
   /** Regions whose lair's dungeon you have beaten (src/world/locks.ts), by number: 1. Missing on a save from before the
    * dungeons, whose lairs stay open if you had walked their trails. */
   locks: opt(rec(int(0, 1), 64)),
+  /** The caves whose pen you have opened (src/under-roads.ts), by region: 1. Missing until the first. */
+  pens: opt(rec(int(0, 1), 64)),
   /** The cryptids you let go, where and at what level: the wild ones there answer to them (src/released.ts). */
   released: opt(arr(Released, 200, { drop: true })),
   /** The titans (src/world/titans.ts), by id: times you lived through one (the first writes its page) and times it took

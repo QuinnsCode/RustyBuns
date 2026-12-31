@@ -2,7 +2,8 @@ import { describe, expect, test } from "bun:test";
 import { hasTrail } from "../src/journey.ts";
 import { REGIONS } from "../src/regions.ts";
 import { arrive, poiById } from "../src/world/poi.ts";
-import { atCache, caveOf, CAVES, chamberAt, depth, floors, landing, metAt, MOUTH, outside, step, STEP, toWorld, type Cave, type P3, type Rock } from "../src/world/caves.ts";
+import { crewOf } from "../src/under-roads.ts";
+import { atCache, outsidePen, caveOf, CAVES, chamberAt, depth, floors, landing, metAt, MOUTH, outside, step, STEP, toWorld, type Cave, type P3, type Rock } from "../src/world/caves.ts";
 import { hollow } from "../src/world/cavity.ts";
 import { formationsOf, KITS } from "../src/world/formations.ts";
 import { LOCKS } from "../src/world/locks.ts";
@@ -57,8 +58,9 @@ describe("caves (#7564)", () => {
       const bottom = down.find((p) => chamberAt(c!, p) === last)!;
       expect([g.n, reach(c!, bottom).some((p) => outside(p))]).toEqual([g.n, true]);
       // the wild ones and the cache are in the deepest chamber, the wild ones a level or two over the region's
-      for (const w of c!.wilds) expect(chamberAt(c!, w.at)).toBe(last);
-      expect(c!.wilds.length).toBe(2);
+      for (const w of [...c!.wilds, ...(c!.pen ? [c!.pen.at, ...c!.pen.beasts.map((b) => b.at), ...c!.pen.crew, c!.pen.kin].map((at) => ({ at })) : [])]) expect(chamberAt(c!, w.at)).toBe(last);
+      // a crew and its pen hold the first eight; in the ninth, two wild ones are loose
+      expect([g.n, c!.wilds.length, c!.pen?.beasts.length ?? 0]).toEqual([g.n, ...(crewOf(g.n) ? [0, crewOf(g.n)!.pen.length] as const : [2, 0] as const)]);
       expect(chamberAt(c!, c!.cache.at)).toBe(last);
     }
   });
@@ -89,11 +91,15 @@ describe("caves (#7564)", () => {
     expect(landed.at.y).toBeLessThan(above.y - 2);
     // the ledge can't be climbed again
     expect(walk(c, landed.at, drop.pts[1]!, drop.pts[0]!).at.y).toBeLessThan(above.y - 2);
-    // the cache, round the wild ones, who wait in the middle
+    // the cache, past the crew, who wait in the middle; and nobody walks into the pen
     const cache = walk(c, landed.at, c.cache.at);
     expect(atCache(c, cache.at)).toBe(true);
-    // walking into a wild one is its fight
-    expect(walk(c, cache.at, c.wilds[0]!.at).met.has(c.wilds[0]!.id)).toBe(true);
+    const pen = c.pen!, wire = outsidePen(c, { ...pen.at, x: pen.at.x + 1, y: deep.y });
+    expect(Math.hypot(wire.x - pen.at.x, wire.z - pen.at.z)).toBeGreaterThan(pen.r);
+    expect(outsidePen(c, cache.at)).toEqual(cache.at);
+    // where nobody holds the cave, walking into a wild one is its fight
+    const loose = caveOf(9)!, w = loose.wilds[0]!, floor = loose.chambers.at(-1)!;
+    expect(walk(loose, { x: floor.x, z: floor.z, y: landing(loose, floor.x, floor.z, floor.y + 1)! }, w.at).met.has(w.id)).toBe(true);
     // up the slope and back the way you came, out of the mouth
     const up = walk(c, cache.at, slope.pts[0]!, slope.pts[1]!, slope.pts[2]!);
     expect(chamberAt(c, up.at)).toBe(last - 1);

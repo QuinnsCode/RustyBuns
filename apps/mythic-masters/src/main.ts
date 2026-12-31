@@ -52,6 +52,7 @@ import { creatureModel } from "./model.ts";
 import { ALL_SKINS, fightSkin, REGIONS, type Region } from "./regions.ts";
 import { body, creature as rosterCreature, learnset, ROSTER, teach, type Creature } from "./roster.ts";
 import { worldView, type Foe } from "./world/view.ts";
+import { caveOf } from "./world/caves.ts";
 import { road as roadOrder, travelOf } from "./world/world.ts";
 import { plantBudget, setPlantBudget } from "./world/flora.ts";
 import { applyQuality, budgetQuality, type Quality, QUALITY } from "@rustybuns/util/quality";
@@ -119,6 +120,7 @@ import { postSpot, stageSpot, walkedUp } from "./world/posts.ts";
 import { answer, CREW_K, crewK, crewFought, crewSpot, crewTeam, giveInk, hail, MEETINGS, meetingsIn, metBefore, OPINION, showIn, type Meeting, type Show } from "./road.ts";
 import { roadView, type RoadThing } from "./world/road-view.ts";
 import { dueled, ladderPage, leaderOf, leadersIn, meetLeader, rungOf, teamOf, tellLeader, type Side } from "./ladder.ts";
+import { crewOf, freed, penFought, penTeam, type Crew as DeepCrew } from "./under-roads.ts";
 import { COAT_CSS, facing as facingOf, rivalsView, type Figure } from "./world/rivals-view.ts";
 import { FACTIONS, type FactionId } from "./factions/model.ts";
 import { bandOf, pressure, reading, trendOf } from "./factions/read.ts";
@@ -637,7 +639,7 @@ drawPicker(); // after the journey is loaded: the book's ribbons are its line-up
 // A "rival" is a faction's team (src/factions/engine.ts): its creatures come at you one after another, and none of them can be bound.
 interface Trip { region: Region; kind: "keeper" | "wild" | "mythic" | "deadly" | "rival"; k: number; foe: Foe; slot: number; out: Set<number>; ink: number; foeHp: number | null; known: "new" | "met" | "known"; friendsHp: number; rival?: Rival }
 /** A faction's fight: a quest step's (`stage`) or a post's, its team, and which of them is up. */
-interface Rival { faction?: FactionId; stage?: string; post?: Manned; /** The Second Opinion's show in this region (src/road.ts). */ crew?: number; /** An evening's spot (src/world/evenings.ts), "story/spot". */ evening?: string; /** A leader on the rival ladder (src/ladder.ts), by id. */ leader?: string; team: FactionFoe[]; i: number }
+interface Rival { faction?: FactionId; stage?: string; post?: Manned; /** The Second Opinion's show in this region (src/road.ts). */ crew?: number; /** The crew holding region n's cave (src/under-roads.ts). */ pen?: number; /** An evening's spot (src/world/evenings.ts), "story/spot". */ evening?: string; /** A leader on the rival ladder (src/ladder.ts), by id. */ leader?: string; team: FactionFoe[]; i: number }
 let trip: Trip | null = null;
 /** Its foe stays put (a stone's keeper, a lair's mythic): losing to it leaves you a few steps short of it. */
 const nearBy = (t: Trip) => t.kind === "keeper" || t.kind === "mythic";
@@ -884,6 +886,7 @@ const world = worldView(scene, camera, {
   knows: (id) => !journey || owns(journey, id) || journey.seen.includes(id) || askedFor(journey, id),
   next: () => (journey ? objective(journey) : null),
   cases: doing.hooks(desk.hooks),
+  penOpen: (n) => freed(journey, n),
   gapTag: (level) => { const lead = journey?.party[0]; return lead ? gapTag(gapTake, level, lead.level) : ""; },
   released: () => journey?.released ?? [],
   rumours: () => (journey?.factions?.met ?? []).flatMap((f) => FACTION[f].rumours),
@@ -1298,7 +1301,7 @@ function jumpToStage(id: string) {
 let facing: Scene | null = null;
 /** The sheet over the world while someone of a faction has the floor: who, what they have said so far, your replies (a
  * quest step's question), the team waiting when a fight is on offer, and whose fight that is. */
-let sheet: { who: string; said: string[]; replies: { id: string; say: string }[]; team: FactionFoe[] | null; rival: Pick<Rival, "faction" | "stage" | "post" | "crew" | "evening" | "leader">; n: number; k: number;
+let sheet: { who: string; said: string[]; replies: { id: string; say: string }[]; team: FactionFoe[] | null; rival: Pick<Rival, "faction" | "stage" | "post" | "crew" | "pen" | "evening" | "leader">; n: number; k: number;
   /** A chance meeting's answer (src/road.ts): what comes of reply `id`. Yours alone, party or not. */ take?: (id: string) => string[] } | null = null;
 const factionEl = Object.assign(document.createElement("div"), { id: "factionTalk", className: "booktalk" });
 factionEl.hidden = true;
@@ -1376,6 +1379,24 @@ function faceLeader(s: Side): boolean {
   drawSheet();
   return true;
 }
+/** The Deepcut crew at the bottom of a cave has the floor (src/under-roads.ts), or, their pen open, the Underkin by the cache. */
+function facePen(c: DeepCrew): boolean {
+  if (!journey || sheet) return false;
+  const open = freed(journey, c.n);
+  keys.clear();
+  sheet = { who: open ? `${c.kin}, the Underkin` : `${c.leader}, ${c.crew}`, said: [open ? c.thanks : c.hail], replies: [], team: open ? null : penTeam(c), rival: { pen: c.n }, n: c.n, k: SECTIONS - 1 };
+  drawSheet();
+  return true;
+}
+/** Who stands at the bottom of the cave you are down: its crew, or one of the Underkin once you have won. Nobody until you are near the great room. */
+function caveFolk(j: Journey, down: NonNullable<ReturnType<typeof world.cave>>): Figure[] {
+  const { pen, n, chambers } = down.c, c = crewOf(n), deep = chambers.at(-1)!;
+  if (!pen || !c) return [];
+  const mid = down.spot({ x: deep.x, z: deep.z, yaw: 0 });
+  if (Math.hypot(down.me.x - mid.x, down.me.z - mid.z) > deep.r + 6) return [];
+  if (freed(j, n)) return [{ id: `kin:${n}`, faction: "underkin", name: c.kin, sub: "The Underkin", ...down.spot(pen.kin) }];
+  return pen.crew.map((at, i) => ({ id: i ? `crew:${n}:${i}` : `pen:${n}`, faction: "deepcut", ...(!i && { quest: true, name: c.leader, sub: c.crew }), ...down.spot(at) }));
+}
 /** Answer the step's question with reply `id`: what they say back, and their team if that starts the fight. This page's
  * click (held in a party until the host answers), or the host's answer arriving; the host's own goes out to the party. */
 function answerSheet(id: string, fromHost = false): string | null {
@@ -1399,10 +1420,18 @@ function fightSheet(): boolean {
   if (s.rival.faction) online?.rival(s.rival.faction);
   return !!trip;
 }
+/** You beat the crew in region n's cave: you are still down there, before the open pen. */
+function backDown(n: number) {
+  const c = caveOf(n), deep = c?.chambers.at(-1);
+  if (!c?.pen || !deep || !world.enterCave(c.id)) return;
+  world.standCave(deep.x, deep.z); world.faceCave(c.pen.kin.x, c.pen.kin.z);
+}
 /** A faction's fight is over, won or lost: the engine keeps it, and what they say goes on the result note. */
 function rivalSays(r: Rival, won: boolean): string {
   if (!journey) return "";
   if (r.crew !== undefined) { const said = crewFought(journey, r.crew, won); saveJourney(); return `<b>${esc(OPINION.name)}.</b> ${esc(said)}`; }
+  const held = r.pen !== undefined && crewOf(r.pen);
+  if (held) { const said = penFought(journey, held, won); saveJourney(); return `<b>${esc(held.leader)}.</b> ${esc(said)}${won ? " The pen is open." : ""}`; }
   if (r.evening) { const said = foughtAt(journey, r.evening, won); saveJourney(); evenings.again(); return esc(said); }
   const side = r.leader ? leaderOf(r.leader) : undefined;
   if (side) {
@@ -1453,7 +1482,15 @@ const rivalsReached = new Set<string>();
 let figures: (Figure & { stage?: FactionId; post?: Manned; leader?: Side })[] = [], figuresAt = -1e9;
 function stepRivals(now: number) {
   if (!journey) { rivals.hide(); return; }
-  const p = world.pose(), j = journey;
+  const j = journey, down = world.cave();
+  if (down) { // down a cave there is nobody but who stands at the bottom of it
+    figures = caveFolk(j, down); figuresAt = -1e9;
+    rivals.update(figures, now / 1000, down.me);
+    const c = crewOf(down.c.n);
+    if (c && !sheet && !talking && !director.beat && walkedUp(down.me, figures.slice(0, 1), rivalsReached).length) facePen(c);
+    return;
+  }
+  const p = world.pose();
   if (now - figuresAt > 500) {
     figuresAt = now;
     const ctx = factionCtx();
@@ -2801,7 +2838,7 @@ function tripOver(m: Match, bound: boolean, how: string, ringOut = false) {
   if (went && went !== "full") captured(foe, t.foe.level, went);
   pages.show($("#result"));
   const by = nearBy(t) ? { n: t.region.n, k: t.k } : undefined;
-  const home = (fled = false) => { trip = null; enterWorld(); world.afterFight(won || fled, by); if (back) { tell("book", worldLineOf(back, journey).ask); buzz("soft"); } for (const line of behindYou) world.note(`${icon("footprints")}${esc(line)}`); };
+  const home = (fled = false) => { trip = null; enterWorld(); world.afterFight(won || fled, by); if (won && t.rival?.pen) backDown(t.rival.pen); if (back) { tell("book", worldLineOf(back, journey).ask); buzz("soft"); } for (const line of behindYou) world.note(`${icon("footprints")}${esc(line)}`); };
   $("#back").onclick = again ?? (() => home());
   const road = onward, leave = document.querySelector<HTMLElement>("#onward");
   if (road && leave) leave.onclick = () => { home(); world.travel(road.n); };
@@ -3722,6 +3759,13 @@ Object.assign(window, {
       reply: (id: string) => answerSheet(id),
       fight: () => fightSheet(),
       fought: (id: string, won: boolean) => { const s = leaderOf(id), said = journey && s ? rivalSays({ leader: id, team: [], i: 0 }, won) : ""; sheet = null; drawSheet(); return said; },
+    },
+    /** The pens under the caves (src/under-roads.ts): `pens.state()` who stands in the cave you are down and what is kept, `pens.face(n)` gives its crew (or the Underkin) the floor, `pens.fight()` takes the fight, `pens.fought(n, won)` ends it. */
+    pens: {
+      state: () => journey && { here: world.cave() ? figures.map((f) => ({ id: f.id, name: f.name, x: f.x, y: f.y, z: f.z })) : [], kept: journey.pens ?? {}, sheet: sheet && { who: sheet.who, said: sheet.said, team: sheet.team } },
+      face: (n: number) => { const c = crewOf(n); return !!c && facePen(c); },
+      fight: () => fightSheet(),
+      fought: (n: number, won: boolean) => { const said = rivalSays({ pen: n, team: [], i: 0 }, won); sheet = null; drawSheet(); return said; },
     },
     /** The evenings (src/evening-desk.ts): `state()` each story, its step and its open spots; `face("portage/two")` walks up to one, `reply(id)` answers, `where(id)` its ground. */
     evenings: { state: evenings.state, face: evenings.face, where: evenings.where, train: evenings.train, hurry: evenings.hurry, reply: (id: string) => answerSheet(id) },
