@@ -329,7 +329,7 @@ bun run desktop:dev
 
 ## Skate Tech Park
 
-**A giant fingerboard with no rider, on a real skate park.** Push, pump, grind the rails and fly the vert. Press <kbd>Tab</kbd> and the board becomes a rocket roadster whose jets fire with every trick.
+**A giant fingerboard with no rider, on a real skate park.** Push, pump, grind the rails and fly the vert. Press <kbd>Tab</kbd> and the board becomes a rocket roadster whose jets fire with every trick. All 64 US national parks are in it, each on its own real ground.
 
 **Play it in your browser:** [https://skatetechpark.notryanquinn.workers.dev](https://skatetechpark.notryanquinn.workers.dev), or run it yourself:
 

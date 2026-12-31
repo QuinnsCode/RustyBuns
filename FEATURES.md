@@ -1154,6 +1154,18 @@ Each one stands near its own stone on the trail. `SPOTS` in `apps/mythic-masters
 
 </details>
 
+### Skate all 64 national parks, on their real ground
+
+Every US national park is a skate park in Skate Tech Park, shaped from the real hills. The newest is Chiricahua in Arizona, where you ride up into the rock stacks and jump between them.
+
+<details><summary>More</summary>
+
+- Each park starts from 2 km of public height data round its best-known spot. `scripts/survey.ts` reads that ground and finds the flat places for a street line, a bowl and a rail.
+- Chiricahua's line, Up the Stacks, goes ramp, ledge, ramp, a gap between two stacks, and one long way down. A test rides it from end to end at three speeds.
+- The tall columns and balanced rocks are built in code (`scripts/stacks.ts`). They are solid, and they draw together with the ramps, so they add no draw calls of their own.
+
+</details>
+
 ### Bake a game's models smaller, with lower-detail copies and a credits list
 
 `bun run bake <app>` shrinks every GLB under the app's `public/`, turns its textures into KTX2, and makes two lower-detail copies of each. The originals are not changed. Mythic Masters' 124 models go from 31 MB to 17 MB, and its beasts now load the baked copies, the lower-detail ones when far off.
