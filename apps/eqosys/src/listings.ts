@@ -29,9 +29,9 @@ export const FRESH_MS = 60_000;
 export interface Listing extends QApp { studio: { id: string; name: string }; state: State; note: string; at: number;
   /** The public codeSplitter repo it plays from before it is deployed, "owner/name" (/play/<id>, play.tsx). */ play?: string }
 
-/** Names a token's `aud` already means something by (eqosys's page, the service calls), and games of ours that aren't in APPS
- * yet: a studio's game under one would be handed tokens meant for them. */
-const RESERVED = new Set([HOME, "erase", "qlave", "qlave-admin", "load-in", "fleet-commander"]);
+/** Names a token's `aud` already means something by (eqosys's page, the service calls): a studio's game under one
+ * would be handed tokens meant for them. */
+const RESERVED = new Set([HOME, "erase", "qlave", "qlave-admin"]);
 
 const HTTPS = str(200, { re: /^https:\/\/[^\s/?#]+$/ });
 const RETURN = str(500, { re: /^https:\/\/[^\s#]+$/ });
