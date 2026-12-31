@@ -91,8 +91,8 @@ export interface RackDeps {
   /** One of the module's plugins, made on the page's audio context in the host's group. */
   make(cls: WamClass, group: string): Promise<unknown>;
   /**
-   * A fader at 0 on `node`'s sound, after the track's effect, on its way back into the engine to be panned; `node` also goes,
-   * before the fader, to track `track`'s own tap, so the sesh can hear it (src/studio/plugin-line.ts).
+   * A fader at 0 on `node`'s sound, after the track's stack, on its way back into the engine to be panned; the sesh's copy
+   * leaves just before it (src/ui/audio.ts `webTaps`).
    */
   fader(node: WamNode, track: number): Fader;
   /** Puts a plugin's own panel on the page under `title`; `closed` runs when the player shuts it. */
@@ -365,7 +365,7 @@ export function offlineRig(sampleRate: number, frames: number): OfflineRig {
 }
 
 /**
- * The page's rack: modules play into their track's `webIn` on `ctx`, each also into its track's channel of `taps` (one
+ * The page's rack: modules play into their track's `webIn` on `ctx` (one
  * per track), the WAM SDK's host half loaded when the first one starts. Before the audio is on (`audio` null) it can
  * only bounce. From `webIn` a module's sound goes through the track's stack, if any, then its fader (`web`),
  * then back into the engine, which pans and sends it as a bounce does (#5617). An `effect` rack's modules are
@@ -379,13 +379,12 @@ export function pageRack(audio: () => PageAudio | null, kind: "instrument" | "ef
     load: (url) => import(/* @vite-ignore */ url),
     make: (cls, group) => cls.createInstance(group, on().ctx),
     fader: (node, track) => {
-      const live = on(), into = live.webIn[track], { taps } = live;
+      const live = on(), into = live.webIn[track];
       if (!into) throw new Error("no such track");
       const g = new GainNode(live.ctx, { gain: 0, channelCount: 2, channelCountMode: "explicit", channelInterpretation: "speakers" });
       node.connect(into);
       live.web(track, g);
-      node.connect(taps, 0, track);
-      return { gain: g.gain, disconnect: () => { live.web(track, null); g.disconnect(); try { node.disconnect?.(into); } catch { /* already off it */ } try { node.disconnect?.(taps); } catch { /* already off it */ } } };
+      return { gain: g.gain, disconnect: () => { live.web(track, null); g.disconnect(); try { node.disconnect?.(into); } catch { /* already off it */ } } };
     },
     offline: offlineRig,
     show: showPanel,
