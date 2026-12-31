@@ -76,6 +76,9 @@ A PR that deletes more than it adds is the goal. codeSplitter's own helpers are 
 - What a route answers is one guard that both the server and the page import (`apps/park-hide-seek/src/api.ts`,
   `CheckoutReply` in skate-tech-park's `shop.ts`): the server writes `json(x satisfies Reply)`, the page reads
   `getJson(url, Reply)`. Never a `Record<string, unknown>` or an `as { ... }` on each side of the wire.
+- Word search over texts in memory is `bm25Index` and `bm25` in `@rustybuns/util/bm25`: no server, no model, works in a page
+  offline. A game's compendium (mechanics, story, lore, rulings) is entries in markdown read by `@rustybuns/util/compendium`;
+  ask one with `bun run compendium <game> "..."`.
 - An MCP server over a list of commands is `mcpAnswer(tools, msg, server)` in `@rustybuns/util/mcp`, with `McpMessage` the
   guard for what comes in: initialize, ping, tools/list, tools/call. The app keeps only its transport (a stdio line in
   fm-daw's `scripts/studio-mcp.ts`, one POST in Excalibrawl's `/api/mcp`).
