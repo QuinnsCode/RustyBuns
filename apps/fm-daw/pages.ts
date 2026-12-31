@@ -5,12 +5,32 @@
 // studio builder (rooms.html), its remote (remote.html, one screen for a phone); the decks on their own (decks.html) and their
 // remote (surface.html, a phone as a control surface); a set's listen link (listen.html, served at /listen/<id>); the speaker
 // plans (speakers.html); the Eurorack builder (eurorack.html); the Tour (tour.html: marketing pages, one per offering).
-import { resolve } from "node:path";
+import { basename, resolve } from "node:path";
+import type { Plugin } from "vite";
+import { type PageId, titleOf } from "./src/page-names.ts";
 
 export const PAGES = [
   "index", "door", "learn", "course", "amp", "builder", "studio", "jam", "rooms", "remote",
   "decks", "surface", "listen", "speakers", "eurorack", "tour",
 ] as const;
+
+/** What each file is called until it says more (page-names.ts). The trailer is built on its own. */
+const NAMED: Record<(typeof PAGES)[number] | "trailer", PageId> = {
+  index: "daw", door: "landing", learn: "learn", course: "course", amp: "amps", builder: "circuits", studio: "gear", jam: "lobby", rooms: "stage",
+  remote: "remote", decks: "decks", surface: "surface", listen: "listen", speakers: "speakers", eurorack: "eurorack", tour: "showcase", trailer: "trailer",
+};
+const isNamed = (p: string): p is keyof typeof NAMED => Object.hasOwn(NAMED, p);
+
+/** Writes each page's <title> from the list, and stops a build where a page wrote its own. */
+export const titled = (): Plugin => ({
+  name: "qollab-titles",
+  transformIndexHtml(html, { filename }) {
+    const page = basename(filename, ".html");
+    if (!isNamed(page)) throw new Error(`${page}.html has no name: add it to NAMED in pages.ts`);
+    if (/<title>/i.test(html.replace(/<svg[\s\S]*?<\/svg>/gi, ""))) throw new Error(`${page}.html writes its own <title>: its name is in src/page-names.ts`);
+    return [{ tag: "title", children: titleOf(NAMED[page]).replace("&", "&amp;"), injectTo: "head" }];
+  },
+});
 
 /** Vite's multi-page input: index is named main, as it always was, so its chunk names stay put. */
 export const pageInputs = (dir: string): Record<string, string> =>
@@ -20,10 +40,12 @@ export const pageInputs = (dir: string): Record<string, string> =>
  * The desktop host reads `_redirects` like Cloudflare (packages/shell-bun/src/serve.ts). The Worker hands the DAW out at
  * /desk and /sesh/<name>; the desktop has one sesh and no Worker, so both are the DAW here. A 200 only fills in for a
  * missing file, so the assets are never swallowed. / stays the DAW (the window opens there, and the jam room's Open in
- * QDAW links to /?room=), so the front door is /paths or /door.html.
+ * QDAW links to /?room=), so home is /green-room, signed in or out.
  */
 export const DESKTOP_REDIRECTS = [
-  "/paths /door.html 302",
+  "/green-room /door.html 200",
+  "/home /green-room 302",
+  "/paths /green-room 302",
   "/desk /index.html 200",
   "/sesh/* /index.html 200",
 ].join("\n") + "\n";

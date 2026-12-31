@@ -197,7 +197,7 @@ export function App({ scheme }: { scheme?: SchemeKeeper } = {}) {
   // once, its logo menu the top bar (a full-screen app keeps one slim row); index.html docks the busy chip in its faces
   const [shell] = useState(() => {
     mountPalette({ placeholder: PALETTE_WORDS, foot: "Every command here is a WebMCP tool an agent in the browser can call too." });
-    return mountShell({ slim: true, search: PALETTE_WORDS, menu: { word: "QDAW", room: roomName() ?? "My desk" } });
+    return mountShell({ page: "daw", slim: true, search: PALETTE_WORDS, menu: { room: roomName() ?? "My desk" } });
   });
   // the transport sits in the bar while it fits there, else in a row under it (a phone, a long account name)
   const transportEl = useRef<HTMLDivElement>(null);

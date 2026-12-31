@@ -21,7 +21,7 @@ test("a send to a reverb return comes back on its fader", () => {
   const r = newRoom();
   expect(lead(r, ["desk", "aux-send-2"])).toEqual({ ok: true });
   expect(plug(r, ["spring", "in"])).toEqual({ ok: true });
-  expect(listen(r.studio.patch).returns).toMatchObject([{ aux: 2, whole: false, problems: ["nothing plugged into FM DAW desk's aux-return-2"] }]);
+  expect(listen(r.studio.patch).returns).toMatchObject([{ aux: 2, whole: false, problems: ["nothing plugged into QDAW desk's aux-return-2"] }]);
   expect(lead(r, ["spring", "out"])).toEqual({ ok: true });
   expect(plug(r, ["desk", "aux-return-2"])).toEqual({ ok: true });
   const [ret] = listen(r.studio.patch).returns;

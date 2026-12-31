@@ -231,7 +231,7 @@ const character = characterDialog({
 });
 // the shared bar (shell.ts), see-through over the room, folded into its logo menu (#7512). Your own
 // settings (the room mute in Sound, the key bindings in Controls) are in You, top right. Its search is the page's Cmd+K.
-const qs = mountShell({ see: true, slim: true, search: "Sit, stand, graphics…", menu: { word: "Studio", room: here ? here.name || def.name : "Lobby", keys: () => help.open() } });
+const qs = mountShell({ page: here ? "studio" : "lobby", see: true, slim: true, search: "Sit, stand, graphics…", menu: { ...(here ? { room: here.name || def.name } : {}), keys: () => help.open() } });
 qs.menu.onToggle((open) => { if (open) { releaseAll(); document.exitPointerLock?.(); } });
 /** The studio screen, curated (curate.ts): made once the room's own buttons are, in a room (not the lobby). */
 let curated: ReturnType<typeof curateStudio> | null = null;

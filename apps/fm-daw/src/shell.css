@@ -145,7 +145,7 @@
   .qs-panel:has(> #qs-pm-apps:not([hidden])) .qs-pm-foot > * { gap: 7px; }
 }
 /* a finger needs a taller row */
-@media (pointer: coarse) { .qs-panel .col-sec .app, .qs-pm-foot > * { height: 40px; } .qs-panel .col-head { height: 36px; } .qs-panel .col-head .fold { min-height: 36px; } }
+@media (pointer: coarse) { .qs-panel .col-sec .app, .qs-pm-foot > * { height: 40px; } .qs-panel .col-head { height: 30px; } .qs-panel .col-head .fold { min-height: 30px; } }
 /* a folded bar shows only the busy warning; the scope is in Cmd+K */
 .qs-shell.has-menu .qs-faces #q-scope, .qs-shell.has-menu .qs-faces #q-scope-bar:not(:has([data-show])) { display: none; }
 /* the account in You > Character: its chip as a row */
