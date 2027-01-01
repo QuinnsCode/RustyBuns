@@ -246,7 +246,7 @@ export function buildRock(c: Rock, doors = false) {
       gather(cave, lamps, at.x, at.y + 1.2, at.z, 0, 1, 0, here, from, 0, 1);
       want.setRGB(here[0]! * flicker + day.r * here[3]!, here[1]! * flicker + day.g * here[3]!, here[2]! * flicker + day.b * here[3]!);
       const top = Math.max(want.r, want.g, want.b, 0.05), k = Math.min(1.6, 0.45 + top); now.lerp(want.multiplyScalar(1 / top), 0.12); level += (k - level) * 0.12;
-      mine.color.copy(now); mine.intensity = level * 24; mine.position.set(at.x + from[0]! * 1.6, at.y + 2.5, at.z + from[2]! * 1.6);
+      mine.color.copy(now); mine.intensity = level * 20; mine.position.set(at.x + from[0]! * 1.6, at.y + 3.5, at.z + from[2]! * 1.6); // well over your head: any nearer and a pale coat burns out
       const h = c.chambers[nearest(at.x, at.z).i]!; room.color.set(th.lamp); room.position.set(h.x, h.y + (doors ? 3.6 : 4), h.z); room.intensity = 20 * flicker;
       for (const [i, m] of motes.entries()) { m.rotation.y = time * 0.05 * (i % 2 ? -1 : 1); m.position.y = c.chambers[c.chambers.indexOf(holes[i]!)]!.y + Math.sin(time * 0.17 + i) * 0.3; m.visible = when.night < 0.8; }
       if (bats) bats.visible = when.hour > DUSK[0] && when.hour < DUSK[1];
@@ -307,9 +307,24 @@ function batsOut(x: number, y: number, z: number, r: number, roof: number, T: { 
   return o;
 }
 
-/** The inside of cave `c`: its rock, the cache, and the wild ones at the bottom. `shroud` says which of them are still
+const RAILS = [0.45, 1.05, 1.65], POST_H = 1.9, STAKES = 22, GATE = 4;
+/** A pen's fence: steel stakes and three rails round it, the gate a quarter turn of it that stands open once you win. */
+function fence(p: NonNullable<Cave["pen"]>, open: boolean): THREE.BufferGeometry {
+  const parts: THREE.BufferGeometry[] = [], step = (Math.PI * 2) / STAKES;
+  const run = (from: number, to: number, into: (g: THREE.BufferGeometry) => THREE.BufferGeometry) => {
+    for (let i = from; i <= to; i++) parts.push(into(new THREE.CylinderGeometry(0.045, 0.045, POST_H, 6).translate(Math.sin(i * step) * p.r, POST_H / 2, Math.cos(i * step) * p.r)));
+    for (const y of RAILS) parts.push(into(new THREE.TorusGeometry(p.r, 0.022, 5, (to - from) * 2, (to - from) * step).rotateX(Math.PI / 2).rotateY(from * step - Math.PI / 2 + (to - from) * step).translate(0, y, 0)));
+  };
+  // +z is the way the gate looks
+  run(GATE / 2, STAKES - GATE / 2, (g) => g);
+  const hx = Math.sin((GATE / 2) * step) * p.r, hz = Math.cos((GATE / 2) * step) * p.r;
+  run(-GATE / 2, GATE / 2, (g) => (open ? g.translate(-hx, 0, -hz).rotateY(1.9).translate(hx, 0, hz) : g));
+  return mergeGeometries(parts)!;
+}
+
+/** The inside of cave `c`: its rock, the cache, and the wild ones at the bottom, or the pen, `open` or with its cryptids in it. `shroud` says which of them are still
  *  unknowns (a dark shape). */
-export function buildCave(c: Cave, shroud: (id: string) => boolean) {
+export function buildCave(c: Cave, shroud: (id: string) => boolean, open = false) {
   const rock = buildRock(c), { group, mat } = rock, deep = c.chambers[c.chambers.length - 1]!;
   // --- the cache: a tin with a tape glowing on it, until you take it
   const cache = new THREE.Group();
@@ -319,7 +334,12 @@ export function buildCave(c: Cave, shroud: (id: string) => boolean) {
 
   // --- the wild ones waiting at the bottom, turned toward the ledge
   const ledge = c.tunnels.find((t) => t.kind === "drop")?.pts[1] ?? { x: deep.x, z: deep.z };
-  const wild = c.wilds.map((w) => {
+  const pen = c.pen;
+  if (pen) {
+    const mesh = new THREE.Mesh(fence(pen, open), mat(0x9aa0a6, { metalness: 0.5, roughness: 0.5 }));
+    mesh.position.set(pen.at.x, chamberFloor(deep, pen.at.x, pen.at.z) - 0.1, pen.at.z); mesh.rotation.y = pen.yaw; mesh.castShadow = true; group.add(mesh);
+  }
+  const wild = [...c.wilds, ...(pen && !open ? pen.beasts : [])].map((w) => {
     const cr = creature(w.id), b = new Walker3d(cr, group, cr.archetype === "flyer", shroud(w.id));
     return { w, b, y: chamberFloor(deep, w.at.x, w.at.z), yaw: Math.atan2(ledge.z - w.at.z, ledge.x - w.at.x) };
   });

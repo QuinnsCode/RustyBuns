@@ -4,6 +4,7 @@
 //
 // Coordinates: x east, y north (metres in game), h = height above the zone's lowest point.
 
+import { Near } from "@rustybuns/util/near";
 import { hashString, rng } from "../geo.ts";
 import type { Landmark } from "../parks/types.ts";
 import { ZoneData } from "./types.ts";
@@ -17,12 +18,12 @@ export type { ZoneMeta };
 const SURVEYED = ZONE_DATA.map((z) => ZoneData(z));
 /** The ground that's here: the surveyed zones from the start, the rest as loadZoneData brings them. */
 const ground = new Map<string, ZoneData>(SURVEYED.map((z) => [z.id, z]));
-const meta = ({ id, park, name, blurb, trees }: ZoneData): ZoneMeta => ({ id, park, name, blurb, trees });
+const meta = ({ id, park, name, blurb, trees, rocks }: ZoneData): ZoneMeta => ({ id, park, name, blurb, trees, rocks });
 
 /** Every drop zone, surveyed ones first in lobby order, then one per park. */
 export const ZONES: ZoneMeta[] = [...SURVEYED.map(meta), ...ZONE_INDEX];
 
-/** The parks with zones (all 63), in the lobby's order: the surveyed ones first, then by name. */
+/** The parks with zones (all 64), in the lobby's order: the surveyed ones first, then by name. */
 export const PARKS: { code: string; name: string; region: Region }[] = [...new Set(ZONES.map((z) => z.park))]
   .map((code) => ({ code, name: NATIONAL_PARKS.find((p) => p.code === code)?.name ?? code, region: regionOf(PARK_STATES[code] ?? "") }));
 /** The parks whose zones were surveyed (landmarks, a park map): the rest can be voted for. */
@@ -60,7 +61,7 @@ export const readyZone = (pool: ZoneMeta[]): string => pool.find((z) => ground.h
 
 export const SCALE = 6;
 
-export type PropKind = "pine" | "sequoia" | "saguaro" | "cactus" | "bush" | "boulder" | "tent" | "log" | "cabin" | "outhouse" | "table" | "sign" | "geyser" | "pool";
+export type PropKind = "pine" | "sequoia" | "saguaro" | "cactus" | "bush" | "boulder" | "tent" | "log" | "cabin" | "outhouse" | "table" | "sign" | "geyser" | "pool" | "column" | "balanced" | "oak" | "juniper" | "agave";
 
 export interface Prop {
   kind: PropKind;
@@ -93,8 +94,7 @@ export class Zone {
   readonly station: { x: number; y: number; yaw: number };
   /** 1 where you can walk to from the ranger cabin and back (the largest region not cut off by cliffs). */
   readonly reach: Uint8Array;
-  private buckets = new Map<number, Prop[]>();
-  private static BUCKET = 8;
+  private filed = new Near<Prop>(8);
 
   constructor(data: ZoneData) {
     this.data = data;
@@ -165,16 +165,7 @@ export class Zone {
   }
 
   /** Props near (x, y), from a coarse spatial hash. */
-  near(x: number, y: number, reach: number): Prop[] {
-    const B = Zone.BUCKET, out: Prop[] = [];
-    const c0 = Math.floor((x - reach) / B), c1 = Math.floor((x + reach) / B);
-    const r0 = Math.floor((y - reach) / B), r1 = Math.floor((y + reach) / B);
-    for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {
-      const b = this.buckets.get(r * 4096 + c);
-      if (b) out.push(...b);
-    }
-    return out;
-  }
+  near(x: number, y: number, reach: number): Prop[] { return this.filed.within(x, y, reach); }
 
   /** The bush you're standing in, if any. */
   bushAt(x: number, y: number): Prop | null {
@@ -184,10 +175,7 @@ export class Zone {
 
   private add(p: Prop) {
     this.props.push(p);
-    const B = Zone.BUCKET, key = Math.floor(p.y / B) * 4096 + Math.floor(p.x / B);
-    let b = this.buckets.get(key);
-    if (!b) this.buckets.set(key, (b = []));
-    b.push(p);
+    this.filed.add(p, p.x, p.y);
   }
 
   private free(x: number, y: number, r: number): boolean {
@@ -218,6 +206,30 @@ export class Zone {
       if (s < best.s) best = { x, y, yaw: Math.atan2(-y, -x), s };
     }
     return { x: best.x, y: best.y, yaw: best.yaw };
+  }
+
+  /**
+   * Columns and balanced rocks, in lines along the two ways the rock cracks, some lines side by side with a passage
+   * between them. A person always fits between two rocks (they are 0.7 m across), and brush grows at their feet.
+   */
+  private raiseColumns(r: () => number) {
+    const joint = r() * Math.PI, GAP = 1.5;
+    const raise = (x: number, y: number) => {
+      const top = r() < 0.16, size = top ? 0.9 + r() * 0.7 : 0.9 + r() ** 2 * 1.1, rad = (top ? 1.05 : 1) * size;
+      if (Math.hypot(x - this.station.x, y - this.station.y) < 16 || this.slope(x, y) > 1.3 || !this.free(x, y, rad + GAP - 0.6)) return;
+      this.add({ kind: top ? "balanced" : "column", x, y, r: rad, tall: top ? 5 * size : 6 + r() * 6 + size * 3, rot: r() * Math.PI * 2, size });
+    };
+    for (let k = 0; k < 64; k++) {
+      const a = r() * Math.PI * 2, d = Math.sqrt(r()) * this.R * 0.94, x0 = Math.cos(a) * d, y0 = Math.sin(a) * d;
+      const way = joint + (r() < 0.65 ? 0 : Math.PI / 2) + (r() - 0.5) * 0.3, ux = Math.cos(way), uy = Math.sin(way);
+      const long = 4 + Math.floor(r() * 5), rows = r() < 0.4 ? 2 : 1;
+      for (let row = 0; row < rows; row++) for (let i = 0; i < long; i++) {
+        const along = (i - long / 2) * (3.9 + r() * 0.8), off = row * 6.5 + (r() - 0.5) * 1.2;
+        raise(x0 + ux * along - uy * off, y0 + uy * along + ux * off);
+      }
+      const size = 1.1 + r() * 0.5, bx = x0 - uy * 3.2, by = y0 + ux * 3.2;
+      if (this.slope(bx, by) < 0.7 && this.free(bx, by, size)) this.add({ kind: "bush", x: bx, y: by, r: 0, tall: 1.3 * size, rot: r() * Math.PI * 2, size });
+    }
   }
 
   /** Scatter the props. Seeded by the zone, so every player gets the same park. */
@@ -256,10 +268,11 @@ export class Zone {
     }
     // Nothing grows on the hot ground round them.
     const scalded = (x: number, y: number) => hot.some((p) => Math.hypot(p.x - x, p.y - y) < p.r + 10);
+    if (this.data.rocks) this.raiseColumns(r);
     // Trees, bushes, boulders and logs, thinning out on steep rock. In the desert the trees are saguaros, standing
-    // apart, with barrel cacti and prickly pear between them.
-    const sequoia = this.data.trees === "sequoia", desert = this.data.trees === "desert";
-    const target = { tree: sequoia ? 160 : desert ? 150 : 520, cactus: desert ? 220 : 0, bush: 320, boulder: 140, log: desert ? 0 : 50 };
+    // apart, with barrel cacti and prickly pear between them; among oaks and junipers it's agaves.
+    const sequoia = this.data.trees === "sequoia", desert = this.data.trees === "desert", oaks = this.data.trees === "oak";
+    const target = { tree: sequoia ? 160 : desert ? 150 : oaks ? 340 : 520, cactus: desert ? 220 : oaks ? 130 : 0, bush: 320, boulder: 140, log: desert ? 0 : 50 };
     const tries = (kind: keyof typeof target, place: (x: number, y: number, s: number) => boolean) => {
       for (let k = 0, n = 0; k < target[kind] * 12 && n < target[kind]; k++) {
         const a = r() * Math.PI * 2, d = Math.sqrt(r()) * R;
@@ -277,6 +290,13 @@ export class Zone {
         this.add({ kind: "saguaro", x, y, r: 0.35 * size, tall: 7 * size, rot: r() * Math.PI * 2, size });
         return true;
       }
+      const low = oaks ? r() : 1;
+      if (low < 0.72) {
+        const kind = low < 0.45 ? "oak" : "juniper", size = 0.8 + r() * 0.5;
+        if (!this.free(x, y, 1.4)) return false;
+        this.add({ kind, x, y, r: 0.3 * size, tall: (kind === "oak" ? 4.6 : 3.5) * size, rot: r() * Math.PI * 2, size });
+        return true;
+      }
       const big = sequoia && r() < 0.55;
       const kind: PropKind = big ? "sequoia" : "pine";
       const size = big ? 0.8 + r() * 0.6 : 0.7 + r() * 0.6;
@@ -289,7 +309,7 @@ export class Zone {
       if (s > 0.6) return false;
       const size = 0.8 + r() * 0.6;
       if (!this.free(x, y, size)) return false;
-      this.add({ kind: "cactus", x, y, r: 0.45 * size, tall: 0.8 * size, rot: r() * Math.PI * 2, size });
+      this.add({ kind: oaks ? "agave" : "cactus", x, y, r: 0.45 * size, tall: 0.8 * size, rot: r() * Math.PI * 2, size });
       return true;
     });
     tries("bush", (x, y, s) => {

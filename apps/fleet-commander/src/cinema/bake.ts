@@ -8,7 +8,7 @@ import { flockOf } from "./flock.ts";
 import { fly, lands, trail, type Missile } from "./missiles.ts";
 import { jumpsAt, rankAt } from "./ranks.ts";
 import { standsOff } from "./shield.ts";
-import { fine, wornBy } from "./fine.ts";
+import { wornBy } from "./fine.ts";
 import { WORKS, lanceMouth } from "./mounts.ts";
 import { blast, steam } from "./ships/firing.ts";
 import type { Boom } from "./boom.ts";
@@ -156,7 +156,7 @@ function spout(f: Fire, d: Dice, at: Vec, out: Vec, vel: Vec, t: number, big: nu
   f.lamp({ at: add(at, out, 4), vel, born: t, life: 0.5, peak: 0.6 * big, reach: 26, tint: 0x9cc8ff });
 }
 /** One round on its way: where from, at what, when. Answers the second it gets there. */
-export function round(f: Fire, d: Dice, gun: Volley["gun"], side: Side, from: Vec, to: Vec, t: number, vel: Vec = [0, 0, 0], big = 1, fast?: number): number {
+export function round(f: Fire, d: Dice, gun: Volley["gun"], side: Side, from: Vec, to: Vec, t: number, vel: Vec = [0, 0, 0], big = 1, fast?: number, fine = false): number {
   const dir: Vec = [to[0] - from[0], to[1] - from[1], to[2] - from[2]], far = len(dir) || 1, n: Vec = [dir[0] / far, dir[1] / far, dir[2] / far], v = fast ?? RATE[gun], life = far / v, c = TINT[side];
   if (gun === "bolt") {
     f.streak({ at: from, vel: add([0, 0, 0], n, v), born: t, life, len: 20 * big, width: 0.8 * big, tint: c.bolt, glow: 13 });
@@ -228,7 +228,7 @@ export function landed(s: Staging, hulls: ReadonlyMap<string, HullModel>): Stagi
     return { ...v, to: { ...v.to, where: h.land(v.to.where, way) } };
   }) };
 }
-export function bake(f: Fire, s: Staging, hulls: ReadonlyMap<string, HullModel>, half: (id: string) => Vec): { struck: ReadonlyMap<string, readonly Strike[]>; missiles: readonly Missile[]; booms: readonly Boom[] } {
+export function bake(f: Fire, s: Staging, hulls: ReadonlyMap<string, HullModel>, half: (id: string) => Vec, /** The film ships are worn (fine.ts). */ fine = false): { struck: ReadonlyMap<string, readonly Strike[]>; missiles: readonly Missile[]; booms: readonly Boom[] } {
   const missiles: Missile[] = [], booms: Boom[] = [];
   f.clear(); f.airless = s.vacuum ?? false;
   const struck = new Map(s.actors.filter((a) => a.shield).map((a): [string, Strike[]] => [a.id, []]));
@@ -248,7 +248,7 @@ export function bake(f: Fire, s: Staging, hulls: ReadonlyMap<string, HullModel>,
     // From a fleet too many to name: each round is one of the ships nearest there, off her bow.
     if (!("on" in v.from)) { const o = v.from, all = (crowd.get(v) ?? crowd.set(v, fleets.flatMap((r) => r.at.map((_, i) => ({ r, i, far: len(add(rankAt(r, i, v.start), o, -1)) }))).filter((c) => c.far < 1400).sort((x, y) => x.far - y.far).slice(0, 5)).get(v))!, c = all[n % (all.length || 1)]; return { at: c ? add(rankAt(c.r, c.i, t), [Math.cos(c.r.yaw), 0.1, -Math.sin(c.r.yaw)], 50) : o, off: null }; }
     if (!a || !h) return { at: at(v.from, t), off: null };
-    const m = WORKS[v.gun] ? h.mounts?.seat(v, v.from.where ?? [0, 0, 0], wayTo(a, v.to)) : null, own = m ? h.mounts!.mouth(m, t, n) : v.gun === "lance" ? new THREE.Vector3(...lanceMouth(wornBy(a), n)) : null;
+    const m = WORKS[v.gun] ? h.mounts?.seat(v, v.from.where ?? [0, 0, 0], wayTo(a, v.to)) : null, own = m ? h.mounts!.mouth(m, t, n) : v.gun === "lance" ? new THREE.Vector3(...lanceMouth(wornBy(a), n, h.fine)) : null;
     if (!own) return { at: at(v.from, t), off: null };
     if (m && v.gun !== "phase") m.shots.push(t);
     const s: Vec = [(own.x * h.unit) / half(a.id)[0], (own.y * h.unit) / half(a.id)[1], (own.z * h.unit) / half(a.id)[2]], on = at({ on: a.id, where: s }, t), out = m ? at({ on: a.id, where: [s[0], s[1] + m.up, s[2]] }, t) : null;
@@ -312,7 +312,7 @@ export function bake(f: Fire, s: Staging, hulls: ReadonlyMap<string, HullModel>,
         missiles.push(m); trail(f, d, m);
         if (m.lost || v.miss) continue;
       }
-      const end = v.miss || v.gun === "pdc" ? add(from, add(to, from, -1), 2.4) : to, big = v.size ?? (m ? 2 : 1), then = m ? m.ends : via ? sling(f, d, from, via, end, t, velOf(v.from, t), big, v.fast ?? RATE.sling) : round(f, d, v.gun, v.side, from, end, t, velOf(v.from, t), big, v.fast);
+      const end = v.miss || v.gun === "pdc" ? add(from, add(to, from, -1), 2.4) : to, big = v.size ?? (m ? 2 : 1), then = m ? m.ends : via ? sling(f, d, from, via, end, t, velOf(v.from, t), big, v.fast ?? RATE.sling) : round(f, d, v.gun, v.side, from, end, t, velOf(v.from, t), big, v.fast, fine);
       if (v.miss || v.gun === "pdc") continue;
       // The last of its bow is the way it comes in.
       if (via) from = bow(from, via, end, 0.94);

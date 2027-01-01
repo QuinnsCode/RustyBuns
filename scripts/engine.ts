@@ -1,6 +1,6 @@
 // Queng's parts list (ENGINE.md, build order step 2): every runtime part and the apps that use it, read from the
 // repo, so nobody has to grep for the runtime. A part is a `packages/*` package (its name and package.json
-// `description`) or a `@rustybuns/util` module (its side from packages/util/api.json, whether it is stable, and the
+// `description`) or a `@rustybuns/util` module (its side from packages/util/api.json or its own first comment, whether it is stable, and the
 // first sentence of its doc comment). Its users are the apps whose source imports `@rustybuns/<pkg>` or
 // `@rustybuns/<pkg>/<sub>`; tests, node_modules and build output don't count. A part nobody imports says so.
 //
@@ -12,6 +12,7 @@ import { join } from "node:path";
 import { help } from "./help.ts";
 import { appDirs } from "./app-dirs.ts";
 import { arr, check, obj, opt, str } from "../packages/util/src/guard.ts";
+import { allSides, modules } from "./util-api.ts";
 
 const ROOT = join(import.meta.dir, "..");
 const cut = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s);
@@ -91,7 +92,8 @@ export function engine(root = ROOT): Part[] {
     parts.push({ name: pkg.name.slice("@rustybuns/".length), kind: "package", doc: pkg.description ?? "", users: [], inside: [] });
   }
   const apiFile = join(pkgDir, "util", "api.json");
-  const api = existsSync(apiFile) ? check(Api, JSON.parse(readFileSync(apiFile, "utf8"))) : null;
+  const listed = existsSync(apiFile) ? check(Api, JSON.parse(readFileSync(apiFile, "utf8"))) : null;
+  const api = listed && allSides(listed, modules(join(pkgDir, "util", "src")));
   if (api) {
     const sides = [...api.shared.map((m) => [m, "shared"] as const), ...api.web.map((m) => [m, "web"] as const), ...api.server.map((m) => [m, "server"] as const)];
     for (const [m, side] of sides.sort(([a], [b]) => a.localeCompare(b))) {

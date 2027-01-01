@@ -24,7 +24,7 @@
   --poster: none;
   --insignia: none;
   --halftone: none;
-  /* A plain routed-sign face for names people scan (63 parks): the sign font's drips turn D into P and R into A. */
+  /* A plain routed-sign face for names people scan (64 parks): the sign font's drips turn D into P and R into A. */
   --plate: Rockwell, "Roboto Slab", Clarendon, "Bookman Old Style", Georgia, serif;
   /* A trail-sign plank's grain and nail heads, laid over its wood colour (--wood, set where it's used). */
   --plank: radial-gradient(circle at 7px 50%, #2b2116 0 1.5px, transparent 2.2px), radial-gradient(circle at calc(100% - 7px) 50%, #2b2116 0 1.5px, transparent 2.2px),

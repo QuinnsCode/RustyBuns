@@ -21,9 +21,9 @@ export class Ranks {
   private parts: { mesh: THREE.InstancedMesh; base: THREE.Matrix4 }[] = [];
   private d = new THREE.Object3D();
   private m = new THREE.Matrix4();
-  constructor(readonly rank: Rank) {}
+  constructor(readonly rank: Rank, private fine: boolean) {}
   async load() {
-    const { kind, at } = this.rank, film = await fineShip(kind), hull = await hullOf(kind), lod = hull ? null : sheetModel(kind).children[0], from = hull?.far ?? (lod instanceof THREE.LOD ? lod.levels[1]?.object : undefined);
+    const { kind, at } = this.rank, film = await fineShip(kind, this.fine), hull = await hullOf(kind), lod = hull ? null : sheetModel(kind).children[0], from = hull?.far ?? (lod instanceof THREE.LOD ? lod.levels[1]?.object : undefined);
     if (!film && !from) return;
     const far = film?.deck ?? bare(from!, SHEETS[kind].length).level;
     far.updateMatrixWorld(true);

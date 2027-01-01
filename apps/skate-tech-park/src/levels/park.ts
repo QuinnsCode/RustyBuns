@@ -3,6 +3,7 @@
 // you must land), goals and pickups. The builder shrinks a park-hide-seek zone by TERRAIN_SCALE, drapes each
 // site's kit parts onto the slope (or cuts a flat pad under a site that asks for one), and answers `height`
 // as the higher of ground and piece.
+import { wrapAngle } from "@rustybuns/util/angle";
 import { heightmapTerrain, withPads, type Terrain, type ZoneData } from "@rustybuns/terrain";
 import { type Bounds, gridOf, type Level, makeLevel, postObstacles, type Spawn } from "../level.ts";
 import { drape, type Gap, join, lift, type Part, type Route } from "./pieces.ts";
@@ -58,8 +59,8 @@ export type Landmark =
   | { kind: "falls"; from: { x: number; z: number }; to: { x: number; z: number }; width: number }
   /** A whole mountain built in code (scripts/landmarks.ts) standing past the park's edge: its crest `tall` metres above `y`, its sheer face to the west before `yaw` turns it. Drawn by render/peak.ts. */
   | Peak;
-/** The landmark models in `public/models/landmark-<model>-<budget>.glb`: Half Dome, and for the parks beyond the Sierra a sandstone arch, an amphitheatre of hoodoos, a flat-topped mesa and a snow-capped volcano. */
-export const PEAK_MODELS = ["half-dome", "arch", "hoodoos", "mesa", "volcano"] as const;
+/** The landmark models in `public/models/landmark-<model>-<budget>.glb`: Half Dome, and for the parks beyond the Sierra a sandstone arch, an amphitheatre of hoodoos, a flat-topped mesa, a snow-capped volcano and a skyline of balanced rocks. */
+export const PEAK_MODELS = ["half-dome", "arch", "hoodoos", "mesa", "volcano", "stacks"] as const;
 export type PeakModel = (typeof PEAK_MODELS)[number];
 export type Peak = { kind: "peak"; model: PeakModel; x: number; y: number; z: number; tall: number; yaw?: number };
 
@@ -214,7 +215,7 @@ export function widen(spec: ParkSpec): ParkSpec {
     sites: sites.map((s) => s.site),
     spawns: spec.spawns.map((p) => { // a spawn keeps its run-up to what it faces, and one that looked at the park's middle still does
       const mid = Math.atan2(-p.x, -p.z);
-      if (Math.abs(Math.atan2(Math.sin(mid - p.yaw), Math.cos(mid - p.yaw))) < 0.05) return out(p); // straight out from the middle, so what stands past the edge behind it is still dead ahead
+      if (Math.abs(wrapAngle(mid - p.yaw)) < 0.05) return out(p); // straight out from the middle, so what stands past the edge behind it is still dead ahead
       return named(p) ?? facing(p) ?? move(p, 40);
     }),
     pickups: spec.pickups?.map((p) => move(p, 12)),

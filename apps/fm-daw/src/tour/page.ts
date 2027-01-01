@@ -9,7 +9,7 @@ import { addCommands } from "@rustybuns/util/commands";
 import { check, obj, oneOf, str } from "@rustybuns/util/guard";
 import { mountPalette } from "@rustybuns/util/palette";
 import { figureHosts, still } from "../learn/figure-host.ts";
-import { DOOR, ICON, iconSvg } from "../paths.ts";
+import { DOOR, ICON, iconSvg, PAGE, setTitle, titleOf } from "../paths.ts";
 import { TOUR, TOUR_INDEX, tourHref, type TourCut, type TourPage } from "./tour.ts";
 
 // lucide (ISC): arrow-left, arrow-right, arrow-down-to-line, users, compass
@@ -36,14 +36,15 @@ const { figure, live } = figureHosts();
 /** The way back to the index and out to the front door, over every Tour page. */
 function bar(onIndex: boolean): HTMLElement {
   const nav = el("nav", "tr-bar");
-  if (!onIndex) nav.append(link(TOUR_INDEX, "tr-back", COMPASS, "The Tour"));
+  if (!onIndex) nav.append(link(TOUR_INDEX, "tr-back", COMPASS, PAGE.showcase.name));
   nav.append(link(DOOR, "tr-back", BACK, "Qollab Studio"));
   return nav;
 }
 
 /** Title, description and the share card, for this page (a link posted somewhere reads these). */
-function meta(title: string, description: string) {
-  document.title = title;
+function meta(showing: string, description: string) {
+  const title = titleOf("showcase", showing);
+  setTitle("showcase", showing);
   const set = (attr: "name" | "property", key: string, value: string) => {
     let m = document.head.querySelector<HTMLMetaElement>(`meta[${attr}="${key}"]`);
     if (!m) { m = el("meta"); m.setAttribute(attr, key); document.head.append(m); }
@@ -106,7 +107,7 @@ function drawPage(p: TourPage): HTMLElement {
 
   const hero = el("header", "tr-hero");
   hero.dataset.part = "hero";
-  hero.append(el("p", "tr-kicker", "Qollab Studio Tour"), el("h1", undefined, p.title), el("p", "tr-promise", p.promise),
+  hero.append(el("p", "tr-kicker", titleOf("showcase")), el("h1", undefined, p.title), el("p", "tr-promise", p.promise),
     figure(p.hero.figure, "lc-big tr-big", p.hero.set), el("p", "tr-hero-say", p.hero.say));
 
   const stops = el("div", "tr-stops");
@@ -139,7 +140,7 @@ function drawPage(p: TourPage): HTMLElement {
   if (others.length) {
     const more = el("section", "tr-others");
     more.dataset.part = "others";
-    more.append(el("h2", undefined, "More of the Tour"), cards(others));
+    more.append(el("h2", undefined, "More of the Showcase"), cards(others));
     main.append(more);
   }
   return main;
@@ -161,7 +162,7 @@ function drawIndex(): HTMLElement {
   const main = el("main", "tr tr-index");
   const hero = el("header", "tr-hero");
   hero.dataset.part = "hero";
-  hero.append(el("p", "tr-kicker", "Qollab Studio Tour"), el("h1", undefined, "From an electron to a band in a room"),
+  hero.append(el("p", "tr-kicker", titleOf("showcase")), el("h1", undefined, "From an electron to a band in a room"),
     el("p", "tr-promise", "Sound you can hear and see, with you, your friend, your robot. Each page is one part of it, live, for someone who has never seen it."));
   const list = el("section", "tr-list");
   list.dataset.part = "pages";
@@ -173,8 +174,8 @@ function drawIndex(): HTMLElement {
 const asked = check(oneOf(TOUR.map((p) => p.id)), new URLSearchParams(location.search).get("page"));
 const shown = TOUR.find((p) => p.id === asked) ?? null;
 document.body.append(shown ? drawPage(shown) : drawIndex());
-if (shown) meta(`${shown.title} · Qollab Studio Tour`, shown.description);
-else meta("The Qollab Studio Tour", "From an electron to a band playing in a 3D room: live pages you can touch, one for each thing Qollab Studio offers.");
+if (shown) meta(shown.title, shown.description);
+else meta("", "From an electron to a band playing in a 3D room: live pages you can touch, one for each thing Qollab Studio offers.");
 
 const state = () => ({
   page: shown?.id ?? null,
@@ -195,9 +196,9 @@ const open = (args: unknown) => {
 };
 Object.assign(window, { qtour: { state, open: (id: string) => open({ id }) } });
 addCommands([
-  { name: "qtour_state", title: "This Tour page", group: "Tour", description: "The Tour page shown (null on the index), every page's id, the parts in page order, each live figure (id, on or off), the trailer (which cut, loaded, playing), where its Try it goes.", annotations: { readOnlyHint: true }, execute: state },
-  { name: "qtour_open", title: "Open a Tour page…", group: "Tour", ask: "a Tour page's id", description: "Go to a Tour page by its id (qtour_state lists them).", inputSchema: { type: "object", properties: { id: { type: "string" } }, required: ["id"] }, execute: open },
-  { name: "qtour_index", title: "Tour: every page", group: "Tour", description: "The Tour's index.", agent: false, execute: () => location.assign(TOUR_INDEX) },
-  ...TOUR.map((p) => ({ name: `qtour_go_${p.id.replace(/-/g, "_")}`, title: `Tour: ${p.title}`, group: "Tour", description: p.description, agent: false, execute: () => location.assign(tourHref(p.id)) })),
+  { name: "qtour_state", title: "This Showcase page", group: PAGE.showcase.name, description: "The Tour page shown (null on the index), every page's id, the parts in page order, each live figure (id, on or off), the trailer (which cut, loaded, playing), where its Try it goes.", annotations: { readOnlyHint: true }, execute: state },
+  { name: "qtour_open", title: "Open a Showcase page…", group: PAGE.showcase.name, ask: "a Showcase page's id", description: "Go to a Tour page by its id (qtour_state lists them).", inputSchema: { type: "object", properties: { id: { type: "string" } }, required: ["id"] }, execute: open },
+  { name: "qtour_index", title: "Showcase: every page", group: PAGE.showcase.name, description: "The Tour's index.", agent: false, execute: () => location.assign(TOUR_INDEX) },
+  ...TOUR.map((p) => ({ name: `qtour_go_${p.id.replace(/-/g, "_")}`, title: `Showcase: ${p.title}`, group: PAGE.showcase.name, description: p.description, agent: false, execute: () => location.assign(tourHref(p.id)) })),
 ]);
 mountPalette({ button: true, placeholder: "Tour…" });

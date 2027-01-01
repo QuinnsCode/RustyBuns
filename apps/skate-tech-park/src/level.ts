@@ -1,6 +1,7 @@
 // What the sim rides on. A level answers "how high is the floor here" in any direction, lists its
 // pieces (the view meshes them by sampling each piece's own height) and its rails, and says where
 // to start and where the walls are. The sim imports this type, never a particular level.
+import { Near } from "@rustybuns/util/near";
 import type { Gap } from "./levels/pieces.ts";
 
 export type PieceKind = "ramp" | "box";
@@ -20,9 +21,9 @@ export type Piece = {
 
 /**
  * A wooden ramp whose surface runs along z, a concrete block, stairs of `steps` treads `run` deep, a granite boulder,
- * a fallen log lying along z, or a wooden hip.
+ * a fallen log lying along z, a wooden hip, or a rhyolite stack: flat-topped, a tall column, or one with a boulder balanced on it.
  */
-export type Look = { kind: "ramp" | "block" | "rock" | "log" | "hip" | "cliff" | "bowl" | "table" | "bench" | "boardwalk" } | { kind: "stairs"; steps: number; run: number };
+export type Look = { kind: "ramp" | "block" | "rock" | "log" | "hip" | "cliff" | "bowl" | "table" | "bench" | "boardwalk" | "stack" | "column" | "balanced" } | { kind: "stairs"; steps: number; run: number };
 
 export type RailKind = "rail" | "ledge" | "coping";
 
@@ -98,15 +99,9 @@ const CELL = 16;
 /** Files things by the grid cells a circle of `reach(t)` round each covers, in their own order, so a lookup at a point sees
  * only what is near it: a park of thousands of pieces or earthworks answers as fast as a plaza of five. */
 export function gridOf<T extends { x: number; z: number }>(items: T[], reach: (t: T) => number): (x: number, z: number) => T[] {
-  const grid = new Map<number, T[]>(), key = (i: number, j: number) => i * 65536 + j, none: T[] = [];
-  for (const t of items) {
-    const r = reach(t);
-    for (let i = Math.floor((t.x - r) / CELL); i <= Math.floor((t.x + r) / CELL); i++) for (let j = Math.floor((t.z - r) / CELL); j <= Math.floor((t.z + r) / CELL); j++) {
-      const k = key(i, j), cell = grid.get(k);
-      if (cell) cell.push(t); else grid.set(k, [t]);
-    }
-  }
-  return (x, z) => grid.get(key(Math.floor(x / CELL), Math.floor(z / CELL))) ?? none;
+  const near = new Near<T>(CELL);
+  for (const t of items) near.add(t, t.x, t.z, reach(t));
+  return (x, z) => near.at(x, z);
 }
 
 /** Builds a Level whose `height` is the highest piece under the point. */

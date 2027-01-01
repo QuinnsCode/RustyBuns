@@ -31,7 +31,7 @@ hold strongpoints for supply.
 Start with *Alkatra*: read the cover their fighters fly, pick a carrier, choose one of three plays (or press 1 2 3) and how many wings stay home (4),
 and break the Open Hand before she jumps.
 
-**Play:** not online yet. Run it yourself: `bun install --frozen-lockfile` at the repo root, then
+**Play:** [fleet-commander.notryanquinn.workers.dev](https://fleet-commander.notryanquinn.workers.dev), or run it yourself: `bun install --frozen-lockfile` at the repo root, then
 `cd apps/fleet-commander && bun run dev`.
 
 **How to play the Theater:** press *Theater*. The board is dark: the Liberation is in the system, but you can't see where.
@@ -40,7 +40,7 @@ ship, or thermal sensors, sees into the star's heat). Drag a box round your ship
 right-drag a route that curves round a planet or the star: a hull going round a gravity well low down moves faster, so the
 long way round a planet's rim is the quick way. **K** pings with the sensor ship: everything near shows for a few seconds,
 mines too, but the Liberation hears it. Park hulls on a strongpoint to take it; each one you hold pays supply, which builds
-wings on your flagship's yard and buys thermal sensors (the button at the right of the bar). Hold all four for a minute, burn the base on Hollow,
+wings on your flagship's yard and buys thermal sensors (the button at the right of the bar). Hold all four for a minute, burn the base on Datrino,
 or break every Lumidian hull to win. Watch for mines round what the Liberation holds, and for ambushers that wait in the
 dark and give themselves away when they fire.
 
@@ -87,7 +87,7 @@ battle on (`REACH`, `Ship.reach`, `buyReach` in `src/chase/campaign.ts`), and co
 and patch the carrier, as if you had waited one more). Test: `test/reach.test.ts`.
 
 **The Core** is the last system, and its own three phases: **the line** (thrown up in a hurry, with no picket to warn
-it), **the Speaker** (the Speaker's flagship in an anchorage: not caught, the chase is lost) and **the Director**. Mid
+it), **the Vox** (the Vox of Lumaria's flagship in an anchorage: not caught, the chase is lost) and **the Director**. Mid
 battle the Director drops in by the star in the *Sovereign* dreadnought and orders a close pass, for the show. The
 battle holds until you answer (keys 1 2 3): **Obey** (your flagship flies the pass on the Sovereign's beam, through the
 star's heat shear), **Cover it** (keep a ship or a wing in the star-side zone, the blue ring, for 20 s of the pass) or
@@ -110,11 +110,11 @@ flagship covers the run, zones on a flood, fighters home to patch up; 50% or mor
 (`SPOOL`, `BULWARK_RALLY`, the carrier's `TUNE` and where you `DROP` in, in `phases.ts`) against it; `test/chase.test.ts` pins both ends of a slow start on fixed seeds.
 On the big map (#6889) the chased carrier's drive is 3× a line carrier's, so a drive kill takes a run of strikes and
 sharp stern strikes win by a margin, not a few seconds: from a slow start the plain commander catches her 0-13% of the
-time and sharp micro 88-100% (8 seeds), and those hold with the spool 10 s either way. At the Speaker's anchorage you
+time and sharp micro 88-100% (8 seeds), and those hold with the spool 10 s either way. At the Vox's anchorage you
 drop in closer, or the Core's patch clock lands on whoever broke its line fastest.
 The Chase hunts (#6901) with the spool, the bulwark rally and the drops as they were: on 20 seeds the good plan
 catches her 90-100%, the slow start 0-15%, and sharp micro from the slow start 70-100%. Moving the spool moves the
-slow start and sharp micro together, and `BULWARK_RALLY` at 2 sinks the good plan at Hollow, so they stay. In the
+slow start and sharp micro together, and `BULWARK_RALLY` at 2 sinks the good plan at Datrino, so they stay. In the
 hunt the sharp brain sends its fighters up to meet a wave, as the by-the-book commander does. Cagey captains in the Chase
 still don't probe (#6892): on a probe their hunters give up on your strikes after 20 s, so a slow start catches her 20-75%
 of the time, as often as sharp micro, and no spool, drop, shield or drive setting parts the two. Heavier open-space
@@ -251,6 +251,10 @@ bay by bay (some bays open), ochre tanks, hazard stripes on the ram, red daubs a
 builder Mac and writes stills and a triangle report to `blender/out/hulls/`. `ships.html?ship=cruiser&hull=sheet`
 shows the old pieces to compare. Test: `test/hull-glb.test.ts`.
 
+**A ship breaks into her own hull** (`src/view/wreck.ts`): when the last blast goes, her model is swapped for three to five
+scorched pieces cut from it, which drift apart for 90 seconds among scraps in her side's colours. At most ten wrecks are up
+at once. Test: `test/wreck.test.ts`.
+
 **Explosions:** read off the sim's own events (`boom`, `torphit`, `bigboom` in `w.fx`), so the sim stays seeded and
 DOM-free; the scatter is the view's own, seeded by the event's number, so a replay blows up the same way. A fighter
 pops (a flash, sparks, two splinters, as big beside it as the craft are drawn at that zoom); a torpedo hit throws a
@@ -341,8 +345,10 @@ The game plays each scene once a run at its moment (`beat()` in `src/story/mount
 
 People are dressed from `src/story/wardrobe.json`, one uniform per rank per side
 ([how to re-dress someone](public/assets/README.md#wardrobe)). Until a person has a GLB, `src/story/crew.ts` draws them:
-the shared human in the heroic build their `body` names, with their coat, rank and hat on its bones. They stand, breathe
-and walk by the second, so any second of a scene draws the same. `FACING` in `src/story/anchors.ts` says which way
+the shared human in the heroic build their `body` names, with their coat, rank and hat on its bones. `stance` on
+their `body` says how they stand (`src/story/stances.ts`: a hand is put at a place on their own body, so one stance fits
+every build) and `marks` what tells them apart across a room (`src/story/faces.ts`: a beard, a scar, glasses, what they
+carry). A stance lets go when they walk. They stand, breathe and walk by the second, so any second of a scene draws the same. `FACING` in `src/story/anchors.ts` says which way
 someone at an anchor looks. `bun run wardrobe lineup` shows everyone at one height line.
 
 | Scene | When |
@@ -359,17 +365,17 @@ someone at an anchor looks. `bun run wardrobe lineup` shows everyone at one heig
 | `their-wave` | the first of their reinforcements comes through |
 | `sovereign-arrives`, then `core-arrival` | the Sovereign drops in at the Core, and the Director gives the order |
 | `the-pass` | the Sovereign is gone after the pass |
-| `drill-lesson` | your first battle as a Recruit (systems 1 and 2): Chief Dane, your drill instructor |
-| `leapfrog` | your first battle as an Instructor in training (systems 3 and 4): you outrank Chief Dane now |
+| `drill-lesson` | your first battle, as a Recruit: Chief Dayne, your drill instructor |
+| `leapfrog` | your first battle as an Officer (Corvanth, or Datrino if you skipped it): you outrank Chief Dayne now |
 | `blackwing` | your first battle at the Core: Fleet Admiral Brann makes you a Blackwing strategist |
 | `byrne-book` | the second system: your first destroyer lost, Fleet Admiral Brann fighting by the book |
 | `corvanth-question` | Corvanth, ten seconds into your first battle there: Captain Ilse Marrow, your flag captain, asks what you see |
-| `datrino-broadcast` | the jump into the fourth system: the Vox of Lumaria (the Speaker's wardrobe) to every ship |
+| `datrino-broadcast` | the jump into the fourth system: the Vox of Lumaria (`cast.speaker` in the wardrobe) to every ship |
 | `datrino-right-call` | the fourth system, their first wing down: the flag captain calls the carrier's next move |
 | `last-breath-1`, `-2` | "The Last Breath", the Core's finale: the Morrow, eleven years ago, then the cat in the corner, before the Core's line |
-| `last-breath-3` | the Speaker's own ship in reach: a white flag |
+| `last-breath-3` | the Vox's own ship in reach: a white flag |
 | `last-breath-4` | her hull under 60%: everything both sides have, and the *Resolute* |
-| `the-long-run` | the Speaker's ship sunk (not boarded, not jumped): the chase that ends her |
+| `the-long-run` | the Vox's ship sunk (not boarded, not jumped): the chase that ends her |
 | `alkatra`, `byrne`, `corvanth`, `datrino` | each system's film, before its first battle, after the career scene (`SYSTEM_FILM` in `src/names.ts`) |
 | `our-end` | your flagship lost in the chase, which ends it |
 | `the-armada` | the chase ends "In command", after `last-order` |
@@ -385,10 +391,15 @@ stands behind the Admiral; from Corvanth on the window is his. To change what an
 `scenes/<name>.json` (`at` is the second it starts). `Staging.ranks` is a fleet of hundreds (`src/cinema/ranks.ts`), and
 `?film=the-war` plays the levels and the win in a row.
 
-**Your career:** one step per stretch of the chase (`CAREER` in `src/names.ts`): Recruit, Instructor in training
-(combat engineer school), Blackwing strategist. Each step is a person in the wardrobe (`cast.recruit`, `cast.engineer`,
+**Your career:** a rank a system (`RANKS` in `src/names.ts`): Recruit, Strategist, Officer, Leader, Commander. The
+uniforms and their scenes come in three steps (`CAREER`): recruit, combat engineer, Blackwing. Each step is a person in the wardrobe (`cast.recruit`, `cast.engineer`,
 `cast.strategist`) with one uniform, and fills the `cast.commander` slot in every scene while it holds. A chase's
 debrief shows the rank and that uniform. Test: `test/career.test.ts`.
+
+**The Commander is never seen face on:** from behind, over the right shoulder, or on whoever is being spoken to.
+The camera keeps within 40 degrees of straight behind their head, so they turn (a zero `move` clip) to whoever they talk to.
+`bridge.flag.turned` and `bridge.aside.turned` face the table's far side, for someone who talks to the Commander. The
+scenes held to it are `BEHIND` in `test/scenes.test.ts`; the three career scenes wait on #8672.
 
 Any key or a click skips. The battle waits under a scene: no time builds up while it plays, and
 `fleetCommander.run()` stops where one starts. One that would start while another plays waits for its next moment.
@@ -444,12 +455,15 @@ her thrusters. A flight's `quiet` puts its drives out.
 **Hazards** (`hazards.ts`, `?film=dead-water`): a black hole that bends what is behind it, clouds with lightning, solar
 flares that blind the lens, and old mines that wake and follow.
 
+**Film ships** (`ships/`, `fine.ts`) are built in the page, not fetched. A film wears them for everybody once the owner has approved
+it in them: its id goes in `APPROVED` (now only `alkatra`). `?ships=new` puts them on in every film, to look at. Battles never wear them.
+On a phone, or a machine that draws in software (`ships/lean.ts`), only the plainer level of each is built, with smaller tiles, and it is freed when the film is left.
+
 **Every shot leaves a real gun** (`mounts.ts`). Each volley's `from: { on }` goes to the nearest turret, rail, missile bay or
 guard gun seated on that hull, with its power trunk and capacitors behind it. `ready` is the second a ship's other guns come
 round and its bay doors open. `test/steady.test.ts` fails if a round starts where no ship or craft is.
 
-**They fight far off.** Ships are thousands of units apart, so a hair at the gun is a mile at the target: `stray` starts a beam
-off its mark and walks it on. `fast` is a round's speed when the range is long. A camera that crosses the gap at speed draws
+**They fight far off.** Ships are thousands of units apart, and a beam is one steady line on its mark. `fast` is a round's speed when the range is long. A camera that crosses the gap at speed draws
 streaks. **A ship that sneaks goes in on `edge`**: bow on and rolled like a blade, dark, in line astern.
 
 **Ships are steady.** `along()` never overshoots a point, and the same test fails on a jump or a spin between two frames.
@@ -513,7 +527,7 @@ cues. Test: `test/sound-journey.test.ts`.
 | `src/sim/ai.ts` | the Liberation admiral and its tempers, the captains that run a ship and its wings (the Liberation's in their temper's shape), and `autoCommander` (a by-the-book player for tests, the menu and an empty seat) |
 | `src/sim/earned.ts`, `src/view/earned.ts` | earned plays: what each level opens and lends, the save, and each play as a card (open, locked, new) |
 | `src/sim/levels.ts` | the levels: each one a battle built as data, the line it teaches, and its intended play as a brain (the test plays it to a win, and a fleet with no orders to a loss) |
-| `src/sim/theater.ts` | the Theater: sensors and the fog (rifts, heat shear, pings, firing gives you away outside a rift), mines, strongpoints paying supply, thermal sensors, the Pyre system. Gravity wells are `wellAt` in `world.ts`. |
+| `src/sim/theater.ts` | the Theater: sensors and the fog (rifts, heat shear, pings, firing gives you away outside a rift), mines, strongpoints paying supply, thermal sensors, the Alkatra system. Gravity wells are `wellAt` in `world.ts`. |
 | `src/view/fog.ts`, `minimap.ts` | the fog of war over the table (explored, seen, the veils) and the minimap |
 | `src/sim/scenarios.ts` | the battles: the assault on a base, a picket, a strike on a half-built base, the Armada |
 | `src/sim/alkatra.ts`, `src/view/calls.ts`, `src/view/rocks.ts` | Alkatra: the three calls, the three covers, their captain and the wings kept home; its strip, drawn plays and lines on the table; its asteroid belt (a look only). `scripts/calls.ts` is its balance table (DESIGN.md, "The call") |

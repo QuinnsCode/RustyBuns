@@ -41,7 +41,7 @@ export function plan(files: string[]): Plan {
   for (const f of files.filter((f) => !ignored(f))) {
     const [dir = "", name = ""] = f.split("/");
     // the patches applied when the release is unpacked, the pinned release, and the dependencies: from clean
-    if (/^(package\.json|bun\.lock)$/.test(f) || /^scripts\/(rustybunsify|release|board|briefs|floorguard|hooktokens)\.ts$/.test(f)
+    if (/^(package\.json|bun\.lock)$/.test(f) || /^scripts\/(rustybunsify|release|board|briefs|floorguard|hooktokens|models)\.ts$/.test(f)
       || f === "checks/patch.ts" || f === "power/patch.ts" || f === "triage/tools.ts" || dir === "shim") full = true;
     // the skin and the codeSplitter tiles share a chunk (rustybunsify.ts's sharedBuild), so they are built together
     else if (dir === "druids") { stages.add("skin"); stages.add("pages"); }

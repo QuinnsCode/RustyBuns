@@ -119,7 +119,7 @@ mountControls({
 // Painted after the cog mounts, so the Controls card gets its strip too.
 paintPoster(todAt(new Date().getHours()));
 // The front card is today's permit: the same typed line as a round's citation, numbered for the day.
-$("front-permit").innerHTML = permitLine(new Date().toDateString(), "Good in all 63 parks");
+$("front-permit").innerHTML = permitLine(new Date().toDateString(), `Good in all ${PARKS.length} parks`);
 const serverNow = () => Date.now() + (session?.offset ?? 0);
 const send = (m: Msg) => session?.send(m);
 const nameOf = (v: View, id: string) => v.players.find((p) => p.id === id)?.name ?? "someone";

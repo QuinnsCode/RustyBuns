@@ -66,6 +66,7 @@ h2 { font: 600 calc(1.2 * var(--rem, 1rem))/1.1 var(--silk); margin: 0; }
 /* the logo menu beside it names the page; the heading stays for screen readers */
 .page-name h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .page-name .room-back { padding: calc(6 * var(--u, 1px)) calc(12 * var(--u, 1px)); border-radius: calc(999 * var(--u, 1px)); background: var(--qs-main); color: var(--qs-on-main); font-weight: 600; font-size: calc(.8 * var(--rem, 1rem)); text-decoration: none; white-space: nowrap; }
+.page-name .room-back svg { display: none; }
 .transport, .desk-sound, .desk-live { display: flex; align-items: center; gap: calc(10 * var(--u, 1px)); min-width: 0; color: var(--ink); font: calc(14 * var(--u, 1px))/1.45 var(--body); }
 .transport { flex: 1; justify-content: safe center; }
 .transport > * { flex: none; }
@@ -84,6 +85,20 @@ h2 { font: 600 calc(1.2 * var(--rem, 1rem))/1.1 var(--silk); margin: 0; }
 /* the bar's level is the bars alone; its numbers and the limiter's lamp are in the menu */
 .desk-live .meter :is(.readout, .lamp:not(.warn)) { display: none; }
 .desk-live .panic { flex: none; white-space: nowrap; }
+/* a phone's bar: the way in is a symbol with the sesh's dot on its corner, every button keeps its 44px, and the sesh's
+   name is what gives way */
+@media (max-width: 480px) {
+  body .qs-shell.has-menu:has(> .qs-mid > .page-name) { grid-template-columns: minmax(var(--qs-ctl), 1fr) auto auto; }
+  .page-name .room-back { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border-radius: 12px; }
+  .page-name .room-back svg { display: block; }
+  .page-name .room-back span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .page-name:has(.room-back) { position: relative; }
+  .page-name:has(.room-back) .dot { position: absolute; top: -2px; right: -2px; box-shadow: 0 0 0 2px var(--qs-panel); pointer-events: none; }
+  .qs-shell:has(.page-name) .qs-logo-menu > svg { display: none; }
+  .qs-shell:has(.page-name):has(#q-load[data-show]) .qs-logo-menu { padding: 0; }
+  .qs-shell:has(.page-name) #q-load[data-show] { width: 5ch; height: 44px; padding: 0 5px; border-radius: 12px; }
+  .desk-live { gap: 8px; }
+}
 /* a phone's width: All off keeps its room and the level is in the menu alone */
 @media (max-width: 480px) { .desk-live .meter { display: none; } .desk-live .panic { padding: 0 calc(8 * var(--u, 1px)); } .desk-sound .meter .bars { width: calc(64 * var(--u, 1px)); } .desk-sound .meter .fill { background-size: calc(64 * var(--u, 1px)) 100%; } }
 .transport :is(.play, .rec) { min-width: 0; padding: 0 calc(14 * var(--u, 1px)); }
@@ -480,7 +495,7 @@ body:has(.gate) :is(.lesson-ask, .lesson-menu).lesson-float { display: none; }
   .track { flex: none; }
   .track .kind, .track .ms { display: none; }
   .center { padding: calc(8 * var(--u, 1px)) calc(8 * var(--u, 1px)) 0; }
-  .chat, .chat-tab { bottom: calc(72 * var(--u, 1px)); }
+  #chat-open { bottom: calc(72 * var(--u, 1px)); }
   .ops, .voice { grid-template-columns: 1fr; }
   .keys-bar { grid-template-columns: 1fr; }
   .out { margin-left: 0; }
@@ -533,8 +548,8 @@ body:has(.gate) :is(.lesson-ask, .lesson-menu).lesson-float { display: none; }
 .xy .axis { position: absolute; font: 600 calc(.6 * var(--rem, 1rem)) var(--silk); letter-spacing: .06em; text-transform: uppercase; color: var(--dim); pointer-events: none; }
 .xy .axis.up { left: calc(6 * var(--u, 1px)); top: calc(4 * var(--u, 1px)); }
 .xy .axis.across { right: calc(6 * var(--u, 1px)); bottom: calc(4 * var(--u, 1px)); }
-/* four studio knobs a card, the desk's (desk-knob.css) at card size */
-.perf-col .desk-knobs { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: calc(4 * var(--u, 1px)) calc(2 * var(--u, 1px)); }
+/* three studio knobs a card, the desk's (desk-knob.css) at card size */
+.perf-col .desk-knobs { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: calc(4 * var(--u, 1px)) calc(2 * var(--u, 1px)); }
 .perf-col .desk-dial { width: calc(36 * var(--u, 1px)); height: calc(36 * var(--u, 1px)); }
 .perf-col .desk-knob .desk-label, .perf-col .desk-knob .desk-val { font-size: calc(.62 * var(--rem, 1rem)); white-space: nowrap; }
 .perf-col .desk-knob .desk-val { color: var(--ink); font-variant-numeric: tabular-nums; }
@@ -577,37 +592,22 @@ body:has(.gate) :is(.lesson-ask, .lesson-menu).lesson-float { display: none; }
 .signup input, .lock input { flex: 1; min-width: 0; padding: calc(8 * var(--u, 1px)); background: var(--raised); color: var(--ink); border: 1px solid var(--edge); border-radius: calc(4 * var(--u, 1px)); }
 .lock input { min-width: 8em; }
 
-/* Chat: docked bottom right, above the status bar; under the gate, so audio starts first. */
-.chat, .chat-tab { position: fixed; right: calc(76 * var(--u, 1px)); bottom: calc(56 * var(--u, 1px)); z-index: 8; }
-.chat { display: flex; flex-direction: column; max-height: calc(100dvh - calc(96 * var(--u, 1px))); width: calc(300 * var(--u, 1px)); max-width: calc(100vw - calc(32 * var(--u, 1px))); background: var(--panel); border: 1px solid var(--edge); border-radius: calc(8 * var(--u, 1px)); box-shadow: 0 calc(8 * var(--u, 1px)) calc(28 * var(--u, 1px)) var(--shade); }
-.chat.wide { width: calc(480 * var(--u, 1px)); }
-.chat-grip { position: relative; z-index: 1; height: calc(12 * var(--u, 1px)); margin-bottom: calc(-6 * var(--u, 1px)); cursor: ns-resize; border-radius: calc(8 * var(--u, 1px)) calc(8 * var(--u, 1px)) 0 0; touch-action: none; }
-.chat-grip::after { content: ""; display: block; width: calc(36 * var(--u, 1px)); height: calc(3 * var(--u, 1px)); margin: calc(3 * var(--u, 1px)) auto 0; border-radius: calc(2 * var(--u, 1px)); background: var(--edge); }
-.chat-grip:hover::after { background: var(--dim); }
-.chat-head { display: flex; align-items: center; gap: calc(4 * var(--u, 1px)); padding: calc(4 * var(--u, 1px)) calc(6 * var(--u, 1px)) calc(6 * var(--u, 1px)) calc(10 * var(--u, 1px)); border-bottom: 1px solid var(--edge); }
-.chat-name { min-width: 0; width: 12ch; flex: 0 1 auto; padding: calc(3 * var(--u, 1px)) calc(6 * var(--u, 1px)); border: 1px solid transparent; border-radius: calc(4 * var(--u, 1px)); background: transparent; font: 600 calc(.95 * var(--rem, 1rem)) var(--silk); letter-spacing: .03em; }
-.chat-name:hover, .chat-name:focus { border-color: var(--edge); background: var(--bg); }
-.chat-host { font: 600 calc(.7 * var(--rem, 1rem))/1 var(--silk); letter-spacing: .06em; text-transform: uppercase; color: var(--warn); }
 .icon-btn { display: inline-grid; place-items: center; padding: calc(4 * var(--u, 1px)); border-color: transparent; }
 .icon { display: block; }
-.chat-log { flex: 1; min-height: 0; overflow-y: auto; margin: 0; padding: calc(6 * var(--u, 1px)) calc(10 * var(--u, 1px)); list-style: none; font-size: calc(.88 * var(--rem, 1rem)); overscroll-behavior: contain; }
-.chat-log li { display: grid; grid-template-columns: 1fr auto auto; column-gap: calc(6 * var(--u, 1px)); align-items: baseline; padding: calc(3 * var(--u, 1px)) 0; }
-.chat-log li > .chat-who { grid-column: 1 / -1; font: 600 calc(.8 * var(--rem, 1rem))/1.2 var(--silk); letter-spacing: .03em; }
-.chat-log li > .chat-text, .chat-log li > .dim:not(time) { overflow-wrap: anywhere; white-space: pre-wrap; }
-.chat-log time { font-size: calc(.72 * var(--rem, 1rem)); }
-.chat-log li.deleted { font-style: italic; }
-.chat-del { opacity: 0; padding: calc(2 * var(--u, 1px)); }
-.chat-log li:hover .chat-del, .chat-del:focus-visible { opacity: 1; }
-@media (hover: none) { .chat-del { opacity: .7; } }
-.chat-empty { display: block !important; padding: calc(12 * var(--u, 1px)) 0; text-align: center; }
-.chat-say { display: flex; gap: calc(4 * var(--u, 1px)); padding: calc(6 * var(--u, 1px)); border-top: 1px solid var(--edge); }
-.chat-say input { flex: 1; min-width: 0; padding: calc(6 * var(--u, 1px)) calc(8 * var(--u, 1px)); border: 1px solid var(--edge); border-radius: calc(4 * var(--u, 1px)); background: var(--bg); }
-.chat-tab { display: grid; place-items: center; width: calc(44 * var(--u, 1px)); height: calc(44 * var(--u, 1px)); border: 1px solid var(--edge); border-radius: 50%; background: var(--panel); box-shadow: 0 calc(4 * var(--u, 1px)) calc(16 * var(--u, 1px)) var(--shade); }
-.chat-tab:hover { background: var(--raised); }
-.chat-badge { position: absolute; top: calc(-4 * var(--u, 1px)); right: calc(-4 * var(--u, 1px)); min-width: calc(18 * var(--u, 1px)); height: calc(18 * var(--u, 1px)); padding: 0 calc(5 * var(--u, 1px)); border-radius: calc(9 * var(--u, 1px)); background: var(--hot); color: var(--on-hot); font: 600 calc(.72 * var(--rem, 1rem))/calc(18 * var(--u, 1px)) var(--body); text-align: center; }
-@media (max-width: 760px) {
-  .chat, .chat.wide { right: calc(16 * var(--u, 1px)); left: calc(16 * var(--u, 1px)); width: auto; }
+
+/* The sesh's chat box (studio/chat-box.ts): bottom right above the status bar; under the gate, so audio starts first.
+   It is drawn in the studio's colour names: here they are the desk's. */
+#chat, #chat-open, #chat-peek { --sheet: var(--panel); --well: var(--bg); --line: var(--edge); --hot-ink: var(--hot-text); }
+#chat { z-index: 8; box-shadow: 0 calc(8 * var(--u, 1px)) calc(28 * var(--u, 1px)) var(--shade); }
+#chat-open { position: fixed; z-index: 8; right: calc(76 * var(--u, 1px)); bottom: calc(56 * var(--u, 1px)); display: grid; place-items: center; width: max(44px, calc(44 * var(--u, 1px))); height: max(44px, calc(44 * var(--u, 1px))); padding: 0; border: 1px solid var(--edge); border-radius: 50%; background: var(--panel); color: var(--ink); }
+#chat-open:hover { background: var(--raised); }
+#chat-open[hidden], #chat-open[aria-expanded="true"] { display: none; }
+#chat-peek { z-index: 8; top: auto; right: calc(76 * var(--u, 1px)); bottom: calc(108 * var(--u, 1px)); }
+@media (min-width: 521px) and (min-height: 521px), (min-width: 521px) and (pointer: fine) {
+  #chat { right: calc(76 * var(--u, 1px)); bottom: calc(56 * var(--u, 1px)); }
 }
+/* a sheet covers the tools it slides over */
+@media (max-width: 520px), (pointer: coarse) and (max-height: 520px) { #chat { z-index: 40; } }
 
 /* Shape: the master EQ */
 /* Shape's own look is src/ui/shape.css, which Shape.tsx brings wherever it opens */
@@ -802,7 +802,8 @@ body:has(.gate) :is(.lesson-ask, .lesson-menu).lesson-float { display: none; }
   .rail { gap: 0; justify-content: space-between; padding-right: 60px; }
   /* the devices are the panel bar's, right above */
   .rail-gap, .rail-gap ~ .rail-btn { display: none; }
-  .chat-tab { right: 6px; bottom: 6px; border-radius: 12px; box-shadow: none; }
+  #chat-open { right: 6px; bottom: 6px; border-radius: 12px; }
+  #chat-peek { right: 6px; bottom: 58px; }
 }
 /* a phone on its side: everything round the grid gives it the height */
 @media (max-height: 500px) {
@@ -814,7 +815,7 @@ body:has(.gate) :is(.lesson-ask, .lesson-menu).lesson-float { display: none; }
   .center > .toolbar > * { flex: none; }
   .rail { padding: 4px 0 52px; }
   .rail-btn { height: 38px; }
-  .chat-tab { right: calc(8px + env(safe-area-inset-right)); }
+  #chat-open { right: calc(8px + env(safe-area-inset-right)); }
   .lesson-ask.lesson-float { display: none; }
   .panel { margin: 0 -8px; }
   .panel-bar { min-height: 36px; padding: 0 8px; }

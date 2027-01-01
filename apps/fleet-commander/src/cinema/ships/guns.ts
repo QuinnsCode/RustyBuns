@@ -6,6 +6,7 @@
 // `foot` is bolted to the deck, `head` turns on it, `arms` tilt about the hinge, and `slide` is what runs back through
 // the arms when it fires (`firing.ts` says how far). Metres of a full-size mount: x the way it points, y up.
 import * as THREE from "three";
+import { lean } from "./lean.ts";
 import { Kit, type P, type Plating, type Quad, type Solid, add, away } from "./kit.ts";
 import type { Works } from "./specs.ts";
 
@@ -279,7 +280,7 @@ const GUNS: { readonly [W in Works]: Draw } = {
 
 /** Its power on the way out to it, laid along `path` on the deck: a tray of cables under bolted covers. `up` is -1 on the belly. */
 export function trunk(path: readonly P[], size: number, up: 1 | -1): THREE.BufferGeometry | null {
-  const k = new Kit(path.length * 5 + 3, 2); k.unit = size;
+  const k = new Kit(path.length * 5 + 3, lean() ? 1 : 2); k.unit = size;
   for (let i = 0; i + 1 < path.length; i++) {
     const a = path[i]!, b = path[i + 1]!, d: P = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], l = Math.hypot(...d); if (l < 4 || Math.abs(d[1]) > 70 * size) continue;
     const u: P = [d[0] / l, d[1] / l, d[2] / l], flat = Math.hypot(u[0], u[2]) || 1, v: P = [-u[2] / flat, 0, u[0] / flat], n: P = [(-u[1] * u[0]) / flat * up, flat * up, (-u[1] * u[2]) / flat * up], f = { u, n, v }, s = size, at = (t: number, y: number, o: number) => add(add(add(a, u, t * l), n, y * s), v, o * s);
@@ -290,18 +291,19 @@ export function trunk(path: readonly P[], size: number, up: 1 | -1): THREE.Buffe
 }
 /** What fills the gap under a mount where the deck falls away from it, `deep` metres of a full-size one. */
 export function plinth(works: Works, size: number, deep: number): THREE.BufferGeometry | null {
-  const k = new Kit(23, 2), r = FOOT[works] * 1.14; k.unit = size;
+  const k = new Kit(23, lean() ? 1 : 2), r = FOOT[works] * 1.14; k.unit = size;
   if (works === "bay") for (const s of [1, -1]) { k.block("dark", 0, 2 - deep / 2, s * 66, 226, deep + 8, 14, 1); k.block("dark", s * 108, 2 - deep / 2, 0, 14, deep + 8, 130, 1); }
   else { k.lathe("armour", [0, -deep - 6, 0], [0, 1, 0], [[0, r * 1.05], [deep, r * 1.05], [deep + 6, r * 0.99], [deep + 6, 0]], 40, { ao: [0.4, 0.9, 1, 1] }); round(12, (c, s) => k.box("dark", [c * r * 1.05, -deep - 6, s * r * 1.05], { u: [c, 0, s], n: [0, 1, 0], v: [-s, 0, c] }, [r * 0.05, deep + 2, r * 0.03], 0.5)); }
   return k.geometry().get("solid") ?? null;
 }
 /** What holds the next shot, beside the gun: a rack of cells with their coolers, standing at 0. */
-export function bank(size: number): THREE.BufferGeometry { const k = new Kit(17, 2); k.unit = size; k.block("dark", 0, 2, 0, 66, 6, 44, 0.8); for (let i = 0; i < 4; i++) { k.block(i === 2 ? "armour" : "metal", (i - 1.5) * 15.4, 12, 0, 13, 18, 36, 0.9); k.block("dark", (i - 1.5) * 15.4, 22, 0, 4, 4, 30, 0.4); } for (const z of [-19, 19]) k.block("dark", 0, 14, z, 64, 3, 3, 0.4); hose(k, [-30, 14, 20], [30, 14, 20], 1.4, 5); const g = k.geometry().get("solid"); if (!g) throw new Error("an empty bank"); return g; }
+const banks = new Map<number, THREE.BufferGeometry>();
+export function bank(size: number): THREE.BufferGeometry { const had = banks.get(size); if (had) return had; const k = new Kit(17, lean() ? 1 : 2); k.unit = size; k.block("dark", 0, 2, 0, 66, 6, 44, 0.8); for (let i = 0; i < 4; i++) { k.block(i === 2 ? "armour" : "metal", (i - 1.5) * 15.4, 12, 0, 13, 18, 36, 0.9); k.block("dark", (i - 1.5) * 15.4, 22, 0, 4, 4, 30, 0.4); } for (const z of [-19, 19]) k.block("dark", 0, 14, z, 64, 3, 3, 0.4); hose(k, [-30, 14, 20], [30, 14, 20], 1.4, 5); const g = k.geometry().get("solid"); if (!g) throw new Error("an empty bank"); banks.set(size, g); return g; }
 
 /** The barrel of a gun the ship is built round: it never turns, so all there is of it is what runs back. The hull holds
  *  the rest. Drawn on the ship's own lines, then put in the frame every gun has, for a mount of `size` whose foot is at `foot`. */
 export function slung(size: number, foot: P): THREE.BufferGeometry | null {
-  const k = new Kit(31, 2), y = foot[1] + HINGE.horn * size, end = foot[0] + ENDS.horn[0]![0] * size;
+  const k = new Kit(31, lean() ? 1 : 2), y = foot[1] + HINGE.horn * size, end = foot[0] + ENDS.horn[0]![0] * size;
   sleeve(k, y, 0, end - 552, end - 106, 50, 38, 9, { coat: "haze", stages: true }); muzzle(k, y, 0, end - 114, end - 2, 62, 25, 4);
   // What it slides in on, and the shoes it rides the rails with.
   k.tube("metal", [end - 760, y, 0], [end - 552, y, 0], 40, 40, 32, true);
@@ -314,6 +316,6 @@ const made = new Map<string, Gun>();
 /** One kind of gun as `size` of the full thing, drawn once: its paint, bolts and wear stay the size they are. */
 export function gun(works: Works, size: number): Gun {
   const key = `${works}-${size}`, had = made.get(key); if (had) return had;
-  const lay = (draw: ((k: Kit) => void) | undefined) => { if (!draw) return null; const k = new Kit(works.length * 7 + 3, 2); k.unit = size; draw(k); return k.geometry().get("solid") ?? null; }, d = GUNS[works], one: Gun = { foot: lay(d.foot)!, head: lay(d.head), arms: lay(d.arms), slide: lay(d.slide), leaf: lay(d.leaf) };
+  const lay = (draw: ((k: Kit) => void) | undefined) => { if (!draw) return null; const k = new Kit(works.length * 7 + 3, lean() ? 1 : 2); k.unit = size; draw(k); return k.geometry().get("solid") ?? null; }, d = GUNS[works], one: Gun = { foot: lay(d.foot)!, head: lay(d.head), arms: lay(d.arms), slide: lay(d.slide), leaf: lay(d.leaf) };
   made.set(key, one); return one;
 }

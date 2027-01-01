@@ -19,6 +19,7 @@ export const ZONE_FILES: Record<string, () => Promise<{ default: unknown }>> = {
   "capitol-reef": () => import("./zones/capitol-reef.json"),
   "carlsbad-caverns": () => import("./zones/carlsbad-caverns.json"),
   "channel-islands": () => import("./zones/channel-islands.json"),
+  "chiricahua": () => import("./zones/chiricahua.json"),
   "congaree": () => import("./zones/congaree.json"),
   "crater-lake": () => import("./zones/crater-lake.json"),
   "cuyahoga-valley": () => import("./zones/cuyahoga-valley.json"),

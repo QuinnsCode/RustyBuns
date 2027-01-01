@@ -432,7 +432,7 @@ export type Live =
    * Their guitar is plugged into this track (-1: straight in, no amp), or unplugged (null): its sound comes by WebRTC
    * (src/guitar.ts). `mic`: it's their voice, from the vocal booth's mic, straight in.
    */
-  | { t: "guitar"; track: number | null; mic?: boolean; rig?: BoardRig }
+  | { t: "guitar"; track: number | null; mic?: boolean; rig?: BoardRig; /** The saved setup in the room it goes through (an added thing's key). */ setup?: string }
   /**
    * Their own plugin (a CLAP the desktop app hosts, src/engine/plugins.ts) voices this track, named so others can see what
    * it is, or stopped (null). Nobody else has the plugin: they keep that track quiet and hear its sound in slices (below).
@@ -483,7 +483,7 @@ const LIVE: Guard<Exclude<Live, DeckSay | DeckPress | MixSay>>[] = [
   BODY,
   obj({ t: tag("go"), to: arr(num(-FIELD_M, FIELD_M), 2, { min: 2 }), yaw: opt(num(-Math.PI * 2, Math.PI * 2)), run: opt(bool()) }),
   obj({ t: tag("wear"), avatar: (v: unknown) => cleanAvatar(v) ?? bad("an avatar"), name: str(40, { min: 0, dflt: "" }) }),
-  obj({ t: tag("guitar"), track: nul(int(-1, TRACKS - 1)), mic: opt(bool()), rig: opt(BoardRig) }),
+  obj({ t: tag("guitar"), track: nul(int(-1, TRACKS - 1)), mic: opt(bool()), rig: opt(BoardRig), setup: opt(str(32)) }),
   obj({ t: tag("plugin"), track: TRACK, name: nul(str(500)) }),
   obj({ t: tag("pa"), on: bool(), name: opt(str(120, { min: 0 })) }),
   obj({ t: tag("rec"), on: bool(), b: STAMP, a: opt(STAMP) }),

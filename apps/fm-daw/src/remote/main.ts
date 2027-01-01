@@ -28,7 +28,7 @@ await eq.ready;
 const token = () => { const l = eq.login(); return l && eq.fresh(l, 5_000) ? l.token : null; };
 keepScheme({ token }); // the tracks in your colour scheme (src/scheme.ts)
 // the shared bar (shell.ts), slim as on a phone: the line's dot in the name slot, settings, the account
-const shell = mountShell({ slim: true, search: "Search the remote", account: false, eq });
+const shell = mountShell({ page: "remote", slim: true, search: "Search the remote", account: false, eq });
 shell.slot("name").append($("net"));
 shell.you.add("controls", { name: "Follow my seat", line: () => "The remote shows your own seat again", run: () => { shell.you.close(); picked = null; draw(); } });
 // eqosys opens in a small window beside the remote (sign in, or make an account there); the remote stays on this room,

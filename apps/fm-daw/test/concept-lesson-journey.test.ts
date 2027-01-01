@@ -111,7 +111,7 @@ test.skipIf(!hasChrome)("an address that names no lesson says so and links back"
     await waitFor(tab, "the page", "!!document.querySelector('.lc-missing')", 30_000, undefined, 100);
     expect(await tab.eval<boolean>("qlearn.state().ready")).toBe(false);
     expect(await tab.eval<string>(`document.querySelector("h1").textContent`)).toBe("No lesson here");
-    expect(await tab.eval<string>(`document.querySelector(".lc-missing a").getAttribute("href")`)).toBe("/door.html");
+    expect(await tab.eval<string>(`document.querySelector(".lc-missing a").getAttribute("href")`)).toBe("/green-room");
   } finally { await tab.close(); }
 });
 
@@ -151,7 +151,7 @@ test.skipIf(!hasChrome)("a lesson whose text doesn't arrive says so, keeps Cmd+K
     // the frame from the lesson's head still names it, and says plainly what went wrong
     expect(await page<string>(`document.querySelector(".lc-failed h1").textContent`)).toBe("Ohm's law and power");
     expect(await page<string>(`document.querySelector(".lc-failed-say").textContent`)).toBe("This lesson didn't load. Try again.");
-    expect(await page<string>(`document.querySelector(".lc-failed-row a").getAttribute("href")`)).toBe("/door.html");
+    expect(await page<string>(`document.querySelector(".lc-failed-row a").getAttribute("href")`)).toBe("/green-room");
     expect(await page<boolean>(`!!document.querySelector(".rb-pal-btn") && qlearn.state().failed`)).toBe(true);
     expect(await page<boolean>("qlearn.state().ready")).toBe(false);
     // the connection is back: Try again loads the lesson

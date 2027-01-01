@@ -1,5 +1,5 @@
 import { test, expect } from "bun:test";
-import { arm, armPlugin, ccValue, learnState, onCc, setLearning } from "../src/ui/learn.ts";
+import { arm, armPlugin, armTone, ccValue, learnState, onCc, setLearning } from "../src/ui/learn.ts";
 import { P, RANGES } from "../src/engine/params.ts";
 
 test("MIDI learn: touch a slider, move a knob, and that knob drives it; the old pairing for that CC goes", () => {
@@ -11,6 +11,17 @@ test("MIDI learn: touch a slider, move a knob, and that knob drives it; the old 
   expect(onCc(74, 0.5)).toEqual({ i: P.FOLD, v: 0.5 });
   expect(learnState().map.filter((m) => m.cc === 74)).toHaveLength(1);
   expect(onCc(21, 0.5)).toBeNull(); // unmapped
+});
+
+test("MIDI learn takes the Tone knob: the middle of the controller's knob is twelve o'clock, and a hi-cut learned before stays its own", () => {
+  setLearning(true);
+  arm(P.HICUT, false, "Cut");
+  onCc(40, 0);
+  armTone();
+  onCc(41, 0);
+  setLearning(false);
+  expect([0, 63, 64, 127].map((v) => onCc(41, v / 127))).toEqual([{ tone: -1 }, { tone: 0 }, { tone: 0 }, { tone: 1 }]);
+  expect(onCc(40, 0.5)).toEqual({ i: P.HICUT, v: 0.5 });
 });
 
 test("a log slider's knob follows the slider's travel", () => {

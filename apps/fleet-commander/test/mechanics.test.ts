@@ -84,7 +84,7 @@ function slingshot(route: "rim" | "straight" | "wide") {
   return (seed: number) => {
     const w = world(seed, 300);
     w.field = field();
-    w.field.wells.push({ kind: "planet", name: "Vael", x: 0, z: 0, core: 420, r: 1800, pull: 14 });
+    w.field.wells.push({ kind: "planet", name: "Byrne", x: 0, z: 0, core: 420, r: 1800, pull: 14 });
     rim(w, "corvette", 0, 90000);
     const s = navy(w, [], -2600, 300), R = route === "rim" ? 700 : 1500;
     const arc = [150, 120, 90, 60, 30].map((a) => ({ x: dm.cos((a * Math.PI) / 180) * R, z: dm.sin((a * Math.PI) / 180) * R }));

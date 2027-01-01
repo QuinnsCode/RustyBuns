@@ -1,12 +1,9 @@
-// The seeded rolls that decide who lives in a den, with no imports, so the room (src/net/dens.ts) checks a den against
+// The seeded rolls that decide who lives in a den, with nothing but the dice imported, so the room (src/net/dens.ts) checks a den against
 // the same rolls the page draws it from without carrying the world (#3700). world.ts and view.ts use these too.
+import { cellDice } from "@rustybuns/util/cell";
 
 /** A number in [0, 1) for a grid point and a salt: the world's one source of chance. */
-export function hash(x: number, y: number, s: number) {
-  let h = Math.imul(x | 0, 374761393) ^ Math.imul(y | 0, 668265263) ^ Math.imul(s, 1442695041);
-  h = Math.imul(h ^ (h >>> 13), 1274126177);
-  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
-}
+export const hash = cellDice;
 
 export const DEN = 200;          // metres across a den
 export const DEN_CHANCE = 0.4;   // of the dens on open, dry, playable ground, how many hold a creature
@@ -16,7 +13,7 @@ export const DEN_SALT = { holds: 41, who: 46, level: 47 } as const;
 /** Where den cell `cx, cz`'s creature circles: somewhere in the middle half of the cell. */
 export const denHead = (cx: number, cz: number): [number, number] => [(cx + 0.25 + 0.5 * hash(cx, cz, 42)) * DEN, (cz + 0.25 + 0.5 * hash(cx, cz, 43)) * DEN];
 
-/** Where each playable region stands on the road (world.ts `road`, which journey.test.ts holds this to): no imports here. */
+/** Where each playable region stands on the road (world.ts `road`, which journey.test.ts holds this to): nothing of the world is imported here. */
 const ROAD = [1, 2, 3, 5, 4, 6, 7, 8, 9];
 /** How strong the wild ones of region n are: a level either side of where its trail starts (journey.ts `baseLevel`,
  *  eight a place along the road), so a den's fight is worth having all the way down the road (#5973). */

@@ -8,7 +8,8 @@
 //   bun scripts/util-api.ts --copy guard http <dir>  copy shared modules (and the shared modules they import) into
 //                                                 another repo or app; they keep working as plain files
 //
-// The sides (packages/util/api.json): `shared` runs anywhere (page, Worker, Bun) and imports only shared modules;
+// The sides (packages/util/api.json, or a `// Side: shared` line in the module's own first comment, which a new module
+// uses so that two of them never edit the same line): `shared` runs anywhere (page, Worker, Bun) and imports only shared modules;
 // `web` needs a page; `server` needs a Worker or Bun. Web and server never import each other. `src/lab/` is the
 // wild end: anything goes there, no side, no lock, and nothing outside lab may import it.
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -45,14 +46,26 @@ export function importsOf(text: string): { local: string[]; other: string[] } {
   return { local: [...new Set(local)], other: [...new Set(other)] };
 }
 
+type Sides = Record<Side | "stable", string[]>;
+/** The side a module names in its own first comment: `// Side: shared`. */
+export const ownSide = (text: string): Side | undefined => {
+  const said = /^(?:\/\/.*\n)*?\/\/ Side: (\w+)\n/.exec(text)?.[1];
+  return SIDES.find((s) => s === said);
+};
+/** api.json's sides with each module's own added to them. One named in both places shows up twice, and is a problem. */
+export const allSides = (manifest: Sides, mods: Map<string, string>): Sides => {
+  const own = [...mods].map(([n, text]) => [n, ownSide(text)] as const), of = (s: Side) => [...manifest[s], ...own.flatMap(([n, at]) => (at === s ? [n] : []))];
+  return { stable: manifest.stable, shared: of("shared"), web: of("web"), server: of("server") };
+};
+
 /** Everything wrong with the sides: a module with none or two, a name that isn't a module, an import the wrong way. */
-export function sideProblems(manifest: Record<Side | "stable", string[]>, mods: Map<string, string>): string[] {
-  const out: string[] = [];
+export function sideProblems(listed: Sides, mods: Map<string, string>): string[] {
+  const out: string[] = [], manifest = allSides(listed, mods);
   const sideOf = new Map<string, Side>();
   for (const side of SIDES) for (const n of manifest[side]) {
     if (!mods.has(n)) out.push(`api.json: ${side} lists "${n}", which isn't a module in src/`);
     const had = sideOf.get(n);
-    if (had) out.push(`api.json: "${n}" is both ${had} and ${side}`);
+    if (had) out.push(had === side ? `"${n}" names its side twice: in api.json and in its own first comment` : `"${n}" is both ${had} and ${side}`);
     sideOf.set(n, side);
   }
   for (const n of manifest.stable) if (!sideOf.has(n)) out.push(`api.json: stable lists "${n}", which has no side`);
@@ -61,7 +74,7 @@ export function sideProblems(manifest: Record<Side | "stable", string[]>, mods: 
     if (!stable.has(m[1]!)) out.push(`src/${n}.ts is stable and re-exports all of ${m[1]}, so ${m[1]} is stable too: add it to stable in api.json`);
   for (const [n, text] of mods) {
     const side = sideOf.get(n);
-    if (!side) { out.push(`src/${n}.ts has no side: add it to shared, web or server in packages/util/api.json`); continue; }
+    if (!side) { out.push(`src/${n}.ts has no side: say where it runs in its first comment, \`// Side: shared\` (or web, or server)`); continue; }
     const { local, other } = importsOf(text);
     for (const o of other) {
       if (o.startsWith("./lab/")) out.push(`src/${n}.ts imports ${o}: lab is for trying things, so only lab may import lab`);
@@ -121,14 +134,14 @@ export function closure(want: string[], shared: Set<string>, mods: Map<string, s
 if (import.meta.main) {
   help(import.meta.path);
   const argv = process.argv.slice(2);
-  const manifest = Manifest(JSON.parse(readFileSync(join(PKG, "api.json"), "utf8")));
   const mods = modules();
+  const manifest = Manifest(JSON.parse(readFileSync(join(PKG, "api.json"), "utf8")));
   if (argv[0] === "--copy") {
     const dir = argv.at(-1), want = argv.slice(1, -1);
     if (!dir || !want.length) { console.error("usage: bun scripts/util-api.ts --copy <module ...> <dir>"); process.exit(1); }
     mkdirSync(dir, { recursive: true });
     let files: string[];
-    try { files = closure(want, new Set(manifest.shared), mods); } catch (e) { console.error(e instanceof Error ? e.message : e); process.exit(1); }
+    try { files = closure(want, new Set(allSides(manifest, mods).shared), mods); } catch (e) { console.error(e instanceof Error ? e.message : e); process.exit(1); }
     for (const n of files) copyFileSync(join(SRC, `${n}.ts`), join(dir, `${n}.ts`));
     console.log(`copied ${files.map((n) => `${n}.ts`).join(", ")} to ${dir}`);
     process.exit(0);

@@ -16,6 +16,7 @@ import { clone as cloneRig } from "three/examples/jsm/utils/SkeletonUtils.js";
 import { clamp } from "@rustybuns/util";
 import { hum, PALETTE } from "./hues.ts";
 import { gltfOf } from "../baked.ts";
+import { dress, type Mark } from "./bearer-dress.ts";
 import { Eased, wrap } from "./ease.ts";
 import { KNELT, Paddler, type Seat } from "./paddler.ts";
 
@@ -125,11 +126,13 @@ function drops() {
 }
 
 const trails = new Map<number, THREE.MeshBasicMaterial>();
+/** Blood is only a faint mark on the ground (the owner's pick). It is mixed in linear light, so 0.72 looks like half. */
+const BLOOD_FAINT = 0.72;
 /** Colour `i`'s trail material: prints in that colour, a faint glow so they show at night, each faded by its vertex alpha. */
 function trailMat(i: number) {
   let m = trails.get(i);
   if (!m) {
-    m = new THREE.MeshBasicMaterial({ color: hexOf(i), alphaMap: i === BLOOD ? drops() : stone(), vertexColors: true, transparent: true, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    m = new THREE.MeshBasicMaterial({ color: hexOf(i), alphaMap: i === BLOOD ? drops() : stone(), opacity: i === BLOOD ? BLOOD_FAINT : 1, vertexColors: true, transparent: true, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
     trails.set(i, m);
   }
   return m;
@@ -327,6 +330,7 @@ export class Bearer {
   private readonly turn = new Eased();
   private readonly lift = new Eased();
   private fig: THREE.Object3D | null = null;
+  private dye: ((mark: Mark) => void) | undefined;
   private paddler: Paddler | null = null;
   /** The model's parts that change when the Book is put down: its cover, and the glow of its pages. */
   private readonly book: { cover?: THREE.Mesh; glow?: THREE.Mesh; whole?: THREE.BufferGeometry } = {};
@@ -348,6 +352,8 @@ export class Bearer {
       if (!m || this.gone) return;
       const fig = cloneRig(m.scene);
       fig.rotation.y = FACE;
+      // Gary, who isn't a player, stays the dark figure he was
+      if (colour !== null) this.dye = dress(m.scene, fig, this.mark);
       this.body.add(fig);
       this.fig = fig; this.paddler = Paddler.of(fig);
       fig.traverse((o) => { if (!(o instanceof THREE.Mesh) || Array.isArray(o.material)) return; if (o.material.name === "cover") this.book.cover = o; if (o.material.name === "glow") { this.book.glow = o; this.book.whole = o.geometry; } });
@@ -370,9 +376,10 @@ export class Bearer {
   set visible(v: boolean) { this.group.visible = v; }
   /** The colour this player wears (world/hues.ts), changed in place when they pick another. */
   get colour() { return this.worn; }
-  set colour(i: number) { if (i !== this.worn) { this.worn = i; this.patch.material = humMat(this.poured); this.trail.colour = this.poured; } }
+  set colour(i: number) { if (i !== this.worn) { this.worn = i; this.patch.material = humMat(this.poured); this.trail.colour = this.poured; this.dye?.(this.mark); } }
   /** What their lines are drawn in: the dark red while you walk alone, your colour once there are others to tell you from. */
   private get poured() { return this.id === NO_ID ? BLOOD : this.worn; }
+  private get mark(): Mark { return { hex: hexOf(this.poured), room: this.id !== NO_ID }; }
   /** Trail stones still showing behind them. */
   get stones() { return this.trail.count; }
 

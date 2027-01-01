@@ -14,7 +14,7 @@ import { Booms, type Boom } from "./boom.ts";
 import { bake, landed, meets, placeOn, TINT } from "./bake.ts";
 import { flames } from "./ships/firing.ts";
 import type { FilmKind } from "./ships/specs.ts";
-import { wornBy } from "./fine.ts";
+import { wearsNew, wornBy } from "./fine.ts";
 import { Dangers } from "./hazards.ts";
 import { Dust } from "./dust.ts";
 import { Fire, NOISE, type Vec } from "./fx.ts";
@@ -27,6 +27,7 @@ import { Breaking, Field, carve } from "./rocks.ts";
 import { Shield } from "./shield.ts";
 import { Veil } from "./veil.ts";
 import { Ranks } from "./ranks.ts";
+import { measure, software } from "./ships/lean.ts";
 import { Watcher } from "./watcher.ts";
 import { along, burnOf, chance, diesAt, inWheelhouse, poseOf, present, powerOf, swung, thrustOf, type Pose, type Sky, type Staging, type Strike, type World3 } from "./staging.ts";
 
@@ -117,6 +118,8 @@ export class WarStage {
   private mixer: THREE.ShaderMaterial;
   private grade: THREE.ShaderMaterial;
   private hulls = new Map<string, HullModel>();
+  /** The film on stage wears the film ships (fine.ts). */
+  private fine = false;
   private crafts = new Map<string, THREE.InstancedMesh | Bats>();
   private missiles: readonly Missile[] = [];
   private rounds: Missiles | null = null;
@@ -185,16 +188,16 @@ export class WarStage {
   /** A ship's model, built the first time it is asked for. */
   hull(id: string, kind: FilmKind): HullModel {
     let h = this.hulls.get(id);
-    if (h && h.kind !== kind) { this.scene.remove(h.root); h = undefined; }
-    if (!h) { h = new HullModel(kind); h.root.visible = false; this.hulls.set(id, h); this.scene.add(h.root); }
+    if (h && (h.kind !== kind || h.fine !== this.fine)) { this.scene.remove(h.root); h = undefined; }
+    if (!h) { h = new HullModel(kind, this.fine); h.root.visible = false; this.hulls.set(id, h); this.scene.add(h.root); }
     return h;
   }
   /** Half a ship's length, height and beam, in battle units. */
-  half(kind: FilmKind): Vec { return [lengthOf(kind) / 2, heightOf(kind) / 2, beamOf(kind) / 2]; }
+  half(kind: FilmKind): Vec { return [lengthOf(kind) / 2, heightOf(kind, this.fine) / 2, beamOf(kind, this.fine) / 2]; }
 
   /** Every ship gone, and every spark: before another film or another battle. */
   clear() {
-    for (const h of this.hulls.values()) this.scene.remove(h.root);
+    for (const h of this.hulls.values()) { this.scene.remove(h.root); h.free(); }
     this.hulls.clear(); this.scene.remove(...this.pods);
     if (this.field) { this.scene.remove(this.field.group); this.field.dispose(); this.field = null; }
     if (this.dust) { this.scene.remove(this.dust.group); this.dust.dispose(); this.dust = null; }
@@ -228,18 +231,20 @@ export class WarStage {
   async load(id: string, film: Staging) {
     let s = film;
     if (this.staged?.id === id) return;
-    this.clear();
-    this.ranks = (s.ranks ?? []).map((r) => new Ranks(r));
+    this.clear(); this.fine = wearsNew(id); if (this.fine) measure(this.renderer.domElement);
+    this.ranks = (s.ranks ?? []).map((r) => new Ranks(r, this.fine));
     for (const r of this.ranks) this.scene.add(r.group);
     await Promise.all([...s.actors.map((a) => this.hull(a.id, wornBy(a)).load()), ...this.ranks.map((r) => r.load()), s.rocks?.length ? carve() : null]);
     for (const a of s.actors) this.hulls.get(a.id)?.cut(a.breaks?.cuts ?? []);
     s = landed(s, this.hulls);
     const kinds = new Map(s.actors.map((a) => [a.id, wornBy(a)]));
-    ({ struck: this.struck, missiles: this.missiles, booms: this.booms } = bake(this.fire, s, this.hulls, (who) => this.half(kinds.get(who) ?? "destroyer")));
+    ({ struck: this.struck, missiles: this.missiles, booms: this.booms } = bake(this.fire, s, this.hulls, (who) => this.half(kinds.get(who) ?? "destroyer"), this.fine));
     this.strew(s);
     if (s.dust) { this.dust = new Dust(s.dust, s.world?.at ?? [0, 0, 0]); this.scene.add(this.dust.group); }
     if (s.hazards) { this.dangers = new Dangers(s.hazards, this.fire, this.cube.texture); this.scene.add(this.dangers.solid); this.dangers.lay(); }
     this.staged = { id, s };
+    const waiting = () => this.staged?.s === s;
+    if (s.bridge?.length) { await Watcher.ready(s.bridge, waiting); if (!waiting()) return; }
     await this.kindle(s);
   }
   /** A surface's shader is built for so many lights at once, and building one stops the film. So every number of searchlights
@@ -250,7 +255,7 @@ export class WarStage {
     const lights = lamps.flatMap((l) => l.all), seen = [...this.hulls.values()].map((h) => [h.root, h.root.visible] as const), was = this.renderer.getRenderTarget();
     for (const [root] of seen) root.visible = true;
     // Built under the film's own sky and shadows: a shader without them is another shader, and the first frame would build it all again.
-    this.dress(airOf(s), 0); for (const a of s.actors) if (a.shield) this.shieldOf(a);
+    this.dress(airOf(s), 0); for (const a of s.actors) if (a.shield) this.shieldOf(a, s);
     const r = this.renderer, lit = { tone: r.toneMapping, shadow: r.shadowMap.enabled, type: r.shadowMap.type };
     r.toneMapping = THREE.NoToneMapping; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.setRenderTarget(this.solid);
@@ -262,9 +267,9 @@ export class WarStage {
     await Promise.all(built);
   }
 
-  private shieldOf(a: Staging["actors"][number]): Shield {
+  private shieldOf(a: Staging["actors"][number], s = this.staged?.s): Shield {
     let w = this.shields.get(a.id);
-    if (!w) { w = new Shield(this.fire.shared, this.half(wornBy(a))); this.shields.set(a.id, w); this.fire.scene.add(w.mesh); }
+    if (!w) { w = new Shield(this.fire.shared, this.half(wornBy(a)), s?.softShields); this.shields.set(a.id, w); this.fire.scene.add(w.mesh); }
     return w;
   }
 
@@ -536,9 +541,9 @@ export class WarStage {
 
   private fit(w: number, h: number) {
     this.renderer.setSize(w, h, false);
-    const k = Math.min(1.5, this.renderer.getPixelRatio()), x = Math.max(2, Math.round(w * k)), y = Math.max(2, Math.round(h * k));
+    const small = this.fine && software(), k = Math.min(1.5, this.renderer.getPixelRatio()) * (small ? 0.35 : 1), x = Math.max(2, Math.round(w * k)), y = Math.max(2, Math.round(h * k));
     if (this.size.x === x && this.size.y === y) return;
-    this.size.set(x, y);
+    this.size.set(x, y); this.solid.samples = small ? 0 : 4;
     for (const r of [this.solid, this.over, this.mixed]) r.setSize(x, y);
     this.bloom.setSize(x, y);
     this.fire.shared.uSize.value.set(x, y);

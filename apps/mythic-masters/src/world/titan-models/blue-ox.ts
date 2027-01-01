@@ -7,17 +7,20 @@ import { carry, clouds, gulls } from "./extras.ts";
 import { blend, Clay, cone, curve, ellipsoid, ramp, skin as skinned, titanSkin, type Field, type Paint, type Rig, type V3 } from "./skin.ts";
 import { disposeAll, ease, type Hoof, type Titan } from "./titan.ts";
 
-const HEIGHT = 90, STRIDE = 40, LIFT = 6.5;
+const HEIGHT = 90, STRIDE = 40, LIFT = 6.5, HIND_LIFT = 11; // a back hoof is picked up higher: its stifle and hock fold a long way
 // Bones, each resting unturned at its joint. A leg is an upper, a lower and a foot; front-left, front-right, back-left, back-right.
 const BODY = 0, NECK = 1, HEAD = 2, JAW = 3, EARS = 4, TAIL = 6, LEGS = 9;
 const JOINT: V3[] = [[0, 50, 0], [38, 60, 0], [58, 58, 0], [61, 46, 0], [56, 62, -10], [56, 62, 10], [-53, 66, 0], [-57, 52, 0], [-58, 38, 0]];
 const LEG = ([[1, -1], [1, 1], [-1, -1], [-1, 1]] as const).map(([fore, side]) => fore > 0
   ? { fore, side, hip: [36, 62, 12 * side] as V3, knee: [35, 25, 13 * side] as V3, ankle: [34, 10, 13 * side] as V3 }
-  : { fore, side, hip: [-30, 62, 12 * side] as V3, knee: [-39.5, 25, 13 * side] as V3, ankle: [-34, 10, 13 * side] as V3 });
+  : { fore, side, hip: [-40, 63, 13 * side] as V3, knee: [-40.5, 26, 13 * side] as V3, ankle: [-34, 10, 13 * side] as V3 }); // behind, the "knee" is the hock
 for (const l of LEG) JOINT.push(l.hip, l.knee, l.ankle);
 // A front leg has an elbow too, up against the ribs: it gives, so that the knee under it can stay straight while it holds the ox up.
 const ELBOWS = JOINT.length;
 for (const side of [-1, 1]) JOINT.push([31, 43, 12.6 * side]);
+// A back leg has its true knee, the stifle, up at the flank: it bends forward, and the hock under it bends back.
+const STIFLES = JOINT.length;
+for (const side of [-1, 1]) JOINT.push([-26, 44, 13 * side]);
 const on = (bone: number): Rig => [bone + 1, 0, 0, 0]; // held by one bone; 0 is worked out from where the vertex is
 
 const HIDE: Paint = { color: 0x5079a0, rough: 0.92, kind: 0 }, TUFT: Paint = { ...HIDE, kind: 6 };
@@ -40,10 +43,13 @@ function body(): { geometry: THREE.BufferGeometry; trees: Tree[]; chimney: V3 } 
   const clay = new Clay(), rnd = mulberry32(90), S = [1, -1] as const;
   const legs = LEG.map(({ fore, side: s }) => fore > 0
     ? blend([ellipsoid([32, 53, 12 * s], [12, 20, 8.5], 0.12), ellipsoid([25, 43.5, 12.8 * s], [4.6, 4.2, 4]), cone([32.5, 43, 13 * s], [35, 28, 13 * s], 10.4, 6.3), ellipsoid([36.2, 25.2, 13 * s], [6.3, 5.4, 6.5]), ellipsoid([30.4, 25.6, 13 * s], [2.6, 3, 3.2]), cone([35, 22, 13 * s], [34.3, 13, 13 * s], 5.1, 4.9), ellipsoid([33.6, 11, 13 * s], [5.8, 4, 5.9]), ...S.map((toe) => cone([34, 10.5, 13 * s + toe], [34.4, 6.4, 13 * s + 3.4 * toe], 4.9, 4.1))], 1.9)
-    : blend([ellipsoid([-33, 53, 11 * s], [14.5, 20, 8.5], -0.18), cone([-31, 42, 13 * s], [-38.5, 28, 13 * s], 9.2, 4.6), ellipsoid([-40.4, 26.5, 13 * s], [4.6, 5.6, 4]), cone([-39.6, 25, 13 * s], [-35, 12, 13 * s], 3.9, 3.7), ellipsoid([-34.4, 10.5, 13 * s], [4.7, 3.6, 4.6]), cone([-34.4, 9, 13 * s], [-33.8, 6, 13 * s], 4.2, 5.4)], 2.3));
+    // the rump runs down into the thigh, the thigh forward to the stifle, the gaskin back to the hock with the cord standing out behind it, and a short straight cannon
+    : blend([ellipsoid([-33, 53, 11 * s], [14.5, 20, 8.5], -0.18), cone([-37, 52, 11.5 * s], [-27, 45, 13.4 * s], 9, 7.2), cone([-44, 49, 10 * s], [-38.5, 41, 12.4 * s], 6.6, 4.4), ellipsoid([-23.4, 44.4, 14.2 * s], [4.6, 5.8, 5.4]),
+      cone([-29, 42, 13.4 * s], [-39, 29, 13 * s], 7.8, 4.1), cone([-41, 40, 12.6 * s], [-45.4, 29.5, 13 * s], 2.6, 1.7), ellipsoid([-46, 28.6, 13 * s], [2.3, 2.9, 2.6]), ellipsoid([-40.8, 25.6, 13 * s], [4.4, 4.6, 4.8]),
+      cone([-40.2, 23, 13 * s], [-35.2, 13, 13 * s], 4, 3.8), ellipsoid([-34.6, 11, 13 * s], [4.6, 3.4, 4.9]), ...S.map((toe) => cone([-34, 10.5, 13 * s + toe], [-33.6, 6.4, 13 * s + 3.2 * toe], 4.2, 3.8))], 1.9));
   const trunk = blend([
     // chest, ribs, a belly that hangs, the rump falling away behind
-    ellipsoid([24, 54, 0], [22, 25, 17]), ellipsoid([-4, 54, 0], [34, 21, 20]), ellipsoid([-6, 44, 0], [27, 13, 16.5]), ellipsoid([-36, 59, 0], [18, 17, 14.5]),
+    ellipsoid([24, 54, 0], [22, 25, 17]), ellipsoid([-4, 54, 0], [34, 21, 20]), ellipsoid([-2, 44, 0], [23, 13, 16.5]), ellipsoid([-36, 59, 0], [18, 17, 14.5]),
     // the hump over the shoulders, the back dipping behind it, the hip bones and the pin bones that stand out of an old ox
     ellipsoid([20, 75, 0], [17, 13, 8.5], -0.1), ellipsoid([-14, 71, 0], [24, 6, 9]), ...S.map((s) => ellipsoid([-31, 73, 10.5 * s], [6.5, 4, 3.8], 0.25)), ...S.map((s) => ellipsoid([-51, 66, 5.5 * s], [4.5, 4.5, 3.4])),
     ...S.map((s) => ellipsoid([25, 63, 12.5 * s], [8, 16, 5.5], 0.25)),
@@ -56,7 +62,7 @@ function body(): { geometry: THREE.BufferGeometry; trees: Tree[]; chimney: V3 } 
   /** How far out from the middle the hide is at (x, y): where an eye or a nostril is set. */
   const side = (x: number, y: number) => { for (let z = 24; z > 0; z -= 0.05) if (trunk(x, y, z) < 0) return z; return 0; };
   const all: Field = (x, y, z) => {
-    const d = trunk(x, y, z);
+    const d = trunk(x, y, z) + 9 * ramp(-7, -21, x) * ramp(50, 37, y); // tucked up at the flank, so the back leg stands clear of the belly
     if (y > 72) return d;
     const l = legs[(x > 0 ? 0 : 2) + (z > 0 ? 1 : 0)]!(x, y, z), h = Math.max(7 - Math.abs(d - l), 0) / 7;
     return Math.min(d, l) - h * h * 1.75;
@@ -99,13 +105,13 @@ function body(): { geometry: THREE.BufferGeometry; trees: Tree[]; chimney: V3 } 
       [47, 44, s > 0 ? 7 : -24], [64, 68, s > 0 ? 24 : -7], 0.95, (p) => { const c = cup(p[0], p[1], p[2]); return c.out > 0.1 && Math.abs(c.across) < 0.62 && c.u > 0.12 ? { color: 0x5a4650, rough: 0.95, kind: 1 } : TUFT; }, () => on(EARS + (s > 0 ? 1 : 0)));
   }
   LEG.forEach(({ ankle: [ax, , az], fore }, i) => { // a cloven hoof, the front pair broader: they carry the hump and the head
-    const big = fore > 0 ? 1.17 : 1;
+    const big = fore > 0 ? 1.17 : 1.1;
     for (const s of S) clay.grid(5, 12, (u, v) => {
       const a = v * Math.PI * 2, down = Math.min(u / 0.8, 1), r = u === 1 ? 0 : lerp(3.5, 5.7, down) * big, z = Math.sin(a) * r * 0.62;
       return [ax + Math.cos(a) * r * 1.08 + 0.2 + u * 1.9, 6.4 - down * 6.4, az + s * 3.0 * big + (s * z < 0 ? z * 0.78 : z)];
     }, HOOF, on(LEGS + i * 3 + 2), true);
     // the dewclaws, high on the back of the foot
-    for (const s of S) clay.ball([ax - 4.4 * (fore > 0 ? 1.3 : 1), 9.6, az + s * 2.1 * big], [1.1, 1.5, 0.95], HOOF, 5, 8, on(LEGS + i * 3 + 2));
+    for (const s of S) clay.ball([ax - 4.4 * (fore > 0 ? 1.3 : 1.05), 9.6, az + s * 2.1 * big], [1.1, 1.5, 0.95], HOOF, 5, 8, on(LEGS + i * 3 + 2));
   });
   tube(clay, [[0, -51, 68, 0, 3.0], [0.15, -55.5, 63, 0, 2.4], [0.5, -58, 45, 0, 1.6], [0.72, -58, 33, 0, 1.7], [0.86, -58.5, 25, 0, 4.0], [1, -59, 14, 0, 0.3]], 26, 10, TUFT, (u) => on(TAIL + (u < 0.3 ? 0 : u < 0.62 ? 1 : 2)));
   // boulders on the hill, icicles under the belly
@@ -147,7 +153,7 @@ function shag(clay: Clay, n: THREE.BufferAttribute | THREE.InterleavedBufferAttr
     if (made < FORELOCK && !brow) continue;
     if (p.y < 8.5 || (nn.y > 0.72 && !brow)) continue; // nothing hangs off a level back
     if (!brow && p.y > 45 && Math.abs(nn.z) > 0.55) continue; // on the flanks a lock lies flush with the hide and the two flicker through each other: the coat there is drawn
-    const want = foot ? 1 : face ? 0 : leg && nn.x > -0.2 ? 0 : brow ? 1 : throat ? 0.95 : belly ? 0.9 : leg ? 0.3 : p.x > 8 ? 0.55 : 0.3;
+    const want = foot ? 1 : face ? 0 : leg && nn.x > -0.2 ? 0 : brow ? 1 : throat ? 0.95 : belly ? 0.9 : leg ? (p.x > 0 ? 0.3 : 0.1) : p.x > 8 ? 0.55 : 0.3;
     if (rnd() > want) continue;
     const long = (foot ? 3.4 : brow ? 7 : throat ? 9 : belly ? 8.5 : leg ? 4.6 : 6) * (0.35 + rnd() * rnd() * 1.25), thin = brow || belly || throat || foot, wide = thin ? 0.22 + long * (0.032 + rnd() * 0.05) : 0.3 + long * (0.13 + rnd() * 0.1);
     across.set(-nn.z, 0, nn.x); if (across.lengthSq() < 1e-4) across.set(1, 0, 0); across.normalize();
@@ -182,10 +188,9 @@ function weigh(g: THREE.BufferGeometry, locks: Locks) {
     const r = locks.root[i - locks.from] ?? i, x = p.getX(r), y = p.getY(r), z = p.getZ(r), given = rig.getX(i), to: [number, number][] = [];
     if (given > 0) to.push([given - 1, 1]);
     else {
-      const l = (x > 0 ? 0 : 2) + (z > 0 ? 1 : 0), leg = LEG[l]!, at = LEGS + l * 3, mid = (leg.hip[0] + leg.knee[0]) / 2;
-      const pull = ramp(60, 37, y) * Math.max(ramp(2.5, 7.5, Math.abs(z)), ramp(26, 22, y)) * (1 - ramp(12, 21, Math.abs(x - mid)) * ramp(24, 32, y)), front = l < 2, low = front ? ramp(27.6, 22.4, y) : ramp(30, 20.5, y), foot = ramp(12, 7.5, y), bend = front ? ramp(51, 36, y) : 0;
-      const limb: [number, number][] = [[at, pull * (1 - bend)], [ELBOWS + l, pull * bend * (1 - low)], [at + 1, pull * (front ? bend : 1) * low * (1 - foot)], [at + 2, pull * low * foot]];
-      if (!front) { limb[0]![1] = pull * (1 - low); limb[1]![1] = 0; }
+      const l = (x > 0 ? 0 : 2) + (z > 0 ? 1 : 0), at = LEGS + l * 3, mid = l < 2 ? 35.5 : -34;
+      const pull = ramp(60, l < 2 ? 37 : 42, y) * Math.max(ramp(2.5, 7.5, Math.abs(z)), ramp(26, 22, y)) * (1 - ramp(12, 21, Math.abs(x - mid)) * ramp(24, 32, y)), front = l < 2, low = front ? ramp(27.6, 22.4, y) : ramp(30.5, 22, y), foot = ramp(12, 7.5, y), bend = front ? ramp(51, 36, y) : ramp(50, 37, y);
+      const limb: [number, number][] = [[at, pull * (1 - bend)], [ELBOWS + l, pull * bend * (1 - low)], [at + 1, pull * bend * low * (1 - foot)], [at + 2, pull * low * foot]];
       // ahead of the shoulder what is left goes to the neck, then the head
       const neck = ramp(35, 53, x), head = ramp(53, 63, x), own = 1 - pull;
       to.push([BODY, own * (1 - neck)], [NECK, own * neck * (1 - head)], [HEAD, own * neck * head], ...limb);
@@ -272,7 +277,7 @@ export function blueOx(): Titan {
   const V = () => new THREE.Vector3(), E = new THREE.Euler(), rest = JOINT.map((p) => new THREE.Vector3(...p));
   const feet = LEG.map((l) => ({ x: l.ankle[0], z: l.ankle[2], up: 0, k: -1, fromX: 0, fromZ: 0, high: 0 }));
   let time = 0, next = 0, wait = 0, front = 30, back = 30, dy = 0, vy = 0, lean = 0, nod = 0, vn = 0, breath = 0, gape = 0, turn = 0, shiver = 0;
-  const a = V(), b = V(), c = V(), d = V(), q = new THREE.Quaternion(), qb = new THREE.Quaternion(), r = puff.rnd;
+  const a = V(), b = V(), d = V(), q = new THREE.Quaternion(), qb = new THREE.Quaternion(), r = puff.rnd;
   /** A hoof lands: the body drops onto it, the pines whip, snow and dust go up in a ring. */
   const land = (i: number, x: number, z: number, high: number) => {
     const hard = clamp(high, 0.2, 1), l = LEG[i]!;
@@ -328,6 +333,8 @@ export function blueOx(): Titan {
     return p.clone().addScaledVector(line, along).addScaledVector(pole, Math.sqrt(Math.max(l1 * l1 - along * along, 0)));
   };
   const span = (from: number, to: number) => rest[from]!.distanceTo(rest[to]!);
+  /** The hoof: `follow` 0 flat to 1 square to the bone above it, then `toe` radians toe down. */
+  const hang = (at: number, foot: THREE.Vector3, follow: number, toe: number) => pose(at + 2, foot, q.identity().slerp(bones[at + 1]!.quaternion, clamp(follow, 0, 1)).multiply(qb.setFromEuler(E.set(0, 0, -toe))));
   /** A front leg. Lying down and getting up, it kneels, as cattle do. With weight on it, it is a post: the knee is locked and what slack there is goes into the elbow, behind. Only
    *  a lifted hoof folds the knee, back and under. A hoof past its reach pulls the shoulder along the ribs, so no bone ever stretches. */
   const foreleg = (i: number, hip: THREE.Vector3, foot: THREE.Vector3, up: number, fold: number) => {
@@ -338,8 +345,26 @@ export function blueOx(): Titan {
     const post = clamp(Math.sqrt(upper ** 2 + shin ** 2 + 2 * upper * shin * Math.cos(knee)), far - arm * 0.998, Math.min(longest, far + arm * 0.998));
     const e = joint(hip, foot, arm, post, -1), k = joint(e, foot, upper, shin, 1);
     pose(at, hip, aimed(at, elbow, hip, e)); pose(elbow, e, aimed(elbow, at + 1, e, k)); pose(at + 1, k, aimed(at + 1, at + 2, k, foot));
-    // the hoof hangs off the shin while it is up, and is flat again before it lands
-    pose(at + 2, foot, q.identity().slerp(bones[at + 1]!.quaternion, clamp(Math.max(up * 0.9 * (1 - 0.6 * ahead), fold), 0, 1)).multiply(qb.setFromEuler(E.set(0, 0, -up * 0.3 * (1 - 0.8 * ahead) - fold * 0.3))));
+    // it hangs off the shin while it is up, and is flat again before it lands
+    hang(at, foot, Math.max(up * 0.9 * (1 - 0.6 * ahead), fold), up * 0.3 * (1 - 0.8 * ahead) + fold * 0.3);
+  };
+  const turnOf = (from: number, by: number, to: number) => Math.PI - a.copy(rest[from]!).sub(rest[by]!).angleTo(b.copy(rest[to]!).sub(rest[by]!));
+  const HIND = LEGS + 6, thigh = span(HIND, STIFLES), gaskin = span(STIFLES, HIND + 1), cannon = span(HIND + 1, HIND + 2);
+  // the cords of a back leg tie its stifle to its hock: they fold and open together, so the thigh and the cannon always keep the
+  // same angle, and the two of them reach as one bone would
+  const tied = turnOf(HIND, STIFLES, HIND + 1) - turnOf(STIFLES, HIND + 1, HIND + 2), both = Math.hypot(thigh + cannon * Math.cos(tied), cannon * Math.sin(tied)), skew = Math.atan2(cannon * Math.sin(tied), thigh + cannon * Math.cos(tied));
+  const OPEN = 0.5, reachOf = (bent: number) => Math.sqrt(both ** 2 + gaskin ** 2 + 2 * both * gaskin * Math.cos(bent - skew));
+  /** A back leg, `bent` radians at the stifle: never less than OPEN, for an ox never stands with it straight. Past its reach the hip gives, as a shoulder does. */
+  const hindleg = (i: number, hip: THREE.Vector3, foot: THREE.Vector3, up: number, fold: number) => {
+    const at = LEGS + i * 3, knee = STIFLES + i - 2, past = hip.distanceTo(foot) - reachOf(OPEN);
+    if (past > 0) hip.addScaledVector(d.copy(foot).sub(hip).normalize(), past);
+    const line = foot.clone().sub(hip), far = line.length(); line.divideScalar(far);
+    const bent = skew + Math.acos(clamp((far * far - both ** 2 - gaskin ** 2) / (2 * both * gaskin), -1, 1)), fore = new THREE.Vector3(1, 0, 0); fore.addScaledVector(line, -fore.dot(line)).normalize();
+    const lead = Math.atan2(gaskin * Math.sin(bent) + cannon * Math.sin(tied), thigh + gaskin * Math.cos(bent) + cannon * Math.cos(tied)); // how far the thigh points ahead of the line from hip to hoof
+    const k = hip.clone().addScaledVector(line, thigh * Math.cos(lead)).addScaledVector(fore, thigh * Math.sin(lead)), hock = k.clone().addScaledVector(line, gaskin * Math.cos(bent - lead)).addScaledVector(fore, -gaskin * Math.sin(bent - lead));
+    pose(at, hip, aimed(at, knee, hip, k)); pose(knee, k, aimed(knee, at + 1, k, hock)); pose(at + 1, hock, aimed(at + 1, at + 2, hock, foot));
+    // the cannon swings forward as the leg folds, so the fetlock curls the hoof under it, toe down, and opens again as it reaches out
+    hang(at, foot, fold, up * 0.8 * (1 - 0.5 * ramp(6, 24, foot.x - hip.x)) + fold * 0.3);
   };
 
   return {
@@ -370,19 +395,12 @@ export function blueOx(): Titan {
       child(JAW, HEAD, 0, 0, -gape * 0.12 - Math.max(0, Math.sin(time * 1.1)) * 0.03 * (1 - gape));
       for (const k of [0, 1]) child(EARS + k, HEAD, (k ? -1 : 1) * (nod * 1.5 + Math.max(0, Math.sin(time * 0.9 + k * 2.4) - 0.93) * 3 * Math.sin(time * 22) - 0.1), 0, 0);
       for (let k = 0; k < 3; k++) child(TAIL + k, k ? TAIL + k - 1 : BODY, Math.sin(time * 0.62 - k * 0.9) * (0.1 + k * 0.05) + lean * 0.05, 0, low * (k ? -0.1 : 0.5));
-      // the legs: hip to hoof, the knee bending forward in front and the hock back behind
+      // the legs, hip to hoof
       feet.forEach((f, i) => {
         const l = LEG[i]!, at = LEGS + i * 3, fold = (l.fore > 0 ? front : back) / 30, hold = bones[BODY]!;
         const hip = rest[at]!.clone().sub(rest[BODY]!).applyQuaternion(hold.quaternion).add(hold.position);
-        const foot = new THREE.Vector3(lerp(f.x, l.ankle[0] + (l.fore > 0 ? -9 : -5), fold), 10 + f.up * LIFT - fold * 4, lerp(f.z, l.ankle[2] + l.side * 5, fold));
-        if (l.fore > 0) { foreleg(i, hip, foot, f.up, fold); return; }
-        const l1 = rest[at]!.distanceTo(rest[at + 1]!), l2 = rest[at + 1]!.distanceTo(rest[at + 2]!), way = b.copy(foot).sub(hip), far = way.length(), near = Math.min(far, (l1 + l2) * 0.999);
-        way.normalize();
-        const along = (l1 * l1 - l2 * l2 + near * near) / (2 * near), out = Math.sqrt(Math.max(l1 * l1 - along * along, 0)), pole = c.set(l.fore, 0, 0);
-        pole.addScaledVector(way, -pole.dot(way)).normalize();
-        const knee = hip.clone().addScaledVector(way, along * (far / near)).addScaledVector(pole, out);
-        const aim = (from: number, start: THREE.Vector3, end: THREE.Vector3) => q.setFromUnitVectors(a.copy(rest[from + 1]!).sub(rest[from]!).normalize(), d.copy(end).sub(start).normalize());
-        pose(at, hip, aim(at, hip, knee)); pose(at + 1, knee, aim(at + 1, knee, foot)); pose(at + 2, foot, q.setFromEuler(E.set(0, 0, -f.up * 0.5 - fold * 0.9)));
+        const foot = new THREE.Vector3(lerp(f.x, l.ankle[0] + (l.fore > 0 ? -9 : -5), fold), 10 + f.up * (l.fore > 0 ? LIFT : HIND_LIFT) - fold * 4, lerp(f.z, l.ankle[2] + l.side * 5, fold));
+        (l.fore > 0 ? foreleg : hindleg)(i, hip, foot, f.up, fold);
       });
       onHead(24, -14, 0, mouth.position);
       // breath like weather: out for three seconds, in for six

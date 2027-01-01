@@ -23,3 +23,5 @@ export const forgetSetup = (s: Setup) => setups.forget(s);
 /** The setup with this id on your account (`/desk?setup=<id>`, from the Green Room), or null when it isn't there or you're signed out. */
 export const accountSetup = setups.onAccount;
 export const useSetups = setups.use;
+/** The same list outside React: what it holds now, and when it changes (the 3D studio's Add). */
+export const setupsNow = setups.now, watchSetups = setups.watch;

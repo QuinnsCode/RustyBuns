@@ -7,6 +7,7 @@
 //   PUT  /api/repos/:o/:r/play {path, content}   save one file whole (or PUT .../play/<path> with the text as the body): the
 //                                         lines that differ are edited, as any edit is, and it answers what won't run
 //   POST /api/repos/:o/:r/play-prompt     {prompt, play, solo, expires}: words to paste into any AI, with a week's token for this repo alone
+//   GET  /api/repos/:o/:r/play-agent      {key}: that token's {made, heard, expires}, or null; `heard` is when an AI last used it. DELETE ends it
 //
 // Only a public repo plays: whoever has the link sees what a signed-out visitor sees, private lines blank. The game is the maker's
 // own code, so it runs as a profile page does (page.ts): in a sandbox with no origin, cookies or network but its own files. Inside
@@ -31,7 +32,7 @@ import { byToken, mint } from "./tokens.ts";
 import { esc } from "./util.ts";
 
 /** The parts of @rustybuns/util a game may import when it plays from its repo: built by build.ts into /play-kit/<name>.js. */
-export const KIT = ["index", "commands", "dmath", "dom", "eqosys", "guard", "keys", "palette", "quality", "tutorial"] as const;
+export const KIT = ["index", "commands", "dmath", "dom", "eqosys", "guard", "keys", "palette", "quality", "steps", "tutorial"] as const;
 const UTIL = "@rustybuns/util";
 /** The most text one file of a game holds, and the biggest picture, sound or model it serves. */
 export const TEXT_MAX = 1_000_000, BINARY_MAX = 5_000_000;
@@ -39,6 +40,8 @@ export const TEXT_MAX = 1_000_000, BINARY_MAX = 5_000_000;
 export const PROMPT_DAYS = 7;
 /** What /play-guide hands over at most, in characters, so one read never floods an AI. */
 const GUIDE_MAX = 80_000;
+/** The most of a game's own AGENTS.md that goes with it. */
+const AGENTS_MAX = 16_000;
 
 const BINARY: Record<string, string> = {
   png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp", ico: "image/x-icon",
@@ -99,6 +102,8 @@ async function problemsIn(env: Env, owner: string, repo: string, path: string, t
   if (!SCRIPT.has(ext)) return [];
   let js: string;
   try { js = browserJs(path, text); } catch (e) { return [sayOf(e)]; }
+  // A test never runs here, so what it imports (bun:test) is no problem of the game's.
+  if (path.startsWith("test/")) return [];
   const out: string[] = [];
   let known: Record<string, string> | undefined;
   for (const from of new Set(importsOf(js))) {
@@ -251,23 +256,36 @@ export async function playRead(req: Request, env: Env, p: string[], onPagesHost 
   return TEXT[kind] ? send(f.text, `${TEXT[kind]}; charset=utf-8`) : fail("NoSuchFile", "not a file a game serves");
 }
 
-/** How a game from the starter is put together, for whichever AI is changing it. */
-export const guide = (title: string, handle: string) => `# ${title}: how to change this game
+/** What holds for any game while it plays from its repo, whatever the game's own AGENTS.md says. */
+const PLAYED = `## While it plays from its repo
 
-- src/game.ts is the game itself: plain data and one step(world, dt, aim) function, with no DOM in it. Change this first.
-- src/main.ts draws it (canvas) and reads the mouse, touch and keys. Its draw() is where colours, shapes and words on the canvas are.
-- content/first-screen.json has the menu's words. src/style.css has the page's look. src/eqosys.ts is sign-in and saves: leave it be.
-- Saving a file changes the running game within a few seconds. There is no build, install or deploy step.
-- Write TypeScript or JavaScript. Import the game's own files by their full name ("./game.ts").
+- This is you if you were given a \`play-guide\` address and a key. Saving a file changes the running game within a few seconds: skip
+  the install, build and deploy steps the game's own files mention. Those are for a copy on your own machine, and for putting it online.
+- You can't see the game or run its tests from here. An empty "problems" means a file can be read and what it imports is there, not that
+  the game works: say what you couldn't check, and ask the person what they see.
+- There is no undo. Before every change, not only the first, keep a copy of the files it touches, so you can put that one change back.
+- When you build one of the first asks, put a new one in its place: the person is shown them.
+- The game reloads after each save. When a change needs several files, have them all ready, then send them one straight after another.
+- \`files\` has each file as it was written, all but the README, AGENTS.md and the tests. Read one of those, or any file again, with
+  \`?source\` on its address: \`/play/README.md?source\`. Without it a script comes back with its types gone, so never save that copy.
+- When the game has an \`AGENTS.md\`, everything above this part is that file. To add to it, send all of it back with your part in it.
+- Every new game starts as the same star game, whatever it is called. When its name says something else, ask if they want that instead.
+- Write TypeScript or JavaScript.
 - A library such as three: add it to package.json's dependencies with its version, then import it by name. It loads from esm.sh.
 - The game has no network of its own and no other sites' pictures or sounds. Draw with code, and make sound with WebAudio.
-- Keep window.${handle}.state() true to what is on screen, and keep the party buttons and accounts working.
-- Friends: const p = party() from ./eqosys.ts. Sign-in and parties work from the play link, for whoever made the game and friends they send the invite link.
-  p.onStart(({ room, seat }) => …) runs for everyone when the host starts; room is the same text for all of them, so seed the random numbers from it and everyone gets the same round.
-  p.say(text) sends up to 280 characters to everyone, yourself included, and p.onSay(({ from: { id, name }, text }) => …) hears it: how a page tells the others its score. At most once a second each. p.me() is your own id.
-  p.game(text) and p.onGame(…) are the same for the host alone, for what the host decides. There is no faster channel: build races, turns and scores, not players moving in one shared world.
+- Sign-in and parties work from the play link, for whoever made the game and friends they send the invite link.`;
+
+/** How a game is put together, for whichever AI is changing it: its own AGENTS.md (a new one starts with apps/starter-game's), or
+ *  for a game made before the starter had one, the few lines that hold for any starter game. */
+export const guide = (title: string, handle: string, own?: string | null) => `${own?.trim() || `# ${title}: how to change this game
+
+- src/game.ts is the game itself: plain data and one step(world, dt, aim) function, with no DOM in it. Change this first.
+- src/main.ts draws it and reads the mouse, touch and keys. content/first-screen.json has the menu's words. Leave src/eqosys.ts be.
+- Keep window.${handle}.state() true to what is on screen, the menu's words true to the rules, and the party buttons working.
 - It must work with a mouse, with arrow keys and with a finger on a phone.
-- Keep the words on the menu true: when the rules or the controls change, change content/first-screen.json too.`;
+- There is no AGENTS.md here yet. Write one when you learn something the next agent needs.`}
+
+${PLAYED}`;
 
 /** The files an AI reads to change a game: its page, its words and its source; never packages, locks or tests. */
 const READS = /^(index\.html|package\.json|content\/[\w.-]+\.json|src\/[\w./-]+\.(ts|tsx|js|css|json))$/;
@@ -293,6 +311,9 @@ const handleIn = (files: Record<string, string>) => /\bwindow\.([A-Za-z_$][\w$]*
 
 const Save = obj({ path: str(200), content: str(TEXT_MAX, { min: 0 }) });
 
+/** The one key play-prompt makes for a person and a game: bound to their name, owner/repo and its label. */
+const THEIR_KEY = "name = ? AND repo = ? AND label = ? AND grant_id IS NULL";
+
 /** The words a maker pastes into any AI. */
 export function makerPrompt(o: { origin: string; owner: string; repo: string; title: string; play: string; token: string }) {
   const at = `${o.origin}/api/repos/${o.owner}/${o.repo}`;
@@ -302,28 +323,32 @@ I'm watching it here: ${o.play}
 It changes on my screen a few seconds after you save a file. There is nothing to install, build or deploy.
 
 How you work on it (from a shell):
-1. Read the guide and every file in one go:
-   curl -s ${at}/play-guide
-2. Save a file, whole:
+1. Read the guide and the game's files in one go, into a file so nothing gets cut off:
+   curl -s -o game.json -H "Authorization: Bearer ${o.token}" ${at}/play-guide
+   It is JSON. "guide" is what to read first, and "files" has the whole text of each file.
+2. To change a file, write all of it on your side, then send it to its own path:
    curl -s -T game.ts -H "Authorization: Bearer ${o.token}" ${at}/play/src/game.ts
    The answer lists "problems". Fix them until it is empty.
 If you have codeSplitter's own tools instead, do it in one execute program: tools.read_game({owner: "${o.owner}", repo: "${o.repo}"}), then tools.save_game_file({owner, repo, body: {path, content}}).
 
+If you have neither (no shell, and no codeSplitter tools), you can't change my game. Don't pretend to: tell me so, and that I need an AI that can run commands, like Claude Code or Codex.
+
 That key opens this one game only and stops working in ${PROMPT_DAYS} days. Don't show it to anyone.
 
-Read the guide now. Then tell me in two sentences what the game is, and ask me what I'd like to change first. Make one change at a time and tell me what to look for.`;
+Read the guide now. Then tell me in two sentences what the game is, offer me the guide's first asks if it has some, and ask me what I'd like to change first. Make one change at a time and tell me what to look for.`;
 }
 
 /** The guide, saving a file, and the prompt. `can` is what the caller may do with this repo; `self` sends a request back into the app as them. */
 export async function playRoutes(req: Request, env: Env, p: string[], user: string | null, can: { write: boolean }, self: (r: Request) => Promise<Response>): Promise<Response | null> {
   const owner = p[2]!, repo = p[3]!, url = new URL(req.url), at = `${url.origin}/api/repos/${owner}/${repo}`;
+  const held = `${owner}/${repo}`, label = `my AI on ${repo}`.slice(0, 60);
   if (p[4] === "play-guide" && !p[5] && req.method === "GET") {
     // It reads every source and needs no sign-in, so it gets the tighter count.
     const flood = await edgeLimit(req, env, "play-guide");
     if (flood) return flood;
     if (!(await plays(env, owner, repo))) return fail("NoSuchRepo", "only a public repo plays: make it public first");
-    const files = await sources(env, owner, repo);
-    return json({ guide: guide(titleOf(files, repo), handleIn(files)), play: `${at}/play/`, files });
+    const [files, own] = await Promise.all([sources(env, owner, repo), textOf(env, owner, repo, "AGENTS.md")]);
+    return json({ guide: guide(titleOf(files, repo), handleIn(files), own?.slice(0, AGENTS_MAX)), play: `${at}/play/`, files });
   }
   if (p[4] === "play" && req.method === "PUT") {
     if (!user) return fail("SignInFirst", "sign in first");
@@ -356,14 +381,25 @@ export async function playRoutes(req: Request, env: Env, p: string[], user: stri
     if (!res.ok) return res;
     return json({ path, changed, problems: await problemsIn(env, owner, repo, path, next), play: `${at}/play/` });
   }
+  if (p[4] === "play-agent" && !p[5] && (req.method === "GET" || req.method === "DELETE")) {
+    if (!user || byToken(req) || actingAs.has(req)) return fail("SignInFirst", "sign in first");
+    if (!can.write) return fail("NoWriteAccess", "no write access");
+    if (req.method === "DELETE") {
+      const { meta } = await env.DB.prepare(`DELETE FROM api_tokens WHERE ${THEIR_KEY}`).bind(user, held, label).run();
+      if (meta.changes) await audit(env, req, { actor: user, action: "token.revoke", target: held, detail: label });
+      return json({ key: null });
+    }
+    // bearer() stamps last_used_at on any call the key makes, so `heard` is an AI that really has it.
+    const key = await env.DB.prepare(`SELECT created_at AS made, last_used_at AS heard, expires_at AS expires FROM api_tokens WHERE ${THEIR_KEY} AND expires_at > ?`).bind(user, held, label, Date.now()).first();
+    return json({ key: key ?? null });
+  }
   if (p[4] === "play-prompt" && !p[5] && req.method === "POST") {
     // A key for an AI is the person's to hand out, never a token's (tokens.ts keeps /api/tokens the same way).
     if (!user || byToken(req) || actingAs.has(req)) return fail("SignInFirst", "sign in first");
     if (!can.write) return fail("NoWriteAccess", "no write access");
     if (!(await plays(env, owner, repo))) return fail("BadInput", "only a public repo plays: make it public first");
-    const held = `${owner}/${repo}`, label = `my AI on ${repo}`.slice(0, 60);
     // One live key a game: a fresh prompt puts the last one out.
-    await env.DB.prepare("DELETE FROM api_tokens WHERE name = ? AND repo = ? AND label = ? AND grant_id IS NULL").bind(user, held, label).run();
+    await env.DB.prepare(`DELETE FROM api_tokens WHERE ${THEIR_KEY}`).bind(user, held, label).run();
     const t = await mint(env, user, label, "write", PROMPT_DAYS, held);
     await audit(env, req, { actor: user, action: "token.create", target: t.id, detail: `write on ${held}: ${label}` });
     const files = await sources(env, owner, repo), solo = `${at}/play/`, eqosys = eqosysAt(env), app = eqosysApp(files[EQOSYS_FILE] ?? "");

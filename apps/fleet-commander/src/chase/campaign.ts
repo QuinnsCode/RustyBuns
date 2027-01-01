@@ -1,6 +1,6 @@
 // Chase to the Core: the campaign's map and its rules between battles. A chain of systems ends at the Liberation's Core;
 // each system is one battle in three phases (the picket, the line, the anchorage: src/chase/phases.ts). The Core is
-// its own three: the line, the Speaker's flagship (an anchorage), then the Director's arrival (src/chase/core.ts). The Liberation
+// its own three: the line, the Vox's flagship (an anchorage), then the Director's arrival (src/chase/core.ts). The Liberation
 // spools its jump drive the whole time. Catch them and the chase is shortened; let them jump and they rally, and dig
 // in at the next system. Between systems you choose how long to refit before jumping after them. Plain data, no DOM.
 import * as dm from "@rustybuns/util/dmath";
@@ -8,10 +8,10 @@ import { FULL_FLEET, type Fleet } from "../sim/scenarios.ts";
 import type { ShipKind } from "../names.ts";
 import { REACH } from "../sim/world.ts";
 
-export const CHAIN = ["Pyre", "Vael", "Corvanth", "Hollow", "The Core"] as const;
+export const CHAIN = ["Alkatra", "Byrne", "Corvanth", "Datrino", "Evercore"] as const;
 export const CORE = CHAIN.length - 1;
 export const PHASES = ["picket", "line", "anchorage"] as const;
-/** The Core's phases: no picket, the Speaker's flagship in the anchorage, and the Director last. */
+/** The Core's phases: no picket, the Vox's flagship in the anchorage, and the Director last. */
 export const CORE_PHASES = ["line", "anchorage", "director"] as const;
 /** The bonus missions offered once between systems (src/chase/mission.ts). */
 export const MISSIONS = ["convoy", "rescue"] as const;
@@ -145,9 +145,9 @@ export function finishPhase(c: Chase, r: PhaseReport) {
     const result: Result = r.caught ? "caught" : damage(r.quarry) >= CRIPPLED ? "crippled" : "escaped";
     c.last = result; c.quarry = result === "crippled" ? r.quarry : { ...WHOLE };
     if (c.system === CORE) {
-      // The Speaker's flagship: caught, and the Director comes to see it. Anything less and the Core holds.
-      if (result !== "caught") { c.outcome = "lost"; note("the Speaker got away. The Core held."); return; }
-      note("the Speaker's flagship is taken. The Director is coming.");
+      // The Vox's flagship: caught, and the Director comes to see it. Anything less and the Core holds.
+      if (result !== "caught") { c.outcome = "lost"; note("the Vox got away. The Core held."); return; }
+      note("the Vox's flagship is taken. The Director is coming.");
       c.fleet = { ...c.fleet, hull: Math.min(1, c.fleet.hull + DAMAGE_CONTROL) };
       c.phase++;
       return;

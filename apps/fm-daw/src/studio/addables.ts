@@ -4,7 +4,9 @@
 // the room sees it and anyone playing can take it away again. Every thing is open to everyone for now (tiers later).
 // Pure and light, guards only: project.ts, the join (src/join-picks.ts uses these ids) and the World all read it.
 import { arr, num, obj, oneOf, opt, str, type Of } from "@rustybuns/util/guard";
+import { PAGE } from "../page-names.ts";
 import type { PathId } from "../paths.ts";
+import { StackDevice } from "../stack.ts";
 import { ROOM_M } from "../studio.ts";
 
 /** Every thing's id, the join's checklist ids (src/join-picks.ts PICKS). */
@@ -43,7 +45,7 @@ export interface Addable {
 
 const QDAW: AppScreen = { name: "QDAW", path: "daw", href: "/desk" };
 const QAMPS: AppScreen = { name: "Amps & Pedals", path: "amps", href: "/amp.html" };
-const QDJS: AppScreen = { name: "QDJs", path: "instruments", href: "/decks.html" };
+const QDJS: AppScreen = { name: PAGE.decks.name, path: "instruments", href: "/decks.html" };
 
 export const ADDABLES: Record<AddableId, Addable> = {
   "drum-machine": { id: "drum-machine", name: "Drum machine", aisle: "play", say: "A beat box on a table.", icon: "keyboard", model: true },
@@ -60,19 +62,20 @@ export const ADDABLES: Record<AddableId, Addable> = {
   mic: { id: "mic", name: "Mic", aisle: "sound", say: "A mic on a boom stand.", icon: "mic", model: true },
   "qdaw-screen": { id: "qdaw-screen", name: "QDAW screen", aisle: "screens", say: "Your tracks and steps, one click away.", icon: "chart-column", app: QDAW },
   "qamps-screen": { id: "qamps-screen", name: "Amps & Pedals screen", aisle: "screens", say: "Build an amp or a pedal from here.", icon: "power", app: QAMPS },
-  "qdjs-screen": { id: "qdjs-screen", name: "QDJs screen", aisle: "screens", say: "The decks page, one click away.", icon: "headphones", app: QDJS },
+  "qdjs-screen": { id: "qdjs-screen", name: "Q2Decks screen", aisle: "screens", say: "The decks page, one click away.", icon: "headphones", app: QDJS },
   "planner-screen": { id: "planner-screen", name: "Stage Builder screen", aisle: "screens", say: "Plan a stage and its sound from here.", icon: "calendar", app: { name: "Stage Builder", path: "planner", href: "/rooms.html" } },
   "cameras-lights": { id: "cameras-lights", name: "Cameras and lights", aisle: "screens", say: "A camera on legs and a tall lamp.", icon: "camera", model: true },
   "video-screen": { id: "video-screen", name: "Video screen", aisle: "screens", say: "Play a video on a stand.", icon: "monitor-play", model: true, video: "stand" },
   "video-wall": { id: "video-wall", name: "Video wall", aisle: "screens", say: "Play a video, wall size.", icon: "tv", model: true, video: "wall" },
-  "eurorack-wall": { id: "eurorack-wall", name: "Eurorack wall", aisle: "play", say: "Modular cases on a shop wall.", icon: "circuit-board", model: true, opens: true, app: { name: "Eurorack builder", href: "/eurorack.html" } },
+  "eurorack-wall": { id: "eurorack-wall", name: "Eurorack wall", aisle: "play", say: "Modular cases on a shop wall.", icon: "circuit-board", model: true, opens: true, app: { name: PAGE.eurorack.name, href: "/eurorack.html" } },
 };
 
 /** A thing's forms, 3D first. */
 export const formsOf = (a: Addable): Form[] => [...(a.model ? ["3d" as const] : []), ...(a.app ? ["app" as const] : [])];
 
 /** What a thing does once it's in the room as this form, said before you put it there: most 3D gear only stands there. */
-export function doesWhat(a: Addable, f: Form): string {
+export function doesWhat(a: Addable, f: Form, setup?: PlacedSetup): string {
+  if (setup) return "Stand at it and plug your guitar in: you play through it.";
   if (a.video) return "Click it to play a video for everyone.";
   if (a.app && (f === "app" || a.opens)) return `Click it to open ${a.app.name}.`;
   return "A set piece: it fills the room, but it makes no sound.";
@@ -94,6 +97,15 @@ export const ScreenVideo = obj({
 });
 export type ScreenVideo = Of<typeof ScreenVideo>;
 
+/**
+ * A pedalboard or an amp you saved in QDAW (src/ui/setups.ts), standing in the room as an `amp-pedals` in 3D: a guitar
+ * plugged in beside it plays through it, for everyone. It goes in whole, so it stays as it was when you put it there.
+ */
+export const PlacedSetup = obj({ name: str(40, { min: 1 }), device: StackDevice });
+export type PlacedSetup = Of<typeof PlacedSetup>;
+/** The thing a saved setup goes into the room as. */
+export const SETUP_THING: AddableId = "amp-pedals";
+
 /** One thing added to the room: which, as what, where it stands (x, z in metres) and the way its front faces (yaw 0 faces -z). */
 export const Added = obj({
   /** Its own name in the room, so taking one away takes that one. */
@@ -106,9 +118,17 @@ export const Added = obj({
   y: opt(num(0, MAX_LIFT)),
   /** A video screen's video, once someone picked one. */
   video: opt(ScreenVideo),
+  /** The saved pedalboard or amp it is, when it's one of someone's own. */
+  setup: opt(PlacedSetup),
 });
 export type Added = Of<typeof Added>;
 export const AddedList = arr(Added, MAX_ADDED, { drop: true });
+/** The most all a room's added things come to, as JSON: every change sends the whole list, and the World takes 256 KB a message. A pedal is about 120 bytes. */
+export const ADDED_CHARS = 120_000;
+/** Why `list` can't be the room's, or null: too many things, or saved setups too big together. */
+export const tooMuch = (list: readonly Added[]): string | null =>
+  list.length > MAX_ADDED ? `The room is full (${MAX_ADDED} things): take one out first`
+    : JSON.stringify(list).length > ADDED_CHARS ? "The setups in this room are too big together: take one out first" : null;
 
 /** The thing a few words name ("drum machine", "QDAW", "amp"), or null: Cmd+K's "add <thing>". */
 export function addableNamed(words: string): Addable | null {
