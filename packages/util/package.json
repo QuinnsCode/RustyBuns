@@ -57,6 +57,7 @@
     "./matchmaker": "./src/matchmaker.ts",
     "./mcp": "./src/mcp.ts",
     "./memories": "./src/memories.ts",
+    "./near": "./src/near.ts",
     "./ntfy": "./src/ntfy.ts",
     "./overlap": "./src/overlap.ts",
     "./party-rules": "./src/party-rules.ts",
