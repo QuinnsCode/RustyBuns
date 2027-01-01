@@ -21,6 +21,7 @@
 // Coordinates as in terrain.ts: x east, z south, y up. Facing: yaw 0 looks
 // along -z; forward is (-sin yaw, -cos yaw).
 
+import { Near } from "@rustybuns/util/near";
 import { gateDir, mapRepo, mulberry32, reachable, SMOKE_SEE, type Block, type CodeMap, type RepoSnapshot } from "./codemap.ts";
 import { BRANCH_RADIUS, HEAD_RADIUS, OVERRUN, type Mission } from "./missions.ts";
 import { CLIFF, slope, wet, type Terrain } from "@rustybuns/terrain";
@@ -299,7 +300,7 @@ export const TRAIL_EVERY = 0.25, TRAIL_SECONDS = 3;
 /** The furthest back a battle player's rounds are checked against where soldiers were, in seconds. */
 export const MAX_REWIND = 0.3;
 /** The square, in metres, that near() bins soldiers by. */
-const NEAR_CELL = 4, nearCell = (v: number) => Math.floor(v / NEAR_CELL);
+const NEAR_CELL = 4;
 export const STASH_HP = 150, STASH_TTL = 30, STASHES = 2, BLAME_SECONDS = 20;
 /** What a crate gives. */
 export const HEALTH_CRATE = 40;
@@ -380,7 +381,7 @@ export class Game {
   /** In a battle, where each soldier has been over the last MAX_REWIND seconds: [time, x, y, z, height] per tick. */
   private past = new Map<number, number[]>();
   /** Who a shot can hit, by NEAR_CELL-metre square of ground: binned the first time a shot asks each tick (see near()). */
-  private nearBins: Map<number, Soldier[]> | null = null;
+  private nearBins: Near<Soldier> | null = null;
   /** A soldier a strike throws but doesn't finish (-1: nobody). */
   private spared = -1;
 
@@ -1181,20 +1182,16 @@ export class Game {
    */
   private near(x: number, z: number): Soldier[] {
     if (!this.nearBins) {
-      const bins = (this.nearBins = new Map<number, Soldier[]>()), pad = RADIUS + 0.1 + LEAN_REACH;
+      const bins = (this.nearBins = new Near<Soldier>(NEAR_CELL)), pad = RADIUS + 0.1 + LEAN_REACH;
       for (const s of this.soldiers) {
         if (!s.alive || s.vehicle >= 0) continue;
         let x0 = s.x, x1 = s.x, z0 = s.z, z1 = s.z;
         const p = this.past.get(s.id);
         if (p) for (let i = 0; i < p.length; i += 5) x0 = Math.min(x0, p[i + 1]!), x1 = Math.max(x1, p[i + 1]!), z0 = Math.min(z0, p[i + 3]!), z1 = Math.max(z1, p[i + 3]!);
-        for (let c = nearCell(x0 - pad); c <= nearCell(x1 + pad); c++) for (let r = nearCell(z0 - pad); r <= nearCell(z1 + pad); r++) {
-          const k = c * 4096 + r, bin = bins.get(k);
-          if (bin) bin.push(s);
-          else bins.set(k, [s]);
-        }
+        bins.addArea(s, x0 - pad, z0 - pad, x1 + pad, z1 + pad);
       }
     }
-    return this.nearBins.get(nearCell(x) * 4096 + nearCell(z)) ?? [];
+    return this.nearBins.at(x, z);
   }
 
   private land(p: Shot, direct: Soldier | null, head = false) {

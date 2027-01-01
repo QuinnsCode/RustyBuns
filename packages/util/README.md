@@ -82,6 +82,8 @@ A PR that deletes more than it adds is the goal. codeSplitter's own helpers are 
 - Word search over texts in memory is `bm25Index` and `bm25` in `@rustybuns/util/bm25`: no server, no model, works in a page
   offline. A game's compendium (mechanics, story, lore, rulings) is entries in markdown read by `@rustybuns/util/compendium`;
   ask one with `bun run compendium <game> "..."`.
+- A shot, a blast or a pickup is one line of numbers, played by `effects()` in `@rustybuns/util/sound`; `place` turns where it
+  happened into how loud and which side. Its card, with the good numbers: [pieces/sound.md](pieces/sound.md).
 - An MCP server over a list of commands is `mcpAnswer(tools, msg, server)` in `@rustybuns/util/mcp`, with `McpMessage` the
   guard for what comes in: initialize, ping, tools/list, tools/call. The app keeps only its transport (a stdio line in
   fm-daw's `scripts/studio-mcp.ts`, one POST in Excalibrawl's `/api/mcp`).
