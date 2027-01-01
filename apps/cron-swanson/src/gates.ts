@@ -48,7 +48,7 @@ const Floor = obj({ workers: arr(Seat, 500) });
 
 const PR_AGENT = "PR agent";
 /** The worker on `app`: one whose task names it, else whose pull request does. Board agents have their own work. */
-export function leader(app: string, seats: Seat[]): Seat | undefined {
+function leader(app: string, seats: Seat[]): Seat | undefined {
   const at = seats.filter((s) => s.kind === "agent" && !s.board);
   return at.find((s) => named(app, s.task ?? "") >= 0) ?? at.find((s) => named(app, s.pr?.title ?? "") >= 0);
 }
@@ -72,7 +72,7 @@ function prompt(gate: Gate, lines: string[]): string {
 
 const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
 /** Is the Mac really charging? A cable that is in says nothing ("AC attached; not charging"). */
-export const charging = (pmset: string) => /;\s*(charging|charged|finishing charge)\b/.test(pmset);
+const charging = (pmset: string) => /;\s*(charging|charged|finishing charge)\b/.test(pmset);
 
 /** Sends each line to its app's worker, the rest (and whatever a worker didn't get) to the PR agent: one prompt each. Says how many. */
 async function wake(gate: Gate, lines: string[], p: Parts): Promise<number> {
