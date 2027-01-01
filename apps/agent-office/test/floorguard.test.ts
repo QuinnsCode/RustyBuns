@@ -8,6 +8,7 @@ import { logFile, recent, DEFAULT_CAMERA } from "../live/camera.ts";
 import { releaseHeld, resetOverlap } from "../live/overlap.ts";
 import { askDetail, askFirst, asksRoute, bodyOf, cleanPrompt, fromWorker, hireLocked, pendingAsks, peopleOnly, rebuildOf, rebuildPrompt } from "../live/floorguard.ts";
 import { floorGuardBin, floorGuardClicks, floorGuardHooks, floorGuardQueue } from "../scripts/floorguard.ts";
+import { conductorHooks } from "../scripts/conductor.ts";
 import { unpackPinned, beforePinned, pinnedTest } from "./pinned.ts";
 
 // the first run downloads the pinned release into .cache, as rustybunsify.ts does
@@ -20,7 +21,9 @@ beforePinned(async () => {
   pkg = await unpackPinned();
   const srv = path.join(pkg, "dist/server/server");
   const file = path.join(srv, "hooks/office-workers.js");
-  writeFileSync(file, floorGuardHooks(readFileSync(file, "utf8")));
+  // both patches in the order rustybunsify.ts makes them: the second has to find its lines in what the first left (#8705)
+  writeFileSync(file, conductorHooks(floorGuardHooks(readFileSync(file, "utf8"))));
+  writeFileSync(path.join(srv, "rb-conductor.js"), `export * from ${JSON.stringify(path.join(import.meta.dir, "../live/conductor.ts"))};\n`);
   writeFileSync(path.join(srv, "rb-floorguard.js"), `export * from ${JSON.stringify(path.join(import.meta.dir, "../live/floorguard.ts"))};\n`);
   writeFileSync(path.join(srv, "rb-askfirst.js"), `export * from ${JSON.stringify(path.join(import.meta.dir, "../askfirst/hook.ts"))};\n`);
   ({ officeWorkers } = await import(file));
@@ -295,7 +298,7 @@ pinnedTest("a hire refused because the office is full keeps its task, queues not
   let started = 0, queued = 0, free = true;
   Object.assign(floor, { plan: { wing: [{ id: "d1", kind: "desk" }] }, project: { agentProviders: ["claude"], branch: undefined } });
   floor.queue.add = () => { queued++; };
-  Object.assign(floor.workers, { deskOccupied: () => !free, ownerOf: () => undefined, spawn: () => (started++, full) });
+  Object.assign(floor.workers, { capacity: { full: () => true }, deskOccupied: () => !free, ownerOf: () => undefined, spawn: () => (started++, full) });
   const prompt = "Fix the \"door\", it's $HOME`s\nthen open a PR";
 
   // what a shell makes of the command: a stand-in office-workers prints its arguments, then the task it was given
@@ -306,12 +309,12 @@ pinnedTest("a hire refused because the office is full keeps its task, queues not
 
   const limit = await call(ctx, "", { prompt, issue: 12, provider: "claude", model: "opus[1m]'s", worktree: false });
   expect(limit.status).toBe(400);
-  expect(limit.body.error).toStartWith(full);
+  expect(limit.body.error).toStartWith(`${full}. Nobody is free to go home yet (no merged PR at rest). Nobody was hired`);
   expect(sent(limit.body.error)).toBe(["hire", "--provider", "claude", "--model", "opus[1m]'s", "--issue", "12", "--no-worktree", prompt].join("\n"));
   free = false;
   const desks = await call(ctx, "", { prompt });
   expect(desks.status).toBe(409);
-  expect(desks.body.error).toStartWith("Every desk and bean bag is taken");
+  expect(desks.body.error).toStartWith("Every desk and bean bag is taken: send someone home first. Nobody is free to go home yet (no merged PR at rest). Nobody was hired");
   expect(sent(desks.body.error)).toBe(`hire\n${prompt}`);
   expect({ started, queued }).toEqual({ started: 1, queued: 0 });
 });

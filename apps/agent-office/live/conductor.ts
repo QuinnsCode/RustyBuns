@@ -45,9 +45,9 @@ export function deskLine<W extends Seat>(workers: W[], landed: (w: W) => { pr: n
   }
   const conducting = workers.flatMap((w) => (w.conductor ? [w.name] : []));
   return [
-    free.length ? `Free to go home: ${free.join(", ")}.` : "Nobody is free to go home yet (no merged PR at rest).",
-    conducting.length ? `Conducting, the owner's to send home: ${conducting.join(", ")}.` : "",
-  ].filter(Boolean).join(" ");
+    free.length ? `Free to go home: ${free.join(", ")}` : "Nobody is free to go home yet (no merged PR at rest)",
+    conducting.length ? `Conducting, the owner's to send home: ${conducting.join(", ")}` : "",
+  ].filter(Boolean).join(". ");
 }
 
 /** A filter for a blanket's candidates: false for a conductor (said once, through `say`), true for anyone else. */
