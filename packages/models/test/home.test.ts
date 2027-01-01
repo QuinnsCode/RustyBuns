@@ -3,6 +3,8 @@
 import { expect, test } from "bun:test";
 import * as THREE from "three";
 import { HOME_LIST, homeCount } from "../src/home-list.ts";
+import { settle } from "../src/home-pose.ts";
+import { human } from "../src/human.ts";
 import { home, HOME_IDS, homeChoices, homeSpots, swatches } from "../src/home.ts";
 import { triangles } from "../src/shapes.ts";
 
@@ -67,4 +69,20 @@ test("nothing is on the list twice, and what home.ts makes counts as made", () =
   expect(HOME_LIST.filter((x) => x.from === "home.ts").length).toBe(HOME_IDS.length);
   const n = homeCount();
   expect(n.made + n.weak + n.missing).toBe(HOME_LIST.length);
+});
+
+test("a body settles into every spot: hands where they go, soles on the floor, its back on the cushion", () => {
+  const ray = new THREE.Raycaster();
+  for (const id of HOME_IDS) for (const s of homeSpots(id)) {
+    const floor = -(homeChoices(id).up ?? 0), room = new THREE.Group(), thing = home(id), h = human("average", { top: "tee", hair: "short", hat: "none" });
+    room.add(thing, h.root); h.pose({ speed: 0 }, 0.016);
+    expect({ id, off: settle(h, s, floor) < 0.03 }).toEqual({ id, off: true });
+    room.updateMatrixWorld(true);
+    if (s.does !== "sit") continue;
+    for (const f of [h.bones.footR, h.bones.footL]) expect(f.getWorldPosition(new THREE.Vector3()).y - floor - (s.feet?.[0] ?? 0)).toBeCloseTo(0.09, 1);
+    if (!s.lean) continue;
+    const chest = h.bones.chest.getWorldPosition(new THREE.Vector3()); if (id === "dining-chair") chest.y = 0.735; // its one rail
+    ray.set(chest, new THREE.Vector3(Math.sin(s.yaw), 0, Math.cos(s.yaw)));
+    expect({ id, near: (ray.intersectObject(thing, true)[0]?.distance ?? 9) < 0.2 }).toEqual({ id, near: true });
+  }
 });

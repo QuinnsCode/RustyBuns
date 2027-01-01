@@ -47,6 +47,9 @@ export const ANCHORS: { [name: string]: Place } = {
   // while Fleet Admiral Brann has the Commander's place.
   "bridge.flag": at(1.5, 0, -5.2),
   "bridge.aside": at(-1.5, 0, -5.2),
+  // The same two places, turned to whoever stands behind the table.
+  "bridge.flag.turned": at(1.5, 0, -5.2),
+  "bridge.aside.turned": at(-1.5, 0, -5.2),
 
   // The Director's audience on the flag bridge: the dais at the far end.
   "audience.floor": at(0, 0, -6),
@@ -75,8 +78,8 @@ export const ANCHORS: { [name: string]: Place } = {
 /** Which way whoever stands at an anchor faces, radians round from +z (0, toward the door, when it isn't here). */
 export const FACING: { [anchor: string]: number } = {
   "pit.tactical": Math.PI, "pit.sensors": Math.PI, "pit.helm": Math.PI, "pit.comms": Math.PI,
-  "drill.recruit": Math.PI, "wing.you": Math.PI, "arrival.commander": Math.PI,
-  "bridge.flag": -0.6, "bridge.aside": 0.6, "leap.instructor": -0.2,
+  "drill.recruit": Math.PI, "wing.you": Math.PI, "arrival.commander": Math.PI, "audience.commander": Math.PI,
+  "bridge.flag": -0.6, "bridge.aside": 0.6, "bridge.flag.turned": -2.54, "bridge.aside.turned": 2.54, "leap.instructor": -0.2,
 };
 
 export const CUES = ["hands.move", "hail.open", "ghost.replay", "walk.go"] as const;

@@ -34,13 +34,16 @@
     "./connectors": "./src/connectors.ts",
     "./copy": "./src/copy.ts",
     "./credits": "./src/credits.ts",
+    "./decide": "./src/decide.ts",
     "./dexter": "./src/dexter.ts",
+    "./dread": "./src/dread.ts",
     "./director": "./src/director.ts",
     "./dmath": "./src/dmath.ts",
     "./dom": "./src/dom.ts",
     "./eqosys": "./src/eqosys.ts",
     "./events": "./src/events.ts",
     "./features": "./src/features.ts",
+    "./floor": "./src/floor.ts",
     "./codesplitter": "./src/codesplitter.ts",
     "./codesplitter-site": "./src/codesplitter-site.ts",
     "./github-rate": "./src/github-rate.ts",
@@ -78,6 +81,7 @@
     "./sound": "./src/sound.ts",
     "./stripe": "./src/stripe.ts",
     "./supervise": "./src/supervise.ts",
+    "./throat": "./src/throat.ts",
     "./token": "./src/token.ts",
     "./train": "./src/train.ts",
     "./tutorial": "./src/tutorial.ts",
@@ -86,7 +90,8 @@
     "./voice": "./src/voice.ts",
     "./wasm-shared": "./src/wasm-shared.ts",
     "./zone": "./src/zone.ts",
-    "./lab/*": "./src/lab/*.ts"
+    "./lab/*": "./src/lab/*.ts",
+    "./*": "./src/*.ts"
   },
   "files": [
     "src"

@@ -1,0 +1,19 @@
+<!doctype html>
+<!-- Voices with no recordings, to play: bun packages/util/pieces/samples/throat.html -->
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Voices with no recordings</title>
+<style>
+  body { margin: 0; min-height: 100vh; display: grid; place-content: center; gap: 16px; justify-items: center; background: #14171c; color: #e8e4da; font: 16px/1.4 system-ui, sans-serif; }
+  #calls { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; max-width: 92vw; }
+  button { min-height: 44px; padding: 0 18px; border: 0; border-radius: 12px; background: #2b323d; color: inherit; font: inherit; cursor: pointer; }
+  button:hover { background: #3a4250; }
+  label { display: flex; gap: 12px; align-items: center; }
+  p { margin: 0; max-width: 60ch; text-align: center; }
+</style>
+<div id="calls"></div>
+<label>Enormous <input id="size" type="range" min="0.45" max="1.6" step="0.05" value="1"> Small</label>
+<p>Press one a few times: it is never quite the same. The slider changes the size of the body, but not the soldier's grunts.</p>
+<script type="module" src="./throat.ts"></script>
+</html>

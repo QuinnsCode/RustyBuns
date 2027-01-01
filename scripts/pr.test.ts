@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { chmodSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dial, learn, readVerdicts } from "./ci-tier.ts";
-import { MISS_AFTER, STUCK_AFTER, appsRed, gapAfter, headRuns, runsDue, jobOf, missedRun, outcomes, repoDown, settled, stoppedLanes, summarize, trimLog, type Pr, type Runs } from "./pr.ts";
+import { MISS_AFTER, STUCK_AFTER, appsRed, gapAfter, headRuns, runsDue, jobOf, missedRun, outcomes, repoDown, rowLine, settled, stoppedLanes, summarize, trimLog, type Pr, type Runs } from "./pr.ts";
 
 const now = Date.parse("2026-11-01T10:00:00Z");
 const run = (name: string, conclusion: string | undefined, status = "COMPLETED", workflowName = "apps") =>
@@ -17,6 +17,16 @@ test("a green PR is one pass line with each check's time, and settled", () => {
   const p = pr();
   expect(settled(p, now)).toBe(true);
   expect(summarize(p, now)).toEqual(["#3155 OPEN clean main <- office/x 875bd8d  A title", "  pass    typecheck 1m21s | test mythic-masters 1m21s", "  skip    packages"]);
+});
+
+test("the board gives a PR one line: where its merge stands, and red checks by name", () => {
+  expect(rowLine(pr())).toBe("#3155 875bd8d00 clean | green | office/x | A title");
+  const red = ["a", "b", "c", "d"].map((n) => run(`test ${n}`, "FAILURE"));
+  expect(rowLine(pr({ isDraft: true, mergeable: "CONFLICTING", mergeStateStatus: "DIRTY", statusCheckRollup: [...red, run("typecheck", undefined, "IN_PROGRESS", "typecheck")] })))
+    .toBe("#3155 875bd8d00 draft conflicts | RED test a, test b, test c +1, 1 running | office/x | A title");
+  // GitHub works the merge out after a push: "not known yet" must not read as clean
+  expect(rowLine(pr({ mergeable: "UNKNOWN", mergeStateStatus: "UNKNOWN", statusCheckRollup: [] }))).toBe("#3155 875bd8d00 merge not known yet | no checks | office/x | A title");
+  expect(rowLine(pr({ state: "MERGED", mergeable: "UNKNOWN" }))).toContain(" merged | ");
 });
 
 test("a running check keeps it unsettled; a failed one gets its own line with the link", () => {

@@ -50,7 +50,7 @@ const at = (x: number, z: number) => ({ x: x * K, z: z * K });
 export const QUICK_GROUND: GroundPlan = {
   exits: { navy: at(-1750, 0), rim: at(1750, 640) },
   belts: [{ side: "rim", a: at(-350, -1080), b: at(-450, -160), paths: [{ at: 0.4 }] }],
-  bodies: [{ name: "Vael's moon", ...at(-740, -900), r: 1300 }],
+  bodies: [{ name: "Byrne's moon", ...at(-740, -900), r: 1300 }],
 };
 /** The Armada's: a longer belt of theirs with two paths, a short one of yours on the south flank, and two moons. */
 export const ARMADA_GROUND: GroundPlan = {
@@ -82,7 +82,7 @@ export function battle(spec: BattleSpec): World {
   // A cagey captain probes and falls back here, and not yet in the Chase (#6892).
   w.cageyProbes = true;
   w.supply = { navy: START_SUPPLY, rim: START_SUPPLY };
-  w.planet = { name: spec.planet ?? "Vael", x: 1400 * K, z: 0, r: 420, base: BASE * (spec.kind === "strike" ? 0.45 : spec.kind === "seize" ? 0.6 : 1) * (0.7 + spec.strength * 0.15), baseMax: 0 };
+  w.planet = { name: spec.planet ?? "Byrne", x: 1400 * K, z: 0, r: 420, base: BASE * (spec.kind === "strike" ? 0.45 : spec.kind === "seize" ? 0.6 : 1) * (0.7 + spec.strength * 0.15), baseMax: 0 };
   w.planet.baseMax = w.planet.base;
   w.lane = { x: -150 * K, z: 1250 * K };
   const ground = spec.ground === undefined ? QUICK_GROUND : spec.ground;

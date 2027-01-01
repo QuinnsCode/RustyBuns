@@ -6,7 +6,7 @@
   "cast": { "table": "bridge.table" },
   "assets": { "set.bridge": "bridge.floor", "prop.holotable": "bridge.table", "cast.commander": "bridge.commander", "prop.ghostlines": "bridge.table" },
   "takes": [
-    { "shot": "orbit", "seconds": 12, "focus": "table", "radius": 4.4, "height": 2.7, "turns": 0.38, "start": -1.2, "look": 1.35, "lens": 44 }
+    { "shot": "orbit", "seconds": 12, "focus": "table", "radius": 5, "height": 3.1, "turns": 0.055, "start": 3.25, "look": 1.35, "lens": 44 }
   ],
   "events": [
     { "at": 0.6, "cue": "ghost.replay" },

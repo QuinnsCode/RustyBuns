@@ -7,7 +7,7 @@
   "assets": { "set.flagbridge": "audience.floor", "cast.director": "arrival.director", "cast.commander": "arrival.commander" },
   "takes": [
     { "shot": "still", "seconds": 4, "from": { "on": "director", "offset": [ 1.2, 0.4, 4.4 ] }, "at": { "on": "director", "offset": [ 0, 1.75, 0 ] }, "lens": 40 },
-    { "shot": "still", "seconds": 4, "from": { "on": "director", "offset": [ 0.8, 4, 0.6 ] }, "at": { "on": "commander", "offset": [ 0, 1, 0 ] }, "lens": 36 }
+    { "shot": "overShoulder", "seconds": 4, "subject": "commander", "look": "director", "back": 1.8, "side": 0.65, "height": 1.72, "aim": 1.3, "lens": [ 34, 30 ] }
   ],
   "events": [
     { "at": 0.4, "line": { "who": "Director", "text": "A close pass by the star. Every eye in the Core will see it." }, "seconds": 3.4 },

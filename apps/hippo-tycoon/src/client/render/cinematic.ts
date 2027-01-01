@@ -2,6 +2,7 @@
 // bellows, and then wrestles the losers out of the basin one at a time, last place
 // first, each in a different silly way. Pure presentation: it only moves the rigs
 // and throws sparks; the standings were settled by the sim.
+import { turnToward } from "@rustybuns/util/angle";
 import * as THREE from "three";
 import { SEAT_NAMES, SEATS } from "../../sim/rules.ts";
 import { hippoPoint } from "../../sim/geom.ts";
@@ -151,7 +152,7 @@ export class Cinematic {
       g.position.y = k * 0.35; g.scale.set(this.base * (1 + k * 0.05), this.base * (1 - k * 0.04), this.base * (1 + k * 0.05));
       if (P.losers.length && clock > end) {
         const turn = ease(clamp01((clock - end) / 0.6));
-        g.rotation.y = P.yaw[w]! + Math.atan2(Math.sin(Math.PI - P.yaw[w]!), Math.cos(Math.PI - P.yaw[w]!)) * turn;   // face the camera (+z)
+        g.rotation.y = turnToward(P.yaw[w]!, Math.PI, turn);   // face the camera (+z)
         g.position.y += turn * (calm ? 0.2 : 0.5) * Math.abs(Math.sin(clock * 3));
       }
       rigs[w]!.pose(SHOUT(w), 0, 1, 0, t);

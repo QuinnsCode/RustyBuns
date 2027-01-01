@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { api, outline, render, show } from "./outline.ts";
+import { api, entryPoints, outline, render, show } from "./outline.ts";
 
 const src = `import x from "y";
 /** Adds two numbers.
@@ -58,4 +58,11 @@ test("--api prints each entry point's exports as one-line signatures, no bodies"
     "  class Crate  // A box.",
     "    put(n: number): void  // Puts one in.",
   ]);
+});
+
+test("a package's pattern line lists each file it stands for once, and leaves the lab out", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "outline-"));
+  await Bun.write(join(dir, "package.json"), JSON.stringify({ exports: { "./a": "./src/a.ts", "./lab/*": "./src/lab/*.ts", "./*": "./src/*.ts" } }));
+  for (const f of ["a", "new", "lab/wild"]) await Bun.write(join(dir, "src", `${f}.ts`), "export const x = 1;\n");
+  expect((await entryPoints(dir)).map(([sub]) => sub)).toEqual(["./a", "./new"]);
 });

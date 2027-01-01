@@ -1,0 +1,15 @@
+<!doctype html>
+<!-- Dread that tightens, to play: bun packages/util/pieces/samples/dread.html -->
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dread that tightens</title>
+<style>
+  body { margin: 0; min-height: 100vh; display: grid; place-content: center; gap: 12px; justify-items: center; background: #14171c; color: #e8e4da; font: 16px/1.4 system-ui, sans-serif; }
+  canvas { width: min(92vw, 640px); height: auto; border-radius: 12px; background: #1e232b; touch-action: none; }
+  p { margin: 0; max-width: 60ch; text-align: center; }
+</style>
+<canvas id="stage" width="640" height="400" aria-label="You in the middle, seen from above. Press and drag to move the light that is looking for you."></canvas>
+<p>You are the green dot. Press, then drag the light towards you and listen.</p>
+<script type="module" src="./dread.ts"></script>
+</html>

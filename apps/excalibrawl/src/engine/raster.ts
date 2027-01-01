@@ -3,6 +3,7 @@
 // its edge gets the outline. Crisp, not Excalidraw's hand-drawn wobble, which the model
 // doesn't need. No dependencies, so it runs the same in the Worker and in bun test.
 
+import { inOutline, toLine } from "@rustybuns/util/floor";
 import { isLinear, type Bounds, type SkeletonEl } from "./types.ts";
 
 type RGB = [number, number, number];
@@ -13,24 +14,6 @@ function rgb(hex: string | undefined): RGB | undefined {
   if (h.length === 3 || h.length === 4) h = [...h.slice(0, 3)].map((c) => c + c).join("");
   const n = parseInt(h.slice(0, 6), 16);
   return Number.isFinite(n) ? [(n >> 16) & 255, (n >> 8) & 255, n & 255] : undefined;
-}
-
-/** Distance from (x, y) to the segment a-b. */
-function segDist(x: number, y: number, ax: number, ay: number, bx: number, by: number): number {
-  const dx = bx - ax, dy = by - ay;
-  const len2 = dx * dx + dy * dy;
-  const t = len2 ? Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / len2)) : 0;
-  return Math.hypot(x - ax - t * dx, y - ay - t * dy);
-}
-
-/** Even-odd test against a closed polygon. */
-function inPolygon(x: number, y: number, pts: [number, number][]): boolean {
-  let inside = false;
-  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
-    const [xi, yi] = pts[i]!, [xj, yj] = pts[j]!;
-    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
-  }
-  return inside;
 }
 
 // A 5×7 bitmap font, so Clef can read a title: seven rows a glyph, two hex digits a row, the
@@ -78,8 +61,8 @@ function shapeOf(el: SkeletonEl, s: number, ox: number, oy: number, sw: number):
       filled,
       dist: (x, y) => {
         let d = Infinity;
-        for (let i = 1; i < pts.length; i++) d = Math.min(d, segDist(x, y, pts[i - 1]![0], pts[i - 1]![1], pts[i]![0], pts[i]![1]));
-        return filled && inPolygon(x, y, pts) ? -d : d;
+        for (let i = 1; i < pts.length; i++) d = Math.min(d, toLine(x, y, pts[i - 1]![0], pts[i - 1]![1], pts[i]![0], pts[i]![1]));
+        return filled && inOutline(x, y, pts) ? -d : d;
       },
     };
   }
