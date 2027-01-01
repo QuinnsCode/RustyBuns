@@ -66,18 +66,19 @@ test("two people of one build don't share a face, one person keeps theirs, and e
   for (const h of [a, again, b, blue]) h.dispose();
 });
 
-test("every choice on the Face tab makes its own face, or says soon; the skin's colour and the name never do", () => {
-  const base: Avatar = { ...defaultAvatar("Ada"), face: "oval", eyes: "dot", brows: "soft", nose: "round", mouth: "flat", beard: "none", glasses: "none", cheeks: "none", eyeSize: 0, eyeGap: 0, eyeHeight: 0, browHeight: 0, noseSize: 0, mouthSize: 0, mouthHeight: 0 };
-  const mesh = (a: Avatar, seed?: number) => { const h = avatarBody(a, seed), p = h.mesh.geometry.getAttribute("position"); h.dispose(); return p; };
-  const plain = mesh(base);
-  /** How far the furthest point moved, in millimetres; a mesh of other points (no brows, a tongue) is another face. */
-  const moved = (a: Avatar) => {
-    const p = mesh(a);
-    if (p.count !== plain.count) return Infinity;
-    let far = 0;
-    for (let i = 0; i < p.count; i++) far = Math.max(far, Math.hypot(p.getX(i) - plain.getX(i), p.getY(i) - plain.getY(i), p.getZ(i) - plain.getZ(i)));
-    return far * 1000;
-  };
+// The Face tab, each test on one thing: the choices, the sliders, and what must not change a face.
+const base: Avatar = { ...defaultAvatar("Ada"), face: "oval", eyes: "dot", brows: "soft", nose: "round", mouth: "flat", beard: "none", glasses: "none", cheeks: "none", eyeSize: 0, eyeGap: 0, eyeHeight: 0, browHeight: 0, noseSize: 0, mouthSize: 0, mouthHeight: 0 };
+const mesh = (a: Avatar, seed?: number) => { const h = avatarBody(a, seed), p = h.mesh.geometry.getAttribute("position"); h.dispose(); return p; };
+/** How far the furthest point moved from the plain face, in millimetres; a mesh of other points (no brows, a tongue) is another face. */
+const moved = (a: Avatar) => {
+  const p = mesh(a), plain = mesh(base);   // kept after the first time
+  if (p.count !== plain.count) return Infinity;
+  let far = 0;
+  for (let i = 0; i < p.count; i++) far = Math.max(far, Math.hypot(p.getX(i) - plain.getX(i), p.getY(i) - plain.getY(i), p.getZ(i) - plain.getZ(i)));
+  return far * 1000;
+};
+
+test("every choice on the Face tab makes its own face, or says soon", () => {
   const choices = { eyes: PARTS.eyes, mouth: PARTS.mouth, glasses: PARTS.glasses, ...FACE };
   for (const k of ["eyes", "mouth", "glasses", "face", "brows", "nose", "beard", "cheeks"] as const) for (const v of choices[k]) {
     if (v === base[k]) continue;
@@ -85,7 +86,14 @@ test("every choice on the Face tab makes its own face, or says soon; the skin's 
     expect([k, v, wearsAsIs(k, v)]).toEqual([k, v, mm > 0]);
     if (mm > 0) expect([k, v, mm > 2]).toEqual([k, v, true]);   // far enough to see
   }
+});
+
+test("every slider on the Face tab changes the face at both its ends", () => {
   for (const k of TUNE) for (const n of [-3, 3]) if (k !== "height") expect([k, n, moved({ ...base, [k]: n }) > 2]).toEqual([k, n, true]);
+});
+
+test("the name and the skin's colour never change the face", () => {
+  const plain = mesh(base);
   // the same person in the maker (no name) and in the room (seeded from one), down to the eyes' colour; and in any skin
   expect(mesh(base, 1234)).toBe(plain);
   expect(fromAvatar(base).palette.iris).toBeDefined();
