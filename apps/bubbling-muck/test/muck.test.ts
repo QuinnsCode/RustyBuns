@@ -70,15 +70,18 @@ test("a choice much waits on is a fork in the road; a fact, a small choice and o
 });
 
 test("the sphere, on a phone and on a big screen: forks are dead ahead, cards never overlap, and turning finds every one", () => {
-  const all = Array.from({ length: 90 }, (_, i): Want => ({ key: `${i}`, fork: i % 9 === 4, cold: false, press: 1 - i / 90, row: i % 3 ? "Shop" : "Game" }));
+  const all = Array.from({ length: 90 }, (_, i): Want => ({ key: `${i}`, half: 54 + (i % 7) * 12, fork: i % 9 === 4, cold: false, press: 1 - i / 90, row: i % 3 ? "Shop" : "Game" }));
   for (const radius of [620, 1400]) {
     const s = sphere(all, ["Game", "Shop"], { radius, tall: 800, line: 74 }), lanes = Map.groupBy([...s.cells], ([, c]) => c.lane);
     expect(s.cells.size).toBe(90);
     expect(s.cells.get("4")?.at).toBeCloseTo(0);
     for (const [, mine] of lanes) for (const [n, [key, a]] of mine.entries()) {
       for (const [, b] of mine.slice(n + 1)) expect(Math.abs(along(a.at - b.at, 0, s.round)) + .01).toBeGreaterThanOrEqual((a.r + b.r) * WIDE);
-      const x = along(a.at, -12_345, s.round), to = { yaw: x / radius, pitch: a.y / radius };
-      expect([key, place(x, a.y, to, radius).ahead > .999, place(x, a.y, { ...to, yaw: to.yaw + Math.PI }, radius).ahead < .3]).toEqual([key, true, true]);
+      const x = along(a.at, -12_345, s.round), to = { yaw: x / radius, pitch: a.y / radius }, eye = { w: 700, h: 300, radius }, seen = place(x, a.y, to, eye, .3), behind = place(x, a.y, { ...to, yaw: to.yaw + Math.PI }, eye, .3);
+      // Turned to, it is in the middle at full size. Behind you it is tiny, and still inside the edge.
+      expect(Math.hypot(seen.x, seen.y)).toBeLessThan(.5);
+      expect(seen.size).toBeCloseTo(1);
+      expect(behind.size < .2 && Math.hypot(behind.x / eye.w, behind.y / eye.h) < 1).toBe(true);
     }
   }
 });

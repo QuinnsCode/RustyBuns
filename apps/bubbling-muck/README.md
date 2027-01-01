@@ -1,10 +1,10 @@
 # Bubbling Muck
 
-> **What it proves:** agents can put every decision that needs a person into one place, and the few that matter most stand out by themselves. You stand inside a sphere, and the decisions are its inner wall. The cards' physics are written in [Blood](https://github.com/anomalyco/blood), a pre-alpha systems language, and run as 6 KB of wasm.
+> **What it proves:** agents can put every decision that needs a person into one place, and the few that matter most stand out by themselves. You stand inside a sphere of them, and each one is a cloud of dark smoke. The cards' physics are written in [Blood](https://github.com/anomalyco/blood), a pre-alpha systems language, and run as 6 KB of wasm.
 
 ## Use it
 
-**What it is:** a stream of what your agents are stuck on. Every quest is a band of cards that runs round you and drifts, its forks in the road straight ahead. What presses hardest glows orange. What you look at comes near and clear, its own kind stirs with it, and the rest sinks back into a slow storm of smoke and fire. The more that waits, the further round you the wall goes.
+**What it is:** a stream of what your agents are stuck on. Space is roomy where you look and folds away smaller towards the edge, as in a dream, so far more of them are in sight at once; the furthest are only smoke until you turn to them. Every quest is a band that runs round you and drifts, its forks in the road straight ahead. What presses hardest glows orange. What you look at comes near and clear, its own kind stirs with it, and the rest sinks back into a slow storm of smoke and fire. The more that waits, the further round you the wall goes.
 
 **Use:** in `apps/bubbling-muck`, `bun run dev`, then open http://127.0.0.1:4709/ (or `/?sample` for a made-up muck).
 
@@ -48,7 +48,7 @@ A question can wait behind another (`after`). It follows its parent, dimmed, unt
 - `src/disk.ts`: that file, and the two calls the page makes. It answers only this computer's own page.
 - `src/lay.ts`: where each card is on the wall, and what you see of it when you look some way.
 - `blood/sim.blood`: the cards' physics. `src/sim.ts` reads its memory by offset, so change both together. `bun run wasm` rebuilds `src/sim.wasm` with [Five Buoys' script](../blood-game/README.md#run-it); it is checked in, so nothing else needs Blood.
-- `src/storm.ts`: the smoke and fire behind the cards, one shader.
+- `src/storm.ts`: all the smoke and fire, one shader. Without WebGL2 each decision is a plain card.
 - `src/draw.ts`: pictures as a line of shapes an agent can type.
 
 A built page (`dist/ui`) has no disk, so it shows the sample and says nothing is saved. Fonts come from Google Fonts when picked.

@@ -1,13 +1,18 @@
-// What is behind the cards: shadow clouds that turn slowly above and below you, with a stormy fire deep inside them.
-// It is the same sphere, so it turns with your head. Thin where the cards are, so they stay easy to read.
+// Everything that is smoke. Shadow clouds turn slowly above and below you, with a stormy fire deep inside them, and every
+// decision is a cloud of its own: dark oily smoke with torn edges, its words on top as HTML. It is all one sphere, so it
+// turns with your head.
 import type { Look } from "./lay.ts";
+
+/** More than are ever in front of you at once. */
+const MOST = 160;
 
 const VERT = `#version 300 es
 void main() { vec2 p = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 4. - 1.; gl_Position = vec4(p, 0., 1.); }`;
 
 const FRAG = `#version 300 es
 precision highp float;
-uniform vec2 size, look; uniform float scale, mid, radius, band, t;
+uniform vec2 size, look; uniform float scale, mid, radius, band, t; uniform int n;
+uniform vec4 a[${MOST}], b[${MOST}];
 out vec4 o;
 float hash(vec3 p) { p = fract(p * .1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
 float noise(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
@@ -22,8 +27,8 @@ void main() {
   v = vec3(v.x, v.y * cp + v.z * sp, v.z * cp - v.y * sp);
   v = vec3(v.x * cy + v.z * sy, v.y, v.z * cy - v.x * sy);
   // The sky turns one way and what is below turns the other.
-  float turn = t * .035 * (smoothstep(-.3, .3, v.y) * 2. - 1.) , c = cos(turn), n = sin(turn);
-  vec3 d = vec3(v.x * c + v.z * n, v.y, v.z * c - v.x * n) * vec3(2.3, 5.2, 2.3);
+  float turn = t * .035 * (smoothstep(-.3, .3, v.y) * 2. - 1.) , c = cos(turn), k = sin(turn);
+  vec3 d = vec3(v.x * c + v.z * k, v.y, v.z * c - v.x * k) * vec3(2.3, 5.2, 2.3);
   // Smoke bent by smoke: that is what makes it curl.
   vec3 bend = vec3(cloud(d + vec3(0., t * .03, 0.)), cloud(d + vec3(5.2, -t * .025, 1.3)), cloud(d + vec3(9.1, 2.7, t * .03))) - .5;
   float smoke = cloud(d + bend * 3.2 + vec3(0., 0., t * .02)), wisp = 1. - abs(2. * cloud(d * 1.7 + bend * 4.5) - 1.);
@@ -39,10 +44,48 @@ void main() {
   // The smoke is lit by what burns under it, so it has a bright side and a dark one.
   float lit = clamp((smoke - cloud(d + bend * 3.2 + vec3(0., .22 * sign(v.y), t * .02))) * 3.5, 0., 1.);
   col += (vec3(.5, .17, .06) * (.25 + swell) + vec3(.05)) * lit * thick * mix(.35, 1., away);
+
+  // The decisions. Each pulls at the same smoke, so its edge curls and tears, and two that touch share a dark fold.
+  vec2 u = s / 130.;
+  vec2 curl = vec2(cloud(vec3(u, t * .06)), cloud(vec3(u + 9., t * .05))) - .5;
+  // Long thin streaks that blow sideways: the wisps.
+  vec2 blown = vec2(u.x * 1.6, u.y * 5.) + curl * vec2(1.5, 5.);
+  vec2 fray = vec2(noise(vec3(blown * 2., t * .2)), noise(vec3(blown * 2.6 + 7., t * .17))) - .5;
+  float streak = noise(vec3(blown * vec2(1.4, 2.6) + vec2(t * .2, 9.), t * .05));
+  // Where clouds meet they melt into one: each counts for as much as you are inside it, so nothing has an outline.
+  float sum = 1e-5, heat = 0., near = 0., mark = 0., cold = 0., blow = 0., seed = 0., glow = 0.; vec2 in_ = vec2(0.);
+  for (int i = 0; i < n; i++) {
+    vec2 q = s - a[i].xy, half_ = a[i].zw; float burst = b[i].w; half_ *= 1. + burst * 1.4;
+    if (abs(q.x) > half_.x * 2.3 || abs(q.y) > half_.y * 3.2) continue;
+    q += (curl * (2.1 + 3. * burst) + fray * vec2(1.3, .6)) * half_.y;
+    // Lumps, different on every one: a cloud is a heap of smaller clouds.
+    float one = b[i].z * 40., lump = noise(vec3(q / half_.y * vec2(.8, 1.1) + one, t * .06 + one));
+    float d = length(q / half_ * vec2(.86, .8)) * (1.38 - .76 * lump) + burst * .5, w1 = exp(-d * 5.5), hot = b[i].x;
+    float on_ = step(1.5, abs(b[i].y));
+    sum += w1; heat += w1 * hot; near += w1 * clamp(abs(b[i].y) - on_, 0., 1.); mark += w1 * on_; cold += w1 * step(b[i].y, -.5); blow += w1 * burst; seed += w1 * one; in_ += w1 * q / half_;
+    glow += hot * exp(-max(d - .7, 0.) * 4.) * (1. - burst);
+  }
+  float d1 = -log(sum) / 5.5;
+  heat /= sum; near /= sum; mark /= sum; cold /= sum; blow /= sum; in_ /= sum;
+  if (d1 < 1.9) {
+    float gone = (1. - blow) * (1. - blow), body = smoothstep(1.3, .45, d1 + (streak - .5) * .55) * gone;
+    // Oil in the smoke: a slow sheen that slides over the dark, in the colours of a film of oil, and wet light on top.
+    float swirl = cloud(vec3(u * vec2(1.5, 2.6) + curl * 3.4, t * .06)), vein = pow(clamp(1. - abs(2. * swirl - 1.), 0., 1.), 5.);
+    vec3 oil = .5 + .5 * cos(6.2832 * (swirl * 1.9 + in_.y * .25 + vec3(.0, .16, .34)));
+    vec3 inside = vec3(.022, .019, .018) + vec3(.07, .062, .06) * swirl * smoothstep(.1, .9, d1) + oil * vec3(.15, .1, .14) * vein * (.4 + .6 * near) + vec3(.2, .185, .17) * vein * smoothstep(.1, -.9, in_.y) * (.4 + .6 * near);
+    inside += vec3(.62, .17, .035) * heat * (smoothstep(.1, 1., d1) * (.15 + .95 * swirl) + .06);
+    float rim = smoothstep(1.5, .8, d1) * smoothstep(.35, .85, d1), torn = smoothstep(.32, .78, streak) * (.2 + 1.2 * swirl);
+    vec3 edge = mix(vec3(.3, .275, .255), vec3(1., .4, .1), clamp(heat, 0., 1.)) * (.4 + .6 * near) + mark * vec3(.55, .48, .4);
+    col = mix(col, inside * (1. - .35 * cold), body * .93);
+    col += edge * rim * torn * gone * (1. - .5 * cold) + vec3(1., .45, .12) * blow * (1. - blow) * 2. * smoothstep(1.3, .4, d1);
+  }
+  col += vec3(.75, .24, .05) * min(glow, 1.4) * .2;
   o = vec4(col + (hash(vec3(gl_FragCoord.xy, 1.)) - .5) / 200., 1.);
 }`;
 
-export interface Storm { draw(o: { w: number; h: number; mid: number; radius: number; band: number; look: Look; t: number }): void }
+/** One decision's cloud, in pixels on the screen. `burst`: 0 whole, 1 blown away. */
+export interface Puff { x: number; y: number; w: number; h: number; heat: number; near: number; on: boolean; cold: boolean; seed: number; burst: number }
+export interface Storm { draw(o: { puffs: readonly Puff[]; w: number; h: number; mid: number; radius: number; band: number; look: Look; t: number }): void }
 
 /** Null when this browser has no WebGL2: the wall is then plain dark. */
 export function storm(canvas: HTMLCanvasElement): Storm | null {
@@ -59,15 +102,20 @@ export function storm(canvas: HTMLCanvasElement): Storm | null {
   gl.linkProgram(prog);
   if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) { console.error(gl.getProgramInfoLog(prog)); return null; }
   gl.useProgram(prog);
-  const u = (k: string) => gl.getUniformLocation(prog, k), at = { size: u("size"), look: u("look"), scale: u("scale"), mid: u("mid"), radius: u("radius"), band: u("band"), t: u("t") };
+  const u = (k: string) => gl.getUniformLocation(prog, k), at = { size: u("size"), look: u("look"), scale: u("scale"), mid: u("mid"), radius: u("radius"), band: u("band"), t: u("t"), n: u("n"), a: u("a"), b: u("b") };
+  const a = new Float32Array(MOST * 4), b = new Float32Array(MOST * 4);
   return {
-    draw({ w, h, mid, radius, band, look, t }) {
+    draw({ w, h, mid, radius, band, look, t, puffs }) {
       // Smoke is soft, so a small picture stretched over the screen looks the same and costs little.
-      const scale = Math.min(1, Math.sqrt(200_000 / (w * h))), cw = Math.round(w * scale), ch = Math.round(h * scale);
+      const scale = Math.min(1, Math.sqrt(300_000 / (w * h))), cw = Math.round(w * scale), ch = Math.round(h * scale);
       if (canvas.width !== cw || canvas.height !== ch) { canvas.width = cw; canvas.height = ch; }
       gl.viewport(0, 0, cw, ch);
       gl.uniform2f(at.size, w, h); gl.uniform2f(at.look, look.yaw, look.pitch);
       gl.uniform1f(at.scale, scale); gl.uniform1f(at.mid, mid); gl.uniform1f(at.radius, radius); gl.uniform1f(at.band, band); gl.uniform1f(at.t, t);
+      const some = puffs.slice(0, MOST);
+      // `near` carries two more things: 1 on top for the one you picked, and below 0 for one that waits behind another.
+      some.forEach((p, i) => { a.set([p.x, p.y, p.w, p.h], i * 4); b.set([p.heat, p.cold ? -1 - p.near * (p.on ? 1 : 0) : p.near + (p.on ? 1 : 0), p.seed, p.burst], i * 4); });
+      gl.uniform1i(at.n, some.length); gl.uniform4fv(at.a, a); gl.uniform4fv(at.b, b);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     },
   };
