@@ -235,7 +235,7 @@ function drift(r: Run): string {
   return s < 60 ? `+${s.toFixed(1)} s` : `+${Math.round(s / 60)} min late`;
 }
 
-const STATUS_ICON: Record<Run["status"], IconNode> = { ok: Check, failed: CircleAlert, reminded: Bell };
+const STATUS_ICON: Record<Run["status"], IconNode> = { ok: Check, failed: CircleAlert, reminded: Bell, woke: BellRing, skipped: Pause };
 
 // ---- render ----
 
@@ -385,6 +385,7 @@ function kindIcon(j: Job): string {
   const a = j.action;
   if (a.kind === "webhook") return `<span class="kind" title="Calls ${esc(a.url)}">${icon(Webhook, 14)}</span>`;
   if (a.kind === "elsewhere") return `<span class="kind" title="Run by ${esc(a.by)}; listed here so it sits in its lane">${icon(Cloud, 14)}</span>`;
+  if (a.kind === "gate") return `<span class="kind" title="Runs ${esc(a.script)}, and wakes an office worker only when it finds something">${icon(Search, 14)}</span>`;
   return `<span class="kind" title="Reminder">${icon(Bell, 14)}</span>`;
 }
 
@@ -549,7 +550,7 @@ function input(): unknown {
   return {
     app: field("app").value.trim(), name: field("name").value.trim(), why: field("why").value.trim(), note: field<HTMLTextAreaElement>("note").value,
     tags: field("tags").value.split(",").map((t) => t.trim()).filter(Boolean), cadence: cadence(), tz: field("tz").value.trim(),
-    action: editing?.action.kind === "elsewhere" ? editing.action : act === "webhook" ? { kind: "webhook", url: field("url").value.trim(), method: field<HTMLSelectElement>("method").value } : { kind: "remind" },
+    action: editing?.action.kind === "elsewhere" || editing?.action.kind === "gate" ? editing.action : act === "webhook" ? { kind: "webhook", url: field("url").value.trim(), method: field<HTMLSelectElement>("method").value } : { kind: "remind" },
     enabled: field("enabled").checked,
   };
 }
@@ -600,11 +601,11 @@ function openEditor(j: Job | null) {
     const d = new Date(serverNow() + 3_600_000);
     field("at").value = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:00`;
   }
-  // A job something else runs (a Cloudflare cron) keeps that: no reminder-or-URL choice to make.
-  const elsewhere = j?.action.kind === "elsewhere";
-  $("actions").hidden = elsewhere;
-  setAction(!j || j.action.kind === "elsewhere" ? "remind" : j.action.kind);
-  if (elsewhere) $("hook").hidden = true;
+  // A job something else runs (a Cloudflare cron), or a gate, keeps that: no reminder-or-URL choice to make.
+  const fixed = j?.action.kind === "elsewhere" || j?.action.kind === "gate";
+  $("actions").hidden = fixed;
+  setAction(!j || j.action.kind === "elsewhere" || j.action.kind === "gate" ? "remind" : j.action.kind);
+  if (fixed) $("hook").hidden = true;
   setKind(j?.cadence.kind ?? (state.lane === "all" || state.lane === "async" ? "daily" : state.lane));
   dialog.showModal();
 }

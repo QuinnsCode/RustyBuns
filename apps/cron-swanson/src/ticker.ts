@@ -13,8 +13,12 @@ const WEBHOOK_TIMEOUT_MS = 15_000;
 type Outcome = Pick<Run, "status" | "code" | "ms" | "error">;
 export type Deliver = (job: Job, scheduledAt: number, firedAt: number) => Promise<Outcome>;
 
+/** What a gate gets wherever gates.ts isn't turned on. */
+export const GATES_OFF = "gates are off on this server";
+
 /** Calls the job's URL (or does nothing for a reminder) and says how it went. */
 export const deliver: Deliver = async (job, scheduledAt, firedAt) => {
+  if (job.action.kind === "gate") return { status: "failed", code: null, ms: null, error: GATES_OFF };
   if (job.action.kind !== "webhook") return { status: "reminded", code: null, ms: null, error: "" };
   const started = performance.now();
   const { url, method } = job.action;
