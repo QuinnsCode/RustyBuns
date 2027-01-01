@@ -5,12 +5,14 @@
 //   - the "See it work" gallery (scripts/readme-apps.ts): an entry per apps/* dir in docs/readme/apps.json,
 //     a missing app gets one from its own README's first paragraph, a deleted one loses its entry, and each
 //     group is in eqosys's order (APPS in apps/eqosys/src/apps.ts)
+//   - the game pieces' cards (packages/util/pieces): short enough, and every file they name is there (reported, not fixed)
 //   - every relative link in the root *.md files must point at a file that exists (reported, not fixed)
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { obj, str } from "../packages/util/src/guard.ts";
 import { APPS, HOME } from "../apps/eqosys/src/apps.ts";
 import { appDir, appDirs } from "./app-dirs.ts";
+import { open } from "./compendium.ts";
 import { DATA, END, inOrder, readGroups, render, plays, START } from "./readme-apps.ts";
 
 const check = process.argv.includes("--check");
@@ -78,6 +80,9 @@ else
     if (!(rest[0] ?? "").startsWith("<details><summary>") || !body!.trim().endsWith("</details>"))
       problems.push(`FEATURES.md feature "${title}": put the long explanation in <details><summary>More</summary> ... </details>`);
   }
+
+// The cards on the shelf of game pieces.
+problems.push(...(await open("packages/util/pieces")).problems.map((p) => `packages/util/pieces/${p}`));
 
 // Relative links (and their #anchors) in the root docs.
 const docs = readdirSync(".").filter((f) => f.endsWith(".md")).concat(existsSync("notes/ROADMAP.md") ? ["notes/ROADMAP.md"] : []);
