@@ -9,7 +9,7 @@ import readme from "../README.md" with { type: "text" };
 import { CHAIN, CONVOY_CUT, MISSION_AFTER, PRIZE_HULL, WAIT_MAX } from "../src/chase/campaign.ts";
 import { COVER, TIMES } from "../src/chase/core.ts";
 import { PATCH_EVERY, REINFORCE, SPOOL, STRANGE } from "../src/chase/phases.ts";
-import { CAREER, CRAFT_NAME, RIVAL_CAPTAIN, SHIP_NAME, SIDE_NAME, type Role, type ShipKind, type Side } from "../src/names.ts";
+import { CAREER, CRAFT_NAME, RANKS, RIVAL_CAPTAIN, SHIP_NAME, SIDE_NAME, type Role, type ShipKind, type Side } from "../src/names.ts";
 import { STRIKE, TEMPER_LAUNCH } from "../src/sim/ai.ts";
 import { ALKATRA } from "../src/sim/alkatra.ts";
 import { ANOMALIES, ANOMALY, FLARE, SALVAGE } from "../src/sim/anomalies.ts";
@@ -66,7 +66,7 @@ export const same = [
   ["ship", "vessel", "spaceship"], ["craft", "fighter plane", "small ship"], ["wing", "squadron", "squad"], ["torpedo", "torp"],
   ["supply", "money", "resource", "currency", "minerals"], ["build", "produce", "buy", "make new"], ["jump", "hyperspace", "warp", "get away", "escape"],
   ["shield", "deflector"], ["film", "cutscene", "movie", "cinematic", "trailer"], ["battle", "fight", "fighting", "match", "combat"], ["enemy", "enemies", "opponent", "foe"],
-  ["campaign", "chase"], ["system", "star system"], ["level", "lesson", "tutorial"], ["key", "button", "hotkey", "shortcut"], ["Commander", "admiral", "main character"],
+  ["campaign", "chase"], ["system", "star system"], ["level", "lesson", "tutorial"], ["key", "button", "hotkey", "shortcut"], ["Commander", "admiral", "main character"], ["Vox", "Speaker"],
 ].map((group) => group.map((w) => w.toLowerCase()));
 
 // --- entries ----------------------------------------------------------------------------------------------------------
@@ -142,17 +142,16 @@ function anomalies(): string[] {
   });
 }
 
-/** The story's names for the campaign's systems: the owner's, of 2026-12-02. The campaign screen still shows `CHAIN`. */
-const STORY = ["Alkatra", "Byrne", "Corvanth", "Datrino", "Evercore"];
+/** What each system was called before the owner renamed them on 2026-12-02, for whoever still asks by the old name. */
+const WAS: Record<(typeof CHAIN)[number], string[]> = { Alkatra: ["Pyre"], Byrne: ["Vael"], Corvanth: [], Datrino: ["Hollow"], Evercore: ["The Core"] };
 const NTH = ["first", "second", "third", "fourth", "fifth and last"];
 function systems(): string[] {
-  if (CHAIN.length !== STORY.length) throw new Error(`the chase has ${CHAIN.length} systems and STORY in facts.ts names ${STORY.length}`);
   const board = theater(1), f = board.field!;
   return [
-    ...CHAIN.map((name, i) => written(`${STORY[i]}, the ${NTH[i]} system`, "place", `Stop ${i + 1} of ${CHAIN.length} on the chase. ${name === STORY[i] ? "" : `The story calls it ${STORY[i]}; the campaign screen still says ${name}. `}${RIVAL_CAPTAIN[i]} holds it for the Liberation. Its hazard is ${ANOMALY[STRANGE[i]!].name.toLowerCase().replace(/^(?=[aeiou])/, "an ").replace(/^(?!an )/, "a ")}.${i === CHAIN.length - 1 ? " The Speaker's flagship is here, and the Director arrives in the Sovereign." : ""}`,
-      { also: [name, `system ${i + 1}`, ...(i === CHAIN.length - 1 ? ["last system", "final battle", "end of the campaign"] : [])], see: ["src/chase/campaign.ts#CHAIN", "src/names.ts#SYSTEM_FILM"] })),
-    written("The five systems in order", "place", `${STORY.join(", then ")}. A catch cuts one out of the chase. The campaign screen still shows the old names: ${CHAIN.join(", ")}.`, { also: ["star systems", "route", "order I visit", "map of the chase"], see: ["src/chase/campaign.ts#CHAIN"] }),
-    written("The Pyre system, the Theater's map", "place", today(`One star system, ${f.wide * 2} by ${f.deep * 2}, dark until your sensors have been there. ${and(f.wells.map((w) => `${w.name} (${w.kind})`))}. The strongpoints: ${and(f.points.map((p) => `${p.name}${p.owner === "rim" ? " (theirs at the start)" : ""}`))}. The Liberation's base is on ${board.planet.name}, at the east edge.`), { also: ["Theater map", "Hollow", "strongpoint names", "planets"], see: ["src/sim/theater.ts#theater"] }),
+    ...CHAIN.map((name, i) => written(`${name}, the ${NTH[i]} system`, "place", `Stop ${i + 1} of ${CHAIN.length} on the chase. ${RIVAL_CAPTAIN[i]} holds it for the Liberation. Its hazard is ${ANOMALY[STRANGE[i]!].name.toLowerCase().replace(/^(?=[aeiou])/, "an ").replace(/^(?!an )/, "a ")}.${i === CHAIN.length - 1 ? " The Vox's flagship is here, and the Director arrives in the Sovereign." : ""}`,
+      { also: [...WAS[name], `system ${i + 1}`, ...(i === CHAIN.length - 1 ? ["last system", "final battle", "end of the campaign"] : [])], see: ["src/chase/campaign.ts#CHAIN", "src/names.ts#SYSTEM_FILM"] })),
+    written("The five systems in order", "place", `${CHAIN.join(", then ")}. A catch cuts one out of the chase.`, { also: ["star systems", "route", "order I visit", "map of the chase"], see: ["src/chase/campaign.ts#CHAIN"] }),
+    written("The Alkatra system, the Theater's map", "place", today(`One star system, ${f.wide * 2} by ${f.deep * 2}, dark until your sensors have been there. ${and(f.wells.map((w) => `${w.name} (${w.kind})`))}. The strongpoints: ${and(f.points.map((p) => `${p.name}${p.owner === "rim" ? " (theirs at the start)" : ""}`))}. The Liberation's base is on ${board.planet.name}, at the east edge.`), { also: ["Theater map", "Pyre", "Hollow", "strongpoint names", "planets"], see: ["src/sim/theater.ts#theater"] }),
   ];
 }
 
@@ -164,7 +163,7 @@ const SCENE: Record<string, [title: string, ...also: string[]]> = {
   "cornered-cat": ["The cornered cat scene", "carrier empties her hangar"], "corvanth-question": ["Captain Marrow's first question", "what are you seeing"], corvanth: ["The Corvanth film", "forty bats", "sea world"],
   "datrino-broadcast": ["The Vox speaks to every ship", "speech", "broadcast"], "datrino-right-call": ["Marrow calls it first", "right call"], datrino: ["The Datrino film", "count us", "lamps out", "lights"],
   "dead-water": ["The Dead Water film", "graveyard", "black hole", "scouts", "five go in"], "debrief-lost": ["Debrief after a loss"], "debrief-won": ["Debrief after a win"],
-  "director-audience": ["An audience with the Director", "you let a fleet leave"], "drill-lesson": ["Your first lesson", "Chief Dane", "you fly the plan"], "drive-kill": ["Killing the drive", "bombers on her stern"],
+  "director-audience": ["An audience with the Director", "you let a fleet leave"], "drill-lesson": ["Your first lesson", "Chief Dayne", "you fly the plan"], "drive-kill": ["Killing the drive", "bombers on her stern"],
   "film-study": ["Film study", "ghost lines", "replaying battles"], hail: ["The hail", "enemy captain calls"], "jump-out": ["They jump away"],
   "last-breath-1": ["The Last Breath, chapter one: the Morrow", "waving", "Tam", "eleven years ago"], "last-breath-2": ["The Last Breath, chapter two: the cat in the corner", "grandmother", "barn cats"],
   "last-breath-3": ["The Last Breath, chapter three: a white flag", "shuttle", "false surrender", "Patient Hand"], "last-breath-4": ["The Last Breath, chapter four: everything", "Resolute", "Adeyemi", "Harrow"],
@@ -194,8 +193,8 @@ function scenes(): string[] {
 
 /** What else people call someone in the wardrobe. The three pages of Sen Arvale are one person: story.md has them. */
 const NAMED: Record<string, string[]> = {
-  "cast.director": ["Director", "leader of the Duskwing", "boss"], "cast.admiral": ["Brann", "by the book", "old commander"], "cast.flagcaptain": ["Marrow", "Ilse", "second in command"], "cast.instructor": ["Dane", "drill instructor", "teacher"],
-  "cast.speaker": ["Vox of Lumaria", "leader of the Liberation", "rebel leader", "villain"], "cast.zealot": ["zealot"], "cast.pragmatist": ["pragmatist", "trader"], "cast.cagey": ["cagey", "monocle"],
+  "cast.director": ["Director", "leader of the Duskwing", "boss"], "cast.admiral": ["Brann", "by the book", "old commander"], "cast.flagcaptain": ["Marrow", "Ilse", "second in command"], "cast.instructor": ["Orla Dane", "Dane", "drill instructor", "teacher"],
+  "cast.speaker": ["leader of the Liberation", "rebel leader", "villain"], "cast.zealot": ["zealot"], "cast.pragmatist": ["pragmatist", "trader"], "cast.cagey": ["cagey", "monocle"],
 };
 function people(): string[] {
   const heard = (name: string) => shots.filter((s) => s.who.some((w) => w.includes(name))).map((s) => SCENE[s.id]![0]);
@@ -203,11 +202,11 @@ function people(): string[] {
   const kit = (side: string) => ranks.filter((_, i) => wardrobe.uniforms[i]!.side === side);
   return [
     ...wardrobe.people.filter((p) => !["cast.recruit", "cast.engineer", "cast.strategist"].includes(p.id)).map((p) => {
-      const title = p.name.split(",")[0]!.replace(/^Captain · (.+)$/, "The $1 captain").replace("The Speaker", "The Speaker, the Vox of Lumaria"), last = /Brann|Marrow|Dane|Director|Vox/.exec(title)?.[0], in_ = last ? heard(last) : [];
+      const title = p.name.split(",")[0]!.replace(/^Captain · (.+)$/, "The $1 captain"), last = /Brann|Marrow|Dayne|Director|Vox/.exec(title)?.[0], in_ = last ? heard(last) : [];
       return written(title, "person", `${p.side === "navy" ? "Of the Duskwing Fleet" : "Of the Lumidian Liberation"}: ${p.look}.${in_.length ? ` Heard in: ${in_.slice(0, 8).join("; ")}.` : ""}`, { also: [...(NAMED[p.id] ?? []), "looks like"], see: ["src/story/wardrobe.json"] });
     }),
     ...(["navy", "rim"] as const).flatMap((side) => fit(kit(side), 95).map((some, i) => written(`${side === "navy" ? "Duskwing" : "Liberation"} uniforms${i ? ` (part ${i + 1})` : ""}`, "lore", some.join(" "), { also: ["clothes", "rank", "outfit", "what they wear"], see: ["src/story/wardrobe.json"] }))),
-    written("Your ranks in the chase", "story", `${CAREER.map((c) => `${c.rank} from ${STORY[c.from]}`).join(", ")}. Each has its own uniform, and a scene when you reach it. The owner's longer ladder of 2026-12-02 (Recruit, Strategist, Officer, Leader, Commander) isn't in the game yet.`, { also: ["career", "promotion", "rank up", "progress"], see: ["src/names.ts#CAREER"] }),
+    written("Your ranks in the chase", "story", `${and(CHAIN.map((name, i) => `${RANKS[i]} at ${name}`))}. Your report after a battle shows it. There are ${CAREER.length} uniforms for them, and a scene for each new one: at ${and(CAREER.map((c) => CHAIN[c.from]!))}.`, { also: ["career", "promotion", "rank up", "progress"], see: ["src/names.ts#RANKS", "src/names.ts#CAREER"] }),
   ];
 }
 

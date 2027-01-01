@@ -15,7 +15,7 @@ The side you fly for: drilled, clean and rich in ships. Clean wedges in pale blu
 ## The Lumidian Liberation
 `lore` · also: rebels, rim, bad guys, who are we fighting against, who is the enemy · see: src/names.ts, DESIGN.md
 
-A frontier rising that builds what it has into ships: black-iron girders, rust and grey plate, ochre tanks. Some of its craft are always out; the rest drop off open racks, each when it is ready. The code calls it `rim`. Its leader is the Speaker, the Vox of Lumaria.
+A frontier rising that builds what it has into ships: black-iron girders, rust and grey plate, ochre tanks. Some of its craft are always out; the rest drop off open racks, each when it is ready. The code calls it `rim`. Its leader is the Vox of Lumaria.
 
 ## The Commander
 `person` · also: who is the main character, how he talks, cold, personal, his past, motive, revenge, family, why he hunts them, face · see: scenes/last-breath-1.json, src/cinema/watcher.ts
@@ -30,17 +30,17 @@ A ship with four hundred and twelve aboard, destroyed eleven years before the ch
 ## Sen Arvale (you)
 `person` · also: player character, recruit, who am I, who do I play, engineer, strategist, name · see: src/story/wardrobe.json, src/names.ts#CAREER
 
-Who you are in the career scenes: a slim, calm recruit with close-cut dark hair, trained by Chief Dane, who speaks up when Admiral Brann's book is wrong. You become an instructor in training, then a Blackwing strategist, greyer each time. In the films from Corvanth on, the window and the title of Commander are yours.
+Who you are in the career scenes: a slim, calm recruit with close-cut dark hair, trained by Chief Dayne, who speaks up when Admiral Brann's book is wrong. You become an officer, then a Blackwing strategist, greyer each time. In the films from Corvanth on, the window and the title of Commander are yours.
 
 ## The Last Breath
-`story` · also: finale, ending, end of the game, last chapters, who is right · see: DESIGN.md, scenes/last-breath-1.json
+`story` · also: pick a side, finale, ending, end of the game, last chapters, who is right · see: DESIGN.md, scenes/last-breath-1.json
 
-The Core's finale, told on the radio in short chapters: the Morrow, the cat in the corner, a white flag that is a bomb, everything both sides have, then the long run. It never says who is right: the other side is people too, some of them children. Only sinking the Speaker's ship earns the end; board her and it stays unsaid. An older fifth chapter still plays at `?scene=last-breath-5`.
+The Core's finale, told on the radio in short chapters: the Morrow, the cat in the corner, a white flag that is a bomb, everything both sides have, then the long run. It never says who is right: the other side is people too, some of them children. Only sinking the Vox's ship earns the end; board her and it stays unsaid. An older fifth chapter still plays at `?scene=last-breath-5`.
 
 ## The Open Hand
-`story` · also: Speaker's flagship, rebel flagship, their last ship, carrier's name · see: scenes/the-long-run.json, src/sim/alkatra.ts
+`story` · also: Vox's flagship, rebel flagship, their last ship, carrier's name · see: scenes/the-long-run.json, src/sim/alkatra.ts
 
-The Speaker's own ship. In the long run she slides from rock to rock with one reactor, enough for shields or drives and never both, while the fleet takes the rocks away. The carrier you hunt in the Alkatra battle has the same name.
+The Vox's own ship. In the long run she slides from rock to rock with one reactor, enough for shields or drives and never both, while the fleet takes the rocks away. The carrier you hunt in the Alkatra battle has the same name.
 
 ## Ships lost by name
 `story` · also: Calder, Anselm, Resolute, Vigil, Patient Hand, names of the dead, casualties · see: scenes/byrne-book.json, scenes/last-breath-4.json

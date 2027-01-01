@@ -48,9 +48,9 @@ Levels start with Dart, Maul and Warden against Hornet, Lancer and Shrike, and e
 Desktop and web come first. The phone stays playable but comes second.
 
 ## Names of the systems, ranks and people
-`ruling` · also: rename, Pyre, Vael, Hollow, Oorla Dayne, rebel captains' names, old names · see: src/chase/campaign.ts#CHAIN, src/names.ts · ruled: 2026-12-02
+`ruling` · also: rename, Pyre, Vael, Hollow, Orla Dane, rebel captains' names, old names · see: src/chase/campaign.ts#CHAIN, src/names.ts · ruled: 2026-12-02
 
-The systems are Alkatra, Byrne, Corvanth, Datrino and Evercore. The ranks are Recruit, Strategist, Officer, Leader and Commander. Chief Orla Dane becomes Chief Oorla Dayne, and the Speaker is the Vox of Lumaria. Isra Venn stays; the other four rebel captains get new names. The films use the system names; the campaign screen, the ranks and Dane's name haven't changed yet.
+The systems are Alkatra, Byrne, Corvanth, Datrino and Evercore. The ranks are Recruit, Strategist, Officer, Leader and Commander. The drill instructor is Chief Oorla Dayne, and the Liberation's leader is the Vox of Lumaria. All of that is in the game. Before, three systems were Pyre, Vael and Hollow, she was Orla Dane and the Vox was the Speaker. Isra Venn stays; the other four rebel captains still need new names. "The Core" is the place the chase runs to; the system there is Evercore.
 
 ## The hunt
 `ruling` · also: why hold the fighters, who is hunting whom, launch decision, why wait to launch · see: DESIGN.md, src/sim/world.ts#EXPOSE · ruled: 2026-12-02
@@ -83,9 +83,9 @@ The Liberation's secret is a power source that never runs out. It would end the 
 Liberation ships jump one by one after about 20 seconds, unless their drive is hit. The Duskwing jumps all together, beside the command carrier. For the war to come; not built.
 
 ## Over his right shoulder, never his face
-`ruling` · also: camera in films, why can't we see him, show the Commander's face, point of view · see: src/cinema/watcher.ts · ruled: 2026-12-24
+`ruling` · also: camera in films, why can't we see him, show the Commander's face, point of view · see: src/cinema/watcher.ts, test/scenes.test.ts#BEHIND · ruled: 2026-12-24
 
-You are the voice on the Commander's shoulder. The films see him from behind his right shoulder, whenever he is in frame, and never show his face. (The older `hail` scene still ends on it.) Win, and he takes the armada; lose, and the ship goes up around you from the same place.
+You are the voice on the Commander's shoulder. The films see him from behind his right shoulder, whenever he is in frame, and never show his face. A test holds the hail and the other bridge scenes to it. The three career scenes still show your face and wait for the owner (#8672). Win, and he takes the armada; lose, and the ship goes up around you from the same place.
 
 ## Ships take a pounding
 `ruling` · also: die too fast, tough, how long to sink, films · see: test/pounding.test.ts · ruled: 2026-12-24

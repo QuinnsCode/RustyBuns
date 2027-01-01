@@ -20,7 +20,7 @@ DESIGN.md says the Liberation killed the Commander's family. The scene has Tam a
 ## Is the Commander Sen Arvale?
 `open` · also: who is the player, same person, two characters · see: src/story/wardrobe.json, DESIGN.md
 
-The career scenes make you Sen Arvale, who becomes the Commander. Your ruling of 2026-12-25 makes you an officer under the Commander. The Morrow story gives the Commander a past that no career scene mentions. One person or two?
+The career scenes make you Sen Arvale, who becomes the Commander. Your ruling of 2026-12-25 makes you an officer under the Commander. The Morrow story gives the Commander a past that no career scene mentions. One person or two? If you are the Commander there too, the rule about never showing his face covers those three scenes (#8672), and "Blackwing" should stop calling you a strategist at Evercore, where your rank is Commander.
 
 ## What did the Liberation mean by its message?
 `open` · also: why destroy the Morrow, rebels' side, motive, are they evil · see: scenes/last-breath-1.json

@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { expect, spyOn, test } from "bun:test";
 import { connectSocket } from "../src/socket.ts";
 
 type Msg = { t: "echo"; m: string } | { t: "hi" };
@@ -59,22 +59,28 @@ test("a link: what was sent before it opened goes on open; frames come through t
 });
 
 test("pages a world closed together come back spread out, none sooner than they asked", async () => {
-  const w = world(), wait = 200, back: number[] = [];
+  // The spread is read from the waits the links pick, not from when they are back: eight pages that picked well still
+  // arrive together when the machine holds all their connections up (#8683).
+  const w = world(), wait = 200, back: number[] = [], closes: number[] = [], timers = spyOn(globalThis, "setTimeout");
   let closedAt = 0;
   const links = Array.from({ length: 8 }, () => connectSocket<Msg, string>(w.url, {
     decode, encode: (m) => m, onMessage: () => {},
     onOpen: (tries) => { if (tries) back.push(performance.now() - closedAt); },
-    onClose: () => wait,
+    onClose: () => { closes.push(timers.mock.calls.length); return wait; },   // the next timer set is this link's
   }));
   await until(() => links.every((l) => l.open));
   closedAt = performance.now();
   for (const l of links) l.send("bye");
   for (let i = 0; i < 100 && back.length < 8; i++) await Bun.sleep(10);
-  expect(back.length).toBe(8);
-  expect(Math.min(...back)).toBeGreaterThanOrEqual(wait - 5);
-  expect(Math.max(...back) - Math.min(...back)).toBeGreaterThan(15); // half the wait at random: ~100 ms apart
+  const picked = closes.map((i) => Number(timers.mock.calls[i]?.[1]));
+  timers.mockRestore();
   for (const l of links) l.close();
   w.stop();
+  expect(back.length).toBe(8);
+  expect(Math.min(...back)).toBeGreaterThanOrEqual(wait - 5);
+  expect(picked.length).toBe(8);
+  expect(Math.min(...picked)).toBeGreaterThanOrEqual(wait);
+  expect(Math.max(...picked) - Math.min(...picked)).toBeGreaterThan(15); // half the wait at random: ~100 ms apart
 });
 
 test("no world behind the address: the close is reported with nothing seen, and no retry stays closed", async () => {

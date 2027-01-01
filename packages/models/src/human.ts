@@ -992,13 +992,20 @@ function head(m: Builder, d: Dims, o: Outfit, fc: Face) {
   };
   // The skull's own shape over its rings: narrower toward its front and wider toward its back by `egg`, and the
   // forehead reclining from the brow into the dome, as the norms' profile has it.
-  const shape = (p: THREE.Vector3) => {
-    const y = (p.y - eyeY) / hs, ring = sample(skull, clamp(p.y, Y(lowY), Y(topY))), zc = (ring.f + ring.b) / 2;
+  // All of it but the turn round the head hangs on the height alone, and points come many to a height, so the last
+  // height's answer is kept.
+  const levelAt = (py: number) => {
+    const y = (py - eyeY) / hs, ring = sample(skull, clamp(py, Y(lowY), Y(topY))), over = y - 0.035;
     // over the top ring the dome shrinks each ring as the tube lays it, so its front is still the front
-    const dome = Math.sqrt(Math.max(0.01, 1 - (Math.max(0, y - topY) / CROWN) ** 2)), zn = clamp((p.z - zc) / (((ring.f - ring.b) / 2) * dome), -1, 1);
-    p.x *= 1 - eggAt(y) * zn;
-    const over = y - 0.035;
-    p.z -= RECLINE * 0.5 * (over + Math.hypot(over, 0.012)) * hs * smooth(0, 1, zn);
+    const dome = Math.sqrt(Math.max(0.01, 1 - (Math.max(0, y - topY) / CROWN) ** 2));
+    return { py, ring, zc: (ring.f + ring.b) / 2, half: ((ring.f - ring.b) / 2) * dome, egg: eggAt(y), back: RECLINE * 0.5 * (over + Math.hypot(over, 0.012)) * hs };
+  };
+  let level = levelAt(eyeY);
+  const shape = (p: THREE.Vector3) => {
+    if (p.y !== level.py) level = levelAt(p.y);
+    const zn = clamp((p.z - level.zc) / level.half, -1, 1);
+    p.x *= 1 - level.egg * zn;
+    p.z -= level.back * smooth(0, 1, zn);
   };
   m.tube(skull, {
     tone: fur ? undefined : faceTone,
@@ -1016,7 +1023,8 @@ function head(m: Builder, d: Dims, o: Outfit, fc: Face) {
   });
   /** How far forward the front of the skull is at (x, y), in place: with the face on it, or bare. */
   const lay = (x: number, y: number, withFace: boolean) => {
-    const ring = sample(skull, y), v = new THREE.Vector3();
+    if (y !== level.py) level = levelAt(y);
+    const ring = level.ring, v = new THREE.Vector3();
     // the egg and the bones move points sideways, so start from the point that lands at x
     let from = x;
     for (let i = 0; i < 4; i++) {
@@ -1030,11 +1038,17 @@ function head(m: Builder, d: Dims, o: Outfit, fc: Face) {
     return v.z;
   };
   /** How far forward the skin of the face is at (x, y), in face units (y from the eye line). */
-  const surf = (yy: number, xx: number) => lay(FX(xx), FY(yy), true);
-  /** The face's own normal at (x, y) in place, from the slope of `surf` (a sheet laid on the face shades as the face does). */
+  const skinAt = (yy: number, xx: number) => lay(FX(xx), FY(yy), true);
+  // A sheet asks for each of its points up to three times (its place, its normal, its tone), so the last answer is kept.
+  let lastY = NaN, lastX = NaN, lastZ = 0;
+  const surf = (yy: number, xx: number) => {
+    if (yy !== lastY || xx !== lastX) { lastZ = skinAt(yy, xx); lastY = yy; lastX = xx; }
+    return lastZ;
+  };
+  /** The face's own normal at (x, y) in place, from the slope of `skinAt` (a sheet laid on the face shades as the face does). */
   const faceNormal = (x: number, y: number, out: THREE.Vector3) => {
     const E = 0.0004 * fs, sx = Math.sign(x) || 1, fx = Math.abs(x) / fs, fy = (y - eyeY) / fs, e = E / fs;
-    out.crossVectors(fnU.set(2 * E * sx, 0, surf(fy, fx + e) - surf(fy, fx - e)), fnV.set(0, 2 * E, surf(fy + e, fx) - surf(fy - e, fx))).normalize();
+    out.crossVectors(fnU.set(2 * E * sx, 0, skinAt(fy, fx + e) - skinAt(fy, fx - e)), fnV.set(0, 2 * E, skinAt(fy + e, fx) - skinAt(fy - e, fx))).normalize();
     if (out.z < 0) out.negate();
     return out;
   };
