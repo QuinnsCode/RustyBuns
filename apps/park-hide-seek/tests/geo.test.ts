@@ -1,11 +1,12 @@
 import { expect, test } from "bun:test";
-import { inRing, niceKm, project, ringArea, simplify, type Pt } from "../src/geo.ts";
+import { inOutline } from "@rustybuns/util/floor";
+import { niceKm, project, ringArea, simplify, type Pt } from "../src/geo.ts";
 
 const square: Pt[] = [[0, 0], [10, 0], [10, 10], [0, 10]];
 
 test("point in ring", () => {
-  expect(inRing(5, 5, square)).toBe(true);
-  expect(inRing(11, 5, square)).toBe(false);
+  expect(inOutline(5, 5, square)).toBe(true);
+  expect(inOutline(11, 5, square)).toBe(false);
   expect(ringArea(square)).toBe(100);
 });
 

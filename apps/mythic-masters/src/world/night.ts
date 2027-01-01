@@ -5,6 +5,7 @@
 // night, from the night's number and the region, so a party's night is the same for everyone (the world clock is shared).
 // No three.js and no DOM: view.ts draws the lights and runs the stalk, the tests walk the paths.
 import { clamp, lerp, mulberry32 } from "@rustybuns/util";
+import { alongLine, toLine } from "@rustybuns/util/floor";
 import { REGIONS } from "../regions.ts";
 import { DAWN_HOUR, DAY } from "./nature.ts";
 import { POIS } from "./poi.ts";
@@ -145,14 +146,10 @@ export function safest(nt: Night, x: number, z: number, t = 0): { d: number; x: 
   let best = Infinity, at = { x, z };
   for (const h of nt.houses) { const d = Math.hypot(h.x - x, h.z - z) - HOUSE_R; if (d < best) { best = d; at = { x: h.x, z: h.z }; } }
   for (const p of nt.paths) for (let i = 1; i < p.pts.length; i++) {
-    const a = p.pts[i - 1]!, b = p.pts[i]!, [d, u] = segDist(a, b, x, z);
+    const a = p.pts[i - 1]!, b = p.pts[i]!, d = toLine(x, z, a[0], a[1], b[0], b[1]), u = alongLine(x, z, a[0], a[1], b[0], b[1]);
     if (d - PATH_HALF < best && glow(nt, p, lerp(p.at[i - 1]!, p.at[i]!, u), t) > 0) { best = d - PATH_HALF; at = { x: lerp(a[0], b[0], u), z: lerp(a[1], b[1], u) }; }
   }
   return { d: Math.max(0, best), ...at };
-}
-function segDist([ax, az]: [number, number], [bx, bz]: [number, number], x: number, z: number): [number, number] {
-  const dx = bx - ax, dz = bz - az, L = dx * dx + dz * dz, t = L ? clamp(((x - ax) * dx + (z - az) * dz) / L, 0, 1) : 0;
-  return [Math.hypot(ax + dx * t - x, az + dz * t - z), t];
 }
 
 /** Seconds until something catches you this far from safety: thirty at the edge of the lights, ten far out. */

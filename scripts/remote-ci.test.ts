@@ -5,7 +5,8 @@ import { menu, readRuns } from "./builder-bar.ts";
 import { board, events, expected, GATHER, parseShot, view, type Shot, type SwarmQueue } from "./builder-board.ts";
 import { runScoped } from "../packages/cli/src/lifecycle.ts";
 import { load } from "./remote-ci-run.ts";
-import { battery, ciJobs, cutOff, jobScript, main, outcome, parseJobs, passedFile, passes, plan, recordPass, remoteScript, snapshot, targetedJobs, TYPECHECK, type Valve } from "./remote-ci.ts";
+import { battery } from "./battery.ts";
+import { ciJobs, cutOff, jobScript, main, outcome, parseJobs, passedFile, passes, plan, recordPass, remoteScript, snapshot, targetedJobs, TYPECHECK, type Valve } from "./remote-ci.ts";
 
 const AC = "Now drawing from 'AC Power'\n -InternalBattery-0 (id=1)\t100%; charged; 0:00 remaining present: true";
 const DRAIN = (pct: number) => `Now drawing from 'Battery Power'\n -InternalBattery-0 (id=1)\t${pct}%; discharging; 3:10 remaining present: true`;

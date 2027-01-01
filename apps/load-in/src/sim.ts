@@ -2,6 +2,7 @@
 // carry it (the heavier it is, the slower you go) and set it down on the floor or on top of another piece. The page
 // (main.ts) draws this and feeds it input; the harness and the tests drive the same functions.
 import { clamp } from "@rustybuns/util";
+import { outOfBox } from "@rustybuns/util/floor";
 import { gear, type CableKind } from "@rustybuns/gear";
 import { feltKg } from "./assists.ts";
 import type { Ends } from "./cables/ends.ts";
@@ -206,17 +207,8 @@ function collide(w: World) {
   const { bounds: b } = w.level, you = w.you, riding = new Set(w.held?.riders?.map((r) => r.key));
   for (const i of w.items) {
     if (i.key === w.held?.key || riding.has(i.key) || dims(i)[1] < LOW || (i.hung && i.y > EYE) || w.crew.some((m) => m.holding === i.key)) continue;
-    const [sw, , sd] = dims(i), c = Math.cos(i.rot), s = Math.sin(i.rot);
-    const dx = you.x - i.x, dz = you.z - i.z;
-    const lx = dx * c - dz * s, lz = dx * s + dz * c;
-    const px = clamp(lx, -sw / 2, sw / 2), pz = clamp(lz, -sd / 2, sd / 2);
-    const ex = lx - px, ez = lz - pz, m = Math.hypot(ex, ez);
-    if (m >= RADIUS) continue;
-    // Inside the box: out the nearest face. Touching an edge: straight back out to the radius.
-    const [nx, nz] = m > 1e-6 ? [ex / m, ez / m] : sw / 2 - Math.abs(lx) < sd / 2 - Math.abs(lz) ? [Math.sign(lx) || 1, 0] : [0, Math.sign(lz) || 1];
-    const tx = px + nx * RADIUS, tz = pz + nz * RADIUS;
-    you.x = i.x + tx * c + tz * s;
-    you.z = i.z - tx * s + tz * c;
+    const [sw, , sd] = dims(i);
+    outOfBox(you, { cx: i.x, cz: i.z, hw: sw / 2, hd: sd / 2, turn: i.rot }, RADIUS);
   }
   you.x = clamp(you.x, b.x0, b.x1);
   you.z = clamp(you.z, b.z0, b.z1);

@@ -15,3 +15,9 @@ test("a rewritten file, or one that appears, changes the fingerprint", () => {
   writeFileSync(lock, "ab");
   expect(fingerprint([lock])).not.toBe(made);
 });
+
+test("she starts no other office after one that closed itself on a flat battery", async () => {
+  const mama = Bun.spawn(["bun", "-e", `(await import(${JSON.stringify(path.join(import.meta.dir, "../scripts/mama.ts"))})).watch([], ["sh", "-c", "echo opened; exit 125"])`], { stdout: "pipe" });
+  expect(await mama.exited).toBe(125);
+  expect((await new Response(mama.stdout).text()).match(/opened/g)).toHaveLength(1);
+}, 20_000);

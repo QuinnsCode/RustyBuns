@@ -10,12 +10,15 @@
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { stopWhenFlat } from "../../../scripts/battery.ts";
 import { help } from "../../../scripts/help.ts";
 
 help(import.meta.path);
 
 const [kind, ...cmd] = process.argv.slice(2);
 if (!kind || !/^[a-z]+$/.test(kind) || !cmd.length) { console.error("usage: bun scripts/heavy.ts <kind> <cmd...>"); process.exit(2); }
+
+await stopWhenFlat(`heavy ${kind}`);
 
 const lock = join(tmpdir(), `rustybuns-heavy-${kind}.lock`), pidFile = join(lock, "pid");
 /** Whether the process that wrote the lock is still there. An unreadable pid is a lock being made: alive. */

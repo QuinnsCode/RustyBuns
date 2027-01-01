@@ -3,12 +3,13 @@
   "stable": ["index", "sweep", "reel", "motion", "guard", "bytes", "http", "limits", "room", "socket"],
   "shared": [
     "near",
+    "floor",
     "index", "guard", "bytes", "http", "socket", "token", "board", "connectors",
-    "sweep", "reel", "motion", "avatar", "dexter", "features", "overlap", "party-rules", "events", "guests", "ports", "train", "github-rate", "codesplitter", "visitors", "wasm-shared", "qr", "ntfy", "dmath", "zone", "mcp", "credits", "bm25", "compendium", "steps"
+    "sweep", "reel", "motion", "avatar", "dexter", "features", "overlap", "party-rules", "events", "guests", "ports", "train", "github-rate", "codesplitter", "visitors", "wasm-shared", "qr", "ntfy", "dmath", "zone", "mcp", "credits", "bm25", "compendium", "steps", "decide"
   ],
   "web": [
     "dom", "sound", "keys", "commands", "palette", "director", "memories", "morph", "skin", "eqosys", "lobby", "guest-panel", "spaces",
-    "voice", "qlave-call", "quality", "report", "tutorial", "vault", "play"
+    "voice", "qlave-call", "quality", "report", "tutorial", "throat", "vault", "play", "dread"
   ],
   "server": ["copy", "room", "seats", "matchmaker", "limits", "protocol", "privacy", "codemode", "stripe", "secrets", "supervise", "mail", "mail-in", "codesplitter-site"]
 }

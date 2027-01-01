@@ -41,6 +41,7 @@
     "./home": "./src/home.ts",
     "./home-ids": "./src/home-ids.ts",
     "./home-list": "./src/home-list.ts",
+    "./home-pose": "./src/home-pose.ts",
     "./drums": "./src/drums.ts",
     "./pedals": "./src/pedals.ts",
     "./atoms": "./src/atoms.ts",

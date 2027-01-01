@@ -4,6 +4,10 @@
 // the same thing from across a room: the same outline and colours for a few hundred triangles.
 import * as THREE from "three";
 import { mulberry32 } from "@rustybuns/util";
+import { BATH } from "./home-bath.ts";
+import { KITCHEN } from "./home-kitchen.ts";
+import { LIVING } from "./home-living.ts";
+import { STUDY } from "./home-study.ts";
 import { both, cupboards, legs, Q, type Spot, type Thing } from "./home-kit.ts";
 import { bar, bent, board, bowed, holed, homeLook, lathed, made, piping, ring, soft, tinted, type Bit, type HomeColors, type HomeLook, type V3 } from "./home-look.ts";
 import { HOME, type HomeId } from "./home-ids.ts";
@@ -38,14 +42,14 @@ const THINGS = {
         out.push(soft("cloth", [cw - 0.012, 0.46, 0.19], [x, seat + 0.215, 0.235], { r: 0.075, puff: 0.04, n: cut, rot: [0.2, 0, sag], tone: 1.03 }));
         if (!far) out.push(piping(cw - 0.012, 0.655, [x, seat - 0.028, -0.09], { r: 0.05, rot: [-0.03, 0, sag] }));
       }
-      if (!far) out.push(soft("cloth2", [0.4, 0.38, 0.11], [-(inner / 2 - 0.13), seat + 0.185, 0.03], { r: 0.052, puff: 0.055, n: 7, rot: [0.42, 0.75, 0.1], tone: 1 }));
+      if (!far) out.push(soft("cloth2", [0.4, 0.38, 0.11], [-(inner / 2 - 0.13), seat + 0.185, 0.03], { r: 0.052, puff: 0.055, n: 7, rot: [0.4, -0.5, -0.08], tone: 1 }));
       return out;
     },
     spots(w) {
       const n = cushionsOf(w), inner = w - SOFA.arm * 2, cw = inner / n;
       return Array.from({ length: n }, (_, i): Spot => {
         const x = -inner / 2 + cw * (i + 0.5), end = i === 0 ? -1 : i === n - 1 ? 1 : 0;
-        return { does: "sit", at: [x + (i ? 0 : 0.07), SOFA.seat, -0.02], yaw: 0, ...(end ? { hands: [[end * (w / 2 - SOFA.arm / 2), 0.6, -0.18] as V3] } : {}) };
+        return { does: "sit", at: [x + (i ? 0 : 0.07), SOFA.seat, -0.015], yaw: 0, lean: 0.17, sink: 0.05, ...(end ? { hands: [[end * (w / 2 - SOFA.arm / 2), 0.6, -0.18] as V3] } : {}) };
       });
     },
   },
@@ -65,7 +69,7 @@ const THINGS = {
       if (!far) out.push(piping(iw - 0.004, 0.616, [0, 0.4, -0.04], { r: 0.055, rot: [0.06, 0, 0] }));
       return out;
     },
-    spots: (w) => [{ does: "sit", at: [0, 0.42, 0], yaw: 0, hands: both.map((x): V3 => [x * (w / 2 - 0.03), 0.59, -0.25]) }],
+    spots: (w) => [{ does: "sit", at: [0, 0.42, 0.01], yaw: 0, lean: 0.2, sink: 0.05, hands: both.map((x): V3 => [x * (w / 2 - 0.03), 0.59, -0.25]) }],
   },
   "coffee-table": {
     bits({ w, far, tone }) {
@@ -74,7 +78,7 @@ const THINGS = {
       if (far) for (let i = 0; i < 4; i++) out.push(board("wood", [w - 0.2, 0.016, 0.055], [0, 0.166, (i - 1.5) * 0.105], { edge: 0, tone: 0.9 }));
       else {
         const n = 7, gap = (d - 0.2) / n;
-        for (let i = 0; i < n; i++) out.push(board("wood", [w - 0.2, 0.012, gap - 0.016], [0, 0.166, -(d - 0.2) / 2 + gap * (i + 0.5)], { edge: 0.002, tone: tone() }));
+        for (let i = 0; i < n; i++) out.push(board("wood", [w - 0.156, 0.012, gap - 0.016], [0, 0.166, -(d - 0.2) / 2 + gap * (i + 0.5)], { edge: 0.002, tone: tone() }));
         for (const x of both) out.push(bar("wood", [x * (w / 2 - 0.085), 0.153, -(d / 2 - 0.07)], [x * (w / 2 - 0.085), 0.153, d / 2 - 0.07], 0.01, { seg: 8 }));
       }
       return out;
@@ -88,16 +92,16 @@ const THINGS = {
         out.push(bar("wood", [x * (x0 + 0.015), 0, -0.225], [x * x0, 0.435, -0.19], 0.011, { r2: 0.018, seg }));
         // the back leg goes on up to carry the back rail
         out.push(bar("wood", [x * (x0 + 0.01), 0, 0.25], [x * x0, 0.44, 0.18], 0.012, { r2: 0.018, seg }), bar("wood", [x * x0, 0.44, 0.18], [x * (x0 - 0.005), 0.8, 0.245], 0.018, { r2: 0.012, seg }));
-        out.push(bar("wood", [x * x0, 0.411, -0.19], [x * x0, 0.411, 0.18], 0.012, { seg }));
+        out.push(board("wood", [0.018, 0.045, 0.37], [x * x0, 0.399, -0.005], { edge: far ? 0 : 0.002 }));
       }
-      for (const z of [-0.19, 0.18]) out.push(bar("wood", [-x0, 0.411, z], [x0, 0.411, z], 0.012, { seg }));
+      for (const z of [-0.19, 0.18]) out.push(board("wood", [x0 * 2, 0.045, 0.018], [0, 0.399, z], { edge: far ? 0 : 0.002 }));
       out.push(far ? board("wood", [w - 0.04, 0.02, 0.4], [0, 0.43, -0.03], { edge: 0 }) : soft("wood", [w - 0.04, 0.02, 0.4], [0, 0.43, -0.03], { r: 0.009, puff: 0, n: 4 }));
       out.push(soft("cloth", [w - 0.065, 0.036, 0.375], [0, 0.452, -0.035], { r: 0.017, puff: 0.014, n: far ? 2 : 6 }));
       out.push(bowed("wood", [w - 0.085, 0.13, 0.016], [0, 0.735, 0.233], 0.03, { rot: [0.17, 0, 0], n: far ? 2 : 12 }));
       if (!far) out.push(bowed("wood", [w - 0.085, 0.045, 0.014], [0, 0.575, 0.204], 0.024, { rot: [0.17, 0, 0], n: 12 }));
       return out;
     },
-    spots: (w) => [{ does: "sit", at: [0, 0.475, 0.03], yaw: 0 }, { does: "stand", at: [0, 0, 0.62], yaw: 0, hands: both.map((x): V3 => [x * (w / 2 - 0.06), 0.8, 0.24]) }],
+    spots: (w) => [{ does: "sit", at: [0, 0.475, 0.06], yaw: 0, lean: 0.14, sink: 0.025 }, { does: "stand", at: [0, 0, 0.62], yaw: 0, hands: both.map((x): V3 => [x * (w / 2 - 0.06), 0.8, 0.24]) }],
   },
   "dining-table": {
     bits({ w, far, tone }) {
@@ -114,7 +118,7 @@ const THINGS = {
     /** Where the chairs go: each spot is the person's, facing the table, the seat's height a dining chair's. */
     spots(w) {
       const n = Math.max(2, Math.floor((w - 0.1) / 0.6));
-      return both.flatMap((s) => Array.from({ length: n }, (_, i): Spot => { const x = ((i + 0.5) / n - 0.5) * (w - 0.1); return { does: "sit", at: [x, 0.475, s * 0.62], yaw: s > 0 ? 0 : Math.PI, bring: true, hands: both.map((k): V3 => [x + k * 0.17, 0.75, s * 0.34]) }; }));
+      return both.flatMap((s) => Array.from({ length: n }, (_, i): Spot => { const x = ((i + 0.5) / n - 0.5) * (w - 0.1); return { does: "sit", at: [x, 0.475, s * 0.62], yaw: s > 0 ? 0 : Math.PI, bring: true, sink: 0.025, hands: both.map((k): V3 => [x + k * 0.17, 0.75, s * 0.34]) }; }));
     },
   },
   bed: {
@@ -137,7 +141,7 @@ const THINGS = {
     },
     spots(w) {
       const { top } = BED, sides: readonly (-1 | 0 | 1)[] = w > 1.2 ? [-1, 1] : [0];
-      return [...sides.map((s): Spot => ({ does: "lie", at: [s * w / 4, top + 0.03, 0.02], yaw: 0 })), ...both.map((x): Spot => ({ does: "sit", at: [x * (w / 2 - 0.1), top - 0.02, -0.1], yaw: x > 0 ? -Q : Q, hands: both.map((k): V3 => [x * (w / 2 - 0.02), top, -0.1 + k * 0.28]) }))];
+      return [...sides.map((s): Spot => ({ does: "lie", at: [s * w / 4, top + 0.03, 0.02], yaw: 0 })), ...both.map((x): Spot => ({ does: "sit", at: [x * (w / 2 - 0.1), top - 0.02, -0.1], yaw: x > 0 ? -Q : Q, sink: 0.05, hands: both.map((k): V3 => [x * (w / 2 - 0.02), top, -0.1 + k * 0.28]) }))];
     },
   },
   "bedside-table": {
@@ -183,7 +187,7 @@ const THINGS = {
       if (!far) {
         // the racks seen through the window; behind, a screwed-on panel and the gas pipe
         for (const y of [0.42, 0.5, 0.57]) out.push(tinted(board("steel", [w - 0.2, 0.004, 0.001], [0, y, z - 0.0334], { edge: 0 }), "#6b6f72"));
-        out.push(board("steel", [w - 0.1, 0.6, 0.004], [0, 0.5, d / 2 + 0.001], { edge: 0 }), bent("brass", [[0.2, 0.86, d / 2 - 0.01], [0.2, 0.84, d / 2 + 0.012], [0.2, 0.3, d / 2 + 0.012], [0.2, 0.12, d / 2 + 0.012]], 0.008, { seg: 7, steps: 16 }));
+        out.push(board("steel", [w - 0.1, 0.6, 0.004], [0, 0.5, d / 2 + 0.001], { edge: 0 }), bent("brass", [[0.2, 0.86, d / 2 - 0.01], [0.2, 0.84, d / 2 + 0.012], [0.2, 0.3, d / 2 + 0.012], [0.2, 0.004, d / 2 + 0.012]], 0.008, { seg: 7, steps: 16 }), lathed("brass", [[0, 0], [0.018, 0], [0.018, 0.022], [0, 0.022]], [0.2, 0.845, d / 2 - 0.006], { seg: 6, rot: [Q, 0, 0] }));
       }
       if (far) { for (const [x, bz] of BURNERS) out.push(board("iron", [0.2, 0.03, 0.2], [x, h + 0.015, bz], { edge: 0 })); return out; }
       for (const x of both) out.push(bar("steel", [x * (w / 2 - 0.09), 0.715, z - 0.028], [x * (w / 2 - 0.09), 0.715, z - 0.068], 0.007, { seg: 8 }));
@@ -220,6 +224,7 @@ const THINGS = {
     },
     spots: () => [{ does: "stand", at: [0, 0, -0.58], yaw: Math.PI, hands: [[-0.1, 0.82, -0.05], [0.1, 0.82, -0.05]] }],
   },
+  ...KITCHEN, ...BATH, ...LIVING, ...STUDY,
 } satisfies Record<HomeId, Thing>;
 
 const widthOf = (id: HomeId, wide?: number) => { const [least, usual, most] = HOME[id].wide; return Math.min(most, Math.max(least, wide ?? usual)); };

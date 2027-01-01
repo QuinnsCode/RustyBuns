@@ -2,10 +2,11 @@
 // two seconds (204 while nothing changed); `?demo` or no server draws the demo fleet. `window.hemyviz` is the probe's
 // handle: state(), set({ dim, mode, stack }), pick(fqn), views().
 import { createElement, Moon, Sun, Box, HeartPulse, History, Layers, Maximize, Network, Orbit, Radar, Search, Shapes, Square, X, ExternalLink, type IconNode } from "lucide";
+import { inOutline } from "@rustybuns/util/floor";
 import { readJson } from "@rustybuns/util/http";
 import { BUSY, Fleet, kindOf, providerOf } from "./api.ts";
 import { DIMS, MODES, STATUS_COLOR, layout, type Block, type Dim, type Mode, type Scene } from "./layout.ts";
-import { boxFaces, camFor, fitScale, inside, project, type Cam, type Pt } from "./project.ts";
+import { boxFaces, camFor, fitScale, project, type Cam, type Pt } from "./project.ts";
 import { demoFleet } from "./demo.ts";
 import { iconFor, iconImage } from "./icons.ts";
 import "./menu.ts";
@@ -383,7 +384,7 @@ function draw(t: number) {
 }
 
 function hitAt(x: number, y: number): Block | null {
-  for (let i = st.hits.length - 1; i >= 0; i--) if (st.hits[i]!.polys.some((p) => inside([x, y], p))) return st.hits[i]!.b;
+  for (let i = st.hits.length - 1; i >= 0; i--) if (st.hits[i]!.polys.some((p) => inOutline(x, y, p))) return st.hits[i]!.b;
   return null;
 }
 

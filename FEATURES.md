@@ -1153,6 +1153,20 @@ The fight is the same team fight that the three factions use. After you win, you
 
 </details>
 
+### A game can answer questions about itself, with no internet
+
+`bun run compendium mythic-masters "how long can a flyer stay up"` gives the three best entries: what the game does, its story, its places, its creatures, and what its owner decided and when. It is for a person, or for an agent that starts work on the game.
+
+<details><summary>More</summary>
+
+- The entries are plain markdown in `apps/<game>/compendium/`. The format is at the top of `packages/util/src/compendium.ts`. Each entry has 120 words or fewer and points at its code or data.
+- Most of the Mythic Masters entries are written by a script from the game's own data (`facts.ts`): the rules, each creature, the regions, the story threads and the people. A number in an entry comes from the code, so it changes when the code changes.
+- A gap in the story is an `open` entry, a question for the owner. No one fills it with a guess.
+- `--check` finds a missing file, number or date. `--score` counts how often the right entry is in the first three. `--new` starts an empty one for a new game.
+- The search is word search (BM25) in `@rustybuns/util/bm25`. It has no server, no model and no cost, and it also runs in a page.
+
+</details>
+
 ### The first ten minutes of Mythic Masters are easier to get into
 
 When you set out, you look down the road, and thus forward is the correct way. Your beasts walk at your sides and not in front of the camera. The first three keepers hold back while you learn, and so do the rivals of the first region. In your first fight only one card teaches you at a time. A person who only presses one button now wins most of the first fight. Near the first stone you can bind a wampus cat or a small teakettler. On a phone, you see almost all of your beast in a fight.
@@ -1758,7 +1772,7 @@ The people in Qollab Studio's rooms, the trailer and the menu are drawn like a c
 
 <details><summary>More</summary>
 
-- `paintedLook(h)` in `packages/models/src/human.ts` swaps in the painted material and adds the ink line (a second skinned mesh on the same bones). The bands go by how much of the light comes straight from a lamp, so they hold in a dim room and a bright one. Other apps' people (park hide and seek) keep the plain look unless they call it.
+- `paintedLook(h)` in `packages/models/src/human.ts` swaps in the painted material and adds the ink line (a second skinned mesh on the same bones). The bands go by how much of the light comes straight from a lamp, so they hold in a dim room and a bright one. Skin's light is also held to a range that follows how light the skin is, so the palest doesn't burn white under strong lamps and the darkest still shows a face in a dim room (#8647); hair and brows stop short of a dark skin's brightness. `paintedSkin(material)` puts the same skin on the studio's hands. The test is `apps/fm-daw/test/skin-light.test.ts`: every skin on offer, drawn from lights out to twenty times a room's light, and its face's pixels read back. Other apps' people (park hide and seek) keep the plain look unless they call it.
 - `HEROES` in the same file has five heroic builds (lean and tall, slim, broad and burly, compact and wiry, heavy-set). Each is a `Build` with a `style`: numbers that push the measured body further, on the same mesh and joints. A build with no `style` is the body it always was. Fleet Commander's cast wear them (`apps/fleet-commander/src/story/crew.ts`), each in a stance and with the beard, scar or glasses their line in `wardrobe.json` names, and `bun run wardrobe lineup` shows them side by side. `cut` in a `style` also shapes the arm's muscles. The test is `packages/models/test/human-heroes.test.ts`.
 - The idle life is in the walk (`Gait`) for every human: it fades out as the figure walks, crouches or sits, and it is seeded, so a still for a picture is the same each time. The test is `packages/models/test/human-alive.test.ts`.
 
