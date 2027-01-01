@@ -1,7 +1,7 @@
 // The pistol every kit ends in, the sticky plasma grenade, and the jump and wall feel.
 import { describe, expect, test } from "bun:test";
 import type { Block, CodeMap } from "../src/sim/codemap.ts";
-import { COYOTE, Game, RADIUS, type Input } from "../src/sim/game.ts";
+import { FEEL, Game, RADIUS, type Input } from "../src/sim/game.ts";
 import { ROLES } from "../src/sim/roles.ts";
 import type { Terrain } from "@rustybuns/terrain";
 import { WEAPONS } from "../src/sim/weapons.ts";
@@ -74,8 +74,8 @@ describe("moving", () => {
       g.step(1 / 60, { ...idle, jump: true });
       return you.vy - vy;
     };
-    expect(first(COYOTE / 2)).toBeGreaterThan(5);
-    expect(first(COYOTE * 3)).toBeLessThan(0);
+    expect(first(FEEL.late / 2)).toBeGreaterThan(5);
+    expect(first(FEEL.late * 3)).toBeLessThan(0);
   });
 
   test("a jump pressed a moment before landing goes off as you touch down", () => {

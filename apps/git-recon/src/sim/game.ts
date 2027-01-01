@@ -21,6 +21,7 @@
 // Coordinates as in terrain.ts: x east, z south, y up. Facing: yaw 0 looks
 // along -z; forward is (-sin yaw, -cos yaw).
 
+import { aloft, canJump, jump, keepPress, land, tickPress, weight, type JumpFeel } from "@rustybuns/util/jump";
 import { Near } from "@rustybuns/util/near";
 import { gateDir, mapRepo, mulberry32, reachable, SMOKE_SEE, type Block, type CodeMap, type RepoSnapshot } from "./codemap.ts";
 import { BRANCH_RADIUS, HEAD_RADIUS, OVERRUN, type Mission } from "./missions.ts";
@@ -265,10 +266,8 @@ export const LEAN_REACH = 0.6, LEAN_RATE = 9;
 export const MANTLE = 2.4;
 /** The parachute: opens by itself falling this far above the ground, by hand (Space) above this much, then sinks and drifts at these speeds. */
 export const CHUTE_AUTO = 7, CHUTE_MIN = 3.5, CHUTE_FALL = 3.5, CHUTE_DRIFT = 6.5;
-/** Jumping feels fair: a jump still works this long after walking off a ledge, and one pressed this long before landing fires on touchdown. */
-export const COYOTE = 0.12, JUMP_BUFFER = 0.12;
-/** Falling is heavier than rising (gravity times this once you're on the way down), so a jump arcs instead of floating. */
-export const FALL_BOOST = 1.35;
+/** Jumping feels fair (util's jump piece): a little late off a ledge or early before landing still jumps, and falling is heavier than rising. A tap jumps as high as a hold. */
+export const FEEL: JumpFeel = { late: 0.12, early: 0.12, fall: 1.35, cut: 1 };
 /** Landing faster than this (metres per second) costs half your run, unless a dive-roll takes it. */
 export const HARD_LAND = 11;
 export const RADIUS = 0.45, HEIGHT = 1.8, CROUCH_HEIGHT = 1.2, PRONE_HEIGHT = 0.5, STEP = 0.6;
@@ -748,10 +747,10 @@ export class Game {
     }
     const carrying = this.objective.kind === "carry" && this.objective.carried && this.objective.by === s.id;
     this.walk(s, mx, mz, dt, (input.forward < 0 ? 0.75 : 1) * (carrying ? 0.85 : 1));
-    if (input.jump && (s.grounded || (s.air < COYOTE && s.vy <= 0.5 && !s.chute)) && s.roll <= 0 && !s.prone) s.vy = JUMP, s.grounded = false, s.air = COYOTE;
+    if (input.jump && canJump(s, FEEL) && (s.grounded || !s.chute) && s.roll <= 0 && !s.prone) jump(s, JUMP, FEEL);
     else if (input.jump && !s.grounded) {
       // Close to the ground the press waits for touchdown; higher up it works the parachute.
-      if (s.y - this.ground(s.x, s.z, Infinity) < CHUTE_MIN) s.jumpBuf = JUMP_BUFFER;
+      if (s.y - this.ground(s.x, s.z, Infinity) < CHUTE_MIN) keepPress(s, FEEL);
       else this.chute(s, !s.chute, CHUTE_MIN);
     }
     if (input.fire) this.fire(s, input.aim);
@@ -796,7 +795,7 @@ export class Game {
     s.cd = Math.max(0, s.cd - dt);
     s.roll = Math.max(0, s.roll - dt);
     s.rollCd = Math.max(0, s.rollCd - dt);
-    s.jumpBuf = Math.max(0, s.jumpBuf - dt);
+    tickPress(s, dt);
     s.tagged = Math.max(0, s.tagged - dt);
     s.heat = Math.max(0, s.heat - HEAT_COOL * dt);
     if (s.reload > 0 && (s.reload -= dt) <= 0) s.reload = 0, s.loaded[s.weapon] = full(s.weapon, s.ammo[s.weapon]);
@@ -838,7 +837,7 @@ export class Game {
     // Under a parachute you sink at a walking pace; otherwise you fall, and a long fall opens one by itself.
     if (s.chute) s.vy += (-CHUTE_FALL - s.vy) * Math.min(1, 4 * dt);
     else {
-      s.vy -= GRAVITY * (s.vy < 0 ? FALL_BOOST : 1) * dt;
+      s.vy -= GRAVITY * weight(s, FEEL) * dt;
       if (!s.grounded && !s.brain && s.vy < -9) this.chute(s, true, CHUTE_AUTO);
     }
     s.y += s.vy * dt;
@@ -848,11 +847,12 @@ export class Game {
     if (s.y <= g || (s.grounded && s.vy <= 0 && s.y - g < 0.4)) {
       // A hard landing takes the legs out from under a run; a dive-roll soaks it up, a chute never lands hard.
       if (!s.grounded && s.vy < -HARD_LAND && s.roll <= 0) s.vx *= 0.5, s.vz *= 0.5;
-      s.y = g, s.vy = Math.max(0, s.vy), s.grounded = true, s.air = 0;
+      s.y = g;
+      const kept = land(s);
       if (s.chute) this.chute(s, false, 0);
       // A jump pressed just before touchdown goes straight off the ground.
-      if (s.jumpBuf > 0 && s.roll <= 0 && !s.prone && !s.brain) s.vy = JUMP, s.grounded = false, s.air = COYOTE, s.jumpBuf = 0;
-    } else if (s.y > g + 0.05) s.grounded = false, s.air += dt;
+      if (kept && s.roll <= 0 && !s.prone && !s.brain) jump(s, JUMP, FEEL);
+    } else if (s.y > g + 0.05) aloft(s, dt);
   }
 
   /** A ledge just above you that you're pushing into: up and onto it. */
