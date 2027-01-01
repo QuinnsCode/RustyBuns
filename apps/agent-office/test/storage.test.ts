@@ -2,22 +2,24 @@ import { expect, test } from "bun:test";
 import { linkSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { scratchOf, settings, sizeOf, StorageGuard, storageGuard, type Deps, type Seat } from "../live/storage.ts";
+import { BATTERY_WAIT, scratchOf, settings, sizeOf, StorageGuard, storageGuard, type Deps, type Seat } from "../live/storage.ts";
 
 const GB = 1024 ** 3;
 
 function office(sizes: Record<string, number>, free = 100 * GB, vars: Record<string, string> = {}) {
   const seats: Seat[] = Object.keys(sizes).map((id) => ({ id, name: id.toUpperCase(), pid: 1, cwd: `/w/${id}` }));
   const alerts: string[] = [];
-  const state = { free, sizes };
+  const state = { free, sizes, now: 0, battery: false, walks: 0 };
   const d: Deps = {
     seats: () => seats,
-    sizeOf: async (s) => ({ bytes: state.sizes[s.id]!, top: [{ path: `/w/${s.id}/node_modules`, bytes: state.sizes[s.id]! }] }),
+    sizeOf: async (s) => (state.walks++, { bytes: state.sizes[s.id]!, top: [{ path: `/w/${s.id}/node_modules`, bytes: state.sizes[s.id]! }] }),
     free: () => state.free,
     alert: (t) => alerts.push(t),
     settings: () => settings(vars),
+    now: () => state.now,
+    onBattery: async () => state.battery,
   };
-  return { guard: new StorageGuard(d), alerts, state };
+  return { guard: new StorageGuard(d), alerts, state, d };
 }
 
 test("a worker over the cap is named once with the biggest directories, and again only after it was clearly under", async () => {
@@ -45,6 +47,46 @@ test("a disk under the floor is said once; zero turns the cap and the floor off"
   const off = office({ a: 50 * GB }, GB, { AGENT_OFFICE_SANDBOX_CAP_GB: "0", AGENT_OFFICE_DISK_FLOOR_GB: "0" });
   await off.guard.look();
   expect(off.alerts).toEqual([]);
+});
+
+test("three workers in the shared checkout cost one walk, and the worktrees inside it are not theirs", async () => {
+  const MB = 1 << 20, checkout = mkdtempSync(path.join(tmpdir(), "rb-storage-shared-"));
+  const file = (dir: string, mb: number) => { mkdirSync(path.join(checkout, dir), { recursive: true }); writeFileSync(path.join(checkout, dir, "f"), Buffer.alloc(mb * MB)); };
+  file("src", 1);
+  file(".agent-office/worktrees/nibble-1/node_modules", 8);
+  const o = office({}), alerts: string[] = [];
+  let walks = 0, size = 0;
+  const guard = new StorageGuard({
+    ...o.d,
+    seats: () => ["a", "b", "c"].map((id) => ({ id, name: id.toUpperCase(), pid: 1, cwd: checkout })),
+    sizeOf: async (s) => { walks++; const at = await sizeOf([s.cwd]); size = at.bytes; return at; },
+    alert: (t) => void alerts.push(t),
+    settings: () => settings({ AGENT_OFFICE_SANDBOX_CAP_GB: String(4 / 1024) }),
+  });
+  await guard.look();
+  expect({ walks, alerts }).toEqual({ walks: 1, alerts: [] });
+  expect(size).toBeGreaterThanOrEqual(MB);
+  expect(size).toBeLessThan(2 * MB);
+  // Over the cap for real: said once, with everyone who sits there.
+  file("src/more", 6);
+  await guard.look();
+  await guard.look();
+  expect(alerts).toHaveLength(1);
+  expect(alerts[0]).toContain("A, B, C's sandbox");
+  expect([...guard.over]).toEqual(["a", "b", "c"]);
+});
+
+test("the sandboxes are walked every half hour, and on battery every two hours", async () => {
+  const o = office({ a: GB }), min = 60_000;
+  const at = async (m: number) => { o.state.now = m * min; await o.guard.walkIfDue(); return o.state.walks; };
+  expect(await at(0)).toBe(1);
+  expect(await at(28)).toBe(1);
+  expect(await at(30)).toBe(2);
+  o.state.battery = true;
+  expect(await at(60)).toBe(2);
+  expect(await at(30 + 30 * BATTERY_WAIT)).toBe(3);
+  o.state.battery = false;
+  expect(await at(180)).toBe(4);
 });
 
 const state = (pid: number) => Bun.spawnSync(["ps", "-o", "stat=", "-p", String(pid)]).stdout.toString().trim();

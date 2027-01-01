@@ -1,6 +1,6 @@
 // Your career through the running page in headless Chrome (scripts/chrome.ts): a new chase's first battle opens on
-// the drill instructor's lesson and its debrief says Recruit; two systems on, the first battle is the leapfrog, and the
-// debrief's rank and uniform have changed. Automation starts with scenes off, so the page is asked for them.
+// the drill instructor's lesson and its debrief says Recruit; the next system's says Strategist; two systems on, the first battle is
+// the leapfrog, and the debrief's rank and uniform have changed. Automation starts with scenes off, so the page is asked for them.
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
 import { join } from "node:path";
 import { launchChrome, load, openTab, startVite, waitFor } from "../../../scripts/chrome.ts";
@@ -54,14 +54,14 @@ test("the chase opens your career on the drill lesson, and two systems on you le
   await tab.eval("(fleetCommander.jump(), fleetCommander.engage(), 0)");
   expect((await tab.eval<{ played: string[] }>("fleetCommander.scenes()")).played).not.toContain("leapfrog");
   await skip("byrne");
-  await retreat();
+  expect(await retreat()).toContain("Strategist");
   await tab.eval("(fleetCommander.jump(), 0)");
   await skip("director-audience");
   await tab.eval("(fleetCommander.engage(), 0)");
   await skip("leapfrog");
   await skip("corvanth");
   const engineer = await retreat();
-  expect(engineer).toContain("Instructor in training");
+  expect(engineer).toContain("Officer");
   expect(engineer).toContain("combat engineer");
   expect(tab.noise.filter((n) => !n.startsWith("HTTP "))).toEqual([]);
   await tab.close();

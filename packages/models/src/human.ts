@@ -58,8 +58,48 @@ export interface Style {
   planes?: number;
   /** How far the muscles stand apart: the shoulder from the upper arm, the arm from the elbow, the chest from the ribs. */
   cut?: number;
+  /** Hands with fingers, and how far each is closed: 0.05 flat, 1 a fist. 0 or left out is the plain hand. */
+  gripR?: number; gripL?: number;
 }
-const PLAIN: Required<Style> = { legs: 0, head: 0, neck: 0, nape: 0, shoulders: 0, waist: 0, upperArms: 0, forearms: 0, hands: 0, feet: 0, thighs: 0, planes: 0, cut: 0 };
+const PLAIN: Required<Style> = { legs: 0, head: 0, neck: 0, nape: 0, shoulders: 0, waist: 0, upperArms: 0, forearms: 0, hands: 0, feet: 0, thighs: 0, planes: 0, cut: 0, gripR: 0, gripL: 0 };
+
+/**
+ * The muscles of a pushed body's arm, as swells and grooves round it: the shoulder's cap coming to a point on the outside,
+ * the biceps in front and the triceps behind with a groove down each side between them, the elbow's point, then the forearm's
+ * ridge off it and the flexors inside it. `x`, `z` is the arm's middle, `s` its side (-1 right), `u` and `v` how far down the upper arm
+ * and the forearm the point is.
+ */
+function armPlanes(p: THREE.Vector3, x: number, z: number, s: number, u: number, v: number, cut: number): void {
+  const out = (p.x - x) * s, fore = p.z - z, a = Math.atan2(fore, out);   // 0 faces out, pi/2 ahead, pi in to the body
+  const lobe = (to: number, wide: number) => gauss(Math.atan2(Math.sin(a - to), Math.cos(a - to)), wide);
+  const FRONT = Math.PI / 2, IN = Math.PI;
+  const n = 0.1 * gauss(u - 0.2, 0.15) * lobe(0, 0.8) - 0.2 * gauss(u - 0.46, 0.07) * lobe(0.1, 0.45)
+    + 0.25 * gauss(u - 0.6, 0.15) * lobe(FRONT, 0.45) + 0.21 * gauss(u - 0.5, 0.17) * lobe(-FRONT + 0.3, 0.5)
+    - 0.27 * gauss(u - 0.62, 0.18) * (lobe(0.1, 0.22) + lobe(IN, 0.25))
+    + 0.12 * gauss(v, 0.07) * lobe(-FRONT, 0.5) + 0.16 * gauss(v - 0.3, 0.16) * lobe(0.7, 0.4) + 0.07 * gauss(v - 0.26, 0.16) * lobe(IN - 0.3, 0.5) - 0.13 * gauss(v - 0.32, 0.2) * lobe(FRONT + 0.2, 0.22);
+  p.x += (p.x - x) * n * cut;
+  p.z += fore * n * cut;
+}
+/** How deep in one of those grooves a point is, 0 to 1: it is painted darker there. */
+function armGroove(p: THREE.Vector3, x: number, z: number, s: number, u: number, v: number): number {
+  const a = Math.atan2(p.z - z, (p.x - x) * s), at = (to: number, wide: number) => gauss(Math.atan2(Math.sin(a - to), Math.cos(a - to)), wide);
+  return Math.min(1, gauss(u - 0.62, 0.17) * (at(0.1, 0.2) + at(Math.PI, 0.22)) + 0.9 * gauss(u - 0.44, 0.05) * at(0.1, 0.6) + 0.8 * gauss(v - 0.32, 0.2) * at(Math.PI / 2 + 0.2, 0.2));
+}
+/** Four fingers off a palm whose wrist is at `at`, each of three joints, closing towards the body by `grip`. */
+function fingers(m: Builder, at: THREE.Vector3, s: number, k: number, grip: number, bone: number): void {
+  const long = [0.92, 1.06, 1, 0.8], shut = grip ** 1.5, turn = new THREE.Matrix4();
+  long.forEach((l, i) => {
+    const r = (0.0092 - 0.0005 * i) * k, tip = new THREE.Vector3(at.x - 0.004 * k * s, at.y - (0.09 - 0.002 * i) * k, at.z + (0.031 - 0.0185 * i) * k);
+    let bend = 0.12 * s;
+    [0.04, 0.028, 0.021].forEach((len, j) => {
+      bend += [1.35, 1.6, 0.9][j]! * shut * s + 0.04 * i * (1 - grip) * s;
+      const L = len * l * k, q = new THREE.Matrix4().makeTranslation(tip.x, tip.y, tip.z).multiply(turn.makeRotationZ(-bend));
+      m.tube([{ y: -L, w: r * 0.9, f: r * 0.9, b: -r * 0.9 }, { y: -L * 0.5, w: r * 0.94, f: r * 0.94, b: -r * 0.94 }, { y: 0, w: r, f: r, b: -r }],
+        { seg: 8, step: 0.02 * k, capTop: r * 0.8, capBottom: r * 0.8, m: q, slot: "skin", skin: bone });
+      tip.add(new THREE.Vector3(-Math.sin(bend) * L, -Math.cos(bend) * L, 0));
+    });
+  });
+}
 
 /** Ten body types, as a row of people is: nobody is the "default". */
 export const BUILDS = {
@@ -639,15 +679,15 @@ function buildMesh(d: Dims, b: Build, o: Outfit, face: Face): THREE.BufferGeomet
     const armB = B[`arm${n}`], foreB = B[`fore${n}`], handB = B[`hand${n}`];
     const A = (rel: number, w: number, f: number, back: number, x = 0, p = 2): Ctl => ({ y: d.shoulderY + rel, w: w * k, f: f * k + az, b: back * k + az, x: (d.shoulderX + x * k) * s, p });
     const H = (rel: number, w: number, f: number, back: number, x: number, p: number) => A(-U - Fo - rel * k * hd, w * hd, f * hd, back * hd, x * hd, p);
-    const U = d.upper, Fo = d.fore;
+    const U = d.upper, Fo = d.fore, grip = fur ? 0 : d.style[`grip${n}`];
     m.tube([
-      H(0.162, 0.01, 0.034, -0.008, -0.024, 2.6),
-      H(0.13, 0.013, 0.04, -0.02, -0.013, 2.6),
+      ...(grip ? [] : [H(0.162, 0.01, 0.034, -0.008, -0.024, 2.6), H(0.13, 0.013, 0.04, -0.02, -0.013, 2.6)]),
       H(0.088, 0.016, 0.043, -0.03, -0.004, 2.6),
       H(0.04, 0.018, 0.04, -0.032, 0, 2.4),
       A(-U - Fo, 0.022 * wr, 0.03 * wr, -0.027 * wr),
       A(-U - 0.6 * Fo, 0.03 * ff, 0.034 * ff, -0.03 * ff),
       A(-U - 0.2 * Fo, 0.037 * ff, 0.043 * ff, -0.04 * ff),
+      ...(d.style.cut ? [A(-U - 0.08 * Fo, 0.036 * (ff + el) / 2, 0.04 * (ff + el) / 2, -0.041 * (ff + el) / 2)] : []),
       A(-U, 0.035 * el, 0.037 * el, -0.041 * el),
       A(-0.88 * U, 0.036 * el, 0.039 * el, -0.039 * el),
       A(-0.5 * U, 0.043 * af, 0.049 * af, -0.046 * af),
@@ -655,22 +695,26 @@ function buildMesh(d: Dims, b: Build, o: Outfit, face: Face): THREE.BufferGeomet
       A(-0.02 * k, 0.05 * (0.6 + 0.4 * af), 0.056, -0.056, -0.004),
       A(0.02 * k, 0.04, 0.046, -0.046, -0.012),
     ], {
-      seg: 12, step: 0.034 * k, capTop: 0.016 * k, capBottom: 0.012 * k, cuts: fur ? [] : [sleeveEnd],
+      seg: d.style.cut ? 24 : 12, step: (d.style.cut ? 0.02 : 0.034) * k, capTop: 0.016 * k, capBottom: 0.012 * k, cuts: fur ? [] : [sleeveEnd],
       shape: (r, y) => {
-        if (d.style.cut) {   // in under the shoulder's muscle, out over the biceps, in above the elbow
-          const u = (d.shoulderY - y) / U, n = 1 + d.style.cut * (0.09 * gauss(u - 0.12, 0.1) - 0.09 * gauss(u - 0.34, 0.07) + 0.07 * gauss(u - 0.56, 0.1) - 0.06 * gauss(u - 0.9, 0.09));
+        if (d.style.cut) {   // a little in under the shoulder's muscle and above the elbow; armPlanes does the rest
+          const u = (d.shoulderY - y) / U, n = 1 + d.style.cut * (0.05 * gauss(u - 0.14, 0.12) - 0.03 * gauss(u - 0.38, 0.08) - 0.05 * gauss(u - 0.92, 0.1));
           r.w *= n; r.f = az + (r.f - az) * n; r.b = az + (r.b - az) * n;
         }
         if (fur) return pad(r, y > wrist ? 0.016 : 0);
         if (y > sleeveEnd) pad(r, top.thick * 0.85 + baffle(y) + (y < sleeveEnd + 0.03 * k ? 0.003 : 0));
       },
-      bump: (p, _a, y) => { if (y > wrist) shaggy(0.05)(p); },
-      tone: (_p, y) => [0.45 * smooth(wrist - 0.06 * k, wrist - 0.15 * k, y) + 0.3 * gauss(y - (wrist - 0.085 * k), 0.012 * k) + 0.3 * gauss(y - elbow, 0.03 * k), 0],
+      bump: (p, _a, y) => {
+        if (d.style.cut && y > wrist) armPlanes(p, d.shoulderX * s, az, s, (d.shoulderY - y) / U, (elbow - y) / Fo, d.style.cut);
+        if (y > wrist) shaggy(0.05)(p);
+      },
+      tone: (p, y) => [0.45 * smooth(wrist - 0.06 * k, wrist - 0.15 * k, y) + 0.3 * gauss(y - (wrist - 0.085 * k), 0.012 * k) + 0.3 * gauss(y - elbow, 0.03 * k) + (d.style.cut && y > wrist ? 0.9 * d.style.cut * armGroove(p, d.shoulderX * s, az, s, (d.shoulderY - y) / U, (elbow - y) / Fo) : 0), 0],
       slot: (y) => (fur ? (y > wrist ? "top" : "bootDark") : y > sleeveEnd ? (y < sleeveEnd + 0.03 * k ? "topDark" : "top") : "skin"),
       skin: (y) => (y > elbow - 0.12 ? blend(foreB, armB, elbow - 0.04 * k, elbow + 0.04 * k, y) : blend(handB, foreB, wrist - 0.015 * k, wrist + 0.02 * k, y)),
     });
-    // a thumb, on the front edge of the hand
-    const tm = new THREE.Matrix4().makeTranslation(d.shoulderX * s - 0.006 * k * s * hd, wrist - 0.035 * k * hd, az + 0.036 * k * hd).multiply(new THREE.Matrix4().makeRotationX(0.55)).scale(new THREE.Vector3(hd, hd, hd));
+    if (grip) fingers(m, new THREE.Vector3(d.shoulderX * s, wrist, az), s, k * hd, grip, handB);
+    // a thumb, on the front edge of the hand, folded over the fingers as they close
+    const tm = new THREE.Matrix4().makeTranslation(d.shoulderX * s - (0.006 + 0.012 * grip) * k * s * hd, wrist - 0.035 * k * hd, az + (0.036 + 0.008 * grip) * k * hd).multiply(new THREE.Matrix4().makeRotationZ(-0.38 * grip * s)).multiply(new THREE.Matrix4().makeRotationX(0.55 - 0.65 * grip)).scale(new THREE.Vector3(hd, hd, hd));
     m.tube([{ y: -0.068 * k, w: 0.008 * k, f: 0.009 * k, b: -0.009 * k }, { y: -0.03 * k, w: 0.011 * k, f: 0.012 * k, b: -0.012 * k }, { y: 0.01 * k, w: 0.012 * k, f: 0.014 * k, b: -0.014 * k }],
       { seg: 8, step: 0.025 * k, capBottom: 0.008 * k, m: tm, slot: fur ? "bootDark" : "skin", skin: handB });
   }
@@ -1666,7 +1710,21 @@ reflectedLight.directSpecular += hEye * (hGlint * 2.2 + 0.12 * pow(1.0 - saturat
  * The eyes keep their wet glint and the T-zone a little shine.
  */
 const painted = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82 });
+const floors = new WeakMap<THREE.WebGLRenderer, THREE.Color>();
+/** The light a room's floor throws back on the painted people this renderer draws, for a room without a light of its own
+ *  for it (black, so none, until a room sets it). With only lamps overhead, all that faces down falls in the shade band
+ *  at one hard edge across the face. A floor is wide: a cheek facing it gets all of this, an upright one half, the top
+ *  of a head none. */
+export function floorLight(renderer: THREE.WebGLRenderer): THREE.Color {
+  let f = floors.get(renderer);
+  if (!f) floors.set(renderer, (f = new THREE.Color(0, 0, 0)));
+  return f;
+}
 painted.onBeforeCompile = (shader, renderer) => {
+  shader.uniforms.floorLight = { value: floorLight(renderer) };
+  shader.fragmentShader = "uniform vec3 floorLight;\n" + shader.fragmentShader.replace("#include <aomap_fragment>", `
+reflectedLight.directDiffuse += floorLight * (0.5 - 0.5 * dot(normal, (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz)) * BRDF_Lambert(diffuseColor.rgb);
+#include <aomap_fragment>`);
   material.onBeforeCompile(shader, renderer);
   shader.fragmentShader = shader.fragmentShader.replace("#include <opaque_fragment>", `
 const vec3 pY = vec3(0.299, 0.587, 0.114);
@@ -1776,7 +1834,7 @@ export function human(build: Build | BuildName, outfit: Outfit, palette: Palette
   paint(palette);
   const gait = new Gait(d, bones, seed);
   const me: Human = { root, mesh, bones, height: d.height, headAt: gait.headAt, paint, pose: (mv, dt) => gait.step(mv, dt),
-    stride: (at) => (at === undefined ? gait.phase : (gait.phase = ((at % 1) + 1) % 1)), dispose: () => geo.dispose() };
+    stride: (at) => (at === undefined ? gait.phase : (gait.phase = ((at % 1) + 1) % 1)), dispose: () => { geo.dispose(); mesh.skeleton.dispose(); } }; // the bones are a texture on the GPU
   me.pose({ speed: 0 }, 0);
   return me;
 }

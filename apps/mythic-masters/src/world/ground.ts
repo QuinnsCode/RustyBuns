@@ -6,6 +6,7 @@
 // the normal map's blue channel marks each layer's feature (the dirt's and the mud's cracks, the sand's ripples), and
 // the shader fades a feature where the feel has none, so a forest's loam is not a desert's cracked pan.
 import { record } from "@rustybuns/util";
+import { cellDice } from "@rustybuns/util/cell";
 import * as THREE from "three";
 import { STONE_GLSL } from "./stony.ts";
 import type { Biome } from "../regions.ts";
@@ -374,15 +375,10 @@ export function groundLook(mat: THREE.MeshStandardMaterial, tex: GroundTextures,
 /** The heave attribute's name on the ground round your feet: a vec2 of the mound noise (0 to 1) and how much of it the
  * vertices carry (1 inside, 0 at the circle's edge). */
 export const HEAVE_ATTR = "gv";
-const hash2 = (x: number, z: number) => {
-  let h = Math.imul(x | 0, 374761393) ^ Math.imul(z | 0, 668265263);
-  h = Math.imul(h ^ (h >>> 13), 1274126177);
-  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
-};
 /** Smooth value noise, 0 to 1, one cell a unit: the mounds' shape (a couple of metres across at 0.55 a metre). */
 export function moundNoise(x: number, z: number): number {
   const ix = Math.floor(x), iz = Math.floor(z), fx = x - ix, fz = z - iz, u = fx * fx * (3 - 2 * fx), v = fz * fz * (3 - 2 * fz);
-  const a = hash2(ix, iz), b = hash2(ix + 1, iz), c = hash2(ix, iz + 1), d = hash2(ix + 1, iz + 1);
+  const a = cellDice(ix, iz), b = cellDice(ix + 1, iz), c = cellDice(ix, iz + 1), d = cellDice(ix + 1, iz + 1);
   return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
 }
 /** How much the floor heaves, by what it is made of (the eight layer weights, 0 to 1): a litter floor over roots and old

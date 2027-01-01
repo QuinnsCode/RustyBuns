@@ -49,7 +49,7 @@ for (const size of [{ name: "phone", w: 390, h: 844, mobile: true }, { name: "la
     expect(menu.map((m) => m.words)).toContain("Green Room");
     // the apps stand on the Green Room's plates, and the lobby is the Playground
     expect(await tab.eval<string[]>(`[...document.querySelectorAll("#qs-pm-apps section")].map((s) => s.querySelector("h3").textContent + ": " + [...s.querySelectorAll("a")].map((a) => a.dataset.app ?? a.querySelector(".w").textContent).join())`))
-      .toEqual(["Learn: learn", "3D Sandbox: planner,speakers,playground,event", "Make Music: daw,instruments", "Circuit Sandbox: amps,builder", "Yours: My studio", "Remotes: Remote,Deck remote"]);
+      .toEqual(["Learn: learn", "3D Sandbox: planner,speakers,playground,event", "Make Music: daw,instruments", "Circuit Sandbox: amps,builder,eurorack", "Yours: My studio", "Remotes: QDAW Remote,Decks Remote"]);
     expect(await tab.eval<string[]>(`[...document.querySelectorAll("#qs-pm-apps [aria-current]")].map((a) => a.dataset.app)`)).toEqual(["playground"]);
     expect(await tab.eval<number>(`[...document.querySelectorAll("#q-scope")].filter((e) => e.getClientRects().length).length`)).toBe(0);
   });

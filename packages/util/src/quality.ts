@@ -35,7 +35,9 @@ export interface Machine {
 /** Read the machine from a canvas. Safe to call where there is no WebGL (returns `gpu: ""`). */
 export function sniffMachine(canvas?: HTMLCanvasElement): Machine {
   const nav = typeof navigator === "undefined" ? undefined : (navigator as Navigator & { deviceMemory?: number });
-  const out: Machine = { gpu: "", webgl2: false, cores: nav?.hardwareConcurrency, memory: nav?.deviceMemory };
+  const out: Machine = { gpu: "", webgl2: false };
+  if (nav?.hardwareConcurrency !== undefined) out.cores = nav.hardwareConcurrency;
+  if (nav?.deviceMemory !== undefined) out.memory = nav.deviceMemory;
   try {
     out.phone = typeof matchMedia === "function" && typeof screen !== "undefined" && matchMedia("(pointer: coarse)").matches && Math.min(screen.width, screen.height) < 600;
   } catch { /* no screen to read */ }
@@ -188,7 +190,7 @@ export const stepUp = (q: Quality): Quality | null => (q === "low" ? "mid" : q =
  * after each step so a game can resize what the pixel ratio sizes and thin or thicken its own extras.
  */
 export function budgetQuality(renderer: QualityRenderer, lights: ShadowLight[], opts: { onChange?: (q: Quality) => void; budget?: FrameBudget; search?: string; quality?: Quality } = {}) {
-  const ceiling = opts.quality ?? pickQuality({ search: opts.search }).quality;
+  const ceiling = opts.quality ?? pickQuality(opts.search === undefined ? {} : { search: opts.search }).quality;
   let quality = ceiling;
   applyQuality(quality, renderer, lights);
   const watch = opts.budget ?? new FrameBudget(), steps: { at: number; to: Quality }[] = [];
@@ -239,7 +241,7 @@ export function applyQuality(q: Quality, renderer: QualityRenderer, lights: Shad
  * Call the returned `tick(now)` once per frame. `onChange` runs after each drop so a game can thin its own extras.
  */
 export function autoQuality(renderer: QualityRenderer, lights: ShadowLight[], opts: { onChange?: (q: Quality) => void; watch?: FrameWatch; search?: string; quality?: Quality } = {}) {
-  let quality = opts.quality ?? pickQuality({ search: opts.search }).quality;
+  let quality = opts.quality ?? pickQuality(opts.search === undefined ? {} : { search: opts.search }).quality;
   applyQuality(quality, renderer, lights);
   const watch = opts.watch ?? new FrameWatch();
   return {

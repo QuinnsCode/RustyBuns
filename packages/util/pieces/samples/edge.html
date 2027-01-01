@@ -1,0 +1,15 @@
+<!doctype html>
+<!-- Off-screen marker, to play: bun packages/util/pieces/samples/edge.html -->
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Off-screen marker</title>
+<style>
+  body { margin: 0; min-height: 100vh; display: grid; place-content: center; gap: 12px; justify-items: center; background: #14171c; color: #e8e4da; font: 16px/1.4 system-ui, sans-serif; }
+  canvas { width: min(92vw, 640px); height: auto; border-radius: 12px; background: #1e232b; touch-action: none; cursor: grab; }
+  p { margin: 0; max-width: 60ch; text-align: center; }
+</style>
+<canvas id="stage" width="640" height="360" aria-label="A field of posts with one gold post to find"></canvas>
+<p>Drag to look round. The gold post is the one to find: turn away from it and the marker waits at the edge.</p>
+<script type="module" src="./edge.ts"></script>
+</html>

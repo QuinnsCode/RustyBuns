@@ -20,7 +20,8 @@ import { SKIN } from "./guest-list.ts";
 import { lessonsDone, onLessonsDone } from "./lessons-done.ts";
 import { mountLearnBoard } from "./learn-board.ts";
 import { lessonHref, lockSay, roles, rolesFrom, rolesRead, tasted, TASTES } from "./lesson-lock.ts";
-import { COURSE_PAGE, DOOR, FLOWS, LESSONS, PATHS, pathOf, SECTORS, stepHref, STUDIO_START, type PathId } from "./paths.ts";
+import { BUILD } from "./build.ts";
+import { COURSE_PAGE, DOOR, FLOWS, LESSONS, PAGE, PATHS, pathOf, SECTORS, stepHref, STUDIO_START, type PathId } from "./paths.ts";
 import { appLinkRow, foldButton, KEEP, keptLayout } from "./app-column.ts";
 import { appsIn, folded, isPinned, Layout, layoutOf, moved, opened, pinned, SECTION_SAY, SECTIONS, starred, TABS, type Place, type SectionId, type TabId } from "./green-room-layout.ts";
 import { appBlock, KINDS, kindOf, placeHref, plate, roomHref, words, yourBlocks, type Block, type Lane } from "./plate.ts";
@@ -50,7 +51,7 @@ wearFont(loadFont(), false);
 const eq = eqosys({ app: APP, url: EQOSYS, from: SIGN_IN_FROM, prefix: "qollab-studio", skin: SKIN });
 const token = () => { const l = eq.login(); return l && eq.fresh(l, 5_000) ? l.token : null; };
 /** The full map: the three-lane front door, signed in or not. */
-const MAP = `${DOOR}?map=1`;
+const MAP = `${BUILD.on === "desktop" ? DOOR : PAGE.landing.at}?map=1`; // on the desktop / is QDAW
 /** The studio a new account walks into (src/studio/door.ts FIRST_STUDIO), and the picture of "My studio". */
 const HOME_STUDIO = "desert-gathering";
 
@@ -111,7 +112,7 @@ root.innerHTML = `
 <dialog class="gr-scheme" aria-labelledby="gr-scheme-h"><header><h2 id="gr-scheme-h">Colours</h2><button class="x" type="button" aria-label="Close">${svg(X, 18)}</button></header><div class="body"></div></dialog>`;
 document.body.append(root);
 // the shared bar (shell.ts) over the column and the middle: the page's name in its name slot, Where to? its search, the account at its right
-const shell = mountShell({ name: "Green Room", into: root, search: "Where to?", account: false, eq });
+const shell = mountShell({ page: "green", into: root, search: "Where to?", account: false, eq });
 shell.slot("name").innerHTML = `<div class="hi"><h1>Green Room</h1><p class="gr-sub"></p></div>`;
 const $ = <T extends HTMLElement>(sel: string) => root.querySelector<T>(sel)!;
 
@@ -128,7 +129,7 @@ const scheme = keepScheme({ token, ready: eq.ready });
 const layoutAt = (t: string) => `${location.origin}/layout?token=${encodeURIComponent(t)}`;
 let layout = keptLayout(); // no storage: a fresh one
 // the Green Room's own view choices, in You > Look (#7936): after `layout`, as add() draws the rows at once
-shell.you.add("look", { name: "Full map", line: () => "Every place on one map", href: MAP }, { name: "Icons or words", line: () => layout.icons ? "The column shows icons" : "The column shows words", run: () => arrange({ ...layout, icons: !layout.icons }) });
+shell.you.add("look", { name: PAGE.landing.name, line: () => "What someone new sees", href: MAP }, { name: "Icons or words", line: () => layout.icons ? "The column shows icons" : "The column shows words", run: () => arrange({ ...layout, icons: !layout.icons }) });
 let pushing = 0;
 /** Keeps `next` here at once and on the account a moment later (a link that leaves the page sends it on the way out). */
 function arrange(next: Layout, leaving = false) {
@@ -262,7 +263,7 @@ function drawJourneys() {
 // ---- places: a card with a small picture of where it goes (public/places, scripts/place-pictures.ts) ----
 /** Each app's picture: its own page, or the studio it opens into. Circuit Lab has none yet: its rune stands in. */
 const APP_PIC: Partial<Record<PathId, string>> = {
-  amps: "tool-amps", instruments: "tool-decks", speakers: "tool-speakers", planner: "tool-planner", daw: "tool-daw",
+  eurorack: "tool-eurorack", amps: "tool-amps", instruments: "tool-decks", speakers: "tool-speakers", planner: "tool-planner", daw: "tool-daw",
   playground: HOME_STUDIO, learn: "console-room", event: "sound-stage",
 };
 interface Card { href: string; pic: string | null; rune: RuneId; kind: string; name: string; place: Place | null; opens: PathId | null }
@@ -633,7 +634,7 @@ addCommands([
   { name: "qgreen_studio", title: "My studio", group: "Start", description: "Walk back into your studio, at the keys.", execute: () => { location.assign(STUDIO_START); return { ok: true }; } },
   ...TABS.map((t) => ({ name: `qgreen_tab_${t}`, title: `${TAB_SAY[t].word} tab`, group: "Green Room", description: `Show the Green Room's ${TAB_SAY[t].word} tab.`, execute: () => { show(t); return { ok: true }; } })),
   { name: "qgreen_pin", title: "Customize your Green Room…", group: "Green Room", description: "Pin an app, a room or something you saved to News.", agent: false, execute: () => void openPicker() },
-  { name: "qgreen_map", title: "Full map", group: "Qollab Studio", description: "The three-lane front door: every lane, app, lesson and demo.", execute: () => { location.assign(MAP); return { ok: true }; } },
+  { name: "qgreen_map", title: PAGE.landing.name, group: "Qollab Studio", description: "What someone new sees: every lane, app, lesson and demo.", execute: () => { location.assign(MAP); return { ok: true }; } },
   ...PATHS.map((p) => ({ name: `qgreen_${p.id}`, title: shortName(p.id), group: "Apps", description: p.does, agent: false, execute: () => { arrange(opened(layout, p.id), true); location.assign(p.href); } })),
 ]);
 const chip = shell.slot("account");

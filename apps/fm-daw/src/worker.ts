@@ -1,4 +1,4 @@
-// Cloudflare shell. A bare visit to / lands on the front door (/door.html, also /paths); /desk serves the DAW at a new
+// Cloudflare shell. / and /green-room are one page (door.html: the landing page, or home once signed in); /desk serves the DAW at a new
 // /sesh/<name>, and routes /ws?room=<name> to a World Durable Object, the same class the desktop
 // host runs in-process. Each sesh is one shared groove. Visitors are anonymous: the Worker vouches a random id,
 // the way the desktop host vouches its one local user. The Lobby counts the open
@@ -8,6 +8,7 @@
 import World, { type WorldEnv } from "../packages/desktop/world.ts";
 import Lobby, { IDLE_MS } from "./lobby.ts";
 import { bounceFromPath, DOOR, seshFromPath, seshName } from "./sesh.ts";
+import { HOME_FILE, MOVED } from "./page-names.ts";
 import Profile from "./profile.ts";
 import { partyOwner, PARTIES_MAX } from "./party-store.ts";
 import { DESIGN_MAX } from "./studio/designs.ts";
@@ -126,8 +127,8 @@ export default {
     if ((url.pathname === "/" || url.pathname === "/desk") && req.method === "GET") {
       // an old ?room= link keeps its groove under the new address
       const old = url.searchParams.get("room")?.toLowerCase().replace(/[^a-z0-9-]/g, "-").slice(0, 64);
-      // a bare visit lands on the front door (the paths); the desk lives at /desk, which hands out a new sesh
-      if (!old && url.pathname === "/") return Response.redirect(new URL(DOOR, url).href, 302);
+      // a bare visit is the landing page; the desk lives at /desk, which hands out a new sesh
+      if (!old && url.pathname === "/") return env.ASSETS.fetch(new Request(new URL(HOME_FILE + url.search, url), req));
       const to = new URL(`/sesh/${old || seshName()}`, url);
       // the jam room's Open in QDAW (src/studio/jam-take.ts) brings its way back along
       const back = url.searchParams.get("back");
@@ -140,7 +141,8 @@ export default {
       if (play && /^[a-z]{1,12}$/.test(play)) to.searchParams.set("play", play);
       return Response.redirect(to.href, 302);
     }
-    if (url.pathname === "/paths" && req.method === "GET") return Response.redirect(new URL(DOOR, url).href, 302);
+    if (url.pathname === DOOR) return env.ASSETS.fetch(new Request(new URL(HOME_FILE + url.search, url), req));
+    if (MOVED.some((m) => m === url.pathname) && req.method === "GET") return Response.redirect(new URL(DOOR + url.search, url).href, 302);
     const bounce = bounceFromPath(url.pathname);
     if (bounce) {
       // Any page may play a sesh's bounce (a DJ's decks on another site), so the read is open to every origin.

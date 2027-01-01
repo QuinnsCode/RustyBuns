@@ -19,7 +19,7 @@ export class AudioOut {
   readonly analyser: AnalyserNode;
   /** The one channel whose Shape is open (`listen`), copied out of the mix as it plays: the engine's third output, for that Shape's spectrum. */
   readonly heard: AnalyserNode;
-  /** Each page plugin's own sound, before its fader, on its track's channel: the engine's fourth input, sent to the sesh (src/studio/plugin-line.ts). */
+  /** Each page plugin's sound after its track's stack (`webPost`), before its fader, on its track's channel: the engine's fourth input, sent to the sesh (src/studio/plugin-line.ts), whose listeners play no stack for it. */
   readonly webTaps: ChannelMergerNode;
   /** Each track's FM sound bound for a web effect (src/ui/wam.ts), two channels a track (2t, 2t + 1): the engine's second output. */
   readonly inserts: ChannelSplitterNode;
@@ -83,7 +83,7 @@ export class AudioOut {
     const post = this.webPost[t];
     if (!post) return;
     try { post.disconnect(); } catch { /* not connected yet */ }
-    if (fader) { post.connect(fader); fader.connect(this.ret[t]!); this.playing.add(t); } else this.playing.delete(t);
+    if (fader) { post.connect(fader); post.connect(this.webTaps, 0, t); fader.connect(this.ret[t]!); this.playing.add(t); } else this.playing.delete(t);
     this.rewire(t);
   }
 

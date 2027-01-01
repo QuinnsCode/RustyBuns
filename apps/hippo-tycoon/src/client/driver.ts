@@ -1,5 +1,6 @@
 // The seam. The renderer and UI only ever see a Frame; they never learn
 // whether it came from a local Match or from a server's snapshots.
+import { Steps } from "@rustybuns/util/steps";
 import { Match, type Cfg, type Phase, type Snapshot } from "../engine/match.ts";
 import { TICK_HZ, type Difficulty } from "../sim/rules.ts";
 import { compileSim, instantiateSim } from "../sim/native.ts";
@@ -74,7 +75,7 @@ async function fetchSim(url: string): Promise<WebAssembly.Module | null> {
 export class LocalDriver implements Driver {
   readonly kind = "local";
   readonly match: Match;
-  private acc = 0;
+  private steps = new Steps(TICK_MS, 250);
   private prev: Snapshot;
   private cur: Snapshot;
   private events: Event[] = [];
@@ -91,18 +92,17 @@ export class LocalDriver implements Driver {
   }
 
   advance(dtMs: number): Frame {
-    this.acc += Math.min(dtMs, 250);
-    while (this.acc >= TICK_MS) {
+    this.steps.add(dtMs);
+    while (this.steps.next()) {
       this.match.tick();
       this.prev = this.cur;
       this.cur = this.match.snapshot();
       this.events.push(...this.cur.events);
-      this.acc -= TICK_MS;
     }
     const events = this.events; this.events = [];
     const m = this.match;
     return {
-      phase: m.phase, prev: this.prev, cur: this.cur, alpha: this.acc / TICK_MS,
+      phase: m.phase, prev: this.prev, cur: this.cur, alpha: this.steps.part,
       seats: m.seats.map((s, i) => ({ name: s.name, human: s.uid !== null, ready: s.ready, mine: this.mine_.includes(i) })),
       mine: this.mine_, cfg: m.cfg, hostSeat: m.hostSeat(), events,
     };

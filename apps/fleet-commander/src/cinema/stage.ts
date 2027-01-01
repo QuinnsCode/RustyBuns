@@ -7,10 +7,14 @@
 import * as THREE from "three";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
 import type { SceneShot } from "@rustybuns/util/director";
-import type { Role, ShipKind, Side } from "../names.ts";
+import type { Role, Side } from "../names.ts";
 import { craftGeometry } from "../view/craft.ts";
 import { CRAFT_SIZE } from "../view/launch-gear.ts";
-import { bake, meets, placeOn, TINT } from "./bake.ts";
+import { Booms, type Boom } from "./boom.ts";
+import { bake, landed, meets, placeOn, TINT } from "./bake.ts";
+import { flames } from "./ships/firing.ts";
+import type { FilmKind } from "./ships/specs.ts";
+import { wearsNew, wornBy } from "./fine.ts";
 import { Dangers } from "./hazards.ts";
 import { Dust } from "./dust.ts";
 import { Fire, NOISE, type Vec } from "./fx.ts";
@@ -19,16 +23,18 @@ import { flightOf, type Flown } from "./flock.ts";
 import { craftIn, launched, patrolling } from "./launch.ts";
 import { Missiles, type Missile } from "./missiles.ts";
 import { HullModel, beamOf, heightOf, lengthOf, sideOf } from "./hull.ts";
-import { Breaking, Field } from "./rocks.ts";
+import { Breaking, Field, carve } from "./rocks.ts";
 import { Shield } from "./shield.ts";
 import { Ranks } from "./ranks.ts";
+import { measure, software } from "./ships/lean.ts";
 import { Watcher } from "./watcher.ts";
-import { along, burnOf, chance, diesAt, poseOf, present, powerOf, strays, swung, type Pose, type Sky, type Staging, type Strike, type World3 } from "./staging.ts";
+import { along, burnOf, chance, diesAt, poseOf, present, powerOf, swung, type Pose, type Sky, type Staging, type Strike, type World3 } from "./staging.ts";
 
 /** A ship as it is this frame. `broke`: the second it came apart, along `cuts`. */
-export type ShipNow = Pose & { id: string; kind: ShipKind; power: number; drive: number; broke: number; cuts: readonly number[]; apart: number; /** How hard its thrusters are swinging its nose: yaw, pitch. */ swing?: readonly [number, number] };
+export type ShipNow = Pose & { id: string; kind: FilmKind; power: number; drive: number; broke: number; cuts: readonly number[]; apart: number; /** How hard its thrusters are swinging its nose: yaw, pitch. */ swing?: readonly [number, number] };
 export type CraftNow = { side: Side; role: Role; x: number; y: number; z: number; /** The way it is going, and its bank. */ dx: number; dy: number; dz: number; bank: number; /** Which way it points, when that isn't just the way it is going, and its drive, 0 to 1. */ set?: Omit<Flown, "at"> };
 export type Air = { sky: Sky; world?: World3 | undefined; grade?: Staging["grade"]; hand: number };
+const airOf = (s: Staging): Air => ({ sky: s.sky, world: s.world, grade: s.grade, hand: s.hand ?? 0.4 });
 
 const CRAFT_MOST = 260;
 
@@ -64,13 +70,13 @@ void main(){ vec3 d = normalize(vDir);
   gl_FragColor = vec4(c, 1.); }`;
 
 const WORLD = /* glsl */ `
-varying vec3 vN, vP; uniform vec3 uSun, uLand, uSea, uAir, uEye; uniform float uSeed, uT, uBurning;
+varying vec3 vN, vP; uniform vec3 uSun, uLand, uSea, uAir, uEye; uniform float uSeed, uT, uBurning, uShine;
 ${NOISE}
 void main(){ vec3 n = normalize(vN), v = normalize(uEye - vP); vec3 q = n * 2.4 + uSeed;
   float land = smoothstep(.47, .53, fbm(q) * .7 + fbm(q * 4.) * .3), h = fbm(q * 9.);
   float cloud = smoothstep(.5, .78, fbm(q * vec3(2., 3.4, 2.) + vec3(uT * .002, 0., fbm(q * 3.) * 1.4))), day = dot(n, uSun), lit = smoothstep(-.06, .28, day);
   vec3 ground = mix(uSea * (.7 + h * .4), uLand * (.4 + h * 1.1), land); vec3 half_ = normalize(uSun + v);
-  vec3 c = ground * lit * 1.15 + vec3(1., .85, .6) * pow(max(0., dot(n, half_)), 90.) * (1. - land) * (1. - cloud) * lit * 1.4;
+  vec3 c = ground * lit * 1.15 + vec3(1., .85, .6) * pow(max(0., dot(n, half_)), 90.) * (1. - land) * (1. - cloud) * lit * 1.4 * uShine;
   c = mix(c, vec3(.95, .97, 1.) * lit * .95, cloud * .85);
   c += vec3(1., .42, .12) * smoothstep(.02, -.12, day) * land * step(.63, fbm(q * 24.)) * (1. - cloud) * .35;
   float fires = smoothstep(.6, .8, fbm(q * 6. + 9.)) * smoothstep(.4, .9, fbm(q * 40. + uT * .03)); c += burn(fires) * uBurning * .5;
@@ -78,10 +84,12 @@ void main(){ vec3 n = normalize(vN), v = normalize(uEye - vP); vec3 q = n * 2.4 
   gl_FragColor = vec4(c, 1.); }`;
 
 /** An ice ring from inside it: bands by how far out, nothing close by, where the ice itself is drawn. */
-const RING = /* glsl */ `varying vec3 vP; varying float vR; uniform vec3 uTint, uEye; uniform vec2 uEnds;
+const RING = /* glsl */ `varying vec3 vP; varying float vR; uniform vec3 uTint, uEye, uHoles[4]; uniform vec2 uEnds; uniform float uCover;
 ${NOISE}
 void main(){ float k = (vR - uEnds.x) / (uEnds.y - uEnds.x), band = fbm(vec3(k * 60., 1., 2.)) * .7 + fbm(vec3(k * 420., 5., 2.)) * .5, near = length(vP - uEye);
-  float a = smoothstep(0., .02, k) * smoothstep(1., .97, k) * smoothstep(.3, .75, band) * (smoothstep(900., 5200., near) * .75 + smoothstep(40., 900., near) * .2), dust = .6 + .5 * fbm(vP * .002); gl_FragColor = vec4(uTint * (.35 + band * .75) * dust, a); }`;
+  float a = smoothstep(0., .02, k) * smoothstep(1., .97, k) * smoothstep(.3, .75, band) * (smoothstep(900., 5200., near) * .75 + smoothstep(40., 900., near) * .2), dust = .6 + .5 * fbm(vP * .002); a = max(a, uCover * smoothstep(20., 90., near) * (1. - smoothstep(7000., 16000., near)) * (.86 + .14 * fbm(vP * .02)));
+  float rag = fbm(vP * .016); for (int i = 0; i < 4; i++) if (uHoles[i].z > 1.) a *= smoothstep(.72, 1.1, length(vP.xz - uHoles[i].xy) / uHoles[i].z + (rag - .5) * .7);
+  gl_FragColor = vec4(uTint * (.35 + band * .75) * dust, a); }`;
 
 export class WarStage {
   readonly fire = new Fire();
@@ -109,6 +117,8 @@ export class WarStage {
   private mixer: THREE.ShaderMaterial;
   private grade: THREE.ShaderMaterial;
   private hulls = new Map<string, HullModel>();
+  /** The film on stage wears the film ships (fine.ts). */
+  private fine = false;
   private crafts = new Map<string, THREE.InstancedMesh | Bats>();
   private missiles: readonly Missile[] = [];
   private rounds: Missiles | null = null;
@@ -121,12 +131,15 @@ export class WarStage {
   private ring: THREE.Mesh<THREE.RingGeometry, THREE.ShaderMaterial> | null = null;
   private watcher: Watcher | null = null;
   private shields = new Map<string, Shield>();
+  private back = new THREE.Matrix4();
   /** This frame's beams, laid with its other lines of light. */
-  private beams: { at: Vec; back: Vec; k: number }[] = [];
+  private beams: { at: Vec; back: Vec; k: number; wide: number }[] = [];
   /** How fast the camera is crossing the battle, and which way. */
   private rush: Vec = [0, 0, 0];
   private shafts: { at: Vec; back: Vec; wide: number; tint: string; glow: number }[] = [];
   private dangers: Dangers | null = null;
+  private booms: readonly Boom[] = [];
+  private waves: Booms | null = null;
   private struck: ReadonlyMap<string, readonly Strike[]> = new Map();
   private staged: { id: string; s: Staging } | null = null;
   private dummy = new THREE.Object3D();
@@ -161,7 +174,7 @@ export class WarStage {
     this.disc = new THREE.Mesh(new THREE.CircleGeometry(1, 48), new THREE.MeshBasicMaterial({ depthWrite: false }));
     this.disc.renderOrder = -1;
     this.far.add(dots, this.disc);
-    this.planet = new THREE.Mesh(new THREE.SphereGeometry(1, 96, 64), new THREE.ShaderMaterial({ uniforms: { uSun: { value: new THREE.Vector3() }, uLand: { value: new THREE.Color() }, uSea: { value: new THREE.Color() }, uAir: { value: new THREE.Color() }, uEye: { value: new THREE.Vector3() }, uSeed: { value: 0 }, uT: { value: 0 }, uBurning: { value: 0 } }, vertexShader: "varying vec3 vN, vP; void main(){ vN = normalize(mat3(modelMatrix) * normal); vec4 w = modelMatrix * vec4(position, 1.); vP = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }", fragmentShader: WORLD }));
+    this.planet = new THREE.Mesh(new THREE.SphereGeometry(1, 96, 64), new THREE.ShaderMaterial({ uniforms: { uSun: { value: new THREE.Vector3() }, uLand: { value: new THREE.Color() }, uSea: { value: new THREE.Color() }, uAir: { value: new THREE.Color() }, uEye: { value: new THREE.Vector3() }, uSeed: { value: 0 }, uT: { value: 0 }, uBurning: { value: 0 }, uShine: { value: 1 } }, vertexShader: "varying vec3 vN, vP; void main(){ vN = normalize(mat3(modelMatrix) * normal); vec4 w = modelMatrix * vec4(position, 1.); vP = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }", fragmentShader: WORLD }));
     this.planet.visible = false; this.scene.add(this.planet);
     this.mixer = new THREE.ShaderMaterial({ uniforms: { uSolid: { value: this.solid.texture }, uFire: { value: this.over.texture } }, vertexShader: FULL, fragmentShader: MIX, depthTest: false, depthWrite: false });
     this.grade = new THREE.ShaderMaterial({ uniforms: { uMain: { value: this.mixed.texture }, uT: { value: 0 }, uExpose: { value: 1 }, uGrain: { value: 0.05 }, uBleach: { value: 0 }, uDark: { value: new THREE.Color() }, uLight: { value: new THREE.Color(1, 1, 1) }, uSize: { value: this.size }, uFlare: { value: 0 }, uSunAt: { value: new THREE.Vector3() } }, vertexShader: FULL, fragmentShader: GRADE, depthTest: false, depthWrite: false });
@@ -169,18 +182,18 @@ export class WarStage {
   }
 
   /** A ship's model, built the first time it is asked for. */
-  hull(id: string, kind: ShipKind): HullModel {
+  hull(id: string, kind: FilmKind): HullModel {
     let h = this.hulls.get(id);
-    if (h && h.kind !== kind) { this.scene.remove(h.root); h = undefined; }
-    if (!h) { h = new HullModel(kind); h.root.visible = false; this.hulls.set(id, h); this.scene.add(h.root); }
+    if (h && (h.kind !== kind || h.fine !== this.fine)) { this.scene.remove(h.root); h = undefined; }
+    if (!h) { h = new HullModel(kind, this.fine); h.root.visible = false; this.hulls.set(id, h); this.scene.add(h.root); }
     return h;
   }
   /** Half a ship's length, height and beam, in battle units. */
-  half(kind: ShipKind): Vec { return [lengthOf(kind) / 2, heightOf(kind) / 2, beamOf(kind) / 2]; }
+  half(kind: FilmKind): Vec { return [lengthOf(kind) / 2, heightOf(kind, this.fine) / 2, beamOf(kind, this.fine) / 2]; }
 
   /** Every ship gone, and every spark: before another film or another battle. */
   clear() {
-    for (const h of this.hulls.values()) this.scene.remove(h.root);
+    for (const h of this.hulls.values()) { this.scene.remove(h.root); h.free(); }
     this.hulls.clear(); this.scene.remove(...this.pods);
     if (this.field) { this.scene.remove(this.field.group); this.field.dispose(); this.field = null; }
     if (this.dust) { this.scene.remove(this.dust.group); this.dust.dispose(); this.dust = null; }
@@ -191,7 +204,7 @@ export class WarStage {
     for (const w of this.shields.values()) { this.fire.scene.remove(w.mesh); w.mesh.material.dispose(); }
     this.shields.clear();
     if (this.dangers) { this.scene.remove(this.dangers.solid); this.dangers.dispose(); this.dangers = null; }
-    this.missiles = [];
+    this.missiles = []; this.booms = [];
     if (this.watcher) this.watcher.root.visible = false; this.fire.clear(); this.staged = null;
   }
 
@@ -209,19 +222,49 @@ export class WarStage {
   }
 
   /** Stages a film: its hulls in, its fire laid down. */
-  async load(id: string, s: Staging) {
+  async load(id: string, film: Staging) {
+    let s = film;
     if (this.staged?.id === id) return;
-    this.clear();
-    this.ranks = (s.ranks ?? []).map((r) => new Ranks(r));
+    this.clear(); this.fine = wearsNew(id); if (this.fine) measure(this.renderer.domElement);
+    this.ranks = (s.ranks ?? []).map((r) => new Ranks(r, this.fine));
     for (const r of this.ranks) this.scene.add(r.group);
-    await Promise.all([...s.actors.map((a) => this.hull(a.id, a.kind).load()), ...this.ranks.map((r) => r.load())]);
+    await Promise.all([...s.actors.map((a) => this.hull(a.id, wornBy(a)).load()), ...this.ranks.map((r) => r.load()), s.rocks?.length ? carve() : null]);
     for (const a of s.actors) this.hulls.get(a.id)?.cut(a.breaks?.cuts ?? []);
-    const kinds = new Map(s.actors.map((a) => [a.id, a.kind]));
-    ({ struck: this.struck, missiles: this.missiles } = bake(this.fire, s, this.hulls, (who) => this.half(kinds.get(who) ?? "destroyer")));
+    s = landed(s, this.hulls);
+    const kinds = new Map(s.actors.map((a) => [a.id, wornBy(a)]));
+    ({ struck: this.struck, missiles: this.missiles, booms: this.booms } = bake(this.fire, s, this.hulls, (who) => this.half(kinds.get(who) ?? "destroyer"), this.fine));
     this.strew(s.rocks ?? [], s.ice);
     if (s.dust) { this.dust = new Dust(s.dust, s.world?.at ?? [0, 0, 0]); this.scene.add(this.dust.group); }
     if (s.hazards) { this.dangers = new Dangers(s.hazards, this.fire, this.cube.texture); this.scene.add(this.dangers.solid); this.dangers.lay(); }
     this.staged = { id, s };
+    const waiting = () => this.staged?.s === s;
+    if (s.bridge?.length) { await Watcher.ready(s.bridge, waiting); if (!waiting()) return; }
+    await this.kindle(s);
+  }
+  /** A surface's shader is built for so many lights at once, and building one stops the film. So every number of searchlights
+   *  this film has lit together is tried now, before it starts, and the fire's shaders with them. */
+  private async kindle(s: Staging) {
+    const lamps = s.actors.map((a) => ({ all: this.hulls.get(a.id)?.lamps?.lights ?? [], on: [...(a.seeks ?? []), ...(s.lights ?? []).filter((l) => l.on === a.id).map((l) => ({ from: l.path[0]![0], to: l.path.at(-1)![0] }))], broke: a.breaks?.at ?? Infinity })).filter((l) => l.all.length);
+    const count = (t: number) => lamps.reduce((n, l) => n + (t < l.broke && l.on.some((o) => t > o.from && t < o.to) ? l.all.length : 0), 0), turns = lamps.flatMap((l) => [l.broke, ...l.on.flatMap((o) => [o.from, o.to])]).filter(Number.isFinite);
+    const lights = lamps.flatMap((l) => l.all), seen = [...this.hulls.values()].map((h) => [h.root, h.root.visible] as const), was = this.renderer.getRenderTarget();
+    for (const [root] of seen) root.visible = true;
+    // Built under the film's own sky and shadows: a shader without them is another shader, and the first frame would build it all again.
+    this.dress(airOf(s), 0); for (const a of s.actors) if (a.shield) this.shieldOf(a, s);
+    const r = this.renderer, lit = { tone: r.toneMapping, shadow: r.shadowMap.enabled, type: r.shadowMap.type };
+    r.toneMapping = THREE.NoToneMapping; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.setRenderTarget(this.solid);
+    const built = [...new Set([0, ...turns.map((t) => count(t + 0.01))])].map((n) => { lights.forEach((l, i) => { l.visible = i < n; }); return this.renderer.compileAsync(this.scene, this.camera); });
+    this.renderer.setRenderTarget(this.over); built.push(this.renderer.compileAsync(this.fire.scene, this.camera));
+    this.renderer.setRenderTarget(was); r.toneMapping = lit.tone; r.shadowMap.enabled = lit.shadow; r.shadowMap.type = lit.type;
+    for (const l of lights) l.visible = false;
+    for (const [root, on] of seen) root.visible = on;
+    await Promise.all(built);
+  }
+
+  private shieldOf(a: Staging["actors"][number], s = this.staged?.s): Shield {
+    let w = this.shields.get(a.id);
+    if (!w) { w = new Shield(this.fire.shared, this.half(wornBy(a)), s?.softShields); this.shields.set(a.id, w); this.fire.scene.add(w.mesh); }
+    return w;
   }
 
   /** The staged film at its world's second `t`. */
@@ -229,7 +272,7 @@ export class WarStage {
     const s = this.staged?.s;
     if (!s) return;
     this.rush = shot && was ? [(shot.from.x - was.shot.from.x) / was.ago, (shot.from.y - was.shot.from.y) / was.ago, (shot.from.z - was.shot.from.z) / was.ago] : [0, 0, 0];
-    const ships = s.actors.flatMap((a): ShipNow[] => (present(a, t) ? [{ id: a.id, kind: a.kind, ...poseOf(a, t), power: powerOf(a, t).lights, drive: burnOf(a, t), swing: swung(a, t), broke: a.breaks?.at ?? Infinity, cuts: a.breaks?.cuts ?? [], apart: a.breaks?.apart ?? 1 }] : []));
+    const ships = s.actors.flatMap((a): ShipNow[] => (present(a, t) ? [{ id: a.id, kind: wornBy(a), ...poseOf(a, t), power: powerOf(a, t).lights, drive: burnOf(a, t), swing: swung(a, t), broke: a.breaks?.at ?? Infinity, cuts: a.breaks?.cuts ?? [], apart: a.breaks?.apart ?? 1 }] : []));
     const crafts = (s.flights ?? []).flatMap((f) => Array.from({ length: f.count }, (_, i): CraftNow | null => {
       if (t >= diesAt(f, i) || t < (f.path[0]?.[0] ?? 0)) return null;
       const c = flightOf(f, i, t);
@@ -244,30 +287,33 @@ export class WarStage {
     for (const v of s.volleys ?? []) {
       const a = "on" in v.to ? s.actors.find((x) => "on" in v.to && x.id === v.to.on) : undefined, g = "on" in v.from ? s.actors.find((x) => "on" in v.from && x.id === v.from.on) : undefined;
       if (v.gun !== "phase" || t < v.start || t > v.end + 0.35 || !a || !g || !("on" in v.to) || !("on" in v.from)) continue;
-      const w = v.to.where ?? [0, 0, 0], o = v.from.where ?? [0, 0, 0], k = Math.min(1, (t - v.start) / 0.3) * Math.min(1, (v.end + 0.35 - t) / 0.35) * (0.96 + 0.04 * Math.sin(t * 11)), h = this.half(a.kind), hg = this.half(g.kind), size = (x: Vec) => ({ len: 0, unit: 1, half: x });
+      const w = v.to.where ?? [0, 0, 0], o = v.from.where ?? [0, 0, 0], k = Math.min(1, (t - v.start) / 0.3) * Math.min(1, (v.end + 0.35 - t) / 0.35) * (0.96 + 0.04 * Math.sin(t * 11)), h = this.half(wornBy(a)), hg = this.half(wornBy(g)), size = (x: Vec) => ({ len: 0, unit: 1, half: x });
       const gun = this.hulls.get(g.id), seat = gun?.mounts?.seat(v, o, () => new THREE.Vector3(1, 0, 0)), own = seat && [0, 1, 2].map((n): Vec => { const p = gun!.mounts!.mouth(seat, t, n); return [(p.x * gun!.unit) / hg[0], (p.y * gun!.unit) / hg[1], (p.z * gun!.unit) / hg[2]]; });
-      const mid = placeOn(g, size(hg), own?.[1] ?? o, t), on = (t < (a.shield?.until ?? -Infinity) ? meets(a, h, mid, w, t)?.at : undefined) ?? placeOn(a, size(h), w, t), off = strays(v, t);
-      // Off its mark it goes on past, into the dark.
-      const past = (i: 0 | 1 | 2) => mid[i] + (on[i] + off![i] - mid[i]) * 1.6, at: Vec = off ? [past(0), past(1), past(2)] : on;
-      // Three of them, a little apart, that meet on the mark.
-      for (const spot of own ?? ([[0, -0.16], [0.1, 0], [0, 0.16]] as const).map(([y, z]): Vec => [o[0], o[1] + y, o[2] + z])) { const from = placeOn(g, size(hg), spot, t); this.beams.push({ at, back: [from[0] - at[0], from[1] - at[1], from[2] - at[2]], k }); }
+      const mid = placeOn(g, size(hg), own?.[1] ?? o, t), on = (t < (a.shield?.until ?? -Infinity) ? meets(a, h, mid, w, t)?.at : undefined) ?? placeOn(a, size(h), w, t);
+      // Each lens throws a short line to one point just ahead of the gun, and from there it is one beam, the same from wherever it is seen.
+      const run: Vec = [on[0] - mid[0], on[1] - mid[1], on[2] - mid[2]], far = Math.hypot(...run) || 1, ahead = Math.min(far * 0.3, 60 * (gun?.unit ?? 0.12) * (seat?.size ?? 1)), meet: Vec = [mid[0] + (run[0] / far) * ahead, mid[1] + (run[1] / far) * ahead, mid[2] + (run[2] / far) * ahead];
+      for (const spot of own ?? [o]) { const from = placeOn(g, size(hg), spot, t); this.beams.push({ at: meet, back: [from[0] - meet[0], from[1] - meet[1], from[2] - meet[2]], k, wide: 0.45 }); }
+      // A trail fades toward its back, so a beam is two of them, one from each end: as bright at the gun as on the mark.
+      const back: Vec = [meet[0] - on[0], meet[1] - on[1], meet[2] - on[2]];
+      this.beams.push({ at: on, back, k, wide: v.size ?? 1 }, { at: meet, back: [-back[0], -back[1], -back[2]], k, wide: v.size ?? 1 });
     }
     for (const l of s.lights ?? []) {
       const a = s.actors.find((x) => x.id === l.on), first = l.path[0]![0], last = l.path.at(-1)![0], k = Math.min(1, (t - first) / 1.2, (last - t) / 1.2);
-      if (!a || k <= 0) continue;
+      // A ship with a lamp of her own turns that (`search`).
+      if (!a || k <= 0 || this.hulls.get(l.on)?.lamps) continue;
       const p = poseOf(a, t), m = along(l.path, t), back: Vec = [p.x - m[0], p.y - m[1], p.z - m[2]];
       // A shaft that thins toward the lamp, and the lamp itself.
       for (const [share, wide, glow] of [[1, 1, 0.05], [1, 0.5, 0.07], [1, 0.16, 0.12]] as const) this.shafts.push({ at: m, back: [back[0] * share, back[1] * share, back[2] * share], wide: l.wide * wide, tint: l.tint, glow: glow * k });
       this.shafts.push({ at: [p.x, p.y, p.z], back: [0.01, 0, 0], wide: 26, tint: l.tint, glow: 3 * k });
     }
-    this.draw(t, shot, { sky: s.sky, world: s.world, grade: s.grade, hand: s.hand ?? 0.4 }, ships, crafts, w, h);
+    this.draw(t, shot, airOf(s), ships, crafts, w, h);
   }
 
   draw(t: number, shot: SceneShot | null, air: Air, ships: readonly ShipNow[], crafts: readonly CraftNow[], w: number, h: number) {
     this.fit(w, h);
     this.dress(air, t);
     this.fire.frame();
-    for (const b of this.beams) { this.fire.trail(b.at, b.back, 9, 0x3f7cff, 0.5 * b.k); this.fire.trail(b.at, b.back, 1.5, 0xa8d0ff, 7 * b.k); }
+    for (const b of this.beams) { this.fire.trail(b.at, b.back, 3.6 * b.wide, 0x3f7cff, 1.1 * b.k); this.fire.trail(b.at, b.back, 1.1 * b.wide, 0xa8d0ff, 8 * b.k); }
     this.beams = [];
     for (const l of this.shafts) this.fire.trail(l.at, l.back, l.wide, l.tint, l.glow);
     this.shafts = [];
@@ -280,19 +326,20 @@ export class WarStage {
       m.root.position.set(s.x, s.y, s.z); m.root.rotation.set(s.roll, s.yaw, s.pitch, "YZX");
       m.root.updateMatrixWorld(true);
       m.at(t, s.power, s.broke, s.apart, s.drive);
+      if (m.lamps) this.search(m, s, t);
       m.mounts?.at(t, this.fire, (p) => p.multiplyScalar(m.unit).applyQuaternion(this.turn.copy(m.root.quaternion)).add(m.root.position), m.unit, t < s.broke);
       if (s.drive > 0.04 && t < s.broke) this.plumes(m, s, t);
     }
     for (const a of this.staged?.s.actors ?? []) {
       const h = this.hulls.get(a.id);
       if (!a.shield || !h) continue;
-      let w = this.shields.get(a.id);
-      if (!w) { w = new Shield(this.fire.shared, this.half(a.kind)); this.shields.set(a.id, w); this.fire.scene.add(w.mesh); }
-      w.at(h.root, this.struck.get(a.id) ?? [], t, Math.min(1, Math.max(0, 1 - (a.shield.until - t) / (a.shield.failing ?? 5))), t - a.shield.until, a.shield.tuned?.findLast((k) => k.at <= t));
+      this.shieldOf(a).at(h.root, this.struck.get(a.id) ?? [], t, Math.min(1, Math.max(0, 1 - (a.shield.until - t) / (a.shield.failing ?? 5))), t - a.shield.until, a.shield.tuned?.findLast((k) => k.at <= t));
     }
     this.fly(crafts); this.dangers?.lines(t);
     if (this.missiles.length && !this.rounds) { this.rounds = new Missiles(); this.scene.add(this.rounds.mesh); }
     this.rounds?.at(this.staged ? this.missiles : [], t, this.fire);
+    if (this.booms.length && !this.waves) { this.waves = new Booms(this.fire.shared); this.fire.scene.add(this.waves.mesh); }
+    this.waves?.at(this.staged ? this.booms : [], t);
     this.aim(shot, air.hand, t, w / Math.max(1, h));
     this.streak();
     // In the wheelhouse only while the lens is: over her own keel line. A cut outside in the middle of a speech has no glass round it.
@@ -310,6 +357,22 @@ export class WarStage {
     this.render();
   }
 
+  /** Her searchlights this frame: on what the film has her look for, or along the way her light is told to go. Told to look
+   *  for the next thing before she is done with this one, she stays on this one to the last, then swings over still lit. */
+  private search(m: HullModel, s: ShipNow, t: number) {
+    const film = this.staged?.s, [look, next] = film?.actors.find((a) => a.id === s.id)?.seeks?.filter((l) => t >= l.from && t <= l.to) ?? [], sweep = film?.lights?.find((l) => l.on === s.id && t >= l.path[0]![0] && t <= l.path.at(-1)![0]);
+    let at: Vec | null = null, k = 0;
+    if (look) {
+      type Look = typeof look;
+      const mark = ({ at }: Look): Vec | null => { const on = "on" in at ? film?.actors.find((a) => a.id === at.on) : undefined; return "on" in at ? on ? placeOn(on, { len: 0, unit: 1, half: this.half(wornBy(on)) }, at.where ?? [0, 0, 0], t) : null : at; };
+      const lit = (l: Look) => Math.min(1, (t - l.from) / 0.5, (l.to - t) / 0.3) * (l.bright ?? 1), over = next ? 1 - Math.min(1, (look.to - t) / 0.3) : 0, a = mark(look), b = next && over ? mark(next) : null;
+      at = a && b ? [a[0] + (b[0] - a[0]) * over, a[1] + (b[1] - a[1]) * over, a[2] + (b[2] - a[2]) * over] : a;
+      k = next ? Math.max(lit(look), lit(next)) : lit(look);
+    } else if (sweep) { at = along(sweep.path, t); k = Math.min(1, (t - sweep.path[0]![0]) / 1.2, (sweep.path.at(-1)![0] - t) / 1.2); }
+    const p = at && this.canopy.set(...at).applyMatrix4(this.back.copy(m.root.matrixWorld).invert());
+    m.lamps!.at(t < s.broke ? k * s.power : 0, p ? [[p.x, p.y, p.z]] : [], sweep && !look && p ? 1.9 * p.length() : look?.reach);
+  }
+
   /** The gas behind each drive: a hard bright root in the nozzle and a bell that thins to nothing, as long as it is pushing.
    *  Coasting, only the nozzle glows. And the thrusters that swing the nose: the bow's on one side, the stern's on the other. */
   private plumes(m: HullModel, s: ShipNow, t: number) {
@@ -317,6 +380,8 @@ export class WarStage {
     m.nozzles.forEach((n, i) => {
       p.set(n.x, n.y, n.z).applyMatrix4(m.root.matrixWorld);
       const r = n.r * m.unit, k = s.drive * (0.97 + 0.03 * Math.sin(t * 9 + i * 2.1)), at: Vec = [p.x + nose.x * r * 0.6, p.y + nose.y * r * 0.6, p.z + nose.z * r * 0.6];
+      const own = flames(n, r, k, t + i * 1.7);
+      if (own) { for (const o of own) this.fire.jet(at, [-nose.x, -nose.y, -nose.z], o.long, o.root, o.tint, o.glow, o.open); return; }
       this.fire.jet(at, [-nose.x, -nose.y, -nose.z], r * (3 + 26 * k), r, c, 3.4 * k, 3 + 2.4 * k);
       this.fire.trail(at, [-nose.x * r * 0.4, -nose.y * r * 0.4, -nose.z * r * 0.4], r * 0.95, c, 0.5 + 2.2 * k);
     });
@@ -389,8 +454,7 @@ export class WarStage {
       const lens = shot.fov ?? 45;
       c.fov = aspect < 1.3 ? (Math.atan(Math.tan((lens * Math.PI) / 360) * (1.3 / aspect)) * 360) / Math.PI : lens;
     }
-    const shake = this.calm?.matches ? 0 : this.fire.at(t, c.position), k = this.calm?.matches ? 0 : (hand * 0.0065 * c.fov) / 45;
-    if (this.calm?.matches) this.fire.at(t, c.position);
+    const shook = this.fire.at(t, c.position), shake = this.calm?.matches || this.staged?.s.still ? 0 : shook, k = this.calm?.matches ? 0 : (hand * 0.0065 * c.fov) / 45;
     c.rotateX(sway(1.1) * k + Math.sin(t * 19) * shake * 0.005); c.rotateY(sway(0.83) * k + Math.sin(t * 16 + 1) * shake * 0.006); c.rotateZ(sway(0.6) * k * 0.7 + Math.sin(t * 13) * shake * 0.003);
     c.aspect = aspect; c.updateProjectionMatrix(); c.updateMatrixWorld();
     this.far.position.copy(c.position);
@@ -425,12 +489,12 @@ export class WarStage {
     g["uExpose"]!.value = grade?.exposure ?? 1; g["uGrain"]!.value = grade?.grain ?? 0.055; g["uBleach"]!.value = grade?.bleach ?? 0.12;
     g["uDark"]!.value.set(grade?.dark ?? "#2a4a6a"); g["uLight"]!.value.set(grade?.light ?? "#fff4e4"); g["uT"]!.value = t % 100;
     this.planet.material.uniforms["uT"]!.value = t;
-    if (world) { const m = world.drift ?? [0, 0, 0]; this.planet.position.set(world.at[0] + m[0] * t, world.at[1] + m[1] * t, world.at[2] + m[2] * t); this.ring?.position.copy(this.planet.position); }
+    if (world) { const m = world.drift ?? [0, 0, 0]; this.planet.position.set(world.at[0] + m[0] * t, world.at[1] + m[1] * t, world.at[2] + m[2] * t); this.ring?.position.copy(this.planet.position); if (this.ring) this.ring.material.uniforms["uCover"]!.value = this.staged?.s.dust?.cover ?? 0; this.staged?.s.dust?.holes?.forEach((h, i) => { this.ring?.material.uniforms["uHoles"]!.value[i]?.set(...h.at, h.r * (1 - Math.exp(-Math.max(0, t - h.from) / 1.6))); }); }
     if (key === this.skyKey) return;
     this.skyKey = key;
     const sun = new THREE.Vector3(...sky.sun).normalize(), u = this.sky.uniforms, tint = new THREE.Color(sky.sunTint);
     u["uDeep"]!.value.set(sky.deep); u["uDust"]!.value.set(sky.dust); u["uGlow"]!.value.set(sky.glow); u["uSun"]!.value.copy(sun); u["uSunTint"]!.value.copy(tint);
-    this.fire.shared.uSun.value.copy(sun);
+    this.fire.shared.uSun.value.copy(sun); this.fire.shared.uSunTint.value.copy(tint);
     this.sun.color.copy(tint); this.edge.position.set(-sun.x, 0.35, -sun.z); this.fill.intensity = sky.fill ?? 0.16;
     const size = (sky.sunSize ?? 1) * 420;
     this.disc.position.copy(sun).multiplyScalar(38_000); this.disc.scale.setScalar(size); this.disc.material.color.copy(tint).multiplyScalar(40);
@@ -445,21 +509,21 @@ export class WarStage {
     if (this.ring) { this.scene.remove(this.ring); this.ring.geometry.dispose(); this.ring.material.dispose(); this.ring = null; }
     if (world?.ring) {
       const { inner, outer, tint } = world.ring;
-      this.ring = new THREE.Mesh(new THREE.RingGeometry(inner, outer, 256, 1), new THREE.ShaderMaterial({ side: THREE.DoubleSide, transparent: true, depthWrite: false, uniforms: { uTint: { value: new THREE.Color(tint) }, uEnds: { value: new THREE.Vector2(inner, outer) }, uEye: this.planet.material.uniforms["uEye"]! }, vertexShader: "varying vec3 vP; varying float vR; void main(){ vR = length(position.xy); vec4 w = modelMatrix * vec4(position, 1.); vP = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }", fragmentShader: RING }));
+      this.ring = new THREE.Mesh(new THREE.RingGeometry(inner, outer, 256, 1), new THREE.ShaderMaterial({ side: THREE.DoubleSide, transparent: true, depthWrite: false, uniforms: { uTint: { value: new THREE.Color(tint) }, uEnds: { value: new THREE.Vector2(inner, outer) }, uEye: this.planet.material.uniforms["uEye"]!, uCover: { value: 0 }, uHoles: { value: Array.from({ length: 4 }, () => new THREE.Vector3()) } }, vertexShader: "varying vec3 vP; varying float vR; void main(){ vR = length(position.xy); vec4 w = modelMatrix * vec4(position, 1.); vP = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }", fragmentShader: RING }));
       this.ring.rotation.x = -Math.PI / 2; this.ring.position.set(...world.at); this.ring.frustumCulled = false; this.scene.add(this.ring);
     }
     if (world) {
       const p = this.planet.material.uniforms;
       this.planet.position.set(...world.at); this.planet.scale.setScalar(world.r);
-      p["uSun"]!.value.copy(sun); p["uLand"]!.value.set(world.land); p["uSea"]!.value.set(world.sea); p["uAir"]!.value.set(world.air); p["uSeed"]!.value = world.seed; p["uBurning"]!.value = world.burning ?? 0;
+      p["uSun"]!.value.copy(sun); p["uLand"]!.value.set(world.land); p["uSea"]!.value.set(world.sea); p["uAir"]!.value.set(world.air); p["uSeed"]!.value = world.seed; p["uBurning"]!.value = world.burning ?? 0; p["uShine"]!.value = world.shine ?? 1;
     }
   }
 
   private fit(w: number, h: number) {
     this.renderer.setSize(w, h, false);
-    const k = Math.min(1.5, this.renderer.getPixelRatio()), x = Math.max(2, Math.round(w * k)), y = Math.max(2, Math.round(h * k));
+    const small = this.fine && software(), k = Math.min(1.5, this.renderer.getPixelRatio()) * (small ? 0.35 : 1), x = Math.max(2, Math.round(w * k)), y = Math.max(2, Math.round(h * k));
     if (this.size.x === x && this.size.y === y) return;
-    this.size.set(x, y);
+    this.size.set(x, y); this.solid.samples = small ? 0 : 4;
     for (const r of [this.solid, this.over, this.mixed]) r.setSize(x, y);
     this.bloom.setSize(x, y);
     this.fire.shared.uSize.value.set(x, y);

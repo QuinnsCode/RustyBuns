@@ -8,7 +8,7 @@ import { field } from "@rustybuns/util/guard";
 import { mountPalette } from "@rustybuns/util/palette";
 import { esc } from "@rustybuns/util";
 import { accountChip, finishSignIn } from "./eqosys.ts";
-import { careerAt, SYSTEM_FILM, CRAFT_NAME, POWER_NAME, RIVAL_CAPTAIN, SHIP_NAME, type CareerStep, type Role } from "./names.ts";
+import { careerAt, SYSTEM_FILM, CRAFT_NAME, POWER_NAME, RANKS, RIVAL_CAPTAIN, SHIP_NAME, type Role } from "./names.ts";
 import { BOARD, COMMS_LAG, DT, FOCUS, HULL, LAYER, PUSH, PUSHES, QUEUE_MAX, TENDER, YARD, alive, board, builds, callTender, cancelWing, queueWing, sees, yardRoles, flagship, layerName, onDeck, shiftLayer, ship, spooling, step, usePower, wing, boardable, zoneGlow, type Doctrine, type Formation, type Power, type Push, type Ship, type Wing, type WingOrder, type World } from "./sim/world.ts";
 import { PLAYS, courier, landsAt, radioLag, playById, send, wingsOf, type PlayId, type PlayTarget } from "./sim/plays.ts";
 import { autoCommander, brains } from "./sim/ai.ts";
@@ -155,7 +155,7 @@ function startBattle(w: World, kind: typeof ui.kind) {
   // Your career: you are dressed for your step, and its first battle opens on its scene (CAREER in src/names.ts).
   if (kind === "campaign") { const system = chase.state()?.system ?? 0, step = careerAt(system), film = SYSTEM_FILM[system]; story.dressed = { "cast.commander": step.person }; story.beats([step.scene, ...(film ? [film] : [])]); }
   // The Core is "The Last Breath" (scenes/last-breath-*.json): why you came, and the corner, before its line; the white
-  // flag as the Speaker's own ship is in reach. The battle and the end of it come from `battleBeats`.
+  // flag as the Vox's own ship is in reach. The battle and the end of it come from `battleBeats`.
   if (kind === "campaign" && chase.state()?.system === CORE) {
     if (phaseOf(w)?.id === "line") story.beats(["last-breath-1", "last-breath-2"]);
     if (phaseOf(w)?.id === "anchorage") story.beats(["last-breath-3"]);
@@ -258,7 +258,7 @@ function battleBeats(w: World): boolean {
     if (at === 1 && w.ships.some((s) => s.side === "navy" && s.dead)) started = story.beat("byrne-book") || started;
     if (at === 2 && w.t >= 10) started = story.beat("corvanth-question") || started;
     if (at === 3 && w.wings.some((g) => g.side === "rim" && g.wipedAt > 0)) started = story.beat("datrino-right-call") || started;
-    // The Speaker's flagship: everything, once she is badly hurt, and the last breath if she is sunk (a boarded ship is
+    // The Vox's flagship: everything, once she is badly hurt, and the last breath if she is sunk (a boarded ship is
     // a prize and has no such end).
     const speaker = at === CORE && phaseOf(w)?.id === "anchorage" ? w.ships.find((s) => s.id === phaseOf(w)?.quarry) : undefined;
     if (speaker && speaker.side === "rim" && !speaker.core?.jumped) {
@@ -330,9 +330,9 @@ function endBattle(w: World) {
   $("report-title").textContent = o === "win" ? "Victory" : o === "loss" ? "Defeat" : "No decision";
   $("report-why").textContent = w.why;
   // A chase's debrief says where your career stands: the rank, and the uniform it wears.
-  const step = ui.kind === "campaign" ? careerAt(chase.state()?.system ?? 0) : null;
-  $("report-rank").hidden = !step;
-  $("report-rank").innerHTML = step ? rankLine(step) : "";
+  const career = ui.kind === "campaign";
+  $("report-rank").hidden = !career;
+  $("report-rank").innerHTML = career ? rankLine(chase.state()?.system ?? 0) : "";
   const d = w.stats.dealt.navy, r = w.stats.dealt.rim;
   const sum = (o: Record<string, number>) => k(Object.values(o).reduce((a, b) => a + b, 0));
   const lost = w.stats.shipsLost;
@@ -365,11 +365,11 @@ function endBattle(w: World) {
   show("report");
 }
 
-/** Your rank and its uniform, a swatch of its colours before the words. */
-function rankLine(step: CareerStep): string {
-  const who = personOf(wardrobe, step.person), u = who && dressOf(wardrobe, who)?.uniform;
+/** Your rank at `system` and your uniform there, a swatch of its colours before the words. */
+function rankLine(system: number): string {
+  const who = personOf(wardrobe, careerAt(system).person), u = who && dressOf(wardrobe, who)?.uniform;
   const swatch = u ? `<span class="swatch" style="background:${u.body};border-color:${u.mark}" aria-hidden="true"></span>` : "";
-  return `${swatch}<b>${esc(step.rank)}</b>${u ? `<small>${esc(u.text.split(":")[0]!)}</small>` : ""}`;
+  return `${swatch}<b>${esc(RANKS[system] ?? RANKS[0])}</b>${u ? `<small>${esc(u.text.split(":")[0]!)}</small>` : ""}`;
 }
 
 const k = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(1)}k` : String(Math.round(n)));
@@ -1468,7 +1468,7 @@ const harness = {
   unlockAll: (on = true) => { setAllOpen(on); ui.open = openNow(ui.kind === "level" ? LEVELS[ui.level].id : undefined); if (ui.w) buildPlays(); return harness.earned(); },
   levels: () => LEVELS.map((l, i) => ({ n: i + 1, id: l.id, name: l.name, stars: l.stars, teaches: l.teaches, cleared: cleared().has(l.id) })),
   armada: (seed = 1) => { startArmada(seed); return harness.state(); },
-  /** The theater: the whole Pyre system in the fog. */
+  /** The theater: the whole Alkatra system in the fog. */
   theater: (seed = 1) => { startTheater(seed); return harness.state(); },
   /** The sensor ship's ping (K). Answers why not, or "". */
   ping: () => { const w = ui.w; return w ? ping(w) : "no battle"; },

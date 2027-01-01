@@ -18,7 +18,7 @@ export type GroupId = Exclude<SectionId, "favorites" | "recent">;
  *  checks a layout without bundling paths.ts and every Learn lesson it can load (#7456). */
 export const APP_SECTORS: readonly (readonly [PathId, SectorId, GroupId])[] = [
   ["learn", "learn", "learn"], ["planner", "studio", "sandbox"], ["daw", "studio", "music"], ["instruments", "studio", "music"], ["amps", "studio", "circuits"],
-  ["builder", "studio", "circuits"], ["speakers", "studio", "sandbox"], ["playground", "studio", "sandbox"], ["event", "event", "sandbox"],
+  ["builder", "studio", "circuits"], ["eurorack", "studio", "circuits"], ["speakers", "studio", "sandbox"], ["playground", "studio", "sandbox"], ["event", "event", "sandbox"],
 ];
 const APPS = APP_SECTORS.map(([id]) => id);
 const apps = (max: number) => or(arr(oneOf(APPS), max, { drop: true }), []);

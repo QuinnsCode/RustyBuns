@@ -8,7 +8,7 @@
     "dev": "vite dev",
     "build": "vite build",
     "gen": "bun ../../packages/cli/src/index.ts generate",
-    "test": "bun test test",
+    "test": "bun test --isolate test",
     "seed": "bun scripts/seed.ts",
     "cli": "bun scripts/cli.ts",
     "wasm": "bun scripts/wasm.ts",

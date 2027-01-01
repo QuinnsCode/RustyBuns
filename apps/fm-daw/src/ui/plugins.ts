@@ -53,7 +53,7 @@ export async function bouncePlugins(p: Project, sampleRate: number, frames: numb
     if (!plug) continue;
     if (plug.web) {
       try {
-        if (!web) throw new Error("a web plugin plays in FM DAW's own page");
+        if (!web) throw new Error("a web plugin plays in QDAW's own page");
         sound.set(t, await web.bounce(plug, events, sampleRate, frames));
       } catch (e) { missed.push(`${plug.name} (${why(e)})`); continue; }
       const dry = sound.get(t);
@@ -92,7 +92,7 @@ async function throughStack(p: Project, t: number, pcm: Float32Array, sampleRate
     if (d.kind === "rig") { out = bounceRig(d.settings, out ?? pcm, sampleRate); continue; }
     const { plugin } = d.device;
     try {
-      if (!fx) throw new Error("a web effect plays in FM DAW's own page");
+      if (!fx) throw new Error("a web effect plays in QDAW's own page");
       out = await fx.bounceEffect(plugin, out ?? pcm, sampleRate, frames);
     } catch (e) { missed.push(`${plugin.name} (${why(e)})`); }
   }
@@ -204,7 +204,7 @@ export class PluginPump {
     this.show(t, { name: plug.name, params: [], error: null, starting: true, editor: false });
     run.chain = (was?.chain ?? Promise.resolve()).then(async () => {
       if (plug.web) {
-        const w: WebStart = await (this.web?.start(t, plug) ?? { error: "a web plugin plays in FM DAW's own page" });
+        const w: WebStart = await (this.web?.start(t, plug) ?? { error: "a web plugin plays in QDAW's own page" });
         if (this.running.get(t) !== run) return;
         if ("error" in w) return this.show(t, { name: plug.name, params: [], error: w.error, starting: false, editor: false, ...(w.site ? { site: w.site } : {}) });
         this.web?.level(t, level);

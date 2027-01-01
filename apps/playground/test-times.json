@@ -1,3 +1,5 @@
 {
-  "test/apps.test.ts": 13
+  "test/apps.test.ts": 13,
+  "test/quality.test.ts": 2,
+  "test/shelf-slide-journey.test.ts": 43243
 }

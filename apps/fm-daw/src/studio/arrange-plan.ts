@@ -1,7 +1,7 @@
 // Moving what's been added to a room (addables.ts), as pure steps on the list everyone shares: where a thing may stand,
 // a turn, a lift, and a copy beside it. arrange.ts is the hands (the pointer, the bar); main.ts sends the edit.
 import { clamp } from "@rustybuns/util";
-import { MAX_ADDED, type Added } from "./addables.ts";
+import { tooMuch, type Added } from "./addables.ts";
 import { footWidth } from "./added-solids.ts";
 
 /** The room a thing stays inside, metres, and how high it may be lifted. */
@@ -38,7 +38,8 @@ export const posed = (list: readonly Added[], key: string, p: Pose): Added[] => 
 export function copied(list: readonly Added[], key: string, fresh: string, b: Bounds): { list: Added[]; copy: Added } | { why: string } {
   const a = list.find((x) => x.key === key);
   if (!a) return { why: "That isn't in the room" };
-  if (list.length >= MAX_ADDED) return { why: `The room is full: ${MAX_ADDED} things at most` };
+  const full = tooMuch([...list, { ...a, key: fresh }]);
+  if (full) return { why: full };
   const step = footWidth(a) + 0.1;
   const row = [1, -1, 2, -2, 3, -3, 4, -4].map((n): [number, number] => [a.at[0] + n * step * Math.cos(a.yaw), a.at[1] - n * step * Math.sin(a.yaw)]);
   const inRoom = ([x, z]: [number, number]) => Math.abs(x) <= b.w / 2 - EDGE && Math.abs(z) <= b.d / 2 - EDGE;
@@ -46,4 +47,25 @@ export function copied(list: readonly Added[], key: string, fresh: string, b: Bo
   const at = row.find((s) => inRoom(s) && clear(s)) ?? row.find(inRoom) ?? a.at;
   const copy: Added = { ...a, key: fresh, at: settle({ ...poseOf(a), at: [at[0]!, at[1]!] }, b).at };
   return { list: [...list, copy], copy };
+}
+
+/** One thing as one of your edits found it and left it: no `was`, you put it in; no `now`, you took it out. */
+export interface Step { key: string; was?: Added; now?: Added }
+/** An added thing in one spelling, whichever order its fields came in. */
+const spelled = (a: Added | undefined) => (a ? JSON.stringify(Object.entries(a).filter(([, v]) => v !== undefined).sort(([x], [y]) => (x < y ? -1 : 1))) : "");
+/** What an edit from `before` to `after` changed, thing by thing. */
+export function stepsOf(before: readonly Added[], after: readonly Added[]): Step[] {
+  const was = new Map(before.map((a) => [a.key, a])), now = new Map(after.map((a) => [a.key, a]));
+  return [...new Set([...was.keys(), ...now.keys()])].flatMap((key) => (spelled(was.get(key)) === spelled(now.get(key)) ? [] : [{ key, was: was.get(key), now: now.get(key) }]));
+}
+/** The list with `steps` taken back. A thing someone has changed since stays as they left it; null: nothing left to take back. */
+export function undone(list: readonly Added[], steps: readonly Step[]): Added[] | null {
+  let out = [...list], any = false;
+  for (const { key, was, now } of steps) {
+    const here = out.find((a) => a.key === key);
+    if (spelled(here) !== spelled(now)) continue;
+    any = true;
+    out = !was ? out.filter((a) => a.key !== key) : here ? out.map((a) => (a.key === key ? was : a)) : [...out, was];
+  }
+  return any ? out : null;
 }

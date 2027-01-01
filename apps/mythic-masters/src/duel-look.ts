@@ -47,10 +47,22 @@ export class DuelLook {
     this.undo = [];
     if (on && this.kind === "stadium") this.dimStands();
     if (on && this.kind === "duel") this.darken();
+    if (on && this.skin.props === "train" && this.night > 0) this.nightfall();
   }
   private keep<K extends string>(o: Record<K, number>, k: K, v: number) { const was = o[k]; this.undo.push(() => { o[k] = was; }); o[k] = v; }
   private tint(c: THREE.Color, k: number) { const was = c.clone(); this.undo.push(() => { c.copy(was); }); c.multiplyScalar(k); }
 
+  /** The flatcar keeps its open sky, so after dark that is a night one. */
+  private nightfall() {
+    const { scene, arena } = this, k = 1 - 0.8 * this.night;
+    this.keep(scene, "environmentIntensity", scene.environmentIntensity * k);
+    if (scene.background instanceof THREE.Color) this.tint(scene.background, k * 0.6);
+    if (scene.fog instanceof THREE.Fog) this.tint(scene.fog.color, k * 0.6);
+    arena.traverse((o) => {
+      if (o instanceof THREE.HemisphereLight || o instanceof THREE.DirectionalLight) this.keep(o, "intensity", o.intensity * (o.name === "rim" ? 1 : k + 0.12));
+      if (o instanceof THREE.Mesh && o.material instanceof THREE.ShaderMaterial) for (const u of ["top", "horizon", "cloud"]) { const c: unknown = o.material.uniforms[u]?.value; if (c instanceof THREE.Color) this.tint(c, k * 0.6); }
+    });
+  }
   private dimStands() {
     const seen = new Set<THREE.Material>();
     this.arena.getObjectByName("stands")?.traverse((o) => {

@@ -192,5 +192,5 @@ test("a bounce renders a web plugin track on an offline context of its own, and 
   const away = await bouncePlugins(project(theirs), SR, frames, undefined, rack);
   expect(away.missed).toEqual(["synth (nobody here has said plugins.example may run code in this page)"]);
   expect(rendered).toBe(1);                                                                // never loaded
-  expect((await bouncePlugins(project(ours), SR, frames)).missed).toEqual(["synth (a web plugin plays in FM DAW's own page)"]);
+  expect((await bouncePlugins(project(ours), SR, frames)).missed).toEqual(["synth (a web plugin plays in QDAW's own page)"]);
 });

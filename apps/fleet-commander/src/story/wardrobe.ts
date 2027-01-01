@@ -17,7 +17,16 @@ const body = obj({
   hat: opt(oneOf(["cap", "helmet", "hood"])),
   /** Which face: the same number, the same face. */
   seed: num(0, 1e6),
+  /** How they stand when they aren't walking (stances.ts). */
+  stance: opt(oneOf(["attention", "imperious", "behindBack", "clasped", "fistsOnHips", "folded", "thumbInBelt", "oneHip",
+    "listening", "salute", "handsTogether", "signalling", "helmetUnderArm", "braced", "openHands",
+    "fistOnHeart", "thumbsInBelt", "handToChin", "datapadUnderArm", "cocky", "toolInHand"])),
+  /** What marks them out across a room, and what they carry (faces.ts). */
+  marks: opt(arr(oneOf(["beard", "shaggyBeard", "browScar", "burn", "soot", "grease", "glasses", "glassesUp", "goggles",
+    "monocle", "circlet", "bandana", "earDefenders", "headset", "weldingMask", "braid", "wands",
+    "helmetInHand", "datapad", "torch"]), 6)),
 });
+export type Body = Of<typeof body>;
 
 export const wardrobeFile = obj({
   styles: obj({ navy: str(300), rim: str(300) }),
