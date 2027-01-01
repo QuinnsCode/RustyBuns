@@ -75,7 +75,7 @@ test("the sphere, on a phone and on a big screen: forks are dead ahead, cards ne
     const s = sphere(all, ["Game", "Shop"], { radius, tall: 800, line: 74 }), lanes = Map.groupBy([...s.cells], ([, c]) => c.lane);
     expect(s.cells.size).toBe(90);
     expect(s.cells.get("4")?.at).toBeCloseTo(0);
-    for (const [, mine] of lanes) for (const [n, [key, a]] of mine.entries()) {
+    for (const [, mine] of lanes) for (const [n, [, a]] of mine.entries()) {
       for (const [, b] of mine.slice(n + 1)) expect(Math.abs(along(a.at - b.at, 0, s.round)) + .01).toBeGreaterThanOrEqual((a.r + b.r) * WIDE);
       const x = along(a.at, -12_345, s.round), to = { yaw: x / radius, pitch: a.y / radius }, eye = { w: 700, h: 300, radius }, seen = place(x, a.y, to, eye, .3), behind = place(x, a.y, { ...to, yaw: to.yaw + Math.PI }, eye, .3);
       // Turned to, it is in the middle at full size. Behind you it is tiny, and still inside the edge.
