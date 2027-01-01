@@ -11,13 +11,14 @@ import { along, place, sphere, type Look, type Sphere, type Want } from "./lay.t
 import { happened, inWords, LEVELS, read, type Act, type Happened, type Item, type Level, type Muck } from "./muck.ts";
 import { sample } from "./sample.ts";
 import { loadSim, MOST, WIDE } from "./sim.ts";
+import { storm } from "./storm.ts";
 import wasmUrl from "./sim.wasm?url";
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const pool = $("pool"), dock = $("dock"), card = $<HTMLDialogElement>("card"), logBox = $<HTMLDialogElement>("log");
 /** A build carries the physics inside itself, and a page that may not fetch can still read it. */
 const wasm = wasmUrl.startsWith("data:") ? Uint8Array.from(atob(wasmUrl.slice(wasmUrl.indexOf(",") + 1)), (c) => c.charCodeAt(0)) : await (await fetch(wasmUrl)).arrayBuffer();
-const sim = await loadSim(wasm);
+const sim = await loadSim(wasm), sky = storm($<HTMLCanvasElement>("storm"));
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
 
 // ---- the muck: on disk, or made up
@@ -54,10 +55,10 @@ const lane = (name: string) => { let l = flow.get(name); if (!l) flow.set(name, 
 /** Holds one lane. A finger or a key has no "leaving", so those let go by themselves. */
 const hold = (name: string | null, ms = 0) => { still = name; clearTimeout(letGo); if (ms) letGo = setTimeout(() => { still = null; }, ms); };
 
-interface Bubble { key: string; slot: number; el: HTMLButtonElement; item: Item | null; cold: boolean; lane: string; at: number; r: number; x: number; y: number; label: string }
+interface Bubble { key: string; slot: number; el: HTMLButtonElement; item: Item | null; cold: boolean; near: number; lane: string; at: number; r: number; x: number; y: number; label: string }
 const bubbles = new Map<string, Bubble>();
 const free = Array.from({ length: MOST }, (_, i) => MOST - 1 - i);
-let settled = false, W = innerWidth, H = innerHeight, hidden = 0;
+let settled = false, W = innerWidth, H = innerHeight, mid = 300, even = false, hidden = 0;
 
 const waiting = () => muck.items.filter((i) => i.state === "waiting");
 const areas = () => [...new Set(log.flatMap((h) => (h.do === "add" ? [h.d.area] : [])))];
@@ -87,11 +88,12 @@ function lay() {
   radius = Math.max(620, Math.min(1400, W * .56));
   // You look at the middle of the free part of the screen, and the wall goes on past it every way.
   pool.style.perspective = `${radius}px`;
-  pool.style.setProperty("--mid", `${(head + floor) / 2}px`);
-  on = sphere(all, rowsOf(all), { radius, tall: Math.max(620, H), line: view.high ? 130 : 74 });
+  mid = (head + floor) / 2;
+  pool.style.setProperty("--mid", `${mid}px`);
+  on = sphere(all, rowsOf(all), { radius, tall: Math.max(620, H * 1.1), line: view.high ? 130 : 70 });
   const now = JSON.stringify(view);
   if (now !== facing) { facing = now; face(); }
-  const list = all.filter((w) => on.cells.has(w.key)).slice(0, MOST), keep = new Set(list.map((w) => w.key));
+  const list = all.filter((w) => on.cells.has(w.key)).slice(0, MOST), keep = new Set(list.map((w) => w.key)), most = Math.max(.01, ...all.map((w) => w.press));
   hidden = all.filter((w) => !w.cold && !keep.has(w.key)).length;
   for (const b of [...bubbles.values()]) if (!keep.has(b.key)) drop(b);
   for (const w of list) {
@@ -100,7 +102,7 @@ function lay() {
     if (!b) {
       const slot = free.pop();
       if (slot === undefined) break;
-      b = { key: w.key, slot, el: el("button", { type: "button", className: "b" }), item: null, cold: false, lane: row, at, r, x, y, label: "" };
+      b = { key: w.key, slot, el: el("button", { type: "button", className: "b" }), item: null, cold: false, near: 0, lane: row, at, r, x, y, label: "" };
       const me = b;
       // A mouse points, then clicks. A finger has no pointing: its first tap picks, its second opens.
       let first = false;
@@ -120,6 +122,8 @@ function lay() {
     b.el.classList.toggle("cold", w.cold);
     b.el.classList.toggle("fork", w.fork);
     b.el.classList.toggle("quest", !w.item);
+    // What presses hard glows, and forks always do.
+    b.el.style.setProperty("--heat", (w.cold ? 0 : Math.max(w.fork ? .55 : 0, Math.min(1, (w.press / most - .5) / .5))).toFixed(2));
     b.el.setAttribute("aria-label", w.cold ? `${w.label}: opens with another answer` : w.item ? `${w.item.d.area}, ${w.item.d.level}: ${w.item.d.q}` : `${w.label} waiting`);
     pool.append(b.el);
     aim(b);
@@ -141,7 +145,7 @@ let rest: ReturnType<typeof setTimeout> | undefined;
 function choose(key: string) {
   const b = bubbles.get(key);
   if (!b) return;
-  picked = key; peek();
+  picked = key; mind.card = true; peek();
   for (const o of bubbles.values()) o.el.classList.toggle("on", o === b);
   // One that is off to the side: turn until it is in front of you.
   const away = along(b.x - to.yaw * radius, 0, on.round) / radius, up = b.y / radius - to.pitch;
@@ -179,13 +183,27 @@ function drift(dt: number, now: number) {
     }
   });
 }
+/** What your mind is on: the card you picked, or wherever you look once you turn away from it. It moves there, it doesn't jump. */
+const mind = { x: 0, y: 0, card: true };
+function attend(dt: number) {
+  const b = mind.card && picked ? bubbles.get(picked) : undefined, k = 1 - Math.exp(-dt * 4);
+  mind.x += along((b ? b.x : look.yaw * radius) - mind.x, 0, on.round) * k;
+  mind.y += ((b ? b.y : look.pitch * radius) - mind.y) * k;
+}
+/** 0 to 1: how clear a card is to you. What your mind is on is near and clear, the rest sinks back into the dark. Forks
+ * never sink far, and the picked card's own kind (its quest at its level, and what it opens) comes up with it. */
+function clear(b: Bubble): number {
+  const far = Math.hypot(along(b.x - mind.x, 0, on.round), (b.y - mind.y) * 1.5) / radius, i = b.item?.d, p = mind.card && picked ? bubbles.get(picked)?.item?.d : undefined;
+  const kin = !!i && !!p && ((i.area === p.area && i.level === p.level) || i.after?.id === p.id || p.after?.id === i.id);
+  return Math.max(Math.exp(-((far / .42) ** 2)), kin ? .62 : b.item?.fork ? .5 : 0);
+}
 /** Puts `e` on the wall, and hides it when it is beside or behind you. */
-function show(e: HTMLElement, x: number, y: number, size = 1) {
-  const p = place(x, y, look, radius), seen = Math.max(0, Math.min(1, (p.ahead - .3) * 4));
+function show(e: HTMLElement, x: number, y: number, size = 1, near = 1) {
+  const p = place(x, y, look, radius, 1.16 - .16 * near), seen = Math.max(0, Math.min(1, (p.ahead - .3) * 4));
   e.style.visibility = seen ? "" : "hidden";
   if (!seen) return;
   e.style.transform = `${p.css} scale(${size})`;
-  e.style.opacity = String(seen);
+  e.style.opacity = String(seen * (.62 + .38 * near));
 }
 function drop(b: Bubble) {
   if (picked === b.key) gone = { x: b.x, y: b.y };
@@ -261,11 +279,15 @@ function frame(now: number) {
   steps.add(dt); was = now;
   sim.size(W, -5000, 5000, calm.matches ? 0 : .25);
   drift(dt, now);
+  // Smoke is slow: every second picture is enough.
+  if ((even = !even)) sky?.draw({ w: W, h: H, mid, radius, band: on.tall / 2 / radius, look, t: calm.matches ? 40 : now / 1000 });
+  attend(dt);
   while (steps.next()) sim.step();
   for (const b of bubbles.values()) {
     const p = sim.at(b.slot);
     last.set(b.key, p);
-    show(b.el, p.x, p.y, Math.min(1, p.r / b.r));
+    b.near += (clear(b) - b.near) * (1 - Math.exp(-dt * 5));
+    show(b.el, p.x, p.y, Math.min(1, p.r / b.r), b.near);
   }
   for (const o of titles) show(o.el, o.x, o.y);
 }
@@ -281,7 +303,7 @@ const full = () => void (document.fullscreenElement ? document.exitFullscreen() 
 $("full").onclick = full;
 $("full").hidden = !document.fullscreenEnabled;
 /** Scrolling turns your head. So does taking hold of the wall and pulling it. */
-pool.addEventListener("wheel", (e) => { e.preventDefault(); const k = e.deltaMode ? 24 : 1; turn((e.deltaX * k) / radius, (e.deltaY * k) / radius); }, { passive: false });
+pool.addEventListener("wheel", (e) => { e.preventDefault(); mind.card = false; const k = e.deltaMode ? 24 : 1; turn((e.deltaX * k) / radius, (e.deltaY * k) / radius); }, { passive: false });
 let grab: { x: number; y: number; t: number; vx: number; vy: number; moved: boolean } | null = null;
 pool.addEventListener("pointerdown", (e) => { if (e.button === 0) grab = { x: e.clientX, y: e.clientY, t: e.timeStamp, vx: 0, vy: 0, moved: false }; });
 const under = (e: Event) => { const at = e.target instanceof Element ? e.target.closest(".b") : null; return at ? [...bubbles.values()].find((b) => b.el === at)?.lane ?? null : null; };
@@ -290,6 +312,7 @@ window.addEventListener("pointermove", (e) => {
   const dx = e.clientX - grab.x, dy = e.clientY - grab.y, dt = Math.max(1, e.timeStamp - grab.t) / 1000;
   if (!grab.moved && Math.hypot(dx, dy) < 7) return;
   clearTimeout(rest);
+  mind.card = false;
   turn(-dx / radius, -dy / radius);
   grab = { x: e.clientX, y: e.clientY, t: e.timeStamp, vx: grab.vx * .5 + (dx / dt) * .5, vy: grab.vy * .5 + (dy / dt) * .5, moved: true };
 });

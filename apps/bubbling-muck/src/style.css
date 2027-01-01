@@ -19,10 +19,11 @@ header label { display: flex; align-items: center; gap: 8px; font-size: 14px; fo
 header select, header button { min-height: 44px; border: 2px solid var(--vein); border-radius: 10px; background: none; padding: 0 12px; font-weight: 700; font-size: 14px; }
 header select { max-width: 190px; } header option { background: var(--clot); color: var(--bone); }
 
+#storm { position: fixed; inset: 0; width: 100%; height: 100%; }
 #pool { position: fixed; inset: 0; top: calc(var(--mid) - 100vh); height: 200vh; perspective-origin: 50% 50%; overflow: clip; touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; } #pool:active { cursor: grabbing; }
 .title { position: absolute; left: 50%; top: 50%; width: 200px; margin: -14px 0 0 -100px; text-align: center; font-size: 17px; line-height: 28px; font-weight: 800; color: var(--dim); pointer-events: none; }
-.b { position: absolute; left: 50%; top: 50%; border: 3px solid var(--tar); border-radius: 20px; background: #26201c; background-clip: padding-box; padding: 0; display: grid; grid-template-columns: 88%; place-content: center; text-align: center; line-height: 1.16; font-size: 12px; font-weight: 600; color: var(--bone); will-change: transform; overflow: hidden; }
-.b.fork { background-color: #4a3d33; color: #fff8ec; } .b.on { border-color: var(--bone); }
+.b { position: absolute; left: 50%; top: 50%; border: 1.5px solid rgb(255 128 48 / calc(var(--heat) * .9)); border-radius: 18px; background: radial-gradient(120% 130% at 50% 115%, rgb(214 78 20 / calc(var(--heat) * .75)), transparent 75%), #221d1af0; box-shadow: 0 0 calc(var(--heat) * 34px) rgb(255 104 28 / calc(var(--heat) * .75)), inset 0 0 0 1px #0009; padding: 0; display: grid; grid-template-columns: 88%; place-content: center; text-align: center; line-height: 1.16; font-size: 12px; font-weight: 600; color: var(--bone); will-change: transform; overflow: hidden; }
+.b.fork { color: #fff8ec; z-index: 1; } .b.on { border: 3px solid var(--bone); z-index: 2; }
 .b span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; } .b.fork { font-weight: 800; } .b.quest { font-size: 18px; } .b.cold { color: var(--dim); font-weight: 600; cursor: default; }
 .b .sub { font-size: 12px; font-weight: 600; margin-top: 2px; } .b .sub { -webkit-line-clamp: 1; } .b .lean { color: var(--bile); }
 

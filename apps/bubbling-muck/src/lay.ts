@@ -12,7 +12,7 @@ export interface Cell { lane: string; at: number; y: number; r: number }
 export interface Lane { name: string; y: number; full: boolean }
 export interface Sphere { cells: Map<string, Cell>; lanes: Lane[]; titles: { name: string; y: number }[]; round: number; tall: number }
 
-const TITLE = 34;
+const TITLE = 26;
 /** How far up and down the wall goes, as an angle: nearer the poles the lanes would bunch up. */
 const HIGH = 1.1;
 
@@ -35,9 +35,11 @@ export function sphere(all: readonly Want[], names: readonly string[], o: Room):
   for (const l of lanes) {
     if (l.title) { out.titles.push({ name: l.title, y: y + TITLE / 2 }); y += TITLE; }
     if (Math.abs(y + line / 2) <= HIGH * o.radius) {
-      const even = round / l.cells.length, full = even < wide * 1.5, step = full ? even : wide * 1.16;
+      // Side by side with no room between, every other lane half a card over, like bricks. Only a lane that nearly goes
+      // all the way round is stretched to meet itself.
+      const even = round / l.cells.length, full = even < wide * 1.08, step = full ? even : wide, over = out.lanes.length % 2 ? wide / 2 : 0;
       // From the middle outwards: what presses most is straight ahead.
-      l.cells.forEach((w, i) => out.cells.set(w.key, { lane: l.name, at: (i % 2 ? 1 : -1) * Math.ceil(i / 2) * step, y: y + line / 2, r: line / 2 }));
+      l.cells.forEach((w, i) => out.cells.set(w.key, { lane: l.name, at: (i % 2 ? 1 : -1) * Math.ceil(i / 2) * step - over, y: y + line / 2, r: line / 2 }));
       out.lanes.push({ name: l.name, y: y + line / 2, full });
     }
     y += line;
@@ -49,11 +51,12 @@ export function sphere(all: readonly Want[], names: readonly string[], o: Room):
 export const along = (at: number, drift: number, round: number) => ((((at + drift + round / 2) % round) + round) % round) - round / 2;
 
 export interface Look { yaw: number; pitch: number }
-/** The CSS for a card at `x`, `y` on the wall, and how straight ahead it is: 1 is dead ahead, 0 beside you, below 0 behind. */
-export function place(x: number, y: number, look: Look, radius: number): { css: string; ahead: number } {
+/** The CSS for a card at `x`, `y` on the wall, and how straight ahead it is: 1 is dead ahead, 0 beside you, below 0 behind.
+ * `deep`: 1 is on the wall, more is further back. */
+export function place(x: number, y: number, look: Look, radius: number, deep = 1): { css: string; ahead: number } {
   const turn = x / radius - look.yaw, up = y / radius;
   return {
-    css: `translateZ(${radius}px) rotateX(${-look.pitch}rad) rotateY(${-turn}rad) rotateX(${up}rad) translateZ(${-radius}px)`,
+    css: `translateZ(${radius}px) rotateX(${-look.pitch}rad) rotateY(${-turn}rad) rotateX(${up}rad) translateZ(${-radius * deep}px)`,
     ahead: Math.cos(up) * Math.cos(look.pitch) * Math.cos(turn) + Math.sin(up) * Math.sin(look.pitch),
   };
 }

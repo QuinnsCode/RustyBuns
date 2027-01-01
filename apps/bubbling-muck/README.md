@@ -4,7 +4,7 @@
 
 ## Use it
 
-**What it is:** a stream of what your agents are stuck on. Every quest is a band of cards that runs round you and drifts, its forks in the road straight ahead and lighter. The more that waits, the further round you the wall goes.
+**What it is:** a stream of what your agents are stuck on. Every quest is a band of cards that runs round you and drifts, its forks in the road straight ahead. What presses hardest glows orange. What you look at comes near and clear, its own kind stirs with it, and the rest sinks back into a slow storm of smoke and fire. The more that waits, the further round you the wall goes.
 
 **Use:** in `apps/bubbling-muck`, `bun run dev`, then open http://127.0.0.1:4709/ (or `/?sample` for a made-up muck).
 
@@ -48,6 +48,7 @@ A question can wait behind another (`after`). It follows its parent, dimmed, unt
 - `src/disk.ts`: that file, and the two calls the page makes. It answers only this computer's own page.
 - `src/lay.ts`: where each card is on the wall, and what you see of it when you look some way.
 - `blood/sim.blood`: the cards' physics. `src/sim.ts` reads its memory by offset, so change both together. `bun run wasm` rebuilds `src/sim.wasm` with [Five Buoys' script](../blood-game/README.md#run-it); it is checked in, so nothing else needs Blood.
+- `src/storm.ts`: the smoke and fire behind the cards, one shader.
 - `src/draw.ts`: pictures as a line of shapes an agent can type.
 
 A built page (`dist/ui`) has no disk, so it shows the sample and says nothing is saved. Fonts come from Google Fonts when picked.
