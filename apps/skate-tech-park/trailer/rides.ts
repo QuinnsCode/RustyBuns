@@ -39,7 +39,7 @@ const STACKS: typeof LEAP = { park: "chiricahua", weather: "golden", at: { x: -1
   { seconds: 1.7069, push: 1, jets: true }, { seconds: 0.9158, ollie: true, trick: "360 hardflip" }, { seconds: 0.6751, manual: "tail" }, { seconds: 1.5, push: 0.5 },
 ] };
 /** The car off a cliff in Zion: 75 m down in 3 s, three times round on the way. */
-const CLIFF: typeof LEAP = { park: "zion", weather: "golden", at: { x: -659.9721, z: 190.8783, yaw: 0.9453, speed: 26.7152 }, moves: [
+const CLIFF: typeof LEAP = { park: "zion", weather: "noon", at: { x: -659.9721, z: 190.8783, yaw: 0.9453, speed: 26.7152 }, moves: [
   { seconds: 1.1151, push: 1, jets: true }, { seconds: 1.2314, ollie: true, trick: "double kickflip" }, { seconds: 0.9928, trick: "kickflip" }, { seconds: 2.5, push: 1, jets: true },
 ] };
 export const RIDES: Record<string, Ride> = {
@@ -83,9 +83,9 @@ export const RIDES: Record<string, Ride> = {
   leap: { ...LEAP, face: -1.2, marks: { ...MARKS, low: [0, -2, 8], low2: [0.6, -1.4, 6], look: [0, 1.6, -10] } },
   // from the valley floor, where it comes down
   land: { ...LEAP, face: -1.2, stay: 5.42, marks: { ...MARKS, wide: [2.4, 0.4, 8], wide2: [1.8, 0.2, 6.5] } },
-  launch: { ...CLIFF, face: 2.69, marks: { ...MARKS, side: [-2.6, 1.3, 7.2], low: [-1, 0.9, 6.4], look: [0, -0.2, -10] } },
+  launch: { ...CLIFF, face: 2.69, marks: { ...MARKS, side: [-2.6, 2.7, 7.2], low: [-1, 0.9, 6.4], look: [0, -0.9, -10] } },
   // under it as it goes round, then where it comes down
-  rocket: { ...CLIFF, face: 2.69, marks: { ...MARKS, side: [-1, -1.6, 7], low: [0.4, -1.2, 6], wide: [2.6, 0.7, 8], wide2: [2, 0.5, 7] } },
+  rocket: { ...CLIFF, face: 2.69, marks: { ...MARKS, side: [-1, -1.6, 7], low: [0.4, -1.2, 6], wide: [-1.6, 1.4, 7], wide2: [-0.6, 1.1, 6.2] } },
   stacks: { ...STACKS, face: 1.1, marks: { ...MARKS, low: [0.6, 0.6, 7], low2: [-0.4, 0.2, 6], look: [0, 1.4, -10] } },
   // the last shot, under the name: flat out the other way
   home: { park: "haleakala", weather: "dusk", at: { x: 382.1, z: -555.1, yaw: 3.2446, speed: 26 }, face: 2.195, marks: { ...MARKS, low: [0.6, 0.4, 5], wide: [1, 0.9, 7], look: [0.6, 2.6, -10] }, moves: [
