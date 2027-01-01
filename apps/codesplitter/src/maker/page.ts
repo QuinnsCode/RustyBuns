@@ -3,7 +3,9 @@
 import { addCommands } from "@rustybuns/util/commands";
 import { el } from "@rustybuns/util/dom";
 import { mountPalette } from "@rustybuns/util/palette";
+import { check, field } from "@rustybuns/util/guard";
 import { light, type Key, type Light } from "./light.ts";
+import { ASK_MS, Said, teller, type Report } from "./said.ts";
 import { worldPanel, type Files } from "./world-panel.ts";
 
 export interface Host extends Files {
@@ -20,6 +22,8 @@ export interface Host extends Files {
   line(): Promise<{ line: string; friends: string | null }>;
   /** Something that changes whenever a file of the game does. */
   version(): Promise<string>;
+  /** Passes on what the open game said of itself, for your agent to read. */
+  tell(report: Report): Promise<void>;
   /** Takes the key back. */
   takeBack(): Promise<void>;
 }
@@ -133,6 +137,21 @@ export function mountMaker(root: HTMLElement, host: Host) {
     if (!gone) timer = setTimeout(again, now === "waiting" || now === "help" ? SOON_MS : LATER_MS);
   }
 
+  // The game can reach nobody, so the page asks it how it is and passes that on, while an agent has a key to read it with.
+  const telling = teller();
+  let sending = false;
+  const heard = (e: MessageEvent) => { const said = e.source === frame.contentWindow ? check(Said, field(e.data, "said")) : null; if (said) telling.heard(said); };
+  addEventListener("message", heard);
+  const asking = setInterval(() => {
+    if (document.visibilityState !== "visible" || !key) return telling.rest();
+    const report = sending ? null : telling.tick(Date.now());
+    // The frame has no origin to name. The question says nothing, and the answer comes back only from this frame.
+    frame.contentWindow?.postMessage({ ask: "play-now" }, "*");
+    if (!report) return;
+    sending = true;
+    void host.tell(report).catch(() => telling.lost()).finally(() => { sending = false; });
+  }, ASK_MS);
+
   const open = (to: string) => { location.href = to; };
   const off = addCommands([
     // Keys are the person's to hand out and take back, never an agent's (tokens.ts).
@@ -147,5 +166,5 @@ export function mountMaker(root: HTMLElement, host: Host) {
   const state = () => ({ title: host.title, space, world: world.state(), light: now, heard: key?.heard ?? null, asks: host.asks, friends });
   draw();
   void again();
-  return { state, look, stop() { gone = true; clearTimeout(timer); off(); } };
+  return { state, look, stop() { gone = true; clearTimeout(timer); clearInterval(asking); removeEventListener("message", heard); off(); } };
 }

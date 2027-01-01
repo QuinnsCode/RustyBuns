@@ -1,5 +1,5 @@
 // /make.html?repo=<owner>/<name>: a game being made (maker/page.ts), over codeSplitter's own routes for one that plays from its repo (play.ts).
-import { arr, field, int, nul, obj, rec, str, type Guard } from "@rustybuns/util/guard";
+import { arr, bool, field, int, nul, obj, rec, str, type Guard } from "@rustybuns/util/guard";
 import { asksIn } from "./maker/light.ts";
 import { mountMaker, type Host } from "./maker/page.ts";
 
@@ -7,6 +7,7 @@ const Agent = obj({ key: nul(obj({ made: int(0, 1e15), heard: nul(int(0, 1e15)),
 const Prompt = obj({ prompt: str(20_000), play: str(2_000), solo: str(2_000) });
 const Guide = obj({ guide: str(200_000), files: rec(str(2_000_000, { min: 0 })) });
 const Saved = obj({ problems: arr(str(2_000), 50) });
+const Ok = obj({ ok: bool() });
 const Version = obj({ version: str(100) });
 
 async function ask<T>(url: string, guard: Guard<T>, method = "GET", body?: string): Promise<T> {
@@ -45,6 +46,7 @@ export async function openMaker(root: HTMLElement, search = location.search) {
         if (problems.length) throw new Error(problems[0]);
       },
       version: async () => (await ask(`${at}/play-version`, Version)).version,
+      tell: async (report) => { await ask(`${at}/play-now`, Ok, "PUT", JSON.stringify(report)); },
       takeBack: async () => { await ask(`${at}/play-agent`, Agent, "DELETE"); },
     };
     return mountMaker(root, host);

@@ -35,6 +35,11 @@ export function start(w: World): void {
 /** The clock between a page's frames and the game's steps. A frame longer than a twentieth of a second counts as that. */
 export const newClock = () => new Steps(STEP, 0.05);
 
+/** Which score is the better one. In a game where fewer is better, like golf, make this true. */
+export const FEWER_IS_BETTER: boolean = false;
+/** The better of two scores; 0 is none yet. */
+export const better = (a: number, b: number, fewer = FEWER_IS_BETTER) => !a || !b ? a || b : fewer ? Math.min(a, b) : Math.max(a, b);
+
 /** A frame of `dt` seconds went by: takes the steps that are due, so a slow phone and a fast screen play the same round. */
 export function advance(w: World, clock: Steps, dt: number, aim: number): void {
   clock.add(dt);

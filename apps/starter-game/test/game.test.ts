@@ -1,6 +1,6 @@
 // A round of the game as a player plays it: follow the stars and they score; stop and they cost lives until it's over.
 import { expect, test } from "bun:test";
-import { H, LIVES, STEP, advance, newClock, newWorld, start, step } from "../src/game.ts";
+import { H, LIVES, STEP, advance, better, newClock, newWorld, start, step } from "../src/game.ts";
 
 test("a round: stars caught under the basket score, missed ones end it", () => {
   const w = newWorld(7);
@@ -39,4 +39,9 @@ test("a slow phone and a fast screen play the same round (#8676)", () => {
   start(a); start(b);
   for (let i = 0; i < 300; i++) { advance(a, clock, 1 / 60, 60); step(b, STEP, 60); }
   expect(a.stars).toEqual(b.stars);
+});
+
+test("the best score is the higher one, or the lower where fewer is better, and none yet never wins", () => {
+  expect([better(3, 5), better(5, 3), better(0, 5)]).toEqual([5, 5, 5]);
+  expect([better(3, 5, true), better(5, 3, true), better(0, 5, true), better(5, 0, true)]).toEqual([3, 3, 5, 5]);
 });
