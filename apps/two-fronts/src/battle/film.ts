@@ -192,7 +192,7 @@ function field(on: THREE.Object3D, y: (x: number, z: number) => number, at: read
 
 export const OPENING: Shot[] = [
   {
-    id: "quiet-moon", faction: "marines", dur: 6, still: 0.7, who: S.who1, line: S.line1, say: [0.9, 5.7], black: (t) => 1 - over(t, 0, 1.1),
+    id: "quiet-moon", faction: "marines", dur: 6, still: 0.7, who: S.who1, line: S.line1, say: [0.6, 5.9], black: (t) => 1 - over(t, 0, 1.1),
     build({ renderer, scene, camera }) {
       const { planet, clouds, air } = buildOrbit(renderer, scene, 7), at = new THREE.Group(), fleet = new THREE.Group();
       // Seen with the sun over the shoulder, so the moon is in daylight and green.
@@ -229,7 +229,7 @@ export const OPENING: Shot[] = [
     },
   },
   {
-    id: "drop-two", faction: "marines", dur: 7, still: 0.45, who: S.who2, line: S.line2, say: [0.4, 6.6],
+    id: "drop-two", faction: "marines", dur: 7, still: 0.45, who: S.who2, line: S.line2, say: [0.2, 6.9],
     build({ renderer, scene, camera }) {
       scene.background = new THREE.Color(0x07090b);
       scene.fog = new THREE.FogExp2(0x1a0c0a, 0.05);
@@ -252,7 +252,7 @@ export const OPENING: Shot[] = [
         for (const { s, i, g } of bench) {
           sit(g, t, Math.sin(t * 2.4 - i * 0.5) * 0.05 * s + bump * 0.06 * (i % 2 ? 1 : -1));
           g.position.y = Math.abs(bump) * 0.06;
-          // Everybody is looking at Okafor, first on the right, who has both hands out: that big.
+          // Everybody is looking at Oak, first on the right, who has both hands out: that big.
           if (s > 0 && i === 0) {
             const big = over(t, 1.7, 2.7), teeth = over(t, 4.5, 5.1), say = talk(t, 0.4, 6.3), measure = Math.sin(t * 5) * 0.06 * big * clamp01(Math.abs(t - 3.15) * 2);
             bend(g, "torso", -0.3 - teeth * 0.08, mix(0.35, 0.62, big), 0), bend(g, "head", 0.1 + say, 0.3, 0.1 + say * 0.8);
@@ -358,7 +358,7 @@ export const OPENING: Shot[] = [
       small.rotation.z = 0.12;
       return (t) => {
         still(hearth, t), blaze.userData.lick(t), hearth.userData.glow(t), fly(t, 1 + after_(t));
-        // "And box became...": up go the arms, up goes the fire, and everybody small goes back a step.
+        // "Box became...": up go the arms, up goes the fire, and everybody small goes back a step.
         const angry = over(t, 3.7, 4.3), after = clamp01((t - 4.4) * 3), say = talk(t, 1.1, 3.7);
         // Five letters, five shakes.
         const letters = after * (1 - over(t, 7.1, 7.5)) * Math.sin(Math.max(0, t - 4.4) * 2 * Math.PI * 1.85);
