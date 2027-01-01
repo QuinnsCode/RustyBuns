@@ -1746,6 +1746,7 @@ The character maker and Qollab Studio's rooms show the same person. Pick a face 
 
 - `avatarBody(avatar, seed)` in `packages/models/src/human.ts` builds the person: the maker (`picker.ts`), the rooms, the menu's crowd and the trailer all use it. The seed only sets how someone stands. The face and the eye colour come from the avatar.
 - A face has an optional `cast` (`Cast`, same file): shares and centimetres past a measured face. A face with none is the mesh it always was, so other games' people don't change.
+- At low graphics a room's floor lights the people only, not the walls or gear: `floorLight(renderer)` in the same file, set by `dress` in `apps/fm-daw/src/studio/look.ts`. Without it a dark band crosses every face, because all the lamps are overhead. The test is `apps/fm-daw/test/low-room-faces.test.ts`.
 - `wearsAsIs(part, choice)` says what the body wears itself. Facial hair, glasses, blush and freckles show on the 2D card only. Skin colour never changes a shape.
 - To look: `packages/models/scratch/humans/serve.ts`, then `__humans.view("heads")` and `__humans.cast([{ nose: "pointy" }, { nose: "wide" }])`. The tests are `packages/models/test/human.test.ts` and `apps/fm-daw/test/maker-and-room.test.ts`.
 
