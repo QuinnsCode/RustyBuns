@@ -18,10 +18,10 @@ interface Page { level: Level; driver: Driver; state: () => State; swap: () => v
 export interface Seen { air: boolean; grind: boolean; bail: boolean; trick: string }
 
 const FRAME = 1000 / 30;
-/** Each take's ride (its note: "<ride> <second of the ride it starts at>") and the world's second it starts at. */
+/** Each take's ride (its note: "<ride> <second of the ride it starts at> [<second its cameras stand at, as a ride's `stay`>]") and the world's second it starts at. */
 export const TAKES = film.takes.map((t) => {
-  const [name = "", from = "0"] = t.note.split(" ");
-  return { name, ride: RIDES[name]!, from: Number(from), slow: "slow" in t && typeof t.slow === "number" ? t.slow : 1, seconds: t.seconds, start: 0, world: 0 };
+  const [name = "", from = "0", stay] = t.note.split(" ");
+  return { name, ride: RIDES[name]!, from: Number(from), stay: stay ? Number(stay) : RIDES[name]!.stay, slow: "slow" in t && typeof t.slow === "number" ? t.slow : 1, seconds: t.seconds, start: 0, world: 0 };
 });
 for (const [i, t] of TAKES.entries()) if (i) { const p = TAKES[i - 1]!; t.start = p.start + p.seconds; t.world = p.world + p.seconds * p.slow; }
 export const takeAt = (t: number) => TAKES[TAKES.findLastIndex((x) => t >= x.start - 1e-6)]!;
@@ -60,16 +60,17 @@ const CSS = `body > *:not(#view, #film, #trick, #combo) { display: none !importa
 #trick { transition: none !important; top: 72px !important; left: auto !important; right: 88px; transform: none !important; font-size: 60px !important; z-index: 98 }
 #combo { top: 152px !important; left: auto !important; right: 88px; transform: none !important; font-size: 30px !important; padding: 6px 18px !important; max-width: 1100px !important; z-index: 98 }`;
 
-export async function mount(page: Page, place: string) {
+/** The film as its shot list compiles it, with the cameras of the rides at one place. */
+export function shots(level: Level, place: string) {
   const paths = new Map<string, P3[]>();
-  for (const [name, r] of Object.entries(RIDES)) if (placeOf(r) === place) paths.set(name, pathOf(r, page.level));
+  for (const [name, r] of Object.entries(RIDES)) if (placeOf(r) === place) paths.set(name, pathOf(r, level));
   /** An anchor is a mark (rides.ts) on whichever ride the take is on: right of, above and back from the board, facing its landmark. */
-  const c = compile(film, (what) => {
+  return compile(film, (what) => {
     if (what !== "board" && !TAKES.every((t) => t.ride.marks[what])) return undefined;
     return (world: number) => {
       const take = TAKES.findLast((t) => world >= t.world - 1e-6) ?? TAKES[0]!, { ride } = take, path = paths.get(take.name);
       if (!path) return { x: 0, y: 0, z: 0 }; // another page's park
-      const now = take.from + world - take.world - DT, t = what === "board" ? now : ride.stay ?? now; // the page shows the board one step behind
+      const now = take.from + world - take.world - DT, t = what === "board" ? now : take.stay ?? now; // the page shows the board one step behind
       if (what === "board") { const [x, y, z] = along(path, t); return { x, y, z }; }
       const [right, up, back] = ride.marks[what]!, [x, , z] = smooth(path, t, 0.12);
       const y = lerp(smooth(path, t, 0.5)[1], along(path, t)[1], 0.55); // a big air stays in the frame, and still leaves the ground
@@ -77,6 +78,10 @@ export async function mount(page: Page, place: string) {
       return { x: x - fz * right - fx * back, y: y + up, z: z + fx * right - fz * back };
     };
   });
+}
+
+export async function mount(page: Page, place: string) {
+  const c = shots(page.level, place);
   const style = document.createElement("style"); style.textContent = CSS;
   const box = document.createElement("div"); box.id = "film";
   box.innerHTML = `<div class="over" data-dip style="background:#000"></div><div class="over" data-flash style="background:#fff6e0"></div><div data-words></div>`;
@@ -110,8 +115,9 @@ export async function mount(page: Page, place: string) {
     }
     const trick = document.getElementById("trick")!;
     const combo = document.getElementById("combo")!, quiet = t < T.drop || t >= T.swap; // no calls over the opening, nor the board's last score over the car
-    if (quiet) trick.style.opacity = "0";
-    combo.style.opacity = quiet || !combo.textContent ? "0" : "1";
+    const over = s.air && /slide|grind|50-50/i.test(trick.textContent ?? ""); // a grind's name goes when the board leaves the rail
+    if (quiet || over) trick.style.opacity = "0";
+    combo.style.opacity = quiet || over || !combo.textContent ? "0" : "1";
     return { air: s.air, grind: s.grind >= 0, bail: fell || s.bail > 0, trick: trick.style.opacity === "0" ? "" : trick.textContent ?? "" };
   };
   /** Draws second `t` and answers once it is on the screen. */
