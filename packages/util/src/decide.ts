@@ -92,7 +92,11 @@ export function network(r: Reads, w: Int8Array): Mind {
 
 // ---- 3. Learning
 
-/** Learns the bytes of a `network` (or of `scored`'s strengths) by trying. Each round: `tries()` gives versions to play,
+/** Is it worth it? In our space battle rules by hand won 41 games of 120, the game's own captains 85, and a network of 481
+ *  bytes for a whole squadron 104. Against a stronger enemy the captains stayed ahead, 87 to 72. Start with rules, and teach
+ *  a network when the job is fixed, because new game rules mean new lessons.
+ *
+ *  Learns the bytes of a `network` (or of `scored`'s strengths) by trying. Each round: `tries()` gives versions to play,
  *  you play them and say how well each did, and `learn(scores)` moves toward what did better. Any scale of score will do,
  *  more is better; give every try the same games, so what differs is the try. No graphics card and no library: run it on
  *  a build machine, keep `now()` in a file, and ship that. The learning uses `Math.log` and `Math.cos`, so it may differ

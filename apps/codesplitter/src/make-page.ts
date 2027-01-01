@@ -2,5 +2,6 @@
 import { openMaker } from "./make.ts";
 
 declare global { interface Window { maker?: Awaited<ReturnType<typeof openMaker>> } }
-const root = document.getElementById("maker");
+// Not called "maker": a browser gives an element's id a global of that name, and window.maker would be the empty div until this is done.
+const root = document.getElementById("making");
 if (root) window.maker = await openMaker(root);

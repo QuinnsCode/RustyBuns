@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { add, type Bob, drain, Event, fold, queuedJob, wait } from "./blender-queue.ts";
 import { SH_BLENDER_LOCK } from "../packages/cli/src/blender.ts";
+import type { Battery } from "./battery.ts";
 
 setDefaultTimeout(30_000);
 const tmp = mkdtempSync(join(tmpdir(), "blender-queue-"));
@@ -36,15 +37,16 @@ chmodSync(blender, 0o755);
 const trace = join(tmp, "trace");
 process.env.TRACE = trace;
 process.env.RUSTYBUNS_HOME = join(tmp, "home"); // the one-Blender lock the drainer takes
+const plugged = async (): Promise<Battery> => ({ onPower: true, pct: 100 }); // not the Mac the test runs on
 const quiet = { log: () => {}, every: 50 };
 const job = (name: string, ...more: string[]) => ({ dir: ".", py: true, cmd: ["job.py", name, ...more], out: ["out"], who: name });
 const traced = () => readFileSync(trace, "utf8").trim().split("\n");
 const jobs = () => fold(existsSync(join(bobDir, "blender/queue.jsonl")) ? readFileSync(join(bobDir, "blender/queue.jsonl"), "utf8") : "");
 
 /** Run the drainer until `until` says so, then stop it the way serve's Ctrl-C does. */
-async function draining<T>(until: () => Promise<T>, o: { minuteMs?: number } = {}): Promise<T> {
+async function draining<T>(until: () => Promise<T>, o: { minuteMs?: number; power?: () => Promise<Battery> } = {}): Promise<T> {
   const stop = new AbortController();
-  const d = drain(bobDir, stop.signal, { every: 20, blender, log: () => {}, ...o });
+  const d = drain(bobDir, stop.signal, { every: 20, blender, log: () => {}, power: plugged, ...o });
   try { return await until(); } finally { stop.abort(); await d; }
 }
 
@@ -62,6 +64,20 @@ test("two adds at once both get in, and run one after the other in the order the
   // what each wrote under --out came back to the office's tree
   expect(readFileSync(join(root, "out/a.txt"), "utf8")).toBe("made by a\n");
   expect(readFileSync(join(root, "out/b.txt"), "utf8")).toBe("made by b\n");
+});
+
+test("while Bob's Mac drains a job is held and says so, and runs once he is charging", async () => {
+  writeFileSync(trace, "");
+  const held = await add(bob, root, sha, job("held"), quiet);
+  let batt: Battery = { onPower: false, pct: 90 }, reads = 0;
+  const twice = Promise.withResolvers<void>(); // the second look at the battery comes after the first one's note
+  const code = await draining(async () => {
+    await twice.promise;
+    expect(jobs().find((j) => j.id === held.id)).toMatchObject({ state: "waiting", note: "held until the builder Mac is charging" });
+    batt = { onPower: true, pct: 90 };
+    return wait(bob, root, held.id, quiet);
+  }, { power: async () => { if (++reads === 2) twice.resolve(); return batt; } });
+  expect(code).toBe(0);
 });
 
 test("only one drainer takes jobs", async () => {

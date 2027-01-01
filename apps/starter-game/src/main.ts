@@ -1,18 +1,21 @@
 // The page: draws the world (game.ts), reads the pointer and arrow keys, and holds the menu with the eqosys account chip
 // and the Qollab party. `window.starterGame` is the harness: `state()` says what is on screen, so an agent (bun run probe)
 // asks the game instead of reading screenshots. Keep it in step when the game grows.
-import { H, W, advance, basketAt, newClock, newWorld, start, type World } from "./game.ts";
+import { H, W, advance, basketAt, better, newClock, newWorld, start, type World } from "./game.ts";
 import { APP, accountChip, canSignIn, finishSignIn, loadProgress, login, party, saveProgress, type PartyMember, type Progress } from "./eqosys.ts";
 import { addCommands, howToPlay } from "@rustybuns/util/commands";
 import { mountPalette } from "@rustybuns/util/palette";
 import { bool, check, obj, opt, str, type Of } from "@rustybuns/util/guard";
+import { drawScene, type Scene } from "./scene.ts";
 import copy from "../content/first-screen.json";
+import place from "../content/world.json";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const canvas = $<HTMLCanvasElement>("stage"), ctx = canvas.getContext("2d")!;
 canvas.width = W; canvas.height = H;
 
 const world: World = newWorld(Date.now() >>> 0), clock = newClock();
+const scene: Scene = place;
 let aim = W / 2;
 const keys = new Set<string>();
 
@@ -64,8 +67,8 @@ async function keep() {
 async function bringBack() {
   const got = await loadProgress();
   if (!got) return;
-  const ahead = progress.best > got.best || progress.rounds > got.rounds;
-  progress.best = Math.max(progress.best, got.best); progress.rounds = Math.max(progress.rounds, got.rounds);
+  const best = better(progress.best, got.best), ahead = best !== got.best || progress.rounds > got.rounds;
+  progress.best = best; progress.rounds = Math.max(progress.rounds, got.rounds);
   if (ahead) await keep();
   menu();
 }
@@ -79,10 +82,13 @@ document.addEventListener("keydown", (e) => keys.add(e.key));
 // Let go of an arrow and the basket stops where it is.
 document.addEventListener("keyup", (e) => { if (keys.delete(e.key) && /^Arrow(Left|Right)$/.test(e.key)) aim = world.x; });
 
+addEventListener("hashchange", () => menu());
+
 function play() { start(world); clock.clear(); aim = W / 2; menu(); }
 
 function menu() {
-  $("menu").hidden = world.phase === "play";
+  // #look: the place with the menu out of the way, for the World panel of whoever is making the game.
+  $("menu").hidden = world.phase === "play" || location.hash === "#look";
   $("title").textContent = world.phase === "over" ? copy.score.replace("{score}", String(world.score)) : copy.title;
   $("best").textContent = progress.best ? `Best ${progress.best}` : "";
   $("play").textContent = world.phase === "over" ? copy.again : copy.play;
@@ -104,7 +110,7 @@ function menu() {
 function draw() {
   // The part of a step since the last one: things are drawn where they are now, so a fast screen shows every frame moving.
   const since = clock.owed;
-  ctx.fillStyle = "#101826"; ctx.fillRect(0, 0, W, H);
+  drawScene(ctx, scene, W, H);
   ctx.fillStyle = "#ffd166";
   for (const s of world.stars) { ctx.beginPath(); ctx.arc(s.x, s.y + s.vy * since, 8, 0, Math.PI * 2); ctx.fill(); }
   ctx.fillStyle = "#4cc9f0"; ctx.fillRect(basketAt(world, since, aim) - 35, H - 32, 70, 14);
@@ -126,7 +132,7 @@ function frame(now: number) {
   const was = world.phase;
   advance(world, clock, dt, aim);
   if (was !== world.phase) {
-    if (world.phase === "over") { progress.rounds++; progress.best = Math.max(progress.best, world.score); void keep(); }
+    if (world.phase === "over") { progress.rounds++; progress.best = better(progress.best, world.score); void keep(); }
     menu();
   }
   draw();
@@ -198,6 +204,7 @@ declare global { interface Window { starterGame: typeof harness } }
 const harness = {
   state: () => ({
     phase: world.phase, score: world.score, lives: world.lives, t: Math.round(world.t * 10) / 10, x: Math.round(world.x), stars: world.stars.length,
+    place: { hour: scene.hour ?? null, things: scene.things.map((t) => t.kind) },
     signedIn: !!login(), progress: { ...progress },
     party: crew.code ? { code: crew.code, members: crew.members.length, names: names(), host: crew.host, ready: crew.ready, room: crew.room || null, seat: crew.seat >= 0 ? crew.seat : null, link: inviteLink() } : null,
   }),
@@ -215,7 +222,7 @@ const words = (id: string) => $(id).textContent?.trim() ?? "";
 addCommands([
   howToPlay(PREFIX, () => ({ goal: words("goal"), desktop: words("desktop"), phone: words("phone"), first: `Press ${words("play")}.` })),
   { name: `${PREFIX}_start`, title: "Start a round", group: "Play", description: "Start a new round (the Play button). Answers with the state.", execute: () => { play(); return harness.state(); } },
-  { name: `${PREFIX}_state`, title: "Look at the round", group: "Play", description: "The round now: phase (menu, play, over), score, lives, seconds in, the basket's x (0..400), stars falling, the eqosys sign-in, the progress kept on the account (best, rounds), and the party.",
+  { name: `${PREFIX}_state`, title: "Look at the round", group: "Play", description: "The round now: phase (menu, play, over), score, lives, seconds in, the basket's x (0..400), stars falling, the place (its hour, what stands in it), the eqosys sign-in, the progress kept on the account (best, rounds), and the party.",
     annotations: { readOnlyHint: true }, execute: () => harness.state() },
 ]);
 mountPalette();
