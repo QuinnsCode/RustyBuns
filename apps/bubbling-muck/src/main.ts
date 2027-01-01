@@ -75,7 +75,7 @@ function wants(): Shown[] {
 /** The rows from the top: the levels of one quest, or the quests, hardest pressing first when you open the page. After that
  * each keeps its height, so you can find it again. */
 let order: string[] = [];
-const rowsOf = (all: Shown[]) => { if (view.area) return LEVELS; order = [...new Set([...order, ...all.filter((w) => !w.cold).map((w) => w.row)])]; return order; };
+const rowsOf = (all: Shown[]) => { if (view.area) return LEVELS; order = [...new Set([...order, ...all.flatMap((w) => (w.cold ? [] : [w.row]))])]; return order; };
 /** Turns you back to the front: the top of the wall, where what presses most is. */
 let facing = "";
 function face() { flow.clear(); to.yaw = Math.round(look.yaw / (2 * Math.PI)) * 2 * Math.PI; to.pitch = 0; turn(0, -Math.max(0, on.tall / 2 - H * .3) / radius); }

@@ -23,7 +23,7 @@ function inOrder(mine: readonly Want[]): Want[] {
 }
 
 export function sphere(all: readonly Want[], names: readonly string[], o: Room): Sphere {
-  const round = 2 * Math.PI * o.radius, { line } = o, wide = line * WIDE, rows = names.map((name) => ({ name, mine: inOrder(all.filter((w) => w.row === name)) })).filter((r) => r.mine.length);
+  const round = 2 * Math.PI * o.radius, { line } = o, wide = line * WIDE, rows = names.flatMap((name) => { const mine = inOrder(all.filter((w) => w.row === name)); return mine.length ? [{ name, mine }] : []; });
   const titles = rows.filter((r) => r.name).length * TITLE, room = Math.max(1, Math.floor((o.tall - titles) / line)), sum = rows.reduce((n, r) => n + r.mine.length, 0);
   // Each quest gets its share of the lanes, and more when it would go all the way round and meet itself.
   const lanes = rows.flatMap(({ name, mine }) => {
