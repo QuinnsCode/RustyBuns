@@ -284,6 +284,11 @@
         "line": "Times Cloudflare's Kitesurf agent browser against Chromium on our own live pages, from inside a Worker. Deploy, press Run, copy the table, destroy."
       },
       {
+        "app": "page-ninja",
+        "name": "Page Ninja",
+        "line": "Paste a link and play a ninja platform game on that page. Its words and buttons are the floors, its links are what your rope swings from, and every screenful is a level that can be finished."
+      },
+      {
         "app": "bubbling-muck",
         "name": "Bubbling Muck",
         "line": "You stand inside a sphere, and its inner wall is every decision your agents need from you. Scroll to look around, dive into one, pick a picture, and steer once or make it a rule. Its physics are written in Blood."

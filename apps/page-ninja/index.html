@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Page Ninja</title>
+  <meta name="claude:search" content="Paste a link and play a ninja platform game on that web page. Its words, buttons and pictures are the floors and walls, its links are what the rope catches, and each screenful is a level.">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./src/style.css">
+</head>
+<body>
+  <header>
+    <h1>Page Ninja</h1>
+    <form id="go">
+      <input id="url" type="text" inputmode="url" aria-label="A link to play on" autocomplete="off" spellcheck="false">
+      <button>Play this page</button>
+    </form>
+    <a id="mark" title="Drag this to your bookmarks bar, then press it on any page">Play here</a>
+  </header>
+  <p id="wait" role="status"></p>
+  <iframe id="page" title="The page you are playing on" sandbox="allow-scripts"></iframe>
+  <script type="module" src="./src/main.ts"></script>
+</body>
+</html>
