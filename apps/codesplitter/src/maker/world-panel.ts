@@ -59,11 +59,12 @@ export function worldPanel(files: Files, say: (words: string) => void, redraw: (
       const color = el("input", { type: "color", value: t.color ?? "#808080" });
       color.onchange = () => to({ color: color.value });
       return [
-        el("h2", { textContent: `The ${called(world.things, at)}` }),
+        // Done is beside the name, so on a phone it is on the screen with no scrolling.
+        el("div", { className: "row top" }, el("h2", { textContent: `The ${called(world.things, at)}` }), button("Done", () => { picked = null; say(""); redraw(); }, "go")),
         slider("Where", t.x, { min: 0, max: 1, step: 0.01, says: (v) => (v < 0.34 ? "left" : v > 0.66 ? "right" : "middle") }, (x) => to({ x })),
         slider("Size", t.size ?? 1, { min: 0.4, max: 3, step: 0.1, says: (v) => `${Math.round(v * 100)}%` }, (size) => to({ size })),
         el("label", {}, el("span", {}, "Colour", el("output", { textContent: t.color ? "" : "its own" })), color),
-        row(button("Done", () => { picked = null; say(""); redraw(); }, "go"), button("Take it out", () => void change({ do: "remove", at, was: t.kind }))),
+        row(button("Take it out", () => void change({ do: "remove", at, was: t.kind }))),
       ];
     }
     const { kinds, things, hour } = world, shown = more ? kinds : kinds.slice(0, FEW);
