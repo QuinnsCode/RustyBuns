@@ -4,10 +4,11 @@
 // goes, then the slot. Loaded with a dynamic import from remote-ci.ts's `main`: build scripts import remote-ci.ts for
 // `offload` under filtered CI installs, and `effect` lives in packages/cli only.
 import { Cause, Data, Effect, Exit, Schedule, Stopped, runScoped, type Scope } from "../packages/cli/src/lifecycle.ts";
+import { NOT_RUN } from "./battery.ts";
 import { cutShort } from "./ci-test-count.ts";
 import { recordVerdict, type Tier } from "./ci-tier.ts";
 import {
-  claim, CUT, CUT_PCT, fallback, HEARTBEAT_MS, jobScript, LOG, LOST, NOT_RUN, outcome, plan, PUSH_MS, pushLock, q,
+  claim, CUT, CUT_PCT, fallback, HEARTBEAT_MS, jobScript, LOG, LOST, outcome, plan, PUSH_MS, pushLock, q,
   recordPass, release, remote, SERVING, snapshot, stream, teed, type Builder, type RunRecord, type Valve,
 } from "./remote-ci.ts";
 

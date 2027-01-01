@@ -43,6 +43,7 @@ import { homedir, tmpdir } from "node:os";
 import { basename, dirname, relative, resolve } from "node:path";
 import { arr, check, num, obj, opt, str, type Of } from "../packages/util/src/guard.ts";
 import { appDir, upFrom } from "./app-dirs.ts";
+import { battery, NOT_RUN, stopWhenFlat, type Battery } from "./battery.ts";
 import { Matrix, report } from "./builder-nightly.ts";
 import { cutShort, pump, runsBunTest } from "./ci-test-count.ts";
 import { classify, dial, readVerdicts, tierLine, type Tier } from "./ci-tier.ts";
@@ -92,17 +93,9 @@ export const valveOf = (text: string, host = process.env.BUILDER_HOST): Valve =>
   text.trim() === "on" ? "on" : text.trim() === "off" || host ? "off" : "on";
 export const valve = async (): Promise<Valve> => valveOf(await Bun.file(valveFile()).text().catch(() => ""));
 
-// `pmset -g batt`: on power (AC, charging or charged), or the battery's percent while it drains. No pmset (a Linux
-// builder) or no battery reads as on power.
-export type Battery = { onPower: boolean; pct: number };
-export function battery(pmset: string): Battery {
-  const pct = Number(pmset.match(/(\d+)%/)?.[1] ?? 100);
-  const draining = /Battery Power/.test(pmset) || /;\s*discharging/.test(pmset);
-  return { onPower: !draining, pct };
-}
-
 // Bob on battery (the owner's rule, 2026-11-24): up to BATTERY_CAP suites at once; under LOW_PCT no new suite starts
 // (a run already going finishes); at CUT_PCT `serve` cuts every running suite off (`cutOff`), and the run waits and starts over.
+// At 5% `serve` itself stops, on this Mac or his (battery.ts).
 export const BATTERY_CAP = 3, LOW_PCT = 20, CUT_PCT = 13;
 export const cutNow = (b: Battery) => !b.onPower && b.pct <= CUT_PCT;
 
@@ -510,8 +503,6 @@ async function setValve(arg: string | undefined): Promise<number> {
 }
 
 /** What `main` answers when it was given a commit (`at`) and the builder couldn't take it now: nothing ran. */
-export const NOT_RUN = 125;
-
 /** `at`: run that commit (it must be in `cwd`'s repo) instead of the working tree, on the builder only: no builder now
  *  (unset, off, charging) answers NOT_RUN at once instead of running here or waiting. scripts/ring-red.ts bisects with it. */
 export async function main(argv: string[], cwd: string, at?: string): Promise<number> {
@@ -524,9 +515,11 @@ export async function main(argv: string[], cwd: string, at?: string): Promise<nu
   if (argv[0] === "nightly") return nightly(host);
   if (argv[0] === "passed") return passed(cwd);
   if (argv[0] === "queue") return queue(argv[1] ?? "origin/main", cwd);
+  if (argv[0] === "watch") return watch(host);
+  // the rest is long work, on either Mac: none of it starts, or goes on, at 5% on battery
+  await stopWhenFlat("the builder");
   if (argv[0] === "join") return joinSwarm(argv, cwd);
   if (argv[0] === "serve") return serve();
-  if (argv[0] === "watch") return watch(host);
   const all = argv[0] === "all";
   if (all) argv = [argv[1] ?? "origin/main"];
   if (argv[0] === "run" && argv.length < 3) { console.error(usage); return 2; }
