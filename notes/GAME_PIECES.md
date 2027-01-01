@@ -18,7 +18,7 @@ changes how a game feels.
 | 5 | **Shapes on a floor**: how far to a line, inside an outline, pushed out of a box | 12 copies become 1 | Lifted. Every top-down or walking game needs them. |
 | 6 | **Neighbour grid**: who is near me, fast | 5 | Skate's is already general. |
 | 7 | **Jump feel**: coyote time, a kept press, a short hop | 3, none complete | Each game has a different part of the good answer. |
-| 8 | **Sight**: range, cone, cover, crouching | 5 | Park's is the best stealth we have, and tested. |
+| 8 | **Sight**: range, cone, cover, crouching | 5 | Lifted from Park, the best stealth we have. Git Recon and Two Fronts have square walls, and the piece's cover is round, so they keep theirs. |
 | 9 | **Smooth friends**: other players drawn a little in the past | 5 | Mythic's is the most careful; four games have weaker ones. |
 | 10 | **Shelf save**: a save that is read through a guard and survives a private window | 10 or more | Small and dull, and each game wrote its own. |
 
@@ -64,7 +64,7 @@ After those: camera pull-in, view shake, weighted pick, guided steps, balance me
 
 | Mechanic | Where | How they differ | Best, and why |
 | --- | --- | --- | --- |
-| Being seen and heard | Park [`canSee clearLine sightRange`](../apps/park-hide-seek/src/hunt/sim.ts) · Git Recon [`spot heard`](../apps/git-recon/src/sim/game.ts) · Two Fronts [`blocked sees`](../apps/two-fronts/src/battle/sim.ts) · Mythic [`stalk`](../apps/mythic-masters/src/world/night.ts) · Fleet [`spots`](../apps/fleet-commander/src/sim/theater.ts) | Park has day, torch, rain, bushes and lying down; Git Recon adds noise | **Park**, with Git Recon's hearing. |
+| Being seen and heard | Park [`canSee clearLine sightRange`](../apps/park-hide-seek/src/hunt/sim.ts) · Git Recon [`spot heard`](../apps/git-recon/src/sim/game.ts) · Two Fronts [`blocked sees`](../apps/two-fronts/src/battle/sim.ts) · Mythic [`stalk`](../apps/mythic-masters/src/world/night.ts) · Fleet [`spots`](../apps/fleet-commander/src/sim/theater.ts) | Park has day, torch, rain, bushes and lying down; Git Recon adds noise | **util** [`sight`](../packages/util/src/sight.ts), lifted from Park; **Git Recon** for hearing. |
 | Enemy thinking | Mythic [`bot`](../apps/mythic-masters/src/bot.ts) · Git Recon [`think`](../apps/git-recon/src/sim/game.ts) · Hippo [`bot intercept`](../apps/hippo-tycoon/src/sim/bots.ts) · Park [`LEVEL`](../apps/park-hide-seek/src/hunt/bots.ts) · Two Fronts [`think`](../apps/two-fronts/src/battle/sim.ts) · Mythic [`stepHunt`](../apps/mythic-masters/src/world/titans.ts) | Hippo and Park have clear skill levels made of reaction time and aim error; Git Recon has a pack that flanks | **Hippo's** skill levels: three numbers a maker can turn. The rest is each game's own. See #8639. |
 | Finding a way | Git Recon [`reachable`](../apps/git-recon/src/sim/codemap.ts) · Fleet [`wayRound`](../apps/fleet-commander/src/sim/ground.ts) · Two Fronts [`viaDoor`](../apps/two-fronts/src/battle/sim.ts) | A flood over a grid, a way round a belt, the nearest door | **None**: no game has a real path finder. |
 | Waves | Two Fronts [`surge`](../apps/two-fronts/src/battle/sim.ts) · Git Recon [`raid reinforce`](../apps/git-recon/src/sim/game.ts) · Hippo [`spawnInterval`](../apps/hippo-tycoon/src/sim/spawn.ts) · Starter [`next`](../apps/starter-game/src/game.ts) · Fleet [`arrive`](../apps/fleet-commander/src/sim/world.ts) | Hippo and the starter speed up as time runs; Two Fronts tops up to a mix | **Hippo's** ramp for a small game, **Two Fronts'** mix for a battle. |
