@@ -1,12 +1,14 @@
-/// The muck: up to 48 bubbles that swell, sludge up, shove each other and never settle. Heavy and slow, like tar. The page writes where each one
-/// wants to be (`tx`, `ty`) and how big (`tr`); this decides how it gets there. Only + - * / and sqrt.
-/// `../src/sim.ts` reads `Muck` by offset: change both together.
+/// The muck: up to 192 cards that grow, drift and shove their neighbours. Heavy and slow.
+/// The page writes where each one wants to be (`tx`, `ty`) and how big (`tr`); this decides how it gets there.
+/// Only + - * / and sqrt. `../src/sim.ts` reads `Muck` by offset: change both together.
 namespace muck;
 
-pub const MOST: u64 = 48
+pub const MOST: u64 = 192
 pub const DT: f64 = 0.016666666666666666
-/// Clear muck kept between two bubbles, in pixels.
-pub const GAP: f64 = 7.0
+/// Clear muck kept between two of them, in pixels: none.
+pub const GAP: f64 = 0.0
+/// How wide one is beside its height. `r` is half the height. `WIDE` in `../src/sim.ts` is the same number.
+pub const WIDE: f64 = 2.7
 
 /// `wx`, `wy`: a slow turning push, different for each one, so nothing stands still.
 @repr(C)
@@ -22,13 +24,13 @@ pub struct Muck {
     floor: f64
     /// How hard the slow push is: 0 is still.
     stir: f64
-    blobs: [Blob; 48]
+    blobs: [Blob; 192]
 }
 
 pub fn Muck.new() -> Muck {
     Muck {
         tick: 0, born: 0, w: 800.0, top: 100.0, floor: 600.0, stir: 1.0,
-        blobs: [Blob { x: 0.0, y: 0.0, vx: 0.0, vy: 0.0, r: 0.0, tx: 0.0, ty: 0.0, tr: 0.0, wx: 1.0, wy: 0.0 }; 48],
+        blobs: [Blob { x: 0.0, y: 0.0, vx: 0.0, vy: 0.0, r: 0.0, tx: 0.0, ty: 0.0, tr: 0.0, wx: 1.0, wy: 0.0 }; 192],
     }
 }
 
@@ -58,44 +60,36 @@ priv fn Muck.swim(mut m: Muck, i: u64) {
     m.blobs[i] = b
 }
 
-/// Two that touch push apart, and the small one gives way. Both lose some of the speed that brought them together.
+/// Two of one lane that touch push apart sideways, and the small one gives way. Both lose some of the speed that brought
+/// them together. Two in the wrong order slip past each other, and other lanes never touch, so none gets stuck away from home.
 priv fn Muck.shove(mut m: Muck, i: u64, j: u64) {
     let a = m.blobs[i]
     let b = m.blobs[j]
     let dx = b.x - a.x
-    let dy = b.y - a.y
-    let near = a.r + b.r + GAP
-    let d2 = dx * dx + dy * dy
-    if d2 >= near * near { return }
-    let d = d2.sqrt()
-    let nx = if d > 0.001 { dx / d } else { a.wx }
-    let ny = if d > 0.001 { dy / d } else { a.wy }
+    let deep = (a.r + b.r) * WIDE + GAP - dx.abs()
+    if deep <= 0.0 || (b.ty - a.ty).abs() > (a.r + b.r) * 0.5 || (b.tx - a.tx) * dx < 0.0 { return }
+    let nx = if dx >= 0.0 { 1.0 } else { -1.0 }
     let ma = a.r * a.r
     let mb = b.r * b.r
     let sa = mb / (ma + mb)
     let sb = ma / (ma + mb)
-    let push = (near - d) * 0.45
+    let push = deep * 0.45
     a.x -= nx * push * sa
-    a.y -= ny * push * sa
     b.x += nx * push * sb
-    b.y += ny * push * sb
-    let closing = (a.vx - b.vx) * nx + (a.vy - b.vy) * ny
+    let closing = (a.vx - b.vx) * nx
     if closing > 0.0 {
         a.vx -= nx * closing * sa * 0.6
-        a.vy -= ny * closing * sa * 0.6
         b.vx += nx * closing * sb * 0.6
-        b.vy += ny * closing * sb * 0.6
     }
     m.blobs[i] = a
     m.blobs[j] = b
 }
 
+/// Only a top and a floor: the lanes run on past both sides of the screen.
 priv fn Muck.hold(mut m: Muck, i: u64) {
     let b = m.blobs[i]
     let lo = m.top + b.r
     let hi = m.floor - b.r
-    if b.x < b.r + 6.0 { b.x = b.r + 6.0; b.vx = 0.0 }
-    if b.x > m.w - b.r - 6.0 { b.x = m.w - b.r - 6.0; b.vx = 0.0 }
     if b.y > hi { b.y = hi; b.vy = 0.0 }
     if b.y < lo { b.y = lo; b.vy = 0.0 }
     m.blobs[i] = b
@@ -125,4 +119,4 @@ pub fn muck_birth(mut ms: [Muck], slot: u32, x: f64, y: f64) { ms[0].birth(slot.
 pub fn muck_step(mut ms: [Muck]) { ms[0].step() }
 
 /// `blood build` wants an entry; the exports above are the real ones.
-pub fn root() -> u32 { 48 }
+pub fn root() -> u32 { 192 }

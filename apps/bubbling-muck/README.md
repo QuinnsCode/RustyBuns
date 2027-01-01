@@ -1,21 +1,22 @@
 # Bubbling Muck
 
-> **What it proves:** agents can put every decision that needs a person into one place, and the few that matter most come up by themselves. Each decision is a bubble of gas that heaves up through a pit of black oil. Its physics are written in [Blood](https://github.com/anomalyco/blood), a pre-alpha systems language, and run as 12 KB of wasm.
+> **What it proves:** agents can put every decision that needs a person into one place, and the few that matter most stand out by themselves. You stand inside a sphere, and the decisions are its inner wall. The cards' physics are written in [Blood](https://github.com/anomalyco/blood), a pre-alpha systems language, and run as 6 KB of wasm.
 
 ## Use it
 
-**What it is:** a stream of what your agents are stuck on. The more a decision holds up, the bigger its bubble and the higher it floats.
+**What it is:** a stream of what your agents are stuck on. Every quest is a band of cards that runs round you and drifts, its forks in the road straight ahead and lighter. The more that waits, the further round you the wall goes.
 
 **Use:** in `apps/bubbling-muck`, `bun run dev`, then open http://127.0.0.1:4709/ (or `/?sample` for a made-up muck).
 
 **Account:** none. Your muck is one file on your computer: `~/.bubbling-muck/muck.jsonl`.
 
-- **Tap a bubble** to see its answers as pictures. The amber dot is the answer the agent leans to.
+- **Scroll or drag to look around**, as if you turn your head. F fills the screen.
+- **Point at a card** (or tap it) and its lane holds still, while the strip along the bottom tells it in full. **Click it, click the strip or press Enter** to dive in and see its answers as pictures. Amber is the answer the agent leans to. Answer it, and it pops.
 - **Steer now** settles this one. **Make it a rule** also tells agents not to ask again about ones like it. **Sink it** pushes it down for later. Or write the answer your own way.
-- **Look high or low:** Big picture is one bubble for each quest. Every decision is all of them.
+- **Look high or low:** Big picture is one card for each quest. Every decision is all of them.
 - **Look down or across:** pick a quest to go down through it, direction to detail. Pick a level to see it across every quest.
-- **Trip** turns the oil into an oil slick. **Font** has 16 open-license fonts, code fonts first.
-- **Keys:** Space opens the top one. In it, 1 to 4 pick, N steers now, R makes a rule, S sinks. Esc goes back up. Cmd+K has the rest.
+- **Font** has 16 open-license fonts, code fonts first.
+- **Keys:** arrows walk from card to card, Enter dives in. In it, 1 to 4 pick, N steers now, R makes a rule, S sinks. Esc goes back up. Cmd+K has the rest.
 
 ## Agents
 
@@ -35,18 +36,18 @@ The page and the command never offer an agent a way to answer. That is a habit, 
 
 ## What makes one rise
 
-`read` in `src/muck.ts`, in order of weight: how many things wait on it, how high a level it is, and how old it is.
+`read` in `src/muck.ts`, in order of weight: how many things wait on it, how high a level it is, and how old it is. It is a **fork in the road** when it has answers to choose between and 6 things wait on it, or 3 if it sets the direction.
 
 Then your answers steer it. Overrule the agents' lean in one place (a quest at a level) and what is left there rises, since they misjudge you there. Agree, and the rest sinks a little. "Steered" shows how hard each place pulls. Undo takes the pull back too.
 
-A question can wait behind another (`after`). It hangs off its parent on a vein until the answer calls for it.
+A question can wait behind another (`after`). It follows its parent, dimmed, until the answer calls for it.
 
 ## How it's built
 
 - `src/muck.ts`: what a decision is, and what floats. The file is a list of things that happened, and everything else is worked out from it.
 - `src/disk.ts`: that file, and the two calls the page makes. It answers only this computer's own page.
-- `blood/sim.blood`: the bubbles' physics. `src/sim.ts` reads its memory by offset, so change both together. `bun run wasm` rebuilds `src/sim.wasm` with [Five Buoys' script](../blood-game/README.md#run-it); it is checked in, so nothing else needs Blood.
-- `src/gl.ts`: the look, one shader. The words are HTML on top, so they stay sharp and a screen reader can read them.
+- `src/lay.ts`: where each card is on the wall, and what you see of it when you look some way.
+- `blood/sim.blood`: the cards' physics. `src/sim.ts` reads its memory by offset, so change both together. `bun run wasm` rebuilds `src/sim.wasm` with [Five Buoys' script](../blood-game/README.md#run-it); it is checked in, so nothing else needs Blood.
 - `src/draw.ts`: pictures as a line of shapes an agent can type.
 
 A built page (`dist/ui`) has no disk, so it shows the sample and says nothing is saved. Fonts come from Google Fonts when picked.

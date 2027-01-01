@@ -5,7 +5,8 @@ import { join } from "node:path";
 import { api } from "../src/disk.ts";
 import { shapes } from "../src/draw.ts";
 import { act, decision, read, type Happened } from "../src/muck.ts";
-import { loadSim, MOST } from "../src/sim.ts";
+import { along, place, sphere, type Want } from "../src/lay.ts";
+import { loadSim, MOST, WIDE } from "../src/sim.ts";
 
 const app = join(import.meta.dir, "..");
 const post = (file: string, body: object, headers: Record<string, string> = {}) =>
@@ -63,16 +64,37 @@ test("a follow-up waits behind its question, and goes when the answer makes it m
   expect([state(log), state([...log, say("one", "A")]), state([...log, say("one", "B")])]).toEqual(["behind", "waiting", "moot"]);
 });
 
+test("a choice much waits on is a fork in the road; a fact, a small choice and one you sank are not", () => {
+  const log = [put("big", { level: "direction", stuck: 4 }), put("small"), put("fact", { stuck: 9, options: [], pick: undefined }), put("sunk", { stuck: 9 }), act({ do: "sink", id: "sunk", at: 1 })];
+  expect(read(log, 2).items.filter((i) => i.fork).map((i) => i.d.id)).toEqual(["big"]);
+});
+
+test("the sphere, on a phone and on a big screen: forks are dead ahead, cards never overlap, and turning finds every one", () => {
+  const all = Array.from({ length: 90 }, (_, i): Want => ({ key: `${i}`, fork: i % 9 === 4, cold: false, press: 1 - i / 90, row: i % 3 ? "Shop" : "Game" }));
+  for (const radius of [620, 1400]) {
+    const s = sphere(all, ["Game", "Shop"], { radius, tall: 800, line: 74 }), lanes = Map.groupBy([...s.cells], ([, c]) => c.lane);
+    expect(s.cells.size).toBe(90);
+    expect(s.cells.get("4")?.at).toBeCloseTo(0);
+    for (const [, mine] of lanes) for (const [n, [key, a]] of mine.entries()) {
+      for (const [, b] of mine.slice(n + 1)) expect(Math.abs(along(a.at - b.at, 0, s.round)) + .01).toBeGreaterThanOrEqual((a.r + b.r) * WIDE);
+      const x = along(a.at, -12_345, s.round), to = { yaw: x / radius, pitch: a.y / radius };
+      expect([key, place(x, a.y, to, radius).ahead > .999, place(x, a.y, { ...to, yaw: to.yaw + Math.PI }, radius).ahead < .3]).toEqual([key, true, true]);
+    }
+  }
+});
+
 test("a typing slip in a picture costs one shape", () => {
   expect(shapes("rect 1 2 3 4 blood; rct 1 2; dot 5 5 <b> bone; text 1 9 8 bone hi there").map((s) => s.words ?? s.tag)).toEqual(["rect", "hi there"]);
 });
 
-test("a full muck on a phone settles with every bubble inside and none swallowed", async () => {
-  const sim = await loadSim(readFileSync(join(app, "src/sim.wasm")));
+test("a full muck born in one heap finds its places: each in its own lane, in order, none on top of another", async () => {
+  const sim = await loadSim(readFileSync(join(app, "src/sim.wasm"))), home = (i: number) => ({ x: 60 + (i % 12) * 120, y: 160 + Math.floor(i / 12) * 60, r: 20 });
   sim.size(390, 120, 640, 1);
-  for (let i = 0; i < MOST; i++) { sim.birth(i, 195, 600); sim.want(i, 195, 130 + i * 10, i < 4 ? 50 : 16); }
+  for (let i = 0; i < MOST; i++) { const h = home(i); sim.birth(i, 450, 400); sim.want(i, h.x, h.y, h.r); }
   for (let t = 0; t < 900; t++) sim.step();
-  const all = Array.from({ length: MOST }, (_, i) => sim.at(i));
-  for (const b of all) { expect(b.x - b.r).toBeGreaterThanOrEqual(0); expect(b.x + b.r).toBeLessThanOrEqual(390); expect(b.y + b.r).toBeLessThanOrEqual(640.01); }
-  for (const [i, a] of all.entries()) for (const b of all.slice(i + 1)) expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThan((a.r + b.r) * 0.8);
+  for (let i = 0; i < MOST; i++) {
+    const c = sim.at(i), h = home(i), next = i % 12 < 11 ? sim.at(i + 1) : null;
+    expect(Math.hypot(c.x - h.x, c.y - h.y)).toBeLessThan(16);
+    if (next) expect(next.x - c.x).toBeGreaterThan((next.r + c.r) * WIDE * 0.9);
+  }
 });

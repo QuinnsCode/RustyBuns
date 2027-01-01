@@ -78,7 +78,86 @@ const ASKS: Record<string, Partial<Record<Level, Ask[]>>> = {
   },
 };
 
-export const sample = (now: number): Happened[] => Object.entries(ASKS).flatMap(([area, levels]) => Object.entries(levels).flatMap(([level, asks]) => asks.map((a): Happened => ({
+// Quest, level, how much waits on it, hours old, who asks, the question, two answers, the lean.
+const MORE = `
+Game|direction|3|44|Moss|Does the story end, or does the world just go on?|It ends|It goes on|A
+Game|approach|2|28|Reed|Can you save anywhere, or only by a fire?|Anywhere|By a fire|B
+Game|approach|2|22|Fern|When a friend drops out, does the game wait for them?|It waits|It goes on|B
+Game|approach|1|18|Moss|Do enemies get harder when more people play?|Harder|More of them|B
+Game|approach|1|16|Reed|Can you turn off the shaking camera?|Yes, in settings|Take it out|B
+Game|approach|4|33|Moss|Do we rebuild the cave levels for two players?|Rebuild all four|Cut two of them|B
+Game|detail|0|11|Fern|How long is a night, in real minutes?|Six|Ten|A
+Game|detail|0|10|Reed|Does the lantern run out of oil?|It runs out|Never|A
+Game|detail|0|8|Moss|Can you pet the dog while you carry something?|Yes|No|A
+Game|detail|0|7|Reed|Is the pause screen dark or blurred?|Dark|Blurred|A
+Game|detail|1|6|Fern|What happens when you fall in the river?|You wash ashore|You start again|A
+Shop|direction|3|48|Clay|Do we sell the soundtrack on its own?|On its own|Only with the game|B
+Shop|approach|2|31|Clay|Which countries get their own price?|The ten biggest|All of them|A
+Shop|approach|1|25|Sage|Do we take part in the spring sale?|Yes, 20% off|Not in year one|B
+Shop|approach|1|19|Clay|Can a family share one copy?|Up to five people|One copy each|A
+Shop|detail|0|13|Clay|Does the receipt come from us or from the store?|From us|From the store|B
+Shop|detail|0|9|Sage|Which picture is first on the store page?|Two at a fire|The big wolf|A
+Shop|detail|0|4|Clay|Do we show the price before or after the trailer?|Before|After|B
+Town|direction|3|37|Wren|Can the town be lost for good?|It can burn down|It always stands|B
+Town|approach|2|29|Wren|Do people remember what you did yesterday?|They remember|Each day is new|A
+Town|approach|2|21|Fern|Can you build your own house, or only find one?|Build|Find|B
+Town|approach|1|17|Wren|Do children live in the town?|Yes|Only grown-ups|A
+Town|detail|0|15|Fern|How many people live there on day one?|Nine|Twenty|A
+Town|detail|0|12|Wren|Is the market on one day, or every day?|One day a week|Every day|A
+Town|detail|0|9|Fern|What does the church bell mean?|Night is coming|It tells the time|A
+Town|detail|0|5|Wren|Does the baker sell bread, or only give it away?|Sells it|Gives it away|B
+Launch|direction|3|41|Sage|Do we launch everywhere at once, or in one country first?|One country first|Everywhere|A
+Launch|approach|2|34|Sage|Do we let people stream it before launch day?|Yes|Not until launch|A
+Launch|approach|2|27|Clay|Who answers players in the first week?|All of us in turn|Sage alone|A
+Launch|approach|1|20|Sage|Do we open a chat room for players?|Open one|Wait for 500 players|B
+Launch|approach|1|14|Sage|Is there a demo?|The first night|No demo|A
+Launch|detail|0|10|Clay|What time of day do we press the button?|Ten in the morning|Midnight|A
+Launch|detail|0|8|Sage|Do we write to the people who left an email in 2024?|Write to them|Leave them be|A
+Launch|detail|0|6|Sage|How long is the launch post?|One paragraph|A full page|A
+${[
+  "Game|approach|2|26|Fern|Do you choose a character, or are you always the same one?|Choose|Always the same|A",
+  "Game|approach|1|24|Moss|Can you lose things you carry?|Only at night|Never|A",
+  "Game|approach|1|23|Reed|Does the map draw itself as you walk?|As you walk|All there at once|A",
+  "Game|approach|0|21|Fern|Is there a way to play it without fighting?|Yes, always|Not in chapter one|A",
+  "Game|detail|0|19|Moss|What colour is fog?|Green|Grey|B",
+  "Game|detail|0|17|Reed|Do footsteps sound different on snow?|Yes|Later|A",
+  "Game|detail|0|14|Fern|How many things fit in the bag?|Eight|Twelve|A",
+  "Game|detail|0|13|Reed|Should the phone buzz when you get hit?|A short buzz|No buzz|A",
+  "Game|detail|0|12|Moss|Does the dog have a name, or do you name it?|You name it|It is Biscuit|B",
+  "Game|detail|0|4|Fern|Do leaves fall in every season?|Only in autumn|Always|A",
+  "Shop|approach|2|32|Sage|Do we print a boxed copy?|After launch|Never|A",
+  "Shop|approach|1|28|Clay|Do testers get the finished game free?|Free|Half price|A",
+  "Shop|approach|1|23|Clay|Do we sell it on our own site as well?|Yes|Only in the stores|B",
+  "Shop|approach|0|20|Sage|Do students pay less?|Half price|Same price|B",
+  "Shop|detail|0|18|Clay|How many pictures go on the store page?|Five|Ten|A",
+  "Shop|detail|0|16|Sage|Which quote goes at the top of the page?|The funny one|The kind one|A",
+  "Shop|detail|0|12|Clay|Is the price $12 or $11.99?|$12|$11.99|A",
+  "Shop|detail|0|10|Clay|Do we list the soundtrack as a feature?|List it|Leave it out|B",
+  "Shop|detail|0|6|Sage|Do we say how long the game is?|About nine hours|Say nothing|A",
+  "Shop|detail|0|3|Clay|Does the wishlist button come before Buy?|Before|After|A",
+  "Town|approach|2|26|Wren|Do people move away if you never talk to them?|They move|They stay|B",
+  "Town|approach|1|25|Fern|Is there a wall around the town?|A low one|No wall|A",
+  "Town|approach|1|22|Wren|Can you be thrown out of the inn?|Yes|No|A",
+  "Town|approach|0|19|Fern|Do animals walk through the streets?|Yes|Only the dog|A",
+  "Town|detail|0|16|Wren|What is the town called?|Low Lantern|Ember|A",
+  "Town|detail|0|14|Fern|What grows in the gardens?|Cabbages|Flowers|A",
+  "Town|detail|0|11|Wren|Does the clock in the square work?|It is stuck|It works|A",
+  "Town|detail|0|10|Fern|How many dogs are there?|One|One at each house|A",
+  "Town|detail|0|7|Wren|Do windows light up one by one?|One by one|All at once|A",
+  "Town|detail|0|4|Fern|Is the well deep enough to fall into?|Yes|It has a lid|B",
+  "Launch|approach|2|30|Sage|Do we tell people the date now, or wait until we are sure?|Now|Wait|B",
+  "Launch|approach|1|26|Clay|Do we fix small bugs in the first week, or the first day?|First day|First week|A",
+  "Launch|approach|1|23|Sage|Do we pay for adverts?|None|A small test|B",
+  "Launch|approach|0|18|Sage|Do we show the game at the winter fair?|Go|Skip it|A",
+  "Launch|detail|0|16|Clay|Who presses the button?|Moss|All of us|B",
+  "Launch|detail|0|13|Sage|Does the trailer have words in it?|Three words|None|A",
+  "Launch|detail|0|12|Sage|Is the first post a picture or a clip?|A clip|A picture|A",
+  "Launch|detail|0|9|Clay|Do we thank testers by name?|By name|All together|A",
+  "Launch|detail|0|7|Sage|Do we turn on comments?|On|Off|A",
+  "Launch|detail|0|3|Clay|Is there cake?|Cake|Two cakes|B",
+].join("\n")}`.trim().split("\n").map((l) => l.split("|"));
+
+export const sample = (now: number): Happened[] => [...MORE.flatMap(([area, level, stuck, hours, by, q = "", a, b, pick], i): Happened[] => [{ do: "add", at: now - Number(hours) * 3_600_000, d: decision({ id: `more-${i}`, area, level, stuck: Number(stuck), by, short: q.length > 31 ? `${q.slice(0, 30)}…` : q, q, pick, options: [{ k: "A", s: a }, { k: "B", s: b }] }) }]), ...Object.entries(ASKS).flatMap(([area, levels]) => Object.entries(levels).flatMap(([level, asks]) => asks.map((a): Happened => ({
   do: "add", at: now - a.hours * 3_600_000,
   d: decision({ ...a, area, level, options: (a.options ?? []).map(([s, t, draw], i) => ({ k: "ABCD"[i], s, ...(t ? { t } : {}), draw })) }),
-}))));
+}))))];

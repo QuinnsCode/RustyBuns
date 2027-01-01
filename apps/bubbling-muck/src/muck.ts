@@ -17,7 +17,7 @@ const option = obj({
 /** One thing a person should decide, or at least see (no options). */
 export const decision = obj({
   id: str(64, { re: ID }), area: str(24, { min: 1 }), level: oneOf(LEVELS),
-  /** What the bubble says, and the whole question. */
+  /** A few words for lists, and the whole question. */
   short: str(32, { min: 1 }), q: str(200, { min: 1 }),
   why: opt(str(600)), options: or(arr(option, 4), []),
   /** The agent asking, the answer it leans to, and why. */
@@ -55,6 +55,8 @@ export interface Item {
   state: "waiting" | "behind" | "steered" | "moot";
   steer?: Steer;
   sinks: number;
+  /** A fork in the road: a choice that so much waits on, the small ones can only trickle after it. */
+  fork: boolean;
   /** 0 to 1: how hard it pushes up. */
   press: number;
   /** Why it is where it is, strongest first. */
@@ -123,7 +125,8 @@ export function read(log: readonly Happened[], now: number): Muck {
     if (sinks) because.push("you sank it");
     if (p > 1.05) because.push("you overrule agents here");
     if (p < 0.95 && !sinks) because.push("you agree with agents here");
-    return { d, at: it.at, asked: it.asked, ...(it.was !== undefined && !mine ? { was: it.was } : {}), state, ...(mine ? { steer: mine } : {}), sinks, because, press: Math.min(1, parts.reduce((n, [x]) => n + x, 0) * p * 0.6 ** sinks) };
+    return { d, at: it.at, asked: it.asked, ...(it.was !== undefined && !mine ? { was: it.was } : {}), state, ...(mine ? { steer: mine } : {}), sinks, because,
+      fork: !sinks && d.options.length > 1 && (d.stuck >= 6 || (d.level === "direction" && d.stuck >= 3)), press: Math.min(1, parts.reduce((n, [x]) => n + x, 0) * p * 0.6 ** sinks) };
   }).sort((a, b) => b.press - a.press || a.at - b.at || (a.d.id < b.d.id ? -1 : 1));
   return { items, pull, rules: items.filter((i) => i.steer?.reach === "rule") };
 }

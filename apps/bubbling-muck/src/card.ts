@@ -1,4 +1,4 @@
-// A bubble opened up: the question, its answers as pictures, and the two ways to steer. And the list of what you steered.
+// A card opened up: the question, its answers as pictures, and the two ways to steer. And the list of what you steered.
 import { picture } from "./draw.ts";
 import { inWords, type Act, type Item, type Muck } from "./muck.ts";
 
@@ -82,7 +82,7 @@ export function openLog(box: HTMLDialogElement, m: Muck, doing: Doing): void {
   box.replaceChildren(
     el("div", { className: "head" }, "What you steered", button("Close", "x", () => box.close())),
     el("h2", { id: "log-h" }, m.rules.length + once.length ? `${m.rules.length + once.length} steered, ${m.rules.length} of them rules` : "You haven’t steered anything yet"),
-    ...(pulls.length ? [el("h3", {}, "How hard each place pulls up"), el("p", { className: "why" }, "Overrule agents somewhere and its bubbles rise. Agree with them and the rest there sink."), ...pulls.map(([k, n]) => {
+    ...(pulls.length ? [el("h3", {}, "How hard each place pulls up"), el("p", { className: "why" }, "Overrule agents somewhere and what is left there presses harder. Agree with them and it presses less."), ...pulls.map(([k, n]) => {
       const bar = el("i");
       bar.style.width = `${(n / 1.8) * 100}%`;
       return el("div", { className: "pull" }, k.replace("/", ", "), el("div", {}, bar));

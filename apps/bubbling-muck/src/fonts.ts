@@ -1,11 +1,10 @@
 // The fonts to read the muck in: all under the SIL Open Font License, from Google Fonts, fetched only when picked.
-// `em` is how wide a letter is beside its height, for fitting words into a bubble.
 export const FONTS = [
-  { name: "JetBrains Mono", kind: "Code", em: .6 }, { name: "Fira Code", kind: "Code", em: .6 }, { name: "IBM Plex Mono", kind: "Code", em: .6 },
-  { name: "Source Code Pro", kind: "Code", em: .6 }, { name: "Space Mono", kind: "Code", em: .62 }, { name: "Martian Mono", kind: "Code", em: .7 },
-  { name: "Victor Mono", kind: "Code", em: .58 }, { name: "Cascadia Code", kind: "Code", em: .59 },
-  { name: "Atkinson Hyperlegible Mono", kind: "Easy to read", em: .62 }, { name: "Atkinson Hyperlegible", kind: "Easy to read", em: .58 }, { name: "Lexend", kind: "Easy to read", em: .62 }, { name: "Inter", kind: "Easy to read", em: .6 },
-  { name: "VT323", kind: "Strange", em: .42 }, { name: "Creepster", kind: "Strange", em: .5 }, { name: "New Rocker", kind: "Strange", em: .56 }, { name: "Nosifer", kind: "Strange", em: 1.02 },
+  { name: "JetBrains Mono", kind: "Code" }, { name: "Fira Code", kind: "Code" }, { name: "IBM Plex Mono", kind: "Code" },
+  { name: "Source Code Pro", kind: "Code" }, { name: "Space Mono", kind: "Code" }, { name: "Martian Mono", kind: "Code" },
+  { name: "Victor Mono", kind: "Code" }, { name: "Cascadia Code", kind: "Code" },
+  { name: "Atkinson Hyperlegible Mono", kind: "Easy to read" }, { name: "Atkinson Hyperlegible", kind: "Easy to read" }, { name: "Lexend", kind: "Easy to read" }, { name: "Inter", kind: "Easy to read" },
+  { name: "VT323", kind: "Strange" }, { name: "Creepster", kind: "Strange" }, { name: "New Rocker", kind: "Strange" }, { name: "Nosifer", kind: "Strange" },
 ] as const;
 export type Font = (typeof FONTS)[number];
 
