@@ -7,6 +7,7 @@ import { cellDice as hash } from "@rustybuns/util/cell";
 import { bare, BIRDS, birdAt, FLUSH_R, flocksNear, flushHeading, forageNear, landing, PICK_R, pick, REGROW, type Flock, type Patch } from "./nature.ts";
 import { regionAt, type World } from "./world.ts";
 import { butterflies } from "./butterflies.ts";
+import { glowMap } from "./cave-view.ts";
 
 const SEE_R = 320;      // metres: flocks and patches further off aren't laid out
 const BIRD_CAP = 400, PATCH_CAP = 160, MOTE_R = 60, MOTE_GRID = 24, MOTE_CAP = 600;
@@ -37,8 +38,8 @@ export function lifeView(group: THREE.Group, w: World) {
   const fruit = new THREE.InstancedMesh(new THREE.SphereGeometry(0.09, 6, 4), new THREE.MeshStandardMaterial({ roughness: 0.4 }), PATCH_CAP * 7);
   const flies = butterflies(MOTE_CAP), next = new THREE.Vector3(); // by day over the open ground
   group.add(flies.mesh);
-  // Motes: fireflies after dark in the wet woods, a tiny glowing quad each.
-  const motes = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.3, 0.22), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, transparent: true, opacity: 0.9 }), MOTE_CAP);
+  // Motes: fireflies after dark in the wet woods, a small soft glow each, nothing at all between blinks.
+  const motes = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.5, 0.5), new THREE.MeshBasicMaterial({ map: glowMap(), side: THREE.DoubleSide, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }), MOTE_CAP);
   for (const m of [birds, bushes, fruit, motes]) { m.count = 0; m.frustumCulled = false; m.castShadow = m === bushes; group.add(m); }
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), at = new THREE.Vector3(), sc = new THREE.Vector3(), c = new THREE.Color();
   /** Where every flock you've flushed has gone: when it took off, which way, and where it roosts now. */
@@ -114,7 +115,7 @@ export function lifeView(group: THREE.Group, w: World) {
             const on = Math.max(0, Math.sin(clock * 1.3 + ph * 3)) ** 3; // a firefly blinks
             e.set(0, clock * 0.5 + ph, 0); q.setFromEuler(e);
             motes.setMatrixAt(motes.count, m4.compose(at, q, sc.set(0.5, 0.5, 1)));
-            motes.setColorAt(motes.count++, c.setRGB(0.9 * on + 0.05, 1 * on + 0.08, 0.3 * on));
+            motes.setColorAt(motes.count++, c.setRGB(0.9 * on, on, 0.3 * on));
           }
         }
       flies.done();

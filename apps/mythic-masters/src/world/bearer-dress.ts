@@ -7,15 +7,15 @@
 import * as THREE from "three";
 import { clamp } from "@rustybuns/util";
 
-type Bone = "Hips" | "Spine02" | "Spine01" | "Spine" | "neck" | "Head" | `${"Left" | "Right"}${"UpLeg" | "Leg" | "Shoulder" | "Arm" | "ForeArm" | "Hand"}`;
-type Weights = [Bone, number][];
-interface Paint { hex: number; /** Glows this much of its own colour. */ lit?: number; /** Worn in the player's colour: always, or only in a room, this much of it. */ mark?: true | number }
-type Vary = (p: THREE.Vector3) => Paint;
-const smooth = (a: number, b: number, x: number) => { const k = clamp((x - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
+export type Bone = "Hips" | "Spine02" | "Spine01" | "Spine" | "neck" | "Head" | `${"Left" | "Right"}${"UpLeg" | "Leg" | "Shoulder" | "Arm" | "ForeArm" | "Hand"}`;
+export type Weights = [Bone, number][];
+export interface Paint { hex: number; /** Glows this much of its own colour. */ lit?: number; /** Worn in the player's colour: always, or only in a room, this much of it. */ mark?: true | number }
+export type Vary = (p: THREE.Vector3) => Paint;
+export const smooth = (a: number, b: number, x: number) => { const k = clamp((x - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
 const bump = (x: number, z: number, y: number) => Math.sin(x * 31 + y * 9) * 0.5 + Math.sin(z * 37 - y * 13 + 1) * 0.5;
 
 /** Cloth and kit, piece by piece, in the figure's own space at rest: metres, facing +z, the soles on 0. */
-class Rack {
+export class Rack {
   readonly pos: number[] = []; readonly nor: number[] = []; readonly col: number[] = []; readonly lit: number[] = []; readonly joint: number[] = []; readonly weight: number[] = []; readonly index: number[] = [];
   private readonly c = new THREE.Color();
   constructor(private readonly bones: Map<string, number>) {}
@@ -54,29 +54,40 @@ class Rack {
 }
 
 /** Down the back: which bones carry a point at this height. */
-const spine = (p: THREE.Vector3): Weights => p.y > 1.42 ? [["Spine", 1]] : p.y > 1.27 ? [["Spine", (p.y - 1.27) / 0.15], ["Spine01", (1.42 - p.y) / 0.15]] : p.y > 1.13 ? [["Spine01", (p.y - 1.13) / 0.14], ["Spine02", (1.27 - p.y) / 0.14]] : [["Spine02", clamp((p.y - 0.99) / 0.14, 0, 1)], ["Hips", clamp((1.13 - p.y) / 0.14, 0, 1)]];
+export const spine = (p: THREE.Vector3): Weights => p.y > 1.42 ? [["Spine", 1]] : p.y > 1.27 ? [["Spine", (p.y - 1.27) / 0.15], ["Spine01", (1.42 - p.y) / 0.15]] : p.y > 1.13 ? [["Spine01", (p.y - 1.13) / 0.14], ["Spine02", (1.27 - p.y) / 0.14]] : [["Spine02", clamp((p.y - 0.99) / 0.14, 0, 1)], ["Hips", clamp((1.13 - p.y) / 0.14, 0, 1)]];
 /** Cloth below the waist: each side goes with its own leg, more the lower it hangs. */
-const tails = (p: THREE.Vector3): Weights => {
+export const tails = (p: THREE.Vector3): Weights => {
   if (p.y > 1.02) return spine(p);
   const k = smooth(1.02, 0.6, p.y) * 0.8, left = smooth(-0.13, 0.13, p.x), low = smooth(0.62, 0.3, p.y) * 0.35;
   return [["Hips", 1 - k], ["LeftUpLeg", k * left * (1 - low)], ["RightUpLeg", k * (1 - left) * (1 - low)], ["LeftLeg", k * left * low], ["RightLeg", k * (1 - left) * low]];
 };
-/** The jacket's skirt round the hips, from the waist to its hem, with a gap left open in front. */
-function skirt(r: Rack, paint: Vary) {
-  const FROM = 1.14, HEM = 0.88, WIDE = 0.205, GAP = 0.05, FOLDS = 5;
+/** A coat's skirt round the hips, from the waist to its hem, with a gap left open in front. */
+export function skirt(r: Rack, paint: Vary, o: { hem?: number; wide?: number; gap?: number; folds?: number; top?: number } = {}) {
+  const FROM = 1.14, { hem: HEM = 0.88, wide: WIDE = 0.205, gap: GAP = 0.05, folds: FOLDS = 5, top: TOP = 0.16 } = o;
   r.sheet(64, 14, (u, v) => {
-    const a = GAP / 2 + u * (Math.PI * 2 - GAP), rad = 0.16 + (WIDE - 0.16) * v ** 0.8 + Math.sin(a * FOLDS) * 0.02 * v + Math.sin(a * FOLDS * 2.7 + 1) * 0.006 * v;
+    const a = GAP / 2 + u * (Math.PI * 2 - GAP), rad = TOP + (WIDE - TOP) * v ** 0.8 + Math.sin(a * FOLDS) * 0.02 * v + Math.sin(a * FOLDS * 2.7 + 1) * 0.006 * v;
     return [Math.sin(a) * rad * 1.04, FROM - v * (FROM - HEM), 0.062 - v * 0.03 + Math.cos(a) * rad * 0.86];
   }, paint, tails);
 }
 
+/** Which loose piece of the figure a point is on. */
+export type Piece = "trunk" | "skull" | "mop" | "tuft" | "chin" | "hand" | "shoe" | "sole";
+/** One set of clothes for the figure: the colour of each part of it, how far the coat stands off the body (metres), and what hangs on it. */
+export interface Suit {
+  coat: number; trousers: number; boots: number; sole: number; hair: number; hairTip: number; gloves: number; face: number; thick: number;
+  /** What shows at the end of the sleeve; the gloves, if left out. */
+  cuff?: number;
+  kit(r: Rack): void;
+  /** Has the last word on where a point goes (`w` is its way out). */
+  move?(q: THREE.Vector3, w: THREE.Vector3, piece: Piece, bone: string): void;
+}
 /** Dressed for weather: a yellow rain jacket, and a canvas pack with a lamp on it that stays lit. */
-const LOOK = { coat: 0xe0a81e, trousers: 0x34587c, boots: 0x7a4426, sole: 0xe8e0cc, hair: 0xa8401c, hairTip: 0xdc7a34, gloves: 0x2e3a34, face: 0x0c0a10 };
-/** How far the jacket stands off the body, in metres, and how much of its own colour it keeps however dark it is. */
-const THICK = 0.026, NIGHT = 0.1;
+const LOOK: Suit = { coat: 0xe0a81e, trousers: 0x34587c, boots: 0x7a4426, sole: 0xe8e0cc, hair: 0xa8401c, hairTip: 0xdc7a34, gloves: 0x2e3a34, face: 0x0c0a10, thick: 0.026, kit };
+/** How much of its own colour cloth keeps however dark it is. */
+const NIGHT = 0.1;
 /** What hangs on the figure besides its own clothes. */
 function kit(r: Rack) {
-  skirt(r, (p) => ({ hex: p.y < 0.915 ? 0xb07c10 : LOOK.coat }));
+  skirt(r, (p) => ({ hex: p.y < 0.915 ? 0xb07c10 : 0xe0a81e }));
   const pack: Paint = { hex: 0x4c6a40, mark: 1 }, dark: Paint = { hex: 0x35492e, mark: 0.6 }, tan: Paint = { hex: 0xb08850 }, back = (): Weights => [["Spine", 0.6], ["Spine01", 0.4]];
   const lump = (w: number, h: number, d: number) => { const g = new THREE.SphereGeometry(1, 20, 16), p = g.getAttribute("position"), q = (v: number) => Math.sign(v) * Math.abs(v) ** 0.45; for (let i = 0; i < p.count; i++) p.setXYZ(i, q(p.getX(i)) * w, q(p.getY(i)) * h, q(p.getZ(i)) * d); return g; };
   r.add(lump(0.17, 0.225, 0.095), pack, back, { at: [0, 1.31, -0.215], turn: [0.1, 0, 0] });
@@ -104,9 +115,13 @@ let made: Dressed | undefined;
 const isBody = (o: THREE.Object3D, name: string): o is THREE.SkinnedMesh => o instanceof THREE.SkinnedMesh && !Array.isArray(o.material) && o.material.name === name;
 const find = (root: THREE.Object3D, name: string) => { let m: THREE.SkinnedMesh | undefined; root.traverse((o) => { if (isBody(o, name)) m = o; }); return m; };
 
-/** Cuts the clothes for the model at rest (before a clip has moved it): once, whoever wears them. */
+/** Cuts the player's clothes for the model at rest (before a clip has moved it): once, whoever wears them. */
 function cut(rest: THREE.Object3D): Dressed | undefined {
   if (made) return made;
+  const s = sew(rest, LOOK); return s && (made = { geometry: s.rack.geometry(), inverses: s.bones.map((b) => b.matrixWorld.clone().invert()) });
+}
+/** The figure at rest in a suit, all one piece, on its own bones. */
+export function sew(rest: THREE.Object3D, look: Suit): { rack: Rack; bones: THREE.Bone[] } | undefined {
   const body = find(rest, "bearer"), sole = find(rest, "sole");
   if (!body || !sole) return;
   rest.updateMatrixWorld(true);
@@ -130,42 +145,43 @@ function cut(rest: THREE.Object3D): Dressed | undefined {
     let trunk = -1, tall = 0; for (const [r, b] of box) if (b.max.y - b.min.y > tall) { tall = b.max.y - b.min.y; trunk = r; }
     let mop = -1, wide = 0; for (const [r, b] of box) if (r !== trunk && b.min.y > 1.4 && b.max.x - b.min.x > wide) { wide = b.max.x - b.min.x; mop = r; }
     for (let i = 0; i < p.count; i++) {
-      const q = where[i]!, w = way[i]!, bone = main[i]!, piece = root(weld[i]!), b = box.get(piece)!, side = q.x > 0 ? "L" : "R";
-      let hex = LOOK.trousers, shade = 1 + bump(q.x, q.z, q.y) * 0.05;
-      if (mesh === sole) hex = LOOK.sole;
+      const q = where[i]!, w = way[i]!, bone = main[i]!, piece = root(weld[i]!), b = box.get(piece)!, side = q.x > 0 ? "L" : "R"; let kind: Piece = mesh === sole ? "sole" : "trunk";
+      let hex = look.trousers, shade = 1 + bump(q.x, q.z, q.y) * 0.05;
+      if (mesh === sole) hex = look.sole;
       else if (piece !== trunk && bone === "Head") {
-        const skull = piece !== mop && b.max.y - b.min.y > 0.25, chin = b.max.y < 1.7;
-        if (skull) hex = LOOK.face; else { hex = LOOK.hair; const a = Math.atan2(q.x, q.z - 0.12), lock = 0.5 + 0.5 * Math.sin(a * 23 + q.y * 30); shade = 0.72 + 0.4 * lock; if (!chin && lock > 0.62) hex = LOOK.hairTip; if (piece === mop) q.addScaledVector(w, 0.012 * (lock - 0.4)); }
+        const skull = piece !== mop && b.max.y - b.min.y > 0.25, chin = b.max.y < 1.7; kind = skull ? "skull" : chin ? "chin" : piece === mop ? "mop" : "tuft";
+        if (skull) hex = look.face; else { hex = look.hair; const a = Math.atan2(q.x, q.z - 0.12), lock = 0.5 + 0.5 * Math.sin(a * 23 + q.y * 30); shade = 0.72 + 0.4 * lock; if (!chin && lock > 0.62) hex = look.hairTip; if (piece === mop) q.addScaledVector(w, 0.012 * (lock - 0.4)); }
       }
-      else if (piece !== trunk && /Hand/.test(bone)) hex = LOOK.gloves;
-      else if (piece !== trunk && /Foot|Toe/.test(bone)) hex = LOOK.boots;
+      else if (piece !== trunk && /Hand/.test(bone)) { hex = look.gloves; kind = "hand"; }
+      else if (piece !== trunk && /Foot|Toe/.test(bone)) { hex = look.boots; kind = "shoe"; }
       else if (piece === trunk && (/Spine|Shoulder|Arm/.test(bone) || (bone === "Hips" && q.y > 1.06))) {
-        hex = LOOK.coat; let out = THICK;
-        if (/ForeArm/.test(bone)) { const u = clamp(q.distanceTo(elbow[side]) / hand[side].distanceTo(elbow[side]), 0, 1); out *= 1 + u * 0.6; if (u > 0.93) { hex = LOOK.gloves; out = 0.002; } else if (u > 0.8) { shade *= 0.72; out *= 1.35; } }
+        hex = look.coat; let out = look.thick;
+        if (/ForeArm/.test(bone)) { const u = clamp(q.distanceTo(elbow[side]) / hand[side].distanceTo(elbow[side]), 0, 1); out *= 1 + u * 0.6; if (u > 0.93) { hex = look.cuff ?? look.gloves; out = 0.002; } else if (u > 0.8) { shade *= 0.72; out *= 1.35; } }
         // it creases at the elbows and gathers at the waist
         out += 0.006 * Math.sin(q.y * 62 + q.x * 18 + q.z * 30) * (0.08 + 0.7 * Math.exp(-((q.distanceTo(elbow[side]) / 0.12) ** 2)) + Math.exp(-(((q.y - 1.14) / 0.09) ** 2)));
         q.addScaledVector(w, out);
       }
-      else if (piece === trunk && /Hand/.test(bone)) hex = LOOK.gloves;
-      else if (piece === trunk && /neck|Head/.test(bone)) hex = LOOK.face;
+      else if (piece === trunk && /Hand/.test(bone)) hex = look.cuff ?? look.gloves;
+      else if (piece === trunk && /neck|Head/.test(bone)) hex = look.face;
       else {
-        if (/Foot|Toe/.test(bone) && q.y < 0.07) hex = LOOK.sole; // it shows through the shoe's
+        if (/Foot|Toe/.test(bone) && q.y < 0.07) hex = look.sole; // it shows through the shoe's
         shade *= 1 + 0.12 * Math.sin(q.y * 46 + q.x * 9) * Math.exp(-(((q.y - 0.54) / 0.12) ** 2)); 
       }
+      look.move?.(q, w, kind, bone);
       rack.vertex(q, w, { hex }, shade);
       for (let j = 0; j < 4; j++) { rack.joint.push(si.getComponent(i, j)); rack.weight.push(sw.getComponent(i, j)); }
     }
     for (let k = 0; k < ix.count; k++) rack.index.push(base + ix.getX(k));
   }
-  kit(rack);
-  return made = { geometry: rack.geometry(), inverses: body.skeleton.bones.map((b) => b.matrixWorld.clone().invert()) };
+  look.kit(rack);
+  return { rack, bones: body.skeleton.bones };
 }
 
 /** The player's own colour, and whether others are there to be told apart from. */
 export interface Mark { hex: number; room: boolean }
 const cloths = new Map<string, THREE.MeshStandardMaterial>();
 /** The cloth, with `mark` for the pieces that are in the player's own colour: one material a colour. */
-function cloth(mark: Mark) {
+export function cloth(mark: Mark) {
   const key = `${mark.hex}:${mark.room}`; let m = cloths.get(key);
   if (!m) {
     m = new THREE.MeshStandardMaterial({ name: "bearer", vertexColors: true, roughness: 0.88, metalness: 0, side: THREE.DoubleSide });

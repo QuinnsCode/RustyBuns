@@ -8,10 +8,13 @@ import { BUILDS, type BoneName, type Build, type Face, type Human, type Outfit, 
 import type { Prop, Vehicle } from "../road.ts";
 import { armTo, cloth, dressed, figureSoon, type Folk, type Look } from "./people.ts";
 import type { Kit } from "./road-view.ts";
+import { FACES, type Story } from "./story-folk.ts";
 import { hash } from "./seed.ts";
 
 /** Something worn or held. `on` a bone; "feet", standing on the ground with them; "level", in the left hand but always level. */
 interface Part { on: BoneName | "feet" | "level"; draw(k: Kit): void }
+/** What somebody drawn as the player is keeps of it: what is in their hands. Their clothes come with the figure. */
+const held = (p: Part) => p.on === "feet" || p.on === "level" || p.on === "handL" || p.on === "handR";
 interface Cast {
   look: Look; seed: number; x: number; z: number; yaw: number; wear: Part[];
   /** Their habit: the last word on the pose, `t` seconds into it. */
@@ -173,6 +176,7 @@ function crew(v: Vehicle): Cast[] {
     Object.assign(a, { x: -0.42, z: 0.02, yaw: 0.05 }); Object.assign(b, { x: 0, z: 0 }); Object.assign(c, { x: 0.4, z: 0.02, yaw: -0.05 });
     b.wear.push({ on: "feet", draw: oneShirt }); c.wear.push({ on: "handL", draw: (k) => { k.limb([0, -0.55, 0.02], [0, 0.22, 0.02], 0.016, 0x9a7044); k.box(0.022, 0.1, 0.17, 0x8a9094, [0, -0.52, 0.09]); k.box(0.012, 0.13, 0.03, 0xd4d8dc, [0, -0.52, 0.18]); } });
   }
+  if (v === "bus" || v === "barrow" || v === "feet" || v === "punt") { a.look.story = "delve"; b.look.story = "level"; }
   return [...all];
 }
 const medals = (n: number, y: number): Part => ({ on: "chest", draw: (k) => { for (let i = 0; i < n; i++) { const x = 0.055 + (i % 2) * 0.034, h = 0.17 + y - Math.floor(i / 2) * 0.055; k.box(0.02, 0.026, 0.006, [0xc8402e, 0x3a6ca8, 0x4f9a78, 0xe8e0d0][i % 4]!, [x, h, 0.142 + y]); k.tube(0.013, 0.013, 0.006, 0xe0b84a, [x, h - 0.024, 0.146 + y], [Math.PI / 2, 0, 0]); } } });
@@ -195,17 +199,18 @@ function oneShirt(k: Kit) {
 function met(prop: Prop, id: string): Cast[] {
   const who = id.replace(/-\d+$/, ""), seed = 3 + Math.floor(hash(who.length, who.charCodeAt(0), who.charCodeAt(who.length - 1)) * 900), base = { seed, x: 0, z: 0, yaw: 0, wear: [] as Part[] };
   const look = (role: string, over: { build?: Build; outfit?: Partial<Outfit>; paint?: Palette } = {}): Look => { const l = dressed(role, seed); return { ...l, face: { cast: { smile: 0.55, browUp: 0.35, browArch: 0.3, eyeBig: 0.14 } }, build: over.build ?? l.build, outfit: { ...l.outfit, ...over.outfit }, palette: { ...l.palette, ...over.paint } }; };
+  const story = (s: Story | undefined, over: Parameters<typeof look>[1]): Look => ({ ...look("", over), ...(s && { story: s }) });
   const staff: Part = { on: "feet", draw: (k) => { k.tube(0.016, 0.021, 1.5, 0x7a5c3c, [-0.34, 0.75, 0.3], [0, 0, 0.03]); k.ball(0.03, 0x6a4c30, [-0.362, 1.5, 0.3]); } };
   const lean = (h: Human, t: number) => { armTo(h, "R", 0.62, 0.95, 0.12, 0); armTo(h, "L", 0.05 + now(t, 9, 2.2, 3) * 1.9, 0.3 + now(t, 9, 2.2, 3) * 1.75, 0.05); };
   switch (prop === "cart" ? "cart" : prop === "scope" ? "scope" : id === "band" ? "band" : who) {
-    case "cart": return [{ ...base, look: look("", who === "pedlar" ? { build: BUILDS.slender, outfit: { top: "puffer", hat: "campaign", pack: true }, paint: { ...cloth("#7a4a6a", "#4a4238"), hat: "#8a6a3e", hatDark: "#6a4e2c", band: "#c8402e", pack: "#a8783a" } } : { build: BUILDS.heavy, outfit: { top: "shirt", hat: "bucket" }, paint: { ...cloth("#6a7a4a", "#3f5a78"), hat: "#d8c078", hatDark: "#a89050" } }),
+    case "cart": return [{ ...base, look: story(who === "pedlar" ? "pedlar" : undefined, who === "pedlar" ? { build: BUILDS.slender, outfit: { top: "puffer", hat: "campaign", pack: true }, paint: { ...cloth("#7a4a6a", "#4a4238"), hat: "#8a6a3e", hatDark: "#6a4e2c", band: "#c8402e", pack: "#a8783a" } } : { build: BUILDS.heavy, outfit: { top: "shirt", hat: "bucket" }, paint: { ...cloth("#6a7a4a", "#3f5a78"), hat: "#d8c078", hatDark: "#a89050" } }),
       act(h, t) { const heave = who === "mudcart" && id !== "mudcart-2" ? now(t, 6, 2, 2) : 0; armTo(h, "L", 0.5 + heave * 0.2, 0.45, 0.16); const wipe = now(t, 11, 2.4, 6); armTo(h, "R", 0.12 + wipe * 1.75, 0.3 + wipe * 1.7, 0.05, wipe * 0.5); h.bones.chest.rotateX(heave * 0.22); } }];
     case "scope": return [{ ...base, look: look("", { build: BUILDS.lanky, outfit: { top: "puffer", hat: "beanie" }, paint: { ...cloth("#3a4a78", "#2e3440"), hat: "#c08a3e" } }), yaw: 0.35, wear: [{ on: "hips", draw: (k) => skirt(k, 0x3a4a78, { top: 0.19, hem: 0.25, len: 0.45, open: 0.5 }) }], eyes: [1.5, 0.9],
       act(h, t) { const up = now(t, 10, 4, 5); armTo(h, "L", 0.95, 0.5, 0.05, 0.1); armTo(h, "R", 0.2 + up * 1.7, 0.4 - up * 0.3, 0.1 + up * 0.35); h.bones.head.rotateX(-0.4 * up); } }];
     case "band": return [{ ...base, look: look("", { build: BUILDS.average, outfit: { top: "shirt", hat: "none" }, paint: { ...cloth("#5a2a4a", "#2a2830"), skin: "#7a5038", hair: "#1e1a18" } }), z: 0.74, yaw: Math.PI, eyes: [2, 1.3], // at the keys, his back to the road
       act(h, t) { const n = (s: number) => Math.max(0, Math.sin(t * 5 + s)) * 0.12; armTo(h, "L", 0.62 + n(0), 0.95 - n(0), 0.12 + Math.sin(t * 0.7) * 0.14, 0); armTo(h, "R", 0.62 + n(2), 0.95 - n(2), 0.12 + Math.sin(t * 0.9 + 1) * 0.14, 0); h.bones.head.rotateX(0.12 + Math.sin(t * 5) * 0.05); h.bones.chest.rotateZ(Math.sin(t * 1.25) * 0.05); } }];
     case "hiker": return [{ ...base, look: look("", { outfit: { top: "puffer", hat: "campaign", pack: true }, paint: { ...cloth("#c0622e", "#5a4632"), hat: "#8a6a3e", hatDark: "#6a4e2c", band: "#3a2a1c" } }), wear: [staff], act: lean }];
-    case "photo": return [{ ...base, look: look("", { build: BUILDS.slender, outfit: { top: "shirt", hat: "cap" }, paint: { ...cloth("#8a7a5e", "#3b3f4a"), hat: "#4a4438", ...(id === "photo-2" ? { skin: "#efe4da", lips: "#b89a94" } : {}) } }), wear: [{ on: "level", draw: (k) => { k.box(0.17, 0.115, 0.09, 0x2a2624, [-0.1, 0.04, 0.03]); k.tube(0.045, 0.045, 0.09, 0x4a4642, [-0.1, 0.035, 0.11], [Math.PI / 2, 0, 0]); k.tube(0.037, 0.037, 0.006, 0x8ab0c4, [-0.1, 0.035, 0.157], [Math.PI / 2, 0, 0]); k.box(0.06, 0.03, 0.05, 0xb9b2a4, [-0.1, 0.11, 0.03]); } }],
+    case "photo": return [{ ...base, look: story("photo", { build: BUILDS.slender, outfit: { top: "shirt", hat: "cap" }, paint: { ...cloth("#8a7a5e", "#3b3f4a"), hat: "#4a4438", ...(id === "photo-2" ? { skin: "#efe4da", lips: "#b89a94" } : {}) } }), wear: [{ on: "level", draw: (k) => { k.box(0.17, 0.115, 0.09, 0x2a2624, [-0.1, 0.04, 0.03]); k.tube(0.045, 0.045, 0.09, 0x4a4642, [-0.1, 0.035, 0.11], [Math.PI / 2, 0, 0]); k.tube(0.037, 0.037, 0.006, 0x8ab0c4, [-0.1, 0.035, 0.157], [Math.PI / 2, 0, 0]); k.box(0.06, 0.03, 0.05, 0xb9b2a4, [-0.1, 0.11, 0.03]); } }],
       act(h, t) { const eye = now(t, 7, 2.6, 2); for (const s of ["L", "R"] as const) armTo(h, s, mix(0.55, 1.22, eye), mix(1.45, 1.55, eye), 0.02, 0.3); } }];
     case "scientist": return [{ ...base, look: { ...look("institute", { outfit: { top: "shirt" } }), kit: undefined }, wear: [{ on: "feet", draw: (k) => { k.tube(0.42, 0.42, 0.012, 0x5a7686, [0, 0.006, 0.72], undefined, 30); k.tube(0.004, 0.004, 0.78, 0xe8dcc0, [-0.1, 0.4, 0.62], undefined, 5); } }, { on: "hips", draw: (k) => skirt(k, 0xe9ecee, { top: 0.21, hem: 0.29, len: 0.52, open: 0.4 }) }],
       act(h, t) { const pull = Math.sin(t * 2.6); armTo(h, "R", 1.0 + pull * 0.1, 0.5, 0, 0.35); armTo(h, "L", 0.85 - pull * 0.1, 0.8, 0, 0.5); h.bones.chest.rotateX(0.3); h.bones.head.rotateX(0.12); } }];
@@ -224,7 +229,7 @@ export function roadPeople(into: THREE.Object3D, t: { crew?: Vehicle; prop?: Pro
   const cast = t.crew ? crew(t.crew) : met(t.prop!, t.id), up: { f: Folk; level: THREE.Mesh[]; yaw: number }[] = [];
   function dress(c: Cast, i: number, f: Folk) {
     const level: THREE.Mesh[] = [];
-    c.wear.forEach((p, n) => {
+    (c.look.story && FACES !== "old" ? c.wear.filter(held) : c.wear).forEach((p, n) => {
       const key = `${t.crew ?? t.id}:${i}:${n}`; let g = shapes.get(key);
       if (!g) { const k = kit(); p.draw(k); g = k.done(); g.computeVertexNormals(); shapes.set(key, g); }
       const m = new THREE.Mesh(g, mat); m.receiveShadow = true;
