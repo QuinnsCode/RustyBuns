@@ -7,12 +7,13 @@
 //
 // On the Wooka's end of the field the trees are lived in: huts up the trunks, rope bridges
 // between them, and totems wearing the helmets of Thunder Marines who came this way before.
+import { toLine } from "@rustybuns/util/floor";
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { FLOORS, buildFoliage, foliageQuality, instancer, makeWind, mergeAll, planter } from "./foliage.ts";
 import { hut, lumpy, texture, totem } from "./models.ts";
 import { LANDMARKS } from "./landmarks.ts";
-import { WORLDS, inGale } from "./worlds.ts";
+import { WORLDS, inGale, type Look } from "./worlds.ts";
 import { buildStation, deckFloor, deckMaterial, stationSky } from "./worlds/station.ts";
 import { sandstone } from "./worlds/desert.ts";
 import { EYE, POST_RADIUS, type Battle, type Block, type Tree } from "./sim.ts";
@@ -48,10 +49,6 @@ function noise(seed: number) {
   };
 }
 const smooth = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-const segDist = (px: number, pz: number, a: { x: number; z: number }, b: { x: number; z: number }) => {
-  const dx = b.x - a.x, dz = b.z - a.z, t = Math.max(0, Math.min(1, ((px - a.x) * dx + (pz - a.z) * dz) / (dx * dx + dz * dz || 1)));
-  return Math.hypot(px - a.x - dx * t, pz - a.z - dz * t);
-};
 const blockGap = (k: Block, x: number, z: number) => Math.hypot(Math.max(0, Math.abs(x - k.x) - k.w / 2), Math.max(0, Math.abs(z - k.z) - k.d / 2));
 
 // --- Textures, grey so a colour tints them. ---
@@ -125,9 +122,9 @@ const std = (color: number, roughness = 0.9, extra: THREE.MeshStandardMaterialPa
 const additive = (map: THREE.Texture | null, color: number, opacity: number) =>
   new THREE.MeshBasicMaterial({ map, color, transparent: true, opacity, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, side: THREE.DoubleSide });
 
-export function buildWorld(scene: THREE.Scene, b: Battle): World {
+export function buildWorld(scene: THREE.Scene, b: Battle, as?: Look): World {
   const spec = b.spec;
-  const look = spec.storm ? inGale(WORLDS[spec.sector]) : WORLDS[spec.sector];
+  const look = as ?? (spec.storm ? inGale(WORLDS[spec.sector]) : WORLDS[spec.sector]);
   const n = noise(spec.seed | 0);
   let s = (spec.seed ^ 0x9e3779b9) >>> 0;
   const r = () => ((s = (Math.imul(s, 1103515245) + 12345) >>> 0) / 4294967296);
@@ -143,7 +140,7 @@ export function buildWorld(scene: THREE.Scene, b: Battle): World {
   const onTrail = (x: number, z: number) => {
     const wx = wander(x, z);
     let d = Infinity;
-    for (let i = 1; i < trail.length; i++) d = Math.min(d, segDist(wx, z, trail[i - 1]!, trail[i]!));
+    for (let i = 1; i < trail.length; i++) d = Math.min(d, toLine(wx, z, trail[i - 1]!.x, trail[i - 1]!.z, trail[i]!.x, trail[i]!.z));
     return d;
   };
 

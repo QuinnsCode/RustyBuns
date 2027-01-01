@@ -10,6 +10,8 @@ import type { Kind } from "./ground-of.ts";
 export interface Ambient { wind: number; rain: number; night: number; birds: number; flush: boolean; water: number;
   /** How many shrieks there have been: each new one plays once. */
   shrieks: number;
+  /** A hoof as big as a pond came down this frame (titan-view.ts): how near, 0 to 1, and how many trees it broke. */
+  stomp?: { near: number; trees: number } | null;
   /** Your heartbeat, 0 (none) to 1 (pounding), and how close the nearest night one is: night.ts darkSounds. */
   heart: number; near: number;
   /** In the Pine Barrens (0 or 1), and the hour: its whip-poor-wills call at dusk and before dawn, its tree frogs quonk after dark, and thunder rolls in its storms. */
@@ -114,6 +116,14 @@ export function ambience(loudness: () => number) {
       o.connect(g).connect(out!); o.start(s); o.stop(s + 0.1);
     }
   }
+  /** A giant's footfall: one deep drop of a note, then the trees it broke, cracking one after another. */
+  function stomp(c: AudioContext, vol: number, trees: number) {
+    const t = c.currentTime, o = new OscillatorNode(c, { type: "sine", frequency: 74 }), g = new GainNode(c, { gain: 0 });
+    o.frequency.exponentialRampToValueAtTime(26, t + 0.5);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol * 0.9, t + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.9);
+    o.connect(g).connect(out!); o.start(t); o.stop(t + 0.95);
+    for (let i = 0; i < Math.min(5, trees); i++) setTimeout(() => pop(c, vol), 120 + i * 170 + Math.random() * 90);
+  }
   /** A campfire: one pop of a knot in the wood. */
   function pop(c: AudioContext, vol: number) {
     const t = c.currentTime, len = Math.floor(c.sampleRate * 0.03), buf = c.createBuffer(1, len, c.sampleRate), d = buf.getChannelData(0);
@@ -211,6 +221,7 @@ export function ambience(loudness: () => number) {
       nextBeat -= dt;
       if (a.heart > 0 && nextBeat <= 0) { beat(c, vol * (0.15 + 0.35 * a.heart)); nextBeat = 60 / (60 + 80 * a.heart); }
       if (cried) shriek(c, vol);
+      if (a.stomp && a.stomp.near > 0.05) stomp(c, vol * a.stomp.near, a.stomp.trees);
       // the Pine Barrens: whip-poor-wills from dusk into the dark and again before dawn, tree frogs after dark, thunder in a storm
       const pb = a.pines ?? 0, h = a.hour ?? 12, dusk = (h >= 19 && h < 23) || (h >= 3.5 && h < 5.5);
       nextWhip -= dt; nextFrog -= dt; nextThunder -= dt;

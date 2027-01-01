@@ -12,7 +12,8 @@ import { seenFrom, step, wrap, type Body } from "../hunt/sim.ts";
 import { PARKS, ZONES, loadZoneData, zoneById, zoneLoaded, zonesFor, type Zone } from "../zones/zone.ts";
 import { REGIONS } from "@rustybuns/terrain";
 import { describe } from "../weather.ts";
-import { CALLS, SOUND_PIECES, Score, place, setMix, sounds } from "./audio.ts";
+import { CALLS, SOUND_PIECES, makeScore, place, setMix, sounds } from "./audio.ts";
+import type { Mood } from "@rustybuns/util/dread";
 import { REQUESTABLE, type Votes } from "../edge/requests.ts";
 import { mountControls } from "@rustybuns/game-controls";
 import { PARK_THEME, installKit } from "./kit.ts";
@@ -119,14 +120,14 @@ mountControls({
 // Painted after the cog mounts, so the Controls card gets its strip too.
 paintPoster(todAt(new Date().getHours()));
 // The front card is today's permit: the same typed line as a round's citation, numbered for the day.
-$("front-permit").innerHTML = permitLine(new Date().toDateString(), "Good in all 63 parks");
+$("front-permit").innerHTML = permitLine(new Date().toDateString(), `Good in all ${PARKS.length} parks`);
 const serverNow = () => Date.now() + (session?.offset ?? 0);
 const send = (m: Msg) => session?.send(m);
 const nameOf = (v: View, id: string) => v.players.find((p) => p.id === id)?.name ?? "someone";
 const note = (text: string, ms = 2500) => { flash = { text, until: Date.now() + ms }; };
 /** The zone whose ground the page is fetching for the round under way, so it's announced once. */
 let fetching = "";
-const score = new Score();
+const score = makeScore();
 score.muted = store.get("music") === "off";
 
 // ---- menu -----------------------------------------------------------------------
@@ -845,7 +846,7 @@ function hud(v: View, z: Zone, now: number) {
  * What the music should feel like. A camper's threat is the nearest ranger they can
  * see, worse if he's looking their way; a ranger's is the hunt closing in. Quiet in menus.
  */
-function mood(v: View | null, now: number): { on: boolean; threat: number; night: boolean; heart: boolean } {
+function mood(v: View | null, now: number): Mood {
   const r = v?.round, you = r?.you;
   if (!v || !r || (v.phase !== "hide" && v.phase !== "hunt")) return { on: false, threat: 0, night: false, heart: false };
   const night = r.sky.tod !== "day";

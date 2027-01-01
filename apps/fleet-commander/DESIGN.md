@@ -26,7 +26,8 @@ This replaces the 2026-11-30 carrier-war ruling that both sides launch at the st
 - Each deck holds its fighters until launched; launching is an order (per wing, or the picked group). The further a
   wave travels over open space, the more exposed it is, so when to launch is the decision, for both sides.
 - The wing is the unit. This is the loop of every battle, not a mode: on now in the quick battle and the Armada
-  (`World.hunt`). The Chase, the lessons and the Theater still launch at the start.
+  (`World.hunt`). The Chase and the lessons from Hold the Deck on
+  joined it later (#6901); the earlier lessons and the Theater still launch at the start.
 
 ## The owner's turn (2026-12-09): the bridge, the reach, the supply line, the yards
 
@@ -48,7 +49,7 @@ big-RTS way. Built so far, and what comes next:
 - **The yards (built, #7705).** Carriers and the flagship build wings from a queue (Dart, Maul, Warden, and Scob in the
   Theater), each with a cost in supply and a build time, shown on the ship's card; with one picked, 1 2 3 queue. Up to 5
   queued; a finished wing waits on deck. Supply is `World.supply` in every battle (12 a side to start a quick battle,
-  the Armada or the Chase; none in the lessons), and the Liberation's yards queue by temper (`TEMPER_YARD`) to replace what they lose, never past the wings they started with, and not on a carrier spooling its jump. The plain commander (`autoCommander`) keeps the flagship's yard busy too, Mauls and Darts in turn. Supply comes only from tenders and held strongpoints:
+  the Armada or the Chase; none in the lessons), and the Liberation's yards queue by temper (`TEMPER_YARD`) to replace what they lose, never past the wings they started with, and not on a carrier spooling its jump. The plain commander (`autoCommander`) keeps the flagship's yard busy too, Mauls and Darts in turn. Supply comes only from tenders, held strongpoints and salvage:
   there is still no mining. This supersedes the 2026-12-02 "no economy" ruling: the owner asked for production, and a
   supply line you have to guard is the economy.
 
@@ -68,7 +69,7 @@ there without the corner cutting your throat. And small films of the battle itse
 
 - **The Last Breath** is five short chapters, told on the radio. It never says who is right. The Commander's grief is one
   rule of a child's game ("you have to wave back"); the other side is people too, some of them children, and the last
-  shot is one pod with one small life sign. The battle leads into it, and only sinking the Speaker's ship earns the end:
+  shot is one pod with one small life sign. The battle leads into it, and only sinking the Vox's ship earns the end:
   board her, and it stays unsaid.
 - **Set pieces** come from what happens, never from a timer: a loss, a mine, sappers, a ship cut to a third. Four to six in a
   battle. They hold the battle, they never eat an order, and one switch turns them off.
@@ -76,6 +77,48 @@ there without the corner cutting your throat. And small films of the battle itse
   after a win, a costly win or a loss. Once a run each, and never within twelve seconds of another. In the loss they leave
   without firing on your pods, which is the only kind thing anyone does in the war, and nobody says so.
 - **Sappers** are there so a careless screen costs something you can see. The answer is the wing you kept home.
+
+## The call (the owner's turn, 2026-12-25)
+
+What a battle is about, and the war round it. Alkatra is the first battle built to it (`src/sim/alkatra.ts`); everything
+under "The war" is decided and not built.
+
+- **You** are an officer on the bridge. The Commander gives one order a battle; you do it your way and earn promotion on
+  the result, the ships you bring home and one dare. (Not built.)
+- **A battle** never stops. Six wings from two destroyer carriers; the command carrier holds back with the resources.
+  You read the cover their fighters fly, make a call, and pick the next one while the wings rearm. You can still grab any
+  wing by hand.
+
+| Call | How it goes | Beats |
+| --- | --- | --- |
+| Hammer | Fighters break the middle, bombers through the hole | Hold ground: each guards its own space |
+| Pull apart | Fighters swing wide both ways, bombers up the gap | Shadow: one guard on each of ours |
+| Flood and slip | Two fighter wings make noise on one side, every bomber goes low round the other | Hand-off: all of them jump the crowded side |
+
+- **Wings kept home** (none, one or two) decide how badly their counter hurts. Nobody home, and two raids can sink a carrier,
+  with the three wings that fly off it. Pull apart spares one at most: it needs three fighter wings out. Her hangar is deep
+  enough to keep a cover whole all battle, and Flood's bait only makes noise, so the wrong call stays wrong. Over whole battles a
+  commander who reads the cover wins about half with none home and two thirds with one or two; no single call repeated does as well.
+- **Units first, controls when you pick something.** At rest the screen is ships and one thin strip: her clock, her strength,
+  your wings. Pick a carrier and the three plays appear as drawings; point at one and its path is drawn across the field.
+  Their cover is drawn on their fighters: a fence round each, a line to the one it marks, or a chain through them all.
+  Names live in tooltips. Hulls and craft are drawn several times life size here (`SHOWN` in `src/view/scene.ts`).
+- `bun scripts/calls.ts` plays every call into every cover and prints what each takes.
+
+**The war** (decided, not built)
+
+- A map of a thousand hexes or more, in turns; each hex opens into small ones for its battle, fought live.
+- Loud or quiet: ships hide in the plasma, and whoever is found first is hit first.
+- Two resources, fuel and metal. Open with a double fleet and rush, or with one fleet and logistics and grow. Fighters
+  have their own fuel, so steering them hard by hand burns it.
+- Research unlocks abilities; three go into a battle and each recharges.
+- The Liberation's weapon at the Core is a power source that never runs out. It ends the Duskwing hold on the galaxy's
+  energy, and could end worlds. Their learning speeds up every turn.
+- Weapons: a plasma laser strips shields and needs a clear line; bangers are heavy slugs that shred hull up close; quantum
+  weapons are for moons and planets.
+- Liberation ships jump one by one after about 20 seconds, unless their drive is hit. The Duskwing Fleet jumps together.
+- **Capital ships are a wedge of armour** over their core power and engine pods, with room for container-like pods inside:
+  the load is the mission. Smaller ships are mostly pod, with parts bolted on.
 
 ## How each side launches
 
@@ -124,7 +167,7 @@ These are the bones. Every taste option below changes how they look or are named
 | Gravity well and lane | Every battle is fought over a planet with a base; reinforcements come through a hyperspace lane. An interdictor on the lane pulls them out short, on top of itself: a third of each hull torn away, shields down, guns and hangars dazed for 18 s (`WARDEN`). | `arrive`, `orbitPoint` |
 | Rake vs guard | Raking bombards the base from low orbit (your guns stop shooting ships). A bastion's shield lets only a quarter through. Lumidian hulls on the line take 70% of the fire meant for the land. | `rake` |
 | Focus | The commander's meter: fills with time and kills. Spent on Foresight (see their next move, weak arcs hit harder), Fleet Trance (your pilots better, theirs worse) or Command Voice (orders land at once). | `usePower`, `FOCUS` |
-| The radio | Orders to wings are data on the radio (`Pending`: a play or a route, ids and points) and land `COMMS_LAG` (2 s) later; ships on your own bridge obey at once. The same data is what a lockstep game will send. | `send`, `courier` |
+| The radio | Orders to wings are data on the radio (`Pending`: a play or a route, ids and points) and land `COMMS_LAG` (1 s) later; ships on your own bridge obey at once. The same data is what a lockstep game will send. | `send`, `courier` |
 | Drawn route | A play you draw: points to fly through, then an order where the stroke ends. Routes with one group wait for each other at their ends, so two strokes make your own pincer. | `runRoute`, `Wing.route` |
 | Chase to the Core | A chain of systems; each is one battle in phases with a patch and a reinforce clock; caught, crippled or escaped carries over; between systems your refit races their rally. | `src/chase/` |
 | Gravity well | Round a star, a planet or a rift: a hull or craft inside falls along it, its path bent inward. Going round it is fastest low down near the rim (up to 2.4x), falling in is a little faster, climbing out slower, and a hull flown into a body grinds along its rim and bleeds speed (`WELL`). So a route drawn round the rim (the slingshot) beats both the straight line through the planet and the wide berth round it. In the Theater, and round a black hole in any battle. | `Well`, `wellAt` |
@@ -184,8 +227,8 @@ Theater's veils and wells. Every rule is the same for both sides.
 The owner's direction: "rethink this like a top-down RTS, but with the fighters in gravity well areas". You know the
 Liberation is in the system, not where, and you hunt it like a hunted submarine: sensors, scouts and patience. Built:
 
-- **A big board in the fog.** The Pyre system (16k by 10k): a star, three planets, two rifts, four strongpoints, the
-  Liberation's home world Hollow at the east edge and its reinforcement lane. Dark until your sensors have been there,
+- **A big board in the fog.** The Alkatra system (16k by 10k): a star, three planets, two rifts, four strongpoints, the
+  Liberation's home world Datrino at the east edge and its reinforcement lane. Dark until your sensors have been there,
   dimmed where they were once, clear where they are now. A minimap in the corner; the camera is a free top-down table
   (screen edges, arrows, the minimap, the middle button), not one riding the flagship.
 - **Point and click.** Drag a box to pick ships and wings; right-click to move or attack; right-drag a route (ships fly
@@ -199,7 +242,7 @@ Liberation is in the system, not where, and you hunt it like a hunted submarine:
   what it holds (the Sower minelayer keeps sowing), ambushers that wait in the dark at a post and chase only what they
   see within 3.2k of it.
 - **Hold to win.** Strongpoints pay supply; supply buys wings and sensors. Win by holding every strongpoint for a
-  minute, burning Hollow's base, or breaking every Lumidian hull.
+  minute, burning Datrino's base, or breaking every Lumidian hull.
 
 Next on this line: the Liberation hunting you too (its own scouts, decoys that read as hulls), mining your routes, a
 dreadnought in the Theater (the Armada's captains on a big board), a co-op seat per destroyer, and the campaign map
@@ -273,7 +316,7 @@ interdictor fighting in the gun line.
 1. **Drop in.** The fleet comes out of hyperspace over a world. The Liberation has a bastion in orbit, a cruiser, a carrier
    and corvettes, and a lane off to the south that will bring more in 80 s.
 2. **Read.** The comms crackle; the Liberation launches. Spend focus on Foresight early to see what its admiral will do.
-3. **Call plays.** Each order spends 1 s on the radio, drawn on the table at once. Press W and drag onto the carrier: two arms swing round its flanks, wait for each other, then run in
+3. **Call plays.** Each order spends 1 s on the radio, drawn on the table at once. Press X and drag onto the carrier: two arms swing round its flanks, wait for each other, then run in
    together and split its shields (or draw the two arms yourself with right-drags). Meanwhile send the interdictor to the lane (Shift+G), broadside the cruiser (B).
 4. **Juggle.** Bombers run dry and come home to rearm. A Lumidian bomber wing goes for your flagship: grab your escorts
    and screen (R). The reinforcements arrive: on top of your interdictor, shields down, if you got it there in time.
@@ -291,9 +334,9 @@ interdictor fighting in the gun line.
 | Campaign: Chase to the Core | The same fleet down a chain of five systems | Phases, two clocks, the jump spool and the kite, the race between systems | **Built (first cut)** |
 | Campaign: more chases | The same, with other chains | New Lumidian hulls (a battlecarrier), new craft for you (drone swarms). Built: boarding, a bonus mission in the middle (a convoy raid or a rescue, `src/chase/mission.ts`) | Next |
 | Drawn plays | Routes you draw on the table | Right-drag a route for the picked wings; Shift adds an arm that strikes with the last | **Built** |
-| The Table (playbook) | Your own plays | A drawn play kept as a card (its arms by role, from the target's bow), four in your hand, a drill to test it, and the debrief to keep what you sketched live. A card is a codeword: it lands in 0.5 s, a sketch in 2 s | **Built** |
+| The Table (playbook) | Your own plays | A drawn play kept as a card (its arms by role, from the target's bow), four in your hand, a drill to test it, and the debrief to keep what you sketched live. A card is a codeword: it lands in 0.5 s, a sketch in 1 s | **Built** |
 | Earned plays | Your own plays | Four plays to start; each level won opens the play or shape it taught, shown as a card on the debrief and locked on the Table until then | **Built** |
-| Levels | One idea per battle | Sixteen short battles, each with the line it teaches; a fleet with no orders loses every one | **Built** |
+| Levels | One idea per battle | Seventeen short battles, each with the line it teaches; a fleet with no orders loses every one | **Built** |
 | Armada | A dreadnought, three destroyers with captains, its own wings | The fractal: plays and doctrines now go to captains, who call plays for their own wings | **Built (quick battle)** |
 | Theater | The fleet, two destroyers, the interdictor and a sensor ship, over a whole star system | Fog of war, gravity wells, rifts and heat shear, scouts, pings, mines, strongpoints and supply, box select and a minimap | **Built (first cut)** |
 | Admiral | Several armadas over a sector | One level further: campaign plays (a pincer of two fleets on one system, a feint on a mine), battles you can fight or let your captains settle by doctrine | Later |
@@ -365,7 +408,8 @@ The code still keeps the sides' ids as `navy` and `rim`; only the words changed.
 
 ## Balance today (a climb, not settled)
 
-`autoCommander` (a by-the-book player) wins every quick battle it is given; a fleet with no orders loses every one.
+`autoCommander` (a by-the-book player) wins most quick battles it is given (68 to 77 of 80, by their captain's temper:
+README, "The hunt"); a fleet with no orders loses every one.
 Hangars hold spare craft (`Ship.reserve`): a wing wiped out is rebuilt from them 20 s later, so the Liberation's carriers keep
 launching and your own spares are a campaign resource that refits buy back. Over 12 seeds, autoCommander calling one
 play all battle: every play wins, each at a different cost. Feint is fastest (4:07) with the most hull left (67%),

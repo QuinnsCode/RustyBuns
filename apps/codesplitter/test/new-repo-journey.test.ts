@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { buildLucide } from "../src/lucide-subset.ts";
+import { push } from "../src/git.ts";
 import { local, post } from "./app-kit.ts";
 import { closeView, openView, pageServer } from "./webview.ts";
 
@@ -58,6 +59,7 @@ beforeAll(async () => {
   server = pageServer(async (req) => {
     const { pathname, search } = new URL(req.url);
     if (pathname === "/") return new Response(Bun.file(join(src, "client.html")), { headers: { "content-type": "text/html" } });
+    if (pathname === "/make.html") return new Response("<p>the game, being made", { headers: { "content-type": "text/html" } });
     if (pathname === "/vendor/lucide.min.js") return new Response(Bun.file(join(scratch, "lucide.min.js")), { headers: { "content-type": "text/javascript" } });
     if (pathname === "/ui.js") return js(ui);
     if (pathname === "/commands.js") return js(commands);
@@ -89,10 +91,20 @@ const asking = `!!document.querySelector(".guide")?.textContent.includes("Want t
 test.skipIf(!browser)("a new game: the dialog says it's making it, its commit shows, a commit reads Deploy afresh, and Deploy opens its tab", async () => {
   // An empty account: Getting started asks for a repo, and the New game dialog is up.
   await until(`!!document.querySelector("#starter-yes") && ${asking}`, "the New game dialog and Getting started asking");
+  // Its name came with the link, so who sees it is folded away: the line above the button says it, and follows the choice.
+  const who = () => ev(`document.querySelector("#starter-who").textContent`);
+  const pick = (v: string) => ev(`(() => { const s = document.querySelector("#starterform").visibility; s.value = "${v}"; s.dispatchEvent(new Event("change")); })()`);
+  expect(await who()).toContain("anyone can see it");
+  await pick("private");
+  expect(await who()).toContain("Only you can see it");
+  await pick("public");
+  expect(await who()).toContain("anyone can see it");
   await ev(`document.querySelector("#starter-yes").click()`);
   await until(`document.querySelector("#startermsg")?.textContent.includes("Making Moon Golf")`, "the dialog saying it's making the game");
   release();
-  // The repo opens on its README, so its page is "#/r/…" for a moment and then "#/f/…/README.md": either is the new repo's page.
+  // The game opens where it is made, playing; its files are a page away, for whoever asks.
+  await until(`location.pathname + location.search === "/make.html?repo=ryan/moon-golf"`, "the game, being made");
+  await view.navigate(`http://localhost:${server.port}/#/r/ryan/moon-golf`);
   await until(`/^#\\/[rf]\\/ryan\\/moon-golf(\\/|$)/.test(location.hash)`, "the new repo's page");
   // The repo it just made answers Getting started's question.
   await until(`!!document.querySelector(".guide-fab") && !${asking}`, "Getting started no longer asking for a repo");
@@ -129,6 +141,22 @@ test.skipIf(!browser)("eqosys's Make door, for a game already made, opens it ins
   // Leave a tick later, so this evaluate's reply comes back before the page goes ("Inspected target navigated").
   await ev(`(() => { window.oldPage = true; setTimeout(() => { location.href = "/?starter=moon-golf&title=Moon%20Golf"; }); })()`);
   await until(`!window.oldPage && document.readyState === "complete"`, "the page loaded afresh");
-  await until(`/^#\\/[rf]\\/ryan\\/moon-golf(\\/|$)/.test(location.hash)`, "the game's own page");
-  expect(await ev(`!!document.querySelector("#starter-yes")`)).toBe(false);
+  await until(`location.pathname + location.search === "/make.html?repo=ryan/moon-golf"`, "the game, being made");
+  // Back in the app for the tests after this one.
+  await view.navigate(`http://localhost:${server.port}/#/r/ryan/moon-golf`);
+});
+
+test.skipIf(!browser)("a file opened while its repo is still being copied in says so, and shows by itself once it lands (#8518)", async () => {
+  const artifact = "ryan--slow-copy", landed = Promise.withResolvers<void>();
+  const art = await call.artifacts.create(artifact);
+  await push(art.remote, art.token, { changes: { "notes.md": "landed at last\n" }, message: "upstream", author: "upstream" });
+  // The row a dig leaves, made after the push, so no file of it is open here yet.
+  await call.env.DB.prepare("INSERT INTO repos (owner, name, visibility, created_at, artifact, artifact_remote, branch) VALUES ('ryan', 'slow-copy', 'public', ?, ?, ?, 'main')").bind(Date.now(), artifact, art.remote).run();
+  const copy = call.artifacts.forking(artifact, () => landed.promise);
+  await ev(`location.hash = "#/f/ryan/slow-copy/notes.md"`);
+  await until(`document.querySelector("#app").innerText.includes("still being copied in")`, "the page saying the repo is still being copied in");
+  expect(await ev(`document.querySelector("#app").innerText`)).not.toContain("Something went wrong");
+  landed.resolve();
+  await copy;
+  await until(`document.querySelector("#lines")?.textContent.includes("landed at last")`, "the file, with no reload");
 });

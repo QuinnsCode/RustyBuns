@@ -9,7 +9,7 @@ import { apply, audible, decodeOp, loopBeats, sanitize, type Project } from "../
 import { stackAmp, type StackDevice } from "../src/stack.ts";
 import { guitarSettings } from "../src/guitar.ts";
 import { opNeeds } from "../src/grants.ts";
-import { CEILING, TRACKS } from "../src/engine/params.ts";
+import { CEILING, P, TRACKS } from "../src/engine/params.ts";
 import { check } from "@rustybuns/util/guard";
 import { existsSync, readFileSync } from "node:fs";
 import { nightShift } from "../src/songs.ts";
@@ -141,20 +141,21 @@ test("the bounce plays a synth track through its amp too, the engine's taps the 
   const dry = renderProject(new TsEngine(SR), { ...p, tracks: p.tracks.map((t) => ({ ...t, stack: undefined })) }, SR, 1, 0.6);
   expect(peak(ts)).toBeLessThanOrEqual(CEILING);
   expect(Math.abs(rms(ts) - rms(dry))).toBeGreaterThan(0.005);
-  // the taps themselves, sample for sample: Rust's cdylib against TS
+  // the taps themselves and their two sides (a chorus on, panned), sample for sample: Rust's cdylib against TS
   const rust = await createNativeEngine(SR);
   if (!rust) return console.log("  (rust skipped: run `bun run build:native`)");
   const taps = (e: FmEngine) => {
     const got: number[] = [];
     renderPattern(e, SR, 1, (seq) => {
-      p.tracks.forEach((t, ti) => { t.params.forEach((v, i) => e.setParam(ti, i, v)); seq.setNotes(ti, t.notes); e.setTap(ti, ti === 5); });
+      p.tracks.forEach((t, ti) => { t.params.forEach((v, i) => e.setParam(ti, i, v)); seq.setNotes(ti, t.notes); e.setTap(ti, ti === 5); if (ti === 5) { e.setParam(ti, P.CHORUS, 1); e.setParam(ti, P.PAN, 0.4); } });
       seq.bpm = p.bpm; seq.setLoopBeats(loopBeats(p)); seq.setAudible(audible(p));
-    }, undefined, (_, n, tp) => { for (let f = 0; f < n; f++) got.push(tp?.[f * TRACKS + 5] ?? NaN); }, true);
+    }, undefined, (_, n, tp, sides) => { for (let f = 0; f < n; f++) { const i = f * TRACKS + 5; got.push(tp?.[i] ?? NaN, sides?.[2 * i] ?? NaN, sides?.[2 * i + 1] ?? NaN); } }, true);
     return got;
   };
   const a = taps(rust), b = taps(new TsEngine(SR));
   rust.free?.();
   expect(rms(Float32Array.from(b))).toBeGreaterThan(0.01);
+  expect(rms(Float32Array.from(b.flatMap((_, i) => (i % 3 ? [] : [b[i + 1] - b[i + 2]]))))).toBeGreaterThan(0.001);
   let d = 0;
   for (let i = 0; i < a.length; i++) d = Math.max(d, Math.abs(a[i] - b[i]));
   expect(d).toBeLessThan(1e-4);

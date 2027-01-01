@@ -1,10 +1,12 @@
 // A creature's land drawn (#8262): what ground-of.ts says lies there, as one mesh a den (its pieces) and one more laid on
 // the ground (its tracks and pools), built a few ms a frame as you come near; what drifts in its air; and the eyes at the
 // edge of your sight after dark, gone when you look. It also gives view.ts the mood of the place: the colour the ground
-// and the mist turn, the quiet, and how your own beasts take it. Two draw calls a den, and up to three round you.
+// and the mist turn, the quiet, and how your own beasts take it. Two draw calls a den, and up to three round you. The
+// signs of what you are hunting (tracks.ts) are stood the same way, two draw calls each.
+import { turnToward } from "@rustybuns/util/angle";
 import * as THREE from "three";
 import { clamp, lerp } from "@rustybuns/util";
-import { clueAt, DENS, depthAt, held, hush, landAt, lookOf, NIGHT_REACH, printsOf, RINGS, spotsOf, taken, teller, type Den, type Drift, type Land } from "./ground-of.ts";
+import { clueAt, DENS, depthAt, held, hush, landAt, lookOf, NIGHT_REACH, printsOf, RINGS, spotsOf, taken, teller, type Den, type Drift, type Land, type Site } from "./ground-of.ts";
 import { make, Pile, track } from "./ground-things.ts";
 import type { Light } from "./nature.ts";
 import { hash } from "./seed.ts";
@@ -15,10 +17,14 @@ type Y = (x: number, z: number) => number;
 type At = { x: number; z: number };
 const BUILD_R = 330, DROP_R = 420, BUILD_MS = 3, MOTES = 70, DRAPE_R = 60;
 
-/** One den's meshes, and what it takes to set them down again when the ground under them is drawn finer. */
-interface Built { den: Den; solid: THREE.Mesh; flat: THREE.Mesh; dark: THREE.Mesh; feet: { x: number; z: number; y: number; from: number; to: number; mesh: 0 | 1 }[]; laid: string }
+/** A den as a place with things on it. */
+const SITE = new Map<Den, Site>();
+const siteOf = (d: Den): Site => { let s = SITE.get(d); if (!s) SITE.set(d, s = { id: d.id, n: d.n, x: d.x, z: d.z, creature: d.creature, spots: spotsOf(d), prints: printsOf(d) }); return s; };
 
-export function groundView(group: THREE.Group, camera: THREE.PerspectiveCamera, cleared: (n: number) => number) {
+/** One place's meshes, and what it takes to set them down again when the ground under them is drawn finer. */
+interface Built { site: Site; solid: THREE.Mesh; flat: THREE.Mesh; dark: THREE.Mesh; feet: { x: number; z: number; y: number; from: number; to: number; mesh: 0 | 1 }[]; laid: string }
+
+export function groundView(group: THREE.Group, camera: THREE.PerspectiveCamera, cleared: (n: number) => number, hunted: () => readonly Site[] = () => []) {
   // the pieces glow by an attribute, so lamps, embers and rusty iron share one material and one draw
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, flatShading: true });
   mat.onBeforeCompile = (s) => {
@@ -27,7 +33,7 @@ export function groundView(group: THREE.Group, camera: THREE.PerspectiveCamera, 
   };
   const flatMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
   const built = new Map<string, Built>();
-  let job: { den: Den; day: Pile; night: Pile; feet: Built["feet"]; i: number } | null = null;
+  let job: { site: Site; day: Pile; night: Pile; feet: Built["feet"]; i: number } | null = null;
 
   const solidOf = (p: Pile) => {
     const g = new THREE.BufferGeometry();
@@ -43,13 +49,13 @@ export function groundView(group: THREE.Group, camera: THREE.PerspectiveCamera, 
     m.frustumCulled = false; m.renderOrder = 1;
     return m;
   };
-  /** A few ms of building the nearest den that isn't stood yet. */
-  function build(want: readonly Den[], yAt: Y) {
-    if (job && !want.some((d) => d.id === job!.den.id)) job = null;
-    const next = job?.den ?? want.find((d) => !built.has(d.id));
+  /** A few ms of building the first of these that isn't stood yet. */
+  function build(want: readonly Site[], yAt: Y) {
+    if (job && !want.some((d) => d.id === job!.site.id)) job = null;
+    const next = job?.site ?? want.find((d) => !built.has(d.id));
     if (!next) return;
-    job ??= { den: next, day: new Pile(), night: new Pile(), feet: [], i: 0 };
-    const spots = spotsOf(next), t0 = performance.now();
+    job ??= { site: next, day: new Pile(), night: new Pile(), feet: [], i: 0 };
+    const spots = next.spots, t0 = performance.now();
     for (; job.i < spots.length; job.i++) {
       if (performance.now() - t0 > BUILD_MS) return;
       const s = spots[job.i]!, p = s.night ? job.night : job.day, y = yAt(s.x, s.z), from = p.pos.length;
@@ -57,13 +63,13 @@ export function groundView(group: THREE.Group, camera: THREE.PerspectiveCamera, 
       p.oval(0, 0, 1.3, 1.3, 0x0a0806, 0.42, 0, 2, 10); // its own shade, so it stands on the ground
       job.feet.push({ x: s.x, z: s.z, y, from, to: p.pos.length, mesh: s.night ? 1 : 0 });
     }
-    printsOf(next).forEach((o, i) => track(job!.day, o, i, lookOf(next.creature).track));
-    const b: Built = { den: next, solid: solidOf(job.day), dark: solidOf(job.night), flat: flatOf(job.day, job.night), feet: job.feet, laid: "" };
+    next.prints.forEach((o, i) => track(job!.day, o, i, lookOf(next.creature).track));
+    const b: Built = { site: next, solid: solidOf(job.day), dark: solidOf(job.night), flat: flatOf(job.day, job.night), feet: job.feet, laid: "" };
     group.add(b.solid, b.dark, b.flat);
     built.set(next.id, b);
     job = null;
   }
-  function drop(b: Built) { for (const m of [b.solid, b.dark, b.flat]) { m.removeFromParent(); m.geometry.dispose(); } built.delete(b.den.id); }
+  function drop(b: Built) { for (const m of [b.solid, b.dark, b.flat]) { m.removeFromParent(); m.geometry.dispose(); } built.delete(b.site.id); }
   /** Sets a den down on the ground as it is drawn now: near you at each new patch, all of it when the big one moves. */
   function lay(b: Built, me: At, near: string, relief: string, yAt: Y) {
     const key = `${near}|${relief}`;
@@ -104,6 +110,9 @@ export function groundView(group: THREE.Group, camera: THREE.PerspectiveCamera, 
   let pair: { x: number; y: number; z: number; show: number; going: boolean; age: number; out: number } | null = null, rest = 2, seen = 0;
   let nextCall = 8, called = 0, homes = 0, deepest = 0;
   const read = new Set<string>(), book = teller();
+  let signs: readonly Site[] = [];
+  /** Flattened by what you are hunting: grass would hide its prints. */
+  const trodden = (x: number, z: number) => signs.some((s) => Math.abs(s.x - x) < 28 && Math.abs(s.z - z) < 28 && s.prints.some((p) => (p.x - x) ** 2 + (p.z - z) ** 2 < 0.8));
 
   function drift(kind: Drift | undefined, me: At, yAt: Y) {
     const n = kind ? Math.floor(MOTES * clamp((land?.depth ?? 0) / 2.4, 0, 1)) : 0;
@@ -170,10 +179,14 @@ export function groundView(group: THREE.Group, camera: THREE.PerspectiveCamera, 
       land = key ? landAt(me.x, me.z, cleared, night) : null;
       if (land) last = land;
       mood += (taken(land?.depth ?? 0) - mood) * (1 - Math.exp(-dt * 1.4));
-      const far = (d: Den) => Math.hypot(d.x - me.x, d.z - me.z), want = key ? held(n, cleared(n)).filter((d) => far(d) < BUILD_R).sort((a, b) => far(a) - far(b)).slice(0, 2) : [];
-      for (const b of [...built.values()]) if (far(b.den) > DROP_R || !open.has(b.den.n) || b.den.k < cleared(b.den.n) || (built.size > 2 && !want.includes(b.den))) drop(b);
+      const far = (d: At) => Math.hypot(d.x - me.x, d.z - me.z), near2 = key ? held(n, cleared(n)).filter((d) => far(d) < BUILD_R).sort((a, b) => far(a) - far(b)).slice(0, 2).map(siteOf) : [];
+      // the hunt's signs first: they are small, and you are on your way to one
+      signs = key ? hunted().filter((s) => far(s) < BUILD_R).sort((a, b) => far(a) - far(b)).slice(0, 4) : [];
+      const want = [...signs, ...near2], stood = new Set(held(n, cleared(n)).map((d) => d.id));
+      const dens = () => built.keys().filter((id) => !id.startsWith("sign:")).toArray().length;
+      for (const b of [...built.values()]) if (b.site.id.startsWith("sign:") ? !signs.includes(b.site) : far(b.site) > DROP_R || !open.has(b.site.n) || (b.site.n === n && !stood.has(b.site.id)) || (dens() > 2 && !want.includes(b.site))) drop(b);
       build(want, yAt);
-      for (const b of built.values()) { lay(b, me, near, relief, yAt); b.dark.visible = night > 0.35; }
+      for (const b of built.values()) { lay(b, me, near, relief, yAt); b.dark.visible = night > 0.35 && b.dark.geometry.getAttribute("position").count > 0; }
       drift(land?.look.drift, me, yAt);
       watch(dt, yAt);
       // Something of its own, now and then, in the quiet it makes.
@@ -206,8 +219,8 @@ export function groundView(group: THREE.Group, camera: THREE.PerspectiveCamera, 
       const patchy = 0.5 + 0.5 * Math.sin(x * 0.21 + 1.7 * Math.sin(z * 0.13)) * Math.cos(z * 0.19 - x * 0.07), k = taken(l.depth + (l.look.early ?? 0));
       out.lerp(soil.setHex(l.look.soil), clamp(k * (0.55 + 0.9 * patchy * (1 - k * 0.5)), 0, 1) * l.look.stain * 1.25);
     },
-    /** No grass here: the land has thinned it. */
-    bare(x: number, z: number) { const l = depthOf(x, z); return !!l && l.depth > 1.2 && hash(Math.floor(x * 1.7), Math.floor(z * 1.7), 77) < l.look.bare * taken(l.depth + (l.look.early ?? 0)) * 1.3; },
+    /** No grass here: the land has thinned it, or what you are hunting has trodden it flat. */
+    bare(x: number, z: number) { if (trodden(x, z)) return true; const l = depthOf(x, z); return !!l && l.depth > 1.2 && hash(Math.floor(x * 1.7), Math.floor(z * 1.7), 77) < l.look.bare * taken(l.depth + (l.look.early ?? 0)) * 1.3; },
     /** No tree here: something of its own stands in the way. */
     taken(x: number, z: number) { const n = ownerAt(x, z); return held(n, cleared(n)).some((d) => Math.abs(d.x - x) < RINGS[0] && Math.abs(d.z - z) < RINGS[0] && spotsOf(d).some((s) => Math.abs(s.x - x) < 9 && Math.hypot(s.x - x, s.z - z) < (s.ring === 3 && s.size > 1.5 ? 8 : 2.6))); },
     /** How quiet it is at (x, z), 0 to 1: no bird roosts there and no firefly shows. */
@@ -217,8 +230,8 @@ export function groundView(group: THREE.Group, camera: THREE.PerspectiveCamera, 
     turn(x: number, z: number, yaw: number, stand: boolean) {
       const w = clamp(((land?.depth ?? 0) - 0.8) / 1.2, 0, 1) * (stand ? 1 : 0.35);
       if (!land || !w) return yaw;
-      const to = Math.atan2(land.den.z - z, land.den.x - x), d = Math.atan2(Math.sin(to - yaw), Math.cos(to - yaw));
-      return yaw + d * w;
+      const to = Math.atan2(land.den.z - z, land.den.x - x);
+      return turnToward(yaw, to, w);
     },
     /** For the soundscape: the quiet, what sort of thing calls and how near, how many calls, and how many times the birds have come back. */
     sound() { return { hush: land ? hush(land.depth) : 0, kind: land?.look.kind ?? null, close: clamp((land?.depth ?? 0) / 4, 0, 1), calls: called, homes }; },
@@ -235,7 +248,7 @@ export function groundView(group: THREE.Group, camera: THREE.PerspectiveCamera, 
     },
     state() {
       return { den: land && { id: land.den.id, creature: land.den.creature, kind: land.look.kind, d: +land.d.toFixed(1), depth: +land.depth.toFixed(2), ring: land.ring, reach: +(RINGS[0] * lerp(1, NIGHT_REACH, night)).toFixed(0) },
-        mood: +mood.toFixed(2), hush: +(land ? hush(land.depth) : 0).toFixed(2), built: [...built.keys()], building: job?.den.id ?? null, clue: land && (spotsOf(land.den).find((s) => s.clue) ?? null), read: [...read],
+        mood: +mood.toFixed(2), hush: +(land ? hush(land.depth) : 0).toFixed(2), built: [...built.keys()], building: job?.site.id ?? null, clue: land && (spotsOf(land.den).find((s) => s.clue) ?? null), read: [...read],
         eyes: pair && { x: +pair.x.toFixed(1), z: +pair.z.toFixed(1), show: +pair.show.toFixed(2), going: pair.going }, seen, calls: called, homes, deep: land && +depthAt(land.d).toFixed(2) };
     },
     reset() { for (const b of [...built.values()]) drop(b); job = null; read.clear(); mood = 0; land = last = null; deepest = 0; },

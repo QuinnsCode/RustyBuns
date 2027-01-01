@@ -517,6 +517,16 @@ monorepo (its `<!-- monorepo -->` parts) stay behind. In codeSplitter, the blame
 
 </details>
 
+### The Library lists every app, the owner's favourites first
+
+The eqosys Library shows every app on the playground's shelf. Sound Guy Simulator and Fleet Commander are in it, and you can sign in to both.
+
+<details><summary>More</summary>
+
+Each row uses the owner's order, after the apps you opened. An app that has no live site says "Coming soon" or "Not open yet", and has no dead link. A test fails when a new app goes on the playground and not in `APPS` (`apps/eqosys/src/apps.ts`).
+
+</details>
+
 ### The Library takes other studios' games, after a review
 
 A studio puts its own game in the eqosys Library as a draft and sends it to review. After the super admin lists it, any person can sign in to it.
@@ -1101,6 +1111,16 @@ A game's cutscenes are director scenes. `?scene=<name>&t=<seconds>` holds any fr
 
 </details>
 
+### In Mythic Masters you are a hiker, and your friends know your pack
+
+You walk the open world in a yellow rain jacket, with a green pack on your back and a lamp on it that stays lit. When friends join you, each pack changes to that player's own colour. Thus you can tell who is who from behind.
+
+<details><summary>More</summary>
+
+The clothes are cut in code onto the same figure as before (`apps/mythic-masters/src/world/bearer-dress.ts`). Your height, your walk and the camera do not change. All of it is one mesh with one draw. The films and Gary still use the plain black figure.
+
+</details>
+
 ### The first five beasts have real skin, fur and eyes
 
 In Mythic Masters, the five starter beasts wear the skin of the animal they are most like: ox, toad, ape, hare and gecko. Their eyes are wet, with eyelids that show a mood. The hodag is cocky and the squonk is shy. They blink, look at the other fighter, and shut their eyes tight when a blow hurts.
@@ -1113,13 +1133,47 @@ The game draws all of this over the models, and thus no model is built again. On
 
 ### A game can cut to a film set of its own
 
-A scene can show a different set from the game. Mythic Masters has 24 of these films: each of its eight mythics has an entrance, a finish when you bind it, and a finish when you lose. If the computer stutters during a film, the creature carries on from where it was, and does not jump across the picture.
+A scene can show a different set from the game. Mythic Masters has 24 of these films for its mythics: each of its eight mythics has an entrance, a finish when you bind it, and a finish when you lose. The blue ox, the megalodon and the leviathan each have one film, for the first time you see them. On a phone, a film can frame a shot in its own way, so the important things stay in the picture. If the computer stutters during a film, the creature carries on from where it was, and does not jump across the picture.
 
 <details><summary>More</summary>
 
-A director scene names the film and the second to show. `apps/mythic-masters/src/films/stage.ts` builds the set before the fight, prepares the shaders of every shot, and then draws the set in place of the arena. A film plays in full one time on each device. After that, the game plays only its best two seconds. Any key skips a film. With reduced motion, the camera does not move.
+A director scene names the film and the second to show. `apps/mythic-masters/src/films/stage.ts` builds the set before the fight, prepares the shaders of every shot and its shadows, uses each one once out of sight, and then draws the set in place of the arena. A film plays in full one time on each device. After that, the game plays only its best two seconds. Any key skips a film. With reduced motion, the camera does not move.
 
 If the set is not ready, the game plays the usual intro, and thus a fight never waits. `bun scripts/film-strips.ts <dir>` shoots each film as one page of frames, a frame for each half second. A reviewer can then read a film without playing it.
+
+</details>
+
+### The caves of Mythic Masters have people in them
+
+At the bottom of the first eight caves, a mining company keeps creatures in a pen. Beat the team of its crew and the pen opens. Then one of the cave people waits there and speaks to you.
+
+<details><summary>More</summary>
+
+The fight is the same team fight that the three factions use. After you win, you are still at the bottom of the cave, and the pen stays open in your save. The words and the teams are in `apps/mythic-masters/content/under-roads.json`. The game refuses a file that puts a sacred being in a pen or in a team.
+
+</details>
+
+### A game can answer questions about itself, with no internet
+
+`bun run compendium mythic-masters "how long can a flyer stay up"` gives the three best entries: what the game does, its story, its places, its creatures, and what its owner decided and when. It is for a person, or for an agent that starts work on the game.
+
+<details><summary>More</summary>
+
+- The entries are plain markdown in `apps/<game>/compendium/`. The format is at the top of `packages/util/src/compendium.ts`. Each entry has 120 words or fewer and points at its code or data.
+- Most of the Mythic Masters entries are written by a script from the game's own data (`facts.ts`): the rules, each creature, the regions, the story threads and the people. A number in an entry comes from the code, so it changes when the code changes.
+- A gap in the story is an `open` entry, a question for the owner. No one fills it with a guess.
+- `--check` finds a missing file, number or date. `--score` counts how often the right entry is in the first three. `--new` starts an empty one for a new game.
+- The search is word search (BM25) in `@rustybuns/util/bm25`. It has no server, no model and no cost, and it also runs in a page.
+
+</details>
+
+### The first ten minutes of Mythic Masters are easier to get into
+
+When you set out, you look down the road, and thus forward is the correct way. Your beasts walk at your sides and not in front of the camera. The first three keepers hold back while you learn, and so do the rivals of the first region. In your first fight only one card teaches you at a time. A person who only presses one button now wins most of the first fight. Near the first stone you can bind a wampus cat or a small teakettler. On a phone, you see almost all of your beast in a fight.
+
+<details><summary>More</summary>
+
+The foe stands off more, waits after it hits you and guards less, but its blows are as strong as before. After three keepers in the first region this stops. If your beast is very slow, the foe also comes a little nearer. The hodag's first fight thus takes about 25 seconds, not the full 99. `goEasy` and `KIND` in `apps/mythic-masters/src/opener.ts` hold the amounts. `bun scripts/first-fights.ts` measures them. A rival sends three creatures and you get no rest, so in the first region each rival also holds back, by `RIVAL_KIND`. A beginner who attacks and guards now beats the bus crew about 8 times in 10, not 1 in 10. `bun scripts/rival-fights.ts` measures this. On the page of starters, each beast fills its window and the button no longer covers the charts on a laptop.
 
 </details>
 
@@ -1141,6 +1195,18 @@ In Mythic Masters, the Valley of Mexico has things that only it has. You can wal
 <details><summary>More</summary>
 
 Each one stands near its own stone on the trail. `SPOTS` in `apps/mythic-masters/src/world/props.ts` says which stone, how many, and how far apart. The pyramid is 110 m across, and thus it is set into the canyon wall. A canal stands level on uneven ground, and the axolotls float at its water line. `mythicMasters.world.toProp("trajinera")` puts you in front of one.
+
+</details>
+
+### Skate all 64 national parks, on their real ground
+
+Every US national park is a skate park in Skate Tech Park, shaped from the real hills. The newest is Chiricahua in Arizona, where you ride up into the rock stacks and jump between them.
+
+<details><summary>More</summary>
+
+- Each park starts from 2 km of public height data round its best-known spot. `scripts/survey.ts` reads that ground and finds the flat places for a street line, a bowl and a rail.
+- Chiricahua's line, Up the Stacks, goes ramp, ledge, ramp, a gap between two stacks, and one long way down. A test rides it from end to end at three speeds.
+- The tall columns and balanced rocks are built in code (`scripts/stacks.ts`). They are solid, and they draw together with the ramps, so they add no draw calls of their own.
 
 </details>
 
@@ -1203,11 +1269,21 @@ In the chase, each system opens on a short film. You follow the Commander from o
 
 Your fleet hunts. In the first film it coasts in dark and edge on, from rock to rock, while an enemy searchlight passes over the deck. Then it fires from so far off that the first beam goes wide and has to be walked onto the target. Every shot leaves a turret, a rail or a missile bay on the ship.
 
-Ships take a pounding first. The shield goes, then the plating, and only then does a shot reach something that matters. Asteroids crack, crumble and spill dust.
+Ships take a pounding first. The shield goes, then the plating, and only then does a shot reach something that matters. A ship that breaks throws torn plate, bent beams and snapped pipes, and no two pieces match. Asteroids crack, crumble and spill dust.
 
 Each weapon has one job. Beams strip a shield, iron rods and missiles finish a ship that has none, and slow shells split the rock she hides behind. A ship has one or two reactors, so she can feed her shield, her drives or her guns, but not all three. In Dead Water, five fighters go into an old war's wreckage beside a black hole, with mines, lightning and solar flares.
 
 Watch them in a row at `/?film=the-war`. Any key skips. The lines are in `apps/fleet-commander/scenes/`, and [the README](apps/fleet-commander/README.md) says when each film plays.
+
+</details>
+
+### Fleet Commander has a battle about reading the enemy
+
+Press Alkatra. Their fighters guard a carrier in one of three ways, and you have three calls. Each call beats one kind of guard. Keep a wing or two at home, or their bombers can sink your carriers. The battle never stops, so you pick your next call while your wings rearm.
+
+<details><summary>More</summary>
+
+She jumps away after five minutes. Pick a carrier to see the three calls as drawings, or press 1, 2 or 3. Press 4 to change how many wings stay home. Their guard is drawn on their fighters. You can also grab any wing by hand. The rules are in [the design notes](apps/fleet-commander/DESIGN.md), under "The call".
 
 </details>
 
@@ -1228,6 +1304,16 @@ A hit on a shield flares blue on the side it came from. A hit on the hull throws
 <details><summary>More</summary>
 
 The picture and the sound use one rule for each hit, so they always agree. If your device asks for reduced motion, the view stays still. [The README](apps/fleet-commander/README.md) has the numbers.
+
+</details>
+
+### A lost ship in Fleet Commander breaks into her own pieces
+
+When a ship is lost, her own hull tears into three to five burnt pieces. They drift apart for a minute and a half, with small scraps in her side's colours. Before, every ship left the same grey triangles.
+
+<details><summary>More</summary>
+
+At most ten wrecks drift at once, and the oldest goes first. It is only the picture: no battle plays differently. [The README](apps/fleet-commander/README.md) says how it works.
 
 </details>
 
@@ -1278,9 +1364,21 @@ Walk out of Agent World's common town and twelve lands we built are always there
 
 </details>
 
+### There is a world under the world in Mythic Masters
+
+At the back of the show cave in region 8 is a rope, with a warm wind behind it. Go under the rope and through a room of purple crystal. You come out on a ledge above a hall so big that a forest grows in it, under a hole in the roof. Across a river, a town is built up the far wall, and its lamps are lit.
+
+<details><summary>More</summary>
+
+Find the show cave's tape first, and then the rope lets you by. Burr waits on the ledge and has a job for you: three of the town's lamps are out. Light them, and Granny Tallow gives you a tape. Three wild beasts live down there. The way back is the way you came, about three and a half minutes each way.
+
+The sun comes through the hole at the true hour. At noon it lights the forest, and at night only the lamps are left.
+
+</details>
+
 ### Mythic Masters opens in a saucer you can look into
 
-Start a new game and you wake up strapped to a chair in a saucer. Two aliens came for someone taller and hairier. They put you back in the woods and leave you a book.
+Start a new game and you wake up strapped to a chair in a saucer. Two aliens came for someone taller and hairier. They put you back in the woods and leave you a book. Standing still they are nearly people; when the saucer calls, they run.
 
 <details><summary>More</summary>
 
@@ -1291,6 +1389,16 @@ Start a new game and you wake up strapped to a chair in a saucer. Two aliens cam
 
 </details>
 
+### Climb a list of rivals, and play them against each other
+
+In Mythic Masters, the Book keeps a list of the people who want it, with the weakest first. There are eight steps, one in each region. Two groups stand on each step, and you must beat the leader of one. First you can tell one leader something about the other. The other leader then has one creature less, and remembers that you talked. The leader you told owes you a favour, and at the last step each favour makes the last team smaller.
+
+<details><summary>More</summary>
+
+The words and the teams are in `apps/mythic-masters/content/ladder.json`, and the rules are in `src/ladder.ts`. The game refuses a list that a player could not climb. The Compendium's Factions chapter shows the list. The Book's first page shows each pair that you have reached under Rivals, and you can follow it. See `docs/LADDER.md` in the app.
+
+</details>
+
 ### Come back to a saved game and know what to do next
 
 Open a saved journey and the game recaps it: where you are, the last thing that happened and the one thing to do now. That one thing stays on screen while you play.
@@ -1298,6 +1406,19 @@ Open a saved journey and the game recaps it: where you are, the last thing that 
 <details><summary>More</summary>
 
 - Mythic Masters works the objective out from the save alone with a pure function (`src/next.ts`), so a test can play it. The Book says the recap on a scrap of its paper and keeps the objective under the region's name, and a faint ink line on the map points at the stone. The line-up page says what bound cryptids are for, with a "use me for" line for each one. The words are in `content/next.json`.
+
+</details>
+
+### Qollab Studio: every page has one name
+
+Each page of Qollab Studio has one name, the same in the browser's tab, the bar, the menus and search: Lobby, Studio, Gear Room, Stage Builder, Live Show, QDAW, Q2Decks, Amps & Pedals, Circuit Lab, Speaker Builder and the rest. Signed in, home is the Green Room at `/green-room`. Signed out, it is the landing page at `/`. Old links still work, with everything after the `?` and the `#`.
+
+<details><summary>More</summary>
+
+- The list is `apps/fm-daw/src/page-names.ts`. A page that writes its own title fails the build or lint.
+- `/door`, `/door.html`, `/paths` and `/home` all go home. On the desktop app `/` is QDAW, so home is always `/green-room` there.
+- Eurorack Builder is in the menus now.
+- `test/page-names-journey.test.ts` opens every old address, signed out and signed in.
 
 </details>
 
@@ -1353,18 +1474,19 @@ Qollab Studio's Learn shows paths: Set up the gear (the 18-lesson course), Elect
 - The plates are small SVG drawings per lesson (`PLATE` in `apps/fm-daw/src/learn/plates.ts`), stand-ins until each is a still of the lesson's own figure. A path counts as finished when every lesson is in `lessons-done.ts`.
 - A path is data next to the course (`LEARN_PATHS` in `apps/fm-daw/src/paths.ts`): name, one-line why, level, subject, lesson groups, and `sits` (its place on the map, set by hand). A path with no lessons yet shows as a "coming soon" card, so a content PR only adds lessons.
 - The answers and the switch stay in the browser (`src/learn-view.ts`, read through a guard). `arrange()` ranks the paths and opens the best fit that has lessons. The board (`src/learn-board.ts`) is on the door's Learn shelf and the Green Room's Learn tab. The journey test is `test/learn-paths-journey.test.ts`.
-- The level select's Learn landing (`/door.html?menu=1#learn`) shows How it works too: a tile for each path with lessons (Solid-state physics, Electrical engineering, Computer engineering) and for each Explore track, each opening its first lesson with its lesson count. A concept lesson a flow step links to gets a tile under Stops on the walks. Cmd+K finds each path by name. The list is `HOW_IT_WORKS` in `apps/fm-daw/src/paths.ts`; the journey test is `test/door-how-it-works.test.ts`.
+- The level select's Learn landing (`/?menu=1#learn`) shows How it works too: a tile for each path with lessons (Solid-state physics, Electrical engineering, Computer engineering) and for each Explore track, each opening its first lesson with its lesson count. A concept lesson a flow step links to gets a tile under Stops on the walks. Cmd+K finds each path by name. The list is `HOW_IT_WORKS` in `apps/fm-daw/src/paths.ts`; the journey test is `test/door-how-it-works.test.ts`.
 
 </details>
 
-### Learn Sound and mixing: six lessons on a song you mix yourself
+### Learn Sound and mixing: twelve lessons on a song you mix yourself
 
-A Learn path about making a song clear: what a mix is, level and headroom, pan and width, the ear and frequency, EQ to cut, and EQ to shape. Each lesson opens on a figure that plays QDAW's own demo beat in four parts. You move the faders, clip it, pan it, find a ring and cut it, and hear every change in place. Then the maths, a worked example, problems, and a check on the real desk.
+A Learn path about making a song clear: what a mix is, level and headroom, pan and width, the ear and frequency, EQ to cut, EQ to shape, what a compressor does, compressing drums and a bass, reverb and depth, delay in time, buses and glue, and a finished mix on small speakers. Each lesson opens on a figure that plays QDAW's own demo beat in four parts. You move the faders, clip it, pan it, find a ring and cut it, flatten the hits and free them again, send the pad to the back of the room, play the mix on a phone, and hear every change in place. Then the maths, a worked example, problems, and a check on the real desk.
 
 <details><summary>More</summary>
 
 - The song is `demoProject()`, each part rendered by the desk's engine in a worker once a page (`mix-song.ts`, `mix-worker.ts` in `apps/fm-daw/src/learn/figures/`), about 1.5 s. The EQ, the pan law and the strip's three knobs are the desk's own (`TsEq`, `STRIP_SHAPE`).
-- `mixBench` (`mix-bench.ts`) is the frame the six figures share: a new figure says how to mix, draw and read. `mix-maths.ts` holds the numbers. The host's `data-mixed` says `baking` or `ready`.
+- `mixBench` (`mix-bench.ts`) is the frame the twelve figures share: a new figure says how to mix, draw and read. `mix-maths.ts` holds the numbers. The host's `data-mixed` says `baking` or `ready`.
+- The compressor with a threshold, ratio, attack and release (`squeeze`) and the room with a decay and a pre-delay (`roomed`) are the lessons' own small sums in `mix-maths.ts`. So are the echoes (`echoed`) and the phone (`onPhone`). The desk's own compressor is the Leveler and its reverb is Space, and the checks use those.
 - The numbers the lessons quote are checked against the song in `test/mix-maths.test.ts`. The journey is `test/mix-lessons-journey.test.ts`.
 
 </details>
@@ -1382,7 +1504,7 @@ Behind the Learn lessons is a library of electronics and computer engineering: o
 
 ### Qollab Studio on the desktop: every room that works without the internet
 
-The desktop app has all of Qollab Studio's pages, not only QDAW: the front door, Learn and the course, Q Builder, Q Amp, the gear room, the studio builder and the jam room, the decks, the speaker plans, the Eurorack builder and the Tour. Your work is kept on your computer. What needs the internet stays online only: signing in, friends, parties, a live set's listen link and the shared seshes.
+The desktop app has all of Qollab Studio's pages, not only QDAW: the landing page, Learn and the course, Q Builder, Q Amp, the gear room, the studio builder and the jam room, the decks, the speaker plans, the Eurorack builder and the Tour. Your work is kept on your computer. What needs the internet stays online only: signing in, friends, parties, a live set's listen link and the shared seshes.
 
 <details><summary>More</summary>
 
@@ -1414,7 +1536,7 @@ The Studio lane is now called **Build**, and it opens like a game's level select
 
 <details><summary>More</summary>
 
-- It is on the front door (**Pick your room** in the Build lane), on the level select's Build page, and first on the Green Room's **Build** tab. That tab took in the old Studio tab, so your tools and the things you made are under it.
+- It is on the landing page (**Pick your room** in the Build lane), on the level select's Build page, and first on the Green Room's **Build** tab. That tab took in the old Studio tab, so your tools and the things you made are under it.
 - What you add stands on clear floor, never in a wall, on another instrument or in the doorway. In a small room with no space left, it says so.
 - The picker is `apps/fm-daw/src/build-start.ts`; what goes in a room is `outfit` in `src/studio/setup.ts`, on the studio builder's own edits. A setup is saved as a design, so Stage Builder opens it too. The lane's id is still `studio`, so old links work. The test is `test/build-start-journey.test.ts`.
 - **Take it live** needs an eqosys sign-in. The doors open when you walk in, so a guest who is early waits. If it stops half way it says so, and pressing again finishes the same event. It is in `apps/fm-daw/src/studio/take-live.ts`, and the test is `test/take-live-journey.test.ts`.
@@ -1423,7 +1545,7 @@ The Studio lane is now called **Build**, and it opens like a game's level select
 
 ### QDAW: just record
 
-For someone who wants only the DAW. QDAW's Start card asks what you play: **Guitar or mic**, **Synth** or **MIDI keyboard**. One press turns the sound on and puts you on a free track, ready to record. A guitar's input opens and you hear it through the track's amp. A synth plays on the letter keys, and a MIDI keyboard plays as soon as it is plugged in. R records. Every desk is a shared sesh, so **Copy the link** brings friends in to play along live. The front door's **Just record** row (and the Studio level's) opens a new sesh with that pick ready.
+For someone who wants only the DAW. QDAW's Start card asks what you play: **Guitar or mic**, **Synth** or **MIDI keyboard**. One press turns the sound on and puts you on a free track, ready to record. A guitar's input opens and you hear it through the track's amp. A synth plays on the letter keys, and a MIDI keyboard plays as soon as it is plugged in. R records. Every desk is a shared sesh, so **Copy the link** brings friends in to play along live. The landing page's **Just record** row (and the Studio level's) opens a new sesh with that pick ready.
 
 <details><summary>More</summary>
 
@@ -1451,7 +1573,9 @@ Every QDAW track has a **Stack**: amps and effects in a row, in any order, with 
 
 - Notes, recorded audio and your live guitar all go through the stack, and a bounce plays it in the same order.
 - Projects saved with one amp or one effect on a track open with it already in the stack.
-- Not yet: a desktop plugin's own sound (CLAP, VST3, Audio Units) skips the stack, and the 3D studio plays only the first amp in it.
+- The 3D studio plays the whole stack too, for the track and for a guitar plugged into it. A web plugin from a site you haven't allowed is passed by there, and the status line says so: allow it in QDAW. The journey test is `apps/fm-daw/test/studio-stack-journey.test.ts`.
+- A friend who doesn't have a track's plugin hears it from you, with the track's Shape, pan and Space reverb.
+- Not yet: a desktop plugin's own sound (CLAP, VST3, Audio Units) skips the stack.
 - Built in `apps/fm-daw/src/stack.ts`, `src/ui/stack-pump.ts` and `src/ui/StackPanel.tsx`; the journey test is `apps/fm-daw/test/stack-journey.test.ts`.
 
 </details>
@@ -1462,25 +1586,26 @@ Every QDAW track has a **Stack**: amps and effects in a row, in any order, with 
 
 <details><summary>More</summary>
 
-- 19 pedals: fuzz, drive, compressor, wah, chorus, tape echo, spring reverb and more. Click a pedal for its knobs, or its footswitch to turn it off.
+- 21 pedals: fuzz, drive, compressor, wah, chorus, tape echo, spring reverb and more. Click a pedal for its knobs, or its footswitch to turn it off.
+- **Exciter** and **Leveler**, two studio effects for any track: press **+**, then pick one under Studio effects. The Exciter adds new sparkle above the point you set with Tune. The Leveler is a light-driven compressor: it lets go of a short hit fast and a long phrase slowly, so a voice or a bass sits at one level. Both work on a pedalboard too.
 - Pedals next to an amp are wired straight into it, so a boost really does push the amp harder.
 - **Your own circuit:** a tscircuit board on Q Amp's bench goes on a pedalboard as a pedal, with a knob for each pot. It is saved in the song, so everyone in the sesh hears it.
 - **A web plugin inside the amp:** open QAmps and add one after the preamp and before the power tubes, with pedalboards on either side of it.
 - Save a pedalboard or an amp by name and put it on another track. Signed in, it's saved to your account: it is in the **+** menu on your other computers, and on a shelf in the Green Room. Signed out, it stays in this browser.
-- **QPedals & QAmps** on the front door opens it. Q Amp's own page is still there for the lessons.
-- Not yet: the 3D studio plays the first amp without its pedals.
+- **Amps & Pedals** on the landing page opens it. Q Amp's own page is still there for the lessons.
+- The Exciter and the Leveler are in `packages/gear/src/circuit/outboard.ts`. They keep a stereo track's left and right apart, as every pedalboard with no amp on its track does, live and in the bounce; the Leveler turns both sides down together. A mono sound costs what it did, a stereo one twice that.
 - Built in `apps/fm-daw/src/amp/pedals.ts`, `src/amp/stack-rig.ts`, `src/amp/own-circuit.ts`, `src/ui/PedalsWindow.tsx` and `src/ui/AmpWindow.tsx`; the journey tests are `apps/fm-daw/test/qpedals-journey.test.ts` and `qpedals-own-journey.test.ts`.
 
 </details>
 
 ### QDAW: Perform, in three layers
 
-Perform plays many tracks at once, and each control sits where it acts. On top, one stutter for the whole song, with its V B N M keys printed. Then a card per track: a pad labelled Wobble (up) and Bright (across), four studio knobs with their values, and a stutter for that track alone. At the bottom, a strip named for the selected track: a spring bend wheel, the wobble rate, the moves Rec kept and MIDI learn.
+Perform plays many tracks at once, and each control sits where it acts. On top, one stutter for the whole song, with its V B N M keys printed. Then a card per track: a pad labelled Wobble (up) and Bright (across), three studio knobs with their values (Tone, Space, Level), and a stutter for that track alone. At the bottom, a strip named for the selected track: a spring bend wheel, the wobble rate, the moves Rec kept and MIDI learn.
 
 <details><summary>More</summary>
 
 - On an FM voice the pad's across moves the track's low-pass, so it does something on every track (on an analog voice, the filter's cutoff).
-- The knobs are the Mixer tab's mocha knobs (`src/room/desk.ts` geometry, `desk-knob.css`). Cut and Thin stay two knobs for now.
+- The knobs are the Mixer tab's mocha knobs (`src/room/desk.ts` geometry, `desk-knob.css`). **Tone** is flat at twelve o'clock: left makes the track darker, right makes it thinner.
 - The bend wheel springs back to the middle on release; half its height is an octave.
 - Built in `apps/fm-daw/src/ui/Perform.tsx`; the journey test is `apps/fm-daw/test/perform-columns-journey.test.ts`.
 
@@ -1526,7 +1651,7 @@ QDAW's **Kit** menu has three new kits: **808** (kick, snare, hat, clap, cowbell
 
 ### QDAW: 808 knobs on the 808 and 909 sounds
 
-A drum track with an 808 or 909 drum has the old machine's knobs above its patch. The kick has **Tune**, **Decay** and **Tone** (the click). The snare has **Tune**, **Tone** and **Snappy**. The hats and the ride have **Decay** and **Tone**. **808 bass** has **Tune**, **Length** and **Drive**. **808 glide** has **Length**, **Glide** and **Drive**. Accent is the step's velocity (X in the groove).
+A drum track with an 808 or 909 drum has the old machine's knobs above its patch. The kick has **Tune**, **Decay** and **Tone** (the click). The snare has **Tune**, **Tone** and **Snappy**. The hats and the ride have **Decay** and **Tone**. **808 bass** has **Tune**, **Length** and **Drive**. **808 glide** has **Length**, **Glide** and **Drive**. Accent is the step's velocity (X in the groove). One move of a knob is one undo, also when you stop in the middle of a drag.
 
 <details><summary>More</summary>
 
@@ -1595,9 +1720,11 @@ Chat used to sit at the foot of the people panel. Now it has its own button besi
 
 <details><summary>More</summary>
 
-- `apps/fm-daw/src/studio/chat-box.ts` and `chat-box.css`. The lines are the room's own (`src/chat.ts`), the same ones QDAW shows.
+- `apps/fm-daw/src/studio/chat-box.ts` and `chat-box.css`. The lines are the room's own (`src/chat.ts`).
+- QDAW mounts the same box (`src/ui/RoomChat.tsx`). There it also has your name at the top, and your profile keeps its height, and whether it is wide or open.
+- Whoever opened the sesh first can delete a line for everyone, in both places. The line keeps its place, marked deleted.
 - The people panel (`src/studio/social.ts`) keeps the room's link, who is here and your friends.
-- `test/social-hear.test.ts` types on a phone and reads on a laptop, through the real World.
+- `test/social-hear.test.ts` types on a phone and reads on a laptop, through the real World. `test/sesh-strip-journey.test.ts` does the same in QDAW.
 
 </details>
 
@@ -1625,21 +1752,35 @@ QDAW's editor has three tabs over it. **Notes** is the piano roll: a note goes e
 
 </details>
 
+### The face you make is the face in the room
+
+The character maker and Qollab Studio's rooms show the same person. Pick a face shape, eyes, brows, a nose or a mouth, move a slider, and the 3D figure changes with it. The shapes are pushed far enough to see across a room. What the 3D body can't wear yet says **soon**.
+
+<details><summary>More</summary>
+
+- `avatarBody(avatar, seed)` in `packages/models/src/human.ts` builds the person: the maker (`picker.ts`), the rooms, the menu's crowd and the trailer all use it. The seed only sets how someone stands. The face and the eye colour come from the avatar.
+- A face has an optional `cast` (`Cast`, same file): shares and centimetres past a measured face. A face with none is the mesh it always was, so other games' people don't change.
+- At low graphics a room's floor lights the people only, not the walls or gear: `floorLight(renderer)` in the same file, set by `dress` in `apps/fm-daw/src/studio/look.ts`. Without it a dark band crosses every face, because all the lamps are overhead. The test is `apps/fm-daw/test/low-room-faces.test.ts`.
+- `wearsAsIs(part, choice)` says what the body wears itself. Facial hair, glasses, blush and freckles show on the 2D card only. Skin colour never changes a shape.
+- To look: `packages/models/scratch/humans/serve.ts`, then `__humans.view("heads")` and `__humans.cast([{ nose: "pointy" }, { nose: "wide" }])`. The tests are `packages/models/test/human.test.ts` and `apps/fm-daw/test/maker-and-room.test.ts`.
+
+</details>
+
 ### Qollab people are painted, and never stand still
 
 The people in Qollab Studio's rooms, the trailer and the menu are drawn like a comic over their real shapes: flat bands of light, cool violet shade, a warm line on skin where light turns, halftone in the dark and an ink line round them. Standing about, they breathe, look around and shift their weight.
 
 <details><summary>More</summary>
 
-- `paintedLook(h)` in `packages/models/src/human.ts` swaps in the painted material and adds the ink line (a second skinned mesh on the same bones). The bands go by how much of the light comes straight from a lamp, so they hold in a dim room and a bright one. Other apps' people (park hide and seek) keep the plain look unless they call it.
-- `HEROES` in the same file has five heroic builds (lean and tall, slim, broad and burly, compact and wiry, heavy-set). Each is a `Build` with a `style`: numbers that push the measured body further, on the same mesh and joints. A build with no `style` is the body it always was. Fleet Commander's cast wear them (`apps/fleet-commander/src/story/crew.ts`), and `bun run wardrobe lineup` shows them side by side. The test is `packages/models/test/human-heroes.test.ts`.
+- `paintedLook(h)` in `packages/models/src/human.ts` swaps in the painted material and adds the ink line (a second skinned mesh on the same bones). The bands go by how much of the light comes straight from a lamp, so they hold in a dim room and a bright one. Skin's light is also held to a range that follows how light the skin is, so the palest doesn't burn white under strong lamps and the darkest still shows a face in a dim room (#8647); hair and brows stop short of a dark skin's brightness. `paintedSkin(material)` puts the same skin on the studio's hands. The test is `apps/fm-daw/test/skin-light.test.ts`: every skin on offer, drawn from lights out to twenty times a room's light, and its face's pixels read back. Other apps' people (park hide and seek) keep the plain look unless they call it.
+- `HEROES` in the same file has five heroic builds (lean and tall, slim, broad and burly, compact and wiry, heavy-set). Each is a `Build` with a `style`: numbers that push the measured body further, on the same mesh and joints. A build with no `style` is the body it always was. Fleet Commander's cast wear them (`apps/fleet-commander/src/story/crew.ts`), each in a stance and with the beard, scar or glasses their line in `wardrobe.json` names, and `bun run wardrobe lineup` shows them side by side. `cut` in a `style` also shapes the arm's muscles. The test is `packages/models/test/human-heroes.test.ts`.
 - The idle life is in the walk (`Gait`) for every human: it fades out as the figure walks, crouches or sits, and it is seeded, so a still for a picture is the same each time. The test is `packages/models/test/human-alive.test.ts`.
 
 </details>
 
 ### The Qollab Studio Tour: Quantum to stage
 
-The Tour is a set of pages that show Qollab Studio to someone new, one page for each thing it offers, with live demos inside. The first page, "Quantum to stage", goes from one electron to a band in a room in one scroll: the zoom from a pedal down to one electron, an electron drifting in a wire, an atom's shells, doped silicon, a PN junction you bias, a transistor that amplifies, a gain stage you turn up until it clips (Play to hear it), Q Dist block by block, and a speaker cone pushing air. Each stop says what you see and why it matters, and links to its lesson. The page ends with who it's for and "Walk in and play" into the studio. Open it from "Take the Tour" on the Learn board or Cmd+K on the front door. Under the hero, a trailer zooms from one electron out to a player in the studio and on to a festival-size live stage at the Desert Gathering. Then the stage, the player and the crowd stay put while the ground turns under them like a lazy susan, through real national park ground (dunes, a canyon rim, a volcano's crater), and each place is bigger and wilder. It is scored with Qollab Studio's own instruments: tap Play to hear it.
+The Showcase is a set of pages that show Qollab Studio to someone new, one page for each thing it offers, with live demos inside. The first page, "Quantum to stage", goes from one electron to a band in a room in one scroll: the zoom from a pedal down to one electron, an electron drifting in a wire, an atom's shells, doped silicon, a PN junction you bias, a transistor that amplifies, a gain stage you turn up until it clips (Play to hear it), Q Dist block by block, and a speaker cone pushing air. Each stop says what you see and why it matters, and links to its lesson. The page ends with who it's for and "Walk in and play" into the studio. Open it from "Take the Tour" on the Learn board or Cmd+K on the landing page. Under the hero, a trailer zooms from one electron out to a player in the studio and on to a festival-size live stage at the Desert Gathering. Then the stage, the player and the crowd stay put while the ground turns under them like a lazy susan, through real national park ground (dunes, a canyon rim, a volcano's crater), and each place is bigger and wilder. It is scored with Qollab Studio's own instruments: tap Play to hear it.
 
 <details><summary>More</summary>
 
@@ -1653,7 +1794,7 @@ The Tour is a set of pages that show Qollab Studio to someone new, one page for 
 
 ### The Qollab Studio Tour: Every dimension
 
-The Tour page "Every dimension" plays one guitar riff and shows it five ways at once: the wave on a scope, its pitches as bars, the current through a distortion pedal's clipping diodes, a 3D room where a speaker pushes rings of air, and two avatars, you on guitar and a friend nodding to the beat. Each view has a switch. Turn up Drive and watch all five change on the same note; tap Play the riff to hear it. Below the hero, one stop goes deeper on each view with a Learn toy and a link to its lesson, and the page ends in the jam room.
+The Showcase page "Every dimension" plays one guitar riff and shows it five ways at once: the wave on a scope, its pitches as bars, the current through a distortion pedal's clipping diodes, a 3D room where a speaker pushes rings of air, and two avatars, you on guitar and a friend nodding to the beat. Each view has a switch. Turn up Drive and watch all five change on the same note; tap Play the riff to hear it. Below the hero, one stop goes deeper on each view with a Learn toy and a link to its lesson, and the page ends in the jam room.
 
 <details><summary>More</summary>
 
@@ -1664,7 +1805,7 @@ The Tour page "Every dimension" plays one guitar riff and shows it five ways at 
 
 ### The Qollab Studio Tour: Stack it
 
-The Tour page "Stack it" lets you wire a speaker stack and then stand in front of it. Pick a box, one to four of them, series or parallel, on the tube head or the rack amp. The load, the watts, each box's share, the power from the wall and the heat change as you wire it, and a wrong load goes quiet with a warning. Turn the master, slide where you stand from 1 m to 40 m, and tap Play the riff: the level at your spot, how late the sound arrives and how long your ears would last there change as you walk back. The stops between go through the speaker as a load, wiring a stack, the tube output stage, power amp classes, and rails and heat, each a Learn figure with its lesson. The page ends in the Event Planner.
+The Showcase page "Stack it" lets you wire a speaker stack and then stand in front of it. Pick a box, one to four of them, series or parallel, on the tube head or the rack amp. The load, the watts, each box's share, the power from the wall and the heat change as you wire it, and a wrong load goes quiet with a warning. Turn the master, slide where you stand from 1 m to 40 m, and tap Play the riff: the level at your spot, how late the sound arrives and how long your ears would last there change as you walk back. The stops between go through the speaker as a load, wiring a stack, the tube output stage, power amp classes, and rails and heat, each a Learn figure with its lesson. The page ends in the Event Planner.
 
 <details><summary>More</summary>
 
@@ -1675,7 +1816,7 @@ The Tour page "Stack it" lets you wire a speaker stack and then stand in front o
 
 ### The Qollab Studio Tour: Decks
 
-The Tour page "Decks" shows how a DJ mix works, with two decks you drive on the page. Each deck plays one of the studio decks' demo tracks, and the beat finder hears 124 and 128 BPM. Both tracks scroll past one playhead with their beats marked, so you can see them drift apart. Move B's tempo fader, nudge it, or press Sync B to A, and the middle shows how many milliseconds apart the kicks land. Slide the crossfader (Smooth or Cut), swap the lows and highs between decks, and jump on B's hot cues at bars 1, 5 and 9 without losing the beat. Nothing plays until you tap Play the decks. The page ends in the decks' guided "Mix two tracks" lesson.
+The Showcase page "Decks" shows how a DJ mix works, with two decks you drive on the page. Each deck plays one of the studio decks' demo tracks, and the beat finder hears 124 and 128 BPM. Both tracks scroll past one playhead with their beats marked, so you can see them drift apart. Move B's tempo fader, nudge it, or press Sync B to A, and the middle shows how many milliseconds apart the kicks land. Slide the crossfader (Smooth or Cut), swap the lows and highs between decks, and jump on B's hot cues at bars 1, 5 and 9 without losing the beat. Nothing plays until you tap Play the decks. The page ends in the decks' guided "Mix two tracks" lesson.
 
 <details><summary>More</summary>
 
@@ -1698,7 +1839,7 @@ A Tour page about an amp's voice: soft and hard clipping, the tone stack, and th
 
 ### The Qollab Studio Tour: Build the pedal you played
 
-The Tour page "Build the pedal you played" starts with Q Dist as a pedal on the floor: two knobs, an LED and a footswitch, with a scope of the guitar going in and the sound coming out. Tap Play the riff, stomp it on and off, and turn Drive up until the tops go flat. Then the page opens the same pedal: its schematic turning into a netlist and a board, the signal traced block by block, the copper laid net by net, the parts list lit on the board, the factory files drawn one command at a time, and a meter checking the board before power. It ends in Q Builder, where you can change Q Dist and download its kit.
+The Showcase page "Build the pedal you played" starts with Q Dist as a pedal on the floor: two knobs, an LED and a footswitch, with a scope of the guitar going in and the sound coming out. Tap Play the riff, stomp it on and off, and turn Drive up until the tops go flat. Then the page opens the same pedal: its schematic turning into a netlist and a board, the signal traced block by block, the copper laid net by net, the parts list lit on the board, the factory files drawn one command at a time, and a meter checking the board before power. It ends in Q Builder, where you can change Q Dist and download its kit.
 
 <details><summary>More</summary>
 
@@ -1735,7 +1876,7 @@ Every pedal in Qollab Studio is built like a die-cast stomp box. The case has ro
 
 ### The Qollab Studio Tour: Wait, is that your robot?
 
-The Tour page "Wait, is that your robot?" is a jam with a robot drummer, a friend on bass and you. The robot is the desk's own drum machine: pick one of its six grooves and the beat and the tempo change. Tap Play with the band, then tap five pads along with it. Each tap is kept, and from the next time round the robot plays your phrase back, pulled onto its beat by the desk's own Quantize as hard as the Pull slider says. The picture shows each note where you played it and where the robot plays it, and the readout says how far off the beat it was before and after, in milliseconds. Every seat is a switch, so you can hear what each player adds. The stops go through the robot's grooves, the pull on a loose phrase someone already played, you and a friend without the robot, the studio's avatars in a 3D room, and the notes a robot plays as MIDI. The robot has no body in the room yet: a robot avatar look is #7544. The page ends at the desk.
+The Showcase page "Wait, is that your robot?" is a jam with a robot drummer, a friend on bass and you. The robot is the desk's own drum machine: pick one of its six grooves and the beat and the tempo change. Tap Play with the band, then tap five pads along with it. Each tap is kept, and from the next time round the robot plays your phrase back, pulled onto its beat by the desk's own Quantize as hard as the Pull slider says. The picture shows each note where you played it and where the robot plays it, and the readout says how far off the beat it was before and after, in milliseconds. Every seat is a switch, so you can hear what each player adds. The stops go through the robot's grooves, the pull on a loose phrase someone already played, you and a friend without the robot, the studio's avatars in a 3D room, and the notes a robot plays as MIDI. The robot has no body in the room yet: a robot avatar look is #7544. The page ends at the desk.
 
 <details><summary>More</summary>
 
@@ -1746,7 +1887,7 @@ The Tour page "Wait, is that your robot?" is a jam with a robot drummer, a frien
 
 ### The Qollab Studio Tour: One account, every room.
 
-The Tour page "One account, every room." is a map of every place in Qollab Studio you can walk into: each app and each How it works path, as doors under Learn, Build and Event. Tap a door to read what's behind it and open it. Play the map walks every door with a note each. Most doors open signed out. The two rooms you share with other people, the Playground and The Event, show a lock, and Show signed in opens both at once, as one eqosys sign-in does. Next, the Green Room's column is shown on a phone and a laptop: open or star an app on one, and the other follows, because the layout is kept on your account. Then the page walks into a jam (the 3D room), a lesson (the amp, heard as you turn its gain) and an event (a stack on a stage). It ends at the front door.
+The Showcase page "One account, every room." is a map of every place in Qollab Studio you can walk into: each app and each How it works path, as doors under Learn, Build and Event. Tap a door to read what's behind it and open it. Play the map walks every door with a note each. Most doors open signed out. The two rooms you share with other people, the Playground and The Event, show a lock, and Show signed in opens both at once, as one eqosys sign-in does. Next, the Green Room's column is shown on a phone and a laptop: open or star an app on one, and the other follows, because the layout is kept on your account. Then the page walks into a jam (the 3D room), a lesson (the amp, heard as you turn its gain) and an event (a stack on a stage). It ends at the landing page.
 
 <details><summary>More</summary>
 
@@ -1758,7 +1899,7 @@ The Tour page "One account, every room." is a map of every place in Qollab Studi
 
 ### The Qollab Studio Tour: What is a sound?
 
-The Tour page "What is a sound?" follows a sound from the air into a computer and back out. A speaker cone pushes the air into waves. A microphone turns the air into a voltage, and a speaker turns it back. Your ear hears loudness in steps of ten. A converter measures the sound many times a second and rounds each measurement to a level. At the top, tap Play the riff and you hear a guitar riff stored as 48,000 numbers a second at 16 bits. Drag Sample rate and Bits down and it turns harsh, out of tune, then gritty. Later stops let you hear too few bits on their own, and smoothing the steps on the way back out. It ends in the Explore sound lessons. Open it at `/tour.html?page=what-is-a-sound` or from the Tour's index.
+The Showcase page "What is a sound?" follows a sound from the air into a computer and back out. A speaker cone pushes the air into waves. A microphone turns the air into a voltage, and a speaker turns it back. Your ear hears loudness in steps of ten. A converter measures the sound many times a second and rounds each measurement to a level. At the top, tap Play the riff and you hear a guitar riff stored as 48,000 numbers a second at 16 bits. Drag Sample rate and Bits down and it turns harsh, out of tune, then gritty. Later stops let you hear too few bits on their own, and smoothing the steps on the way back out. It ends in the Explore sound lessons. Open it at `/tour.html?page=what-is-a-sound` or from the Tour's index.
 
 <details><summary>More</summary>
 
@@ -1770,7 +1911,7 @@ The Tour page "What is a sound?" follows a sound from the air into a computer an
 
 ### The Qollab Studio Tour: Built by a room full of agents
 
-The Tour page "Built by a room full of agents." shows how Qollab Studio is made: AI agents at desks, one pull request each, from the repo's real history. Watch the day the Tour was built on the office floor: a seat is taken when its PR opens, and the desk lights and drops onto main when it merges. Watch one real PR (#7546, the robot page) go green, check by check, until it merges at 9:39. Then see the engine under it all, the app on RustyBuns' packages on Bun and Vite, with real file counts. Drag the clock to any moment, or tap Hear it and the history plays as a tune: a tap for each PR that opens, a note for each check that passes, a chord for each merge. Then play what that PR shipped (the robot drummer) and the amp every room shares. The page ends at the public repo.
+The Showcase page "Built by a room full of agents." shows how Qollab Studio is made: AI agents at desks, one pull request each, from the repo's real history. Watch the day the Tour was built on the office floor: a seat is taken when its PR opens, and the desk lights and drops onto main when it merges. Watch one real PR (#7546, the robot page) go green, check by check, until it merges at 9:39. Then see the engine under it all, the app on RustyBuns' packages on Bun and Vite, with real file counts. Drag the clock to any moment, or tap Hear it and the history plays as a tune: a tap for each PR that opens, a note for each check that passes, a chord for each merge. Then play what that PR shipped (the robot drummer) and the amp every room shares. The page ends at the public repo.
 
 <details><summary>More</summary>
 
@@ -1781,7 +1922,7 @@ The Tour page "Built by a room full of agents." shows how Qollab Studio is made:
 
 ### The Qollab Studio Tour: Practice room
 
-The Tour page "Practice room." is four friends in one room from four places for an hour, with the jam room's shared clock shown live. You make the room, so your computer keeps the beat. Three friends walk in from across town, two cities over and over the sea, and each one's computer clock starts seconds off. You watch their pings travel and their error fall to a few milliseconds. Then a bar of clicks counts you in and the band plays. You pick how you hear the others: a loop late (on the beat, one loop behind), at the desk (the whole band lined up 150 ms behind) or as it comes (the far friend late). With the shared clock off, each friend counts from their own computer's time and the count-in lights scatter. The stops go through the invite link, joining, the count-in with and without the clock, the three ways to listen, and the studio's 3D room. The page ends in a practice room of your own, with no sign-in.
+The Showcase page "Practice room." is four friends in one room from four places for an hour, with the jam room's shared clock shown live. You make the room, so your computer keeps the beat. Three friends walk in from across town, two cities over and over the sea, and each one's computer clock starts seconds off. You watch their pings travel and their error fall to a few milliseconds. Then a bar of clicks counts you in and the band plays. You pick how you hear the others: a loop late (on the beat, one loop behind), at the desk (the whole band lined up 150 ms behind) or as it comes (the far friend late). With the shared clock off, each friend counts from their own computer's time and the count-in lights scatter. The stops go through the invite link, joining, the count-in with and without the clock, the three ways to listen, and the studio's 3D room. The page ends in a practice room of your own, with no sign-in.
 
 <details><summary>More</summary>
 
@@ -1792,7 +1933,7 @@ The Tour page "Practice room." is four friends in one room from four places for 
 
 ### The Qollab Studio Tour: Bedroom to the big stage
 
-The Tour page "Bedroom to the big stage" plays one song in four of the studio's rooms: a small carpeted room for a bedroom, the live room, the TV sound stage and an open-air festival field. Tap Play the song and switch rooms while it plays. You see the room from above with the band, the speakers, the crowd and you, plus bars for how long the room keeps ringing. Slide where you stand and how many people are in. Indoors the walls hold the level up wherever you stand. Outside there are no walls, so you hear only the stacks, and the level falls 6 dB each time you double the distance. A crowd soaks up sound, so a full room rings shorter, and you hear them talk. The live room, sound stage and festival stops each link into that room in the studio. The last stop is "Stack it"'s stage, for how loud it is at the back. The page ends in the studio builder.
+The Showcase page "Bedroom to the big stage" plays one song in four of the studio's rooms: a small carpeted room for a bedroom, the live room, the TV sound stage and an open-air festival field. Tap Play the song and switch rooms while it plays. You see the room from above with the band, the speakers, the crowd and you, plus bars for how long the room keeps ringing. Slide where you stand and how many people are in. Indoors the walls hold the level up wherever you stand. Outside there are no walls, so you hear only the stacks, and the level falls 6 dB each time you double the distance. A crowd soaks up sound, so a full room rings shorter, and you hear them talk. The live room, sound stage and festival stops each link into that room in the studio. The last stop is "Stack it"'s stage, for how loud it is at the back. The page ends in the studio builder.
 
 <details><summary>More</summary>
 
@@ -1807,7 +1948,7 @@ The Tour page "Bedroom to the big stage" plays one song in four of the studio's 
 
 ### The Qollab Studio Tour: Quantum, honestly.
 
-The Tour page "Quantum, honestly." is for the curious: the quantum rules under every pedal, each with a live picture and an honest "okay, but why?" answer. The hero is an electron at a wall it can't climb. Tap Listen and 400 electrons a second hit the wall, and each one that tunnels through is a click. Make the wall 0.5 nm thicker and the crackle drops to almost nothing, because the chance falls exponentially. The stops cover levels splitting into bands, the gap in a metal, silicon and diamond, why chips are silicon and not copper, tunnelling, and a Zener diode breaking down. The page ends at the energy bands lesson. Open it at `/tour.html?page=quantum-honestly` or from the Tour's index.
+The Showcase page "Quantum, honestly." is for the curious: the quantum rules under every pedal, each with a live picture and an honest "okay, but why?" answer. The hero is an electron at a wall it can't climb. Tap Listen and 400 electrons a second hit the wall, and each one that tunnels through is a click. Make the wall 0.5 nm thicker and the crackle drops to almost nothing, because the chance falls exponentially. The stops cover levels splitting into bands, the gap in a metal, silicon and diamond, why chips are silicon and not copper, tunnelling, and a Zener diode breaking down. The page ends at the energy bands lesson. Open it at `/tour.html?page=quantum-honestly` or from the Tour's index.
 
 <details><summary>More</summary>
 
@@ -1819,7 +1960,7 @@ The Tour page "Quantum, honestly." is for the curious: the quantum rules under e
 
 ### The Qollab Studio Tour: The whole chain on one page
 
-The Tour page "The whole chain on one page" is the front door of the Tour: one zoomable map from a single electron to a crowd at a festival. It has eleven stops along the way: an electron, an atom, silicon, a junction, a transistor, a circuit, a board, a pedal, an amp and a stack, a room, and the crowd. Each stop holds every Tour page and every Learn lesson about that size of thing, and each one is a link. Drag the map, pinch it or use the buttons to zoom, and tap a stop's name to fly into it. Zoomed out, a stop shows its name and how many pages and lessons it holds. An electron runs along the path, and Play the chain makes a note at each stop as it passes. The note starts as a plain tone at the electron and grows richer up to the crowd, where a cheer joins in. Nothing plays before that tap. Below the map, five stops show the same chain live: the zoom down to one electron, the pedal you stomp, one riff seen five ways, a song in a bedroom and on a festival field, and every door one account opens. The page ends at "Quantum to stage". Open it at `/tour.html?page=whole-chain` or as the first card on the Tour's index.
+The Showcase page "The whole chain on one page" is the front door of the Tour: one zoomable map from a single electron to a crowd at a festival. It has eleven stops along the way: an electron, an atom, silicon, a junction, a transistor, a circuit, a board, a pedal, an amp and a stack, a room, and the crowd. Each stop holds every Tour page and every Learn lesson about that size of thing, and each one is a link. Drag the map, pinch it or use the buttons to zoom, and tap a stop's name to fly into it. Zoomed out, a stop shows its name and how many pages and lessons it holds. An electron runs along the path, and Play the chain makes a note at each stop as it passes. The note starts as a plain tone at the electron and grows richer up to the crowd, where a cheer joins in. Nothing plays before that tap. Below the map, five stops show the same chain live: the zoom down to one electron, the pedal you stomp, one riff seen five ways, a song in a bedroom and on a festival field, and every door one account opens. The page ends at "Quantum to stage". Open it at `/tour.html?page=whole-chain` or as the first card on the Tour's index.
 
 <details><summary>More</summary>
 
@@ -2064,19 +2205,41 @@ The Electrical engineering path reaches the gear you play, with five lessons: wh
 
 </details>
 
-### Evenings beside the trail
+### See what we are doing, and pick one
 
-In Mythic Masters, five small stories now wait beside the trail, and each one takes about five minutes. You watch for odd lights from a fire tower. You flood a cranberry bog. You settle a feud, rebuild a wooden hodag for a fair, and carry a canoe on your head. Each story leaves something behind that stays on your map.
+In Mythic Masters, the Book's first page now sorts everything you can do into five kinds: Story, Rivals, Side, Hunt and Catch. Tap one, and the line on the trail and the mark on the map point at it. Tap a creature you do not have, and you start to track it. The hunt starts where you stand and goes to the nearest one. At each sign you see its footprints and something it left. Each sign is closer to the creature than the last, and makes the ring on your map smaller. If you meet the creature inside the ring, it is a little easier to bind. When you bind it, the Book says the hunt is done.
 
 <details><summary>More</summary>
 
-A story opens when you reach its part of the trail. A gold mark on the map shows where it starts, and the line under the region's name says what to do next. Some steps have an order, some wait for dark, and four of the stories have a fight. A lost fight waits for you to try again. The words are in `content/evenings.json`. Agents use `mythicMasters.evenings`.
+- Each line says what to do, where it is, how far off it is and what you get. The nearest come first. When you finish something, the Book says in one line what that opened.
+- `src/quests.ts` reads the list from the save and keeps no copy of any quest's state. `src/world/tracks.ts` holds the hunts: a real den, up to three signs and a ring that goes round every den it could still be. The dens include the creatures that live beside the trail. The words are in `content/quests.json`. Agents use `mythicMasters.doing`.
+- In the Pine Barrens the Second Opinion now turn up right after your first won fight.
+
+</details>
+
+### Tools of the road
+
+In Mythic Masters, you now carry two tools that change where you can go. Wren's lamp lights itself after dark. It shows marks on the ground that point back to the lit paths, and the wild ones keep back a little. The canoe is yours after you carry it over the portage. Walk into a lake or a slow river, and you paddle across it.
+
+<details><summary>More</summary>
+
+You do not press a key to use a tool, and thus it works the same on a keyboard, a phone and a gamepad. Wren gives you the lamp after the first quest of the Lamplighters. If your saved journey already has the quest or the portage behind it, you get the tool the next time you walk. The words are in `content/tools.json`. Agents read `mythicMasters.world.state().tools`.
+
+</details>
+
+### Evenings beside the trail
+
+In Mythic Masters, eight small stories now wait beside the trail. Two are short and start just after the first stone: a lost dog called Biscuit, and a tea table with no one at it. When you find Biscuit he is sitting by the road, with a tuft of grey fur in his mouth. The other six take about five minutes each. You watch for odd lights from a fire tower. You flood a cranberry bog. You settle a feud, rebuild a wooden hodag for a fair, and carry a canoe on your head. You also ride a slow steam train up a mountain, and fight a snallygaster on its flatcar. Each story leaves something behind that stays on your map.
+
+<details><summary>More</summary>
+
+A story opens when you reach its part of the trail. A gold mark on the map shows where it starts, and the line under the region's name says what to do next. Some steps have an order, some wait for dark, and five of the stories have a fight. A lost fight waits for you to try again. The words are in `content/evenings.json`. Agents use `mythicMasters.evenings`.
 
 </details>
 
 ### People and odd things on the road
 
-In Mythic Masters, three con artists called the Second Opinion wait for you once in every region. One says the Earth is hollow, one says it is flat, and one says there is no Earth. They want the Book for their show. Between the stones you also find 42 chance meetings, and your answers come back to you later on the road.
+In Mythic Masters, three con artists called the Second Opinion wait for you once in every region. In the first one, they turn up as soon as you win a fight. One says the Earth is hollow, one says it is flat, and one says there is no Earth. They want the Book for their show. Between the stones you also find 42 chance meetings, and your answers come back to you later on the road.
 
 <details><summary>More</summary>
 
@@ -2122,7 +2285,7 @@ Each region's sighting-board towns are built from that region's own buildings. T
 
 <details><summary>More</summary>
 
-- Mythic Masters keeps one building kit per region in `src/world/town-kits.ts`: the rooms, the furniture, the board, where the staff stand, and the look of the fronts. The room names and the staff's lines are in `content/towns.json`. The factions' rumours are passed on by whoever holds the same job in that town. A test walks every kit's floor and checks that the board, every person and the door can be reached.
+- Mythic Masters keeps one building kit per region in `src/world/town-kits.ts`: the rooms, the furniture, the board, where the staff stand, and the look of the fronts. The room names and the staff's lines are in `content/towns.json`. The factions' rumours are passed on by whoever holds the same job in that town. A test walks every kit's floor and checks that the board, every person and the door can be reached. The camera follows you out through a wall, and whatever would stand between it and you there isn't drawn (`clearSight` in `src/world/town-view.ts`).
 
 </details>
 
@@ -2132,7 +2295,7 @@ Each of the first eight regions has one city beside its trail, and you can see i
 
 <details><summary>More</summary>
 
-- Mythic Masters lays each city out in `src/world/city-plans.ts`, as floors, buildings and things on a plan in metres. `src/world/cities.ts` has the walking, the six and the passers-by, with no drawing in it. The names and lines are in `content/cities.json`. A test walks every plan from the gate to each of the six, by day and by night.
+- Mythic Masters lays each city out in `src/world/city-plans.ts`, as floors, buildings and things on a plan in metres. `src/world/cities.ts` has the walking, the six and the passers-by, with no drawing in it. The names and lines are in `content/cities.json`. A test walks every plan from the gate to each of the six, by day and by night. A shop's awning isn't drawn while it is between the camera and you (`src/world/sight.ts`, shared with the towns).
 - `src/world/people.ts` dresses the shared human from `packages/models` by role. The towns and the society lodges use the same people.
 
 </details>
@@ -2352,14 +2515,14 @@ In a studio room, press `?` or the keyboard icon in the logo menu. You get a box
 
 ### Add anything to a studio room, as 3D gear or as its app on a screen
 
-In a studio room, press the logo, then **Add**, or type "add" in Cmd+K. It opens as a shop. Every thing is shown as the 3D model that lands in the room, on three shelves: Instruments, Sound, and Screens and lights (your own gear list comes first). There are a drum machine, sampler, keys, bass synth, drum kit, decks, speaker stack, guitar amp and pedals, synth wall, mixing desk, monitors, mic, cameras and lights, screens for QDAW, Q Amps, QDJs and the Event Planner, and a video screen or wall. Press one and it turns on a stand beside the shelves, with what it does, its size, and a choice of the 3D model or a screen that opens its app when it comes both ways. **Add to room**, or the **+** on its card, stands it on the floor in front of you, facing you. Most 3D things are set pieces: they fill the room and make no sound, and the shop says so. A screen opens that app's full page when you click or tap it. Right-click a thing, or hold a finger on it, to move, turn, lift, copy or remove it. On bare floor that offers **Add here**. Everyone in the room sees what you add, and it stays with the room. A room has 24 slots, along the bottom of the shop. Press a filled one, then **Take it out**, to remove that thing; a full room takes nothing more until you do. Nothing costs money.
+In a studio room, press the logo, then **Add**, or type "add" in Cmd+K. It opens as a shop. Every thing is shown as the 3D model that lands in the room, on three shelves: Instruments, Sound, and Screens and lights (your own gear list comes first). There are a drum machine, sampler, keys, bass synth, drum kit, decks, speaker stack, guitar amp and pedals, synth wall, mixing desk, monitors, mic, cameras and lights, screens for QDAW, Q Amps, QDJs and the Event Planner, and a video screen or wall. Press one and it turns on a stand beside the shelves, with what it does, its size, and a choice of the 3D model or a screen that opens its app when it comes both ways. **Add to room**, or the **+** on its card, stands it on the floor in front of you, facing you. Most 3D things are set pieces: they fill the room and make no sound, and the shop says so. A screen opens that app's full page when you click or tap it. Right-click a thing, or hold a finger on it, to move, turn, lift, copy or remove it. On bare floor that offers **Add here**. **Undo**, or Cmd or Ctrl Z, takes back what you added, moved or removed, one change at a time. It never touches what a friend did. Everyone in the room sees what you add, and it stays with the room. A room has 24 slots, along the bottom of the shop. Press a filled one, then **Take it out**, to remove that thing; a full room takes nothing more until you do. Nothing costs money. A pedalboard or an amp you saved in QDAW is on a shelf of its own, **Your setups**, drawn with its own pedals. Stand at it and plug your guitar in, and you play through it, from there, for everyone in the room.
 
 <details><summary>More</summary>
 
 - The catalog is `apps/fm-daw/src/studio/addables.ts`: each thing's id (the join's checklist ids, `src/join-picks.ts`), name, icon, forms (`3d`, `app`) and the page its screen opens. The 3D forms are built from the gear the rooms already stand (`src/studio/added-3d.ts`); the shop is `src/studio/add-panel.ts`, its pictures `src/studio/add-show.ts`, behind the logo menu's Add tile (`src/studio/curate.ts`).
 - What's added rides the sesh as one list, `added` on the project, changed by the `added` edit (24 things at most, needs play), so the World keeps it with the room's other edits and an undo leaves it standing. A new thing takes the nearest clear floor in front of you (`place` in `src/studio/instrument.ts`).
-- With a thing picked (Ctrl-click works too, for a Mac), it drags across the floor, a scroll turns it, and you can still walk. Undo comes up after a remove; Esc, or a press on bare floor, lets go. The room's owner also gets **Change place** on bare floor.
-- Arranging is `apps/fm-daw/src/studio/arrange.ts` (the pointer and the bar) over `arrange-plan.ts` (where a thing may stand, and where a copy goes). A drag moves the model on your page alone, and the room gets one `added` edit when you let go. A thing's height is `y` on `Added`; at 1.9 m or more you walk under it. With one picked, the arrow keys nudge it, Delete removes it and Cmd+D copies it. Agents use `studio_arrange` (`key`, `at`, `turn`, `up`, `copy`). Probe: `qjam.arranging()`, `qjam.addedOnPage(key)`; `test/arrange.test.ts` does it all by mouse and by touch.
+- With a thing picked (Ctrl-click works too, for a Mac), it drags across the floor, a scroll turns it, and you can still walk. Undo is on the bar once you've changed something, and for six seconds after a remove; it goes back 100 changes, until you leave the room. Esc, or a press on bare floor, lets go. The room's owner also gets **Change place** on bare floor.
+- Arranging is `apps/fm-daw/src/studio/arrange.ts` (the pointer and the bar) over `arrange-plan.ts` (where a thing may stand, and where a copy goes). A drag moves the model on your page alone, and the room gets one `added` edit when you let go. A thing's height is `y` on `Added`; at 1.9 m or more you walk under it. With one picked, the arrow keys nudge it, Delete removes it and Cmd+D copies it. Agents use `studio_arrange` (`key`, `at`, `turn`, `up`, `copy`) and `studio_undo_added`. Probe: `qjam.arranging()`, `qjam.addedOnPage(key)`; `test/arrange.test.ts` does it all by mouse and by touch.
 - Agents use `studio_add` (`thing`, `form`), `studio_added` and `studio_remove`. `qjam.added()` reads the list and how many are drawn, `qjam.addedOnScreen(key)` gives a screen's place on the page. `test/add-to-room-journey.test.ts` adds a drum machine and a QDAW screen, puts the decks' screen in and takes it out, and clicks the QDAW screen into QDAW, at phone, tablet and laptop sizes.
 
 </details>
@@ -2453,7 +2616,7 @@ On every Qollab Studio page the logo at the top left opens that app's menu. It n
 
 ### The studio room shows one thing at a time; the logo holds the menus
 
-In the studio room, walking around shows only the Qollab logo at the top left, the faces of who is here and your You chip at the top right, and one prompt at the bottom ("E or click: sit at the bass synth"). Press the logo to open one panel with everything else, in two tabs. **Studio** has this room's tools (Add, Sources, Mixer, Decks, Mic, Guitar), then Keep that and Record. **Apps** has every app under its heading, and the remotes. The Green Room, Search and Keys stay along the bottom. Esc or a click on the room closes it. Sit at an instrument and a small dock comes up at the bottom with the instrument's name, your mic and guitar, the instrument's own button and Keep that / Record. Stand up and it goes.
+In the studio room, walking around shows only the Qollab logo at the top left, the faces of who is here and your You chip at the top right, and one prompt at the bottom ("E or click: sit at the bass synth"). Press the logo to open one panel with everything else, in two tabs. **Studio** has this room's tools (Add, Sources, Mixer, Decks, Mic, Guitar), then Keep that and Record. **Apps** has every app under its heading, and the remotes. The Green Room, Search and Keys stay along the bottom. Esc or a click on the room closes it. Sit at an instrument and a small dock comes up at the bottom with the instrument's name, your mic and guitar, the instrument's own button and Keep that / Record. Stand up and it goes. While someone else is at an instrument, or has a mic or guitar in, the dock stays up as you walk, with just Record and Keep that.
 
 <details><summary>More</summary>
 
@@ -2601,7 +2764,7 @@ The Qone mixer is a control surface too. Press **Edit layout** (the pencil over 
 
 ### Drive the QDJs decks from a phone or tablet
 
-Open **Deck remote** (a door on every Qollab Studio page, `/surface.html?room=<sesh>`) on a phone or tablet in the same room. Pick deck A or B, and its PLAY, CUE, SYNC, hot cues and 4-beat jumps are big pads under your thumb. The track's name, its time, its tempo and key, and its waveform show on top. A press plays on the deck where the DJ loaded it, the way MIDI does. Only people the host lets play the decks can drive them. Everyone else sees the pads greyed out. **Edit layout** works here too, and the remote keeps its own layout in that browser.
+Open **Decks Remote** (a door on every Qollab Studio page, `/surface.html?room=<sesh>`) on a phone or tablet in the same room. Pick deck A or B, and its PLAY, CUE, SYNC, hot cues and 4-beat jumps are big pads under your thumb. The track's name, its time, its tempo and key, and its waveform show on top. A press plays on the deck where the DJ loaded it, the way MIDI does. Only people the host lets play the decks can drive them. Everyone else sees the pads greyed out. **Edit layout** works here too, and the remote keeps its own layout in that browser.
 
 <details><summary>More</summary>
 
@@ -2707,21 +2870,23 @@ In Mythic Masters, each region now has its own kind of land: mesas and arches in
 
 ### Caves you walk down into, on real underground ground
 
-In Mythic Masters, each playable region has a cave mouth on its open ground. Walk in and you go down through 3 to 6 chambers. You wade a pool, push through a squeeze and drop off a ledge into the deepest chamber, where the region's wild ones wait a level or two higher beside a cache. A long slope takes you back up.
+In Mythic Masters, each playable region has a cave mouth on its open ground. Walk in and you go down through 3 to 6 chambers. You wade a pool, push through a squeeze and follow a low passage out onto a ledge over the great room: a hall about 15 m high, where the region's wild ones wait a level or two higher beside a cache. In the desert it is 24 m high, daylight falls through a hole in its roof, and at dusk the bats leave by it. A long slope takes you back up.
 
 <details><summary>More</summary>
 
-`src/world/caves.ts` is a pure layout, seeded from the region's number. Chambers are discs and tunnels are lines, and each has its own floor height. A step climbs no more than 45 cm and drops any distance, so a ledge goes one way only. Each region has its own theme: a bog-iron mine, a coal seam with rails and carts, a talus cave, a lava tube with a skylight, a sea cave with a wreck, a slot canyon mine, a drowned sinkhole and a show cave. `src/world/cave-view.ts` draws it. Agents use `world.enterCave(id)`, `standCave(x, z)` and `state().cave`.
+`src/world/caves.ts` is a pure layout, seeded from the region's number. Chambers are discs and tunnels are lines, and each has its own floor height. A step climbs no more than 45 cm and drops any distance, so a ledge goes one way only. Each region has its own theme: a bog-iron mine, a coal seam with rails and carts, a talus cave, a lava tube with a skylight, a sea cave with a wreck, a slot canyon mine, a drowned sinkhole and a show cave. `src/world/cavity.ts` carves the whole cave as one hollow, so its walls have no gaps, and `src/world/formations.ts` grows the stalagmites, columns, curtains and rimmed pools, always off the floor you walk. `src/world/cave-light.ts` works out the lamplight once as you walk in. Agents use `world.enterCave(id)`, `standCave(x, z)`, `faceCave(x, z)` and `state().cave`.
 
 </details>
 
 ### Titans: legends too big to fight, that you run from
 
-In Mythic Masters, some legends are too big to fight. A 60 m megalodon hunts off the Pine Barrens coast, a 300 m leviathan off the Pacific Northwest, and a blue ox 90 m tall walks the Great North Woods. The birds go up, the ground shakes, and it comes. Run, or hide in the trees, at a fire, in a town or at a cave mouth. If it gets you, the Book pulls your soul back to your last fire and complains about it. You lose nothing you bound. A titan of the sea comes up only in deep water. The first time the ox finds you, it rises in a film of its own: one of the hills across the lake stands up.
+In Mythic Masters, some legends are too big to fight. A 60 m megalodon hunts off the Pine Barrens coast, a 300 m leviathan off the Pacific Northwest, and a blue ox 90 m tall walks the Great North Woods. The birds go up, the ground shakes, and it comes. Run, or hide in the trees, at a fire, in a town or at a cave mouth. If it gets you, the Book pulls your soul back to your last fire and complains about it. You lose nothing you bound. A titan of the sea comes up only in deep water. The first time each one finds you, it comes in a film of its own. For the ox, one of the hills across the lake stands up. For the leviathan, two lights out at sea look back at a lighthouse. Running from the ox is a chase: it gets faster, the world shows you which way to run, and getting away pays.
 
 <details><summary>More</summary>
 
-`src/world/titans.ts` holds the rules with no drawing: the titans as data, the phases (omen, rise, hunt, leave), and one step of a hunt. The world clock and the region decide when one rises, about one day in three, so a party sees the same one. With friends near, one page leads the hunt and tells the room once a second where the titan is, and the others follow it. So it rises in one place and goes for one of you, on every screen. Each titan is faster than you and much slower to turn. The ox aims each hoof at where you stood when it lifted, a shadow shows where it will land, and its print fills to a pond. The film plays when you walk alone, and the hunt waits for it. Any key skips it, and then you have three seconds to run. Live through one and the Book writes its page. The words are in `content/titans.json`. Agents use `mythicMasters.titans.summon(id)`, `stage(id)`, `skipTo(phase)` and `state()`; a person uses "Summon a titan" in the Cmd+K menu.
+Running from the ox is a chase you play. Smoke stands over every fire, cabin and door it can't follow you to, and birds fly past you toward the one to run for. Its hooves knock the trees down and shake the ground harder as it gets close. It gets faster twice, so running straight away is not enough. Cut through trees to slow it, cross water to bog it down, or run across its path, because it turns slowly. You get away when you reach safety, when it loses you, or when you outlast it. Every beast in your line-up gets XP for the distance you ran, and your best run is kept in the Book.
+
+`src/world/titans.ts` holds the rules with no drawing: the titans as data, the phases (omen, rise, hunt, leave), and one step of a hunt. The world clock and the region decide when one rises, about one day in three, so a party sees the same one. With friends near, one page leads the hunt and tells the room once a second where the titan is, and the others follow it. So it rises in one place and goes for one of you, on every screen. Each titan is faster than you and much slower to turn. The ox aims each hoof at where you stood when it lifted, a shadow shows where it will land, and its print fills to a pond. The film plays when you walk alone, and the hunt waits for it. Any key skips it, and then you have three seconds to run. Live through one and the Book writes its page. The words are in `content/titans.json`. The ox's chase is `stepChase`, `refugeFor` and `GAITS` in `titans.ts`, and `src/world/chase-view.ts` draws the smoke, the birds, its shadow and the falling trees. With friends near, each of you gets away alone and the ox hunts on; alone, it turns to go. Agents use `mythicMasters.titans.summon(id)`, `stage(id)`, `skipTo(phase)` and `state()` (`run` is your metres, near misses and how it ended); a person uses "Summon a titan" in the Cmd+K menu.
 
 </details>
 
@@ -2744,6 +2909,20 @@ Q Builder has a rail of four modes on the left: Signal (the scope), Circuit (the
 <details><summary>More</summary>
 
 `apps/fm-daw/src/builder/main.ts`. The rail is a tablist: the arrow keys walk it. Agents use `qbuilder.mode("signal" | "circuit" | "edit" | "pcb")` and `qbuilder.state().mode`.
+
+</details>
+
+### Hide among the stone columns of the newest national park
+
+Park Hide & Seek has all 64 US national parks. The new one is Chiricahua, in Arizona, a national park since October 2026. You land in Echo Canyon, on its real ground, between tall columns of volcanic rock and boulders that balance on thin necks.
+
+<details><summary>More</summary>
+
+- A column hides you. A ranger can't see through it, so you can keep it between you and them and move round it.
+- Oaks, junipers, pines and agaves grow between the rocks, and there is always room to walk between two columns.
+- The columns are props, not ground: `rocks: "columns"` on a zone's row in `apps/park-hide-seek/src/zones/index.ts` turns on `raiseColumns` in `src/zones/zone.ts`.
+- `column`, `balanced`, `oak`, `juniper` and `agave` are in `packages/models/src/flora.ts`, built from a seed, for any app.
+- The test is `apps/park-hide-seek/tests/chiricahua.test.ts`: the columns block sight, every bush can be walked to, and bots play a whole match there.
 
 </details>
 

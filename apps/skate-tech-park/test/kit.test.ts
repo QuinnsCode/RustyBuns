@@ -5,7 +5,7 @@ import { expect, test } from "bun:test";
 import * as THREE from "three";
 import type { ParkLevel } from "../src/levels/park.ts";
 import { makeLevel, toLocal } from "../src/level.ts";
-import { bowl, fallenLog, join, outcrop, rockFace } from "../src/levels/pieces.ts";
+import { bowl, fallenLog, join, outcrop, rockFace, rockStack } from "../src/levels/pieces.ts";
 import { KIT_BUDGETS, loadKit } from "../src/render/kit.ts";
 import { TILE, levelMeshes } from "../src/render/pieces.ts";
 import { level as loadLevel } from "./parks.ts";
@@ -41,18 +41,20 @@ test.each([...KIT_BUDGETS])("the %s kit dresses ramps, stairs, blocks, boulders,
   expect([...kinds].sort()).toEqual(["bench", "block", "boardwalk", "bowl", "cliff", "hip", "log", "ramp", "rock", "stairs", "table"]);
 });
 
-test.each([...KIT_BUDGETS])("the %s landscape: a boulder, a rock face that turns to vertical, a log and a pool are drawn where they are ridden", async (budget) => {
+test.each([...KIT_BUDGETS])("the %s landscape: a boulder, a rock face that turns to vertical, a log, a pool and the rock stacks are drawn where they are ridden", async (budget) => {
   const kit = await loadKit(budget, read);
-  const part = join(outcrop({ x: -60, z: 0 }), rockFace({ x: -20, z: 0 }), fallenLog({ x: 20, z: 0 }), bowl({ x: 70, z: 0 }, { w: 30, d: 22 }));
+  const part = join(outcrop({ x: -60, z: 0 }), rockFace({ x: -20, z: 0 }), fallenLog({ x: 20, z: 0 }), bowl({ x: 70, z: 0 }, { w: 30, d: 22 }),
+    rockStack({ x: -45, z: 25, yaw: 0.4 }, { w: 14, d: 20, h: 9 }), rockStack({ x: 15, z: 25 }, { w: 7, h: 30, look: "column" }), rockStack({ x: 35, z: 25 }, { w: 8, h: 22, look: "balanced" }));
   expect(part.pieces.every((p) => p.look)).toBe(true);
   const level = makeLevel({ name: "landscape", pieces: part.pieces, rails: part.rails, spawns: [], bounds: { minX: -100, maxX: 100, minZ: -40, maxZ: 40 } });
   const group = levelMeshes(level, undefined, kit);
   expect(group.children.length).toBeLessThanOrEqual(8); // two meshes a 60 m tile, and this landscape spans four tiles
-  const [rock, face, log, pool] = part.pieces as [typeof part.pieces[0], ...typeof part.pieces];
+  const [rock, face, log, pool, ...stacks] = part.pieces as [typeof part.pieces[0], ...typeof part.pieces];
   // The crest of the boulder and of the log, the shelf behind the face's lip, and the pool's floor and deck.
   const spots: [number, number][] = [
     [rock!.x, rock!.z], [log!.x, log!.z], [face!.x, face!.z + face!.d / 2 - 1], [face!.x + face!.w * 0.3, face!.z + face!.d / 2 - 1],
     [pool!.x, pool!.z], [pool!.x + pool!.w / 2 - 2, pool!.z], [pool!.x, pool!.z - pool!.d / 2 + 2],
+    ...stacks.flatMap((p): [number, number][] => [[p.x, p.z], [p.x + p.w * 0.25, p.z]]),
   ];
   for (const [x, z] of spots) {
     const at = down(group, x, z);

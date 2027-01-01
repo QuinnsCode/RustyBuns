@@ -1,0 +1,15 @@
+<!doctype html>
+<!-- Turn toward, to play: bun packages/util/pieces/samples/angle.html -->
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Turn toward</title>
+<style>
+  body { margin: 0; min-height: 100vh; display: grid; place-content: center; gap: 12px; justify-items: center; background: #14171c; color: #e8e4da; font: 16px/1.4 system-ui, sans-serif; }
+  canvas { width: min(92vw, 640px); height: auto; border-radius: 12px; background: #1e232b; touch-action: none; }
+  p { margin: 0; max-width: 60ch; text-align: center; }
+</style>
+<canvas id="stage" width="640" height="360" aria-label="Three arrows turning to face your pointer"></canvas>
+<p>Move round them. The green one turns at a top speed, the gold one eases. The grey one subtracts the angles itself: circle it and watch it spin the long way.</p>
+<script type="module" src="./angle.ts"></script>
+</html>

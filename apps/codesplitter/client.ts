@@ -157,6 +157,7 @@ export class NoSuchProvider extends Schema.TaggedError<NoSuchProvider>()("NoSuch
 export class TryRunning extends Schema.TaggedError<TryRunning>()("TryRunning", named) {}
 export class TagRefused extends Schema.TaggedError<TagRefused>()("TagRefused", named) {}
 export class StillCopying extends Schema.TaggedError<StillCopying>()("StillCopying", named) {}
+export class CopyFailed extends Schema.TaggedError<CopyFailed>()("CopyFailed", named) {}
 export class NothingNew extends Schema.TaggedError<NothingNew>()("NothingNew", named) {}
 export class PickClash extends Schema.TaggedError<PickClash>()("PickClash", named) {}
 export class NothingToPick extends Schema.TaggedError<NothingToPick>()("NothingToPick", named) {}
@@ -239,7 +240,7 @@ export const NAMED = {
   TooManyTokens, NoSuchToken,
   DesktopOnly, NoDeployKey, RunnerOnly, NoHostedDeploys, NoSuchCheck, NoSuchTrim, DexterOff, TrimStale, NotYourClaim, TakeTurns, LinesHeld, LinesQueued, LeftLine, GitHubRun, CheckTaken, CheckDone, DeployRunning, DiffCutShort, DeployWaits, PlanStale, HistoryTrimmed,
   NoSuchLevel, LevelNotDug, LevelTooBig, NoArtifacts, NoSuchWorktree, NoSuchCommit, MainMoves, WorktreeExists, WorktreeFailed,
-  NoSecretsKey, NotYourShare, NotAGitHubFork, ForkBaseGone, NoSuchCut, NoSuchShare, NoSuchProvider, TryRunning, TagRefused, StillCopying, NothingNew, PickClash, NothingToPick, DigestRunning, CommitTooBig, UpstreamTooBig, GitHubRateLimit,
+  NoSecretsKey, NotYourShare, NotAGitHubFork, ForkBaseGone, NoSuchCut, NoSuchShare, NoSuchProvider, TryRunning, TagRefused, StillCopying, CopyFailed, NothingNew, PickClash, NothingToPick, DigestRunning, CommitTooBig, UpstreamTooBig, GitHubRateLimit,
   TooManyWebhooks, TooManyWatched, TooManyCiTokens, FollowToVisit, CrossSite, BotCheck, NoSuchWebhook, NoSuchDelivery, NoSuchCar, NoDeletedHandle, NoPublicCity, NoSuchProgram, NoSuchSshKey, NoSuchGrant, NoSuchBoardRow, NoSuchFollow, NoSuchOldGit, NoPulse, WrongMethod, DoctorRunning, RoomFull, ChecksElsewhere, CarUnsettled, NoReleaseLanes, TooManyPrograms, SshKeyTaken, TooManySshKeys, ChartsOff, NoVectorIndex, NoArtifactsNext, SocketOnly,
 } satisfies { [K in ErrorTag]: new (a: Named) => { readonly _tag: K } };
 

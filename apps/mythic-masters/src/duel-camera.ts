@@ -2,22 +2,22 @@
 // two part. No three.js here: `frameDuel` says where the shot stands for two bodies, `DuelCamera` eases it from frame to
 // frame, leans it into a circle and moves it for a blow, a guard and a dodge. main.ts draws from what it returns; the
 // wide camera (lock-camera.ts) still takes giants, ring-outs and anyone who picks it in Settings.
+import { wrapAngle as wrap } from "@rustybuns/util/angle";
 import { clamp } from "@rustybuns/util";
 import type { V3 } from "./sim.ts";
 
 type Body = { radius: number; height: number };
 /** The lens: the tangent of half its height (55 degrees). */
 const HALF = Math.tan((55 * Math.PI) / 360);
-const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 const ease = (rate: number, dt: number) => 1 - Math.exp(-rate * dt);
 
 /** `share`: how much of the frame's height your fighter fills when the two stand near. `mean`: small ones are shot a
  * little wider and tall ones closer, this far toward a middling body, so neither end of the roster looks lost or cut.
  * `eye`: the lens's height, of your own. `out`: how much further back each metre they part takes it. `swing`: off the
  * line to them, radians. `pad`: how much wider than its hurtbox a body is drawn (tails, wings, a long back); on a
- * `phone` only your own middle has to stay in, so the shot can stand near. `top` and `foot`: how far up and down the
+ * `phone` most of your own has to stay in, not its ends, so the shot can still stand near. `top` and `foot`: how far up and down the
  * half-frame the two may reach (the bars are above, a phone's buttons below), `edge` how far out to the side. */
-export const CLOSE = { share: 0.5, mean: { height: 1.9, k: 0.45 }, eye: 0.58, floor: 0.7, out: 0.03, pad: { mine: 1.4, theirs: 1.15, phone: 0.35 }, near: 2.5, swing: 0.42, most: 1, top: 0.7, foot: 0.86, phoneFoot: 0.5, edge: 0.94, far: 17 } as const;
+export const CLOSE = { share: 0.5, mean: { height: 1.9, k: 0.45 }, eye: 0.58, floor: 0.7, out: 0.03, pad: { mine: 1.4, theirs: 1.15, phone: 0.7 }, near: 2.5, swing: 0.42, most: 1, top: 0.7, foot: 0.86, phoneFoot: 0.5, edge: 0.94, far: 17 } as const;
 
 export interface Shot { back: number; eye: number; swing: number }
 type Spot = { x: number; y: number; z: number };

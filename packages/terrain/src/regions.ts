@@ -1,4 +1,4 @@
-// The six regions the park pickers group the 63 national parks into, by the state a park is in (the first
+// The six regions the park pickers group the 64 national parks into, by the state a park is in (the first
 // one, where a park spans several). Shared by Skate Tech Park's picker and Park Hide & Seek's lobby.
 
 export const REGIONS = ["West Coast", "Southwest", "Rockies", "Plains & Midwest", "East & Florida", "Alaska & Islands"] as const;

@@ -28,6 +28,7 @@
     "pushes": "bun scripts/pushes.ts",
     "pr": "bun scripts/pr.ts",
     "steer": "bun scripts/steer.ts",
+    "ready": "bun scripts/ready.ts",
     "kick": "bun scripts/kick.ts",
     "issue": "bun scripts/issue.ts",
     "rings": "bun scripts/rings.ts",
@@ -45,6 +46,7 @@
     "bake": "bun scripts/bake.ts",
     "outline": "bun scripts/outline.ts",
     "brief": "bun scripts/brief.ts",
+    "compendium": "bun scripts/compendium.ts",
     "publish:all": "bun scripts/check-release.ts && echo 'npm publishing runs in CI now (.github/workflows/npm-publish.yml): push the tag v<version> to publish.'",
     "deprecate:bad": "bun scripts/deprecate-bad.ts"
   },

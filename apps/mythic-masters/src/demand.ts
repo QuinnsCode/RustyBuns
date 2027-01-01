@@ -42,7 +42,10 @@ export function thumbAt(n: number): { x: number; y: number; turn: number; size: 
 export type Outcome =
   | { kind: "bound"; item: number; repeat: boolean }
   | { kind: "won"; foe: "wild" | "elusive" | "keeper" | "mythic" | "deadly" }
-  | { kind: "down"; next: boolean; deadly: boolean }
+  /** A rival's creature, or a story's: nothing there to bind. `more` is another of theirs still to come. */
+  | { kind: "rival"; more: boolean }
+  /** `near`: a keeper or a mythic beat you, so you wake a few steps short of it, not at the last stone. */
+  | { kind: "down"; next: boolean; deadly: boolean; near?: boolean }
   | { kind: "versus" };
 
 /** The book's line on a fight's result note (#3468), in the voice of docs/MARGIN-NOTES.md: a receipt for a bind, the
@@ -58,11 +61,13 @@ export function reactionOf(o: Outcome, j: Journey | null): { ask: string; signed
       if (o.foe === "elusive") return { ask: "It was only passing through. It has a lair. We will call on it.", signed: false };
       if (o.foe === "keeper") return { ask: `A keeper is not an item. ${demandOf(j)}`, signed: true };
       return { ask: "Noted. Not entered.", signed: false };
+    case "rival":
+      return { ask: o.more ? "One down. There is another behind it, so stay on your feet." : "They lost. You won. I have written that down twice.", signed: false };
     case "down":
       // plain words on a loss: what happened and what to do next (the owner adds the Book's flair on top)
       if (o.deadly) return { ask: "You lost. Heal up and try again.", signed: false };
       if (o.next) return { ask: "This one can't fight. Send in the next.", signed: false };
-      return { ask: "No creatures left to fight. Back to the last stone.", signed: false };
+      return { ask: `No creatures left to fight. ${o.near ? "Try it again." : "Back to the last stone."}`, signed: false };
     case "versus":
       return { ask: "Practice. I keep no accounts of practice.", signed: false };
   }

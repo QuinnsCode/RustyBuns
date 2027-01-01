@@ -12,6 +12,7 @@ import { type Fighter, frames, newMatch } from "../sim.ts";
 import { bearerModel } from "../world/bearer.ts";
 import { grown, grownMaterial, isGrown, scenery, type Kind } from "../world/flora.ts";
 import type { Look } from "../lens.ts";
+import { ownShadows } from "./warm.ts";
 import type { Part } from "./script.ts";
 
 export { clamp01, lerp, mulberry32, over };
@@ -21,7 +22,8 @@ export const mix = (a: P, b: P, k: number): P => [lerp(a[0], b[0], k), lerp(a[1]
 /** A camera at an instant: `fov` is the lens (vertical degrees), `roll` a tilt in radians, `lens` what it is sharp on (src/lens.ts; none: sharp all through). */
 export interface Cam { from: P; at: P; fov?: number; roll?: number; lens?: Look }
 /** One shot: where the camera is and who does what, `u` 0 to 1 through it, `s` seconds into it. */
-export interface Take { cam: (u: number, s: number) => Cam; act: (u: number, s: number, dt: number) => void }
+/** `tall`: the screen is taller than it is wide, so a shot can frame itself for a phone. */
+export interface Take { cam: (u: number, s: number, tall: boolean) => Cam; act: (u: number, s: number, dt: number) => void }
 export type Film = Record<Part, readonly Take[]>;
 
 /** The heading from one spot to another (0 is +x, as the beasts and you face). */
@@ -214,6 +216,8 @@ export class Kit {
   }
   /** Before each frame: everybody off, so a shot only has who it asks for. */
   clear() { for (const c of this.cast) c.hide(); }
+  /** Its shadows' own shaders (warm.ts), and one of each kind to compile. */
+  shadows() { const s = ownShadows(this.scene); this.cast.push({ hide: () => {}, dispose: s.dispose }); return s.stand; }
   dispose() {
     for (const c of this.cast) c.dispose?.();
     // the plants', the beasts' and your own shapes are the game's, shared: only what this set made is freed

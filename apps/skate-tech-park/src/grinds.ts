@@ -1,4 +1,5 @@
 // Which grind the board lands, and the lean it has to hold. Pure: sim.ts calls these, the tests do too.
+import { wrapAngle } from "@rustybuns/util/angle";
 import { BOARD, type Rail, onRail } from "./level.ts";
 
 export type GrindKind = "50-50" | "boardslide" | "lipslide" | "nosegrind" | "5-0" | "smith" | "feeble" | "crooked" | "overcrook" | "tailslide" | "noseslide" | "bluntslide" | "nose bluntslide" | "willy" | "salad";
@@ -32,7 +33,7 @@ export function landing(r: Rail, x: number, z: number, yaw: number, dir: number)
   const sin = o.dx * fz - o.dz * fx, cos = o.dx * fx + o.dz * fz;
   if (Math.abs(d) > BOARD.halfLen * Math.abs(sin) + 0.45 * Math.abs(cos)) return null;
   const at = Math.abs(sin) < 0.05 ? 0 : Math.max(-1, Math.min(1, -d / sin / BOARD.halfLen)); // along the bar the whole deck is over it
-  const rel = Math.atan2(Math.sin(yaw - Math.atan2(dir * o.dx, dir * o.dz)), Math.cos(yaw - Math.atan2(dir * o.dx, dir * o.dz))); // yaw against the way we ride, wrapped
+  const rel = wrapAngle(yaw - Math.atan2(dir * o.dx, dir * o.dz)); // yaw against the way we ride, wrapped
   return { at, rel, t: o.t };
 }
 

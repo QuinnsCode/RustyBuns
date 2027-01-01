@@ -1,19 +1,10 @@
-// Sounds, all synthesized (Park Hide & Seek's audio.ts is the pattern): a voice per weapon,
-// and a few for the field (a blast, a crate, getting hit). Each is a burst of filtered
-// noise, a swept tone, or both. Louder and centred the nearer it is to you.
-
+// What Git Recon sounds like, all synthesized: a voice per weapon, and a few for the field (a blast, a crate, getting hit).
+// Each is a line of numbers; the shared player (@rustybuns/util/sound) turns it into sound, and is woken early
+// because opening the sound card is a hitch if the first shot does it.
+import { type Effect, effects } from "@rustybuns/util/sound";
 import type { WeaponId } from "../sim/weapons.ts";
 
-export interface Voice {
-  /** A tone sweeping from one pitch to another, in Hz. */
-  tone?: { wave: OscillatorType; from: number; to: number };
-  /** A burst of noise through a band-pass at this frequency. */
-  noise?: number;
-  seconds: number;
-  volume: number;
-}
-
-export const VOICES: Record<WeaponId, Voice> = {
+export const VOICES: Record<WeaponId, Effect> = {
   commit: { noise: 1800, seconds: 0.06, volume: 0.25 },
   add: { noise: 700, tone: { wave: "sawtooth", from: 140, to: 45 }, seconds: 0.22, volume: 0.42 },
   fetch: { noise: 1300, tone: { wave: "square", from: 220, to: 120 }, seconds: 0.05, volume: 0.2 },
@@ -49,59 +40,6 @@ export const FIELD = {
   whistle: { tone: { wave: "sine", from: 2600, to: 700 }, seconds: 0.8, volume: 0.14 },
   ring: { tone: { wave: "sine", from: 3900, to: 3700 }, seconds: 2.6, volume: 0.06 },
   slow: { noise: 180, tone: { wave: "sawtooth", from: 260, to: 50 }, seconds: 1.3, volume: 0.3 },
-} satisfies Record<string, Voice>;
+} satisfies Record<string, Effect>;
 
-let ctx: AudioContext | null = null, out: BiquadFilterNode | null = null;
-const ac = () => (ctx ??= new AudioContext());
-/** Everything plays through one low-pass, wide open until a blast leaves you deaf (muffle). */
-const master = () => {
-  if (!out) out = ac().createBiquadFilter(), out.type = "lowpass", out.frequency.value = 20000, out.connect(ac().destination);
-  return out;
-};
-
-/** Opens the sound card before it is wanted: the first `new AudioContext` holds the page up for 80 to 100 ms, which is a hitch if it is the first shot that asks. */
-export function wake() {
-  if (typeof AudioContext !== "undefined") master();
-}
-
-/** 0: hearing fine; 1: half deaf, everything dull and far away. */
-export function muffle(k: number) {
-  if (!out) return;
-  out.frequency.value = 20000 * (1 - k) + 350 * k;
-}
-
-/** Plays a voice; vol 0..1 scales it (by distance), pan -1..1 puts it left or right. In your head (ringing ears), a muffle doesn't dull it. */
-export function play(v: Voice, vol = 1, pan = 0, inHead = false) {
-  if (vol <= 0.02 || typeof AudioContext === "undefined") return;
-  const a = ac(), t = a.currentTime;
-  if (a.state === "suspended") void a.resume();
-  const g = a.createGain(), p = a.createStereoPanner();
-  g.gain.setValueAtTime(v.volume * vol, t);
-  g.gain.exponentialRampToValueAtTime(0.001, t + v.seconds);
-  p.pan.value = Math.max(-1, Math.min(1, pan));
-  g.connect(p).connect(inHead ? a.destination : master());
-  if (v.tone) {
-    const o = a.createOscillator();
-    o.type = v.tone.wave;
-    o.frequency.setValueAtTime(v.tone.from, t);
-    o.frequency.exponentialRampToValueAtTime(v.tone.to, t + v.seconds);
-    o.connect(g);
-    o.start(t), o.stop(t + v.seconds);
-  }
-  if (v.noise) {
-    const len = Math.floor(a.sampleRate * v.seconds), buf = a.createBuffer(1, len, a.sampleRate), d = buf.getChannelData(0);
-    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len) ** 2;
-    const src = a.createBufferSource(), f = a.createBiquadFilter();
-    src.buffer = buf;
-    f.type = "bandpass", f.frequency.value = v.noise, f.Q.value = 0.8;
-    src.connect(f).connect(g);
-    src.start(t);
-  }
-}
-
-/** Volume and pan for a sound at (dx, dz) from a listener facing yaw (forward is -z at yaw 0). */
-export function place(dx: number, dz: number, yaw: number, reach = 80): { vol: number; pan: number } {
-  const d = Math.hypot(dx, dz);
-  const right = dx * Math.cos(yaw) - dz * Math.sin(yaw);
-  return { vol: Math.max(0, 1 - d / reach), pan: d > 0 ? right / d : 0 };
-}
+export const { wake, muffle, play } = effects();

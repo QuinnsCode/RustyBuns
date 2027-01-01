@@ -4,19 +4,12 @@
 // patch and the same roost, and a test can say where they are. src/world/life.ts draws the patches and the
 // birds; src/world/view.ts turns the day and the wind into light and sway.
 import { clamp, lerp } from "@rustybuns/util";
+import { cellDice as hash, cellNoise } from "@rustybuns/util/cell";
 import type { Biome } from "../regions.ts";
 import { dry, regionAt, type World } from "./world.ts";
 
-function hash(x: number, y: number, s: number) {
-  let h = Math.imul(x | 0, 374761393) ^ Math.imul(y | 0, 668265263) ^ Math.imul(s, 1442695041);
-  h = Math.imul(h ^ (h >>> 13), 1274126177);
-  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
-}
 /** Smooth noise along one axis, 0 to 1. */
-function smooth1(t: number, s: number) {
-  const i = Math.floor(t), f = t - i, u = f * f * (3 - 2 * f);
-  return lerp(hash(i, 0, s), hash(i + 1, 0, s), u);
-}
+const smooth1 = (t: number, s: number) => cellNoise(t, 0, s);
 
 // --- the day --------------------------------------------------------------------------------------------------------
 import { DAY, hourAt } from "./day.ts";
@@ -80,6 +73,8 @@ export interface Weather { rain: number; snow: number; mist: number }
 const WET: Partial<Record<Biome, number>> = { rainforest: 1, swamp: 0.9, jungle: 0.9, forest: 0.6, coast: 0.6, lake: 0.55, river: 0.55, "pine-barrens": 0.45, highlands: 0.5, valley: 0.4, mountains: 0.5, island: 0.5, plains: 0.3, savanna: 0.2, steppe: 0.2, tundra: 0.5, desert: 0 };
 const COLD: ReadonlySet<Biome> = new Set(["tundra", "mountains"]);
 const MISTY: ReadonlySet<Biome> = new Set(["lake", "swamp", "river", "forest", "rainforest", "pine-barrens", "valley"]);
+/** A biome's weather in a word, for the Book's clues (src/quests.ts): what `weather` does there most. */
+export const skyOf = (biome: Biome): "cold" | "wet" | "misty" | "dry" => (COLD.has(biome) ? "cold" : (WET[biome] ?? 0.4) >= 0.9 ? "wet" : MISTY.has(biome) ? "misty" : "dry");
 export function weather(t: number, biome: Biome, hour = hourAt(t)): Weather {
   const front = smooth1(t / 420, 91) * 0.7 + smooth1(t / 95, 92) * 0.3, wet = WET[biome] ?? 0.4;
   const fall = clamp((front - (1 - wet * 0.55)) / 0.25, 0, 1);

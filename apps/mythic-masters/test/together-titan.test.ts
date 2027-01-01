@@ -1,6 +1,6 @@
 // Two friends in one region and one titan (#8234): called up on both pages at once, as the shared event does, the Blue Ox
 // rises in one place, plays no film (that is for a walk alone), and stays one ox in the hunt while they run apart. And it
-// hunts on, on both pages, while one of them is in the city or a lair's dungeon (#8398).
+// hunts on, on both pages, while one of them is in the city, a lair's dungeon (#8398) or over on an island (#8442).
 import { expect, setDefaultTimeout, test } from "bun:test";
 import { chromePath, waitFor } from "../../../scripts/chrome.ts";
 import { REGIONS } from "../src/regions.ts";
@@ -61,7 +61,7 @@ test.skipIf(!chromePath())("two friends see one titan: it rises in one place, wi
 type Here = { t: number | null; phase: string | null; safe: boolean; friends: { id: string; safe: boolean }[]; soul: unknown; film: boolean; pill: boolean };
 const HERE = `(() => { const s = mythicMasters.titans.state(); return { t: s.hunt?.t ?? null, phase: s.hunt?.phase ?? null, safe: !!s.hunt?.safe, friends: s.hunt?.friends ?? [], soul: s.soul, film: mythicMasters.films.state().playing !== null, pill: !document.querySelector(".titan-eye").hidden }; })()`;
 
-test.skipIf(!chromePath())("the hunt goes on while a friend is in the city or a lair's dungeon, and can't take them there", () => together(async ({ open }) => {
+test.skipIf(!chromePath())("the hunt goes on while a friend is in the city, a lair's dungeon or over on an island, and can't take them there", () => together(async ({ open }) => {
   const a = await open("hodag"), b = await open("squonk");
   await meetInThree([a, b]);
   const gate = await a.eval<{ x: number; z: number; yaw: number }>("mythicMasters.world.state().cities.find((c) => c.n === 3)");
@@ -72,14 +72,17 @@ test.skipIf(!chromePath())("the hunt goes on while a friend is in the city or a 
   expect(await Promise.all([a, b].map((p) => p.eval<boolean>(`mythicMasters.titans.summon("blue-ox")`)))).toEqual([true, true]);
   await Promise.all([a, b].map((p) => p.eval(`mythicMasters.titans.skipTo("hunt")`)));
   /** A stretch of the hunt with `a` inside: its hunt keeps time with b's, nothing of it shows or takes them, and b's page knows a is safe. */
-  const inside = async (where: "city" | "lock") => {
-    await waitFor(a, `a in the ${where}`, `!!mythicMasters.world.state().${where}`, 20_000);
+  const inside = async (where: "city" | "lock" | "isle") => {
+    // the boat's lines play before it lands you: cut
+    await waitFor(a, `a in the ${where}`, `(mythicMasters.director.cut(), !!mythicMasters.world.state().${where})`, 30_000, "mythicMasters.world.state().sailing");
     const t0 = (await a.eval<Here>(HERE)).t ?? NaN;
     // On the hunt's clock, not ours: a machine with no GPU runs game time behind real time (#8473).
     await waitFor(a, `3 s of the hunt from in the ${where}`, `(mythicMasters.titans.state().hunt?.t ?? 0) - ${t0} > 3`, 60_000, "mythicMasters.titans.state()");
-    const [ha, hb] = await Promise.all([a.eval<Here>(HERE), b.eval<Here>(HERE)]);
-    expect((ha.t ?? NaN) - t0).toBeGreaterThan(3);
-    expect(Math.abs((ha.t ?? NaN) - (hb.t ?? NaN))).toBeLessThan(3); // a page behind catches up once it is 1.5 s out (titans.ts LEVEL)
+    // Level (titans.ts LEVEL) at some look, not at any one: a slow page drifts between tellings, which come once a second of
+    // the teller's own game time. Before #8491 a page behind a friend in the lair was never told, and only fell further back.
+    const both = () => Promise.all([a.eval<Here>(HERE), b.eval<Here>(HERE)]);
+    await until(both, ([p, q]) => p.t !== null && q.t !== null && Math.abs(p.t - q.t) <= 1.5, 20_000);
+    const [ha, hb] = await both();
     expect(ha).toMatchObject({ phase: "hunt", safe: true, soul: null, film: false, pill: false });
     expect(hb.friends.map((f) => f.safe)).toEqual([true]);
   };
@@ -91,5 +94,9 @@ test.skipIf(!chromePath())("the hunt goes on while a friend is in the city or a 
   const lair = arenaOf(REGIONS[2]!);
   expect(await a.eval<boolean>(`mythicMasters.world.teleport(${lair.x}, ${lair.z}) && mythicMasters.world.enterLock(3)`)).toBe(true);
   await inside("lock");
+  await a.eval("mythicMasters.world.leaveLock()");
+  // At the end of the pier, where the boat takes you over. That is where b's page has you meanwhile, and nothing gets you there.
+  expect(await a.eval<boolean>("(() => { const { x, z } = mythicMasters.world.state().ports[0]; return mythicMasters.world.teleport(x, z); })()")).toBe(true);
+  await inside("isle");
   expect(noise(a, b)).toEqual([]);
 }));

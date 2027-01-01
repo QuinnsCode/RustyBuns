@@ -3,7 +3,8 @@
 import { expect, setDefaultTimeout, test } from "bun:test";
 import { chromePath, launchChrome, load, openTab, startVite, waitFor } from "./chrome-kit.ts";
 import { loadJourney, newJourney, TRAIL_REGIONS } from "../src/journey.ts";
-import { answer, crewFought, crewSpot, crewTeam, hail, lastShow, MEETINGS, meetingsIn, OPINION, readMeetings, showIn } from "../src/road.ts";
+import { answer, crewFought, crewSpot, crewTeam, hail, lastShow, MEETINGS, meetingsIn, OPINION, type Prop, readMeetings, showIn } from "../src/road.ts";
+import { modelled, roadModel } from "../src/world/road-things.ts";
 import { TRAILS } from "../src/world/trail.ts";
 
 setDefaultTimeout(180_000); // slow: vite serves the game cold, then the world builds in headless Chrome
@@ -37,6 +38,14 @@ test("no meeting stands on a keeper's stone or in the Second Opinion's section, 
   expect(j.talk?.ink).toBeLessThanOrEqual(3);
 });
 
+test("the road's animals and things stand on the ground at the size the camera frames, and only Biscuit sits", () => {
+  const box = (prop: Prop, id: string) => { const g = roadModel(prop, id)!; g.computeBoundingBox(); return g.boundingBox!; }, long = (id: string) => { const b = box("dog", id); return b.max.z - b.min.z; };
+  for (const m of MEETINGS) if (modelled(m.prop)) { const b = box(m.prop, m.id), held = m.prop === "light"; expect([m.id, held ? b.min.y > 0.9 : b.min.y < 0.02 && b.min.y > -0.2, b.max.y > 0.5 && b.max.y < 3.2]).toEqual([m.id, true, true]); }
+  const him = box("dog", "lost-dog/dog");
+  expect([Math.abs(him.min.y) < 0.02, him.max.y > 0.8 && him.max.y < 0.95]).toEqual([true, true]);
+  expect(long("lost-dog/dog")).toBeLessThan(long("limp") - 0.15); // sat down, he is shorter nose to tail than a dog on its feet
+});
+
 test("a kindness comes back: push the cart, and the farmer waits further on with ink; wish them luck, and it is another ditch", () => {
   const by = (id: string) => MEETINGS.find((m) => m.id === id)!;
   for (const [say, next, ink] of [["push", "mudcart-2", 2], ["wish", "mudcart-3", 0]] as const) {
@@ -57,7 +66,8 @@ test.skipIf(!chromePath())("walk up to the bus, beat them, and in the hollows th
     await waitFor(tab, "the world", "!!mythicMasters.world.state()", 60_000);
     await tab.eval(`mythicMasters.journey.begin(["hodag", "squonk", "agropelter"])`);
     await tab.eval("mythicMasters.director.skip(); mythicMasters.world.peace(true)");
-    const sheet = "(mythicMasters.director.skip(), mythicMasters.road.state().sheet)", walk = (n: number) => { const c = crewSpot(n)!; return tab.eval(`mythicMasters.world.teleport(${c.x + 2}, ${c.z})`); };
+    const sheet = "(mythicMasters.director.skip(), mythicMasters.road.state().sheet)", walk = (n: number) => { const c = crewSpot(n, n === 1 ? 0 : undefined)!; return tab.eval(`mythicMasters.world.teleport(${c.x + 2}, ${c.z})`); };
+    await tab.eval("mythicMasters.journey.state().party[0].xp = 20"); // a fight won: in the pines that is what brings them (#8482)
     await walk(1);
     await waitFor(tab, "their first show", `${sheet}?.team?.length === 3`, 30_000, sheet);
     await tab.eval(`document.querySelector("#factionTalk [data-fight]").click()`);

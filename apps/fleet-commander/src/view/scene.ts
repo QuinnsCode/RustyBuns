@@ -1,6 +1,7 @@
 // The view from the bridge: the battle drawn from the sim each frame. Nothing here changes the battle; it reads
 // `World` and draws ships, wings, torpedoes and the fire between them (PDC streams, heavy bolts, drive plumes),
 // plus your orders as lines. Two looks: "cinema" (lit hulls in black space) and "holo" (the tactical table).
+import { rockBelt } from "./rocks.ts";
 import * as THREE from "three";
 import type { Role, Side } from "../names.ts";
 import { HULL, LINE, alive, flagship, gunRange, pdRange, type Fx, type Ship, type World } from "../sim/world.ts";
@@ -8,6 +9,7 @@ import { SENSOR } from "../sim/sensors.ts";
 import { craftGeometry, craftMaterial } from "./craft.ts";
 import { ENGINE, dotTexture, planetTexture } from "./models.ts";
 import { wearHull } from "./hull-glb.ts";
+import { Wrecks } from "./wreck.ts";
 import { sheetModel } from "./ships.ts";
 import { Fog } from "./fog.ts";
 import { AnomalyView } from "./anomalies.ts";
@@ -32,6 +34,9 @@ const ICON: Record<Side, number> = { navy: 0xcfeaff, rim: 0xff9a4d };
 const ICONS = 512, DOTS = 4096;
 /** A hull smaller than `TO_ICON` pixels across its radius turns into its icon; it comes back as a model past `TO_MODEL`.
  *  A craft the same, by its drawn length. The gap is the slack that stops one at the edge from flickering. */
+/** On a call battle, how many times life size hulls and craft are drawn, and how far a wing's craft are drawn apart:
+ *  the field is wide, and a unit has to look like a ship from the camera that sees all of it. Looks only. */
+export const SHOWN = { flagship: 2.2, hull: 5.5, craft: 9, apart: 2.2 };
 export const SWITCH = { toIcon: 6, toModel: 9, craftToDot: 5, craftToModel: 7 };
 /** An icon's length on screen, in pixels: bigger hulls a little bigger. */
 export const iconPx = (r: number) => 6 + 3 * Math.sqrt(r / 40);
@@ -119,6 +124,7 @@ export class Bridge {
   private hits: Hits;
   /** A dead hull still breaking up: its model stays up, listing, until its last blast. */
   private dying = new Map<number, { from: number; until: number }>();
+  private wrecks: Wrecks;
   private shake = new THREE.Vector3();
   /** The last 240 draws' cost on the main thread, in ms: the frame budget, read by the harness. */
   private cost = new Float32Array(240);
@@ -195,6 +201,7 @@ export class Bridge {
     this.mineMesh = new THREE.InstancedMesh(new THREE.OctahedronGeometry(14), new THREE.MeshBasicMaterial({ color: 0xff7a2a, wireframe: true }), 128);
     this.mineMesh.frustumCulled = false; this.mineMesh.count = 0; s.add(this.mineMesh);
     this.blasts = new Blasts(s, dot);
+    this.wrecks = new Wrecks(s);
     this.hits = new Hits(this.blasts);
     this.ground = new GroundView(s, seed);
     this.odd = new AnomalyView(s);
@@ -303,6 +310,7 @@ export class Bridge {
     const fl = this.calm?.matches || overlay.still ? undefined : flagship(w);
     this.hits.look(w, now, fl ? Math.max(0.4, this.nearness(fl.x, fl.z)) : 0, overlay.sees);
     this.drawShips(w, now, overlay.sees);
+    this.wrecks.draw(now, this.look === "holo");
     this.drawCraft(w, overlay.sees);
     this.p = w.planet;
     this.takeFx(w, now);
@@ -324,6 +332,7 @@ export class Bridge {
       for (const b of this.bodies) this.scene.remove(b);
       this.bodies = []; this.bodiesFor = w;
       if (this.fogPlane) { this.scene.remove(this.fogPlane); this.fogPlane = null; this.fog = null; }
+      if (w.call) { const rocks = rockBelt(w.ships.reduce((n, s) => n + s.x, 0) / w.ships.length); this.bodies.push(rocks); this.scene.add(rocks); }
       if (f) {
         const dot = dotTexture();
         f.wells.forEach((g, i) => {
@@ -362,7 +371,7 @@ export class Bridge {
     for (const s of w.ships) {
       let g = this.ships.get(s.id);
       if (!g) {
-        g = sheetModel(s.kind); g.userData.side = s.side; this.paint(g);
+        g = sheetModel(s.kind); g.userData.side = s.side; g.userData.life = g.scale.x; this.paint(g);
         // The Blender hull, when it has come in, in place of the sheet-built pieces (painted for the look now on).
         const worn = g;
         void wearHull(worn, s.kind).then((ok) => ok && this.paint(worn));
@@ -375,13 +384,19 @@ export class Bridge {
       const hidden = !!sees && s.side === "rim" && !sees.has(s.id);
       // A dead hull stays up through its breakup, its shield gone.
       const dying = s.dead ? this.dying.get(s.id) : undefined;
-      if (s.dead && dying && now >= dying.until) this.dying.delete(s.id);
+      const size = !w.call ? 1 : s.id === w.flagship ? SHOWN.flagship : SHOWN.hull;
+      if (s.dead && dying && now >= dying.until) {
+        this.dying.delete(s.id);
+        // Her pieces drift from here. (Far off she was only an icon, and her model was left wherever it last stood.)
+        if (!g.visible) { g.position.set(s.x, 0, s.z); g.rotation.set(0, -s.a, 0); g.scale.setScalar(g.userData.life * size); }
+        if (!hidden) this.wrecks.add(g, now, this.holo(s.side));
+      }
       if ((s.dead && !(dying && now < dying.until)) || hidden) {
         if (g.visible) { g.visible = false; sh.mesh.visible = false; }
         continue;
       }
       // Units a pixel where the hull is: too few pixels across and it is its icon, the model not drawn at all.
-      const u = upp * Math.max(1, Math.hypot(s.x - eye.x, eye.y, s.z - eye.z)), r = HULL[s.kind].r;
+      const u = upp * Math.max(1, Math.hypot(s.x - eye.x, eye.y, s.z - eye.z)), r = HULL[s.kind].r * size;
       const icon = asIcon(r / u, this.iconic.has(s.id));
       if (icon) {
         this.iconic.add(s.id);
@@ -394,7 +409,7 @@ export class Bridge {
       }
       this.iconic.delete(s.id);
       if (!g.visible) { g.visible = true; sh.mesh.visible = true; }
-      g.position.set(s.x, 0, s.z);
+      g.position.set(s.x, 0, s.z); g.scale.setScalar(g.userData.life * size); sh.mesh.scale.set(size, size * 0.35, size);
       // A heading along +x in the sim is the model's nose; three's y rotation turns the other way.
       g.rotation.y = -s.a;
       if (s.kind === "station") g.rotation.y = now * 0.05;
@@ -423,11 +438,11 @@ export class Bridge {
 
   private drawCraft(w: World, sees?: Set<number>) {
     const counts = new Map<string, number>();
-    const k = this.craftScale();
+    const k = w.call ? SHOWN.craft : this.craftScale(), apart = w.call ? SHOWN.apart : 1;
     // Further still, every craft is one dot: the lines and wedges a wing flies still read, for one draw a side.
     const upp = this.unitsPerPixel(Math.max(1, this.renderer.domElement.clientHeight));
     const px = (Math.max(1, ...this.craftLen.values()) * k) / upp;
-    this.craftDots = this.craftDots ? px < SWITCH.craftToModel : px < SWITCH.craftToDot;
+    this.craftDots = w.call ? false : this.craftDots ? px < SWITCH.craftToModel : px < SWITCH.craftToDot;
     const dots = { navy: 0, rim: 0 };
     for (const g of w.wings) {
       if (g.state !== "out" && g.state !== "returning") continue;
@@ -448,7 +463,7 @@ export class Bridge {
       let n = counts.get(key) ?? 0;
       for (const c of alive(g)) {
         if (n >= 200) break;
-        this.dummy.position.set(c.x, 12 + (c.id % 7) * 3 + this.lift(g.alt), c.z);
+        this.dummy.position.set(g.x + (c.x - g.x) * apart, 12 + (c.id % 7) * 3 + this.lift(g.alt), g.z + (c.z - g.z) * apart);
         this.dummy.rotation.set(0, -Math.atan2(c.vz, c.vx), 0);
         this.dummy.scale.setScalar(k);
         this.dummy.updateMatrix();
@@ -468,7 +483,7 @@ export class Bridge {
     let models = 0;
     for (const g of this.ships.values()) if (g.visible) models++;
     const cost = [...this.cost.subarray(0, Math.min(this.costN, this.cost.length))].sort((a, b) => a - b), at = (q: number) => Math.round((cost[Math.floor(q * (cost.length - 1))] ?? 0) * 10) / 10;
-    return { models, icons: this.icons.navy.count + this.icons.rim.count, craftDots: this.craftDots, dots: this.dots.navy.geometry.drawRange.count + this.dots.rim.geometry.drawRange.count, blasts: this.blasts.stats(), drawMs: { p50: at(0.5), p95: at(0.95), max: at(1), of: cost.length } };
+    return { models, adrift: this.wrecks.count, icons: this.icons.navy.count + this.icons.rim.count, craftDots: this.craftDots, dots: this.dots.navy.geometry.drawRange.count + this.dots.rim.geometry.drawRange.count, blasts: this.blasts.stats(), drawMs: { p50: at(0.5), p95: at(0.95), max: at(1), of: cost.length } };
   }
 
   /** New fire from the sim turns into streaks and flashes. */
@@ -510,7 +525,7 @@ export class Bridge {
     let s: Ship | undefined;
     for (const o of w.ships) if (o.dead && o.x === f.x1 && o.z === f.z1) { s = o; break; }
     const r = s ? HULL[s.kind].r : f.x2, big = !!s && CAPITAL.has(s.kind);
-    const until = this.blasts.for(f.n).hull(f.x1, f.z1, s?.a ?? 0, r, big, now, this.nearness(f.x1, f.z1), !!this.calm?.matches);
+    const until = this.blasts.for(f.n).hull(f.x1, f.z1, s?.a ?? 0, r, big, now, this.nearness(f.x1, f.z1), !!this.calm?.matches, s?.side);
     if (s) this.dying.set(s.id, { from: now, until });
   }
 
@@ -644,7 +659,7 @@ export class Bridge {
     for (const s of this.shields.values()) this.scene.remove(s.mesh);
     for (const m of this.scorches) this.scene.remove(m);
     this.ships.clear(); this.shields.clear(); this.iconic.clear(); this.scorches = []; this.streaks = []; this.flashes = []; this.seenFx = 0;
-    this.dying.clear(); this.blasts.reset(); this.hits.reset();
+    this.dying.clear(); this.wrecks.clear(); this.blasts.reset(); this.hits.reset();
   }
 }
 

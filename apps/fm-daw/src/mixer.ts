@@ -93,11 +93,14 @@ export const seshShape = (p: Project, players: readonly Player[], at: ShapeAt): 
 
 /**
  * What the audio thread plays of the sesh's desk: which tracks, and each of these players' channels with every
- * solo already worked out (a solo on any strip, a track's or a player's, leaves only the soloed ones).
+ * solo already worked out (a solo on any strip, a track's or a player's, leaves only the soloed ones). `soloedOut`: the
+ * players' channels only someone else's solo quiets, not their own mute. A plugin's track still plays there (its own
+ * track's solo decides), and a guitar doesn't.
  */
-export function deskPlays(p: Project, players: readonly Player[]): { mask: boolean[]; players: Channel[] } {
+export function deskPlays(p: Project, players: readonly Player[]): { mask: boolean[]; players: Channel[]; soloedOut: string[] } {
   const d = seshDesk(p, players), on = audible(d);
-  return { mask: p.tracks.map((_, ti) => on[ti] ?? false), players: d.channels.flatMap((c, i) => (c.source === "player" ? [{ ...c, mute: !on[i], solo: false }] : [])) };
+  return { mask: p.tracks.map((_, ti) => on[ti] ?? false), players: d.channels.flatMap((c, i) => (c.source === "player" ? [{ ...c, mute: !on[i], solo: false }] : [])),
+    soloedOut: d.channels.flatMap((c, i) => (c.source === "player" && !on[i] && !c.mute ? [c.id] : [])) };
 }
 
 /**
@@ -165,6 +168,9 @@ export class RigReturn implements ReturnFx {
   }
 }
 
+/** A track's own sound on a player's channel, already down the track's strip: `out` and what it sends Space, both interleaved stereo. */
+export interface Wide { out: Float32Array; send: Float32Array }
+
 /**
  * The desk at work. Each channel: its source (mono) times its gain, through its Shape, times its fader, panned
  * (equal power) into the mix; each send takes the channel after its fader into that aux bus. Mute and solo stop a
@@ -207,8 +213,9 @@ export class Mixer {
    * `buses` runs once the channels have sent, before the returns play: each aux bus (mono), to read or add to
    * (the sesh's audio thread adds the tracks' aux 2 sends, and takes the players' Space sends).
    * With `heard`, the `listen` channel or return after its Shape and fader, in mono (silence while it plays nothing).
+   * `wide`: stereo sound on a channel too, beside its source.
    */
-  process(inputs: ReadonlyMap<string, Float32Array>, out: Float32Array, frames: number, buses?: (bus: readonly Float32Array[]) => void, heard?: Float32Array) {
+  process(inputs: ReadonlyMap<string, Float32Array>, out: Float32Array, frames: number, buses?: (bus: readonly Float32Array[]) => void, heard?: Float32Array, wide?: ReadonlyMap<string, Wide>) {
     heard?.fill(0, 0, frames);
     if (this.strip.length < frames * 2) { this.strip = new Float32Array(frames * 2); this.wet = new Float32Array(frames * 2); this.bus = this.bus.map(() => new Float32Array(frames)); }
     out.fill(0, 0, frames * 2);
@@ -219,8 +226,11 @@ export class Mixer {
       if (!src || !on[ci]) return;
       const g = 10 ** (c.gain / 20), s = this.strip;
       for (let i = 0; i < frames; i++) { const x = (src[i] ?? 0) * g; s[i * 2] = x; s[i * 2 + 1] = x; }
+      const w = wide?.get(c.id);
+      if (w) for (let i = 0; i < frames * 2; i++) s[i] += w.out[i] * g;
       this.eqs.get(c.id)?.process(s, frames);
       const f = faderGain(c.fader), a = ((c.pan + 1) * Math.PI) / 4, pl = Math.cos(a) * Math.SQRT2, pr = Math.sin(a) * Math.SQRT2;
+      if (w) for (let i = 0; i < frames; i++) this.bus[0][i] += (w.send[i * 2] + w.send[i * 2 + 1]) * 0.5 * g * f;
       for (let i = 0; i < frames; i++) {
         const l = s[i * 2] * f, r = s[i * 2 + 1] * f;
         out[i * 2] += l * pl; out[i * 2 + 1] += r * pr;

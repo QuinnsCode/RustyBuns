@@ -94,7 +94,7 @@ export const APPS: Record<string, App> = {
   "pixel-rag":         { test: "bun test test", prep: "bun run build:native", perOs: true },
   "park-hide-seek":    { test: "bun test", boot: true },
   "playground":        { test: "bun test test", drop: false },
-  "qcrm":              { test: "bun test test", drop: false },
+  "qcrm":              { test: "bun test --isolate test", drop: false },
   "react-router-example": { test: "bun test test", boot: true },
   "qwik-example":      { test: "bun test test", boot: true },
   "skate-tech-park":   { test: "bun test --parallel --timeout 30000 test", drop: false },
@@ -108,7 +108,7 @@ export const APPS: Record<string, App> = {
   "tscircuit-desktop": { test: "bun test", prep: "bun run native", perOs: true, boot: true },
   "tanstack-start-example": { test: "bun test test", boot: true },
   "what-would-fantano-say": { test: "bun test test", drop: false },
-  "mythic-masters":    { test: "bun test test", shards: 4, drop: false },
+  "mythic-masters":    { test: "bun test test", shards: 6, drop: false }, // 6: 27 min of tests, so 4.5 min a lane; at 4 a slow runner hit the 10 min limit (#8503)
 };
 
 const RUNNERS = [

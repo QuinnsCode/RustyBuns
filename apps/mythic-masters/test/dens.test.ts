@@ -8,7 +8,7 @@ import table from "../src/net/dens.json";
 import { denTable } from "../scripts/dens.ts";
 import { HUNTS } from "../src/world/hunts.ts";
 import { NIGHT } from "../src/tiers.ts";
-import { bandAt, onTrailDen as asPage, trailhead, TRAILS, trailWilds, WORLD } from "../src/world/trail.ts";
+import { bandAt, litStone, onTrailDen as asPage, shortOf, trailhead, TRAILS, trailWilds, WORLD } from "../src/world/trail.ts";
 import { ALL } from "../src/world/poi.ts";
 import { arenaOf, openRegions, spawn, wildsNear } from "../src/world/world.ts";
 
@@ -65,7 +65,7 @@ describe("a den's creature and level, from the world's seed", () => {
     // that region, and not while it is still shut (a new save has only the first).
     const spots = [
       ...REGIONS.map((r) => ({ n: r.n, ...spawn(r.n) })),
-      ...[...TRAILS.keys()].flatMap((n) => Array.from({ length: SECTIONS }, (_, k) => trailhead(n, k)).flatMap((p) => (p ? [{ n, ...p }] : []))),
+      ...[...TRAILS.keys()].flatMap((n) => Array.from({ length: SECTIONS }, (_, k) => [trailhead(n, k), litStone(n, k), shortOf(n, k)]).flat().flatMap((p) => (p ? [{ n, ...p }] : []))),
       ...ALL.filter((p) => p.kind === "fire").map((p) => ({ n: p.n, x: p.x + 2, z: p.z })),
     ];
     const all = [...openRegions(new Set(REGIONS.map((r) => r.n)))], fresh = [...openRegions(new Set())];

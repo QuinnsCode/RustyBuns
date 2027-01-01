@@ -6,6 +6,7 @@
 //   bun run pr 3155              wait (up to 20 min), then the summary
 //   bun run pr 3155 --no-wait    the summary now
 //   bun run pr 3155 --minutes 5  wait at most 5 min
+//   bun run pr 3155 3160 3171    one line each, now: merge state, checks, red ones by name (no number: every open PR)
 //   bun run pr office/me         by branch; while GitHub is down, a codeSplitter branch (below)
 //
 // It also spots the GitHub miss from AGENTS.md (#2828): a head pushed minutes ago with no typecheck or apps run
@@ -36,15 +37,22 @@ import { BranchHooks, BranchRow, Checks } from "../packages/util/src/codesplitte
 import { desk, type Desk } from "../packages/util/src/codesplitter-site.ts";
 
 const text = (max: number) => opt(str(max, { min: 0 }));
-/** `gh pr view --json` with FIELDS. A StatusContext (a non-Actions check) has `context` and `state` where a CheckRun has `name`, `status` and `conclusion`; `gh` leaves the others as "" or null. */
-export const Pr = obj({
+const row = {
   number: num(1, 1e9), title: str(400, { min: 0 }), url: str(400), state: oneOf(["OPEN", "CLOSED", "MERGED"]), isDraft: bool(false), mergeable: str(40, { min: 0, dflt: "" }), mergeStateStatus: str(40, { min: 0, dflt: "" }),
   baseRefName: str(200), headRefName: str(200), headRefOid: str(64),
   statusCheckRollup: arr(obj({ name: text(200), status: text(40), conclusion: text(40), detailsUrl: text(400), workflowName: text(200), startedAt: text(40), completedAt: text(40), context: text(200), state: text(40) }), 500, { drop: true }),
+};
+/** A PR on the board of many: FIELDS without `commits`, which GitHub won't list for a hundred PRs at once. */
+export const Row = obj(row);
+export type Row = Of<typeof Row>;
+export const ROW_FIELDS = "number,title,url,state,isDraft,mergeable,mergeStateStatus,baseRefName,headRefName,headRefOid,statusCheckRollup";
+/** `gh pr view --json` with FIELDS. A StatusContext (a non-Actions check) has `context` and `state` where a CheckRun has `name`, `status` and `conclusion`; `gh` leaves the others as "" or null. */
+export const Pr = obj({
+  ...row,
   commits: arr(obj({ committedDate: str(40), authors: opt(arr(obj({ name: text(200) }), 20, { drop: true })) }), 500, { drop: true }),
 });
 export type Pr = Of<typeof Pr>;
-export const FIELDS = "number,title,url,state,isDraft,mergeable,mergeStateStatus,baseRefName,headRefName,headRefOid,statusCheckRollup,commits";
+export const FIELDS = `${ROW_FIELDS},commits`;
 
 export interface Outcome { name: string; outcome: "pass" | "fail" | "skip" | "pending" | "other"; seconds?: number; url?: string }
 
@@ -222,6 +230,16 @@ export function appsRed(pr: Pr): { who: string; run: string; at: number } | unde
   return { who, run, at: Number.isFinite(end) ? end : Date.now() };
 }
 
+/** One PR on one line of the board: number, head, where the merge stands, its checks (red ones by name), branch and title. */
+export function rowLine(pr: Row): string {
+  const os = outcomes(pr), of = (k: Outcome["outcome"]) => os.filter((o) => o.outcome === k);
+  const red = of("fail"), running = of("pending").length;
+  const checks = red.length ? `RED ${red.slice(0, 3).map((o) => o.name).join(", ")}${red.length > 3 ? ` +${red.length - 3}` : ""}${running ? `, ${running} running` : ""}`
+    : running ? `${running} of ${os.length} running` : noCi(pr.statusCheckRollup) ? "no checks" : "green";
+  const where = pr.state !== "OPEN" ? pr.state.toLowerCase() : [pr.isDraft && "draft", pr.mergeable === "CONFLICTING" ? "conflicts" : pr.mergeable === "UNKNOWN" ? "merge not known yet" : pr.mergeStateStatus.toLowerCase()].filter(Boolean).join(" ");
+  return `#${pr.number} ${pr.headRefOid.slice(0, 9)} ${where} | ${checks} | ${pr.headRefName} | ${pr.title}`;
+}
+
 const sh = async (...cmd: string[]) => { const p = Bun.spawn(cmd, { stdout: "pipe", stderr: "pipe", timeout: 120_000 }); const [out, err] = await Promise.all([new Response(p.stdout).text(), new Response(p.stderr).text()]); const code = await p.exited; return { code, out, err, timedOut: p.signalCode !== null }; };
 /** GitHub's rate limit turned a call away: a wait, not an empty answer. */
 export class Limited extends Error {}
@@ -271,6 +289,20 @@ export async function view(n: number | string): Promise<Pr> {
   return pr;
 }
 
+const LIST_MAX = 100;
+/** The board's lines: the PRs asked for, in that order, or every open one. A number gh can't read says so on its own line. */
+async function board(ns: number[]): Promise<string[]> {
+  if (ns.length) return Promise.all(ns.map(async (n) => {
+    const r = await gh("pr", "view", String(n), "--json", ROW_FIELDS);
+    const pr = r.code ? null : check(Row, JSON.parse(r.out));
+    return pr ? rowLine(pr) : `#${n} can't be read: ${r.err.trim() || "unexpected shape"}`;
+  }));
+  const r = await gh("pr", "list", "--state", "open", "--limit", String(LIST_MAX), "--json", ROW_FIELDS);
+  const prs = r.code ? null : check(arr(Row, LIST_MAX), JSON.parse(r.out));
+  if (!prs) throw new Error(r.err.trim() || "gh pr list: unexpected shape");
+  return [...prs.map(rowLine), prs.length === LIST_MAX ? `the newest ${LIST_MAX}; older ones aren't listed` : `${prs.length} open`];
+}
+
 /** A job's annotations (empty when gh can't say). */
 async function annotationsOf(job: string): Promise<Annotations> {
   const r = await gh("api", `repos/{owner}/{repo}/check-runs/${job}/annotations`);
@@ -290,6 +322,7 @@ if (import.meta.main) {
   const args = process.argv.slice(2), mi = args.indexOf("--minutes"), rest = args.filter((a, i) => !a.startsWith("--") && (mi < 0 || i !== mi + 1));
   if (args.includes("--help") || args.includes("-h")) {
     console.log(`bun run pr <number | branch> [--no-wait] [--minutes <m>]: a PR's checks in one call (it waits up to 20 min unless --no-wait).
+bun run pr <n> <n> ...: one line each, now, no waiting. bun run pr: every open PR, one line each.
 
 In Agent Office, after you push: run \`bun run pr <n> --no-wait\` once to see the checks start, then end your turn.
 Don't loop on it: Ester tells you once when every check has finished, "green" or "red: <job> › <test>" (apps/agent-office/live/checks-done.ts).
@@ -297,7 +330,14 @@ Wait without --no-wait only outside the office, where nobody will tell you.`);
     process.exit(0);
   }
   const branch = rest.find((a) => !/^\d+$/.test(a)), n: number | string = Number(rest.find((a) => /^\d+$/.test(a))) || branch || 0;
-  if (!n) { console.error("usage: bun run pr <number | branch> [--no-wait] [--minutes <m>]"); process.exit(2); }
+  const many = rest.map((a) => Number(a.replace(/^#/, "")));
+  if (!rest.length || (rest.length > 1 && many.every((m) => Number.isInteger(m) && m > 0))) {
+    try { console.log((await board(many)).join("\n")); process.exit(0); } catch (e) {
+      console.error(e instanceof Limited ? "GitHub's rate limit is spent, try again later" : e instanceof Unreachable ? "GitHub did not answer, try again later" : e instanceof Error ? e.message : String(e));
+      process.exit(e instanceof Limited || e instanceof Unreachable ? 75 : 2);
+    }
+  }
+  if (!n) { console.error("usage: bun run pr [<number | branch> | <n> <n> ...] [--no-wait] [--minutes <m>]"); process.exit(2); }
   const wait = !args.includes("--no-wait"), minutes = Number(args[mi + 1]) || 20, until = Date.now() + minutes * 60_000;
   const label = typeof n === "number" ? `#${n}` : n;
   /** GitHub didn't answer: a branch's state from the CODESPLITTER_REPO repo, waiting while its checks run; exits 1 on a red one. */

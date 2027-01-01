@@ -135,6 +135,8 @@ export const ALL_SKINS: Record<string, Skin> = {
   ...SKINS,
   ...Object.fromEntries(REGIONS.flatMap((r) => (r.skin ? [[r.id, r.skin]] : []))),
 };
+/** The Shay's flatcar, going up the grade (src/arena-train.ts): only its story's fight is here. */
+ALL_SKINS.flatcar = { ...ALL_SKINS["appalachian-hollows"]!, name: "The flatcar", region: undefined, props: "train" };
 for (const [id, p] of Object.entries(POCKETS)) { const base = ALL_SKINS[p.region]; if (base) ALL_SKINS[id] = { ...base, name: p.name, pocket: id }; }
 
 /** Where region g's fight of this kind happens: a mythic in its lair (every playable region has one), else the

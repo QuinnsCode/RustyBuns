@@ -22,11 +22,13 @@
 //   office missing its files (./office half built)     rebuild from clean once
 //   port held by another checkout's office, or by something else   never touched: say who, and to try --port
 //   office started from a worker's worktree           warn: its office-workers command dies when the worktree goes
+//   the office closed on a flat battery                stop too: nothing starts again until you do
 //   the office exits on its own                        start another, after a growing wait (supervise in @rustybuns/util)
 import { $ } from "bun";
 import { existsSync, watch } from "node:fs";
 import path from "node:path";
 import { supervise } from "@rustybuns/util/supervise";
+import { NOT_RUN } from "../../../scripts/battery.ts";
 import { listening, ours } from "./update.ts";
 
 const root = path.dirname(import.meta.dir);
@@ -41,7 +43,7 @@ export function plan(files: string[]): Plan {
   for (const f of files.filter((f) => !ignored(f))) {
     const [dir = "", name = ""] = f.split("/");
     // the patches applied when the release is unpacked, the pinned release, and the dependencies: from clean
-    if (/^(package\.json|bun\.lock)$/.test(f) || /^scripts\/(rustybunsify|release|board|briefs|floorguard|hooktokens)\.ts$/.test(f)
+    if (/^(package\.json|bun\.lock)$/.test(f) || /^scripts\/(rustybunsify|release|board|briefs|floorguard|hooktokens|models)\.ts$/.test(f)
       || f === "checks/patch.ts" || f === "power/patch.ts" || f === "triage/tools.ts" || dir === "shim") full = true;
     // the skin and the codeSplitter tiles share a chunk (rustybunsify.ts's sharedBuild), so they are built together
     else if (dir === "druids") { stages.add("skin"); stages.add("pages"); }
@@ -108,7 +110,13 @@ async function main() {
   const office = supervise(["bun", path.join(root, "office/bin/agent-office.js"), ...args], {
     cwd: root, detached: true, output: "pipe", env: { ...process.env, AGENT_OFFICE_RB_MAMA: "1" },
     onOutput: (d) => { process.stdout.write(d); tail.push(...text.decode(d).split("\n")); tail.splice(0, Math.max(0, tail.length - 20)); },
-    onExit: (code, signal, wait) => say(`the office exited (${signal ?? code}); starting another in ${wait / 1000}s`),
+    onExit: (code, signal, wait) => {
+      if (code === NOT_RUN) {
+        say("the battery is flat, so the office stays closed. Plug in, then start it again.");
+        process.exit(NOT_RUN);
+      }
+      say(`the office exited (${signal ?? code}); starting another in ${wait / 1000}s`);
+    },
   });
 
   /** Run rustybunsify for these stages, capturing its output; null if it built, else what it said. */

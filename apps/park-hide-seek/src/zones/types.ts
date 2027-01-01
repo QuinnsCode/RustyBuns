@@ -20,8 +20,10 @@ export const ZoneData = obj({
   park: str(10),
   name: str(200),
   blurb: str(1000),
-  /** What grows tallest: pines, giant sequoias, or saguaros with little cacti between them. */
-  trees: oneOf(["pine", "sequoia", "desert"]),
+  /** What grows tallest: pines, giant sequoias, saguaros with little cacti between them, or oaks, junipers and pines over agaves. */
+  trees: oneOf(["pine", "sequoia", "desert", "oak"]),
+  /** Rock too narrow for the height samples to hold: lines of stone columns and balanced rocks, stood on the ground as props. */
+  rocks: opt(oneOf(["columns"])),
   /** [lon, lat] of the zone centre. */
   center: pair,
   /** The zone centre in the park map's km coordinates, for the 2D drop map. */

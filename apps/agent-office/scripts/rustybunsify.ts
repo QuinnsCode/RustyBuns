@@ -24,6 +24,7 @@ import { checksBarClient, checkTallyServer, SERVER_IMPORT } from "../checks/patc
 import { mergeTrainServer } from "../train/patch.ts";
 import { EXTERNAL_IMPORT, externalServer } from "../external/patch.ts";
 import { openNewFirstClient } from "./board.ts";
+import { claudeModelsClient, claudeModelsServer } from "./models.ts";
 import { pullsFollowUpClient, pullsFollowUpServer } from "./briefs.ts";
 import { floorGuardBin, floorGuardClaude, floorGuardClicks, floorGuardCodex, floorGuardCursor, floorGuardGrok, floorGuardHooks, floorGuardMuse, floorGuardQueue } from "./floorguard.ts";
 import { hookTokensManager, hookTokensPersist, hookTokensUtil } from "./hooktokens.ts";
@@ -37,6 +38,7 @@ import { clonedCheckout, plainCheckout, slowCheckout, startFromDefault } from ".
 import { PINNED, REPO, releaseTarball } from "./release.ts";
 import { POWER_PATCHES } from "../power/patch.ts";
 import { MACHINE_PATCHES } from "../live/breaker.ts";
+import { CLI_PATCHES } from "../live/charge.ts";
 import { TRIAGE_READ_ONLY } from "../triage/tools.ts";
 import { aotName, requireAot } from "./aot.ts";
 import { ENV_PATCH, HOST_PATCHES } from "./anchors.ts";
@@ -80,7 +82,7 @@ let shared: Promise<Map<string, string>> | undefined;
 const stamp = path.join(office, ".rustybuns");
 // what a prepared ./office was built with: one string for the check and the write, so a restart skips the prepare (#3385)
 // a new patch in prepare() needs a new word here, or a restart skips it
-const STAMP = `${tag} ${skin} lucide live clock mem pulls checks triage vale podcast codesplitter connect hosts hooktokens env ticks power board guard asks brawl ester dexter reload external box builder askfirst setup storage install sweep fable52 modules reattach ended checkout pool breaker toldwhilebooting cowcheckout conductor cpu conductorhere nosuspend seat`;
+const STAMP = `${tag} ${skin} lucide live clock mem pulls checks triage vale podcast codesplitter connect hosts hooktokens env ticks power board guard asks brawl ester dexter reload external box builder askfirst setup storage install sweep fable52 opus56 modules reattach ended checkout pool breaker toldwhilebooting cowcheckout conductor cpu conductorhere nosuspend seat charge`;
 if (existsSync(stamp) && readFileSync(stamp, "utf8").trim() === STAMP && !process.argv.includes("--fresh")) {
   console.log(`🥐 Agent Office ${tag} already Rusty Buns-ified in ./office`);
   // the skin is ours and changes far more often than the release, so it's rebuilt every start
@@ -168,7 +170,11 @@ async function prepare(tag: string) {
   // #5657: and the office finishes a send-home under way before it exits (upstream gave it 300 ms); Ctrl+C twice still quits
   prepend("cli.js", "import { homeSettled as __rbHomeSettled } from './rb-reaper.js';\n");
   patch("cli.js", "    office.shutdown(keep);\n    setTimeout(() => process.exit(0), 300);\n",
-    "    office.shutdown(keep);\n    void __rbHomeSettled(undefined, (n) => console.log(`  finishing ${n} send-home${n === 1 ? '' : 's'} first (Ctrl+C again to quit now)…`)).finally(() => setTimeout(() => process.exit(0), 300));\n");
+    "    office.shutdown(keep);\n    void __rbHomeSettled(undefined, (n) => console.log(`  finishing ${n} send-home${n === 1 ? '' : 's'} first (Ctrl+C again to quit now)…`)).finally(() => setTimeout(() => process.exit(), 300));\n");
+
+  // #8657: the office stays closed on a flat battery, and closes itself with its workers when the battery gets to 5% (live/charge.ts)
+  prepend("cli.js", "import { tooFlat as __rbTooFlat, watchCharge as __rbWatchCharge } from './rb-charge.js';\n");
+  for (const [from, to] of CLI_PATCHES) patch("cli.js", from, to);
 
   // 6a2. #5523: a checkout of this repo outran upstream's 20 s `git worktree add` timeout
   // and a worktree starts from origin/main, not from whatever branch the floor checkout was left on; a hire on a full
@@ -343,19 +349,10 @@ async function prepare(tag: string) {
   // 13b. the issues board's Open column puts issues already handed to a worker last, so new ones are on top (board.ts)
   patchAsk(openNewFirstClient);
 
-  // 13c. the `fable` alias is Fable 5.2 in Claude Code now (v0.1.211 still names it 5.1), and Fable 5.1 stays
-  // a choice of its own: its full id goes to `claude --model` as it is, like an alias does
-  patch("../shared/providers.js", "['fable', 'opus',", "['fable', 'claude-fable-5-1', 'opus',");
-  patch("../shared/providers.js", "value === 'fable' ||", "value === 'fable' || value === 'claude-fable-5-1' ||");
-  patch("../shared/providers.js", "fable: 'Fable 5.1',", "fable: 'Fable 5.2',\n    'claude-fable-5-1': 'Fable 5.1',");
-  patchAsk((js) => {
-    const out = js
-      .replace("[`fable`,`opus`,", "[`fable`,`claude-fable-5-1`,`opus`,")
-      .replace("e===`fable`||", "e===`fable`||e===`claude-fable-5-1`||")
-      .replace("fable:`Fable 5.1`,", "fable:`Fable 5.2`,\"claude-fable-5-1\":`Fable 5.1`,");
-    if (!out.includes("e===`claude-fable-5-1`") || !out.includes("\"claude-fable-5-1\":`Fable 5.1`")) throw new Error("Agent Office changed: the hire dialog's Claude models moved");
-    return out;
-  });
+  // 13c. the hire dialog's Claude models: today's names on the aliases, and Fable 5.1 and Opus 5.5 still a choice (models.ts)
+  const providers = path.join(office, "dist/server/shared/providers.js");
+  writeFileSync(providers, claudeModelsServer(readFileSync(providers, "utf8")));
+  patchAsk(claudeModelsClient);
 
   // 14. the Druids Curse skin
   lap("client patches (9-13b)");
@@ -462,7 +459,7 @@ async function buildSkin(dir: string) {
 
 // next to the server code they hook into, rebuilt every start like the skin
 async function buildLive() {
-  for (const [entry, out] of [["live/github.ts", "rb-live.js"], ["live/mem.ts", "rb-mem.js"], ["live/storage.ts", "rb-storage.js"], ["live/breaker.ts", "rb-breaker.js"], ["live/hosts.ts", "rb-hosts.js"], ["live/env.ts", "rb-env.js"], ["live/install.ts", "rb-install.js"], ["../../scripts/cow-clone.ts", "rb-clone.js"], ["live/sweep.ts", "rb-sweep.js"], ["live/reaper.ts", "rb-reaper.js"], ["live/floorguard.ts", "rb-floorguard.js"], ["live/ended.ts", "rb-ended.js"], ["live/conductor.ts", "rb-conductor.js"], ["live/seat.ts", "rb-seat.js"], ["live/screen.ts", "rb-screen.js"], ["checks/server.ts", "rb-checks.js"], ["external/server.ts", "rb-external.js"], ["triage/server.ts", "rb-triage.js"], ["live/issue-copy.ts", "rb-issue-copy.js"],
+  for (const [entry, out] of [["live/github.ts", "rb-live.js"], ["live/mem.ts", "rb-mem.js"], ["live/storage.ts", "rb-storage.js"], ["live/breaker.ts", "rb-breaker.js"], ["live/charge.ts", "rb-charge.js"], ["live/hosts.ts", "rb-hosts.js"], ["live/env.ts", "rb-env.js"], ["live/install.ts", "rb-install.js"], ["../../scripts/cow-clone.ts", "rb-clone.js"], ["live/sweep.ts", "rb-sweep.js"], ["live/reaper.ts", "rb-reaper.js"], ["live/floorguard.ts", "rb-floorguard.js"], ["live/ended.ts", "rb-ended.js"], ["live/conductor.ts", "rb-conductor.js"], ["live/seat.ts", "rb-seat.js"], ["live/screen.ts", "rb-screen.js"], ["checks/server.ts", "rb-checks.js"], ["external/server.ts", "rb-external.js"], ["triage/server.ts", "rb-triage.js"], ["live/issue-copy.ts", "rb-issue-copy.js"],
     ["codesplitter/server.ts", "rb-codesplitter.js"], ["podcast/feed.ts", "rb-podcast.js"], ["sandbox/server.ts", "rb-box.js"], ["askfirst/server.ts", "rb-askfirst.js"], ["connect/github.ts", "rb-connect.js"], ["builder/server.ts", "rb-builder.js"], ["live/brawl.ts", "rb-brawl.js"], ["train/server.ts", "rb-train.js"],
     // beside bin/office-workers.js, the workers' MCP server
     ["triage/mcp.ts", "../../../bin/rb-triage.js"]]) {

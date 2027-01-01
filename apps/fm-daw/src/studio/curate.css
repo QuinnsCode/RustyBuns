@@ -35,7 +35,9 @@
 #qs-dock .take-bar { position: static; height: 46px; box-sizing: border-box; padding: 3px; border-radius: 12px; background: var(--qs-panel); }
 #qs-dock .take-bar button, #qs-dock .take-bar a { height: 40px; border-radius: 10px; }
 /* QDAW's strip has Rec, which is also the way back to Jam: the switch is the menu's */
-#qs-dock .take-bar .tb-switch { display: none; }
+#qs-dock:not(.dock-jam) .take-bar .tb-switch { display: none; }
+/* on your feet while someone else plays: Record and Keep that, nothing of a seat's */
+#qs-dock.dock-jam :is(#daw-strip, #seat, #source-near) { display: none; }
 /* back on your feet: the room's own colour, apart from the desk's controls */
 .dock-stand { display: inline-flex; align-items: center; gap: 8px; height: 46px; padding: 0 14px; border: 0; border-radius: 12px; background: var(--qs-text); color: var(--qs-bg); font: 700 15px var(--q-thin, sans-serif); white-space: nowrap; cursor: pointer; }
 .dock-stand[hidden] { display: none; }

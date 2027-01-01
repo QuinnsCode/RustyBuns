@@ -6,8 +6,9 @@ import * as THREE from "three";
 import { clamp } from "@rustybuns/util";
 import { buildRock } from "./cave-view.ts";
 import { alongTunnel, chamberFloor, type P3 } from "./caves.ts";
-import { isOpen, TUNES, type Beast, type Device, type Lock, type LockEvent, type Run, type State, type Way } from "./locks.ts";
+import { isOpen, SAYS, TUNES, VERSE, type Beast, type Device, type Lock, type LockEvent, type Run, type State, type Way } from "./locks.ts";
 import { lockSounds } from "./lock-sound.ts";
+import { grown } from "./formations.ts";
 import { stony } from "./stony.ts";
 
 const WOOD = 0x6a4a2c, IRON = 0x4a4844, BRASS = 0xb08a3e, STONE = 0x8a8478;
@@ -62,7 +63,11 @@ export function buildLock(l: Lock, loudness: () => number) {
       const door = new THREE.Group();
       if (w.look === "steel") { door.add(box(W2 + 0.3, 3.1, 0.24, iron, 0, 1.55)); for (const y of [0.6, 1.55, 2.5]) door.add(box(W2 + 0.3, 0.14, 0.34, mat(0x6a5a3a, { metalness: 0.4 }), 0, y)); }
       else if (w.look === "slab") door.add(box(W2 + 0.4, 3, 0.7, stone, 0, 1.5));
-      else for (let i = 0; i < 9; i++) { const c = new THREE.Mesh(new THREE.ConeGeometry(0.34, 3.3 - (i % 3) * 0.25, 7).rotateX(Math.PI), mat(i % 2 ? 0xd8c8a8 : 0xc4b28e, { flatShading: true })); c.position.set((i / 8 - 0.5) * (W2 + 0.2), 1.75, (i % 2) * 0.22); door.add(c); }
+      else {
+        // folds of stone from the roof to the floor, two deep, with drips between: nobody walks through that
+        const m = mat(0xe2d2b2, { vertexColors: true, roughness: 0.55 });
+        for (let i = 0; i < 4; i++) { const c = new THREE.Mesh(grown(i % 2 ? "cluster" : "curtain", i >> 1), m); c.scale.set(i % 2 ? 0.75 : W2 / 2 + 0.3, i % 2 ? 3.1 : 4.1, i % 2 ? 0.5 : 1.3); c.position.set(i % 2 ? (i - 2) * 0.8 : 0, 3.4, (i - 1.5) * 0.24); door.add(c); }
+      }
       g.add(door);
       const eye = w.look === "steel" ? new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 8), glow(0xff3020)) : null;
       if (eye) { eye.position.set(0, 3.25, 0.1); g.add(eye); }
@@ -210,10 +215,11 @@ export function buildLock(l: Lock, loudness: () => number) {
     },
     note: (g, d) => {
       const k = ["low", "mid", "high"].indexOf(d.word), h = 2.3 - k * 0.55;
-      const m = new THREE.Mesh(new THREE.ConeGeometry(0.42 - k * 0.07, h, 9), new THREE.MeshStandardMaterial({ color: 0xe0d0b0, emissive: NOTE_COLOR[k]!, emissiveIntensity: 0.25, roughness: 0.5 })); m.position.y = h / 2; m.castShadow = true;
+      const m = new THREE.Mesh(grown("spire", k % 2), new THREE.MeshStandardMaterial({ vertexColors: true, color: 0xe0d0b0, emissive: NOTE_COLOR[k]!, emissiveIntensity: 0.25, roughness: 0.5 })); m.scale.set(0.46 - k * 0.07, h, 0.46 - k * 0.07); m.castShadow = true;
       g.add(m, new THREE.Mesh(new THREE.TorusGeometry(0.6, 0.04, 6, 24).rotateX(Math.PI / 2).translate(0, 0.06, 0), glow(NOTE_COLOR[k]!)));
       lamps.push({ mesh: m, note: k, room: d.room, until: 0 });
     },
+    seat: (g) => { g.add(rod(0.52, 0.5, wood, 0, 0.25), rod(0.46, 0.04, mat(0xa88a62), 0, 0.52)); },
     post: (g, d) => {
       const horn = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.1, 0.8, 16, 1, true).rotateX(-1.1), mat(BRASS, { metalness: 0.6, side: THREE.DoubleSide })); horn.position.set(0, 1.4, -0.15);
       const eye = new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 8), glow(0x40302a)); eye.position.set(0, 1.95, 0); g.add(rod(0.07, 1.2, wood, 0, 0.6), horn, eye);
@@ -276,11 +282,14 @@ export function buildLock(l: Lock, loudness: () => number) {
   // --- the lantern, in your hand or on its stand
   if (l.n === 7) {
     const lantern = new THREE.Group(), light = new THREE.PointLight(0xffc060, 90, 17, 1.3); lantern.add(light, new THREE.Mesh(new THREE.SphereGeometry(0.15, 10, 8), glow(0xffe0a0)), rod(0.17, 0.05, iron, 0, 0.2), rod(0.17, 0.05, iron, 0, -0.18)); group.add(lantern);
-    const to = new THREE.Vector3();
+    const to = new THREE.Vector3(); let power = 90;
     ticks.push((s, t, dt, at) => {
       const d = spots.get(`stand${v(s, "l")}`);
       if (v(s, "c") || !d) to.set(at.x + 0.4, at.y + 1, at.z); else to.set(d.position.x, d.position.y + 1.25, d.position.z);
-      lantern.position.lerp(to, Math.min(1, dt * 9)); light.intensity = 90 * (0.92 + 0.08 * Math.sin(t * 8) * Math.sin(t * 3.1));
+      const k = Math.min(1, dt * 9), held = !!v(s, "c") || !d;
+      lantern.position.lerp(to, k);
+      // in your hand it would burn your coat out, so its light then comes from over your head, and softer
+      light.position.y += ((held ? 3 : 0) - light.position.y) * k; power += ((held ? 50 : 90) - power) * k; light.intensity = power * (0.92 + 0.08 * Math.sin(t * 8) * Math.sin(t * 3.1));
     });
   }
 
@@ -298,7 +307,7 @@ export function buildLock(l: Lock, loudness: () => number) {
   /** Runs `f` `secs` from now, while you are still in here. */
   const later = (secs: number, f: () => void) => answers.push({ at: clock + secs, run: f });
   const flash = (room: number, note: number) => { for (const x of lamps) if (x.room === room && x.note === note) x.until = clock + 0.45; };
-  function sing(room: number) { TUNES[room]?.forEach((k, i) => later(0.3 + i * 0.75, () => { sound.note(k); flash(room, k); })); }
+  function sing(room: number, s: State, at = 0.3) { for (const k of TUNES[room === 3 && v(s, "q3") >= VERSE ? 4 : room] ?? []) { later(at, () => { sound.note(k); flash(room, k); }); at += k === 3 ? 1.5 : 0.75; } }
   /** The mouth of way `id` pulses once for each knock it answers with. */
   const pulses: { light: THREE.PointLight; at: number }[] = [];
   function answer(id: string, n: number, after: number) {
@@ -306,7 +315,19 @@ export function buildLock(l: Lock, loudness: () => number) {
     sound.knock(n, after, pan, 0.4);
     for (let i = 0; i < n; i++) later(after + i * 0.42, () => { const light = new THREE.PointLight(0x9ae8d8, 60, 9, 1.3); light.position.set(w.tunnel.pts[0]!.x, w.tunnel.pts[0]!.y + 1.4, w.tunnel.pts[0]!.z); group.add(light); pulses.push({ light, at: clock }); });
   }
+  // region 4's mouths look alike in the dark, so each that answers has its own glowing fungus beside it, which the words name
+  if (l.n === 4) for (const [id, hex] of [["loop1", 0x4a90ff], ["fork", 0xffa030], ["loop3", 0xffa030], ["loop2", 0x4a90ff], ["deep", 0xf4f0ff]] as const) {
+    const w = l.ways.find((x) => x.id === id)!, c = l.rock.chambers[w.a]!, m = w.tunnel.pts[0]!, d = Math.hypot(m.x - c.x, m.z - c.z) || 1, ux = (m.x - c.x) / d, uz = (m.z - c.z) / d;
+    for (const side of [-1, 1]) for (let i = 0; i < 4; i++) {
+      const h = 0.35 + 0.22 * ((i * 7) % 4), x = c.x + ux * (c.r - 0.7) - uz * side * (1.5 + 0.2 * (i % 2)) + ux * (i - 1.5) * 0.28, z = c.z + uz * (c.r - 0.7) + ux * side * (1.5 + 0.2 * (i % 2)) + uz * (i - 1.5) * 0.28;
+      const cap = new THREE.Mesh(new THREE.SphereGeometry(0.17, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), glow(hex)), stem = rod(0.035, h, wood, 0, h / 2); cap.position.y = h; const one = new THREE.Group(); one.add(cap, stem); one.position.set(x, chamberFloor(c, x, z), z); group.add(one);
+    }
+    const light = new THREE.PointLight(hex, 9, 6, 1.5); light.position.set(c.x + ux * (c.r - 0.9), c.y + 1, c.z + uz * (c.r - 0.9)); group.add(light);
+  }
   const KNOCKS: Record<string, [string, number][]> = { k0: [["drip", 3]], k1: [["loop1", 2], ["fork", 3]], k2: [["loop3", 1], ["loop2", 2], ["deep", 3]] };
+
+  /** It says its things from behind the slab, a breath between each. */
+  function says() { let at = 1; for (const n of SAYS) { answer("last", n, at); at += n * 0.42 + 1.2; } }
 
   return {
     group,
@@ -316,14 +337,15 @@ export function buildLock(l: Lock, loudness: () => number) {
     depth: (at: P3) => Math.max(0, W - at.y),
     /** What a run's event looks and sounds like. */
     show(e: LockEvent, r: Run) {
-      if (e.kind === "room") { if (e.omen) { felt = 0; feltIn = l.rock.chambers[e.room]!; sound.omen(); } if (l.n === 8) sing(e.room); if (l.n === 9 && e.room === 4 && !r.s.k) later(1.4, () => sound.cry()); }
+      if (e.kind === "room") { if (e.omen) { felt = 0; feltIn = l.rock.chambers[e.room]!; sound.omen(); } if (l.n === 8) sing(e.room, r.s); if (l.n === 4 && e.room === 3) says(); if (l.n === 9 && e.room === 4 && !r.s.k) later(1.4, () => sound.cry()); }
       if (e.kind === "loop") sound.knock(2);
       if (e.kind === "use") {
         const d = e.device;
-        if (d.look === "note") { const k = ["low", "mid", "high"].indexOf(d.word); sound.note(k); flash(d.room, k); if (e.say === 2) sound.grind(); }
-        else if (d.look === "post") sing(d.room);
+        if (d.look === "note") { const k = ["low", "mid", "high"].indexOf(d.word); sound.note(k); flash(d.room, k); if (e.say === 2) sound.grind(); if (e.say === 4) sing(d.room, r.s, 1.6); }
+        else if (d.look === "post") sing(d.room, r.s);
         else if (d.look === "horn") { if (e.say) sound.call(); else later(1, () => sound.cry()); }
-        else if (d.look === "log") { sound.knock(d.id === "k3" ? r.s.k3 ?? 0 : 1); (KNOCKS[d.id] ?? []).forEach(([id, n], i) => answer(id, n, 1 + i * 1.7)); if (d.id === "k3" && r.s.k3 === 3) sound.grind(); }
+        else if (d.look === "log") { sound.knock(d.id === "k3" ? r.s.n || 1 : 1); (KNOCKS[d.id] ?? []).forEach(([id, n], i) => answer(id, n, 1 + i * 1.7)); }
+        else if (d.look === "seat") { if (!e.changed) { if (!e.say) says(); } else if (e.say === SAYS.length) sound.grind(); else if (e.say > SAYS.length) sound.omen(); else sound.clunk(); }
         else if (d.look !== "sign" && e.changed) sound.clunk();
       }
     },
@@ -337,7 +359,7 @@ export function buildLock(l: Lock, loudness: () => number) {
       const u = felt / 2.6, over = u < 1 ? Math.sin(u * Math.PI) : 0;
       shadow.material.opacity = over * 0.75; shadow.visible = over > 0;
       if (over) { const x = feltIn.x + (u * 2 - 1) * feltIn.r * 0.8, z = feltIn.z + (u * 2 - 1) * feltIn.r * 0.5; shadow.position.set(x, chamberFloor(feltIn, x, z) + 0.12, z); shadow.scale.set(3.2, 1, 1.5 + Math.sin(u * 14) * 0.5); }
-      rock.tick(time, over * 0.75);
+      rock.tick(time, over * 0.75, r.at);
     },
     dispose() { rock.dispose(); },
   };

@@ -14,11 +14,10 @@ import { APP, EQOSYS, SIGN_IN_FROM } from "./account.ts";
 import { buildLine } from "./build.ts";
 import { SKIN } from "./guest-list.ts";
 import { appsList } from "./menu-apps.ts";
-import { DOOR } from "./paths.ts";
+import { DOOR, PAGE, setTitle, type PageId } from "./paths.ts";
 import { mountSoundCard, openSoundCard } from "./sound-card-panel.ts";
 import { followTheme } from "./ui/theme.ts";
 import { markVisit } from "./visits.ts";
-import { placeAt, PLACES } from "./way.ts";
 import { mountYou, type You } from "./you-menu.ts";
 
 export const SLOTS = ["name", "search", "tools", "sound", "settings", "account", "faces"] as const;
@@ -59,12 +58,12 @@ const SOUND = '<path d="M11 4.7a.7.7 0 0 0-1.2-.5L6.4 7.6A1.4 1.4 0 0 1 5.4 8H3a
 type SignIn = Pick<ReturnType<typeof eqosys>, "login" | "fresh" | "ready" | "accountChip">;
 
 /**
- * Draws the bar once, at the top of `into` (the body unless given). `name` is the page's name on the logo menu's button
- * (else its place's, way.ts), `menu` folds the bar into that menu (a 3D room), `search` the search's words, which open Cmd+K (`slim`: a 44px search button by the right corner, not the field). The account slot
+ * Draws the bar once, at the top of `into` (the body unless given). `page` is which page this is (page-names.ts): its name goes on the logo
+ * menu's button and in the tab's title, `menu` folds the bar into that menu (a 3D room), `search` the search's words, which open Cmd+K (`slim`: a 44px search button by the right corner, not the field). The account slot
  * sits in You > Character and holds the eqosys chip unless `account` is false (a page that draws its own there). A page with its own eqosys
  * sign-in passes it as `eq`, so the page has one.
  */
-export function mountShell(o: { name?: string; search?: string; slim?: boolean; see?: boolean; into?: HTMLElement; account?: false; eq?: SignIn; menu?: { word: string; room: string; keys?: () => void } } = {}): Shell {
+export function mountShell(o: { page: PageId; search?: string; slim?: boolean; see?: boolean; into?: HTMLElement; account?: false; eq?: SignIn; menu?: { room?: string; keys?: () => void } }): Shell {
   markVisit(location.pathname);
   followTheme();
   const words = o.search ?? "Search Qollab Studio";
@@ -101,8 +100,9 @@ export function mountShell(o: { name?: string; search?: string; slim?: boolean; 
   you.add("character", acct);
   // a folded bar has no room for the sound card's button: it is a setting of yours, so a row in You > Sound
   if (o.menu) { cardButton.remove(); you.add("sound", { name: "Sound card", line: () => "Your input, and where the sound comes out", run: () => { you.close(); openSoundCard(); } }); }
-  const at = placeAt(location.pathname);
-  const menu = logoMenu(bar, slot, palette, { word: "Qollab Studio", room: o.name ?? (at ? PLACES[at].label : ""), ...o.menu, fold: !!o.menu });
+  const { name } = PAGE[o.page], room = o.menu?.room;
+  if (room) setTitle(o.page, room);
+  const menu = logoMenu(bar, slot, palette, { ...o.menu, word: room ? name : "Qollab Studio", room: room ?? (o.page === "landing" ? "" : name), fold: !!o.menu });
   return { bar, slot, palette, you, menu };
 }
 
@@ -157,7 +157,7 @@ function logoMenu(bar: HTMLElement, slot: (s: Slot) => HTMLElement, palette: Pal
   // the foot: home, Cmd+K, the keys
   const foot = document.createElement("div"); foot.className = "qs-pm-foot";
   const act = (e: HTMLElement, cls: string, ic: string, label: string) => { e.className = cls; e.innerHTML = `${icon(ic, 16)}<span>${label}</span>`; foot.append(e); return e; };
-  act(Object.assign(document.createElement("a"), { href: DOOR }), "qs-pm-green", HOME, "Green Room");
+  act(Object.assign(document.createElement("a"), { href: DOOR }), "qs-pm-green", HOME, PAGE.green.name);
   act(Object.assign(document.createElement("button"), { type: "button" }), "qs-pm-find", SEARCH, "Search").addEventListener("click", () => { show(false); palette.open(); });
   const run = o.keys;
   if (run) act(Object.assign(document.createElement("button"), { type: "button" }), "qs-pm-keys", KEYS, "Keys").addEventListener("click", () => { show(false); run(); });

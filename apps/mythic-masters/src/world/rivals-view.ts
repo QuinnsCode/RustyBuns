@@ -13,19 +13,27 @@ import * as THREE from "three";
 import type { FactionId } from "../factions/model.ts";
 import type { Spot } from "./posts.ts";
 import type { BelieverId } from "../believers.ts";
+import type { LadderWear } from "../ladder.ts";
 import { esc } from "@rustybuns/util";
 import { icon } from "../icons.ts";
 import { folkSoon, type Folk } from "./people.ts";
 import { hash } from "./poi.ts";
+import { placeTag } from "./tag-place.ts";
 
-/** Whose clothes a figure wears: a faction's, or a believers' group's. */
-export type Wear = FactionId | BelieverId;
+/** Whose clothes a figure wears: a faction's, a believers' group's, or a leader's on the rival ladder. */
+export type Wear = FactionId | BelieverId | LadderWear;
 
 export interface Figure extends Spot {
-  id: string; faction: Wear; /** Which way it faces (its front is +z); else its own way, from its id. */ yaw?: number; /** A quest step waits here. */ quest?: boolean; /** A beaten post, resting. */ resting?: boolean;
+  id: string; faction: Wear; /** How high it stands, where that is not the open ground (down a cave). */ y?: number; /** Which way it faces (its front is +z); else its own way, from its id. */ yaw?: number; /** A quest step waits here. */ quest?: boolean; /** A beaten post, resting. */ resting?: boolean;
   /** The tag's two lines: who ("Agent Pell"), and of what ("The Office · Form 9-C"). */ name?: string; sub?: string;
 }
 
+/** Which way a figure faces: the way it was given, else its own, the same every time. */
+export const facing = (f: Pick<Figure, "id" | "yaw">) => {
+  if (f.yaw !== undefined) return f.yaw;
+  let h = 7; for (let i = 0; i < f.id.length; i++) h = (h * 31 + f.id.charCodeAt(i)) >>> 0;
+  return ((h % 360) / 180) * Math.PI;
+};
 /** Metres: closer than this, a figure's name tag shows. */
 export const TAG_R = 40;
 /** The colour each faction's coat is, for its tag's border and its pin on the map. */
@@ -34,6 +42,7 @@ export const COAT_CSS: Record<Wear, string> = {
   hatters: "#c9ccd1", porchlight: "#b8a888", backwards: "#c7d4dc", blurry: "#7d93a3",
   frogwatch: "#6f9a4a", antlers: "#c49a6a", counters: "#a8846a", howlback: "#b06a6a",
   hellos: "#e88a3a",
+  opinion: "#4a7ab0", trade: "#a8603a", deepcut: "#e0a020", underkin: "#8aa06a",
 };
 
 /** The most figures drawn at once: three factions' posts in a region, their quest people and a camp's believers. */
@@ -43,6 +52,7 @@ const COAT: Record<Wear, number> = {
   hatters: 0x5b6b4a, porchlight: 0x4a4038, backwards: 0x7a3e30, blurry: 0x3d5566,
   frogwatch: 0x5a6a58, antlers: 0x8a5a3a, counters: 0x4a5a48, howlback: 0x6a3a3a,
   hellos: 0x2f6a7a,
+  opinion: 0x2c4a7a, trade: 0x8a4a34, deepcut: 0xc8901c, underkin: 0x5a6a4a,
 };
 const SKIN = 0xc89a78, TIE = 0x22252b;
 /** Metres: nearer than this someone is a whole person; farther, a body and a head. */
@@ -129,6 +139,15 @@ export function rivalsView(scene: THREE.Scene, groundY: (x: number, z: number) =
     } else if (f === "howlback") {
       for (const side of [-1, 1]) put(onHead, m(muffGeo, fluffMat), side * 0.17, 0, 0);
       put(onHead, m(bandGeo, fluffMat), 0, 0, 0); put(b.handR, m(cupGeo, tinMat), 0, -0.1, 0.05);
+    } else if (f === "opinion") {
+      // a captain's cap, off the peg
+      put(onHead, m(brimGeo, darkMat), 0, 0.12, 0.03).scale.setScalar(0.72); put(onHead, m(crownGeo, whiteMat), 0, 0.19, 0).scale.set(1.25, 0.8, 1.25);
+    } else if (f === "deepcut") {
+      // a hard hat with its lamp lit
+      put(onHead, m(brimGeo, beltMat), 0, 0.12, 0).scale.setScalar(0.8); put(onHead, m(headGeo, beltMat), 0, 0.12, 0).scale.set(1.12, 0.9, 1.12);
+      put(onHead, m(tipGeo, glowMat), 0, 0.2, 0.19);
+    } else if (f === "underkin") {
+      put(onHead, m(gogglesGeo, darkMat), 0, 0.03, 0.16); put(b.handR, m(tipGeo, glowMat), 0, -0.1, 0.05); // goggles for the daylight, and a candle end
     } else if (f === "hellos") {
       // an orange lifebelt with white bands round the middle, and a megaphone
       const belt = new THREE.Group(); belt.add(m(beltGeo, beltMat));
@@ -166,8 +185,6 @@ export function rivalsView(scene: THREE.Scene, groundY: (x: number, z: number) =
     tags?.append(tag);
     return (pool[i] = { group: g, body, head, mark: mk, tag, words: "" });
   };
-  /** Which way a figure faces: its own, the same every time. */
-  const yawOf = (id: string) => { let h = 7; for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) >>> 0; return ((h % 360) / 180) * Math.PI; };
 
   function drawTag(s: Slot, f: Figure, me: Spot | undefined) {
     const near = !!camera && !!f.name && !!me && Math.hypot(f.x - me.x, f.z - me.z) < TAG_R;
@@ -181,7 +198,7 @@ export function rivalsView(scene: THREE.Scene, groundY: (x: number, z: number) =
       s.tag.style.setProperty("--tier", COAT_CSS[f.faction]);
       s.tag.innerHTML = `<b>${f.quest ? icon("sparkle") : ""}${esc(f.name!)}</b>${f.sub ? `<small>${esc(f.sub)}${f.resting ? " · resting" : ""}</small>` : ""}`;
     }
-    s.tag.style.left = `${((at.x + 1) / 2) * innerWidth}px`; s.tag.style.top = `${((1 - at.y) / 2) * innerHeight}px`;
+    placeTag(s.tag, at);
   }
 
   return {
@@ -192,9 +209,9 @@ export function rivalsView(scene: THREE.Scene, groundY: (x: number, z: number) =
       if (camera) eye.setFromMatrixPosition(camera.matrixWorld);
       const shown = Math.min(figures.length, MAX);
       for (let i = 0; i < shown; i++) {
-        const f = figures[i]!, s = slot(i), resting = !!f.resting, yaw = f.yaw ?? yawOf(f.id);
+        const f = figures[i]!, s = slot(i), resting = !!f.resting, yaw = facing(f);
         s.group.visible = true;
-        s.group.position.set(f.x, Math.max(0, groundY(f.x, f.z)), f.z);
+        s.group.position.set(f.x, f.y ?? Math.max(0, groundY(f.x, f.z)), f.z);
         s.group.rotation.y = yaw;
         const off = camera ? eye.distanceTo(s.group.position) : Infinity, whole = off < NEAR_R ? person(f, clock) : undefined;
         s.body.visible = s.head.visible = !whole;

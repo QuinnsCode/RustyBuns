@@ -36,7 +36,7 @@ That's it. Now pick an app. Under each app, the **Start it** box begins with `bu
 | App | What you do | Setup |
 |---|---|---|
 | [Hippo Tycoon](#hippo-tycoon) | Be a greedy hippo and chomp the most oil money | ⭐ Easy |
-| [Park Hide & Seek](#park-hide--seek) | Hide from park rangers in any of the 63 national parks (or be the ranger), and find Bigfoot first | ⭐ Easy |
+| [Park Hide & Seek](#park-hide--seek) | Hide from park rangers in any of the 64 national parks (or be the ranger), and find Bigfoot first | ⭐ Easy |
 | [Super Spy Splat Shot](#super-spy-splat-shot) | Find hidden things in a pitch-dark room with a scanner | ⭐ Easy |
 | [FM Groovebox](#fm-groovebox-fm-daw) | Make beats and songs with your computer keyboard | ⭐ Easy |
 | [Auto Rig](#auto-rig) | Give a 3D model bones, then pose it like a puppet | ⭐ Easy |
@@ -91,7 +91,7 @@ Gamepads work too.
 
 ## Park Hide & Seek
 
-**Hide and seek in a real national park, any of the 63.** Campers drop in and hide. Park rangers hunt them with flashlights, and at night it gets spooky. Bigfoot is hiding out there too, where the search area closes in: whoever finds him first wins the round for their side.
+**Hide and seek in a real national park, any of the 64.** Campers drop in and hide. Park rangers hunt them with flashlights, and at night it gets spooky. Bigfoot is hiding out there too, where the search area closes in: whoever finds him first wins the round for their side.
 
 **Play it online, no install:** https://park-hide-seek.notryanquinn.workers.dev. Press **Create an online room** and send friends the link, or just press **Play vs AI**.
 
@@ -329,7 +329,7 @@ bun run desktop:dev
 
 ## Skate Tech Park
 
-**A giant fingerboard with no rider, on a real skate park.** Push, pump, grind the rails and fly the vert. Press <kbd>Tab</kbd> and the board becomes a rocket roadster whose jets fire with every trick.
+**A giant fingerboard with no rider, on a real skate park.** Push, pump, grind the rails and fly the vert. Press <kbd>Tab</kbd> and the board becomes a rocket roadster whose jets fire with every trick. All 64 US national parks are in it, each on its own real ground.
 
 **Play it in your browser:** [https://skatetechpark.notryanquinn.workers.dev](https://skatetechpark.notryanquinn.workers.dev), or run it yourself:
 
@@ -344,7 +344,7 @@ bun run desktop:dev
 
 ## Mythic Masters
 
-**A 3D arena brawler with 76 beasts from folklore around the world.** Size and weight are real, so a 6 kg jackalope and a tonne of lake monster fight very differently, and flyers have to come down sometime.
+**A 3D arena brawler with 79 beasts from folklore around the world.** Size and weight are real, so a 6 kg jackalope and a tonne of lake monster fight very differently, and flyers have to come down sometime.
 
 **Start it:**
 ```
@@ -522,7 +522,7 @@ Open the address it prints. Everything lives in memory, so it starts empty each 
 | [git-recon](apps/git-recon/README.md) | A third-person shooter where a repo is the level: the snapshot of a codebase laid onto a real heightmap or authored stamps, played in the page alone, as a LAN battle for up to 64 in the desktop host's world, or online in a room | Small (three.js) |
 | [two-fronts](apps/two-fronts/README.md) | A turn-based strategy engine and three.js battles built apart and joined by small JSON types; online, each campaign is a Durable Object keeping its turns in SQLite | Small (three.js) |
 | [skate-tech-park](apps/skate-tech-park/README.md) | A three.js game on a pure fixed-step sim, so the same physics runs in the page and in headless tests; no backend | Small (three.js) |
-| [mythic-masters](apps/mythic-masters/README.md) | A deterministic 60 Hz brawler sim that a headless bot-vs-bot tuner plays thousands of times a second to keep 76 fighters balanced | Medium (beast models) |
+| [mythic-masters](apps/mythic-masters/README.md) | A deterministic 60 Hz brawler sim that a headless bot-vs-bot tuner plays thousands of times a second to keep 79 fighters balanced | Medium (beast models) |
 | [delayed-reaction](apps/delayed-reaction/README.md) | A phone-first rhythm game: a synth on the audio clock, presses judged after output latency, and a sim with no page that a test plays through | Small |
 | [alien-disc-golf](apps/alien-disc-golf/README.md) | A game on live science data: the Worker relays NOAA's GFS wind grid, the page decodes the GRIB2 | Small (three.js) |
 | [excalibrawl](apps/excalibrawl/README.md) | Workers AI decision models that can only pick from buckets drawing on one canvas; a cron starts the fight and every replay lands in R2 | Small |

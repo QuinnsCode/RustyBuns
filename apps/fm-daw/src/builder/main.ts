@@ -29,7 +29,7 @@ import { mountScope } from "../scope-button.ts";
 
 // The shared bar (shell.ts), so Circuit Lab's corners are the Green Room's: the scope in
 // tools, the light or dark look in settings. Its search is the page's Cmd+K.
-mountShell({ search: "Pick a pedal, scope a net…" });
+mountShell({ page: "circuits", search: "Pick a pedal, scope a net…" });
 mountScope({ into: ".qs-tools" });
 
 /** The page's own: the pedal open and the net the scope sits on. The knobs, swaps and edits are parts-store's. */

@@ -291,3 +291,6 @@ export function branchNameError(name: string): string | null {
 
 /** An ArtifactsError's code, if that's what this is. */
 export const code = (e: unknown) => (e as { code?: string })?.code ?? String((e as Error)?.message ?? e).split(":")[0];
+/** Did Artifacts refuse a repo's handle because its import or fork is still running? */
+export const copying = (e: unknown) => code(e) === "FORK_IN_PROGRESS" || code(e) === "IMPORT_IN_PROGRESS";
+export const stillCopying = () => fail("StillCopying", "this repo is still being copied in");
