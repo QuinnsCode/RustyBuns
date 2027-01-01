@@ -1,5 +1,5 @@
-// The muck's look: one full-screen shader. Blood on top, tar below, and every bubble a soft shape that runs into its
-// neighbours. It draws at part of the screen's size, since everything in it is soft; the words are HTML on top.
+// The muck's look: one full-screen shader. A pit of black oil, and every decision a dome of gas that heaves up
+// under its skin. It draws at part of the screen's size, since everything in it is soft; the words are HTML on top.
 import { MOST } from "./sim.ts";
 
 /** x, y, r in CSS pixels; `heat` 0 to 1 is how pressing it is; `cold` 1 is a ghost (behind another question). */
@@ -17,68 +17,66 @@ uniform vec2 size; uniform float scale, t, top, trip; uniform int n;
 uniform vec4 b[${MOST}]; uniform float cold[${MOST}];
 out vec4 o;
 float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
-float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
+float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * f * (f * (f * 6. - 15.) + 10.);
   return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
-float fbm(vec2 p) { float a = .5, s = 0.; for (int i = 0; i < 4; i++) { s += a * noise(p); p = mat2(1.6, 1.2, -1.2, 1.6) * p; a *= .5; } return s; }
+// Slow folds in the sludge, longer across than down.
+float folds(vec2 p) { vec2 q = p * vec2(.0052, .0085); float s = noise(q + vec2(t * .035, 0.));
+  q += s * 1.4; return s * .6 + noise(q * 2.1 - vec2(0., t * .05)) * .3 + noise(q * 4.3 + 9.) * .1; }
 vec3 film(float x) { return .5 + .5 * cos(6.2832 * (x + vec3(0., .33, .62))); }
+// A swelling in the skin: how high, and its slope. Steep at the foot, like something pushing through.
+vec3 dome(vec2 v, float r, float high) {
+  float u = dot(v, v) / (r * r); if (u >= .998) return vec3(0.);
+  float w = 1. - u; return vec3(high * pow(w, .8), v * (-1.6 * high / (r * r)) * pow(w, -.2));
+}
 void main() {
   vec2 p = vec2(gl_FragCoord.x, size.y * scale - gl_FragCoord.y) / scale;
-  // The tar folds over itself slowly.
-  vec2 q = p * .0042;
-  vec2 fold = vec2(fbm(q + vec2(0., t * .03)), fbm(q + vec2(5.2, 1.3 - t * .024)));
-  float tar = fbm(q * 1.3 + fold * (1.2 + trip * 1.6) + vec2(0., t * .02));
-  vec2 pp = p + (fold - .5) * 9. * trip;
-
-  // How far to the nearest bubble, with neighbours running together; and whose heat this is.
-  float d = 1e4, sum = 0., heat = 0., ghost = 0., big = 0.; vec2 away = vec2(0.);
-  float goo = 7. + trip * 9.;
+  float f0 = folds(p);
+  vec3 h = vec3(f0, folds(p + vec2(3., 0.)) - f0, folds(p + vec2(0., 3.)) - f0) * vec3(1., .3333, .3333) * (34. + 30. * trip);
+  float foot = 0., heat = 0., ghost = 0., near = 1e4;
   for (int i = 0; i < n; i++) {
-    vec2 v = pp - b[i].xy; float l = length(v) + .001;
-    float beat = b[i].w * b[i].w * (2. + 3. * trip) * pow(.5 + .5 * sin(t * (1.6 + b[i].w * 2.6) + float(i)), 6.);
-    float e = l - b[i].z - beat;
-    float h = clamp(.5 + .5 * (d - e) / goo, 0., 1.);
-    d = mix(d, e, h) - goo * .6 * h * (1. - h);
-    float w = exp(-max(e, -60.) / 15.);
-    sum += w; heat += w * b[i].w; ghost += w * cold[i]; big += w * b[i].z; away += w * v / l;
+    vec2 v = p - b[i].xy; float l = length(v) + .001, r = b[i].z, hot = b[i].w;
+    r *= 1. + .018 * sin(t * (.5 + hot * .5) + float(i) * 2.4);
+    // Gas under a heavy skin: a dome, the sludge it drags up around it, and slow rings going out.
+    vec3 e = dome(v, r * 1.06, r * .56);
+    float out_ = max(l - r, 0.), skirt = exp(-out_ / 16.) * 15.;
+    h.yz += v / l * (l > r ? -skirt / 16. : 0.);
+    float ring = exp(-out_ / (26. + 60. * hot)) * step(r, l) * (.08 + .16 * hot + .25 * trip);
+    h.yz += v / l * cos(out_ * .16 - t * 1.1) * ring;
+    if (e.x > foot) { foot = e.x; float set = smoothstep(r * 1.06, r * .9, l); h.yz = mix(h.yz, h.yz * .22, set) + e.yz * smoothstep(0., .12, 1. - l / (r * 1.06)) + v / l * -.9 * (1. - set); heat = hot * smoothstep(1., .55, l / r); ghost = cold[i]; }
+    near = min(near, l - r);
   }
-  sum += 1e-5; heat /= sum; ghost /= sum; big = max(big / sum, 1.); away /= sum;
-
-  // Tar: near black, with wet ridges, and rings pushed out from whatever presses hardest.
-  float ridge = smoothstep(.46, .62, tar) * smoothstep(.78, .6, tar);
-  vec3 c = mix(vec3(.045, .006, .018), vec3(.24, .018, .062), ridge);
-  float ring = sin(d * .17 - t * 1.5 + fold.x * 7. * trip);
-  c += vec3(.62, .03, .1) * smoothstep(.55, 1., ring) * exp(-d / (36. + 120. * heat)) * (.14 + .5 * trip) * (.25 + heat);
-  c += vec3(.5, .02, .08) * heat * exp(-max(d, 0.) / 22.) * .5;
-  // Past halfway on the slider the rings turn to oil, and the tar blooms.
-  float far = smoothstep(.5, 1., trip);
-  if (far > 0.) {
-    vec3 oil = film(d * .006 + fold.x * 1.8 - t * .07);
-    c = mix(c, oil * (.1 + .75 * smoothstep(.1, 1., ring)) * (.35 + ridge), far * .62 * exp(-max(d, 0.) / 260.));
+  // Small gas: a pimple swells in its patch of tar, bursts, and leaves a ring.
+  vec2 cell = floor(p / 118.), at = (cell + .5 + (vec2(hash(cell), hash(cell + 7.)) - .5) * .5) * 118., v = p - at;
+  float life = fract(t * (.07 + .06 * hash(cell + 3.)) + hash(cell + 1.)), pl = length(v) + .001;
+  if (near > 12. && hash(cell + 11.) > .45) {
+    if (life < .78) { float r = 3. + 15. * life; vec3 e = dome(v, r, r * .55); if (e.x > 0.) h.yz = e.yz; }
+    else { float k = (life - .78) / .22; h.yz += v / pl * cos((pl - k * 46.) * .3) * exp(-abs(pl - k * 46.) / 7.) * .7 * (1. - k); }
   }
 
-  // A bubble: dark wet middle for the words, bright skin, an oily film at the rim.
-  float in_ = smoothstep(1.2, -1.2, d);
-  if (in_ > 0.) {
-    float deep = clamp(-d / (big * .55), 0., 1.), rim = pow(1. - deep, 3.);
-    vec3 warm = mix(vec3(.2, .03, .12), vec3(.69, .03, .12), smoothstep(.08, .62, heat));
-    vec3 k = warm * (.72 + .28 * rim) + warm * (tar - .5) * .35;
-    k += film(rim * 1.1 + fold.y * 1.5 + t * .05) * rim * rim * (.1 + .5 * trip + .5 * far);
-    float lit = dot(away, normalize(vec2(-.5, -.85)));
-    k += vec3(1., .8, .74) * smoothstep(.62, .95, lit) * smoothstep(.0, .14, deep) * smoothstep(.36, .16, deep) * .7;
-    k += vec3(1., .3, .3) * smoothstep(.16, .0, deep) * .35 * (1. + heat);
-    k = mix(k, c * 1.3 + vec3(.3, .1, .16) * rim, ghost * .8);
-    c = mix(c, k, in_);
-  }
+  // Black oil: nearly all of what you see is the room it mirrors. One big window, one thin strip, a pale floor.
+  vec3 q = normalize(vec3(-h.y, h.z, 1.));
+  float fres = .05 + .95 * pow(1. - q.z, 4.);
+  float win = smoothstep(.4, .47, q.y) * smoothstep(.8, .72, q.y) * smoothstep(-.62, -.56, q.x) * smoothstep(.12, .06, q.x + q.y * .12);
+  win *= 1. - .8 * smoothstep(.018, .008, abs(q.x + .24));
+  float strip = smoothstep(.6, .68, q.x) * smoothstep(.86, .78, q.x) * smoothstep(-.5, .1, q.y);
+  float haze = smoothstep(-.2, .9, q.y);
+  vec3 c = vec3(.016, .013, .012) + vec3(.07, .064, .058) * haze;
+  c += vec3(.93, .9, .84) * (win * .6 + strip * .22);
+  c += vec3(.62, .57, .5) * fres * (.35 + .65 * haze);
+  c += vec3(.2, .15, .11) * smoothstep(.2, .8, -q.y) * .35;
+  // What presses hardest has stretched the skin thin: something red and old shows under it.
+  if (foot > 0.) { c += vec3(.34, .035, .02) * heat * heat * smoothstep(.3, .95, q.z) * .34; c *= 1. - .45 * ghost; }
+  // Oil on water: barely there, until you turn the trip up.
+  vec3 oil = film(f0 * 2.2 + q.x * .7 - q.y * .9 + t * .02);
+  c += (oil - .35) * (.008 + .55 * trip * trip) * (.25 + haze + fres * 1.6) * (foot > 0. ? mix(1., .55, q.z) : 1.);
 
-  // The blood on top, with a lit lip and a few slow drips.
+  // The far edge of the pit, and the pale air over it.
   float lip = top + 5. * sin(p.x * .009 + t * .55) + 3.5 * sin(p.x * .023 - t * .8);
-  float cell = floor(p.x / 46.), dx = (fract(p.x / 46.) - .5) * 46., h0 = hash(vec2(cell, 3.));
-  float fall = h0 > .55 ? (12. + 30. * h0) * (.55 + .45 * sin(t * (.2 + h0 * .25) + h0 * 40.)) : 0.;
-  float drip = lip + fall * (.55 * smoothstep(5.5, 3.5, abs(dx)) + .45 * exp(-dx * dx / 60.)) * step(abs(dx), 22.);
-  float up = smoothstep(.8, -.8, p.y - drip);
-  c = mix(c * smoothstep(-4., 16., p.y - drip), vec3(.88, .078, .184), up);
-  c += vec3(.5, .2, .2) * up * smoothstep(5., 0., drip - p.y);
-  o = vec4(c, 1.);
+  float dy = p.y - lip;
+  c = mix(vec3(.5, .47, .43), c, smoothstep(0., 9., dy));
+  c *= mix(.45, 1., smoothstep(2., 60., dy));
+  c = mix(vec3(.85, .827, .78), c, smoothstep(-.8, .8, dy));
+  o = vec4(max(c, 0.), 1.);
 }`;
 
 export interface Look { draw(o: { w: number; h: number; top: number; t: number; trip: number; seen: readonly Seen[] }): void }

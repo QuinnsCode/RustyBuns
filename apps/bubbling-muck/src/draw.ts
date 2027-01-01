@@ -3,7 +3,7 @@
 //   rect 10 10 60 30 blood; dot 80 50 12 bone; line 0 90 160 90 vein 3; text 12 30 14 bone Hello there
 //
 // Tones, not colours. A shape that doesn't read is left out, so a typing slip costs one shape, not the picture.
-export const TONES = { tar: "#120306", vein: "#5a1226", blood: "#e0142f", flesh: "#f08a7c", bone: "#ffe9d6", bile: "#c9dc3f" } as const;
+export const TONES = { tar: "#0b0908", vein: "#40362f", blood: "#c01a22", flesh: "#b9876a", bone: "#ece5d8", bile: "#d8a23e" } as const;
 type Tone = keyof typeof TONES;
 export interface Shape { tag: "rect" | "circle" | "line" | "text"; at: Record<string, string>; words?: string }
 

@@ -1,4 +1,4 @@
-/// The muck: up to 48 bubbles that swell, rise, shove each other and never settle. The page writes where each one
+/// The muck: up to 48 bubbles that swell, sludge up, shove each other and never settle. Heavy and slow, like tar. The page writes where each one
 /// wants to be (`tx`, `ty`) and how big (`tr`); this decides how it gets there. Only + - * / and sqrt.
 /// `../src/sim.ts` reads `Muck` by offset: change both together.
 namespace muck;
@@ -42,17 +42,17 @@ pub fn Muck.birth(mut m: Muck, slot: u64, x: f64, y: f64) {
 
 priv fn Muck.swim(mut m: Muck, i: u64) {
     let b = m.blobs[i]
-    b.r += (b.tr - b.r) * 7.0 * DT
-    let turn = (0.5 + 12.0 / (b.r + 20.0)) * DT
+    b.r += (b.tr - b.r) * 2.6 * DT
+    let turn = (0.25 + 6.0 / (b.r + 20.0)) * DT
     let wx = b.wx - b.wy * turn
     let wy = b.wy + b.wx * turn
     let n = (wx * wx + wy * wy).sqrt()
     b.wx = wx / n
     b.wy = wy / n
-    b.vx += ((b.tx - b.x) * 3.0 + b.wx * 26.0 * m.stir) * DT
-    b.vy += ((b.ty - b.y) * 3.0 + b.wy * 18.0 * m.stir) * DT
-    b.vx -= b.vx * 2.6 * DT
-    b.vy -= b.vy * 2.6 * DT
+    b.vx += ((b.tx - b.x) * 3.0 + b.wx * 20.0 * m.stir) * DT
+    b.vy += ((b.ty - b.y) * 3.0 + b.wy * 14.0 * m.stir) * DT
+    b.vx -= b.vx * 5.5 * DT
+    b.vy -= b.vy * 5.5 * DT
     b.x += b.vx * DT
     b.y += b.vy * DT
     m.blobs[i] = b

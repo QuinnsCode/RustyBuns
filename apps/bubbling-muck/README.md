@@ -1,6 +1,6 @@
 # Bubbling Muck
 
-> **What it proves:** agents can put every decision that needs a person into one place, and the few that matter most come up by themselves. Each decision is a bubble in a pool of blood and tar. Its physics are written in [Blood](https://github.com/anomalyco/blood), a pre-alpha systems language, and run as 12 KB of wasm.
+> **What it proves:** agents can put every decision that needs a person into one place, and the few that matter most come up by themselves. Each decision is a bubble of gas that heaves up through a pit of black oil. Its physics are written in [Blood](https://github.com/anomalyco/blood), a pre-alpha systems language, and run as 12 KB of wasm.
 
 ## Use it
 
@@ -10,11 +10,11 @@
 
 **Account:** none. Your muck is one file on your computer: `~/.bubbling-muck/muck.jsonl`.
 
-- **Tap a bubble** to see its answers as pictures. The green dot is the answer the agent leans to.
+- **Tap a bubble** to see its answers as pictures. The amber dot is the answer the agent leans to.
 - **Steer now** settles this one. **Make it a rule** also tells agents not to ask again about ones like it. **Sink it** pushes it down for later. Or write the answer your own way.
 - **Look high or low:** Big picture is one bubble for each quest. Every decision is all of them.
 - **Look down or across:** pick a quest to go down through it, direction to detail. Pick a level to see it across every quest.
-- **Trip** sets how strange it looks. **Font** has 16 open-license fonts, code fonts first.
+- **Trip** turns the oil into an oil slick. **Font** has 16 open-license fonts, code fonts first.
 - **Keys:** Space opens the top one. In it, 1 to 4 pick, N steers now, R makes a rule, S sinks. Esc goes back up. Cmd+K has the rest.
 
 ## Agents
@@ -28,6 +28,10 @@ bun run muck rules             # what was settled for good: read this before ask
 ```
 
 `bun run muck --help` has every field, pictures included. Leave `options` out for something a person should only see.
+
+Use the same `id` to change one. If the question or what an answer says changes after the person answered, it comes back up as waiting and shows what they said before.
+
+The page and the command never offer an agent a way to answer. That is a habit, not a lock: the file is plain text on your computer, so an agent with a shell could write an answer into it.
 
 ## What makes one rise
 

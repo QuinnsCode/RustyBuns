@@ -45,6 +45,19 @@ test("overruling agents lifts what is left there, agreeing lowers it, and undo p
   expect(press([...log, say("one", "B"), act({ do: "undo", id: "one", at: 2 })], "two")).toBe(was);
 });
 
+test("new words for an answered question ask again, and say what was answered in the old words", () => {
+  const was = put("one"), changed = put("one", { options: [{ k: "A", s: "something else" }, { k: "B", s: "b" }] });
+  const rule = act({ do: "steer", id: "one", answer: "A", reach: "rule", at: 1 });
+  const m = read([was, rule, changed], 2);
+  expect([m.items[0]?.state, m.items[0]?.was, m.rules.length]).toEqual(["waiting", "a", 0]);
+  expect(read([was, rule, put("one", { stuck: 9 })], 2).rules.length).toBe(1);
+});
+
+test("an answer to words that changed while the card was open settles nothing", () => {
+  const changed: Happened = { ...put("one", { q: "Something else?" }), at: 5 }, late = (asked: number) => act({ do: "steer", id: "one", answer: "A", reach: "now", at: 6, asked });
+  expect([0, 5].map((asked) => read([put("one"), changed, late(asked)], 7).items[0]?.state)).toEqual(["waiting", "steered"]);
+});
+
 test("a follow-up waits behind its question, and goes when the answer makes it moot", () => {
   const log = [put("one"), put("two", { after: { id: "one", in: ["A"] } })], state = (l: Happened[]) => read(l, 1).items.find((i) => i.d.id === "two")!.state;
   expect([state(log), state([...log, say("one", "A")]), state([...log, say("one", "B")])]).toEqual(["behind", "waiting", "moot"]);

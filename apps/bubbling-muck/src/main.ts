@@ -41,7 +41,7 @@ async function look_again() {
 // ---- what you look at: all of it, one quest down, one level across, or only the quests
 
 const view: { high: boolean; area: string | null; level: Level | null } = { high: false, area: null, level: null };
-let font = savedFont(), trip = .45, hot: string | null = null;
+let font = savedFont(), trip = .12, hot: string | null = null;
 
 interface Bubble { key: string; slot: number; el: HTMLButtonElement; item: Item | null; heat: number; cold: boolean; r: number; x: number; y: number; label: string }
 const bubbles = new Map<string, Bubble>();
@@ -143,15 +143,16 @@ function drop(b: Bubble) {
 const act = async (a: Act) => {
   const b = bubbles.get(a.id);
   if (!await add(a)) return false;
-  if (b && a.do === "steer") splash(b);
   const i = muck.items.find((x) => x.d.id === a.id);
+  if (a.do === "steer" && !i?.steer) { toast("The question changed while you had it open. Nothing was settled.", null); return true; }
+  if (b && a.do === "steer") splash(b);
   toast(a.do === "undo" ? "Back in the muck" : a.do === "sink" ? "Sunk, for now" : a.reach === "rule" ? `Rule: ${i ? inWords(i) : ""}` : i && a.answer !== "seen" ? `Steered: ${inWords(i)}` : "Seen", a.do === "undo" ? null : a.id);
   return true;
 };
 /** `lay` has already taken the bubble out, so this is only the burst, where it last was. */
 function splash(b: Bubble) {
   const r = b.r;
-  if (!calm.matches) for (let i = 0; i < 46; i++) { const a = (i / 46) * 6.283, v = 90 + 260 * Math.random(); drops.push({ x: last.get(b.key)?.x ?? b.x, y: last.get(b.key)?.y ?? b.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 120, r: 2 + Math.random() * r * .09, born: performance.now() }); }
+  if (!calm.matches) for (let i = 0; i < 46; i++) { const a = (i / 46) * 6.283, v = 50 + 170 * Math.random(); drops.push({ x: last.get(b.key)?.x ?? b.x, y: last.get(b.key)?.y ?? b.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 120, r: 2 + Math.random() * r * .09, born: performance.now() }); }
 }
 const last = new Map<string, { x: number; y: number }>();
 function open(i: Item, from?: { x: number; y: number }) {
@@ -197,7 +198,7 @@ function stream(t: number) {
     .map((i) => (i.steer ? `you: ${i.d.short} ${inWords(i) || "seen"}` : `${i.d.by ?? "agent"}: ${i.d.short}`)).join("   ~   ");
   if (!said) return;
   ink.font = `700 14px "${font.name}", monospace`;
-  ink.fillStyle = "#3d0410";
+  ink.fillStyle = "#3b332c";
   const line = [...`${said}   ~   `], wide = line.map((c) => { const k = font.name + c; let w = widths.get(k); if (w === undefined) { w = ink.measureText(c).width; widths.set(k, w); } return w; }), long = wide.reduce((a, b) => a + b, 0);
   let x = -((t * 26) % long);
   while (x < W) for (const [i, c] of line.entries()) { if (x > -20 && x < W) ink.fillText(c, x, surface + wave(x, t) - 11); x += wide[i] ?? 8; }
@@ -212,12 +213,12 @@ function overlay(t: number, now: number) {
     const up = b.cold && b.item?.d.after ? bubbles.get(b.item.d.after.id) : undefined;
     if (!up) continue;
     const a = sim.at(up.slot), c = sim.at(b.slot), dx = c.x - a.x, dy = c.y - a.y, l = Math.hypot(dx, dy) || 1, x = a.x + (dx / l) * a.r, y = a.y + (dy / l) * a.r, mx = (x + c.x) / 2 - dy * .2, my = (y + c.y) / 2 + dx * .2;
-    ink.strokeStyle = "#a0183a"; ink.lineWidth = 4; ink.beginPath(); ink.moveTo(x, y); ink.quadraticCurveTo(mx, my, c.x, c.y); ink.stroke();
+    ink.strokeStyle = "#7d6c5d"; ink.lineWidth = 3; ink.beginPath(); ink.moveTo(x, y); ink.quadraticCurveTo(mx, my, c.x, c.y); ink.stroke();
     const k = (t * .6) % 1, j = 1 - k;
-    ink.fillStyle = "#ffb3a0"; ink.beginPath(); ink.arc(j * j * x + 2 * j * k * mx + k * k * c.x, j * j * y + 2 * j * k * my + k * k * c.y, 3.5, 0, 7); ink.fill();
+    ink.fillStyle = "#ece5d8"; ink.beginPath(); ink.arc(j * j * x + 2 * j * k * mx + k * k * c.x, j * j * y + 2 * j * k * my + k * k * c.y, 3.5, 0, 7); ink.fill();
   }
   if (W >= 720 && !view.high) {
-    ink.font = `700 14px "${font.name}", monospace`; ink.fillStyle = "#d9a99c";
+    ink.font = `700 14px "${font.name}", monospace`; ink.fillStyle = "#b3a797";
     const all = areas();
     if (view.area) LEVELS.forEach((l, i) => { ink.textAlign = "left"; ink.fillText(l, 18, top + ((floor - top) * (i + .5)) / 3 + 5); });
     else all.forEach((a, i) => { ink.textAlign = "center"; ink.fillText(a, (W * (i + .5)) / all.length, floor + 20); });
@@ -226,7 +227,10 @@ function overlay(t: number, now: number) {
   for (let i = drops.length - 1; i >= 0; i--) {
     const p = drops[i]!, s = (now - p.born) / 1000;
     if (s > 1.3) { drops.splice(i, 1); continue; }
-    ink.fillStyle = "#e0142f"; ink.beginPath(); ink.arc(p.x + p.vx * s, p.y + p.vy * s + 420 * s * s, p.r * (1 - s / 1.3), 0, 7); ink.fill();
+    // Tar thrown from a burst: black, with a wet glint.
+    const x = p.x + p.vx * s, y = p.y + p.vy * s + 420 * s * s, r = p.r * (1 - s / 1.3);
+    ink.fillStyle = "#1c1613"; ink.beginPath(); ink.arc(x, y, r, 0, 7); ink.fill();
+    ink.fillStyle = "#d9d3c7"; ink.beginPath(); ink.arc(x - r * .3, y - r * .35, r * .25, 0, 7); ink.fill();
   }
   stream(t);
 }
@@ -258,7 +262,7 @@ pick.value = font.name;
 pick.onchange = () => { font = FONTS.find((f) => f.name === pick.value) ?? FONTS[0]; void useFont(font).then(lay); };
 const tripIn = $<HTMLInputElement>("trip");
 tripIn.oninput = () => { trip = Number(tripIn.value) / 100; };
-if (calm.matches) { tripIn.value = "10"; trip = .1; }
+if (calm.matches) { tripIn.value = "0"; trip = 0; }
 $("top-b").onclick = takeTop;
 $("log-b").onclick = () => openLog(logBox, muck, act);
 addEventListener("resize", lay);

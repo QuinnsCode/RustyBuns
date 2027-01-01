@@ -1,6 +1,6 @@
 // Bubbling Muck from a shell: how an agent puts a decision in front of a person, and hears back.
 //
-//   bun run muck add '<json>'     add one (or change it, by the same id); `-` reads it from stdin
+//   bun run muck add '<json>'     add one, or change it by the same id (new words ask again); `-` reads it from stdin
 //   bun run muck list             what waits, most pressing first
 //   bun run muck answers [id]     what was decided: this once, or as a rule
 //   bun run muck rules            only the rules: follow these without asking again

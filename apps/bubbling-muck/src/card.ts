@@ -30,7 +30,7 @@ export function openCard(box: HTMLDialogElement, i: Item, o: { muck: Muck; say: 
     if (ok) { drafts.delete(d.id); box.close(); } else problem.textContent = "Not saved. Is the muck's server still running? Press again when it is.";
   };
   const answer = () => on ?? (note.value.trim() ? "own" : d.options.length ? null : "seen");
-  const steer = (reach: "now" | "rule") => { const a = answer(); if (a) void send({ do: "steer", id: d.id, answer: a, reach, ...(note.value.trim() ? { note: note.value.trim() } : {}), at: Date.now() }); };
+  const steer = (reach: "now" | "rule") => { const a = answer(); if (a) void send({ do: "steer", id: d.id, answer: a, reach, asked: i.asked, ...(note.value.trim() ? { note: note.value.trim() } : {}), at: Date.now() }); };
   const now = button("", "go", () => steer("now")), rule = button("Make it a rule", "go rule", () => steer("rule"));
   const opens = (k: string) => o.muck.items.filter((x) => x.state === "behind" && x.d.after?.id === d.id && x.d.after.in.includes(k)).length;
   const tiles = d.options.map((a) => {
@@ -55,6 +55,7 @@ export function openCard(box: HTMLDialogElement, i: Item, o: { muck: Muck; say: 
     el("div", { className: "head" }, el("b", {}, d.area), el("span", {}, d.level), d.by && el("span", {}, `from ${d.by}`), button("Close", "x", () => box.close())),
     el("h2", { id: "q", tabIndex: -1, autofocus: true }, d.q), d.why ? el("p", { className: "why" }, d.why) : "",
     el("p", { className: "up" }, `Up here because ${i.because.join(", ")}.`),
+    ...(i.was !== undefined ? [el("p", { className: "why" }, `Before it changed, you answered: ${i.was || "seen"}`)] : []),
     ...(d.link ? [el("p", {}, el("a", { href: d.link, target: "_blank", rel: "noopener", textContent: "Look at it" }))] : []),
     ...(tiles.length ? [grid] : []), ...(d.pickWhy ? [el("p", { className: "why" }, `${d.by ?? "Agent"}: ${d.pickWhy}`)] : []),
     el("label", { className: "note" }, tiles.length ? "Say it your way, or add to your pick" : "Anything to say about it?", note),
