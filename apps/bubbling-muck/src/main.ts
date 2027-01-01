@@ -353,7 +353,7 @@ function frame(now: number) {
   if (!sky || !(even = !even)) return;
   while (bursts[0] && now - bursts[0].born > 900) bursts.shift();
   const puff = (b: Bubble, burst: number): Puff => ({ x: b.see.x + W / 2, y: b.see.y + mid, w: b.r * WIDE * b.see.size, h: b.tall * b.see.size, heat: b.heat, near: b.near, full: b.full, cold: b.cold, seed: b.seed, burst });
-  const puffs = [...bursts.map((o) => puff(o.b, Math.min(1, (now - o.born) / 900))), ...[...bubbles.values()].filter((b) => b.see.size > .06).map((b) => puff(b, 0))];
+  const puffs = [...bursts.map((o) => puff(o.b, Math.min(1, (now - o.born) / 900))), ...[...bubbles.values()].flatMap((b) => (b.see.size > .06 ? [puff(b, 0)] : []))];
   sky.draw({ w: W, h: H, mid, radius, band: on.tall / 2 / radius, look, t, puffs });
 }
 
