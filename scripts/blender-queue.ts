@@ -18,7 +18,7 @@
 // A job runs in its own checkout (blender/repo, cloned from slot-1, with its own node_modules) at the commit `add`
 // pushed. One past its time limit (--minutes, default 60) is killed and marked failed, and the next one starts. One
 // cut short by Bob going away (serve stopped, Bob off or asleep) goes back in line and runs again from the start.
-// While Bob is off, `add` and `wait` wait for him.
+// While Bob is off, `add` and `wait` wait for him. While his Mac drains no job starts; the next one says it is held.
 //
 // A build script calls `await queued()` first thing (like `offload()` in remote-ci.ts): on the office Mac (BUILDER_HOST
 // set) it sends itself through the queue and exits with the job's code; on Bob, in a job, it returns and the script runs.
@@ -30,6 +30,7 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync
 import { basename, isAbsolute, relative, resolve } from "node:path";
 import type { BlenderRun } from "../packages/cli/src/blender.ts";
 import { arr, bool, check, num, obj, oneOf, opt, str, type Of } from "../packages/util/src/guard.ts";
+import { draining, readBattery, type Battery } from "./battery.ts";
 import { help } from "./help.ts";
 
 const STATES = ["waiting", "running", "done", "failed"] as const;
@@ -152,7 +153,11 @@ export type DrainOpts = {
   minuteMs?: number;
   /** The one-Blender-at-a-time lock a .py job takes (default blenderLockDir(): the one runBlender takes). */
   lock?: string;
+  /** His battery, read before each job (default: this Mac's). */
+  power?: () => Promise<Battery>;
 };
+
+const HELD = "held until the builder Mac is charging";
 
 /**
  * On Bob, inside `bun run builder serve`: run the queue's jobs one at a time until `signal`. A job left "running" by a
@@ -175,6 +180,11 @@ export async function drain(dir: string, signal: AbortSignal, o: DrainOpts = {})
     while (!signal.aborted) {
       const job = fold(read(dir)).find((j) => j.state === "waiting");
       if (!job) { await sleep(o.every ?? 3000, signal); continue; }
+      if (draining(await (o.power ?? readBattery)())) {
+        if (job.note !== HELD) await append(dir, { id: job.id, at: Date.now(), state: "waiting", note: HELD });
+        await sleep(o.every ?? 3000, signal);
+        continue;
+      }
       log(`${job.id} (${job.who}): ${job.cmd.join(" ")}`);
       await runJob(dir, job, signal, o);
       await compact(dir);
