@@ -54,6 +54,10 @@ neither `CRON_SWANSON_OWNER` nor `CRON_SWANSON_TOKEN` set, it's open and asks no
 - **Done, snoozed or ignored**: tick a reminder off on its card or its row, or snooze it (it comes back as a card
   when the snooze ends). One left unticked for an hour, or until its job fires again, and not snoozed, counts as ignored. Each job shows how often it fired, was done and was ignored (over its
   last 200 runs), and the order menu sorts by those, or by how long since it was last any use.
+- **Exact timers**: `bun src/cli.ts timer 25m Boss fight` rings 25 minutes later to the second, not on a minute. Pause,
+  resume or cancel it; a restart keeps the time left, and one that ended while the machine slept rings once and says
+  how late. It rings on the phone (ntfy), and `--wait` holds the command until then, so an agent can wait on it with no AI running.
+  They aren't on the page yet ([#8696](https://github.com/QuinnsCode/RustyBuns/issues/8696)).
 - **Desktop alerts**: the bell asks the browser for notifications; then each new reminder pops up on this computer
   while a Cron Swanson tab is open (ntfy, below, covers the phone and a closed laptop).
 - **Drift you can see**: each run records how far it was off its minute. A job due while the box was down fires
@@ -134,6 +138,10 @@ Every route but health wants `Authorization: Bearer <...>`: the owner's eqosys t
 | `POST /api/runs/:id/done` | Ticks a reminder off (`doneAt`); a second tick keeps the first time. |
 | `POST /api/runs/:id/snooze` | Puts a reminder off: `{ minutes }`, 1 to 1440 (`snoozedUntil`). |
 | `GET /api/jobs/:id/runs` | Its last runs (`?limit=`, up to 200). |
+| `GET /api/timers` | Open timers and the last 50 that rang, with the server's clock: `{ timers, now }`. |
+| `POST /api/timers` | Starts one: `{ name?, seconds }`, 1 second to a day. Running, `endsAt` is the moment it rings; paused, it's null and `leftMs` is what's left; over, `rangAt` is set. |
+| `POST /api/timers/:id/pause`, `/resume` | Stops or restarts the count. A 409 once it's over. |
+| `DELETE /api/timers/:id` | Cancels it. |
 | `PUT /api/apps/:app/jobs` | Matches the app's listed jobs to `{ jobs: [{ key, name, cadence, tz, tags, action, why?, note? }] }`: new keys added, changed ones updated, missing ones deleted. Jobs made by hand, and pauses made on the page, stay. Says `{ added, changed, removed, same }`. |
 
 A cadence is one of `{ kind: "once", at: "2026-11-20T09:00" }`, `{ kind: "every", minutes }`,
@@ -168,6 +176,7 @@ triggers come in as "Cloudflare cron trigger" jobs keyed by their line.
 
 - `src/bacron.ts`: the engine. Cadences, next run on a wall clock, cron lines, lanes, plain words. No clock, no storage.
 - `src/ticker.ts`: fires what's due each minute, books the next run first, calls URLs.
+- `src/timers.ts`: exact timers and the clock that rings them.
 - `src/sync.ts`: reads an app folder's own list and wrangler crons and sends them.
 - `src/store.ts`: SQLite. `src/server.ts`: the API. `src/api.ts`: the wire shapes both sides check.
 - `src/page.*`: the page, bundled by Bun from the HTML import in `src/main.ts`. `src/every.ts`: the + line (every N of a unit to a cadence, three months at most). `src/roll.ts`: the busses, the clouds and the playhead. `src/calendar.ts`: the week view. `src/reminders.ts`: which alarm a name means and what's waiting (the page and the CLI share it). `src/cli.ts`: the terminal commands. `src/boom.ts`: the 808. `src/yule.ts`: the pixel fire.

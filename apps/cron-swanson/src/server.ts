@@ -5,9 +5,10 @@ import { Bad, bool, obj, str, type Guard } from "@rustybuns/util/guard";
 import { getJson, parseJson, privateJson } from "@rustybuns/util/http";
 import type { Claims } from "@rustybuns/util/token";
 import { next } from "./bacron.ts";
-import { AppJobs, AppName, Declared, JobInput, NOT_OWNER, SIGN_IN, Snooze, type Job, type JobsReply, type SyncReply } from "./api.ts";
+import { AppJobs, AppName, Declared, JobInput, NOT_OWNER, SIGN_IN, Snooze, TimerInput, type Job, type JobsReply, type SyncReply, type Timer, type TimersReply } from "./api.ts";
 import { fire, deliver, type Deliver } from "./ticker.ts";
 import type { Store } from "./store.ts";
+import { turn } from "./timers.ts";
 import { sameToken, ticket } from "./live.ts";
 
 const MAX_BODY = 64 * 1024;
@@ -147,6 +148,30 @@ function route(store: Store, o: Options, now: () => number, send: Deliver): (req
       const job = plan({ ...input, id: crypto.randomUUID(), key: "", createdAt: t, updatedAt: t, anchor: t, nextAt: null }, t);
       store.put(job);
       return privateJson(job, 201);
+    }
+
+    if (path === "/api/timers" && req.method === "GET") return privateJson({ timers: store.timers(), now: now() } satisfies TimersReply);
+    if (path === "/api/timers" && req.method === "POST") {
+      const input = await body(req, TimerInput);
+      if (input instanceof Response) return input;
+      const t = now();
+      const timer: Timer = { ...input, id: crypto.randomUUID(), startedAt: t, endsAt: t + input.seconds * 1000, leftMs: 0, rangAt: null };
+      store.putTimer(timer);
+      return privateJson(timer, 201);
+    }
+    const one = /^\/api\/timers\/([\w-]{1,40})(?:\/(pause|resume))?$/.exec(path);
+    if (one) {
+      const timer = store.timer(one[1]!);
+      if (!timer) return refuse("no such timer", 404);
+      if (!one[2] && req.method === "DELETE") {
+        store.removeTimer(timer.id);
+        return privateJson({ ok: true });
+      }
+      if (!one[2] || req.method !== "POST") return refuse("not found", 404);
+      const turned = turn(timer, one[2] === "pause" ? "pause" : "resume", now());
+      if (typeof turned === "string") return refuse(turned, 409);
+      store.putTimer(turned);
+      return privateJson(turned);
     }
 
     const tick = /^\/api\/runs\/(\d{1,15})\/(done|snooze)$/.exec(path);
