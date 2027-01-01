@@ -3,6 +3,7 @@
   "stable": ["index", "sweep", "reel", "motion", "guard", "bytes", "http", "limits", "room", "socket"],
   "shared": [
     "near",
+    "floor",
     "index", "guard", "bytes", "http", "socket", "token", "board", "connectors",
     "sweep", "reel", "motion", "avatar", "dexter", "features", "overlap", "party-rules", "events", "guests", "ports", "train", "github-rate", "codesplitter", "visitors", "wasm-shared", "qr", "ntfy", "dmath", "zone", "mcp", "credits", "bm25", "compendium", "steps", "decide"
   ],
