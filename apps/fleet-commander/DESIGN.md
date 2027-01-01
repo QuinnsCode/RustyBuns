@@ -26,7 +26,8 @@ This replaces the 2026-11-30 carrier-war ruling that both sides launch at the st
 - Each deck holds its fighters until launched; launching is an order (per wing, or the picked group). The further a
   wave travels over open space, the more exposed it is, so when to launch is the decision, for both sides.
 - The wing is the unit. This is the loop of every battle, not a mode: on now in the quick battle and the Armada
-  (`World.hunt`). The Chase, the lessons and the Theater still launch at the start.
+  (`World.hunt`). The Chase and the lessons from Hold the Deck on
+  joined it later (#6901); the earlier lessons and the Theater still launch at the start.
 
 ## The owner's turn (2026-12-09): the bridge, the reach, the supply line, the yards
 
@@ -48,7 +49,7 @@ big-RTS way. Built so far, and what comes next:
 - **The yards (built, #7705).** Carriers and the flagship build wings from a queue (Dart, Maul, Warden, and Scob in the
   Theater), each with a cost in supply and a build time, shown on the ship's card; with one picked, 1 2 3 queue. Up to 5
   queued; a finished wing waits on deck. Supply is `World.supply` in every battle (12 a side to start a quick battle,
-  the Armada or the Chase; none in the lessons), and the Liberation's yards queue by temper (`TEMPER_YARD`) to replace what they lose, never past the wings they started with, and not on a carrier spooling its jump. The plain commander (`autoCommander`) keeps the flagship's yard busy too, Mauls and Darts in turn. Supply comes only from tenders and held strongpoints:
+  the Armada or the Chase; none in the lessons), and the Liberation's yards queue by temper (`TEMPER_YARD`) to replace what they lose, never past the wings they started with, and not on a carrier spooling its jump. The plain commander (`autoCommander`) keeps the flagship's yard busy too, Mauls and Darts in turn. Supply comes only from tenders, held strongpoints and salvage:
   there is still no mining. This supersedes the 2026-12-02 "no economy" ruling: the owner asked for production, and a
   supply line you have to guard is the economy.
 
@@ -166,7 +167,7 @@ These are the bones. Every taste option below changes how they look or are named
 | Gravity well and lane | Every battle is fought over a planet with a base; reinforcements come through a hyperspace lane. An interdictor on the lane pulls them out short, on top of itself: a third of each hull torn away, shields down, guns and hangars dazed for 18 s (`WARDEN`). | `arrive`, `orbitPoint` |
 | Rake vs guard | Raking bombards the base from low orbit (your guns stop shooting ships). A bastion's shield lets only a quarter through. Lumidian hulls on the line take 70% of the fire meant for the land. | `rake` |
 | Focus | The commander's meter: fills with time and kills. Spent on Foresight (see their next move, weak arcs hit harder), Fleet Trance (your pilots better, theirs worse) or Command Voice (orders land at once). | `usePower`, `FOCUS` |
-| The radio | Orders to wings are data on the radio (`Pending`: a play or a route, ids and points) and land `COMMS_LAG` (2 s) later; ships on your own bridge obey at once. The same data is what a lockstep game will send. | `send`, `courier` |
+| The radio | Orders to wings are data on the radio (`Pending`: a play or a route, ids and points) and land `COMMS_LAG` (1 s) later; ships on your own bridge obey at once. The same data is what a lockstep game will send. | `send`, `courier` |
 | Drawn route | A play you draw: points to fly through, then an order where the stroke ends. Routes with one group wait for each other at their ends, so two strokes make your own pincer. | `runRoute`, `Wing.route` |
 | Chase to the Core | A chain of systems; each is one battle in phases with a patch and a reinforce clock; caught, crippled or escaped carries over; between systems your refit races their rally. | `src/chase/` |
 | Gravity well | Round a star, a planet or a rift: a hull or craft inside falls along it, its path bent inward. Going round it is fastest low down near the rim (up to 2.4x), falling in is a little faster, climbing out slower, and a hull flown into a body grinds along its rim and bleeds speed (`WELL`). So a route drawn round the rim (the slingshot) beats both the straight line through the planet and the wide berth round it. In the Theater, and round a black hole in any battle. | `Well`, `wellAt` |
@@ -315,7 +316,7 @@ interdictor fighting in the gun line.
 1. **Drop in.** The fleet comes out of hyperspace over a world. The Liberation has a bastion in orbit, a cruiser, a carrier
    and corvettes, and a lane off to the south that will bring more in 80 s.
 2. **Read.** The comms crackle; the Liberation launches. Spend focus on Foresight early to see what its admiral will do.
-3. **Call plays.** Each order spends 1 s on the radio, drawn on the table at once. Press W and drag onto the carrier: two arms swing round its flanks, wait for each other, then run in
+3. **Call plays.** Each order spends 1 s on the radio, drawn on the table at once. Press X and drag onto the carrier: two arms swing round its flanks, wait for each other, then run in
    together and split its shields (or draw the two arms yourself with right-drags). Meanwhile send the interdictor to the lane (Shift+G), broadside the cruiser (B).
 4. **Juggle.** Bombers run dry and come home to rearm. A Lumidian bomber wing goes for your flagship: grab your escorts
    and screen (R). The reinforcements arrive: on top of your interdictor, shields down, if you got it there in time.
@@ -333,9 +334,9 @@ interdictor fighting in the gun line.
 | Campaign: Chase to the Core | The same fleet down a chain of five systems | Phases, two clocks, the jump spool and the kite, the race between systems | **Built (first cut)** |
 | Campaign: more chases | The same, with other chains | New Lumidian hulls (a battlecarrier), new craft for you (drone swarms). Built: boarding, a bonus mission in the middle (a convoy raid or a rescue, `src/chase/mission.ts`) | Next |
 | Drawn plays | Routes you draw on the table | Right-drag a route for the picked wings; Shift adds an arm that strikes with the last | **Built** |
-| The Table (playbook) | Your own plays | A drawn play kept as a card (its arms by role, from the target's bow), four in your hand, a drill to test it, and the debrief to keep what you sketched live. A card is a codeword: it lands in 0.5 s, a sketch in 2 s | **Built** |
+| The Table (playbook) | Your own plays | A drawn play kept as a card (its arms by role, from the target's bow), four in your hand, a drill to test it, and the debrief to keep what you sketched live. A card is a codeword: it lands in 0.5 s, a sketch in 1 s | **Built** |
 | Earned plays | Your own plays | Four plays to start; each level won opens the play or shape it taught, shown as a card on the debrief and locked on the Table until then | **Built** |
-| Levels | One idea per battle | Sixteen short battles, each with the line it teaches; a fleet with no orders loses every one | **Built** |
+| Levels | One idea per battle | Seventeen short battles, each with the line it teaches; a fleet with no orders loses every one | **Built** |
 | Armada | A dreadnought, three destroyers with captains, its own wings | The fractal: plays and doctrines now go to captains, who call plays for their own wings | **Built (quick battle)** |
 | Theater | The fleet, two destroyers, the interdictor and a sensor ship, over a whole star system | Fog of war, gravity wells, rifts and heat shear, scouts, pings, mines, strongpoints and supply, box select and a minimap | **Built (first cut)** |
 | Admiral | Several armadas over a sector | One level further: campaign plays (a pincer of two fleets on one system, a feint on a mine), battles you can fight or let your captains settle by doctrine | Later |
@@ -407,7 +408,8 @@ The code still keeps the sides' ids as `navy` and `rim`; only the words changed.
 
 ## Balance today (a climb, not settled)
 
-`autoCommander` (a by-the-book player) wins every quick battle it is given; a fleet with no orders loses every one.
+`autoCommander` (a by-the-book player) wins most quick battles it is given (68 to 77 of 80, by their captain's temper:
+README, "The hunt"); a fleet with no orders loses every one.
 Hangars hold spare craft (`Ship.reserve`): a wing wiped out is rebuilt from them 20 s later, so the Liberation's carriers keep
 launching and your own spares are a campaign resource that refits buy back. Over 12 seeds, autoCommander calling one
 play all battle: every play wins, each at a different cost. Feint is fastest (4:07) with the most hull left (67%),

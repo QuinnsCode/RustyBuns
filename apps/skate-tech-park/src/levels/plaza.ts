@@ -21,7 +21,7 @@ export const plaza = makeLevel({
     ramp("funbox", 10, 18, -3, 3, 0.6, 0.6),
     ramp("funbox down", 10, 18, 3, 6, 0.6, 0),
     // The gap: a 4 m kicker, 12 m of nothing, and a landing that runs back down to the floor.
-    // Too far to push across on a board; the roadster's rear thrusters clear it.
+    // Too far to push across, on the board or as the roadster: they ride the same.
     ramp("gap kicker", 22, 32, -28, -14, 0, 4),
     ramp("gap landing", 22, 32, -2, 14, 3, 0),
     ...table.pieces,

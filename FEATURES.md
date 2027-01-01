@@ -1153,6 +1153,20 @@ The fight is the same team fight that the three factions use. After you win, you
 
 </details>
 
+### A game can answer questions about itself, with no internet
+
+`bun run compendium mythic-masters "how long can a flyer stay up"` gives the three best entries: what the game does, its story, its places, its creatures, and what its owner decided and when. It is for a person, or for an agent that starts work on the game.
+
+<details><summary>More</summary>
+
+- The entries are plain markdown in `apps/<game>/compendium/`. The format is at the top of `packages/util/src/compendium.ts`. Each entry has 120 words or fewer and points at its code or data.
+- Most of the Mythic Masters entries are written by a script from the game's own data (`facts.ts`): the rules, each creature, the regions, the story threads and the people. A number in an entry comes from the code, so it changes when the code changes.
+- A gap in the story is an `open` entry, a question for the owner. No one fills it with a guess.
+- `--check` finds a missing file, number or date. `--score` counts how often the right entry is in the first three. `--new` starts an empty one for a new game.
+- The search is word search (BM25) in `@rustybuns/util/bm25`. It has no server, no model and no cost, and it also runs in a page.
+
+</details>
+
 ### The first ten minutes of Mythic Masters are easier to get into
 
 When you set out, you look down the road, and thus forward is the correct way. Your beasts walk at your sides and not in front of the camera. The first three keepers hold back while you learn, and so do the rivals of the first region. In your first fight only one card teaches you at a time. A person who only presses one button now wins most of the first fight. Near the first stone you can bind a wampus cat or a small teakettler. On a phone, you see almost all of your beast in a fight.

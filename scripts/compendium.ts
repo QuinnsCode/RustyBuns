@@ -7,11 +7,12 @@
 //
 // A compendium is apps/<game>/compendium/: any number of .md files of entries (the format is at the top of
 // packages/util/src/compendium.ts) and facts.ts, which exports `facts`, the numbers the entries name, taken from the
-// game's code. It may export `pages()` too: entries as markdown written from the game's data, one per creature say.
+// game's code. It may export `pages()` too: entries as markdown written from the game's data, one per creature say, and
+// `same`: words that mean one thing in the game, so "monster" finds its creatures.
 // Give a path to a folder or one .md file instead of a game's name to read entries kept somewhere else.
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
-import { answer, compendium, readEntries, twice, type Entry, type Facts } from "../packages/util/src/compendium.ts";
+import { answer, compendium, readEntries, twice, type Entry, type Facts, type Same } from "../packages/util/src/compendium.ts";
 import { arr, check, obj, str } from "../packages/util/src/guard.ts";
 import { appDir } from "./app-dirs.ts";
 import { help } from "./help.ts";
@@ -34,9 +35,9 @@ function there(dir: string, see: string): boolean {
 }
 
 /** A game's entries with their numbers filled in, and everything wrong with them. A game's own test asks for no problems. */
-export async function open(where: string): Promise<{ entries: Entry[]; problems: string[] }> {
+export async function open(where: string): Promise<{ entries: Entry[]; problems: string[]; same: Same }> {
   const { dir, files } = place(where), code = join(dir, "facts.ts");
-  const own: { facts?: Facts; pages?: () => string } = existsSync(code) ? await import(code) : {};
+  const own: { facts?: Facts; pages?: () => string; same?: Same } = existsSync(code) ? await import(code) : {};
   const texts = files.map((f): [string, string] => [f, readFileSync(join(dir, f), "utf8")]);
   if (own.pages) texts.push(["facts.ts pages()", own.pages()]);
   const entries: Entry[] = [], problems: string[] = [];
@@ -46,13 +47,13 @@ export async function open(where: string): Promise<{ entries: Entry[]; problems:
     problems.push(...read.problems.map((p) => `${file}: ${p}`));
     for (const e of read.entries) for (const s of e.see) if (!there(dir, s)) problems.push(`${file}: ${e.title}: ${s} isn't there`);
   }
-  return { entries, problems: [...problems, ...twice(entries).map((t) => `"${t}" is the title of two entries`)] };
+  return { entries, same: own.same ?? [], problems: [...problems, ...twice(entries).map((t) => `"${t}" is the title of two entries`)] };
 }
 
 /** How often the wanted entry comes first, or in the first three, and how long the three are. A question no entry
  *  answers yet (`want` names none that exist) counts as a miss. */
-export function score(entries: Entry[], questions: { q: string; want: string[] }[]) {
-  const book = compendium(entries), missed: { q: string; want: string[]; got: string[] }[] = [];
+export function score(entries: Entry[], questions: { q: string; want: string[] }[], same: Same = []) {
+  const book = compendium(entries, same), missed: { q: string; want: string[]; got: string[] }[] = [];
   let first = 0, three = 0, chars = 0;
   for (const { q, want } of questions) {
     const got = book.ask(q), at = got.findIndex((e) => want.includes(e.id));
@@ -81,15 +82,15 @@ if (import.meta.main) {
   const [where, ...rest] = argv.filter((a, n) => !a.startsWith("--") && (i < 0 || n !== i + 1)), question = rest.join(" ");
   if (!where) { console.error('usage: bun run compendium <game> "<question>" | --check | --score | --new'); process.exit(2); }
   if (argv.includes("--new")) { console.log(`started ${start(where)}`); process.exit(0); }
-  const { entries, problems } = await open(where);
+  const { entries, problems, same } = await open(where);
   if (argv.includes("--score")) {
     const questions = check(Questions, JSON.parse(readFileSync(join(place(where).dir, "questions.json"), "utf8")));
     if (!questions) throw new Error('questions.json is a list of { "q": "a question", "want": ["the-entry"] }');
-    const s = score(entries, questions);
+    const s = score(entries, questions, same);
     for (const m of s.missed) console.log(`missed: ${m.q}\n  want ${m.want.join(" or ")}, got ${m.got.join(", ") || "nothing"}`);
     console.log(`${s.three} of ${s.of} in the first three, ${s.first} first; an answer is ${s.chars} characters`);
   } else if (question) {
-    console.log(compendium(entries).ask(question, top).map(answer).join("\n\n") || "Nothing in it shares a word with that.");
+    console.log(compendium(entries, same).ask(question, top).map(answer).join("\n\n") || "Nothing in it shares a word with that.");
   } else {
     for (const p of problems) console.log(p);
     console.log(`${entries.length} entries, ${problems.length} problems, ${entries.filter((e) => e.kind === "open").length} open questions for the owner`);

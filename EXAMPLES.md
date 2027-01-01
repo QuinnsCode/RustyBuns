@@ -344,7 +344,7 @@ bun run desktop:dev
 
 ## Mythic Masters
 
-**A 3D arena brawler with 76 beasts from folklore around the world.** Size and weight are real, so a 6 kg jackalope and a tonne of lake monster fight very differently, and flyers have to come down sometime.
+**A 3D arena brawler with 79 beasts from folklore around the world.** Size and weight are real, so a 6 kg jackalope and a tonne of lake monster fight very differently, and flyers have to come down sometime.
 
 **Start it:**
 ```
@@ -522,7 +522,7 @@ Open the address it prints. Everything lives in memory, so it starts empty each 
 | [git-recon](apps/git-recon/README.md) | A third-person shooter where a repo is the level: the snapshot of a codebase laid onto a real heightmap or authored stamps, played in the page alone, as a LAN battle for up to 64 in the desktop host's world, or online in a room | Small (three.js) |
 | [two-fronts](apps/two-fronts/README.md) | A turn-based strategy engine and three.js battles built apart and joined by small JSON types; online, each campaign is a Durable Object keeping its turns in SQLite | Small (three.js) |
 | [skate-tech-park](apps/skate-tech-park/README.md) | A three.js game on a pure fixed-step sim, so the same physics runs in the page and in headless tests; no backend | Small (three.js) |
-| [mythic-masters](apps/mythic-masters/README.md) | A deterministic 60 Hz brawler sim that a headless bot-vs-bot tuner plays thousands of times a second to keep 76 fighters balanced | Medium (beast models) |
+| [mythic-masters](apps/mythic-masters/README.md) | A deterministic 60 Hz brawler sim that a headless bot-vs-bot tuner plays thousands of times a second to keep 79 fighters balanced | Medium (beast models) |
 | [delayed-reaction](apps/delayed-reaction/README.md) | A phone-first rhythm game: a synth on the audio clock, presses judged after output latency, and a sim with no page that a test plays through | Small |
 | [alien-disc-golf](apps/alien-disc-golf/README.md) | A game on live science data: the Worker relays NOAA's GFS wind grid, the page decodes the GRIB2 | Small (three.js) |
 | [excalibrawl](apps/excalibrawl/README.md) | Workers AI decision models that can only pick from buckets drawing on one canvas; a cron starts the fight and every replay lands in R2 | Small |
