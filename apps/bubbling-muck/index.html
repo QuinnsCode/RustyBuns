@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Bubbling Muck</title>
+  <meta name="claude:search" content="A pool of dark red muck where every bubble is a decision an agent needs from a person. The most pressing ones swell and rise to the top. Tap one to see its answers as pictures, then steer once or make it a rule. View everything, one quest from top to bottom, or one level across all quests. Set in a code font you can change. Works like an approval queue or a triage inbox.">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/src/style.css">
+</head>
+<body>
+  <canvas id="muck" aria-hidden="true"></canvas>
+  <canvas id="over" aria-hidden="true"></canvas>
+  <header>
+    <h1>Bubbling Muck</h1>
+    <p id="count" role="status"></p>
+    <label id="trip-l">Trip <input id="trip" type="range" min="0" max="100" value="45"></label>
+    <label id="font-l"><span>Font</span> <select id="font"></select></label>
+    <button id="log-b" type="button">Steered</button>
+  </header>
+  <main id="pool" aria-label="Decisions, most pressing first"></main>
+  <nav id="dock">
+    <button id="top-b" type="button">Take the top one</button>
+    <div class="row" id="height" role="group" aria-label="How high you look"></div>
+    <div class="row" id="levels" role="group" aria-label="One level across every quest"></div>
+    <div class="row" id="areas" role="group" aria-label="One quest from top to bottom"></div>
+    <p id="where"></p>
+  </nav>
+  <dialog id="card" aria-labelledby="q"></dialog>
+  <dialog id="log" aria-labelledby="log-h"></dialog>
+  <div id="toast" role="status" hidden></div>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

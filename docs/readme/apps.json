@@ -284,6 +284,11 @@
         "line": "Times Cloudflare's Kitesurf agent browser against Chromium on our own live pages, from inside a Worker. Deploy, press Run, copy the table, destroy."
       },
       {
+        "app": "bubbling-muck",
+        "name": "Bubbling Muck",
+        "line": "Agents drop the decisions that need a person into a pool of blood and tar, and the most pressing ones swell and rise. Tap one, pick a picture, and steer once or make it a rule. Its physics are written in Blood."
+      },
+      {
         "app": "blood-game",
         "name": "Five Buoys",
         "line": "A 90-second game with its whole sim written in Blood, a pre-alpha systems language, as 9 KB of wasm. Steer a lantern boat through fog and light five buoys before dawn. The README measures what Blood was like beside Rust."

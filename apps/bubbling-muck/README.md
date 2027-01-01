@@ -1,0 +1,50 @@
+# Bubbling Muck
+
+> **What it proves:** agents can put every decision that needs a person into one place, and the few that matter most come up by themselves. Each decision is a bubble in a pool of blood and tar. Its physics are written in [Blood](https://github.com/anomalyco/blood), a pre-alpha systems language, and run as 12 KB of wasm.
+
+## Use it
+
+**What it is:** a stream of what your agents are stuck on. The more a decision holds up, the bigger its bubble and the higher it floats.
+
+**Use:** in `apps/bubbling-muck`, `bun run dev`, then open http://127.0.0.1:4709/ (or `/?sample` for a made-up muck).
+
+**Account:** none. Your muck is one file on your computer: `~/.bubbling-muck/muck.jsonl`.
+
+- **Tap a bubble** to see its answers as pictures. The green dot is the answer the agent leans to.
+- **Steer now** settles this one. **Make it a rule** also tells agents not to ask again about ones like it. **Sink it** pushes it down for later. Or write the answer your own way.
+- **Look high or low:** Big picture is one bubble for each quest. Every decision is all of them.
+- **Look down or across:** pick a quest to go down through it, direction to detail. Pick a level to see it across every quest.
+- **Trip** sets how strange it looks. **Font** has 16 open-license fonts, code fonts first.
+- **Keys:** Space opens the top one. In it, 1 to 4 pick, N steers now, R makes a rule, S sinks. Esc goes back up. Cmd+K has the rest.
+
+## Agents
+
+An agent needs only a shell. Nothing has to be running.
+
+```
+bun run muck add '{"short":"Red door?","q":"What colour is the door?","area":"House","level":"detail","stuck":2,"pick":"A","options":[{"k":"A","s":"Red"},{"k":"B","s":"Blue"}]}'
+bun run muck wait red-door     # until the person answers
+bun run muck rules             # what was settled for good: read this before asking
+```
+
+`bun run muck --help` has every field, pictures included. Leave `options` out for something a person should only see.
+
+## What makes one rise
+
+`read` in `src/muck.ts`, in order of weight: how many things wait on it, how high a level it is, and how old it is.
+
+Then your answers steer it. Overrule the agents' lean in one place (a quest at a level) and what is left there rises, since they misjudge you there. Agree, and the rest sinks a little. "Steered" shows how hard each place pulls. Undo takes the pull back too.
+
+A question can wait behind another (`after`). It hangs off its parent on a vein until the answer calls for it.
+
+## How it's built
+
+- `src/muck.ts`: what a decision is, and what floats. The file is a list of things that happened, and everything else is worked out from it.
+- `src/disk.ts`: that file, and the two calls the page makes. It answers only this computer's own page.
+- `blood/sim.blood`: the bubbles' physics. `src/sim.ts` reads its memory by offset, so change both together. `bun run wasm` rebuilds `src/sim.wasm` with [Five Buoys' script](../blood-game/README.md#run-it); it is checked in, so nothing else needs Blood.
+- `src/gl.ts`: the look, one shader. The words are HTML on top, so they stay sharp and a screen reader can read them.
+- `src/draw.ts`: pictures as a line of shapes an agent can type.
+
+A built page (`dist/ui`) has no disk, so it shows the sample and says nothing is saved. Fonts come from Google Fonts when picked.
+
+Not in it yet: reading the decision desk's questions, a hosted muck for a team, and a Claude Code plugin that makes agents use it by themselves.

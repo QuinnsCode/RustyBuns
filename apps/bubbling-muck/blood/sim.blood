@@ -1,0 +1,128 @@
+/// The muck: up to 48 bubbles that swell, rise, shove each other and never settle. The page writes where each one
+/// wants to be (`tx`, `ty`) and how big (`tr`); this decides how it gets there. Only + - * / and sqrt.
+/// `../src/sim.ts` reads `Muck` by offset: change both together.
+namespace muck;
+
+pub const MOST: u64 = 48
+pub const DT: f64 = 0.016666666666666666
+/// Clear muck kept between two bubbles, in pixels.
+pub const GAP: f64 = 7.0
+
+/// `wx`, `wy`: a slow turning push, different for each one, so nothing stands still.
+@repr(C)
+@derive(Copy)
+pub struct Blob { x: f64, y: f64, vx: f64, vy: f64, r: f64, tx: f64, ty: f64, tr: f64, wx: f64, wy: f64 }
+
+@repr(C)
+pub struct Muck {
+    tick: u32
+    born: u32
+    w: f64
+    top: f64
+    floor: f64
+    /// How hard the slow push is: 0 is still.
+    stir: f64
+    blobs: [Blob; 48]
+}
+
+pub fn Muck.new() -> Muck {
+    Muck {
+        tick: 0, born: 0, w: 800.0, top: 100.0, floor: 600.0, stir: 1.0,
+        blobs: [Blob { x: 0.0, y: 0.0, vx: 0.0, vy: 0.0, r: 0.0, tx: 0.0, ty: 0.0, tr: 0.0, wx: 1.0, wy: 0.0 }; 48],
+    }
+}
+
+/// A new bubble in `slot`, as small as a seed. Each one starts its turning push a step round from the last.
+pub fn Muck.birth(mut m: Muck, slot: u64, x: f64, y: f64) {
+    m.born += 1
+    let k = (m.born % 7).to_f64() - 3.0
+    let n = (k * k + 4.0).sqrt()
+    m.blobs[slot] = Blob { x: x, y: y, vx: 0.0, vy: 0.0, r: 1.0, tx: x, ty: y, tr: 1.0, wx: k / n, wy: 2.0 / n }
+}
+
+priv fn Muck.swim(mut m: Muck, i: u64) {
+    let b = m.blobs[i]
+    b.r += (b.tr - b.r) * 7.0 * DT
+    let turn = (0.5 + 12.0 / (b.r + 20.0)) * DT
+    let wx = b.wx - b.wy * turn
+    let wy = b.wy + b.wx * turn
+    let n = (wx * wx + wy * wy).sqrt()
+    b.wx = wx / n
+    b.wy = wy / n
+    b.vx += ((b.tx - b.x) * 3.0 + b.wx * 26.0 * m.stir) * DT
+    b.vy += ((b.ty - b.y) * 3.0 + b.wy * 18.0 * m.stir) * DT
+    b.vx -= b.vx * 2.6 * DT
+    b.vy -= b.vy * 2.6 * DT
+    b.x += b.vx * DT
+    b.y += b.vy * DT
+    m.blobs[i] = b
+}
+
+/// Two that touch push apart, and the small one gives way. Both lose some of the speed that brought them together.
+priv fn Muck.shove(mut m: Muck, i: u64, j: u64) {
+    let a = m.blobs[i]
+    let b = m.blobs[j]
+    let dx = b.x - a.x
+    let dy = b.y - a.y
+    let near = a.r + b.r + GAP
+    let d2 = dx * dx + dy * dy
+    if d2 >= near * near { return }
+    let d = d2.sqrt()
+    let nx = if d > 0.001 { dx / d } else { a.wx }
+    let ny = if d > 0.001 { dy / d } else { a.wy }
+    let ma = a.r * a.r
+    let mb = b.r * b.r
+    let sa = mb / (ma + mb)
+    let sb = ma / (ma + mb)
+    let push = (near - d) * 0.45
+    a.x -= nx * push * sa
+    a.y -= ny * push * sa
+    b.x += nx * push * sb
+    b.y += ny * push * sb
+    let closing = (a.vx - b.vx) * nx + (a.vy - b.vy) * ny
+    if closing > 0.0 {
+        a.vx -= nx * closing * sa * 0.6
+        a.vy -= ny * closing * sa * 0.6
+        b.vx += nx * closing * sb * 0.6
+        b.vy += ny * closing * sb * 0.6
+    }
+    m.blobs[i] = a
+    m.blobs[j] = b
+}
+
+priv fn Muck.hold(mut m: Muck, i: u64) {
+    let b = m.blobs[i]
+    let lo = m.top + b.r
+    let hi = m.floor - b.r
+    if b.x < b.r + 6.0 { b.x = b.r + 6.0; b.vx = 0.0 }
+    if b.x > m.w - b.r - 6.0 { b.x = m.w - b.r - 6.0; b.vx = 0.0 }
+    if b.y > hi { b.y = hi; b.vy = 0.0 }
+    if b.y < lo { b.y = lo; b.vy = 0.0 }
+    m.blobs[i] = b
+}
+
+pub fn Muck.step(mut m: Muck) {
+    m.tick = (m.tick + 1) % 1000000
+    for i in 0..MOST { if m.blobs[i].r > 0.0 { m.swim(i) } }
+    for _pass in 0..4 {
+        for i in 0..MOST {
+            if m.blobs[i].r > 0.0 {
+                for j in i + 1..MOST { if m.blobs[j].r > 0.0 { m.shove(i, j) } }
+            }
+        }
+        for i in 0..MOST { if m.blobs[i].r > 0.0 { m.hold(i) } }
+    }
+}
+
+/// `ms` is one Muck the page allocated with `blood_alloc`.
+@export("muck_new")
+pub fn muck_new(mut ms: [Muck]) { ms[0] = Muck.new() }
+
+@export("muck_birth")
+pub fn muck_birth(mut ms: [Muck], slot: u32, x: f64, y: f64) { ms[0].birth(slot.to_u64(), x, y) }
+
+@export("muck_step")
+pub fn muck_step(mut ms: [Muck]) { ms[0].step() }
+
+/// `blood build` wants an entry; the exports above are the real ones.
+pub fn root() -> u32 { 48 }
