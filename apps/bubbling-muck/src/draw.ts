@@ -25,6 +25,16 @@ export function shapes(draw: string): Shape[] {
   });
 }
 
+const COUNT = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
+/** A picture for an answer nobody drew, when its words make a plain one: a tick, a cross, or the number in it. Else null. */
+export function sketch(answer: string): string | null {
+  const s = answer.trim().toLowerCase(), first = s.split(/[^a-z]+/)[0] ?? "", word = COUNT.indexOf(first), number = /[$€£]?\d[\d.,]*\d%?|[$€£]?\d%?/.exec(s)?.[0] ?? (word > 1 || s === "one" ? String(word) : null);
+  if (number) { const size = Math.min(64, Math.floor(230 / number.length)); return `text ${Math.round(80 - number.length * size * .3)} ${Math.round(50 + size * .36)} ${size} bone ${number}`; }
+  if (/^(yes|on|go)$/.test(first)) return "line 48 52 70 74 bile 12; line 70 74 114 28 bile 12";
+  if (/^(no|never|off|none|nothing)$/.test(first)) return "line 52 24 108 76 blood 12; line 108 24 52 76 blood 12";
+  return null;
+}
+
 const NS = "http://www.w3.org/2000/svg";
 export function picture(draw: string): SVGSVGElement {
   const svg = document.createElementNS(NS, "svg");

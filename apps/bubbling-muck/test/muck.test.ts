@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { api } from "../src/disk.ts";
-import { shapes } from "../src/draw.ts";
+import { shapes, sketch } from "../src/draw.ts";
 import { act, decision, read, type Happened } from "../src/muck.ts";
 import { along, place, sphere, type Want } from "../src/lay.ts";
 import { loadSim, MOST, WIDE } from "../src/sim.ts";
@@ -84,6 +84,11 @@ test("the sphere, on a phone and on a big screen: forks are dead ahead, cards ne
       expect(behind.size < .2 && Math.hypot(behind.x / eye.w, behind.y / eye.h) < 1).toBe(true);
     }
   }
+});
+
+test("an answer nobody drew gets a plain picture when its words make one", () => {
+  expect(["$12", "Ten in the morning", "Wait for 500 people"].map((s) => shapes(sketch(s) ?? "")[0]?.words)).toEqual(["$12", "10", "500"]);
+  expect(["Yes, always", "Never", "Only in autumn", "Nobody"].map((s) => shapes(sketch(s) ?? "").length)).toEqual([2, 2, 0, 0]);
 });
 
 test("columns: each quest stands by itself, forks on top, nothing overlaps, and too many for the wall lie down as rows", () => {

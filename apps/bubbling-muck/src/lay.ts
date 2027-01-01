@@ -31,7 +31,7 @@ function columns(rows: readonly { name: string; mine: Want[] }[], o: Room): Sphe
   for (const least of [2, 1]) {
     const cols = rows.map(({ name, mine }) => {
       const across = Math.max(least, Math.ceil(mine.length / most)), lines = Array.from({ length: Math.ceil(mine.length / across) }, (_, i) => mine.slice(i * across, (i + 1) * across));
-      return { name, lines, half: Math.max(...lines.map(wide)) / 2 + 40 };
+      return { name, lines, half: Math.max(...lines.map(wide)) / 2 + 12 };
     });
     if (cols.reduce((n, c) => n + c.half * 2, 0) > round * .95) continue;
     const tall = TITLE + Math.max(0, ...cols.map((c) => c.lines.length)) * o.line, top = -tall / 2, out: Sphere = { cells: new Map(), lanes: [], titles: [], round, tall, columns: true };
@@ -44,8 +44,10 @@ function columns(rows: readonly { name: string; mine: Want[] }[], o: Room): Sphe
       out.lanes.push({ name: c.name, y: 0, full: false });
       for (const [j, line] of c.lines.entries()) {
         // A little to one side and a little high or low, so no column is a ladder.
-        let x = mid - wide(line) / 2 + Math.sin(j * 2.4 + n) * 20;
-        for (const [i, w] of line.entries()) { out.cells.set(w.key, { lane: c.name, at: x + w.half, y: top + TITLE + (j + .5) * o.line + Math.sin(i * 2.4 + j) * o.line * .12, r: w.half / WIDE }); x += w.half * 2; }
+        // And as wide as the column, so nothing is left empty between two of them.
+        const fill = Math.min(1.7, (c.half * 2 - 24) / wide(line));
+        let x = mid - (wide(line) * fill) / 2 + Math.sin(j * 2.4 + n) * 10;
+        for (const [i, w] of line.entries()) { const half = w.half * fill; out.cells.set(w.key, { lane: c.name, at: x + half, y: top + TITLE + (j + .5) * o.line + Math.sin(i * 2.4 + j) * o.line * .07, r: half / WIDE }); x += half * 2; }
       }
     }
     return out;

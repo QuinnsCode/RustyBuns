@@ -1,5 +1,5 @@
 // A card opened up: the question, its answers as pictures, and the two ways to steer. And the list of what you steered.
-import { picture } from "./draw.ts";
+import { picture, sketch } from "./draw.ts";
 import { inWords, type Act, type Item, type Muck } from "./muck.ts";
 
 type Kid = Node | string | null | undefined | false;
@@ -36,7 +36,7 @@ export function openCard(box: HTMLDialogElement, i: Item, o: { muck: Muck; say: 
   const tiles = d.options.map((a) => {
     const n = opens(a.k);
     const t = el("button", { type: "button", className: "tile", onclick: () => { on = on === a.k ? null : a.k; draw(); } },
-      a.img ? el("img", { src: a.img, alt: "" }) : a.draw ? picture(a.draw) : null, el("b", {}, a.s),
+      a.img ? el("img", { src: a.img, alt: "" }) : a.draw ?? sketch(a.s) ? picture(a.draw ?? sketch(a.s) ?? "") : null, el("b", {}, a.s),
       el("p", {}, [a.t, n ? `Opens ${n} more.` : ""].filter(Boolean).join(" ")), a.k === d.pick && el("em", {}, `${d.by ?? "Agent"} leans here`));
     return { k: a.k, t };
   });

@@ -11,6 +11,7 @@ import { along, place, sphere, type Eye, type Look, type Sphere, type Want } fro
 import { happened, inWords, LEVELS, read, type Act, type Happened, type Item, type Level, type Muck } from "./muck.ts";
 import { sample } from "./sample.ts";
 import { loadSim, MOST, WIDE } from "./sim.ts";
+import { picture, sketch } from "./draw.ts";
 import { storm, type Puff } from "./storm.ts";
 import wasmUrl from "./sim.wasm?url";
 
@@ -59,14 +60,14 @@ const hold = (name: string | null, ms = 0) => { still = name; clearTimeout(letGo
 interface Bubble { key: string; slot: number; el: HTMLButtonElement; item: Item | null; cold: boolean; near: number; full: number; see: { x: number; y: number; size: number }; heat: number; seed: number; tall: number; lane: string; at: number; r: number; x: number; y: number; home: number; label: string }
 const bubbles = new Map<string, Bubble>();
 const free = Array.from({ length: MOST }, (_, i) => MOST - 1 - i);
-let settled = false, W = innerWidth, H = innerHeight, mid = 300, even = false, hidden = 0;
+let settled = false, W = innerWidth, H = innerHeight, mid = 300, head = 60, even = false, hidden = 0;
 
 const waiting = () => muck.items.filter((i) => i.state === "waiting");
 const areas = () => [...new Set(log.flatMap((h) => (h.do === "add" ? [h.d.area] : [])))];
 const shown = () => waiting().filter((i) => (!view.area || i.d.area === view.area) && (!view.level || i.d.level === view.level));
 
 /** Half the width a question needs to stand in two or three lines. A long one makes a long cloud, a short one a small puff. */
-const span = (q: string, fork: boolean) => Math.max(54, Math.min(112, (Math.max(11, q.length / 2.5) * 7.4) / 2 + 24)) * (fork ? 1.22 : 1);
+const span = (q: string, fork: boolean, answers: number) => Math.max(66, answers * 33 + 10, Math.min(112, (Math.max(11, q.length / 2.5) * 7.4) / 2 + 24)) * (fork ? 1.22 : 1);
 
 interface Shown extends Want { label: string; item: Item | null; sub?: string }
 function wants(): Shown[] {
@@ -74,7 +75,7 @@ function wants(): Shown[] {
     const its = waiting().filter((i) => i.d.area === a && (!view.level || i.d.level === view.level));
     return its[0] ? [{ key: `quest:${a}`, label: `${a} ${its.length}`, item: null, half: 170, fork: its.some((i) => i.fork), press: its.reduce((n, i) => n + i.press, 0), cold: false, row: "", sub: its[0].d.short }] : [];
   });
-  const one = (i: Item, cold: boolean): Shown => ({ key: i.d.id, label: i.d.q, item: i, half: span(i.d.q, i.fork && !cold), fork: i.fork && !cold, press: cold ? 0 : i.press, cold, row: view.area ? i.d.level : i.d.area, ...(cold && i.d.after ? { after: i.d.after.id } : {}) });
+  const one = (i: Item, cold: boolean): Shown => ({ key: i.d.id, label: i.d.q, item: i, half: span(i.d.q, i.fork && !cold, i.d.options.length), fork: i.fork && !cold, press: cold ? 0 : i.press, cold, row: view.area ? i.d.level : i.d.area, ...(cold && i.d.after ? { after: i.d.after.id } : {}) });
   return [...shown().map((i) => one(i, false)), ...muck.items.filter((i) => i.state === "behind").map((i) => one(i, true))];
 }
 /** The rows from the top: the levels of one quest, or the quests, hardest pressing first when you open the page. After that
@@ -88,12 +89,13 @@ function face() { flow.clear(); to.yaw = Math.round(look.yaw / (2 * Math.PI)) * 
 /** Gives every card a size and a place to want. The physics takes it from there. */
 function lay() {
   W = innerWidth; H = innerHeight;
-  const head = document.querySelector("header")!.getBoundingClientRect().bottom, floor = H - dock.offsetHeight, all = wants();
-  radius = Math.max(620, Math.min(1400, W * .56));
+  head = document.querySelector("header")!.getBoundingClientRect().bottom;
+  const floor = H - dock.offsetHeight, all = wants();
+  radius = Math.max(1000, Math.min(1400, W * .56));
   mid = (head + floor) / 2;
   pool.style.setProperty("--mid", `${mid}px`);
-  eye = { w: Math.max(330, W * .54), h: (floor - head) * .66, radius };
-  on = sphere(all, rowsOf(all), { radius, tall: Math.max(700, H * 1.15), line: view.high ? 130 : view.rows ? 80 : 88, columns: !view.rows && !view.high });
+  eye = { w: Math.max(400, W * .8), h: (floor - head) * .95, radius };
+  on = sphere(all, rowsOf(all), { radius, tall: Math.max(700, H * 1.15), line: view.high ? 130 : 100, columns: !view.rows && !view.high });
   const now = JSON.stringify(view);
   if (now !== facing) { facing = now; face(); }
   const list = all.filter((w) => on.cells.has(w.key)).slice(0, MOST), keep = new Set(list.map((w) => w.key)), most = Math.max(.01, ...all.map((w) => w.press));
@@ -120,14 +122,13 @@ function lay() {
       sim.birth(slot, x + (settled ? 500 : 1400), y);
     }
     Object.assign(b, { item: w.item, cold: w.cold, lane: row, at, r, x, y, home, label: w.label });
-    const lean = w.sub ?? w.item?.d.options.find((o) => o.k === w.item?.d.pick)?.s;
-    b.el.replaceChildren(el("span", {}, w.label), ...(lean ? [el("span", { className: w.sub ? "sub" : "sub lean" }, lean)] : []));
+    b.el.replaceChildren(el("span", {}, w.label), ...(w.sub ? [el("span", { className: "sub" }, w.sub)] : []), ...(w.item ? [minis(w.item), ...(w.item.because[0] && !w.cold ? [el("small", { className: "due" }, w.item.because[0])] : [])] : []));
     b.el.classList.toggle("cold", w.cold);
     b.el.classList.toggle("fork", w.fork);
     b.el.classList.toggle("quest", !w.item);
     // What presses hard glows, and forks always do.
     b.heat = w.cold ? 0 : Math.max(w.fork ? .55 : 0, Math.min(1, (w.press / most - .5) / .5));
-    b.tall = view.high ? 62 : w.fork ? 43 : 33;
+    b.tall = view.high ? 62 : w.fork ? 54 : 48;
     b.el.setAttribute("aria-label", w.cold ? `${w.label}: opens with another answer` : w.item ? `${w.item.d.area}, ${w.item.d.level}: ${w.item.d.q}` : `${w.label} waiting`);
     pool.append(b.el);
     aim(b);
@@ -153,7 +154,7 @@ function choose(key: string) {
   for (const o of bubbles.values()) o.el.classList.toggle("on", o === b);
   // One that is off to the side: turn until it is in front of you.
   const away = along(b.x - to.yaw * radius, 0, on.round) / radius, up = b.y / radius - to.pitch;
-  if (Math.abs(away) > .5 || Math.abs(up) > .32) turn(away, up);
+  if (Math.abs(away) * radius > eye.w * .6 || Math.abs(up) * radius > eye.h * .5) turn(away, up);
 }
 /** The strip along the bottom: what you point at, told in full. Click it, tap it or press Enter to dive in. */
 function peek() {
@@ -166,6 +167,11 @@ function peek() {
     el("span", { className: "picks" }, ...(i ? i.d.options.map((o) => el("span", { className: o.k === i.d.pick ? "lean" : "" }, o.s)) : its.slice(0, 6).map((x) => el("span", { className: x.fork ? "lean" : "" }, x.d.short)))),
     el("span", { className: "dive" }, "Dive in", el("kbd", {}, "Enter")));
 }
+/** What you will see when you dive in, in little: every answer as its picture or its words, the one the agent leans to in amber. */
+const minis = (i: Item) => el("i", { className: "minis" }, ...i.d.options.map((o) => {
+  const drawn = o.draw ?? sketch(o.s);
+  return el("i", { className: o.k === i.d.pick ? "mini lean" : "mini" }, o.img ? el("img", { src: o.img, alt: "", loading: "lazy", referrerPolicy: "no-referrer" }) : drawn ? picture(drawn) : null, el("small", {}, o.s));
+}));
 /** Gives `b` its size. */
 function aim(b: Bubble) {
   const s = b.el.style;
@@ -205,8 +211,8 @@ function clear(b: Bubble): number {
 }
 const css = (p: { x: number; y: number; size: number }) => `translate(${p.x}px, ${p.y}px) scale(${p.size})`;
 /** Puts `e` where you see it. Its words fade out before they are too small to read. */
-function show(e: HTMLElement, p: { x: number; y: number; size: number }, near: number) {
-  const clear = Math.max(0, Math.min(1, (p.size - .3) * 4));
+function show(e: HTMLElement, p: { x: number; y: number; size: number }, near: number, under = 1) {
+  const clear = Math.max(0, Math.min(1, (p.size - .3) * 4)) * under;
   e.style.visibility = clear ? "" : "hidden";
   if (!clear) return;
   e.style.transform = css(p);
@@ -302,11 +308,12 @@ function frame(now: number) {
     // Each one floats by itself, a little nearer and a little further, like breath.
     const s = place(p.x + 7 * Math.sin(t * .31 + b.seed * 40), p.y + 5 * Math.sin(t * .23 + b.seed * 70), look, eye, swirl), breath = 1 + .045 * Math.sin(t * .4 + b.seed * 90);
     b.see = { ...s, size: (s.size * breath * Math.min(1, p.r / b.r)) / (1.16 - .16 * b.near) * (1 + .1 * b.full) };
-    show(b.el, b.see, b.near);
+    // Among columns it goes out of sight under the column's name.
+    show(b.el, b.see, b.near, on.columns ? Math.max(0, Math.min(1, (b.see.y + mid - head - 54) / 34)) : 1);
   }
   for (const o of titles) {
     // A column's name stays at the top of the screen while its cards go by underneath.
-    const p = place(o.x ?? look.yaw * radius, o.x === undefined ? o.y : Math.max(o.y + lane(o.el.textContent).drift, look.pitch * radius - eye.h * .88), look, eye, o.x === undefined ? swirl : 0);
+    const p = place(o.x ?? look.yaw * radius, o.x === undefined ? o.y : Math.max(o.y + lane(o.el.textContent).drift, look.pitch * radius - (mid - head - 26) * 1.1), look, eye, o.x === undefined ? swirl : 0);
     show(o.el, o.x === undefined ? p : { ...p, size: Math.min(1, p.size * 1.7) }, 1);
     o.el.style.zIndex = "200";
   }
