@@ -1,7 +1,7 @@
 // The page: draws the world (game.ts), reads the pointer and arrow keys, and holds the menu with the eqosys account chip
 // and the Qollab party. `window.starterGame` is the harness: `state()` says what is on screen, so an agent (bun run probe)
 // asks the game instead of reading screenshots. Keep it in step when the game grows.
-import { H, W, newWorld, start, step, type World } from "./game.ts";
+import { H, W, advance, basketAt, newClock, newWorld, start, type World } from "./game.ts";
 import { APP, accountChip, canSignIn, finishSignIn, loadProgress, login, party, saveProgress, type PartyMember, type Progress } from "./eqosys.ts";
 import { addCommands, howToPlay } from "@rustybuns/util/commands";
 import { mountPalette } from "@rustybuns/util/palette";
@@ -12,7 +12,7 @@ const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as 
 const canvas = $<HTMLCanvasElement>("stage"), ctx = canvas.getContext("2d")!;
 canvas.width = W; canvas.height = H;
 
-const world: World = newWorld(Date.now() >>> 0);
+const world: World = newWorld(Date.now() >>> 0), clock = newClock();
 let aim = W / 2;
 const keys = new Set<string>();
 
@@ -79,7 +79,7 @@ document.addEventListener("keydown", (e) => keys.add(e.key));
 // Let go of an arrow and the basket stops where it is.
 document.addEventListener("keyup", (e) => { if (keys.delete(e.key) && /^Arrow(Left|Right)$/.test(e.key)) aim = world.x; });
 
-function play() { start(world); aim = W / 2; menu(); }
+function play() { start(world); clock.clear(); aim = W / 2; menu(); }
 
 function menu() {
   $("menu").hidden = world.phase === "play";
@@ -102,10 +102,12 @@ function menu() {
 }
 
 function draw() {
+  // The part of a step since the last one: things are drawn where they are now, so a fast screen shows every frame moving.
+  const since = clock.owed;
   ctx.fillStyle = "#101826"; ctx.fillRect(0, 0, W, H);
   ctx.fillStyle = "#ffd166";
-  for (const s of world.stars) { ctx.beginPath(); ctx.arc(s.x, s.y, 8, 0, Math.PI * 2); ctx.fill(); }
-  ctx.fillStyle = "#4cc9f0"; ctx.fillRect(world.x - 35, H - 32, 70, 14);
+  for (const s of world.stars) { ctx.beginPath(); ctx.arc(s.x, s.y + s.vy * since, 8, 0, Math.PI * 2); ctx.fill(); }
+  ctx.fillStyle = "#4cc9f0"; ctx.fillRect(basketAt(world, since, aim) - 35, H - 32, 70, 14);
   ctx.fillStyle = "#e6edf3"; ctx.font = "16px system-ui"; ctx.fillText(String(world.score), 12, 24);
   ctx.fillStyle = "#f4a261";
   for (let i = 0; i < world.lives; i++) ctx.fillRect(W - 24 - i * 18, 12, 12, 12);
@@ -117,12 +119,12 @@ const names = () => crew.members.map((m) => m.name);
 
 let last = performance.now();
 function frame(now: number) {
-  const dt = Math.min(0.05, (now - last) / 1000);
+  const dt = (now - last) / 1000;
   last = now;
   if (keys.has("ArrowLeft")) aim = world.x - 60;
   if (keys.has("ArrowRight")) aim = world.x + 60;
   const was = world.phase;
-  step(world, dt, aim);
+  advance(world, clock, dt, aim);
   if (was !== world.phase) {
     if (world.phase === "over") { progress.rounds++; progress.best = Math.max(progress.best, world.score); void keep(); }
     menu();
