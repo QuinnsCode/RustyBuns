@@ -113,7 +113,7 @@ Then on the Mac you work on:
 - [ ] Check it from your clone: `bun run builder run scripts bun test ./ci-tier.test.ts`. It should print the tests
       passing "on you@Your-Mac.local".
 - [ ] From then on this Mac's valve is shut: tests and native builds run on the builder and wait for it while it is off,
-      not serving, or on battery under 20%. `bun run builder on` lets them run here again, `bun run builder off` shuts it, and
+      not serving, or not charging. `bun run builder on` lets them run here again, `bun run builder off` shuts it, and
       `bun run builder` says which way it is set (the state lives in `~/.rustybuns/valve`, outside the repo).
 - [ ] Optional, to see the runs on the builder's own screen: on the builder, `brew install --cask swiftbar`, run the
       setup line again, and in SwiftBar's menu tick Preferences > Launch at login. The menu bar then says

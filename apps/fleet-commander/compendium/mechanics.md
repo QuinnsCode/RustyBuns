@@ -222,7 +222,7 @@ Keep none, one or two back. Their bombers come {alkatra.counter} seconds after y
 ## The Theater
 `mechanic` · also: fog of war, big map, strategy mode, explore, find the enemy, win the Theater · see: src/sim/theater.ts
 
-You know the Liberation is in the system, not where. Win by holding all four strongpoints for {theater.win} seconds, burning the base on Hollow, or breaking every ship. Send scouts first: the board is dark until sensors have been there. A ship that fires gives itself away. What you lose sight of stays as a last-known ring. {today}
+You know the Liberation is in the system, not where. Win by holding all four strongpoints for {theater.win} seconds, burning the base on Datrino, or breaking every ship. Send scouts first: the board is dark until sensors have been there. A ship that fires gives itself away. What you lose sight of stays as a last-known ring. {today}
 
 ## Strongpoints
 `mechanic` · also: capture points, hold, territory, income · see: src/sim/theater.ts#HOLD

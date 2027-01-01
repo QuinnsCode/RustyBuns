@@ -2,6 +2,7 @@
 // moves instantly) and the world (which checks everyone and decides who sees whom).
 
 import { wrapAngle as wrap } from "@rustybuns/util/angle";
+import { clearLine as clear, HIDING, inCone, seenWithin, type Hiding } from "@rustybuns/util/sight";
 import { CLIFF, type Zone } from "../zones/zone.ts";
 
 export { wrap };
@@ -150,10 +151,11 @@ export function sightRange(sky: Sky): { open: number; torch: number } {
 
 /** How far `range` (the seer's, from the light and the weather) reaches someone hiding like `b`. `litClose`: a flashlight on them within 10 m. */
 function hidingRange(z: Zone, range: number, b: Seen, litClose = false): number {
-  if (b.climb) return Math.min(range, SIGHT.canopy);
-  if (!b.crouch) return range;
-  if (z.bushAt(b.x, b.y)) return Math.min(range, litClose ? 10 : b.prone ? SIGHT.bush * 0.6 : SIGHT.bush);
-  return range * (b.prone ? SIGHT.proneFactor : SIGHT.crouchFactor);
+  const how: Hiding = b.climb ? { share: 1, most: SIGHT.canopy }
+    : !b.crouch ? HIDING.standing
+    : z.bushAt(b.x, b.y) ? { share: 1, most: litClose ? 10 : b.prone ? SIGHT.bush * 0.6 : SIGHT.bush }
+    : { share: b.prone ? SIGHT.proneFactor : SIGHT.crouchFactor, most: Infinity };
+  return seenWithin(range, how);
 }
 
 /** How far off a ranger could see you, hiding like `b`: in the open, and after dark in a flashlight's beam. The camper's own readout. */
@@ -169,35 +171,10 @@ export function canSee(z: Zone, sky: Sky | TimeOfDay, a: Seer, b: Seen): boolean
   const reach = sightRange(s);
   let range = reach.open;
   let lit = false;
-  if (a.light && s.tod !== "day" && d < reach.torch) {
-    const ang = Math.abs(wrap(Math.atan2(dx, dy) - a.yaw));
-    if (ang < SIGHT.torch.halfAngle) { range = Math.max(range, reach.torch); lit = true; }
-  }
+  if (a.light && s.tod !== "day" && d < reach.torch && inCone(a.yaw, Math.atan2(dx, dy), SIGHT.torch.halfAngle)) { range = Math.max(range, reach.torch); lit = true; }
   if (d > hidingRange(z, range, b, lit && d < 10)) return false;
   return clearLine(z, a.x, a.y, z.height(a.x, a.y) + (a.prone ? EYE.prone : a.crouch ? EYE.crouch : EYE.stand), b.x, b.y, z.height(b.x, b.y) + (b.climb ? 3 : b.prone ? 0.3 : b.crouch ? 0.6 : 1.1));
 }
 
-/** Nothing solid between two points: no ridge, trunk, boulder, tent or cabin. */
-export function clearLine(z: Zone, ax: number, ay: number, ah: number, bx: number, by: number, bh: number): boolean {
-  const d = Math.hypot(bx - ax, by - ay);
-  const n = Math.ceil(d / 1.5);
-  for (let i = 1; i < n; i++) {
-    const t = i / n;
-    if (z.height(ax + (bx - ax) * t, ay + (by - ay) * t) > ah + (bh - ah) * t + 0.05) return false;
-  }
-  // Props: a 2D segment-circle test against anything taller than the line there.
-  const mx = (ax + bx) / 2, my = (ay + by) / 2;
-  for (const p of z.near(mx, my, d / 2 + 4)) {
-    if (p.r <= 0 || p.kind === "sign") continue;
-    const t = Math.max(0, Math.min(1, ((p.x - ax) * (bx - ax) + (p.y - ay) * (by - ay)) / (d * d || 1)));
-    const cx = ax + (bx - ax) * t, cy = ay + (by - ay) * t;
-    if (Math.hypot(p.x - cx, p.y - cy) >= p.r) continue;
-    // Is the prop's top above the sight line at that point?
-    if (z.height(p.x, p.y) + p.tall > ah + (bh - ah) * t) {
-      // Don't let the prop you're pressed against hide what's right next to you.
-      if (Math.hypot(p.x - bx, p.y - by) < p.r + 0.2 && d < 2) continue;
-      return false;
-    }
-  }
-  return true;
-}
+/** Nothing solid between two points: no ridge, trunk, boulder, tent or cabin. You see past a signpost. */
+export const clearLine = (z: Zone, ax: number, ay: number, ah: number, bx: number, by: number, bh: number): boolean => clear(z, ax, ay, ah, bx, by, bh, (p) => p.kind === "sign");
