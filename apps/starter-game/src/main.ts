@@ -1,7 +1,7 @@
 // The page: draws the world (game.ts), reads the pointer and arrow keys, and holds the menu with the eqosys account chip
 // and the Qollab party. `window.starterGame` is the harness: `state()` says what is on screen, so an agent (bun run probe)
 // asks the game instead of reading screenshots. Keep it in step when the game grows.
-import { H, W, advance, basketAt, newClock, newWorld, start, type World } from "./game.ts";
+import { H, W, advance, basketAt, better, newClock, newWorld, start, type World } from "./game.ts";
 import { APP, accountChip, canSignIn, finishSignIn, loadProgress, login, party, saveProgress, type PartyMember, type Progress } from "./eqosys.ts";
 import { addCommands, howToPlay } from "@rustybuns/util/commands";
 import { mountPalette } from "@rustybuns/util/palette";
@@ -67,8 +67,8 @@ async function keep() {
 async function bringBack() {
   const got = await loadProgress();
   if (!got) return;
-  const ahead = progress.best > got.best || progress.rounds > got.rounds;
-  progress.best = Math.max(progress.best, got.best); progress.rounds = Math.max(progress.rounds, got.rounds);
+  const best = better(progress.best, got.best), ahead = best !== got.best || progress.rounds > got.rounds;
+  progress.best = best; progress.rounds = Math.max(progress.rounds, got.rounds);
   if (ahead) await keep();
   menu();
 }
@@ -132,7 +132,7 @@ function frame(now: number) {
   const was = world.phase;
   advance(world, clock, dt, aim);
   if (was !== world.phase) {
-    if (world.phase === "over") { progress.rounds++; progress.best = Math.max(progress.best, world.score); void keep(); }
+    if (world.phase === "over") { progress.rounds++; progress.best = better(progress.best, world.score); void keep(); }
     menu();
   }
   draw();
