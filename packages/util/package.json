@@ -86,7 +86,8 @@
     "./voice": "./src/voice.ts",
     "./wasm-shared": "./src/wasm-shared.ts",
     "./zone": "./src/zone.ts",
-    "./lab/*": "./src/lab/*.ts"
+    "./lab/*": "./src/lab/*.ts",
+    "./*": "./src/*.ts"
   },
   "files": [
     "src"

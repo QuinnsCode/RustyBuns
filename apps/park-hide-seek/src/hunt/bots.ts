@@ -13,7 +13,8 @@ import { rng, type Pt } from "../geo.ts";
 import { cellAt } from "../grid.ts";
 import { allAsks, possible, resolve, toKm, type Clue } from "../clues.ts";
 import { zoneById, type Prop, type Zone } from "../zones/zone.ts";
-import { step, wrap, type Body, type MoveInput } from "./sim.ts";
+import { wrapAngle as wrap } from "@rustybuns/util/angle";
+import { step, type Body, type MoveInput } from "./sim.ts";
 import { circleAt, closed, type ActorView, type BotLevel, type Hunt, type Msg, type View } from "./game.ts";
 
 // bold: the chance a camper bot goes looking for Bigfoot once the circle is closing.

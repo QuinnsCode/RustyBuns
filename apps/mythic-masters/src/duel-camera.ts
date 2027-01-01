@@ -2,13 +2,13 @@
 // two part. No three.js here: `frameDuel` says where the shot stands for two bodies, `DuelCamera` eases it from frame to
 // frame, leans it into a circle and moves it for a blow, a guard and a dodge. main.ts draws from what it returns; the
 // wide camera (lock-camera.ts) still takes giants, ring-outs and anyone who picks it in Settings.
+import { wrapAngle as wrap } from "@rustybuns/util/angle";
 import { clamp } from "@rustybuns/util";
 import type { V3 } from "./sim.ts";
 
 type Body = { radius: number; height: number };
 /** The lens: the tangent of half its height (55 degrees). */
 const HALF = Math.tan((55 * Math.PI) / 360);
-const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 const ease = (rate: number, dt: number) => 1 - Math.exp(-rate * dt);
 
 /** `share`: how much of the frame's height your fighter fills when the two stand near. `mean`: small ones are shot a

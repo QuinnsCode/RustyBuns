@@ -2,6 +2,7 @@
 // leaning over you with the saucer's light behind them, and the saucer itself over the clearing: a seamed hull, a ring
 // of lights going round, a hatch and a beam with dust going up it. They leave in it; the Book falls out of it onto
 // your chest; and when you open your eyes again it is dawn and it has something to say.
+import { turnToward } from "@rustybuns/util/angle";
 import * as THREE from "three";
 import { mergeGeometries, toCreasedNormals } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { clasp, type Grey, HANDS, layered, makeGrey, makeHand, STRIDE } from "./grey.ts";
@@ -252,7 +253,7 @@ export function pinesSet(env: THREE.Texture | null): Place {
     const way = dashes(a, b, wide), runA = dash(way.a, t), runB = dash(way.b, t), sorry = during(t, 32.05, 32.62, 0.13);
     for (const [g, r] of [[A, runA], [B, runB]] as const) if (r.yaw !== null) {
       const home = Math.atan2(eye.x - r.p.x, eye.z - r.p.z), faces = g === A ? sorry : 0, from_ = g.root.rotation.y;
-      g.root.position.copy(r.p); let to = r.yaw + Math.atan2(Math.sin(home - r.yaw), Math.cos(home - r.yaw)) * faces; to = from_ + Math.atan2(Math.sin(to - from_), Math.cos(to - from_)) * ease((t - (g === A ? 31.25 : 30.95)) / 0.2);
+      g.root.position.copy(r.p); let to = turnToward(r.yaw, home, faces); to = turnToward(from_, to, ease((t - (g === A ? 31.25 : 30.95)) / 0.2));
       g.root.rotation.y = to; g.root.updateMatrixWorld(true);
     }
     const aHead = A.body.localToWorld(V(0, 1.12, 0.05)), bHead = B.body.localToWorld(V(0, 1.12, 0.05)), offer = Math.max(during(t, 16.6, 19.6, 0.6), during(t, 23.7, 25.2, 0.5)), pat = during(t, 25.2, 27.2);

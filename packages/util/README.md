@@ -6,7 +6,8 @@ eqosys sign-in and more. Plain TypeScript files, one per job; import the one you
 
 ## Three sides
 
-Each module says where it runs, in [api.json](api.json):
+Each module says where it runs. A new one says it in its own first comment, `// Side: shared`, and needs no line in
+[api.json](api.json) or `package.json`, so two new modules never clash; the older ones are listed in api.json.
 
 | Side | Runs in | May import |
 | --- | --- | --- |
@@ -57,7 +58,7 @@ A PR that deletes more than it adds is the goal. codeSplitter's own helpers are 
 - `clamp`, `clamp01`, `lerp`, `esc`, `mulberry32` and `nextRandom` (a seeded stream kept on a sim's own state) are in
   `@rustybuns/util`: import them. A seeded sim that must play the same on every machine does its trig through
   `@rustybuns/util/dmath` (`sin`, `cos`, `atan2`, `exp`, `log`, `pow`, `hypot`: fdlibm in plain arithmetic), never `Math`,
-  whose last bit differs between macOS and Linux. A game world's `TokenBucket`, `RoomMintGate` and `originAllowed` are `@rustybuns/util/limits`; its socket type,
+  whose last bit differs between macOS and Linux. Chance that belongs to a place (what grows on this square) is `cellDice` in `@rustybuns/util/cell`, not a new hash. A game world's `TokenBucket`, `RoomMintGate` and `originAllowed` are `@rustybuns/util/limits`; its socket type,
   `WebSocketPair`, upgrade, attachment and fan-out are `Sockets` in `@rustybuns/util/room` (no `declare const WebSocketPair`, no `ws: any`);
   a page's socket (queue until open, decode every frame, retry after a close) is `connectSocket` in `@rustybuns/util/socket`.
   A JSON reply is `json` (or `privateJson`, which no cache may keep) in `@rustybuns/util/http`; a client's unchecked body is

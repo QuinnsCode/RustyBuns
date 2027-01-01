@@ -3,6 +3,7 @@
 // One instanced mesh for all the birds and two for every patch, laid out each frame for what is near you.
 // worldView (view.ts) owns the camera and the toast; this is handed the ground and gives back what happened.
 import * as THREE from "three";
+import { cellDice as hash } from "@rustybuns/util/cell";
 import { bare, BIRDS, birdAt, FLUSH_R, flocksNear, flushHeading, forageNear, landing, PICK_R, pick, REGROW, type Flock, type Patch } from "./nature.ts";
 import { regionAt, type World } from "./world.ts";
 import { butterflies } from "./butterflies.ts";
@@ -11,11 +12,6 @@ const SEE_R = 320;      // metres: flocks and patches further off aren't laid ou
 const BIRD_CAP = 400, PATCH_CAP = 160, MOTE_R = 60, MOTE_GRID = 24, MOTE_CAP = 600;
 const FIREFLY: ReadonlySet<string> = new Set(["pine-barrens", "forest", "swamp", "river", "lake", "rainforest", "jungle"]);
 const BUTTERFLY: ReadonlySet<string> = new Set(["plains", "steppe", "savanna", "lake", "river", "forest", "pine-barrens", "island", "highlands", "valley"]);
-function hash(x: number, y: number, s: number) {
-  let h = Math.imul(x | 0, 374761393) ^ Math.imul(y | 0, 668265263) ^ Math.imul(s, 1442695041);
-  h = Math.imul(h ^ (h >>> 13), 1274126177);
-  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
-}
 const FRUIT: Record<Patch["kind"], number> = { berries: 0x3a3fa8, mushrooms: 0xe8c070, fruit: 0xe05a30, herbs: 0xd8d8f0 };
 const BUSH: Record<Patch["kind"], number> = { berries: 0x3f6a2e, mushrooms: 0x5a4a30, fruit: 0x4a7a38, herbs: 0x6a8a40 };
 

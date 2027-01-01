@@ -2,6 +2,7 @@
 // region's real elevation, which regions you may walk into, and what happens as you walk. src/world/view.ts
 // draws it; the tests walk it headless.
 import { clamp, lerp } from "@rustybuns/util";
+import { cellNoise } from "@rustybuns/util/cell";
 import { int, obj, rec, str } from "@rustybuns/util/guard";
 import { ROWS as CREATURES } from "../creatures.ts";
 import { LAND, roamingEvents } from "../packs.ts";
@@ -82,11 +83,7 @@ export const regionAtCell = (cx: number, cz: number): Region | undefined => byCe
 export const COLS = GRID.w * (GROUND_N - 1) + 1, ROWS = GRID.h * (GROUND_N - 1) + 1;
 
 /** Smooth value noise in [-1, 1]. */
-export function noise(x: number, y: number, s: number) {
-  const xi = Math.floor(x), yi = Math.floor(y), tx = x - xi, ty = y - yi;
-  const sx = tx * tx * (3 - 2 * tx), sy = ty * ty * (3 - 2 * ty);
-  return 2 * lerp(lerp(hash(xi, yi, s), hash(xi + 1, yi, s), sx), lerp(hash(xi, yi + 1, s), hash(xi + 1, yi + 1, s), sx), sy) - 1;
-}
+export const noise = (x: number, y: number, s: number) => 2 * cellNoise(x, y, s) - 1;
 const WARP = 0.4; // cells
 /** Where (u, v), in cells, lands in the warped plane the pieces are cut in. */
 function warp(u: number, v: number): [number, number] {

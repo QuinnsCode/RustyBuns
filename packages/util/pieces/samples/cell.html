@@ -1,0 +1,15 @@
+<!doctype html>
+<!-- Cell dice, to play: bun packages/util/pieces/samples/cell.html -->
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cell dice</title>
+<style>
+  body { margin: 0; min-height: 100vh; display: grid; place-content: center; gap: 12px; justify-items: center; background: #14171c; color: #e8e4da; font: 16px/1.4 system-ui, sans-serif; }
+  canvas { width: min(92vw, 640px); height: auto; border-radius: 12px; touch-action: none; cursor: grab; }
+  p { margin: 0; max-width: 60ch; text-align: center; }
+</style>
+<canvas id="stage" width="640" height="400" aria-label="A wood seen from above that never ends"></canvas>
+<p>Drag, or use the arrow keys. Go as far as you like and come back: every tree is where you left it.</p>
+<script type="module" src="./cell.ts"></script>
+</html>
