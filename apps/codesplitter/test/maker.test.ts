@@ -135,6 +135,7 @@ test.skipIf(!browser)("a maker's first minutes: the game plays, one line to copy
 
 test.skipIf(!browser)("World shows itself when the game has a place: put a house in, move it, and what the agent added since stays", async () => {
   const file = async () => JSON.parse(await (await call(null, `${at}/play/content/world.json?source`)).text());
+  await until("!!window.maker?.state().world.things", "the game's page, and its place read");
   await ev("window.maker.look()");
   // Nothing in the place yet, so there is only Play, and Cmd+K opens World early.
   expect(await ev(`document.querySelector("nav").hidden`)).toBe(true);
