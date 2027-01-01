@@ -2926,16 +2926,6 @@ Park Hide & Seek has all 64 US national parks. The new one is Chiricahua, in Ari
 
 </details>
 
-### Bubbling Muck puts every decision your agents need from you in one place
-
-You stand inside a sphere of them, each one a cloud of dark smoke with its answers in little. The few that much work waits on burn orange. Point at one to read it, dive in, pick an answer, then steer once or make it a rule. Cmd+K does all of it too. Agents add decisions from a shell and wait for your answer. In the browser they can look and move the view, and only you can answer.
-
-<details><summary>More</summary>
-
-`apps/bubbling-muck`: `bun run dev`, then `/?sample` for a made-up muck. Agents use `bun run muck add`, `wait` and `rules`. What makes one rise is `read` in `src/muck.ts`. The journey is `test/menu-journey.test.ts`.
-
-</details>
-
 ### A Sound Guy Simulator night runs from load-in to the truck
 
 On tour, every venue's Enter opens the doors and puts the night's pay in the bank, from the first gig to the red-rock amphitheatre. The night isn't over at doors. L strikes the rig, and T shuts the truck. If the truck shuts after curfew, the venue's fine comes off that night's pay. Then you are back at home base, and its last line names the fine.
