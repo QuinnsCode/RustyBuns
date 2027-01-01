@@ -21,3 +21,4 @@ try {
 } finally {
   chrome.stop(); vite.stop();
 }
+process.exit(); // something in the two it stopped can hold the script open for minutes after the last still
