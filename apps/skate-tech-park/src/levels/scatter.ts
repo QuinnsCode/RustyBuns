@@ -1,6 +1,7 @@
 // Fills a whole park with kit parts, the way a skate game scatters rails, ramps and boxes across its map:
 // a jittered grid over the bounds, one seeded pick from the kit per cell, kept only where the ground is
 // flat enough and nothing else is in the way. Hand-placed sites win; scatter fills what they leave empty.
+import { Near } from "@rustybuns/util/near";
 import { mulberry32 } from "@rustybuns/util";
 import type { Bounds, Spawn } from "../level.ts";
 import { bowl, box, fallenLog, flatBar, funbox, handrail, hip, hubba, kicker, ledge, outcrop, rockRidge, rockSlab, type At, type Part, quarterPipe, railLine, rockFace, rollers, spine, stairSet, tabletop } from "./pieces.ts";
@@ -51,20 +52,12 @@ export type Circle = { x: number; z: number; r: number };
 
 /** Circles already on the ground, filed by the 16 m cells each covers, so asking whether a new one fits looks only at its neighbours. */
 export function crowd(start: Circle[]) {
-  const S = 16, grid = new Map<number, Circle[]>(), key = (i: number, j: number) => i * 65536 + j;
-  const cells = (c: Circle, pad: number, f: (k: number) => void) => {
-    for (let i = Math.floor((c.x - c.r - pad) / S); i <= Math.floor((c.x + c.r + pad) / S); i++) for (let j = Math.floor((c.z - c.r - pad) / S); j <= Math.floor((c.z + c.r + pad) / S); j++) f(key(i, j));
-  };
-  const add = (c: Circle) => cells(c, 0, (k) => { const l = grid.get(k); if (l) l.push(c); else grid.set(k, [c]); });
+  const near = new Near<Circle>(16), add = (c: Circle) => near.add(c, c.x, c.z, c.r);
   start.forEach(add);
   return {
     add,
     /** Whether `c` comes within `pad` metres of any circle already there. */
-    hits(c: Circle, pad = 0) {
-      let hit = false;
-      cells(c, pad, (k) => { if (!hit) hit = (grid.get(k) ?? []).some((t) => Math.hypot(c.x - t.x, c.z - t.z) < c.r + t.r + pad); });
-      return hit;
-    },
+    hits: (c: Circle, pad = 0) => near.within(c.x, c.z, c.r + pad).some((t) => Math.hypot(c.x - t.x, c.z - t.z) < c.r + t.r + pad),
   };
 }
 

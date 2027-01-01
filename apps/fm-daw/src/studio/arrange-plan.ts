@@ -48,3 +48,24 @@ export function copied(list: readonly Added[], key: string, fresh: string, b: Bo
   const copy: Added = { ...a, key: fresh, at: settle({ ...poseOf(a), at: [at[0]!, at[1]!] }, b).at };
   return { list: [...list, copy], copy };
 }
+
+/** One thing as one of your edits found it and left it: no `was`, you put it in; no `now`, you took it out. */
+export interface Step { key: string; was?: Added; now?: Added }
+/** An added thing in one spelling, whichever order its fields came in. */
+const spelled = (a: Added | undefined) => (a ? JSON.stringify(Object.entries(a).filter(([, v]) => v !== undefined).sort(([x], [y]) => (x < y ? -1 : 1))) : "");
+/** What an edit from `before` to `after` changed, thing by thing. */
+export function stepsOf(before: readonly Added[], after: readonly Added[]): Step[] {
+  const was = new Map(before.map((a) => [a.key, a])), now = new Map(after.map((a) => [a.key, a]));
+  return [...new Set([...was.keys(), ...now.keys()])].flatMap((key) => (spelled(was.get(key)) === spelled(now.get(key)) ? [] : [{ key, was: was.get(key), now: now.get(key) }]));
+}
+/** The list with `steps` taken back. A thing someone has changed since stays as they left it; null: nothing left to take back. */
+export function undone(list: readonly Added[], steps: readonly Step[]): Added[] | null {
+  let out = [...list], any = false;
+  for (const { key, was, now } of steps) {
+    const here = out.find((a) => a.key === key);
+    if (spelled(here) !== spelled(now)) continue;
+    any = true;
+    out = !was ? out.filter((a) => a.key !== key) : here ? out.map((a) => (a.key === key ? was : a)) : [...out, was];
+  }
+  return any ? out : null;
+}

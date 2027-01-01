@@ -31,7 +31,8 @@ allows. With the repo on your own machine, `bun install`, then `bun run dev` sho
 - `index.html` keeps the ids `goal`, `desktop`, `phone` and `play`: the how-to-play command reads them.
 - A best score is kept on the player's account. If new rules make old scores mean nothing, ask before you drop them.
 - In `step()`, random numbers come from `world.rand`, never `Math.random`, so a round can be played again the same.
-- Everything that moves is multiplied by `dt`, so it runs the same on every screen.
+- The page runs `step()` in steady steps of a sixtieth of a second (`advance`), so every screen plays the same round. Multiply all
+  that moves by `dt`. `draw()` adds the bit of time since the last step (`since`), so new moving things look smooth too.
 - Import the game's own files by their full name (`./game.ts`).
 
 ## Friends
