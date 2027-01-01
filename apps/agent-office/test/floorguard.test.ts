@@ -288,6 +288,34 @@ pinnedTest("hire marks the new worker's prompt as from the hiring agent, and a t
   expect(hireLocked("tell", "")).toBe(false);
 });
 
+pinnedTest("a hire refused because the office is full keeps its task, queues nothing, and says the command that sends it again (#8686)", async () => {
+  const { ctx } = office(0);
+  const full = "The office is at its limit of 2 workers on this machine — send one home before hiring another";
+  const floor = ctx.workerFloor() as any;
+  let started = 0, queued = 0, free = true;
+  Object.assign(floor, { plan: { wing: [{ id: "d1", kind: "desk" }] }, project: { agentProviders: ["claude"], branch: undefined } });
+  floor.queue.add = () => { queued++; };
+  Object.assign(floor.workers, { deskOccupied: () => !free, ownerOf: () => undefined, spawn: () => (started++, full) });
+  const prompt = "Fix the \"door\", it's $HOME`s\nthen open a PR";
+
+  // what a shell makes of the command: a stand-in office-workers prints its arguments, then the task it was given
+  const bin = mkdtempSync(path.join(tmpdir(), "rb-workers-"));
+  writeFileSync(path.join(bin, "office-workers"), '#!/bin/sh\nprintf "%s\\n" "$@"\ncat\n');
+  chmodSync(path.join(bin, "office-workers"), 0o755);
+  const sent = (error: string) => spawnSync("sh", ["-c", `PATH=${JSON.stringify(bin)}:$PATH; ${error.match(/`(office-workers hire .*)`$/)?.[1]}`], { encoding: "utf8" }).stdout;
+
+  const limit = await call(ctx, "", { prompt, issue: 12, provider: "claude", model: "opus[1m]'s", worktree: false });
+  expect(limit.status).toBe(400);
+  expect(limit.body.error).toStartWith(full);
+  expect(sent(limit.body.error)).toBe(["hire", "--provider", "claude", "--model", "opus[1m]'s", "--issue", "12", "--no-worktree", prompt].join("\n"));
+  free = false;
+  const desks = await call(ctx, "", { prompt });
+  expect(desks.status).toBe(409);
+  expect(desks.body.error).toStartWith("Every desk and bean bag is taken");
+  expect(sent(desks.body.error)).toBe(`hire\n${prompt}`);
+  expect({ started, queued }).toEqual({ started: 1, queued: 0 });
+});
+
 pinnedTest("the queue hook takes the same guards: patched on the pinned release, people-only and ask-first under `queue`", () => {
   const js = floorGuardQueue(readFileSync(path.join(pkg, "dist/server/server/hooks/office-queue.js"), "utf8"));
   expect(js).toContain("__rbGuard.peopleOnly('/queue')");
