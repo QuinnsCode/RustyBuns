@@ -16,7 +16,7 @@
 // Their clothes are in road-clothes.ts.
 import * as THREE from "three";
 import { BONES, type BoneName, type Human } from "@rustybuns/models/human";
-import { cloth, sew, smooth, type Piece, type Rack } from "./bearer-dress.ts";
+import { apart, cloth, sew, smooth, type Piece, type Rack } from "./bearer-dress.ts";
 import { ball, HEAD, type Person, type Story } from "./road-clothes.ts";
 
 /** The player's fringe hangs into their eyes; other people's stops above them, and only a beard keeps the tuft on the chin. */
@@ -40,11 +40,12 @@ for (const [S, s] of [["Left", "L"], ["Right", "R"]] as const) Object.assign(TO,
 const GROWN: Partial<Record<BoneName, number>> = { head: 1.24, handL: 1.18, handR: 1.18, footL: 1.12, footR: 1.12 };
 const cuts = new Map<string, THREE.BufferGeometry>();
 
-/** Somebody as a body for `h`: the player's figure in their clothes, each limb laid along that bone of theirs. */
-export function storyBody(rest: THREE.Object3D, { key, person: p }: Story, h: Human): THREE.BufferGeometry | undefined {
-  const old = cuts.get(key); if (old) return old;
-  const made = sew(rest, { ...p, face: p.skin, gloves: p.skin, cuff: new THREE.Color(p.coat).multiplyScalar(0.6).getHex(), move(q, w, piece, bone) { p.move?.(q, w, piece, bone); trimmed(q, piece, p.beard); }, kit(r) { p.kit(r); face(r, p); } });
+/** Somebody as a body for `h`: the player's figure in their clothes, each limb laid along that bone of theirs. Stops often, so it can be spread over frames. */
+function* cut(rest: THREE.Object3D, { key, person: p }: Story, h: Human): Generator<undefined, void> {
+  apart(rest); yield;
+  const made = sew(rest, { ...p, face: p.skin, gloves: p.skin, cuff: new THREE.Color(p.coat).multiplyScalar(0.6).getHex(), move(q, w, piece, bone) { p.move?.(q, w, piece, bone); trimmed(q, piece, p.beard); }, kit() {} });
   if (!made) return;
+  yield; p.kit(made.rack); yield; face(made.rack, p);
   const { rack, bones } = made, from = new Map(bones.map((b) => [b.name, b.getWorldPosition(new THREE.Vector3())])), m = new THREE.Matrix4();
   const to = new Map(BONES.map((n, i) => [n, new THREE.Vector3().setFromMatrixPosition(m.copy(h.mesh.skeleton.boneInverses[i]!).invert())])), at = (n: BoneName) => to.get(n)!, was = (n: string) => from.get(n)!;
   const wide = p.trunk ?? 1, big = (p.head ?? 1) * 1.08, sx = (at("armL").x / was("LeftArm").x);
@@ -70,6 +71,7 @@ export function storyBody(rest: THREE.Object3D, { key, person: p }: Story, h: Hu
   }
   const g = rack.geometry(), pos = g.getAttribute("position"), nor = g.getAttribute("normal"), si = g.getAttribute("skinIndex"), sw = g.getAttribute("skinWeight"), names = bones.map((b) => b.name), v = new THREE.Vector3(), n = new THREE.Vector3(), t = new THREE.Vector3(), sum = new THREE.Vector3(), tip = new THREE.Vector3();
   for (let i = 0; i < pos.count; i++) {
+    if (i % 500 === 499) yield;
     v.fromBufferAttribute(pos, i); n.fromBufferAttribute(nor, i); sum.set(0, 0, 0); tip.set(0, 0, 0);
     const on = new Map<number, number>();
     for (let j = 0; j < 4; j++) {
@@ -81,6 +83,18 @@ export function storyBody(rest: THREE.Object3D, { key, person: p }: Story, h: Hu
     const all = [...on]; for (let j = 0; j < 4; j++) { si.setComponent(i, j, all[j]?.[0] ?? 0); sw.setComponent(i, j, all[j]?.[1] ?? 0); }
   }
   cuts.set(key, g);
-  return g;
+}
+/** The body, made now if it isn't yet. */
+export function storyBody(rest: THREE.Object3D, story: Story, h: Human): THREE.BufferGeometry | undefined {
+  if (!cuts.has(story.key)) for (const _ of cut(rest, story, h));
+  return cuts.get(story.key);
+}
+const making = new Map<string, Generator<undefined, void>>();
+/** Works at it for a few milliseconds, once a frame; true when `storyBody` has it ready. */
+export function storyMade(rest: THREE.Object3D, story: Story, h: () => Human): boolean {
+  if (cuts.has(story.key)) return true;
+  const g = making.get(story.key) ?? cut(rest, story, h()), until = performance.now() + 3; making.set(story.key, g);
+  do if (g.next().done) { making.delete(story.key); return true; } while (performance.now() < until);
+  return false;
 }
 export const storyCloth = () => cloth({ hex: 0xffffff, room: false });

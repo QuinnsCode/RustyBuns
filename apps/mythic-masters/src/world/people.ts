@@ -9,7 +9,7 @@ import type { Act } from "./city-life.ts";
 import { BUILDS, hasBody, human, keepBody, type Ask, type Body, type BoneName, type Build, type Human, type Outfit, type Palette } from "@rustybuns/models/human";
 import { bearerModel } from "./bearer.ts";
 import type { Story } from "./road-clothes.ts";
-import { storyBody, storyCloth } from "./story-folk.ts";
+import { storyBody, storyCloth, storyMade } from "./story-folk.ts";
 
 /** The player's figure at rest, once it is loaded: `null` if it can't be. */
 let rest: THREE.Object3D | null | undefined;
@@ -154,7 +154,7 @@ export function storySoon(build: Build, story: Story, seed: number, kit?: "rod")
 function figureSoon(look: Look, seed: number, lantern = false): Folk | undefined {
   if (look.story && rest === undefined) { void bearerModel().then((m) => { rest = m?.scene ?? null; }); return undefined; }
   const { build, outfit } = look, ask: Ask = { build, outfit, seed };
-  if (alone || hasBody(ask)) return figure(look, seed, lantern);
+  if (alone || hasBody(ask)) return look.story && rest && !storyMade(rest, look.story, () => human(build, outfit, look.palette, seed)) ? undefined : figure(look, seed, lantern);
   const key = JSON.stringify(ask);
   if (asked.has(key)) return undefined;
   if (!sculptor) { sculptor = new Worker(new URL("./people-worker.ts", import.meta.url), { type: "module" }); sculptor.onmessage = (e: MessageEvent<Body>) => keepBody(e.data); sculptor.onerror = () => { alone = true; }; }

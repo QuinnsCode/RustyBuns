@@ -22,16 +22,19 @@ export class Rack {
   vertex(p: THREE.Vector3, n: THREE.Vector3, paint: Paint, shade = 1) {
     this.pos.push(p.x, p.y, p.z); this.nor.push(n.x, n.y, n.z); this.c.set(paint.hex).multiplyScalar(shade); this.col.push(this.c.r, this.c.g, this.c.b); this.lit.push(paint.lit ?? 0, paint.mark === true ? shade : -(paint.mark ?? 0) * shade);
   }
+  private last: Weights = []; private lastJoint: number[] = []; private lastWeight: number[] = [];
   hang(w: Weights) {
+    if (w === this.last) { this.joint.push(...this.lastJoint); this.weight.push(...this.lastWeight); return; }
     const best = w.filter(([, k]) => k > 0.001).sort((a, b) => b[1] - a[1]).slice(0, 4), all = best.reduce((s, [, k]) => s + k, 0);
     for (let i = 0; i < 4; i++) { this.joint.push(best[i] ? this.bones.get(best[i]![0]) ?? 0 : 0); this.weight.push(best[i] ? best[i]![1] / all : 0); }
+    this.last = w; this.lastJoint = this.joint.slice(-4); this.lastWeight = this.weight.slice(-4);
   }
   /** One piece: `on` says which bones carry each point of it. */
   add(g: THREE.BufferGeometry, paint: Paint | Vary, on: Bone | ((p: THREE.Vector3) => Weights), o: { at?: [number, number, number]; turn?: [number, number, number]; size?: [number, number, number] } = {}) {
     g.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(...(o.at ?? [0, 0, 0])), new THREE.Quaternion().setFromEuler(new THREE.Euler(...(o.turn ?? [0, 0, 0]))), new THREE.Vector3(...(o.size ?? [1, 1, 1]))));
     g.computeVertexNormals();
-    const p = g.getAttribute("position"), n = g.getAttribute("normal"), base = this.pos.length / 3, v = new THREE.Vector3(), m = new THREE.Vector3();
-    for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); this.vertex(v, m.fromBufferAttribute(n, i), typeof paint === "function" ? paint(v) : paint, 1 + bump(v.x, v.z, v.y) * 0.07); this.hang(typeof on === "function" ? on(v) : [[on, 1]]); }
+    const p = g.getAttribute("position"), n = g.getAttribute("normal"), base = this.pos.length / 3, v = new THREE.Vector3(), m = new THREE.Vector3(), whole: Weights = typeof on === "function" ? [] : [[on, 1]];
+    for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); this.vertex(v, m.fromBufferAttribute(n, i), typeof paint === "function" ? paint(v) : paint, 1 + bump(v.x, v.z, v.y) * 0.07); this.hang(typeof on === "function" ? on(v) : whole); }
     if (g.index) for (let i = 0; i < g.index.count; i++) this.index.push(base + g.index.getX(i)); else for (let i = 0; i < p.count; i++) this.index.push(base + i);
     g.dispose();
   }
@@ -120,16 +123,21 @@ function cut(rest: THREE.Object3D): Dressed | undefined {
   if (made) return made;
   const s = sew(rest, LOOK); return s && (made = { geometry: s.rack.geometry(), inverses: s.bones.map((b) => b.matrixWorld.clone().invert()) });
 }
-/** The figure at rest in a suit, all one piece, on its own bones. */
-export function sew(rest: THREE.Object3D, look: Suit): { rack: Rack; bones: THREE.Bone[] } | undefined {
+/** A mesh of the figure at rest: where each point is, its way out, the bone that has most of it, and the loose piece it is on. */
+interface Part { mesh: THREE.SkinnedMesh; where: THREE.Vector3[]; way: THREE.Vector3[]; main: string[]; piece: number[]; box: Map<number, THREE.Box3>; trunk: number; mop: number }
+interface Apart { parts: Part[]; sole: THREE.SkinnedMesh; bones: THREE.Bone[]; hand: Record<"L" | "R", THREE.Vector3>; elbow: Record<"L" | "R", THREE.Vector3> }
+const aparts = new WeakMap<THREE.Object3D, Apart>();
+/** The figure taken apart, once: the same for everybody who is dressed from it. */
+export function apart(rest: THREE.Object3D): Apart | undefined {
+  const old = aparts.get(rest); if (old) return old;
   const body = find(rest, "bearer"), sole = find(rest, "sole");
   if (!body || !sole) return;
   rest.updateMatrixWorld(true);
-  const names = body.skeleton.bones.map((b) => b.name), rack = new Rack(new Map(names.map((n, i) => [n, i])));
+  const names = body.skeleton.bones.map((b) => b.name), parts: Part[] = [];
   const v = new THREE.Vector3(), n = new THREE.Vector3(), tip = new THREE.Vector3(), at = (name: Bone) => body.skeleton.bones[names.indexOf(name)]!.getWorldPosition(new THREE.Vector3());
   const hand = { L: at("LeftHand"), R: at("RightHand") }, elbow = { L: at("LeftForeArm"), R: at("RightForeArm") };
   for (const mesh of [body, sole]) {
-    const g = mesh.geometry, p = g.getAttribute("position"), nor = g.getAttribute("normal"), si = g.getAttribute("skinIndex"), sw = g.getAttribute("skinWeight"), ix = g.index!, base = rack.pos.length / 3;
+    const g = mesh.geometry, p = g.getAttribute("position"), nor = g.getAttribute("normal"), si = g.getAttribute("skinIndex"), sw = g.getAttribute("skinWeight"), ix = g.index!;
     const where: THREE.Vector3[] = [], way: THREE.Vector3[] = [], main: string[] = [], same = new Map<string, number>(), weld: number[] = [];
     for (let i = 0; i < p.count; i++) {
       mesh.applyBoneTransform(i, v.fromBufferAttribute(p, i)); v.applyMatrix4(mesh.matrixWorld);
@@ -144,8 +152,19 @@ export function sew(rest: THREE.Object3D, look: Suit): { rack: Rack; bones: THRE
     const box = new Map<number, THREE.Box3>(); weld.forEach((w, i) => { const r = root(w), b = box.get(r) ?? new THREE.Box3(); box.set(r, b.expandByPoint(where[i]!)); });
     let trunk = -1, tall = 0; for (const [r, b] of box) if (b.max.y - b.min.y > tall) { tall = b.max.y - b.min.y; trunk = r; }
     let mop = -1, wide = 0; for (const [r, b] of box) if (r !== trunk && b.min.y > 1.4 && b.max.x - b.min.x > wide) { wide = b.max.x - b.min.x; mop = r; }
-    for (let i = 0; i < p.count; i++) {
-      const q = where[i]!, w = way[i]!, bone = main[i]!, piece = root(weld[i]!), b = box.get(piece)!, side = q.x > 0 ? "L" : "R"; let kind: Piece = mesh === sole ? "sole" : "trunk";
+    parts.push({ mesh, where, way, main, piece: weld.map(root), box, trunk, mop });
+  }
+  const all: Apart = { parts, sole, bones: body.skeleton.bones, hand, elbow }; aparts.set(rest, all);
+  return all;
+}
+/** The figure at rest in a suit, all one piece, on its own bones. */
+export function sew(rest: THREE.Object3D, look: Suit): { rack: Rack; bones: THREE.Bone[] } | undefined {
+  const a = apart(rest); if (!a) return;
+  const { sole, bones, hand, elbow } = a, rack = new Rack(new Map(bones.map((b, i) => [b.name, i])));
+  for (const { mesh, where, way, main, piece: on, box, trunk, mop } of a.parts) {
+    const g = mesh.geometry, si = g.getAttribute("skinIndex"), sw = g.getAttribute("skinWeight"), ix = g.index!, base = rack.pos.length / 3;
+    for (let i = 0; i < where.length; i++) {
+      const q = where[i]!.clone(), w = way[i]!.clone(), bone = main[i]!, piece = on[i]!, b = box.get(piece)!, side = q.x > 0 ? "L" : "R"; let kind: Piece = mesh === sole ? "sole" : "trunk";
       let hex = look.trousers, shade = 1 + bump(q.x, q.z, q.y) * 0.05;
       if (mesh === sole) hex = look.sole;
       else if (piece !== trunk && bone === "Head") {
@@ -174,7 +193,7 @@ export function sew(rest: THREE.Object3D, look: Suit): { rack: Rack; bones: THRE
     for (let k = 0; k < ix.count; k++) rack.index.push(base + ix.getX(k));
   }
   look.kit(rack);
-  return { rack, bones: body.skeleton.bones };
+  return { rack, bones };
 }
 
 /** The player's own colour, and whether others are there to be told apart from. */

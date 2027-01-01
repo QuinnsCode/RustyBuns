@@ -70,7 +70,7 @@ const hat = {
   bucket: (hex: number): Hat => (r) => { turned(r, [[0.235, -0.045], [0.225, -0.04], [0.145, 0.015], [0.13, 0.1], [0.115, 0.118], [0, 0.125]], hex, -0.06); turned(r, [[0.15, 0.012], [0.143, 0.045]], darker(hex), -0.06); },
 };
 const LEAVES = [0x4c8a34, 0x6aa83e, 0x3a7030, 0x86b848];
-const leaf = (r: Rack, i: number, on: Parameters<typeof ball>[3], at: At, size: number) => r.add(new THREE.IcosahedronGeometry(size + ((i * 5) % 4) * 0.012, 1), { hex: LEAVES[i % 4]! }, on, { at, turn: [i * 2.4, i, 0], size: [1, 0.72, 1] });
+const leaf = (r: Rack, i: number, on: Bone | Weights, at: At, size: number) => r.add(new THREE.IcosahedronGeometry(size + ((i * 5) % 4) * 0.012, 1), { hex: LEAVES[i % 4]! }, typeof on === "string" ? on : () => on, { at, turn: [i * 2.4, i, 0], size: [1, 0.72, 1] });
 /** Shoulder boards with a fringe. */
 const epaulettes = (r: Rack, hex: number) => { for (const s of [-1, 1]) { r.add(new THREE.CylinderGeometry(0.066, 0.074, 0.03, 16), { hex }, BACK, { at: [s * 0.185, 1.525, 0.05], turn: [0, 0, -s * 0.45] }); for (let i = 0; i < 9; i++) { const a = (i / 8 - 0.5) * 2.8; r.strap([[s * (0.19 + Math.cos(a) * 0.062), 1.51, 0.05 + Math.sin(a) * 0.07], [s * (0.2 + Math.cos(a) * 0.07), 1.46, 0.05 + Math.sin(a) * 0.076]], 0.01, { hex: darker(hex, 0.85) }, BACK); } } };
 const medals = (r: Rack, n: number, z: number) => { for (let i = 0; i < n; i++) { const x = 0.05 + (i % 2) * 0.05, y = 1.44 - Math.floor(i / 2) * 0.08; r.add(new THREE.BoxGeometry(0.03, 0.04, 0.012), { hex: [0xd0382a, 0x3a7cc8, 0x4fa878, 0xe8e0d0][i % 4]! }, spine, { at: [x, y, z] }); ball(r, 0.02, { hex: GOLD }, spine, [x, y - 0.032, z + 0.006], [1, 1, 0.5]); } };
@@ -96,7 +96,7 @@ const COSTUME: Partial<Record<Vehicle, Record<Three, Costume>>> = {
   // a tree, a different tree, and a bush
   tandem: {
     delve: { coat: 0x7a5636, trousers: 0x6a4a2e, hat: hat.leaves(44, 0.27, 2.04), more: twigs }, level: { coat: 0x8a6440, trousers: 0x7a5636, hat: hat.leaves(52, 0.32, 2.08), more: twigs },
-    nil: { coat: 0x3e5a30, trousers: 0x4a4030, hat: hat.leaves(26, 0.22, 1.99), more: (r) => { for (let i = 0; i < 96; i++) { const q = i * 2.4, u = i / 96, y = 1.43 - u * 0.86, w = 0.2 + Math.sin(u * 2.8) * 0.13; leaf(r, i, tails, [Math.sin(q) * w, y, 0.045 + Math.cos(q) * w * 0.85], 0.085); } } },
+    nil: { coat: 0x3e5a30, trousers: 0x4a4030, hat: hat.leaves(26, 0.22, 1.99), more: (r) => { for (let i = 0; i < 96; i++) { const q = i * 2.4, u = i / 96, y = 1.43 - u * 0.86, w = 0.2 + Math.sin(u * 2.8) * 0.13; const at: At = [Math.sin(q) * w, y, 0.045 + Math.cos(q) * w * 0.85]; leaf(r, i, tails(new THREE.Vector3(...at)), at, 0.085); } } },
   },
   // visitors from elsewhere
   trolley: { delve: { coat: 0xc8d0da, trousers: 0xb0b8c4, hat: hat.foil(0.32), more: (r) => { spaceman(r); lamp(r, 0.19); } }, level: { coat: 0xd4dae2, trousers: 0xb8c0cc, hat: hat.foil(0.46), more: (r) => { spaceman(r); lamp(r, 0.165); } }, nil: { coat: 0xc8d0da, trousers: 0xb0b8c4, hat: hat.foil(0.38), more: (r) => { spaceman(r); lamp(r, 0.165); } } },
