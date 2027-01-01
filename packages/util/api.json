@@ -2,8 +2,9 @@
   "$comment": "Where each module of @rustybuns/util runs, and which ones promise not to break. Checked by `bun scripts/util-api.ts`; see packages/util/README.md.",
   "stable": ["index", "sweep", "reel", "motion", "guard", "bytes", "http", "limits", "room", "socket"],
   "shared": [
+    "near",
     "index", "guard", "bytes", "http", "socket", "token", "board", "connectors",
-    "sweep", "reel", "motion", "avatar", "dexter", "features", "overlap", "party-rules", "events", "guests", "ports", "train", "github-rate", "codesplitter", "visitors", "wasm-shared", "qr", "ntfy", "dmath", "zone", "mcp", "credits", "bm25", "compendium", "steps"
+    "sweep", "reel", "motion", "avatar", "dexter", "features", "overlap", "party-rules", "events", "guests", "ports", "train", "github-rate", "codesplitter", "visitors", "wasm-shared", "qr", "ntfy", "dmath", "zone", "mcp", "credits", "bm25", "compendium", "steps", "decide"
   ],
   "web": [
     "dom", "sound", "keys", "commands", "palette", "director", "memories", "morph", "skin", "eqosys", "lobby", "guest-panel", "spaces",

@@ -10,7 +10,7 @@ import { Cinematic, finaleName, type Sfx, type Style } from "./cinematic.ts";
 import { PRESETS, type ViewSettings } from "../settings.ts";
 import { Post } from "./post.ts";
 import { DropLayer } from "./drops.ts";
-import { Particles, Popups } from "./fx.ts";
+import { Particles, Popups, shakeAfter } from "./fx.ts";
 import { HippoRig } from "./hippo.ts";
 import type { Event } from "../../sim/types.ts";
 import { clamp01, lerp } from "@rustybuns/util";
@@ -140,7 +140,7 @@ export class Renderer {
 
   private frameCamera(now: number, dt: number, frame: Frame) {
     const a = this.camera.aspect, k = Math.max(1.18, 1.6 / a), calm = this.view.reducedMotion;
-    const s = calm ? 0 : this.shake; this.shake *= 0.9;
+    const s = calm ? 0 : this.shake; this.shake = shakeAfter(this.shake, dt);
     const pos = new THREE.Vector3(calm ? 0 : Math.sin(now / 4000) * 0.8, CAM.y * k, CAM.z * k), look = new THREE.Vector3(0, CAM.lookY, k + CAM.lookZ);
 
     if (this.mode === "attract") {                    // the menu: a slow drift through the clearing on the camera's side, over the basin to the peaks and the sunset

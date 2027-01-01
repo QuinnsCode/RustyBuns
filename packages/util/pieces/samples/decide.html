@@ -1,0 +1,19 @@
+<!doctype html>
+<!-- Characters that decide, to play: bun packages/util/pieces/samples/decide.html -->
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Geese that decide</title>
+<style>
+  body { margin: 0; min-height: 100vh; display: grid; place-content: center; gap: 12px; justify-items: center; background: #14171c; color: #e8e4da; font: 16px/1.4 system-ui, sans-serif; }
+  canvas { width: min(92vw, 640px); height: auto; border-radius: 12px; background: #2c3a2c; touch-action: none; }
+  p, ol { margin: 0; width: min(92vw, 60ch); }
+  ol { min-height: 5.5em; padding-left: 1.4em; font-variant-numeric: tabular-nums; }
+  button { font: inherit; min-height: 44px; padding: 0 18px; border-radius: 8px; border: 1px solid #55606f; background: #1e232b; color: inherit; }
+</style>
+<canvas width="640" height="384" aria-label="A lawn seen from above, with you and three geese"></canvas>
+<ol></ol>
+<button type="button">Drop bread</button>
+<p>Walk with the arrow keys or a finger. Goose 1 is brave, goose 3 is not.</p>
+<script type="module" src="./decide.ts"></script>
+</html>

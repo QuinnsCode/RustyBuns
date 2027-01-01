@@ -1,5 +1,6 @@
 // The other riders in a room: each one a board drawn on the pose they send, eased toward the latest one
 // so 20 updates a second look smooth. They are drawn only; your own sim never touches them.
+import { turnToward } from "@rustybuns/util/angle";
 import * as THREE from "three";
 import { fingerboard, roadster } from "../models.ts";
 import type { Rider } from "../net/room.ts";
@@ -37,7 +38,7 @@ class Ghost {
     const root = this.skins.root, pivot = this.skins.pivot();
     root.position.lerp(new THREE.Vector3(t[0], t[1], t[2]), k);
     // A turn can wrap, so ease the angle the short way round.
-    const turn = (a: number, b: number) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
+    const turn = (a: number, b: number) => turnToward(a, b, k);
     root.rotation.set(turn(root.rotation.x, t[3]!), turn(root.rotation.y, t[4]!), turn(root.rotation.z, t[5]!), "YXZ");
     pivot.rotation.set(t[6]!, t[7]!, t[8]!);
     pivot.position.y = t[9]!;

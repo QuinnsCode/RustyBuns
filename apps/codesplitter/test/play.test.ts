@@ -70,6 +70,8 @@ test("the prompt's key saves a file of this game and nothing else, and a file th
   expect((await linesOf()).filter((l) => l.rev > last).length).toBe(1);
   expect((await put("src/bad.ts", "export const a = ;")).problems[0]).toMatch(/src\/bad\.ts/);
   expect((await put("src/bad.ts", 'import * as T from "three"; import "./gone.ts"; T;')).problems).toHaveLength(2);
+  // The game's own test runs somewhere else: an agent told to clear every problem must not be sent to add bun:test to package.json.
+  expect((await put("test/game.test.ts", 'import { test } from "bun:test"; test("a round", () => {});')).problems).toEqual([]);
   // Another game of hers, a stranger's save, and a prompt asked for by a token are all refused.
   await send("ana", "/api/repos", { name: "other", visibility: "public" });
   expect((await send(null, "/api/repos/ana/other/play/src/a.ts", "1", "PUT", auth)).ok).toBe(false);
@@ -78,6 +80,24 @@ test("the prompt's key saves a file of this game and nothing else, and a file th
   // A fresh prompt ends the last one's key.
   await send("ana", `${at}/play-prompt`, {});
   expect((await send(null, `${at}/play/src/game.ts`, "1", "PUT", auth)).status).toBe(401);
+});
+
+test("a maker takes back their own key for one game: it stops at once, the rest stays, and a new line can be made", async () => {
+  const other = "/api/repos/ana/two-keys";
+  await send("ana", "/api/repos", { name: "two-keys", visibility: "public" });
+  await send("ana", `${other}/files`, { path: "index.html", content: "<h1>hi</h1>" });
+  const line = async (game: string) => ({ authorization: `Bearer ${/Bearer (cst_[\w-]+)/.exec((await (await send("ana", `${game}/play-prompt`, {})).json() as { prompt: string }).prompt)![1]!}` });
+  const save = async (game: string, auth: Record<string, string>, text: string) => (await send(null, `${game}/play/src/note.ts`, text, "PUT", auth)).status;
+  const one = await line(at), two = await line(other);
+  expect([await save(at, one, "export const n = 1;"), await save(other, two, "export const n = 1;")]).toEqual([200, 200]);
+  // The key can't take itself back, and a stranger can't either.
+  expect((await send(null, `${at}/play-agent`, {}, "DELETE", one)).status).toBe(401);
+  expect((await send("bo", `${at}/play-agent`, {}, "DELETE")).status).toBe(403);
+  expect(await (await send("ana", `${at}/play-agent`, {}, "DELETE")).json()).toEqual({ key: null });
+  expect([await save(at, one, "export const n = 2;"), await save(other, two, "export const n = 2;")]).toEqual([401, 200]);
+  // What the agent saved is still in the game.
+  expect(await (await call(null, `${at}/play/src/note.ts`)).text()).toContain("n = 1");
+  expect(await save(at, await line(at), "export const n = 3;")).toBe(200);
 });
 
 test("the guide is the game's own AGENTS.md: a new game's says what to try first, and what a maker writes there reaches the next agent", async () => {

@@ -39,7 +39,7 @@ test("the Director dies whatever you answer, and the ending card is the one the 
     { seed: 2, pass: "obey", title: "In command", slips: [] },
     { seed: 2, pass: "cover", hold: true, title: "In command", slips: [] },
     // Covered, and nothing went to the star side: that is the slip on the record, and the blame.
-    { seed: 1, pass: "cover", title: "Blamed", slips: ["The Core: dropped the star-side zone"] },
+    { seed: 1, pass: "cover", title: "Blamed", slips: ["Evercore: dropped the star-side zone"] },
   ];
   for (const r of runs) {
     const c = toDirector(r.seed);
@@ -53,7 +53,7 @@ test("the Director dies whatever you answer, and the ending card is the one the 
 });
 
 test("a slip anywhere on the way is on the card at the end", () => {
-  const card = endingCard({ pass: "obey", clean: false, slips: ["Vael: their scouts got away", "Hollow: they jumped whole"] });
+  const card = endingCard({ pass: "obey", clean: false, slips: ["Byrne: their scouts got away", "Datrino: they jumped whole"] });
   expect(card.title).toBe("Blamed");
-  expect(card.lines.map(([, t]) => t)).toContain("Vael: their scouts got away");
+  expect(card.lines.map(([, t]) => t)).toContain("Byrne: their scouts got away");
 });

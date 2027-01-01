@@ -1710,7 +1710,21 @@ reflectedLight.directSpecular += hEye * (hGlint * 2.2 + 0.12 * pow(1.0 - saturat
  * The eyes keep their wet glint and the T-zone a little shine.
  */
 const painted = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82 });
+const floors = new WeakMap<THREE.WebGLRenderer, THREE.Color>();
+/** The light a room's floor throws back on the painted people this renderer draws, for a room without a light of its own
+ *  for it (black, so none, until a room sets it). With only lamps overhead, all that faces down falls in the shade band
+ *  at one hard edge across the face. A floor is wide: a cheek facing it gets all of this, an upright one half, the top
+ *  of a head none. */
+export function floorLight(renderer: THREE.WebGLRenderer): THREE.Color {
+  let f = floors.get(renderer);
+  if (!f) floors.set(renderer, (f = new THREE.Color(0, 0, 0)));
+  return f;
+}
 painted.onBeforeCompile = (shader, renderer) => {
+  shader.uniforms.floorLight = { value: floorLight(renderer) };
+  shader.fragmentShader = "uniform vec3 floorLight;\n" + shader.fragmentShader.replace("#include <aomap_fragment>", `
+reflectedLight.directDiffuse += floorLight * (0.5 - 0.5 * dot(normal, (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz)) * BRDF_Lambert(diffuseColor.rgb);
+#include <aomap_fragment>`);
   material.onBeforeCompile(shader, renderer);
   shader.fragmentShader = shader.fragmentShader.replace("#include <opaque_fragment>", `
 const vec3 pY = vec3(0.299, 0.587, 0.114);

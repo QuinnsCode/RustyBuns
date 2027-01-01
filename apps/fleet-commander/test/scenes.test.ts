@@ -4,7 +4,7 @@ import { expect, test } from "bun:test";
 import { Director } from "@rustybuns/util/director";
 import { compile, problems, shotList, type ShotScene } from "@rustybuns/util/lab/shotlist";
 import { FILMS } from "../src/cinema/films/index.ts";
-import { STORY } from "../src/story/anchors.ts";
+import { FACING, STORY } from "../src/story/anchors.ts";
 
 const files = [...new Bun.Glob("*.json").scanSync(`${import.meta.dir}/../scenes`)];
 const read = (f: string) => Bun.file(`${import.meta.dir}/../scenes/${f}`).json();
@@ -23,6 +23,30 @@ test("the story scenes check clean and play to their ends", async () => {
       if (s) expect([f, [s.from.x, s.from.y, s.from.z, s.at.x, s.at.y, s.at.z, s.fov ?? 45].every(Number.isFinite)]).toEqual([f, true]);
     }
     expect([f, Math.abs(steps / 30 - c.list.seconds) < 0.2]).toEqual([f, true]);
+  }
+});
+
+/** The camera stays this near to straight behind their head: past it a cheek shows, then the nose. */
+const CONE = (40 * Math.PI) / 180;
+// The scenes that stay behind the Commander. The three career scenes are on issue #8672, waiting on the owner.
+const BEHIND = ["bridge-establish", "byrne-book", "core-arrival", "corvanth-question", "datrino-broadcast", "datrino-right-call", "debrief-lost", "debrief-won",
+  "director-audience", "film-study", "hail", "last-order", "orders-hurt", "orders-line", "orders-open", "orders-shields", "orders-wing-lost"];
+
+test("the bridge scenes stay behind the Commander: whenever they are in the picture, it is from the back, to the last frame", async () => {
+  for (const id of BEHIND) {
+    const c = compile(await read(`${id}.json`), STORY.resolve), d = new Director<ShotScene>(), anchor = c.list.assets?.["cast.commander"] ?? "";
+    d.play(c.scene);
+    let seen = 0;
+    for (let t = 0; t < c.list.seconds - 0.05; t += 1 / 30) {
+      const { from, at } = d.step(1 / 30).shot!, them = c.where(anchor, t), faces = (FACING[anchor] ?? 0) + c.turned(anchor, t);
+      const x = from.x - them.x, z = from.z - them.z, lx = from.x - at.x, lz = from.z - at.z;
+      // On the deck's plan: in the picture is inside a wide lens (cos 0.7, 45 degrees either way).
+      if ((x * lx + z * lz) / (Math.hypot(x, z) * Math.hypot(lx, lz)) < 0.7) continue;
+      seen++;
+      const off = Math.acos(Math.min(1, -(x * Math.sin(faces) + z * Math.cos(faces)) / Math.hypot(x, z)));
+      expect([id, t.toFixed(2), off < CONE]).toEqual([id, t.toFixed(2), true]);
+    }
+    expect([id, seen > 60]).toEqual([id, true]);
   }
 });
 

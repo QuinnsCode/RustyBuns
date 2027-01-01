@@ -34,6 +34,7 @@
     "./connectors": "./src/connectors.ts",
     "./copy": "./src/copy.ts",
     "./credits": "./src/credits.ts",
+    "./decide": "./src/decide.ts",
     "./dexter": "./src/dexter.ts",
     "./dread": "./src/dread.ts",
     "./director": "./src/director.ts",
@@ -58,6 +59,7 @@
     "./matchmaker": "./src/matchmaker.ts",
     "./mcp": "./src/mcp.ts",
     "./memories": "./src/memories.ts",
+    "./near": "./src/near.ts",
     "./ntfy": "./src/ntfy.ts",
     "./overlap": "./src/overlap.ts",
     "./party-rules": "./src/party-rules.ts",
@@ -86,7 +88,8 @@
     "./voice": "./src/voice.ts",
     "./wasm-shared": "./src/wasm-shared.ts",
     "./zone": "./src/zone.ts",
-    "./lab/*": "./src/lab/*.ts"
+    "./lab/*": "./src/lab/*.ts",
+    "./*": "./src/*.ts"
   },
   "files": [
     "src"

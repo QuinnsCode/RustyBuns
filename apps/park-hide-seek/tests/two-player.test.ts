@@ -5,7 +5,8 @@ import { serve, durableObject } from "@rustybuns/shell-bun";
 import World from "../packages/desktop/world.ts";
 import { check } from "@rustybuns/util/guard";
 import { HUNT, ServerMsg, circleAt, dropOk, type Msg, type View } from "../src/hunt/game.ts";
-import { resolve, step, wrap, type Body } from "../src/hunt/sim.ts";
+import { wrapAngle as wrap } from "@rustybuns/util/angle";
+import { resolve, step, type Body } from "../src/hunt/sim.ts";
 import { loadZoneData, zoneById, type Zone } from "../src/zones/zone.ts";
 
 setDefaultTimeout(60_000); // two players play a whole online round in real time
