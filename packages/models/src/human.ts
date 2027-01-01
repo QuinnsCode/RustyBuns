@@ -1801,20 +1801,19 @@ export function paintedLook(h: Human): void {
 }
 
 /** What `human` is asked for before its colours: who, in what, with which face. */
-export interface Ask { build: Build; outfit: Outfit; seed: number; /** What of the seed's face is set by hand, as in `human`. */ face?: Partial<Face> }
-const faceFor = (a: Ask): Face => ({ ...faceOf(a.seed), ...a.face });
+export interface Ask { build: Build; outfit: Outfit; seed: number }
 const keyOf = (b: Build, o: Outfit, f: Face) => JSON.stringify([b, o, f]);
 const SHARED = ["position", "normal", "skinIndex", "skinWeight", "surface", "grain", "zone"] as const;
 /** A sculpted body as plain numbers, to send from a worker to the page. */
 export interface Body { ask: Ask; at: Record<(typeof SHARED)[number], { array: THREE.TypedArray; size: number }>; index: Uint32Array; slots: Uint8Array; tone: Float32Array }
 /** Sculpts a body (about 70 ms) and returns its numbers: for a worker, so the page never waits for one. */
 export function sculpt(ask: Ask): Body {
-  const g = buildMesh(measure(ask.build), ask.build, ask.outfit, faceFor(ask)), at = {} as Body["at"];
+  const g = buildMesh(measure(ask.build), ask.build, ask.outfit, faceOf(ask.seed)), at = {} as Body["at"];
   for (const n of SHARED) { const a = g.getAttribute(n); at[n] = { array: a.array, size: a.itemSize }; }
   return { ask, at, index: Uint32Array.from(g.getIndex()!.array), slots: g.userData.slots, tone: g.userData.tone };
 }
 /** Is the body `human` would use for this already sculpted? */
-export const hasBody = (a: Ask) => meshes.has(keyOf(a.build, a.outfit, faceFor(a)));
+export const hasBody = (a: Ask) => meshes.has(keyOf(a.build, a.outfit, faceOf(a.seed)));
 /** Takes in a body sculpted elsewhere: the next `human` asked for the same uses it. */
 export function keepBody(b: Body) {
   if (hasBody(b.ask)) return;
@@ -1822,7 +1821,7 @@ export function keepBody(b: Body) {
   for (const n of SHARED) geo.setAttribute(n, new THREE.BufferAttribute(b.at[n].array, b.at[n].size));
   geo.setIndex(new THREE.BufferAttribute(b.index, 1));
   geo.userData.slots = b.slots; geo.userData.tone = b.tone;
-  meshes.set(keyOf(b.ask.build, b.ask.outfit, faceFor(b.ask)), { geo, dims: measure(b.ask.build) });
+  meshes.set(keyOf(b.ask.build, b.ask.outfit, faceOf(b.ask.seed)), { geo, dims: measure(b.ask.build) });
 }
 
 /** A figure of this build in this outfit, standing at the origin. */
