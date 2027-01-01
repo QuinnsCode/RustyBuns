@@ -12,14 +12,14 @@
 import { took, Record as RunGuard } from "./builder-bar.ts";
 import { fold, SH_LOCK_HOLDER, type Job as BlenderJob } from "./blender-queue.ts";
 import { check } from "../packages/util/src/guard.ts";
-import { battery, type Battery } from "./battery.ts";
+import { battery, draining, drainWhy, type Battery } from "./battery.ts";
 import { CUT_CHECK, GATE, plan, PUSH_MS, REMOTE_PATH, STALE_MIN, type RunRecord } from "./remote-ci.ts";
 import type { QueueReply } from "../apps/test-swarm/src/api.ts";
 
 /** One pass over the builder folder, as `@kind ...` lines. Run in the folder; `PS` swaps the process list (tests). */
 export const GATHER = String.raw`mt() { stat -c %Y "$1" 2>/dev/null || stat -f %m "$1" 2>/dev/null || echo 0; }
 echo "@now $(date +%s)"
-[ -f serving ] && echo "@serving $(mt serving)"
+for f in serving draining; do [ -f "$f" ] && echo "@serving $(mt "$f")"; done
 for d in slot-*; do [ -d "$d/.git" ] && echo "@slot $d $(head -c 40 "$d/.git/HEAD" 2>/dev/null)"; done
 for l in locks/*; do [ -d "$l" ] && echo "@lock ${"$"}{l#locks/} $(mt "$l")"; done
 for f in runs/*.json; do [ -f "$f" ] || continue; s=${"$"}{f#runs/}; s=${"$"}{s%.json}
@@ -224,9 +224,8 @@ export function board(v: View, look: Look): string {
   const busy = v.slots.filter((s) => s.busy).length;
   const live = shot.serving && shot.now - shot.serving < 2 * 60_000;
   const p = plan("off", true, shot.batt, 4);
-  const power = shot.batt.onPower ? paint("green", "on power") : paint(shot.batt.pct < 20 ? "red" : "yellow", `on battery ${shot.batt.pct}%`);
-  const each = p.cap === 1 ? "one suite at a time per run" : `up to ${p.cap} suites at once per run`;
-  const cap = p.where === "wait" ? paint("red", "runs wait until he is charged") : shot.batt.onPower ? each : paint("yellow", each);
+  const power = draining(shot.batt) ? paint(shot.batt.pct < 20 ? "red" : "yellow", drainWhy(shot.batt)) : paint("green", "on power");
+  const cap = p.where === "wait" ? paint("red", "no new runs until he is charging") : `up to ${p.cap} suites at once per run`;
   const clock = new Date(shot.now).toTimeString().slice(0, 8);
   const head = box(look.title ?? "builder", "pink", [
     `${paint("gray", "power ")} ${power} ${paint("dim", "·")} ${cap}`,
