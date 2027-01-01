@@ -60,7 +60,7 @@ const hold = (name: string | null, ms = 0) => { still = name; clearTimeout(letGo
 interface Bubble { key: string; slot: number; el: HTMLButtonElement; item: Item | null; cold: boolean; near: number; full: number; see: { x: number; y: number; size: number }; heat: number; seed: number; tall: number; lane: string; at: number; r: number; x: number; y: number; home: number; label: string }
 const bubbles = new Map<string, Bubble>();
 const free = Array.from({ length: MOST }, (_, i) => MOST - 1 - i);
-let settled = false, W = innerWidth, H = innerHeight, mid = 300, head = 60, even = false, hidden = 0;
+let settled = false, W = innerWidth, H = innerHeight, mid = 300, head = 60, floor = 600, even = false, hidden = 0;
 
 const waiting = () => muck.items.filter((i) => i.state === "waiting");
 const areas = () => [...new Set(log.flatMap((h) => (h.do === "add" ? [h.d.area] : [])))];
@@ -84,13 +84,14 @@ let order: string[] = [];
 const rowsOf = (all: Shown[]) => { if (view.area) return LEVELS; order = [...new Set([...order, ...all.flatMap((w) => (w.cold ? [] : [w.row]))])]; return order; };
 /** Turns you back to the front: the top of the wall, where what presses most is. */
 let facing = "";
-function face() { flow.clear(); to.yaw = Math.round(look.yaw / (2 * Math.PI)) * 2 * Math.PI; to.pitch = 0; turn(0, -Math.max(0, on.tall / 2 - H * .3) / radius); }
+function face() { flow.clear(); to.yaw = Math.round(look.yaw / (2 * Math.PI)) * 2 * Math.PI; to.pitch = 0; turn(0, -Math.max(0, on.tall / 2 - (mid - head) * .78) / radius); }
 
 /** Gives every card a size and a place to want. The physics takes it from there. */
 function lay() {
   W = innerWidth; H = innerHeight;
   head = document.querySelector("header")!.getBoundingClientRect().bottom;
-  const floor = H - dock.offsetHeight, all = wants();
+  floor = H - dock.offsetHeight;
+  const all = wants();
   radius = Math.max(1000, Math.min(1400, W * .56));
   mid = (head + floor) / 2;
   pool.style.setProperty("--mid", `${mid}px`);
@@ -164,7 +165,7 @@ function peek() {
   const its = i ? [] : waiting().filter((x) => b.key === `quest:${x.d.area}`), up = b.cold ? muck.items.find((x) => x.d.id === i?.d.after?.id) : undefined;
   box.replaceChildren(
     el("span", { className: "what" }, el("small", {}, i ? [i.d.area, i.d.level, up ? `opens after "${up.d.short}"` : i.because[0]].filter(Boolean).join(" / ") : `${its.length} waiting`), el("b", {}, i ? i.d.q : b.key.slice(6)), ...(i?.d.why ? [el("small", { className: "more" }, i.d.why)] : [])),
-    el("span", { className: "picks" }, ...(i ? i.d.options.map((o) => el("span", { className: o.k === i.d.pick ? "lean" : "" }, o.s)) : its.slice(0, 6).map((x) => el("span", { className: x.fork ? "lean" : "" }, x.d.short)))),
+    el("span", { className: "picks" }, ...(i ? [minis(i)] : its.slice(0, 6).map((x) => el("span", { className: x.fork ? "lean" : "" }, x.d.short)))),
     el("span", { className: "dive" }, "Dive in", el("kbd", {}, "Enter")));
 }
 /** What you will see when you dive in, in little: every answer as its picture or its words, the one the agent leans to in amber. */
@@ -308,8 +309,9 @@ function frame(now: number) {
     // Each one floats by itself, a little nearer and a little further, like breath.
     const s = place(p.x + 7 * Math.sin(t * .31 + b.seed * 40), p.y + 5 * Math.sin(t * .23 + b.seed * 70), look, eye, swirl), breath = 1 + .045 * Math.sin(t * .4 + b.seed * 90);
     b.see = { ...s, size: (s.size * breath * Math.min(1, p.r / b.r)) / (1.16 - .16 * b.near) * (1 + .1 * b.full) };
-    // Among columns it goes out of sight under the column's name.
-    show(b.el, b.see, b.near, on.columns ? Math.max(0, Math.min(1, (b.see.y + mid - head - 54) / 34)) : 1);
+    // Among columns it goes out of sight under the column's name, and always before the strip along the bottom.
+    const y = b.see.y + mid, some = (v: number) => Math.max(0, Math.min(1, v));
+    show(b.el, b.see, b.near, (on.columns ? some((y - head - 54) / 34) : 1) * some((floor + 6 - y) / 44));
   }
   for (const o of titles) {
     // A column's name stays at the top of the screen while its cards go by underneath.

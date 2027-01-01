@@ -11,7 +11,7 @@
 **Account:** none. Your muck is one file on your computer: `~/.bubbling-muck/muck.jsonl`.
 
 - **Scroll or drag to look around**, as if you turn your head. F fills the screen.
-- **Point at a card** (or tap it) and its column (or row) holds still, while the strip along the bottom tells it in full. **Click it, click the strip or press Enter** to dive in and see its answers as pictures. The one in amber is the answer the agent leans to. Answer it, and it pops.
+- **Point at a card** (or tap it) and its column (or row) holds still, while the strip along the bottom tells it in full. **Click it, click the strip or press Enter** to dive in and see its answers as pictures. The one with the outline is the answer the agent leans to. Answer it, and it pops.
 - **Steer now** settles this one. **Make it a rule** also tells agents not to ask again about ones like it. **Sink it** pushes it down for later. Or write the answer your own way.
 - **Look high or low:** Big picture is one card for each quest. Every decision is all of them.
 - **Look down or across:** pick a quest to go down through it, direction to detail. Pick a level to see it across every quest.
@@ -48,6 +48,7 @@ A question can wait behind another (`after`). It follows its parent, dimmed, unt
 - `src/disk.ts`: that file, and the two calls the page makes. It answers only this computer's own page.
 - `src/lay.ts`: where each card is on the wall, and what you see of it when you look some way.
 - `blood/sim.blood`: the cards' physics. `src/sim.ts` reads its memory by offset, so change both together. `bun run wasm` rebuilds `src/sim.wasm` with [Five Buoys' script](../blood-game/README.md#run-it); it is checked in, so nothing else needs Blood.
+- `src/style.css`: seven parts black, two parts grey to white, one part ember. Ember only marks what matters: big forks, the agent's pick on the one you point at, and the way in.
 - `src/storm.ts`: all the smoke and fire, one shader. Without WebGL2 each decision is a plain card.
 - `src/draw.ts`: pictures as a line of shapes an agent can type.
 

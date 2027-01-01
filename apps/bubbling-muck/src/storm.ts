@@ -40,7 +40,7 @@ void main() {
   // Threads of paler smoke, drawn out long: the wisps.
   float thread = pow(clamp(1. - abs(2. * cloud(d * vec3(1.1, 2.6, 1.1) + bend * 6. + 3.) - 1.), 0., 1.), 6.) * smoothstep(.3, .6, smoke);
   vec3 col = vec3(.039, .035, .031) + vec3(.2, .175, .16) * thick * (.35 + .65 * wisp) + vec3(.2, .18, .165) * thread * mix(.3, 1., away);
-  col += vec3(.62, .13, .05) * fire + vec3(.5, .3, .08) * fire * fire * .8;
+  col += (vec3(.62, .13, .05) * fire + vec3(.5, .3, .08) * fire * fire * .8) * .6;
   // The smoke is lit by what burns under it, so it has a bright side and a dark one.
   float lit = clamp((smoke - cloud(d + bend * 3.2 + vec3(0., .22 * sign(v.y), t * .02))) * 3.5, 0., 1.);
   col += (vec3(.5, .17, .06) * (.25 + swell) + vec3(.05)) * lit * thick * mix(.35, 1., away);
@@ -94,7 +94,10 @@ void main() {
     col = mix(col, lit, body * .96);
     col += mix(vec3(.42, .39, .36), vec3(1., .45, .14), clamp(wh, 0., 1.)) * smoothstep(1.35, .98, wd) * smoothstep(.7, .98, wd) * (.25 + .9 * streak) * .6 * whole;
   }
-  col += vec3(.75, .24, .05) * min(glow, 1.4) * .2;
+  col += vec3(.75, .24, .05) * min(glow, 1.4) * .1;
+  // Black, greys and white. Only what burns hardest keeps its ember; weaker warmth is just paler smoke.
+  float burn = smoothstep(.2, .46, col.r - col.b), light = dot(col, vec3(.42, .46, .12));
+  col = mix(vec3(light) * vec3(.98, 1., 1.03), vec3(1., .42, .12) * (1. - exp(-light * light * 7.)), burn);
   o = vec4(col + (hash(vec3(gl_FragCoord.xy, 1.)) - .5) / 200., 1.);
 }`;
 

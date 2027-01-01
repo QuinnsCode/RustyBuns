@@ -2,8 +2,8 @@
 //
 //   rect 10 10 60 30 blood; dot 80 50 12 bone; line 0 90 160 90 vein 3; text 12 30 14 bone Hello there
 //
-// Tones, not colours. A shape that doesn't read is left out, so a typing slip costs one shape, not the picture.
-export const TONES = { tar: "#0b0908", vein: "#40362f", blood: "#c01a22", flesh: "#b9876a", bone: "#ece5d8", bile: "#d8a23e" } as const;
+// Tones, not colours: black, greys, white, and `blood` is the one ember. A shape that doesn't read is left out, so a typing slip costs one shape, not the picture.
+export const TONES = { tar: "#0a0a0a", vein: "#3d3d3d", blood: "#ff7a29", flesh: "#8c8c8c", bone: "#f1f1f1", bile: "#c2c2c2" } as const;
 type Tone = keyof typeof TONES;
 export interface Shape { tag: "rect" | "circle" | "line" | "text"; at: Record<string, string>; words?: string }
 
@@ -30,8 +30,8 @@ const COUNT = ["zero", "one", "two", "three", "four", "five", "six", "seven", "e
 export function sketch(answer: string): string | null {
   const s = answer.trim().toLowerCase(), first = s.split(/[^a-z]+/)[0] ?? "", word = COUNT.indexOf(first), number = /[$€£]?\d[\d.,]*\d%?|[$€£]?\d%?/.exec(s)?.[0] ?? (word > 1 || s === "one" ? String(word) : null);
   if (number) { const size = Math.min(64, Math.floor(230 / number.length)); return `text ${Math.round(80 - number.length * size * .3)} ${Math.round(50 + size * .36)} ${size} bone ${number}`; }
-  if (/^(yes|on|go)$/.test(first)) return "line 48 52 70 74 bile 12; line 70 74 114 28 bile 12";
-  if (/^(no|never|off|none|nothing)$/.test(first)) return "line 52 24 108 76 blood 12; line 108 24 52 76 blood 12";
+  if (/^(yes|on|go)$/.test(first)) return "line 48 52 70 74 bone 12; line 70 74 114 28 bone 12";
+  if (/^(no|never|off|none|nothing)$/.test(first)) return "line 52 24 108 76 flesh 12; line 108 24 52 76 flesh 12";
   return null;
 }
 
