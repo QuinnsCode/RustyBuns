@@ -22,9 +22,9 @@ Open `docs/story.html` for the map: regions as columns, the four kinds as rows, 
 | S1 | every playable region has 1 main, 2 sub, 3 side, 1 unlock | 100% | 1.00 |
 | S2 | every playable region's world names all 7 senses (place, life, weather, sound, people, history, craft) | 100% | 1.00 |
 | S3 | written beats tied to another arc (40% is full marks) | 100% | 1.00 |
-| S4 | written beats the game plays (built) | 63% | 0.63 |
+| S4 | written beats the game plays (built) | 64% | 0.64 |
 | S5 | world wants the game has (built) | 38% | 0.38 |
-| | **total** | | **4.01 of 5** |
+| | **total** | | **4.02 of 5** |
 
 ## Threads
 
