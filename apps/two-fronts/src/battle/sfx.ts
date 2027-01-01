@@ -3,6 +3,8 @@
 // the Wooka hoot, bark and howl like gorillas and howler monkeys, rough in the throat, with a
 // chest-beat now and then. Each sound is placed: quieter with distance, panned to the side it came
 // from. M mutes, and the choice is remembered.
+import { calls, type Line, utter, whiteNoise } from "@rustybuns/util/throat";
+
 export type Voice = "marines" | "wooka";
 export interface Ear { x: number; z: number; rx: number; rz: number } // where you hear from, and which way is right
 type At = { x: number; z: number };
@@ -29,9 +31,7 @@ export function makeSfx(far = 1) {
       master = ctx.createGain();
       master.gain.value = muted ? 0 : 0.7;
       master.connect(squash).connect(ctx.destination);
-      noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
-      const d = noise.getChannelData(0);
-      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      noise = whiteNoise(ctx);
     }
     if (ctx.state === "suspended") ctx.resume().catch(() => { /* the fight closed it first */ });
   };
@@ -120,89 +120,19 @@ export function makeSfx(far = 1) {
     hold(thump);
   };
 
-  // A voiced sound through two vowel formants that glide syllable by syllable: the base of both
-  // the Wooka's chatter and the Thunder Marines' grunts.
-  type Syllable = { f0: [number, number]; f1: [number, number]; f2: [number, number]; len: number; gap: number };
-  const speak = (at: At | null, loud: number, syllables: Syllable[], mask: boolean, grit = 0) => {
+  // The Wooka's calls and the Thunder Marines' grunts are the shared voices (@rustybuns/util/throat), said from a place.
+  const speak = (at: At | null, loud: number, line: Line) => {
     const c = place(at, loud, 26);
-    if (!c) return;
-    const { out, t } = c;
-    const g = ctx!.createGain();
-    g.gain.value = 0;
-    // Grit: the voice is chopped by a fast buzz (a rough throat), with breath blown through it.
-    const am = ctx!.createGain();
-    am.gain.value = 1 - grit * 0.5;
-    am.connect(g);
-    const src = osc("sawtooth", am), f1 = filter("bandpass", 600, 6), f2 = filter("bandpass", 1200, 8), mix = ctx!.createGain();
-    // A little wobble in the voice, so it sounds alive.
-    const wobAmt = ctx!.createGain(), wob = osc("sine", wobAmt);
-    wobAmt.gain.value = syllables[0]!.f0[0] * 0.03;
-    wobAmt.connect(src.frequency);
-    wob.frequency.value = 7 + Math.random() * 4;
-    g.connect(f1).connect(mix); g.connect(f2).connect(mix);
-    // A Thunder Marine talks through a full-face mask: boxed in and a little crushed.
-    if (mask) { const m = filter("bandpass", 900, 1.4); mix.gain.value = 2.2; mix.connect(m).connect(out); } else { mix.gain.value = 2.6; mix.connect(out); }
-    let s = t;
-    for (const y of syllables) {
-      src.frequency.setValueAtTime(y.f0[0], s); src.frequency.linearRampToValueAtTime(y.f0[1], s + y.len);
-      f1.frequency.setValueAtTime(y.f1[0], s); f1.frequency.linearRampToValueAtTime(y.f1[1], s + y.len);
-      f2.frequency.setValueAtTime(y.f2[0], s); f2.frequency.linearRampToValueAtTime(y.f2[1], s + y.len);
-      g.gain.setValueAtTime(0.0001, s);
-      g.gain.exponentialRampToValueAtTime(1, s + 0.015);
-      g.gain.setValueAtTime(1, s + y.len * 0.6);
-      g.gain.exponentialRampToValueAtTime(0.0001, s + y.len);
-      s += y.len + y.gap;
-    }
-    src.start(t); src.stop(s + 0.05); wob.start(t); wob.stop(s + 0.05);
-    hold(src);
-    if (grit > 0) {
-      const buzzAmt = ctx!.createGain(), buzz = osc("square", buzzAmt);
-      buzzAmt.gain.value = grit * 0.5;
-      buzzAmt.connect(am.gain);
-      buzz.frequency.value = r(26, 48);
-      buzz.start(t); buzz.stop(s + 0.05);
-      const breath = ctx!.createGain();
-      breath.gain.value = grit * 0.35;
-      breath.connect(g);
-      const bp = filter("bandpass", 900, 0.8);
-      bp.connect(breath);
-      const n = noiseSrc(bp);
-      n.start(t); n.stop(s + 0.05);
-    }
+    if (c && ctx && noise) hold(utter(ctx, c.out, line, noise));
   };
   const r = (a: number, b: number) => a + Math.random() * (b - a);
-  // Vowels as formant pairs: oo, ah, ee, uh, eh.
-  const VOWELS: [number, number][] = [[350, 800], [800, 1250], [300, 2300], [620, 1200], [530, 1850]];
-  const vowel = () => VOWELS[Math.floor(Math.random() * VOWELS.length)]!;
 
   // The Wooka are built like gorillas and howler monkeys, and sound it: low, rough in the throat,
   // chesty. `size` stretches the pitch down for a bigger one (a Chub 0.8, Warbur 0.55, a Mossback
-  // 0.45; the small ones are 1). A "hoo" is the vowel at the back of the mouth.
-  const OO: [number, number] = [340, 760], AH: [number, number] = [760, 1180], UH: [number, number] = [560, 1050];
-  // A gorilla's hoot: "hoo, hoo, hoo-hoo-hoohoo", each shorter than the last and climbing.
-  const hoot = (at: At | null, loud = 0.4, size = 1) => {
-    const n = 3 + Math.floor(Math.random() * 4), base = r(85, 115) * size, out: Syllable[] = [];
-    for (let i = 0; i < n; i++) {
-      const p = base * (1 + i * 0.06), len = 0.2 * Math.pow(0.82, i) + 0.05;
-      out.push({ f0: [p * 0.92, p * 1.08], f1: [OO[0] * 0.95, OO[0]], f2: [OO[1], OO[1] * 0.9], len, gap: len * 0.5 });
-    }
-    speak(at, loud, out, false, 0.5);
-  };
-  // A short sharp bark, "WAH": a warning, or a Wooka picking its target.
-  const bark = (at: At | null, loud = 0.45, size = 1) => {
-    const p = r(130, 170) * size;
-    speak(at, loud, [{ f0: [p * 1.2, p * 0.75], f1: [AH[0] * 0.9, AH[0]], f2: [AH[1], AH[1] * 0.9], len: r(0.1, 0.16), gap: 0 }], false, 0.7);
-  };
-  // A howler monkey's roar: a deep pulsing "RO-O-O-OAH" that carries across the whole forest.
-  const howl = (at: At | null, loud = 0.6, size = 1) => {
-    const p = r(75, 95) * size;
-    speak(at, loud, [
-      { f0: [p, p * 1.5], f1: [OO[0], UH[0]], f2: [OO[1], UH[1]], len: 0.28, gap: 0.03 },
-      { f0: [p * 1.5, p * 1.7], f1: [UH[0], AH[0]], f2: [UH[1], AH[1]], len: 0.32, gap: 0.03 },
-      { f0: [p * 1.7, p * 1.55], f1: [AH[0], AH[0]], f2: [AH[1], AH[1]], len: 0.36, gap: 0.04 },
-      { f0: [p * 1.55, p * 0.8], f1: [AH[0], OO[0]], f2: [AH[1], OO[1]], len: r(0.5, 0.7), gap: 0 },
-    ], false, 0.85);
-  };
+  // 0.45; the small ones are 1).
+  const hoot = (at: At | null, loud = 0.4, size = 1) => speak(at, loud, calls.hoot(size));
+  const bark = (at: At | null, loud = 0.45, size = 1) => speak(at, loud, calls.bark(size));
+  const howl = (at: At | null, loud = 0.6, size = 1) => speak(at, loud, calls.howl(size));
   // A fist on a chest: a few hollow thumps, quick, getting louder.
   const thump = (at: At | null, loud = 0.5, size = 1) => {
     const c = place(at, loud, 30);
@@ -230,31 +160,11 @@ export function makeSfx(far = 1) {
     const roll = Math.random();
     if (roll < 0.4) return hoot(at, loud, size);
     if (roll < 0.65) return bark(at, loud, size);
-    const n = 2 + Math.floor(Math.random() * 3), base = r(95, 140) * size, out: Syllable[] = [];
-    for (let i = 0; i < n; i++) {
-      const a = vowel(), b = vowel(), p = base * r(0.85, 1.2);
-      out.push({ f0: [p, p * r(0.8, 1.15)], f1: [a[0] * 0.95, b[0] * 0.95], f2: [a[1] * 0.95, b[1] * 0.95], len: r(0.09, 0.16), gap: r(0.02, 0.07) });
-    }
-    speak(at, loud, out, false, 0.45);
+    speak(at, loud, calls.mutter(size));
   };
-  // A Wooka hit or dying: a gorilla's scream, harsh, starting high and falling away to a growl.
-  const squeal = (at: At | null, loud = 0.45, size = 1) => {
-    const p = r(260, 350) * size;
-    speak(at, loud, [{ f0: [p, p * 0.4], f1: [AH[0], 700], f2: [AH[1], 1300], len: r(0.35, 0.5), gap: 0 }], false, 0.8);
-  };
-  // A Wooka on the charge or thrown: a rising whoop that breaks into a roar.
-  const whoop = (at: At | null, loud = 0.4, size = 1) => {
-    const p = r(115, 150) * size;
-    speak(at, loud, [
-      { f0: [p, p * 1.9], f1: [OO[0], AH[0]], f2: [OO[1], AH[1]], len: 0.2, gap: 0.02 },
-      { f0: [p * 1.9, p * 1.2], f1: [AH[0], UH[0]], f2: [AH[1], UH[1]], len: 0.26, gap: 0 },
-    ], false, 0.65);
-  };
-  // A Thunder Marine: one low "uh" or "hngh", through the mask. Dying, it's longer and falls further.
-  const grunt = (at: At | null, dying = false, loud = 0.5) => {
-    const p = r(52, 70), [f1, f2] = dying ? [700, 1150] : [560, 1000];
-    speak(at, loud, [{ f0: [p * 1.15, p * (dying ? 0.7 : 0.9)], f1: [f1, f1 * 0.85], f2: [f2, f2 * 0.9], len: dying ? r(0.35, 0.5) : r(0.14, 0.2), gap: 0 }], true, 0.6);
-  };
+  const squeal = (at: At | null, loud = 0.45, size = 1) => speak(at, loud, calls.scream(size));
+  const whoop = (at: At | null, loud = 0.4, size = 1) => speak(at, loud, calls.whoop(size));
+  const grunt = (at: At | null, dying = false, loud = 0.5) => speak(at, loud, calls.grunt(dying));
   const hurt = (who: Voice, at: At | null, dying = false, loud?: number, size = 1) => (who === "wooka" ? squeal(at, loud, size) : grunt(at, dying, loud));
 
   // A thrown spear or a hex: a short swish of noise through a sweeping band.
