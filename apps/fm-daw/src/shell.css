@@ -132,7 +132,7 @@
   box-shadow: inset 0 0 0 1px var(--qs-line); font: 600 12px var(--q-thin, sans-serif); cursor: pointer; transform: none; }
 .qs-panel .qs-tile:is(:hover, :focus-visible) { box-shadow: inset 0 0 0 1px var(--qs-main); outline: none; }
 .qs-panel .qs-tile[hidden] { display: none; }
-.qs-panel .qs-tile svg { width: 20px; height: 20px; }
+.qs-panel .qs-tile svg { flex: none; width: 20px; height: 20px; }
 /* over a 3D room (#8174): a row for this room, then Home's plates, the room in sight around them */
 .qs-panel.plates { width: min(716px, calc(100vw - 2 * var(--qs-inset))); --bg: var(--qs-panel); --text: var(--qs-text); --soft: var(--qs-soft); --plate-ink: var(--qs-text); }
 .qs-pm-here { flex: none; display: flex; flex-wrap: wrap; gap: 8px; }
@@ -141,8 +141,7 @@
 .qs-panel.plates .gr-plate { flex: 1 1 auto; }
 .qs-panel.plates .qs-pm-foot { flex-direction: row; gap: 4px; }
 /* a phone: the words alone, so every plate fits over the foot */
-@media (max-width: 520px) { .qs-panel.plates .gr-plate small { display: none; } .qs-panel.plates .gr-map { gap: 6px; } .qs-panel.plates .gr-plate { padding: 7px 10px 6px; }
-  .qs-pm-here .qs-tile { gap: 2px; line-height: 1.05; } }
+@media (max-width: 520px) { .qs-panel.plates .gr-plate small { display: none; } .qs-panel.plates .gr-map { gap: 6px; } .qs-panel.plates .gr-plate { padding: 7px 10px 6px; } }
 /* what a folded bar's slots hold (Master, a scope): a row under the app's own sections */
 .qs-pm-extra { display: flex; flex-wrap: wrap; align-items: center; gap: var(--qs-gap); }
 .qs-pm-extra:not(:has(.qs-slot:not(:empty))) { display: none; }
