@@ -1,0 +1,15 @@
+namespace muck;
+
+test "two born in one place part, and the small one gives way" {
+    let m = Muck.new()
+    m.stir = 0.0
+    m.birth(0, 400.0, 350.0)
+    m.birth(1, 400.0, 350.0)
+    m.blobs[0].tr = 90.0
+    m.blobs[1].tr = 30.0
+    for _t in 0..600 { m.step() }
+    let dx = m.blobs[0].x - m.blobs[1].x
+    let dy = m.blobs[0].y - m.blobs[1].y
+    assert dx.abs() > 115.0 || dy.abs() > 115.0
+    assert (m.blobs[0].x - 400.0).abs() < (m.blobs[1].x - 400.0).abs() + (m.blobs[1].y - 350.0).abs()
+}
