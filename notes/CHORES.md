@@ -13,6 +13,10 @@ Dexter counts code-mode programs and tool calls per reply: a session at 0 progra
 - `bun run pr <n>`: a PR's checks, waited for, one line per outcome with a failed step's log tail (no `gh pr checks` +
   `sleep` loop, no `gh run view --log-failed | grep`). `--no-wait` for now, `--minutes 5` to cap the wait. Spots a push with no run attached (#2828).
   When it says an after-bot head has no checks, or a PR's head got none, run `bun run kick <n>` (one empty commit on top, pushed).
+  With several numbers, or none for every open PR, it prints one line each (merge state, checks, red ones by name) and doesn't wait:
+  use it over a `for n in ...; gh pr view` loop or `gh pr list --json statusCheckRollup`.
+- `bun run ready body.md`: everything before `gh pr create` in one call: CI's quick static checks side by side, preflight, and its
+  `Merge after #N` line written into the body file. It prints the push and create command for you to run; it writes nothing to GitHub.
 - `bun run steer <issue#>` (or `--text "..."`): a first call on a task before hiring for it: the likely app and files to
   start in, the kind of job, how its five nearest past tasks went (merged, steers) and the open PRs on those files. Advice only; `--eval` scores it on the last two weeks.
   `--train` fits v2 (boosted stumps on the saved history, no GitHub calls), holds out the newest fifth and prints its hit

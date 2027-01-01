@@ -16,7 +16,7 @@ Already installed; rerun `bun install --frozen-lockfile` only if the lockfile mo
 - A correction you'd repeat goes in the strongest layer: types, then lint or CI, then a test, prose last. A fixed game bug keeps its seed as a test. Test locally; a project with no users never runs a cloud bill. Game feel, invariants, frame budgets: [notes/GAME_FEEL.md](notes/GAME_FEEL.md).
 - A feature gets one journey through the running app; units only for corner cases people actually hit. Test behaviour, never source text.
 - No native builds unless the change needs it.
-- Before `gh pr create`: commit, `bun scripts/preflight.ts`, paste its `Merge after #N` line. After pushing: `bun run pr <n> --no-wait`.
+- Before `gh pr create`: commit, `bun run ready body.md` (static checks, preflight, the `Merge after #N` line), run the line it prints. After pushing: `bun run pr <n> --no-wait`.
 - Stuck checks, builder, lanes, `/ship`: [notes/CI.md](notes/CI.md).
 
 ## Others are working too
@@ -34,7 +34,7 @@ Already installed; rerun `bun install --frozen-lockfile` only if the lockfile mo
 
 Use these over raw commands. `--help` explains each; more in [notes/CHORES.md](notes/CHORES.md).
 
-- PRs: `bun run pr <n>`, `bun run kick <n>` (no checks), merge rounds `mervin-merge.ts` (plan, then `--go`)
+- PRs: `bun run pr <n>` (several numbers or none: one line each), `bun run ready body.md` (before opening), `bun run kick <n>` (no checks), merge rounds `mervin-merge.ts` (plan, then `--go`)
 - Tasks: `bun run issue <n>`, `steer`, `climbs`, `phil`
 - Code: `bun run outline <file> [name]` (`--api` for a library), `brief <app>`
 - Apps: `bun run probe <app>`; a visual PR adds `--before-after <dir> --push` (no secrets on screen)
