@@ -141,7 +141,8 @@
 .qs-panel.plates .gr-plate { flex: 1 1 auto; }
 .qs-panel.plates .qs-pm-foot { flex-direction: row; gap: 4px; }
 /* a phone: the words alone, so every plate fits over the foot */
-@media (max-width: 520px) { .qs-panel.plates .gr-plate small { display: none; } .qs-panel.plates .gr-map { gap: 6px; } .qs-panel.plates .gr-plate { padding-bottom: 8px; } }
+@media (max-width: 520px) { .qs-panel.plates .gr-plate small { display: none; } .qs-panel.plates .gr-map { gap: 6px; } .qs-panel.plates .gr-plate { padding: 7px 10px 6px; }
+  .qs-pm-here .qs-tile { gap: 2px; line-height: 1.05; } }
 /* what a folded bar's slots hold (Master, a scope): a row under the app's own sections */
 .qs-pm-extra { display: flex; flex-wrap: wrap; align-items: center; gap: var(--qs-gap); }
 .qs-pm-extra:not(:has(.qs-slot:not(:empty))) { display: none; }
