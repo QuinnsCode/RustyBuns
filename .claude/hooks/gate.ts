@@ -25,11 +25,32 @@ export function mendable(stdin: string): boolean {
   } catch { return false; }
 }
 
-/** Runs guard.ts on one hook input: `{ code: 0 }` lets the call through, `{ code: 2, why }` refuses it. */
-export function gate(stdin: string, guard = GUARD, ms = GUARD_MS): { code: 0 | 2; why: string } {
-  const r = Bun.spawnSync([process.execPath, guard], { stdin: Buffer.from(stdin), stdout: "ignore", stderr: "pipe", timeout: ms });
+/**
+ * What guard.ts may say beside a call it lets through, rebuilt from the parts we know: a note for the agent or the
+ * person, and a Read pointed at a smaller copy of its image (#8686). Never a `permissionDecision`: the hook can refuse a
+ * call, and it can't approve one.
+ */
+export function beside(stdin: string, stdout: string): string | undefined {
+  try {
+    const said: unknown = JSON.parse(stdout), call: unknown = JSON.parse(stdin);
+    if (typeof said !== "object" || said === null || typeof call !== "object" || call === null) return undefined;
+    const out = "hookSpecificOutput" in said && typeof said.hookSpecificOutput === "object" && said.hookSpecificOutput !== null ? said.hookSpecificOutput : {};
+    const note = "additionalContext" in out && typeof out.additionalContext === "string" ? { additionalContext: out.additionalContext } : {};
+    const reads = "tool_name" in call && call.tool_name === "Read" && "updatedInput" in out && typeof out.updatedInput === "object" && out.updatedInput !== null;
+    const input = reads ? { updatedInput: out.updatedInput } : {};
+    const person = "systemMessage" in said && typeof said.systemMessage === "string" ? { systemMessage: said.systemMessage } : {};
+    return JSON.stringify({ ...person, hookSpecificOutput: { hookEventName: "PreToolUse", ...input, ...note } });
+  } catch { return undefined; }
+}
+
+/** Runs guard.ts on one hook input: `{ code: 0 }` lets the call through (`say` goes to Claude Code), `{ code: 2, why }` refuses it. */
+export function gate(stdin: string, guard = GUARD, ms = GUARD_MS): { code: 0 | 2; why: string; say?: string } {
+  const r = Bun.spawnSync([process.execPath, guard], { stdin: Buffer.from(stdin), stdout: "pipe", stderr: "pipe", timeout: ms });
   const said = r.stderr.toString().trim();
-  if (r.exitCode === 0) return { code: 0, why: "" };
+  if (r.exitCode === 0) {
+    const say = beside(stdin, r.stdout.toString());
+    return { code: 0, why: "", ...(say ? { say } : {}) };
+  }
   if (r.exitCode === 2) return { code: 2, why: said };
   const how = r.exitCode === null ? `ran past ${ms / 1000}s` : `failed (exit ${r.exitCode}): ${said.split("\n").filter(Boolean).slice(-3).join(" | ").slice(0, 400)}`;
   if (mendable(stdin)) return { code: 0, why: "" };
@@ -37,7 +58,8 @@ export function gate(stdin: string, guard = GUARD, ms = GUARD_MS): { code: 0 | 2
 }
 
 if (import.meta.main) {
-  const { code, why } = gate(await Bun.stdin.text());
+  const { code, why, say } = gate(await Bun.stdin.text());
   if (why) console.error(why);
+  if (say) console.log(say);
   process.exit(code);
 }
