@@ -1,5 +1,5 @@
-// You stand in the middle of a sphere, and the decisions are all around you: every quest is a band of lanes that run right
-// round, its forks in the road in front of you first. Here x and y are lengths along that sphere, from the spot straight
+// You stand in the middle of a sphere, and the decisions are all around you: every quest is a column, its forks in the
+// road on top, or a band of lanes that run right round, its forks in front of you first. Here x and y are lengths along that sphere, from the spot straight
 // ahead. `place` turns them into what you see, and there the space is a dream's: roomy where you look, folding away
 // smaller and smaller towards an edge that nothing ever reaches. So far more of it is in sight at once, and no word bends.
 import { WIDE } from "./sim.ts";
@@ -8,12 +8,12 @@ import { WIDE } from "./sim.ts";
  * `half`: half the width its words need. */
 export interface Want { key: string; half: number; fork: boolean; cold: boolean; press: number; row: string; after?: string }
 /** `tall`: how much wall to fill, up and down, before lanes run further round. `line`: a card's height. */
-export interface Room { radius: number; tall: number; line: number }
+export interface Room { radius: number; tall: number; line: number; columns?: boolean }
 /** `r` is its size to the physics, whose cards are `WIDE` times as wide as high. */
 export interface Cell { lane: string; at: number; y: number; r: number }
 /** `full`: its cards go all the way round, so it can run on for ever. A lane with few only sways in front of you. */
 export interface Lane { name: string; y: number; full: boolean }
-export interface Sphere { cells: Map<string, Cell>; lanes: Lane[]; titles: { name: string; y: number }[]; round: number; tall: number }
+export interface Sphere { cells: Map<string, Cell>; lanes: Lane[]; titles: { name: string; x?: number; y: number }[]; round: number; tall: number; columns?: true }
 
 const TITLE = 54;
 /** How far up and down the wall goes, as an angle: nearer the poles the lanes would bunch up. */
@@ -25,8 +25,38 @@ function inOrder(mine: readonly Want[]): Want[] {
   return first.flatMap((w) => [w, ...mine.filter((g) => g.cold && g.after === w.key)]);
 }
 
+/** A column for each quest, the first dead ahead and the rest to its right and left in turn. Null when they would meet round the back. */
+function columns(rows: readonly { name: string; mine: Want[] }[], o: Room): Sphere | null {
+  const round = 2 * Math.PI * o.radius, most = Math.max(1, Math.floor((2 * HIGH * o.radius - TITLE) / o.line)), wide = (ws: readonly Want[]) => ws.reduce((n, w) => n + w.half * 2, 0);
+  for (const least of [2, 1]) {
+    const cols = rows.map(({ name, mine }) => {
+      const across = Math.max(least, Math.ceil(mine.length / most)), lines = Array.from({ length: Math.ceil(mine.length / across) }, (_, i) => mine.slice(i * across, (i + 1) * across));
+      return { name, lines, half: Math.max(...lines.map(wide)) / 2 + 40 };
+    });
+    if (cols.reduce((n, c) => n + c.half * 2, 0) > round * .95) continue;
+    const tall = TITLE + Math.max(0, ...cols.map((c) => c.lines.length)) * o.line, top = -tall / 2, out: Sphere = { cells: new Map(), lanes: [], titles: [], round, tall, columns: true };
+    let right = 0, left = 0;
+    for (const [n, c] of cols.entries()) {
+      const mid = !n ? 0 : n % 2 ? right + c.half : left - c.half;
+      if (n % 2 || !n) right = mid + c.half;
+      if (!(n % 2)) left = mid - c.half;
+      out.titles.push({ name: c.name, x: mid, y: top + 10 });
+      out.lanes.push({ name: c.name, y: 0, full: false });
+      for (const [j, line] of c.lines.entries()) {
+        // A little to one side and a little high or low, so no column is a ladder.
+        let x = mid - wide(line) / 2 + Math.sin(j * 2.4 + n) * 20;
+        for (const [i, w] of line.entries()) { out.cells.set(w.key, { lane: c.name, at: x + w.half, y: top + TITLE + (j + .5) * o.line + Math.sin(i * 2.4 + j) * o.line * .12, r: w.half / WIDE }); x += w.half * 2; }
+      }
+    }
+    return out;
+  }
+  return null;
+}
+
 export function sphere(all: readonly Want[], names: readonly string[], o: Room): Sphere {
   const round = 2 * Math.PI * o.radius, { line } = o, widths = (ws: readonly Want[]) => ws.reduce((n, w) => n + w.half * 2, 0), rows = names.flatMap((name) => { const mine = inOrder(all.filter((w) => w.row === name)); return mine.length ? [{ name, mine }] : []; });
+  const standing = o.columns ? columns(rows, o) : null;
+  if (standing) return standing;
   const titles = rows.filter((r) => r.name).length * TITLE, room = Math.max(1, Math.floor((o.tall - titles) / line)), sum = rows.reduce((n, r) => n + r.mine.length, 0);
   // Each quest gets its share of the lanes, and more when it would go all the way round and meet itself.
   const lanes = rows.flatMap(({ name, mine }) => {

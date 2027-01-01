@@ -4,19 +4,19 @@
 
 ## Use it
 
-**What it is:** a stream of what your agents are stuck on. Space is roomy where you look and folds away smaller towards the edge, as in a dream, so far more of them are in sight at once; the furthest are only smoke until you turn to them. Every quest is a band that runs round you and drifts, its forks in the road straight ahead. What presses hardest glows orange. Point at one, or tap it once, and its smoke gathers into a whole cloud a few shades lighter behind the words. What you look at comes near and clear, its own kind stirs with it, and the rest sinks back into a slow storm of smoke and fire. The more that waits, the further round you the wall goes.
+**What it is:** a stream of what your agents are stuck on. Space is roomy where you look and folds away smaller towards the edge, as in a dream, so far more of them are in sight at once; the furthest are only smoke until you turn to them. Every quest is a column with its name pinned on top and its forks in the road first, or, with the Rows button, a band that runs round you with its forks straight ahead. What presses hardest glows orange. Point at one, or tap it once, and its smoke gathers into a whole cloud a few shades lighter behind the words. What you look at comes near and clear, its own kind stirs with it, and the rest sinks back into a slow storm of smoke and fire. The more that waits, the further round you the wall goes.
 
 **Use:** in `apps/bubbling-muck`, `bun run dev`, then open http://127.0.0.1:4709/ (or `/?sample` for a made-up muck).
 
 **Account:** none. Your muck is one file on your computer: `~/.bubbling-muck/muck.jsonl`.
 
 - **Scroll or drag to look around**, as if you turn your head. F fills the screen.
-- **Point at a card** (or tap it) and its lane holds still, while the strip along the bottom tells it in full. **Click it, click the strip or press Enter** to dive in and see its answers as pictures. Amber is the answer the agent leans to. Answer it, and it pops.
+- **Point at a card** (or tap it) and its column (or row) holds still, while the strip along the bottom tells it in full. **Click it, click the strip or press Enter** to dive in and see its answers as pictures. Amber is the answer the agent leans to. Answer it, and it pops.
 - **Steer now** settles this one. **Make it a rule** also tells agents not to ask again about ones like it. **Sink it** pushes it down for later. Or write the answer your own way.
 - **Look high or low:** Big picture is one card for each quest. Every decision is all of them.
 - **Look down or across:** pick a quest to go down through it, direction to detail. Pick a level to see it across every quest.
 - **Font** has 16 open-license fonts, code fonts first.
-- **Keys:** arrows walk from card to card, Enter dives in. In it, 1 to 4 pick, N steers now, R makes a rule, S sinks. Esc goes back up. Cmd+K has the rest.
+- **Keys:** arrows walk from card to card, V turns columns into rows and back, Enter dives in. In it, 1 to 4 pick, N steers now, R makes a rule, S sinks. Esc goes back up. Cmd+K has the rest.
 
 ## Agents
 

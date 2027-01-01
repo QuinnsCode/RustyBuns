@@ -86,6 +86,21 @@ test("the sphere, on a phone and on a big screen: forks are dead ahead, cards ne
   }
 });
 
+test("columns: each quest stands by itself, forks on top, nothing overlaps, and too many for the wall lie down as rows", () => {
+  const names = ["Game", "Shop", "Town", "Launch"], all = Array.from({ length: 96 }, (_, i): Want => ({ key: `${i}`, half: 54 + (i % 7) * 12, fork: i % 24 < 4 && i % 2 === 1, cold: false, press: 1 - i / 96, row: names[i % 4]! }));
+  for (const radius of [620, 1400]) {
+    const s = sphere(all, names, { radius, tall: 800, line: 80, columns: true }), cells = [...s.cells.values()];
+    expect([s.columns, s.cells.size, s.titles.map((t) => t.name)]).toEqual([true, 96, names]);
+    for (const [n, a] of cells.entries()) for (const b of cells.slice(n + 1)) {
+      const apart = Math.abs(along(a.at - b.at, 0, s.round)) + .01 >= (a.r + b.r) * WIDE || Math.abs(a.y - b.y) > 50;
+      expect(apart).toBe(true);
+    }
+    for (const w of all.filter((w) => w.fork)) expect(all.filter((o) => o.row === w.row && !o.fork).every((o) => s.cells.get(o.key)!.y > s.cells.get(w.key)!.y - 20)).toBe(true);
+  }
+  const many = Array.from({ length: 60 }, (_, i) => `q${i}`);
+  expect(sphere(many.map((row): Want => ({ key: row, half: 100, fork: false, cold: false, press: 1, row })), many, { radius: 620, tall: 800, line: 80, columns: true }).columns).toBeUndefined();
+});
+
 test("a typing slip in a picture costs one shape", () => {
   expect(shapes("rect 1 2 3 4 blood; rct 1 2; dot 5 5 <b> bone; text 1 9 8 bone hi there").map((s) => s.words ?? s.tag)).toEqual(["rect", "hi there"]);
 });

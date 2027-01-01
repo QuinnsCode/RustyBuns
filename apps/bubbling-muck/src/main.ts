@@ -41,7 +41,7 @@ async function look_again() {
 
 // ---- what you look at: all of it, one quest down, one level across, or only the quests
 
-const view: { high: boolean; area: string | null; level: Level | null } = { high: false, area: null, level: null };
+const view: { high: boolean; rows: boolean; area: string | null; level: Level | null } = { high: false, rows: false, area: null, level: null };
 let font = savedFont();
 /** The one the strip at the bottom tells you about. */
 let picked: string | null = null, on: Sphere = { cells: new Map(), lanes: [], titles: [], round: 1, tall: 0 }, gone: { x: number; y: number } | null = null, radius = 600, eye: Eye = { w: 700, h: 300, radius: 600 }, swirl = 0;
@@ -56,7 +56,7 @@ const lane = (name: string) => { let l = flow.get(name); if (!l) flow.set(name, 
 /** Holds one lane. A finger or a key has no "leaving", so those let go by themselves. */
 const hold = (name: string | null, ms = 0) => { still = name; clearTimeout(letGo); if (ms) letGo = setTimeout(() => { still = null; }, ms); };
 
-interface Bubble { key: string; slot: number; el: HTMLButtonElement; item: Item | null; cold: boolean; near: number; full: number; see: { x: number; y: number; size: number }; heat: number; seed: number; tall: number; lane: string; at: number; r: number; x: number; y: number; label: string }
+interface Bubble { key: string; slot: number; el: HTMLButtonElement; item: Item | null; cold: boolean; near: number; full: number; see: { x: number; y: number; size: number }; heat: number; seed: number; tall: number; lane: string; at: number; r: number; x: number; y: number; home: number; label: string }
 const bubbles = new Map<string, Bubble>();
 const free = Array.from({ length: MOST }, (_, i) => MOST - 1 - i);
 let settled = false, W = innerWidth, H = innerHeight, mid = 300, even = false, hidden = 0;
@@ -93,19 +93,19 @@ function lay() {
   mid = (head + floor) / 2;
   pool.style.setProperty("--mid", `${mid}px`);
   eye = { w: Math.max(330, W * .54), h: (floor - head) * .66, radius };
-  on = sphere(all, rowsOf(all), { radius, tall: Math.max(700, H * 1.15), line: view.high ? 130 : 80 });
+  on = sphere(all, rowsOf(all), { radius, tall: Math.max(700, H * 1.15), line: view.high ? 130 : view.rows ? 80 : 88, columns: !view.rows && !view.high });
   const now = JSON.stringify(view);
   if (now !== facing) { facing = now; face(); }
   const list = all.filter((w) => on.cells.has(w.key)).slice(0, MOST), keep = new Set(list.map((w) => w.key)), most = Math.max(.01, ...all.map((w) => w.press));
   hidden = all.filter((w) => !w.cold && !keep.has(w.key)).length;
   for (const b of [...bubbles.values()]) if (!keep.has(b.key)) drop(b);
   for (const w of list) {
-    const { lane: row, at, y, r } = on.cells.get(w.key)!, x = along(at, lane(row).drift, on.round);
+    const { lane: row, at, y: home, r } = on.cells.get(w.key)!, slid = lane(row).drift, x = along(at, on.columns ? 0 : slid, on.round), y = home + (on.columns ? slid : 0);
     let b = bubbles.get(w.key);
     if (!b) {
       const slot = free.pop();
       if (slot === undefined) break;
-      b = { key: w.key, slot, el: el("button", { type: "button", className: "b" }), item: null, cold: false, near: 0, full: 0, see: { x: 0, y: 0, size: 0 }, heat: 0, seed: Math.random(), tall: 35, lane: row, at, r, x, y, label: "" };
+      b = { key: w.key, slot, el: el("button", { type: "button", className: "b" }), item: null, cold: false, near: 0, full: 0, see: { x: 0, y: 0, size: 0 }, heat: 0, seed: Math.random(), tall: 35, lane: row, at, r, x, y, home: y, label: "" };
       const me = b;
       // A mouse points, then clicks. A finger has no pointing: its first tap picks, its second opens.
       let first = false;
@@ -119,7 +119,7 @@ function lay() {
       // It streams in along the wall from the right.
       sim.birth(slot, x + (settled ? 500 : 1400), y);
     }
-    Object.assign(b, { item: w.item, cold: w.cold, lane: row, at, r, x, y, label: w.label });
+    Object.assign(b, { item: w.item, cold: w.cold, lane: row, at, r, x, y, home, label: w.label });
     const lean = w.sub ?? w.item?.d.options.find((o) => o.k === w.item?.d.pick)?.s;
     b.el.replaceChildren(el("span", {}, w.label), ...(lean ? [el("span", { className: w.sub ? "sub" : "sub lean" }, lean)] : []));
     b.el.classList.toggle("cold", w.cold);
@@ -138,13 +138,13 @@ function lay() {
     picked = (gone ? live.toSorted((a, b) => far(a) - far(b))[0] : live.find((w) => w.fork) ?? live[0])?.key ?? null;
   }
   for (const o of titles) o.el.remove();
-  // Each quest's name is over its band, wherever you look.
-  titles = on.titles.map((t) => ({ el: el("span", { className: "title" }, t.name), y: t.y }));
+  // Each quest's name is over its column, or over its band wherever you look.
+  titles = on.titles.map((t) => ({ el: el("span", { className: "title" }, t.name), x: t.x, y: t.y }));
   for (const o of titles) { o.el.ariaHidden = "true"; pool.append(o.el); }
   words(); peek();
   for (const o of bubbles.values()) o.el.classList.toggle("on", o.key === picked);
 }
-let titles: { el: HTMLElement; y: number }[] = [];
+let titles: { el: HTMLElement; x: number | undefined; y: number }[] = [];
 let rest: ReturnType<typeof setTimeout> | undefined;
 function choose(key: string) {
   const b = bubbles.get(key);
@@ -176,11 +176,13 @@ function drift(dt: number, now: number) {
   const k = 1 - Math.exp(-dt * 7);
   look.yaw += (to.yaw - look.yaw) * k; look.pitch += (to.pitch - look.pitch) * k;
   on.lanes.forEach((l, i) => {
-    const f = lane(l.name), pace = 9 + (i * 7) % 13, go = card.open || logBox.open || calm.matches || still === l.name ? 0 : l.full ? -pace : pace * Math.cos(now / 9000 + i);
+    const f = lane(l.name), pace = 9 + (i * 7) % 13, go = card.open || logBox.open || calm.matches || still === l.name ? 0 : l.full ? -pace : (on.columns ? .45 : 1) * pace * Math.cos(now / 9000 + i);
     f.v += (go - f.v) * Math.min(1, dt * 2.5); f.drift += f.v * dt;
     for (const b of bubbles.values()) {
       if (b.lane !== l.name) continue;
-      const x = along(b.at, f.drift, on.round);
+      // A column goes slowly up and down, a lane from side to side.
+      const x = along(b.at, on.columns ? 0 : f.drift, on.round);
+      b.y = b.home + (on.columns ? f.drift : 0);
       sim.carry(b.slot, x - b.x);
       b.x = x;
       sim.want(b.slot, x, b.y, b.r);
@@ -234,11 +236,11 @@ function pop(b: Bubble) {
   const ghost = b.el.cloneNode(true);
   bursts.push({ b, born: performance.now() });
   if (!(ghost instanceof HTMLElement)) return;
-  const seen = b.see, on = (k: number) => css({ ...seen, size: seen.size * k });
+  const seen = b.see, big = (k: number) => css({ ...seen, size: seen.size * k });
   ghost.inert = true;
   pool.append(ghost);
-  ghost.animate([{ transform: on(1), opacity: 1 }, { transform: on(1.18), opacity: 0 }], { duration: 260, easing: "ease-out" }).onfinish = () => ghost.remove();
-  for (const o of bubbles.values()) if (o.lane === b.lane) { const dx = o.x - b.x; sim.kick(o.slot, Math.sign(dx) * 260 * Math.exp(-Math.abs(dx) / 260), 0); }
+  ghost.animate([{ transform: big(1), opacity: 1 }, { transform: big(1.18), opacity: 0 }], { duration: 260, easing: "ease-out" }).onfinish = () => ghost.remove();
+  for (const o of bubbles.values()) if (o.lane === b.lane) { const dx = o.x - b.x, dy = on.columns ? o.y - b.y : 0, far = Math.hypot(dx, dy) || 1, hard = 260 * Math.exp(-far / 260); sim.kick(o.slot, (dx / far) * hard, (dy / far) * hard); }
 }
 function open(i: Item, from?: { x: number; y: number }) {
   openCard(card, i, { muck, act, say: made ? "Sample decisions. Nothing here is saved or sent." : "Saved on this computer. Agents hear it from `bun run muck wait` or `answers`.", ...(from ? { from } : {}) });
@@ -265,6 +267,8 @@ function words() {
   const row = (id: string, items: [string, boolean, () => void][]) => $(id).replaceChildren(...items.map(([textContent, on, go]) => { const b = el("button", { type: "button", textContent, onclick: () => { go(); lay(); } }); b.setAttribute("aria-pressed", String(on)); return b; }));
   const inLevel = (l: Level | null) => waiting().filter((i) => (!view.area || i.d.area === view.area) && (!l || i.d.level === l)).length;
   row("height", [["Every decision", !view.high, () => { view.high = false; }], ["Big picture", view.high, () => { view.high = !view.high; view.area = null; }]]);
+  $("rows").textContent = view.rows ? "Columns" : "Rows";
+  $("rows").title = view.rows ? "Stand each quest up as a column" : "Lay each quest down as a row";
   row("levels", [["All levels", !view.level, () => { view.level = null; }], ...LEVELS.map((l): [string, boolean, () => void] => [`${l[0]!.toUpperCase()}${l.slice(1)} ${inLevel(l)}`, view.level === l, () => { view.level = view.level === l ? null : l; }])]);
   row("areas", [["All quests", !view.area, () => { view.area = null; }], ...areas().map((a): [string, boolean, () => void] => [a, view.area === a, () => { view.area = view.area === a ? null : a; view.high = false; }])]);
   $("where").textContent = [hidden > 0 ? `${hidden} more don't fit: pick a quest.` : "", made ? "Sample decisions: nothing is saved or sent." : ""].filter(Boolean).join(" ");
@@ -300,7 +304,12 @@ function frame(now: number) {
     b.see = { ...s, size: (s.size * breath * Math.min(1, p.r / b.r)) / (1.16 - .16 * b.near) * (1 + .1 * b.full) };
     show(b.el, b.see, b.near);
   }
-  for (const o of titles) show(o.el, place(look.yaw * radius, o.y, look, eye, swirl), 1);
+  for (const o of titles) {
+    // A column's name stays at the top of the screen while its cards go by underneath.
+    const p = place(o.x ?? look.yaw * radius, o.x === undefined ? o.y : Math.max(o.y + lane(o.el.textContent).drift, look.pitch * radius - eye.h * .88), look, eye, o.x === undefined ? swirl : 0);
+    show(o.el, o.x === undefined ? p : { ...p, size: Math.min(1, p.size * 1.7) }, 1);
+    o.el.style.zIndex = "200";
+  }
   // Smoke is slow: every second picture is enough.
   if (!sky || !(even = !even)) return;
   while (bursts[0] && now - bursts[0].born > 900) bursts.shift();
@@ -318,6 +327,8 @@ pick.onchange = () => { font = FONTS.find((f) => f.name === pick.value) ?? FONTS
 $("peek").onclick = dive;
 const full = () => void (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => toast("This browser keeps the page in its window.", null));
 $("full").onclick = full;
+const flip = () => { view.rows = !view.rows; view.high = false; lay(); };
+$("rows").onclick = flip;
 $("full").hidden = !document.fullscreenEnabled;
 /** Scrolling turns your head. So does taking hold of the wall and pulling it. */
 pool.addEventListener("wheel", (e) => { e.preventDefault(); mind.card = false; const k = e.deltaMode ? 24 : 1; turn((e.deltaX * k) / radius, (e.deltaY * k) / radius); }, { passive: false });
@@ -345,6 +356,13 @@ pool.addEventListener("click", (e) => { if (flung && e.timeStamp - flung < 60) {
 function walk(dx: number, dy: number) {
   const here = picked ? bubbles.get(picked) : undefined;
   if (!here) return;
+  // Among columns: the nearest one that way.
+  if (on.columns) {
+    const off = (b: Bubble) => { const x = along(b.x - here.x, 0, on.round), y = b.y - here.y, ahead = x * dx + y * dy; return ahead > 20 ? ahead + 3 * Math.abs(x * dy + y * dx) : Infinity; };
+    const to = [...bubbles.values()].filter((b) => off(b) < Infinity).sort((a, b) => off(a) - off(b))[0];
+    if (to) { hold(to.lane, 6000); choose(to.key); }
+    return;
+  }
   const next = on.lanes[on.lanes.findIndex((l) => l.name === here.lane) + dy];
   if (!next) return;
   // Along a lane it goes round, as the lane does.
@@ -358,6 +376,7 @@ window.addEventListener("keydown", (e) => {
   const go = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
   if (go) { e.preventDefault(); if (e.target instanceof HTMLElement) e.target.blur(); walk(go[0]!, go[1]!); }
   if (e.key === "f") full();
+  if (e.key === "v") flip();
   if (e.key === "Enter" && !(e.target instanceof HTMLButtonElement)) { e.preventDefault(); dive(); }
   if (e.key === "Escape" && (view.area || view.level || view.high)) { Object.assign(view, { high: false, area: null, level: null }); lay(); }
 });
@@ -368,6 +387,7 @@ addCommands([
   { name: "muck_dive", title: "Dive into the one picked", group: "Muck", keys: "Enter", description: "Opens the picked decision for the person to answer.", execute: dive },
   { name: "muck_log", title: "What I steered", group: "Muck", description: "Opens the list of answers and rules, each with Undo.", execute: () => openLog(logBox, muck, act) },
   { name: "muck_full", title: "Full screen", group: "Look", keys: "F", description: "Fills the screen, or goes back to the window.", execute: full },
+  { name: "muck_rows", title: "Columns or rows", group: "Look", keys: "V", description: "Stands each quest up as a column, or lays it down as a row.", execute: flip },
   { name: "muck_high", title: "Big picture: one cell for each quest", group: "Look", description: "Shows one cell for each quest.", execute: () => { Object.assign(view, { high: true, area: null }); lay(); } },
   { name: "muck_all", title: "Every decision", group: "Look", keys: "Esc", description: "Shows every decision, across all quests and levels.", execute: () => { Object.assign(view, { high: false, area: null, level: null }); lay(); } },
 ]);
