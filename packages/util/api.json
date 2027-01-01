@@ -4,7 +4,7 @@
   "shared": [
     "near",
     "index", "guard", "bytes", "http", "socket", "token", "board", "connectors",
-    "sweep", "reel", "motion", "avatar", "dexter", "features", "overlap", "party-rules", "events", "guests", "ports", "train", "github-rate", "codesplitter", "visitors", "wasm-shared", "qr", "ntfy", "dmath", "zone", "mcp", "credits", "bm25", "compendium", "steps"
+    "sweep", "reel", "motion", "avatar", "dexter", "features", "overlap", "party-rules", "events", "guests", "ports", "train", "github-rate", "codesplitter", "visitors", "wasm-shared", "qr", "ntfy", "dmath", "zone", "mcp", "credits", "bm25", "compendium", "steps", "decide"
   ],
   "web": [
     "dom", "sound", "keys", "commands", "palette", "director", "memories", "morph", "skin", "eqosys", "lobby", "guest-panel", "spaces",

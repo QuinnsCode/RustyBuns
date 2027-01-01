@@ -34,6 +34,7 @@
     "./connectors": "./src/connectors.ts",
     "./copy": "./src/copy.ts",
     "./credits": "./src/credits.ts",
+    "./decide": "./src/decide.ts",
     "./dexter": "./src/dexter.ts",
     "./director": "./src/director.ts",
     "./dmath": "./src/dmath.ts",
