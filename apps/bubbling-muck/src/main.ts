@@ -83,7 +83,7 @@ function wants(): Shown[] {
 let order: string[] = [];
 const rowsOf = (all: Shown[]) => { if (view.area) return LEVELS; order = [...new Set([...order, ...all.flatMap((w) => (w.cold ? [] : [w.row]))])]; return order; };
 /** Turns you back to the front: the top of the wall, where what presses most is. */
-let facing = "";
+let facing = "", measured = false;
 function face() { flow.clear(); to.yaw = Math.round(look.yaw / (2 * Math.PI)) * 2 * Math.PI; to.pitch = 0; turn(0, -Math.max(0, on.tall / 2 - (mid - head) * .78) / radius); }
 
 /** Gives every card a size and a place to want. The physics takes it from there. */
@@ -145,6 +145,8 @@ function lay() {
   for (const o of titles) { o.el.ariaHidden = "true"; pool.append(o.el); }
   words(); peek();
   for (const o of bubbles.values()) o.el.classList.toggle("on", o.key === picked);
+  // The strip along the bottom is empty until now, so the first time the room was measured too tall: once more.
+  if (!measured) { measured = true; facing = ""; lay(); }
 }
 let titles: { el: HTMLElement; x: number | undefined; y: number }[] = [];
 let rest: ReturnType<typeof setTimeout> | undefined;
