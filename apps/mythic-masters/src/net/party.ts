@@ -5,7 +5,7 @@
 // The wire is small on purpose: a pose is whole decimetres and a 256th of a turn, and a message carries only the
 // fields that changed since the last one. Nobody sends a frame per frame: SEND_MS apart at most, and nothing at all
 // while you stand still, so a party standing at a campfire costs nothing and lets the room hibernate.
-import { turnToward } from "@rustybuns/util/angle";
+import { Friend } from "@rustybuns/util/friend";
 import { clamp } from "@rustybuns/util";
 import { COLOURS } from "../world/hues.ts";
 import { LEGENDS, type LegendId } from "./event.ts";
@@ -362,7 +362,7 @@ export const decodeServer = (raw: unknown): ServerMsg | null => check(SERVER, ra
 /** One other player as the page draws them: updates in, a smooth place out. */
 export class Ghost {
   pose: Delta = {};
-  private samples: { at: number; x: number; z: number; yaw: number }[] = [];
+  private readonly walk = new Friend(BEHIND_MS, COAST_MS);
   constructor(readonly id: string, public name: string) {}
 
   /** Fold in a delta that arrived at `at` (ms). */
@@ -371,30 +371,16 @@ export class Ghost {
     Object.assign(this.pose, d);
     const p = whole(this.pose);
     if (!p) return;
-    const m = metres(p);
     // A new region is a new place: no gliding across the map from the old one.
-    if (was !== undefined && d.r !== undefined && d.r !== was) this.samples = [];
-    this.samples.push({ at, ...m });
-    if (this.samples.length > 8) this.samples.shift();
+    if (was !== undefined && d.r !== undefined && d.r !== was) this.walk.forget();
+    this.walk.hear(metres(p), at, !!p.m);
   }
 
   /** Where to draw them at `now`: BEHIND_MS in the past between two updates. Past the newest, a friend whose last update
    *  said they stopped stands there; one still moving coasts on a little (a late update), never past COAST_MS. */
   at(now: number): { x: number; z: number; yaw: number; region: number; lead: string; follow: string[]; colour?: number; train: boolean } | null {
-    // (after the newest update: held there if it said they stopped, else coasting COAST_MS on the way they went)
-    const p = whole(this.pose), s = this.samples;
-    if (!p || !s.length) return null;
-    const t = now - BEHIND_MS, last = s[s.length - 1]!;
-    const out = (x: number, z: number, yaw: number) => ({ x, z, yaw, region: p.r, lead: p.l, follow: p.f ? p.f.split(",") : [], colour: p.c, train: p.t === 1 });
-    if (t <= s[0]!.at) return out(s[0]!.x, s[0]!.z, s[0]!.yaw);
-    for (let i = s.length - 1; i > 0; i--) {
-      const a = s[i - 1]!, b = s[i]!;
-      if (t >= a.at && t <= b.at) { const k = (t - a.at) / Math.max(1, b.at - a.at); return out(a.x + (b.x - a.x) * k, a.z + (b.z - a.z) * k, turnToward(a.yaw, b.yaw, k)); }
-    }
-    const prev = s[s.length - 2];
-    if (!p.m || !prev) return out(last.x, last.z, last.yaw);
-    const over = Math.min(t - last.at, COAST_MS), span = Math.max(1, last.at - prev.at);
-    return out(last.x + ((last.x - prev.x) / span) * over, last.z + ((last.z - prev.z) / span) * over, last.yaw);
+    const p = whole(this.pose), here = this.walk.at(now);
+    return p && here && { ...here, region: p.r, lead: p.l, follow: p.f ? p.f.split(",") : [], colour: p.c, train: p.t === 1 };
   }
 }
 
