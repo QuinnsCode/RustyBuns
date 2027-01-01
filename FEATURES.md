@@ -912,16 +912,6 @@ Claude Code is a co-author of almost all of the commits in this repo. Some were 
 
 </details>
 
-### Your agents ask, and the decisions that matter float up
-
-[Bubbling Muck](apps/bubbling-muck/README.md) puts all the decisions that wait for a person in one pool. The ones that hold up the most work become bigger and rise.
-
-<details><summary>More</summary>
-
-An agent adds a decision with one shell command, and can wait for the answer. You tap the bubble and pick a picture. You settle it one time, or make it a rule that agents follow. If you overrule the agents in one area, more of its decisions rise. If you agree with them, those decisions sink. Look at everything, go down through one quest, or look at one level across all quests. All of it is one file on your computer.
-
-</details>
-
 ### Release rings: ship all day, and only good code climbs out
 
 A change merges in minutes, then climbs out through rings (hourly, daily, stable) as each wider test passes. A bad change stops at its ring, is found and is reverted by itself, and `main` never freezes.
