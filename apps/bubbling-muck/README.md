@@ -4,7 +4,7 @@
 
 ## Use it
 
-**What it is:** a stream of what your agents are stuck on. Space is roomy where you look and folds away smaller towards the edge, as in a dream, so far more of them are in sight at once; the furthest are only smoke until you turn to them. Every quest is a band that runs round you and drifts, its forks in the road straight ahead. What presses hardest glows orange. What you look at comes near and clear, its own kind stirs with it, and the rest sinks back into a slow storm of smoke and fire. The more that waits, the further round you the wall goes.
+**What it is:** a stream of what your agents are stuck on. Space is roomy where you look and folds away smaller towards the edge, as in a dream, so far more of them are in sight at once; the furthest are only smoke until you turn to them. Every quest is a band that runs round you and drifts, its forks in the road straight ahead. What presses hardest glows orange. Point at one, or tap it once, and its smoke gathers into a whole cloud a few shades lighter behind the words. What you look at comes near and clear, its own kind stirs with it, and the rest sinks back into a slow storm of smoke and fire. The more that waits, the further round you the wall goes.
 
 **Use:** in `apps/bubbling-muck`, `bun run dev`, then open http://127.0.0.1:4709/ (or `/?sample` for a made-up muck).
 

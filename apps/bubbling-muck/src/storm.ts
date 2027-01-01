@@ -53,16 +53,23 @@ void main() {
   vec2 fray = vec2(noise(vec3(blown * 2., t * .2)), noise(vec3(blown * 2.6 + 7., t * .17))) - .5;
   float streak = noise(vec3(blown * vec2(1.4, 2.6) + vec2(t * .2, 9.), t * .05));
   // Where clouds meet they melt into one: each counts for as much as you are inside it, so nothing has an outline.
-  float sum = 1e-5, heat = 0., near = 0., mark = 0., cold = 0., blow = 0., seed = 0., glow = 0.; vec2 in_ = vec2(0.);
+  float sum = 1e-5, heat = 0., near = 0., mark = 0., cold = 0., blow = 0., seed = 0., glow = 0., whole = 0., wd = 9., wh = 0.; vec2 wq = vec2(0.); vec2 in_ = vec2(0.);
   for (int i = 0; i < n; i++) {
     vec2 q = s - a[i].xy, half_ = a[i].zw; float burst = b[i].w; half_ *= 1. + burst * 1.4;
     if (abs(q.x) > half_.x * 2.3 || abs(q.y) > half_.y * 3.2) continue;
+    float full = floor(abs(b[i].y)) / 50.;
+    if (full > whole) {
+      // Gathered: the same smoke, pulled in to one round heap with a soft, torn edge.
+      vec2 g = (q + (curl * .9 + fray * .35) * half_.y) / (half_ * vec2(1.16, 1.3));
+      whole = full; wq = g; wh = b[i].x;
+      wd = pow(pow(abs(g.x), 2.6) + pow(abs(g.y), 2.6), .385) * (1.16 - .32 * noise(vec3(q / half_.y * 1.5 + b[i].z * 40., t * .05))) + burst;
+    }
     q += (curl * (2.1 + 3. * burst) + fray * vec2(1.3, .6)) * half_.y;
     // Lumps, different on every one: a cloud is a heap of smaller clouds.
     float one = b[i].z * 40., lump = noise(vec3(q / half_.y * vec2(.8, 1.1) + one, t * .06 + one));
     float d = length(q / half_ * vec2(.86, .8)) * (1.38 - .76 * lump) + burst * .5, w1 = exp(-d * 5.5), hot = b[i].x;
-    float on_ = step(1.5, abs(b[i].y));
-    sum += w1; heat += w1 * hot; near += w1 * clamp(abs(b[i].y) - on_, 0., 1.); mark += w1 * on_; cold += w1 * step(b[i].y, -.5); blow += w1 * burst; seed += w1 * one; in_ += w1 * q / half_;
+    float on_ = full;
+    sum += w1; heat += w1 * hot; near += w1 * fract(abs(b[i].y)); mark += w1 * on_; cold += w1 * step(b[i].y, 0.); blow += w1 * burst; seed += w1 * one; in_ += w1 * q / half_;
     glow += hot * exp(-max(d - .7, 0.) * 4.) * (1. - burst);
   }
   float d1 = -log(sum) / 5.5;
@@ -75,16 +82,24 @@ void main() {
     vec3 inside = vec3(.022, .019, .018) + vec3(.07, .062, .06) * swirl * smoothstep(.1, .9, d1) + oil * vec3(.15, .1, .14) * vein * (.4 + .6 * near) + vec3(.2, .185, .17) * vein * smoothstep(.1, -.9, in_.y) * (.4 + .6 * near);
     inside += vec3(.62, .17, .035) * heat * (smoothstep(.1, 1., d1) * (.15 + .95 * swirl) + .06);
     float rim = smoothstep(1.5, .8, d1) * smoothstep(.35, .85, d1), torn = smoothstep(.32, .78, streak) * (.2 + 1.2 * swirl);
-    vec3 edge = mix(vec3(.3, .275, .255), vec3(1., .4, .1), clamp(heat, 0., 1.)) * (.4 + .6 * near) + mark * vec3(.55, .48, .4);
+    vec3 edge = mix(vec3(.3, .275, .255), vec3(1., .4, .1), clamp(heat, 0., 1.)) * (.4 + .6 * near) * (1. - .6 * mark);
     col = mix(col, inside * (1. - .35 * cold), body * .93);
     col += edge * rim * torn * gone * (1. - .5 * cold) + vec3(1., .45, .12) * blow * (1. - blow) * 2. * smoothstep(1.3, .4, d1);
+  }
+  if (whole > 0. && wd < 1.6) {
+    // A few shades lighter than the smoke around it, lit from above, still dark enough behind the words.
+    float roll = cloud(vec3(u * vec2(1.3, 2.2) + curl * 2.6, t * .06 + 5.)), body = smoothstep(1.12, .86, wd) * whole;
+    vec3 lit = vec3(.125, .112, .106) + vec3(.2, .18, .168) * roll * smoothstep(1., -1., wq.y) + vec3(.24, .22, .2) * smoothstep(.5, 1., wd) * roll;
+    lit += vec3(.6, .17, .035) * wh * (smoothstep(.25, 1.05, wd) * (.3 + .8 * roll) + .1);
+    col = mix(col, lit, body * .96);
+    col += mix(vec3(.42, .39, .36), vec3(1., .45, .14), clamp(wh, 0., 1.)) * smoothstep(1.35, .98, wd) * smoothstep(.7, .98, wd) * (.25 + .9 * streak) * .6 * whole;
   }
   col += vec3(.75, .24, .05) * min(glow, 1.4) * .2;
   o = vec4(col + (hash(vec3(gl_FragCoord.xy, 1.)) - .5) / 200., 1.);
 }`;
 
-/** One decision's cloud, in pixels on the screen. `burst`: 0 whole, 1 blown away. */
-export interface Puff { x: number; y: number; w: number; h: number; heat: number; near: number; on: boolean; cold: boolean; seed: number; burst: number }
+/** One decision's cloud, in pixels on the screen. `full`: 0 loose smoke, 1 gathered into a whole cloud. `burst`: 0 whole, 1 blown away. */
+export interface Puff { x: number; y: number; w: number; h: number; heat: number; near: number; full: number; cold: boolean; seed: number; burst: number }
 export interface Storm { draw(o: { puffs: readonly Puff[]; w: number; h: number; mid: number; radius: number; band: number; look: Look; t: number }): void }
 
 /** Null when this browser has no WebGL2: the wall is then plain dark. */
@@ -113,8 +128,9 @@ export function storm(canvas: HTMLCanvasElement): Storm | null {
       gl.uniform2f(at.size, w, h); gl.uniform2f(at.look, look.yaw, look.pitch);
       gl.uniform1f(at.scale, scale); gl.uniform1f(at.mid, mid); gl.uniform1f(at.radius, radius); gl.uniform1f(at.band, band); gl.uniform1f(at.t, t);
       const some = puffs.slice(0, MOST);
-      // `near` carries two more things: 1 on top for the one you picked, and below 0 for one that waits behind another.
-      some.forEach((p, i) => { a.set([p.x, p.y, p.w, p.h], i * 4); b.set([p.heat, p.cold ? -1 - p.near * (p.on ? 1 : 0) : p.near + (p.on ? 1 : 0), p.seed, p.burst], i * 4); });
+      // The second number carries three things: `near` after the point, `full` in fiftieths before it, and below 0 for one
+      // that waits behind another.
+      some.forEach((p, i) => { a.set([p.x, p.y, p.w, p.h], i * 4); b.set([p.heat, (p.cold ? -1 : 1) * (Math.round(p.full * 50) + Math.max(.01, Math.min(.99, p.near))), p.seed, p.burst], i * 4); });
       gl.uniform1i(at.n, some.length); gl.uniform4fv(at.a, a); gl.uniform4fv(at.b, b);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     },

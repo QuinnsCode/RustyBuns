@@ -56,7 +56,7 @@ const lane = (name: string) => { let l = flow.get(name); if (!l) flow.set(name, 
 /** Holds one lane. A finger or a key has no "leaving", so those let go by themselves. */
 const hold = (name: string | null, ms = 0) => { still = name; clearTimeout(letGo); if (ms) letGo = setTimeout(() => { still = null; }, ms); };
 
-interface Bubble { key: string; slot: number; el: HTMLButtonElement; item: Item | null; cold: boolean; near: number; see: { x: number; y: number; size: number }; heat: number; seed: number; tall: number; lane: string; at: number; r: number; x: number; y: number; label: string }
+interface Bubble { key: string; slot: number; el: HTMLButtonElement; item: Item | null; cold: boolean; near: number; full: number; see: { x: number; y: number; size: number }; heat: number; seed: number; tall: number; lane: string; at: number; r: number; x: number; y: number; label: string }
 const bubbles = new Map<string, Bubble>();
 const free = Array.from({ length: MOST }, (_, i) => MOST - 1 - i);
 let settled = false, W = innerWidth, H = innerHeight, mid = 300, even = false, hidden = 0;
@@ -105,7 +105,7 @@ function lay() {
     if (!b) {
       const slot = free.pop();
       if (slot === undefined) break;
-      b = { key: w.key, slot, el: el("button", { type: "button", className: "b" }), item: null, cold: false, near: 0, see: { x: 0, y: 0, size: 0 }, heat: 0, seed: Math.random(), tall: 35, lane: row, at, r, x, y, label: "" };
+      b = { key: w.key, slot, el: el("button", { type: "button", className: "b" }), item: null, cold: false, near: 0, full: 0, see: { x: 0, y: 0, size: 0 }, heat: 0, seed: Math.random(), tall: 35, lane: row, at, r, x, y, label: "" };
       const me = b;
       // A mouse points, then clicks. A finger has no pointing: its first tap picks, its second opens.
       let first = false;
@@ -293,16 +293,18 @@ function frame(now: number) {
   for (const b of bubbles.values()) {
     const p = sim.at(b.slot);
     b.near += (clear(b) - b.near) * (1 - Math.exp(-dt * 5));
+    // The one you are on gathers into a whole cloud, and comes apart again when you move on.
+    b.full += ((b.key === picked ? 1 : 0) - b.full) * (1 - Math.exp(-dt * 6));
     // Each one floats by itself, a little nearer and a little further, like breath.
     const s = place(p.x + 7 * Math.sin(t * .31 + b.seed * 40), p.y + 5 * Math.sin(t * .23 + b.seed * 70), look, eye, swirl), breath = 1 + .045 * Math.sin(t * .4 + b.seed * 90);
-    b.see = { ...s, size: (s.size * breath * Math.min(1, p.r / b.r)) / (1.16 - .16 * b.near) };
+    b.see = { ...s, size: (s.size * breath * Math.min(1, p.r / b.r)) / (1.16 - .16 * b.near) * (1 + .1 * b.full) };
     show(b.el, b.see, b.near);
   }
   for (const o of titles) show(o.el, place(look.yaw * radius, o.y, look, eye, swirl), 1);
   // Smoke is slow: every second picture is enough.
   if (!sky || !(even = !even)) return;
   while (bursts[0] && now - bursts[0].born > 900) bursts.shift();
-  const puff = (b: Bubble, burst: number): Puff => ({ x: b.see.x + W / 2, y: b.see.y + mid, w: b.r * WIDE * b.see.size, h: b.tall * b.see.size, heat: b.heat, near: b.near, on: b.key === picked, cold: b.cold, seed: b.seed, burst });
+  const puff = (b: Bubble, burst: number): Puff => ({ x: b.see.x + W / 2, y: b.see.y + mid, w: b.r * WIDE * b.see.size, h: b.tall * b.see.size, heat: b.heat, near: b.near, full: b.full, cold: b.cold, seed: b.seed, burst });
   const puffs = [...bursts.map((o) => puff(o.b, Math.min(1, (now - o.born) / 900))), ...bubbles.values().filter((b) => b.see.size > .06).map((b) => puff(b, 0))];
   sky.draw({ w: W, h: H, mid, radius, band: on.tall / 2 / radius, look, t, puffs });
 }
