@@ -16,7 +16,8 @@
 - **Look high or low:** Big picture is one card for each quest. Every decision is all of them.
 - **Look down or across:** pick a quest to go down through it, direction to detail. Pick a level to see it across every quest.
 - **Font** has 16 open-license fonts, code fonts first.
-- **Keys:** arrows walk from card to card, V turns columns into rows and back, Enter dives in. In it, 1 to 4 pick, N steers now, R makes a rule, S sinks. Esc goes back up. Cmd+K has the rest.
+- **Keys:** arrows walk from card to card, V turns columns into rows and back, Enter dives in. In it, 1 to 4 pick, N steers now, R makes a rule, S sinks. Esc goes back up.
+- **Cmd+K has all of it** (on a phone, the button in the top corner): open a decision by its id or its words, the next card each way, each quest and level, the font, full screen, what you steered and undoing the last one. Over an open decision it also has its answers, Steer now, Make it a rule, Sink it and Close.
 
 ## Agents
 
@@ -33,6 +34,8 @@ bun run muck rules             # what was settled for good: read this before ask
 Use the same `id` to change one. If the question or what an answer says changes after the person answered, it comes back up as waiting and shows what they said before.
 
 The page and the command never offer an agent a way to answer. That is a habit, not a lock: the file is plain text on your computer, so an agent with a shell could write an answer into it.
+
+An agent in your browser has the same menu over WebMCP: `muck_state`, `muck_open`, `muck_quest_…`, `muck_level_…` and the rest of what looks or moves the view. Answering, steering, making a rule, sinking, closing and undoing refuse unless you pressed them yourself, and while you have a decision open an agent can't swap it for another.
 
 ## What makes one rise
 

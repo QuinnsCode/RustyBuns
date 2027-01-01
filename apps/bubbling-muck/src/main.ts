@@ -1,7 +1,8 @@
 // The page: reads the muck, gives each waiting decision a cell in its quest's stream, and lets the Blood physics move them.
 // On `bun run dev` the muck is the file on your disk. A built page (or ?sample) has a made-up one and saves nothing.
-import { addCommands } from "@rustybuns/util/commands";
-import { arr, obj } from "@rustybuns/util/guard";
+import { addCommands, buttonCommand, type Command, type Via } from "@rustybuns/util/commands";
+import { arr, obj, str } from "@rustybuns/util/guard";
+import { esc } from "@rustybuns/util";
 import { getJson } from "@rustybuns/util/http";
 import { mountPalette } from "@rustybuns/util/palette";
 import { Steps } from "@rustybuns/util/steps";
@@ -65,6 +66,9 @@ let settled = false, W = innerWidth, H = innerHeight, mid = 300, head = 60, floo
 const waiting = () => muck.items.filter((i) => i.state === "waiting");
 const areas = () => [...new Set(log.flatMap((h) => (h.do === "add" ? [h.d.area] : [])))];
 const shown = () => waiting().filter((i) => (!view.area || i.d.area === view.area) && (!view.level || i.d.level === view.level));
+
+/** Looks another way: every button, key and command that changes the view comes through here. */
+const see = (next: Partial<typeof view>) => { Object.assign(view, next); lay(); };
 
 /** Half the width a question needs to stand in two or three lines. A long one makes a long cloud, a short one a small puff. */
 const span = (q: string, fork: boolean, answers: number) => Math.max(66, answers * 33 + 10, Math.min(112, (Math.max(11, q.length / 2.5) * 7.4) / 2 + 24)) * (fork ? 1.22 : 1);
@@ -255,31 +259,55 @@ function open(i: Item, from?: { x: number; y: number }) {
   openCard(card, i, { muck, act, say: made ? "Sample decisions. Nothing here is saved or sent." : "Saved on this computer. Agents hear it from `bun run muck wait` or `answers`.", ...(from ? { from } : {}) });
 }
 function press(b: Bubble) {
-  if (!b.item) { Object.assign(view, { high: false, area: b.key.slice(6) }); return lay(); }
+  if (!b.item) return see({ high: false, area: b.key.slice(6) });
   choose(b.key);
-  const up = b.cold ? muck.items.find((i) => i.d.id === b.item?.d.after?.id) : b.item;
-  if (up) open(up, sim.at(b.slot));
+  enter(b.item, sim.at(b.slot));
+}
+/** Opens a decision, or the one it waits behind. */
+function enter(i: Item, from?: { x: number; y: number }) {
+  const up = i.state === "behind" ? muck.items.find((x) => x.d.id === i.d.after?.id) : i;
+  if (up) open(up, from);
 }
 function dive() { const b = picked && bubbles.get(picked); if (b) press(b); }
+const undo = (id: string) => void act({ do: "undo", id, at: Date.now() });
 let toastT: ReturnType<typeof setTimeout> | undefined;
-function toast(words: string, undo: string | null) {
+function toast(words: string, id: string | null) {
   const t = $("toast");
-  t.replaceChildren(words, ...(undo ? [el("button", { type: "button", textContent: "Undo", onclick: () => void act({ do: "undo", id: undo, at: Date.now() }) })] : []));
+  t.replaceChildren(words, ...(id ? [el("button", { type: "button", textContent: "Undo", onclick: () => undo(id) })] : []));
   t.hidden = false;
   clearTimeout(toastT);
   toastT = setTimeout(() => { t.hidden = true; }, 7000);
 }
 
+const capital = (s: string) => `${s[0]!.toUpperCase()}${s.slice(1)}`;
+/** A command for each quest. They come and go with the quests. */
+let questsNow = "", dropQuests = () => {};
+function questCommands() {
+  const all = areas(), now = JSON.stringify(all);
+  if (now === questsNow) return;
+  questsNow = now;
+  dropQuests();
+  const used = new Set<string>();
+  dropQuests = addCommands([{ name: "muck_quest_all", title: "Quest: all of them", group: "Quests", description: "Shows every quest.", execute: () => see({ area: null }) }, ...all.map((area, i) => {
+    let slug = area.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
+    // Two quests may come out the same, or as nothing at all.
+    if (!slug || slug === "all" || used.has(slug)) slug = `${slug || "quest"}_${i + 1}`;
+    used.add(slug);
+    return { name: `muck_quest_${slug}`, title: `Quest: ${area}`, group: "Quests", description: `Goes down through the quest "${area}", from direction to detail.`, execute: () => see({ area, high: false }) };
+  })]);
+}
+
 function words() {
   const n = waiting().length, forks = waiting().filter((i) => i.fork).length;
   $("count").textContent = !n ? "" : forks ? `${forks} ${forks === 1 ? "fork" : "forks"} in the road. ${n - forks} small ones trickle after.` : `${n} small ones. No fork in the road.`;
-  const row = (id: string, items: [string, boolean, () => void][]) => $(id).replaceChildren(...items.map(([textContent, on, go]) => { const b = el("button", { type: "button", textContent, onclick: () => { go(); lay(); } }); b.setAttribute("aria-pressed", String(on)); return b; }));
+  const row = (id: string, items: [string, boolean, Partial<typeof view>][]) => $(id).replaceChildren(...items.map(([textContent, on, next]) => { const b = el("button", { type: "button", textContent, onclick: () => see(next) }); b.setAttribute("aria-pressed", String(on)); return b; }));
   const inLevel = (l: Level | null) => waiting().filter((i) => (!view.area || i.d.area === view.area) && (!l || i.d.level === l)).length;
-  row("height", [["Every decision", !view.high, () => { view.high = false; }], ["Big picture", view.high, () => { view.high = !view.high; view.area = null; }]]);
+  row("height", [["Every decision", !view.high, { high: false }], ["Big picture", view.high, { high: !view.high, area: null }]]);
   $("rows").textContent = view.rows ? "Columns" : "Rows";
   $("rows").title = view.rows ? "Stand each quest up as a column" : "Lay each quest down as a row";
-  row("levels", [["All levels", !view.level, () => { view.level = null; }], ...LEVELS.map((l): [string, boolean, () => void] => [`${l[0]!.toUpperCase()}${l.slice(1)} ${inLevel(l)}`, view.level === l, () => { view.level = view.level === l ? null : l; }])]);
-  row("areas", [["All quests", !view.area, () => { view.area = null; }], ...areas().map((a): [string, boolean, () => void] => [a, view.area === a, () => { view.area = view.area === a ? null : a; view.high = false; }])]);
+  row("levels", [["All levels", !view.level, { level: null }], ...LEVELS.map((l): [string, boolean, Partial<typeof view>] => [`${capital(l)} ${inLevel(l)}`, view.level === l, { level: view.level === l ? null : l }])]);
+  row("areas", [["All quests", !view.area, { area: null }], ...areas().map((a): [string, boolean, Partial<typeof view>] => [a, view.area === a, { area: view.area === a ? null : a, high: false }])]);
+  questCommands();
   $("where").textContent = [hidden > 0 ? `${hidden} more don't fit: pick a quest.` : "", made ? "Sample decisions: nothing is saved or sent." : ""].filter(Boolean).join(" ");
   $("log-b").textContent = `Steered ${muck.items.filter((i) => i.steer).length}`;
   document.getElementById("empty")?.remove();
@@ -325,7 +353,7 @@ function frame(now: number) {
   if (!sky || !(even = !even)) return;
   while (bursts[0] && now - bursts[0].born > 900) bursts.shift();
   const puff = (b: Bubble, burst: number): Puff => ({ x: b.see.x + W / 2, y: b.see.y + mid, w: b.r * WIDE * b.see.size, h: b.tall * b.see.size, heat: b.heat, near: b.near, full: b.full, cold: b.cold, seed: b.seed, burst });
-  const puffs = [...bursts.map((o) => puff(o.b, Math.min(1, (now - o.born) / 900))), ...bubbles.values().filter((b) => b.see.size > .06).map((b) => puff(b, 0))];
+  const puffs = [...bursts.map((o) => puff(o.b, Math.min(1, (now - o.born) / 900))), ...[...bubbles.values()].flatMap((b) => (b.see.size > .06 ? [puff(b, 0)] : []))];
   sky.draw({ w: W, h: H, mid, radius, band: on.tall / 2 / radius, look, t, puffs });
 }
 
@@ -334,11 +362,19 @@ function frame(now: number) {
 const pick = $<HTMLSelectElement>("font");
 for (const kind of new Set(FONTS.map((f) => f.kind))) pick.append(el("optgroup", { label: kind }, ...FONTS.filter((f) => f.kind === kind).map((f) => el("option", { value: f.name }, f.name))));
 pick.value = font.name;
-pick.onchange = () => { font = FONTS.find((f) => f.name === pick.value) ?? FONTS[0]; void useFont(font).then(lay); };
+const fontCalled = (words: string) => { const w = words.trim().toLowerCase(); return FONTS.find((f) => f.name.toLowerCase() === w) ?? FONTS.find((f) => f.name.toLowerCase().includes(w)); };
+async function wear(words: string) {
+  const f = fontCalled(words);
+  if (!f) throw new Error(`No font "${words}". There are: ${FONTS.map((x) => x.name).join(", ")}`);
+  font = f; pick.value = f.name;
+  await useFont(f);
+  lay();
+}
+pick.onchange = () => void wear(pick.value);
 $("peek").onclick = dive;
 const full = () => void (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => toast("This browser keeps the page in its window.", null));
 $("full").onclick = full;
-const flip = () => { view.rows = !view.rows; view.high = false; lay(); };
+const flip = () => see({ rows: !view.rows, high: false });
 $("rows").onclick = flip;
 $("full").hidden = !document.fullscreenEnabled;
 /** Scrolling turns your head. So does taking hold of the wall and pulling it. */
@@ -389,20 +425,79 @@ window.addEventListener("keydown", (e) => {
   if (e.key === "f") full();
   if (e.key === "v") flip();
   if (e.key === "Enter" && !(e.target instanceof HTMLButtonElement)) { e.preventDefault(); dive(); }
-  if (e.key === "Escape" && (view.area || view.level || view.high)) { Object.assign(view, { high: false, area: null, level: null }); lay(); }
+  if (e.key === "Escape" && (view.area || view.level || view.high)) see({ high: false, area: null, level: null });
 });
 const state = () => ({ sample: made, view: { ...view }, font: font.name, picked, look: { ...look }, lanes: on.lanes.map((l) => ({ name: l.name, drift: Math.round(lane(l.name).drift), held: still === l.name })), waiting: shown().map((i) => ({ id: i.d.id, area: i.d.area, level: i.d.level, press: Number(i.press.toFixed(3)), because: i.because })), bubbles: [...bubbles.values()].map((b) => { const p = sim.at(b.slot); return { key: b.key, x: Math.round(p.x), y: Math.round(p.y), r: Math.round(p.r) }; }) });
-// An agent may read the muck and move the view. Only a person's own hands steer.
+
+// ---- the menu (Cmd+K), which is also what an agent in the browser may call
+//
+// An agent may read the muck and move the view. Only a person's own press settles anything, or touches the card they have open.
+
+/** For a person only. `agent: false` keeps it from WebMCP, but window.__commands reaches every command, so it also asks who pressed. */
+const person = (c: Command): Command => ({
+  ...c, agent: false,
+  get title() { return c.title; },
+  get palette() { return c.palette !== false; },
+  execute: (args, via) => { if (via !== "palette") throw new Error("Only the person at the page can do this. Open the decision with muck_open, and they answer it."); return c.execute(args, via); },
+});
+/** An agent doesn't pull a card away from the person who is answering it. */
+const unlessOpen = (via: Via) => { if (via === "agent" && card.open) throw new Error("The person has a decision open. Try again when they have closed it."); };
+/** Presses a button of the open card, so it is in the menu only while that button can be pressed. */
+const inCard = (name: string, title: string, button: string, description: string, keys?: string) => person(buttonCommand(`#card[open] ${button}`, { name, title, group: "This decision", description, ...(keys ? { keys } : {}) }));
+const answer = (n: number) => {
+  const tile = `.tile:nth-child(${n})`, c = inCard(`muck_answer_${n}`, `Answer ${n}`, `${tile}[aria-pressed=false]`, "Picks this answer. Nothing is settled until you steer.", String(n));
+  return Object.defineProperty(c, "title", { get: () => [`Answer ${n}`, document.querySelector(`#card ${tile} b`)?.textContent].filter(Boolean).join(": ") });
+};
+
+/** The one you steered last. */
+const lastSteered = () => muck.items.flatMap((i) => (i.steer ? [{ id: i.d.id, at: i.steer.at }] : [])).sort((a, b) => b.at - a.at)[0];
+/** A waiting decision by its id, or the most pressing one with all these words in it. */
+function called(words: string): Item | undefined {
+  const all = muck.items.filter((i) => i.state === "waiting" || i.state === "behind"), parts = words.toLowerCase().split(/\s+/).filter(Boolean);
+  return all.find((i) => i.d.id === words.trim()) ?? all.find((i) => { const has = `${i.d.id} ${i.d.area} ${i.d.short} ${i.d.q}`.toLowerCase(); return parts.length > 0 && parts.every((p) => has.includes(p)); });
+}
+const Which = obj({ decision: str(200, { min: 1 }) }), Face = obj({ font: str(60, { min: 1 }) });
+const step = (dx: number, dy: number) => () => { walk(dx, dy); return { picked }; };
+
 addCommands([
+  ...[1, 2, 3, 4].map(answer),
+  inCard("muck_steer_now", "Steer now", ".go:not(.rule)", "Settles this decision with your answer, this once.", "N"),
+  inCard("muck_make_rule", "Make it a rule", ".go.rule", "Settles it, and tells agents not to ask again about ones like it.", "R"),
+  inCard("muck_sink", "Sink it", ".acts .quiet", "Pushes this decision down for later.", "S"),
+  inCard("muck_close", "Close the decision", ".x", "Closes it. What you wrote is kept.", "Esc"),
+
   { name: "muck_state", title: "What is in the muck", group: "Muck", description: "What waits for the person, most pressing first, and where each cell is.", annotations: { readOnlyHint: true }, execute: state },
-  { name: "muck_dive", title: "Dive into the one picked", group: "Muck", keys: "Enter", description: "Opens the picked decision for the person to answer.", execute: dive },
-  { name: "muck_log", title: "What I steered", group: "Muck", description: "Opens the list of answers and rules, each with Undo.", execute: () => openLog(logBox, muck, act) },
+  { name: "muck_open", title: "Open a decision", group: "Muck", ask: "Its id, or words from the question", description: "Opens one waiting decision for the person to answer, by its id or by words from it.",
+    inputSchema: { type: "object", properties: { decision: { type: "string", description: "An id from muck_state, or words from the question" } }, required: ["decision"] },
+    preview: (line) => { const i = called(line); return i ? { html: esc(i.d.q) } : { html: "Nothing waiting has those words", bad: true }; },
+    execute: (args, via) => {
+      unlessOpen(via);
+      const { decision } = Which(args), i = called(decision), b = i && bubbles.get(i.d.id);
+      if (!i) throw new Error(`Nothing waiting matches "${decision}". muck_state lists what waits.`);
+      if (b) press(b); else enter(i);
+      return { opened: i.d.id };
+    } },
+  { name: "muck_dive", title: "Dive into the one picked", group: "Muck", keys: "Enter", description: "Opens the picked decision for the person to answer.", execute: (_args, via) => { unlessOpen(via); dive(); } },
+  { name: "muck_next", title: "Next card, down", group: "Muck", keys: "↓", description: "Picks the next card down. Answers with the one picked.", execute: step(0, 1) },
+  { name: "muck_previous", title: "Previous card, up", group: "Muck", keys: "↑", description: "Picks the card above. Answers with the one picked.", execute: step(0, -1) },
+  { name: "muck_right", title: "Card to the right", group: "Muck", keys: "→", description: "Picks the card to the right. Answers with the one picked.", execute: step(1, 0) },
+  { name: "muck_left", title: "Card to the left", group: "Muck", keys: "←", description: "Picks the card to the left. Answers with the one picked.", execute: step(-1, 0) },
+  { name: "muck_log", title: "What I steered", group: "Muck", description: "Opens the list of answers and rules, each with Undo.", execute: (_args, via) => { unlessOpen(via); if (!logBox.open) openLog(logBox, muck, act); } },
+  person({ name: "muck_undo", title: "Undo the last one I steered", group: "Muck", description: "Takes back your last answer or rule. It waits on you again.", get palette() { return !!lastSteered(); }, execute: () => { const last = lastSteered(); logBox.close(); if (last) undo(last.id); } }),
+  ...(made ? [] : [{ name: "muck_sample", title: "See one full of made-up decisions", group: "Muck", description: "Loads the sample muck. Nothing in it is saved or sent.", execute: (_args: unknown, via: Via) => { unlessOpen(via); location.assign("?sample"); } }]),
+
   { name: "muck_full", title: "Full screen", group: "Look", keys: "F", description: "Fills the screen, or goes back to the window.", execute: full },
   { name: "muck_rows", title: "Columns or rows", group: "Look", keys: "V", description: "Stands each quest up as a column, or lays it down as a row.", execute: flip },
-  { name: "muck_high", title: "Big picture: one cell for each quest", group: "Look", description: "Shows one cell for each quest.", execute: () => { Object.assign(view, { high: true, area: null }); lay(); } },
-  { name: "muck_all", title: "Every decision", group: "Look", keys: "Esc", description: "Shows every decision, across all quests and levels.", execute: () => { Object.assign(view, { high: false, area: null, level: null }); lay(); } },
+  { name: "muck_high", title: "Big picture: one cell for each quest", group: "Look", description: "Shows one cell for each quest.", execute: () => see({ high: true, area: null }) },
+  { name: "muck_all", title: "Every decision", group: "Look", keys: "Esc", description: "Shows every decision, across all quests and levels.", execute: () => see({ high: false, area: null, level: null }) },
+  { name: "muck_font", title: "Change the font", group: "Look", ask: "A font's name, such as JetBrains Mono", description: "Sets the page in another open-license font.",
+    inputSchema: { type: "object", properties: { font: { type: "string", enum: FONTS.map((f) => f.name) } }, required: ["font"] },
+    preview: (line) => { const f = fontCalled(line); return f ? { html: esc(f.name) } : { html: "No font by that name", bad: true }; },
+    execute: (args) => wear(Face(args).font) },
+  { name: "muck_level_all", title: "Level: all of them", group: "Look", description: "Shows decisions of every level.", execute: () => see({ level: null }) },
+  ...LEVELS.map((level) => ({ name: `muck_level_${level}`, title: `Level: ${capital(level)}`, group: "Look", description: `Shows only the ${level} decisions, across every quest in view.`, execute: () => see({ level }) })),
 ]);
-mountPalette();
+mountPalette({ button: true, foot: "An agent in the browser can look and move the view. Only you can answer." });
 declare global { interface Window { bubblingMuck: { state: typeof state } } }
 window.bubblingMuck = { state };
 
