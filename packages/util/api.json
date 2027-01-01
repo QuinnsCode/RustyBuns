@@ -8,7 +8,7 @@
   ],
   "web": [
     "dom", "sound", "keys", "commands", "palette", "director", "memories", "morph", "skin", "eqosys", "lobby", "guest-panel", "spaces",
-    "voice", "qlave-call", "quality", "report", "tutorial", "vault", "play"
+    "voice", "qlave-call", "quality", "report", "tutorial", "vault", "play", "dread"
   ],
   "server": ["copy", "room", "seats", "matchmaker", "limits", "protocol", "privacy", "codemode", "stripe", "secrets", "supervise", "mail", "mail-in", "codesplitter-site"]
 }

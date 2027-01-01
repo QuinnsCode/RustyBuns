@@ -36,6 +36,7 @@
     "./credits": "./src/credits.ts",
     "./decide": "./src/decide.ts",
     "./dexter": "./src/dexter.ts",
+    "./dread": "./src/dread.ts",
     "./director": "./src/director.ts",
     "./dmath": "./src/dmath.ts",
     "./dom": "./src/dom.ts",
