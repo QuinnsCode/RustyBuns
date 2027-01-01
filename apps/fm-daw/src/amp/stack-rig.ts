@@ -4,7 +4,7 @@
 // page, so an amp with one inside is cut open at its loop: a rig up to the plugin, the plugin, and a rig from there on. Numbers only: the page's
 // pump (src/ui/stack-pump.ts), the engine's load and the bounce all read their stacks from here.
 import { guitarSettings } from "../guitar.ts";
-import type { AmpDevice, PedalsDevice, Stacked, WebDevice } from "../stack.ts";
+import type { AmpDevice, PedalsDevice, StackDevice, Stacked, WebDevice } from "../stack.ts";
 import type { AmpSettings, ChainSlot } from "./messages.ts";
 import { boardSlots } from "./pedals.ts";
 
@@ -72,6 +72,14 @@ const frontOf = (t: Stacked, list: readonly Segment[]): Segment | undefined => {
 export function frontRig(t: Stacked): AmpSettings | null {
   const front = frontOf(t, segments(t));
   return front?.kind === "rig" ? front.settings : null;
+}
+const DRY = guitarSettings(undefined), guitarRigs = new WeakMap<readonly StackDevice[], AmpSettings>();
+/** What a guitar plugged into a track meets first: its stack's front rig, or straight through. The rest is `pageStack({ stack })`. Asked every frame, so kept by stack. */
+export function guitarRig(stack: StackDevice[] | undefined): AmpSettings {
+  if (!stack) return DRY;
+  let rig = guitarRigs.get(stack);
+  if (!rig) guitarRigs.set(stack, (rig = frontRig({ stack }) ?? DRY));
+  return rig;
 }
 /** What the page plays, in order: all but the front rig. None on a desktop plugin's track, whose sound isn't in the page. */
 export function pageStack(t: Stacked): Segment[] {

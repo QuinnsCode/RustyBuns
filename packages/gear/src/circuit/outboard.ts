@@ -88,11 +88,25 @@ export class OptoLeveler implements Machine {
   get reduction(): number { return 20 * Math.log10(this.gain); }
   run(x: number): number {
     const y = x * this.gain;
+    this.see(Math.abs(y));
+    return this.tube(y);
+  }
+  /** One cell for both sides, lit by the louder: they come down together, so the sound doesn't lean. */
+  pair(right: Machine, l: Float64Array, r: Float64Array, n: number): void {
+    if (!(right instanceof OptoLeveler)) return;
+    for (let s = 0; s < n; s++) {
+      const a = l[s] * this.gain, b = r[s] * this.gain;
+      this.see(Math.max(Math.abs(a), Math.abs(b)));
+      l[s] = this.tube(a); r[s] = right.tube(b);
+    }
+  }
+  /** What the panel does with an output this loud, and the cell with its light. */
+  private see(loud: number): void {
     // The panel stays dark until its driver passes its knee, and can only get so bright.
-    const over = Math.max(0, Math.abs(y) * this.side - 1), light = over / (8 + over);
+    const over = Math.max(0, loud * this.side - 1), light = over / (8 + over);
     this.quick += (light - this.quick) * (light > this.quick ? this.rise : this.fall);
     this.slow += (this.quick - this.slow) / (this.sr * (this.quick > this.slow ? 0.4 : 0.5 + 12 * this.slow));
     this.gain = 1 / (1 + AHEAD * (1 / DARK + (0.5 * this.quick + 0.5 * this.slow) ** GAMMA / LIT));
-    return this.dc.run(2 * lopsided((y * this.makeup) / 2, 0.15));
   }
+  private tube(y: number): number { return this.dc.run(2 * lopsided((y * this.makeup) / 2, 0.15)); }
 }

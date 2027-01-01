@@ -20,14 +20,14 @@ export const page: TourPage = {
       id: "sign-in", kicker: "One sign-in", title: "Most doors are already open", figure: "room-map", set: { lane: "locked" },
       say: [
         "Nearly everything opens with no account at all: the lessons, the amps, the desk, the decks, the speakers and the planner.",
-        "Two doors have a lock: the Playground and Live Show. Those are rooms you share with other people, so they need to know who you are. Tap Show signed in and both open at once.",
+        "Two apps have a lock: the Lobby and Live Show. Those are rooms you share with other people, so they need to know who you are. Tap Show signed in and both open at once.",
       ],
       why: "You sign in with eqosys, one account for every app here. The room checks your pass, so friends see your name and your character, not a stranger.",
     },
     {
-      id: "green-room", kicker: "The Green Room", title: "Your own front door, on every screen", figure: "green-column",
+      id: "green-room", kicker: "The Green Room", title: "Your own home, on every screen", figure: "green-column",
       say: [
-        "Signed in, the front door becomes the Green Room: every app in one column, your favourites on top, the last ten you opened under them.",
+        "Signed in, you land in the Green Room: every app in one column, your favourites on top, the last ten you opened under them.",
         "Tap an app on the phone and watch it come up first under Recent on the laptop too. Switch to Stars it and star one.",
       ],
       why: "Your layout is kept on your account, not in one browser. Sign in on a new screen and your column is already there.",
@@ -68,8 +68,8 @@ export const page: TourPage = {
     "Teachers who want a class to learn signed out and jam signed in.",
   ],
   tryIt: {
-    name: "Open the front door",
+    name: "Start on the landing page",
     href: DOOR,
-    say: "Open the front door and try anything signed out. When you want a room with friends, sign in once with eqosys and you land in the Green Room.",
+    say: "Start there and try anything signed out. When you want a room with friends, sign in once with eqosys and you land in the Green Room.",
   },
 };

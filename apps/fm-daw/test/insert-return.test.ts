@@ -31,7 +31,7 @@ function live(p: Project, t: number, seconds: number, v: number, quietAfter: num
   const blocks = Math.round((seconds * SR) / BLOCK), out = new Float32Array(2 * blocks * BLOCK);
   for (let b = 0; b < blocks; b++) {
     const on = b * BLOCK < quietAfter * SR, back = Array.from({ length: 2 * TRACKS }, (_, c) => new Float32Array(BLOCK).fill(on && (c >> 1) === t ? v : 0));
-    const L = new Float32Array(BLOCK), R = new Float32Array(BLOCK), fx = Array.from({ length: TRACKS }, () => new Float32Array(BLOCK));
+    const L = new Float32Array(BLOCK), R = new Float32Array(BLOCK), fx = Array.from({ length: 2 * TRACKS }, () => new Float32Array(BLOCK));
     proc.process([[new Float32Array(BLOCK)], [], [], [], back], [[L, R], fx]);
     for (let f = 0; f < BLOCK; f++) { out[2 * (b * BLOCK + f)] = L[f]; out[2 * (b * BLOCK + f) + 1] = R[f]; }
   }
@@ -70,7 +70,7 @@ test("a bounce plays an FM track through its effect: Gain at 0.5 halves it, and 
   const left = await mix(alone(T, -1, 0), 1);
   expect(rms(left, 1, from, to)).toBeLessThan(heard * 0.05);                 // panned hard left after the effect
   // an effect that won't play: named, and the track goes in dry
-  const none = await bounceInserts(p, SR, frames, async () => new Map([[T, new Float32Array(frames)]]), null);
-  expect(none.missed).toEqual(["Gain (web) (a web effect plays in FM DAW's own page)"]);
+  const none = await bounceInserts(p, SR, frames, async () => new Map([[T, new Float32Array(2 * frames)]]), null);
+  expect(none.missed).toEqual(["Gain (web) (a web effect plays in QDAW's own page)"]);
   expect(rms(renderProject(new TsEngine(SR), p, SR, secs, 0.5, undefined, undefined, null, { back: (t) => none.back.get(t) }), 0, from, to) / heard).toBeCloseTo(1, 2);
 });

@@ -9,6 +9,7 @@ import { ROSTER } from "../roster.ts";
 import { FACTION } from "../factions/engine.ts";
 import { BELIEVERS } from "../believers.ts";
 import { POCKETS } from "../pockets.ts";
+import { caveOf } from "../world/caves.ts";
 import { HUNTS } from "../world/hunts.ts";
 import { POIS } from "../world/poi.ts";
 import { KINDS, Story, WANTS, type Kind, type Placed, type Story as StoryT } from "./model.ts";
@@ -41,6 +42,7 @@ export function resolve(at: string): Where | undefined {
       return h && { region: h.n, level: h.level, label: h.title };
     }
     case "believers": { const b = BELIEVERS.groups.find((x) => x.id === rest); return b && { region: b.n, label: b.name }; }
+    case "cave": { const c = caveOf(nums[0]!); return c && { region: c.n, level: sectionLevel(c.n, SECTIONS - 1), label: c.name }; }
     case "lair": { const p = POCKETS[rest]; const g = p && REGIONS.find((r) => r.id === p.region); return g && { region: g.n, label: p.name }; }
   }
   return undefined;

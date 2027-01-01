@@ -33,7 +33,7 @@ test.skipIf(!hasChrome)("a guest joins an event by its link or code from the doo
     for (const [entry, says] of [["tuesday", /isn't a code/], ["https://example.com/jam.html?room=a-b", /another site/], [`${vite.url}speakers.html`, /doesn't open a room/]] as const) {
       await join(entry);
       expect(await why()).toMatch(says);
-      expect(await page<string>("location.pathname")).toBe("/door.html");
+      expect(await page<string>("location.pathname")).toBe("/");
       await page(`document.querySelector("#join .back").click()`);
     }
     // the link, then the code alone: the event's room each time

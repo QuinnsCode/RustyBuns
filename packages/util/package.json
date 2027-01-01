@@ -25,10 +25,12 @@
   "exports": {
     ".": "./src/index.ts",
     "./avatar": "./src/avatar.ts",
+    "./bm25": "./src/bm25.ts",
     "./board": "./src/board.ts",
     "./bytes": "./src/bytes.ts",
     "./codemode": "./src/codemode.ts",
     "./commands": "./src/commands.ts",
+    "./compendium": "./src/compendium.ts",
     "./connectors": "./src/connectors.ts",
     "./copy": "./src/copy.ts",
     "./credits": "./src/credits.ts",
@@ -55,6 +57,7 @@
     "./matchmaker": "./src/matchmaker.ts",
     "./mcp": "./src/mcp.ts",
     "./memories": "./src/memories.ts",
+    "./near": "./src/near.ts",
     "./ntfy": "./src/ntfy.ts",
     "./overlap": "./src/overlap.ts",
     "./party-rules": "./src/party-rules.ts",
@@ -71,6 +74,8 @@
     "./seats": "./src/seats.ts",
     "./skin": "./src/skin.ts",
     "./socket": "./src/socket.ts",
+    "./steps": "./src/steps.ts",
+    "./sound": "./src/sound.ts",
     "./stripe": "./src/stripe.ts",
     "./supervise": "./src/supervise.ts",
     "./token": "./src/token.ts",
@@ -81,7 +86,8 @@
     "./voice": "./src/voice.ts",
     "./wasm-shared": "./src/wasm-shared.ts",
     "./zone": "./src/zone.ts",
-    "./lab/*": "./src/lab/*.ts"
+    "./lab/*": "./src/lab/*.ts",
+    "./*": "./src/*.ts"
   },
   "files": [
     "src"

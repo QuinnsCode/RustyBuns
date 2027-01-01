@@ -5,7 +5,7 @@
 import * as THREE from "three";
 import "./arrange.css";
 import { icon } from "../amp/icons.ts";
-import { ADDABLES, MAX_ADDED, type Added } from "./addables.ts";
+import { ADDABLES, type Added } from "./addables.ts";
 import { copied, nextTurn, posed, poseOf, samePose, settle, type Bounds, type Pose } from "./arrange-plan.ts";
 
 export interface ArrangeDeps {
@@ -20,6 +20,9 @@ export interface ArrangeDeps {
   barred(): string | null;
   /** The room holds these now, for everyone in it. */
   change(list: Added[]): void;
+  /** Take back the last thing you did here that still stands: why not, or null. */
+  undo(): string | null;
+  undoable(): boolean;
   /** Open the shop, the next thing going in here. */
   addAt(at: [number, number]): void;
   /** Change the place itself (build-mode.ts), or null when it isn't yours to change. */
@@ -123,7 +126,7 @@ export function mountArrange(d: ArrangeDeps) {
   }
 
   function draw() {
-    const a = thing(), rebuild = spot ? d.rebuild() : null;
+    const a = thing(), rebuild = spot ? d.rebuild() : null, undoes = d.undoable() ? [act("Undo (Cmd or Ctrl Z)", "undo-2", "undo", undo)] : [];
     bar.hidden = !a && !spot && !gone;
     bar.setAttribute("aria-label", a ? ADDABLES[a.id].name : spot ? "This spot" : "Removed");
     bar.replaceChildren(...(a ? [
@@ -132,9 +135,11 @@ export function mountArrange(d: ArrangeDeps) {
       grip("Lift: press to raise it, or drag up and down", "arrow-up-down", "lift", () => alter((p) => ({ ...p, y: p.y + 0.25 }))),
       act("Duplicate", "copy", "copy", copy),
       act("Remove", "trash-2", "remove", remove),
+      ...undoes,
     ] : spot ? [
       act("Add something here", "plus", "add", () => { const at = spot; close(false); if (at) d.addAt(at); }, "Add here"),
       ...(rebuild ? [act("Change the place", "layout-template", "rebuild", () => { close(false); rebuild(); }, "Change place")] : []),
+      ...undoes,
     ] : gone ? [act("Put it back", "rotate-ccw", "undo", undo, "Undo")] : []));
   }
 
@@ -186,6 +191,7 @@ export function mountArrange(d: ArrangeDeps) {
     const no = d.barred();
     if (no) { pose = poseOf(a); return d.say(no); }
     d.change(posed(d.added(), a.key, p));
+    if (!bar.querySelector('[data-arr="undo"]')) draw(); // the first edit brings Undo
   }
   /** Tell the room now of a scroll's or a key's change still waiting. */
   function flush() { if (settleTimer) commit(); }
@@ -225,14 +231,15 @@ export function mountArrange(d: ArrangeDeps) {
     });
   }
   function undo() {
-    const a = gone, no = d.barred();
-    if (!a) return;
-    if (no) return d.say(no);
-    if (d.added().length >= MAX_ADDED) return d.say(`The room is full: ${MAX_ADDED} things at most`);
+    if (drag) cancel();
+    flush();
+    const why = d.undo(), back = gone;
+    if (why) return d.say(why);
     gone = null;
+    if (back && d.added().some((x) => x.key === back.key)) next = back.key;
+    const a = thing();
+    if (a) pose = poseOf(a);
     draw();
-    if (!d.added().some((x) => x.key === a.key)) d.change([...d.added(), a]);
-    next = a.key;
   }
 
   // ---- the pointer ----
@@ -300,7 +307,9 @@ export function mountArrange(d: ArrangeDeps) {
     alter((p) => ({ ...p, yaw: p.yaw + e.deltaY * 0.003 }), true);
   }, { passive: false });
   document.addEventListener("keydown", (e) => {
-    if (!picked || (e.target instanceof Element && e.target.closest("input, textarea, select, dialog, [contenteditable]"))) return;
+    if (e.target instanceof Element && e.target.closest("input, textarea, select, dialog, [contenteditable]")) return;
+    if (e.code === "KeyZ" && (e.metaKey || e.ctrlKey) && !e.shiftKey && d.undoable()) { e.preventDefault(); e.stopImmediatePropagation(); return undo(); }
+    if (!picked) return;
     const by = ARROWS[e.code];
     if (by) {
       // along the wall nearest the way you look, so an arrow keeps to a straight line

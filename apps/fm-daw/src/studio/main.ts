@@ -35,7 +35,12 @@ import type { BuildMode } from "./build-mode.ts";
 import { cardTabs } from "./card-tabs.ts";
 import { apply, loopBeats, roomGain, TOPS, type Live, type Op, type Project, type Tops } from "../project.ts";
 import { newProject } from "../presets.ts";
-import { stackAmp } from "../stack.ts";
+import { guitarRig } from "../amp/stack-rig.ts";
+import type { StackDevice } from "../stack.ts";
+import { setupsNow, watchSetups } from "../ui/setups.ts";
+import { pageAudio, pageRack } from "../ui/wam.ts";
+import { pageStacks, type StackPump } from "../ui/stack-pump.ts";
+import ampWorkletUrl from "../amp/worklet.ts?worker&url";
 import { AudioOut, CALL_SENDS, START_DB, dbToGain } from "../ui/audio.ts";
 import { startMidi } from "../ui/input.ts";
 import { DeskFeed, loadMsg, type HeardPlayer } from "../ui/load.ts";
@@ -75,12 +80,12 @@ import { fromBuilt, yours, Studio } from "./builder.ts";
 import { addCommands, buttonCommand } from "@rustybuns/util/commands";
 import { lookBack, may, studioTools, syncRoom, type Player, type Rights } from "./agent.ts";
 import { MADE_THING, madeSpot, place, roomWith } from "./instrument.ts";
-import { ADDABLE_IDS, ADDABLES, MAX_ADDED, addableNamed, firstForm, formsOf, FORMS, MAX_LIFT, type Added, type AddableId, type Form, type ScreenVideo } from "./addables.ts";
+import { ADDABLE_IDS, ADDABLES, SETUP_THING, addableNamed, firstForm, formsOf, FORMS, MAX_LIFT, tooMuch, type PlacedSetup, type Added, type AddableId, type Form, type ScreenVideo } from "./addables.ts";
 import { VideoScreens, mountVideoPanel, sourceOf, toggled } from "./video-screen.ts";
 import { addedThing, dropAdded, screenMiddle } from "./added-3d.ts";
 import { mountAddCard, mountAddPanel } from "./add-panel.ts";
 import { mountArrange, type Arrange } from "./arrange.ts";
-import { copied, posed, poseOf, settle, type Bounds } from "./arrange-plan.ts";
+import { copied, posed, poseOf, settle, stepsOf, undone, type Bounds, type Step } from "./arrange-plan.ts";
 import { bassReach, bassSynth, keysKind, keysSynth, madeKind, seedOf } from "./gear-models.ts";
 import { mountSeatBar, type SeatState } from "./seat-bar.ts";
 import { designDesk } from "./design-desk.ts";
@@ -130,7 +135,7 @@ import { fadeSlice, mountTune, stageMix, stageSpl } from "./hear.ts";
 import { mountChat } from "./chat-box.ts";
 import { mountSocial } from "./social.ts";
 import type { ToWorklet } from "../engine/messages.ts";
-import { PaLine } from "./pa-line.ts";
+import { lostWords, PaLine } from "./pa-line.ts";
 import { paBoxes, PaRoom, roomCrossover, paSpeakers, rigStacks, roomLevel, roomRig, stagePas, withRig } from "./pa-room.ts";
 import { crossoverCommands, crossoverState, resetCrossover, setCrossover, type CrossoverDeps } from "./crossover-commands.ts";
 import { crossoverPanel } from "@rustybuns/gear/crossover-panel";
@@ -142,7 +147,7 @@ import { NightAir } from "./night-air.ts";
 import { turnWheels } from "@rustybuns/models/monosynth";
 import { crowdFront, Dancers } from "./dancers.ts";
 import { RoomTubes } from "../dj/room-tube.ts";
-import { echoOf, guitarSettings, inputAt, inputTrack, lagWords, type Input, type Lag, boardSettings } from "../guitar.ts";
+import { echoOf, inputAt, inputTrack, lagWords, type Input, type Lag, boardSettings } from "../guitar.ts";
 import { mountLane } from "./lane.tsx";
 import { mountHelp } from "./help.ts";
 import { mountLearningMode } from "./learning-mode.ts";
@@ -231,7 +236,7 @@ const character = characterDialog({
 });
 // the shared bar (shell.ts), see-through over the room, folded into its logo menu (#7512). Your own
 // settings (the room mute in Sound, the key bindings in Controls) are in You, top right. Its search is the page's Cmd+K.
-const qs = mountShell({ see: true, slim: true, search: "Sit, stand, graphics…", menu: { word: "Studio", room: here ? here.name || def.name : "Lobby", keys: () => help.open() } });
+const qs = mountShell({ page: here ? "studio" : "lobby", see: true, slim: true, search: "Sit, stand, graphics…", menu: { ...(here ? { room: here.name || def.name } : {}), keys: () => help.open() } });
 qs.menu.onToggle((open) => { if (open) { releaseAll(); document.exitPointerLock?.(); } });
 /** The studio screen, curated (curate.ts): made once the room's own buttons are, in a room (not the lobby). */
 let curated: ReturnType<typeof curateStudio> | null = null;
@@ -713,11 +718,15 @@ async function startAudio() {
     opusEncoder = opus?.encoder ?? null;
     if (opus) far.decodeWith(opus.decoder);
     out.send(loadMsg(project));
+    // everything after the front of each track's stack plays in the page, as in QDAW
+    stacks = pageStacks(out, pageRack(() => pageAudio(out), "effect"), ampWorkletUrl, () => {});
+    stacks.subscribe(sayPassedBy);
+    stacks.sync(project);
     takes.forget(); syncTakes(project);
     deskFeed.reset(); deskSync();
     out.send(masterMsg(project));
     out.send({ t: "peerCeiling", db: peerDb() }); // slices heard a loop late or at the desk, on the audio thread
-    guitars = new GuitarLine(out.ctx, (to, line, sig) => net?.rtc(to, line, sig), bus?.wall ?? out.speakers);
+    guitars = new GuitarLine(out.ctx, (to, line, sig) => net?.rtc(to, line, sig), pageRack(() => pageAudio(out), "effect"), bus?.wall ?? out.speakers);
     guitars.ceiling(peerDb());
     // the control room's glass and main monitors (booth-ears.ts), and each track's meter on the console
     guitars.booth(controlBooth);
@@ -740,6 +749,17 @@ async function startAudio() {
     for (const [peer, n] of paOn) pa.heardSay(peer, true, n);
     wallLine = await WallLine.start(out.ctx, out.speakers);
   } catch (e) { flash = { text: `No sound: ${(e as Error).message}`, until: performance.now() + 4000 }; }
+}
+/** What plays the tracks' stacks after their fronts, once the sound is on. */
+let stacks: StackPump | null = null;
+const passedBy = new Set<string>();
+/** A device this page can't play is passed by, and says so once. Whether a plugin's site may run code here is asked in QDAW. */
+function sayPassedBy() {
+  for (const [name, d] of stacks?.state ?? []) {
+    if (!d.error || passedBy.has(name + d.error)) continue;
+    passedBy.add(name + d.error);
+    flash = { text: `Passed by in a track's stack: ${d.error}${d.site ? ". Open the track in QDAW to allow it" : ""}`, until: performance.now() + 6000 };
+  }
 }
 /** Notes you hold now, by what holds them (a key, a MIDI note), so letting go turns off the right one. */
 const holding = new Map<string, { track: number; midi: number }>();
@@ -766,7 +786,7 @@ function noteOff(by: string) {
 }
 function releaseAll() { for (const by of [...holding.keys()]) noteOff(by); }
 
-// ---- guitars: yours out to everyone, theirs in, each through its track's amp here (src/guitar.ts) ----
+// ---- guitars: yours out to everyone, theirs in, each through its track's stack here (src/guitar.ts) ----
 let guitars: GuitarLine | null = null;
 /** The track your guitar is plugged into (-1: straight in), or null while it's out. */
 let myGuitar: number | null = null;
@@ -786,7 +806,28 @@ let onBoard = false;
 /** The boards of the guitars coming in, by peer. */
 const peerBoards = new Map<number, BoardRig>();
 /** What your guitar's live line says: its track, whether it's a mic, and your board. */
-const guitarLive = (): Live => ({ t: "guitar", track: myGuitar, mic: myInput === "mic" || undefined, rig: myInput === "guitar" && onBoard ? myBoard : undefined });
+const guitarLive = (): Live => ({ t: "guitar", track: myGuitar, mic: myInput === "mic" || undefined, rig: myInput === "guitar" && onBoard ? myBoard : undefined, setup: mySetup ?? undefined });
+/** The saved setup in the room your guitar goes through (addables.ts, its key), from when you plugged in beside it until you pull it out. */
+let mySetup: string | null = null;
+/** The same for the guitars coming in, by peer. */
+const peerSetups = new Map<number, string>();
+/** How near a saved setup you stand to plug into it, metres. */
+const SETUP_REACH = 2.4;
+/** The saved setup you're standing at, or null. */
+function setupHere(): Added | null {
+  const far = (a: Added) => Math.hypot(a.at[0] - jam.me.x, a.at[1] - jam.me.z);
+  return (project.added ?? []).filter((a) => a.setup && far(a) <= SETUP_REACH).sort((a, b) => far(a) - far(b))[0] ?? null;
+}
+/** A placed setup as a stack of its one device, kept by the setup: what plays it is asked every frame. */
+const setupStacks = new WeakMap<PlacedSetup, StackDevice[]>();
+/** What a guitar in the setup with this key plays through, and from where; null once it's out of the room. */
+function setupRig(key: string | null | undefined): { stack: StackDevice[]; at: [number, number] } | null {
+  const a = key ? project.added?.find((x) => x.key === key) : undefined;
+  if (!a?.setup) return null;
+  let stack = setupStacks.get(a.setup);
+  if (!stack) setupStacks.set(a.setup, (stack = [{ ...a.setup.device, on: true }]));
+  return { stack, at: [a.at[0], a.at[1]] };
+}
 /** Why the last try at an input didn't go, shown under the symbols until one does. */
 let refused = "";
 /** How far behind each guitar coming in is, ms (null: connecting, "failed": no way through), asked once a second. */
@@ -804,7 +845,7 @@ let monitor = true;
 async function guitar(want?: Input, aux?: () => Promise<MediaStream>): Promise<void> {
   if (myGuitar !== null && want && (want !== myInput || myAux !== !!aux)) await guitar();
   if (myGuitar !== null) {
-    onBoard = false;
+    onBoard = false; mySetup = null;
     guitars?.unplug(); myGuitar = null; live({ t: "guitar", track: null }); deskSync(); recorder.unplugged(0);
     out?.send({ t: "send", on: false, inLatency: 0 }); mySource?.disconnect(); mySource = null; myCard?.close(); myCard = null;
     opusOut?.close(); opusOut = null;
@@ -825,7 +866,10 @@ async function guitar(want?: Input, aux?: () => Promise<MediaStream>): Promise<v
     return void say({ ok: false, why: refused });
   }
   refused = "";
-  onBoard = want === "guitar";
+  // stood at a saved setup, you plug into that; else the seat's guitar symbol is your own board
+  const at = input === "guitar" && !seat ? setupHere() : null;
+  mySetup = at?.key ?? null;
+  onBoard = want === "guitar" && !at;
   const track = inputTrack(input, project, seat && seat.kind !== "drums" ? trackFor(seat, project) : -1);
   myInput = input;
   myAux = !!aux;
@@ -844,6 +888,7 @@ async function guitar(want?: Input, aux?: () => Promise<MediaStream>): Promise<v
   live(guitarLive());
   if (aux) return void say({ ok: false, why: "Your aux input is in, straight to everyone" });
   if (input === "mic") return void say({ ok: false, why: "Your mic is in, straight to everyone. Headphones keep the band out of it. I pulls it out" });
+  if (at?.setup) return void say({ ok: false, why: `Your guitar is in, through ${at.setup.name}. I pulls it out` });
   say({ ok: false, why: track >= 0 ? `Your guitar is in, through ${project.tracks[track].name}'s amp. I pulls it out` : "Your guitar is in, straight (no track has an amp). I pulls it out" });
 }
 // ---- the PA (src/studio/pa-line.ts): a set played to the whole room, yours out (the DJ decks' master), theirs in
@@ -878,7 +923,7 @@ async function playToRoom(stream: MediaStream | null, name = ""): Promise<Answer
 let mySource: AudioNode | null = null;
 /** Your guitar or mic off the sound card, open while it is in. */
 let myCard: CardInput | null = null;
-/** Each guitar through its track's amp, at your mutes, where its player stands; you, where you are. */
+/** Each guitar through its track's whole stack, at your mutes, where its player stands; you, where you are. */
 function hearGuitars() {
   // a set on the PA follows your mutes and the leader's, as a guitar does
   const shares = stageShares(jam.me);
@@ -898,14 +943,18 @@ function hearGuitars() {
   callStrips(project, heardPlayers(), calls).forEach((strip, i) => guitars?.desk(calls[i].key, strip));
   // a guitar cabled through the gear wall to a cab plays through that chain, from the cab, for everyone in the sesh
   const rig = atWall.rig();
-  if (myGuitar !== null && onBoard && myInput === "guitar") { guitars.set("me", boardSettings(myBoard)); guitars.place("me", jam.me.x, jam.me.z); }
-  else if (myGuitar !== null) { guitars.set("me", rig?.settings ?? guitarSettings(stackAmp(project.tracks[myGuitar]))); if (rig) guitars.place("me", ...rig.at); }
+  const mine = setupRig(mySetup);
+  if (mySetup && !mine) { mySetup = null; guitars.place("me", jam.me.x, jam.me.z); } // someone took it out: your track's stack again
+  if (myGuitar !== null && mine) { guitars.set("me", guitarRig(mine.stack), mine.stack); guitars.place("me", ...mine.at); }
+  else if (myGuitar !== null && onBoard && myInput === "guitar") { guitars.set("me", boardSettings(myBoard)); guitars.place("me", jam.me.x, jam.me.z); }
+  else if (myGuitar !== null) { guitars.set("me", rig?.settings ?? guitarRig(project.tracks[myGuitar]?.stack), rig ? undefined : project.tracks[myGuitar]?.stack); if (rig) guitars.place("me", ...rig.at); }
   for (const [peer, track] of plugged) {
-    const o = jam.others.get(peer), own = peerBoards.get(peer), wall = own ? null : rig;
-    guitars.set(peer, own ? boardSettings(own) : wall?.settings ?? guitarSettings(stackAmp(project.tracks[track])));
+    const o = jam.others.get(peer), own = peerBoards.get(peer), theirs = setupRig(peerSetups.get(peer)), wall = own || theirs ? null : rig;
+    if (theirs) guitars.set(peer, guitarRig(theirs.stack), theirs.stack);
+    else guitars.set(peer, own ? boardSettings(own) : wall?.settings ?? guitarRig(project.tracks[track]?.stack), own || wall ? undefined : project.tracks[track]?.stack);
     // a loop late or at the desk their guitar comes in stamped slices (the audio thread plays it); the call is for "now"
     guitars.level(peer, callLevel(peer));
-    if (wall) guitars.place(peer, ...wall.at); else if (o) guitars.place(peer, o.at[0], o.at[1]);
+    if (theirs) guitars.place(peer, ...theirs.at); else if (wall) guitars.place(peer, ...wall.at); else if (o) guitars.place(peer, o.at[0], o.at[1]);
   }
 }
 /** The sound wall in the gear corner: the sesh's case and cables on this machine's own thread, heard from its Q Out. */
@@ -952,6 +1001,7 @@ function onLive(from: number, e: Live) {
   if (e.t === "wear") people();
   if (e.t === "guitar") {
     far.heard(from, e); deskSync();
+    if (e.setup) peerSetups.set(from, e.setup); else peerSetups.delete(from);
     if (e.track === null) { plugged.delete(from); mics.delete(from); lags.delete(from); guitars?.stopHearing(from); recorder.unplugged(from); }
     else {
       const had = plugged.has(from);
@@ -1071,6 +1121,8 @@ function mySeat(): Seat | null {
   const s = spotOf(jam, jam.me.seat);
   return s && phase === "play" ? { label: s.label, drums: s.kind === "drums", track: trackFor(s, project) } : null;
 }
+/** Someone else is at an instrument (the kit, or a seat that plays a track: not the couch or the desk), or has a mic or guitar in. */
+const othersPlay = () => plugged.size > 0 || [...jam.others.values()].some((o) => { const s = spotOf(jam, o.seat); return !!s && (s.kind === "drums" || trackFor(s, project) >= 0); });
 // sat down, QDAW's own Play, Rec, BPM and your track's M and S, in the dock (curate.ts)
 const strip = mountStrip({
   project: () => project, seat: mySeat, may: () => may(player), edit: (op) => player.edit(op),
@@ -1346,7 +1398,7 @@ $("mute-room").addEventListener("click", () => muteAll());
 $("raise").addEventListener("click", () => raise());
 function onGone(from: number) {
   mutes.peers.delete(from); levels.peers.delete(from);
-  plugged.delete(from); mics.delete(from); lags.delete(from); guitars?.gone(from); recorder.unplugged(from);
+  plugged.delete(from); mics.delete(from); lags.delete(from); peerSetups.delete(from); guitars?.gone(from); recorder.unplugged(from);
   paOn.delete(from); pa?.gone(from); booth.gone(from);
   far.gone(from); deskSync();
   // what they held lets go now, and again when it would have, for a listener a loop behind
@@ -1397,7 +1449,7 @@ let addPanel: ReturnType<typeof mountAddPanel> | null = null;
 let arrange: Arrange | null = null, addSpot: [number, number] | null = null;
 /** What each model was drawn from but for where it stands: one that only moved is moved, not built again. */
 const drawnAs = new Map<string, string>();
-const builtFrom = (a: Added) => `${a.id} ${a.form} ${a.video?.src ?? ""}`;
+const builtFrom = (a: Added) => `${a.id} ${a.form} ${a.video?.src ?? ""}${a.setup ? JSON.stringify(a.setup) : ""}`;
 /** Plug in (plug-in.ts): the bar's button and its panel, in a room. */
 let plugIn: ReturnType<typeof mountPlugIn> | null = null;
 function drawAdded() {
@@ -1417,23 +1469,47 @@ function drawAdded() {
   addPanel?.refresh();
   videoPanel?.refresh();
 }
-/** Put a thing in the room in front of you, as this form: clear of the walls, the seats and what's added already. */
-function addThing(id: AddableId, want?: Form): { ok: true; added: Added } | { ok: false; why: string } {
+/** Put a thing in the room in front of you, as this form (`setup`: the saved pedalboard or amp it is): clear of the walls, the seats and what's added already. */
+function addThing(id: AddableId, want?: Form, setup?: PlacedSetup): { ok: true; added: Added } | { ok: false; why: string } {
   if (!here) return { ok: false, why: "Not in a room" };
   if (!may(player).play) return { ok: false, why: "Listen only: the leader hasn't let you play" };
   const a = ADDABLES[id], form = firstForm(a, want);
   const fx = -Math.sin(jam.me.yaw), fz = -Math.cos(jam.me.yaw), ahead: [number, number] = addSpot ?? [jam.me.x + fx * 1.8, jam.me.z + fz * 1.8];
   const now = project.added ?? [];
-  if (now.length >= MAX_ADDED) return { ok: false, why: `The room is full (${MAX_ADDED} things): take one out first` };
   // what's added already stands as a seat to keep clear of
   const room = roomWith(def, project), kept = { ...room, spots: [...room.spots, ...now.map((x): Spot => ({ id: x.key, kind: "keys", label: "", at: [x.at[0], x.at[1]], yaw: x.yaw, thing: MADE_THING }))] };
   const at = place(kept, ahead)?.at ?? ahead;
   const yaw = Math.round(Math.atan2(jam.me.x - at[0], jam.me.z - at[1]) * 1000) / 1000;
-  const added: Added = { key: `${id.slice(0, 20)}-${Date.now().toString(36)}`, id, form, at: [at[0], at[1]], yaw };
-  player.edit({ t: "added", added: [...now, added] });
+  const added: Added = { key: `${id.slice(0, 20)}-${Date.now().toString(36)}`, id, form, at: [at[0], at[1]], yaw, ...(setup && { setup }) };
+  const full = tooMuch([...now, added]);
+  if (full) return { ok: false, why: full };
+  editAdded([...now, added]);
   addSpot = null;
   flash = { text: touch ? "Hold a finger on it to move it" : "Right-click it to move it", until: performance.now() + 4000 };
   return { ok: true, added };
+}
+/** Your edits to what's added, oldest first, for undo. This page's own: it takes back nobody else's. */
+const addedSteps: Step[][] = [];
+/** Everything you do to what's added goes through here: the room is told, and undo can take it back. */
+function editAdded(added: Added[]) {
+  const steps = stepsOf(project.added ?? [], added);
+  if (!steps.length) return;
+  addedSteps.push(steps);
+  if (addedSteps.length > 100) addedSteps.shift();
+  player.edit({ t: "added", added });
+}
+/** Take back the last thing you did to what's added that still stands. Why not, or null. */
+function undoAdded(): string | null {
+  if (!may(player).play) return "Listen only: the leader hasn't let you play";
+  for (let steps = addedSteps.pop(); steps; steps = addedSteps.pop()) {
+    const list = undone(project.added ?? [], steps);
+    if (!list) continue;
+    const full = tooMuch(list);
+    if (full) { addedSteps.push(steps); return full; }
+    player.edit({ t: "added", added: list });
+    return null;
+  }
+  return "Nothing to undo in this room";
 }
 /** The room what's added stays inside. */
 const addBounds = (): Bounds => ({ w: def.size.w, d: def.size.d, up: def.outdoor ? MAX_LIFT : clamp(def.size.h - 0.5, 0, MAX_LIFT) });
@@ -1450,7 +1526,7 @@ function arrangeThing(g: { key: string; at?: number[]; turn?: number; up?: numbe
   if (!a) return { ok: false, why: "That isn't in the room" };
   const was = poseOf(a);
   list = posed(list, key, settle({ at: [g.at?.[0] ?? was.at[0], g.at?.[1] ?? was.at[1]], yaw: g.turn === undefined ? was.yaw : (g.turn * Math.PI) / 180, y: g.up ?? was.y }, addBounds()));
-  player.edit({ t: "added", added: list });
+  editAdded(list);
   return { ok: true, added: list.find((x) => x.key === key) ?? a };
 }
 /** The added thing nearest you, or null. */
@@ -1459,7 +1535,7 @@ function removeThing(key: string): string | null {
   if (!may(player).play) return "Listen only: the leader hasn't let you play";
   const now = project.added ?? [];
   if (!now.some((x) => x.key === key)) return "That isn't in the room";
-  player.edit({ t: "added", added: now.filter((x) => x.key !== key) });
+  editAdded(now.filter((x) => x.key !== key));
   return null;
 }
 /** Change a video screen's video for everyone in the room: `change` gives the new one, or why not. */
@@ -1469,7 +1545,7 @@ function editVideo(key: string, change: (v: ScreenVideo | undefined) => ScreenVi
   if (!a || !ADDABLES[a.id].video) return "That isn't a video screen in this room";
   const v = change(a.video);
   if (typeof v === "string") return v;
-  player.edit({ t: "added", added: now.map((x) => (x.key === key ? { ...x, video: v } : x)) });
+  editAdded(now.map((x) => (x.key === key ? { ...x, video: v } : x)));
   return null;
 }
 /** Put a pasted YouTube link (or id) or a video file's address on a screen, playing from its start. */
@@ -1532,6 +1608,17 @@ addCommands([
       const a = g && addableNamed(g.thing);
       return a ? addThing(a.id, g.form) : { ok: false, why: `No such thing to add: try one of ${ADDABLE_IDS.join(", ")}` };
     } },
+  { group: "Add", name: "studio_add_setup", icon: "guitar", title: "Add your saved setup", ask: "its name (nothing: pick from the shelf)",
+    description: "Put a pedalboard or amp you saved in QDAW in the room in front of you, for everyone in it (needs play). A guitar plugged in beside it plays through it. name: the setup's; answers with the names there are when none has it.",
+    inputSchema: { type: "object", properties: { name: { type: "string" } }, required: ["name"] },
+    execute: (args) => {
+      const g = check(obj({ name: str(40, { min: 0 }) }), args), all = setupsNow(), want = g?.name.trim().toLowerCase();
+      if (!want) { addPanel?.shelf(all.length ? "setups" : "all"); return { ok: all.length > 0, names: all.map((x) => x.name) }; }
+      const s = all.find((x) => x.name.toLowerCase() === want) ?? all.find((x) => x.name.toLowerCase().includes(want));
+      const r = s ? addThing(SETUP_THING, "3d", { name: s.name, device: s.device }) : { ok: false as const, why: all.length ? `No saved setup by that name. Yours: ${all.map((x) => x.name).join(", ")}` : "Nothing saved yet: open QPedals or QAmps on a track in QDAW and press Save" };
+      say(r.ok ? { ok: true } : r);
+      return r;
+    } },
   { group: "Add", name: "studio_added", palette: false, annotations: { readOnlyHint: true }, title: "What's added to the room",
     description: "What the room has added to it now: each thing's key, id, form (3d or app) and where it stands.", execute: () => project.added ?? [] },
   { group: "Add", name: "studio_video", palette: false, title: "Play a video on a video screen",
@@ -1555,6 +1642,8 @@ addCommands([
       const g = check(obj({ key: str(32), at: opt(arr(num(-1000, 1000), 2, { min: 2 })), turn: opt(num(-3600, 3600)), up: opt(num(0, 100)), copy: opt(bool()) }), args);
       return g ? arrangeThing(g) : { ok: false, why: "key: a string; at: [x, z]; turn, up: numbers; copy: true or false" };
     } },
+  { group: "Add", name: "studio_undo_added", icon: "undo-2", title: "Undo in this room", description: "Take back the last thing you added, moved, turned, lifted or took out in this room, for everyone in it (needs play). Again takes back the one before. Nobody else's changes are touched.",
+    execute: () => { const why = undoAdded(), r = why ? { ok: false as const, why } : { ok: true as const }; say(r); return r; } },
   { group: "Add", name: "studio_remove", palette: false, title: "Take a thing out of the room",
     description: "Take an added thing away by its key (studio_added lists them), for everyone in the room (needs play).",
     inputSchema: { type: "object", properties: { key: { type: "string" } }, required: ["key"] },
@@ -1563,7 +1652,7 @@ addCommands([
 let lane: LaneModel | null = null;
 /** What you hear: the room's level (the remote's master fader, src/remote/) on the jam room's own. */
 const masterMsg = (p: Project) => ({ t: "master" as const, gain: dbToGain(START_DB) * roomGain(p) });
-function groove(p: Project) { const was = project.master; project = p; out?.send(loadMsg(p)); syncTakes(p); deskSync(); if (p.master !== was) out?.send(masterMsg(p)); drawMade(); drawAdded(); dressKeys(); lane?.refresh(); keepBuilt(p); walkOver(p); rigOver(p); ampsOver(); lightRoom(); }
+function groove(p: Project) { const was = project.master; project = p; out?.send(loadMsg(p)); stacks?.sync(p); syncTakes(p); deskSync(); if (p.master !== was) out?.send(masterMsg(p)); drawMade(); drawAdded(); dressKeys(); lane?.refresh(); keepBuilt(p); walkOver(p); rigOver(p); ampsOver(); lightRoom(); }
 /** The room Build's quick start (../build-start.ts) set up for this sesh, until the sesh has it: its maker's first walk in (?in=1). */
 let settingUp = here && pick === "yours" && !partyFrom(location.search) && new URLSearchParams(location.search).get("in") === "1" ? seshBuilt() : null;
 /** Hands it to the sesh, so whoever joins by the link stands in the same room. */
@@ -2556,7 +2645,7 @@ const social = here ? mountSocial({
   opened: () => { chatBox?.open(false); releaseAll(); keys.clear(); document.exitPointerLock?.(); },
 }) : null;
 const chatBox = here ? mountChat({
-  send: (text) => net?.chat({ t: "say", text }), online: () => status.state === "online", maySpeak: () => may(player).speak,
+  send: (text) => net?.chat({ t: "say", text }), unsay: (id) => net?.chat({ t: "unsay", id }), online: () => status.state === "online", maySpeak: () => may(player).speak,
   opened: () => { social?.open(false); releaseAll(); keys.clear(); document.exitPointerLock?.(); },
 }) : null;
 addCommands([
@@ -2568,16 +2657,18 @@ addCommands([
 const peopleBtn = document.getElementById("social-open");
 if (here) addPanel = mountAddPanel({
   added: () => project.added ?? [],
-  add: (id, form) => { const r = addThing(id, form); return r.ok ? null : r.why; },
+  add: (id, form, setup) => { const r = addThing(id, form, setup); return r.ok ? null : r.why; },
+  setups: setupsNow,
   mine: () => loadYou().gear,
   remove: removeThing,
   onToggle: (open) => { if (open) { releaseAll(); keys.clear(); document.exitPointerLock?.(); arrange?.close(false); } else addSpot = null; },
 });
+if (here) watchSetups(() => addPanel?.refresh());
 if (here) arrange = mountArrange({
   canvas, camera, scene, group: addedGroup, bounds: addBounds,
   added: () => project.added ?? [],
   barred: () => (may(player).play ? null : "Listen only: the leader hasn't let you play"),
-  change: (added) => player.edit({ t: "added", added }),
+  change: editAdded, undo: undoAdded, undoable: () => addedSteps.length > 0,
   addAt: (at) => { addPanel?.toggle(true); addSpot = at; },
   rebuild: () => (owner() ? () => void openBuild() : null),
   look: (dx, dy) => { jam.me.yaw -= dx * 0.004 * ctl.lookX; jam.me.pitch = clamp(jam.me.pitch - dy * 0.004 * ctl.lookY * (ctl.invertY ? -1 : 1), -1.2, 1.1); },
@@ -2718,7 +2809,13 @@ function hint(): string {
     return `At ${s.label}. Space stands up, V camera, P the groove`;
   }
   const near = nearSpot(jam), gear = atWall.hint(jam);
-  return gear || lit.hint(jam) || (near ? `${matchMedia("(pointer: coarse)").matches ? "Tap it to" : "E or click:"} sit at ${near.label}` : atDesign() ? "E: the Design desk" : "");
+  return gear || lit.hint(jam) || (near ? `${matchMedia("(pointer: coarse)").matches ? "Tap it to" : "E or click:"} sit at ${near.label}` : atDesign() ? "E: the Design desk" : setupHint());
+}
+
+/** Stood at a saved setup with nothing plugged in: how to play through it. */
+function setupHint(): string {
+  const a = myGuitar === null ? setupHere() : null;
+  return a?.setup ? `${touch ? "Plug in" : "I"}: your guitar through ${a.setup.name}` : "";
 }
 
 /** The notes sounding at a spot, as `track:midi`: whoever sits there holds them. */
@@ -2880,10 +2977,11 @@ function frame(now: number) {
   camera.updateMatrixWorld();
   arrange?.frame();
   $("cross").hidden = !!arrange?.on() || jam.me.cam !== "first" && !atWall.wants(jam);
+  setText($("set-lost"), lostWords((pa?.lost() ?? []).map((p) => jam.others.get(p)?.name || "Someone")));
   setText($("hint"), now < flash.until ? flash.text : away() ? "Click to look around. Esc: pause" : roomTubes.note() ?? videos?.note() ?? hint());
   help.frame(phase === "play");
   seatBar.sync(phase === "play" && !desk.isOpen() && !decks?.isOpen() && !lane?.isOpen() && !help.isOpen());
-  curated?.frame({ playing: phase === "play", seat: jam.me.seat ? spotOf(jam, jam.me.seat)?.label ?? null : null, busy: myGuitar !== null || seatBar.isOpen() }, now);
+  curated?.frame({ playing: phase === "play", seat: jam.me.seat ? spotOf(jam, jam.me.seat)?.label ?? null : null, busy: myGuitar !== null || seatBar.isOpen(), jam: othersPlay() }, now);
   if (++lessonTick % 6 === 0) { lessonCard.frame(); xoPanel.frame(); lessonMark = lessons.state()?.mark ?? null; sayLesson(); classCard.frame(); }   // a few times a second: the steps read the whole patch
   gearScene.mark(lessonMark && markAt(atWall.room, lessonMark), t, lessonMark?.from ? markAt(atWall.room, lessonMark.from) : null);   // every frame: it follows a box in your hands
   watch.frame();
@@ -3063,7 +3161,14 @@ const harness = {
   designs: () => studioDesigns,
   /** The symbols' state, and where the Design desk stands. */
   seat: () => ({ ...seatState(), onBoard, desk: deskAt, boards: Object.fromEntries(peerBoards), voice: keysSpot ? voiceKind(project.tracks[trackFor(keysSpot, project)]?.params) : null }),
-  guitars: () => ({ mine: myGuitar, input: myGuitar === null ? null : myInput, in: Object.fromEntries(plugged), mics: [...mics], calls: guitars?.state() ?? [], lags: Object.fromEntries(lags) }),
+  guitars: () => ({ mine: myGuitar, input: myGuitar === null ? null : myInput, in: Object.fromEntries(plugged), mics: [...mics], setup: mySetup, setups: Object.fromEntries(peerSetups), calls: guitars?.state() ?? [], lags: Object.fromEntries(lags) }),
+  /** What plays after the front of each track's stack and of your guitar's, by device id in order, and how loud the band is now (rms, before the room). `ops`: edits first, as yours. */
+  stacks: (...ops: Op[]) => {
+    for (const op of ops) { const stamped = net?.stamp(op) ?? op; net?.send(stamped); groove(apply(project, stamped)); }
+    const pcm = new Float32Array(out?.analyser.fftSize ?? 0);
+    out?.analyser.getFloatTimeDomainData(pcm);
+    return { tracks: project.tracks.map((_, t) => stacks?.joined(t) ?? []), guitar: guitars?.joined("me") ?? [], guitars: Object.fromEntries([...plugged.keys()].map((p) => [p, guitars?.joined(p) ?? []])), level: Math.sqrt(pcm.reduce((e, v) => e + v * v, 0) / Math.max(1, pcm.length)) };
+  },
   /** Rec (R): record a player's input (0 you) as a take, onto `pick` if you lead; again lands it. Then what Rec is doing. */
   rec: (peer?: number, pick?: number) => { record(peer, pick); return harness.recording(); },
   /** Jam | Record (jam-take.ts): the mode, Record's first beat, the tape, and QDAW's link to the last take. */
@@ -3101,8 +3206,8 @@ const harness = {
   /** The You menu (../you-menu.ts): open it on a section, close it, or with nothing just read it. */
   you: (to?: Section | "close") => { if (to === "close") you.close(); else if (to) you.open(to); return you.state(); },
   studio: (id?: string) => ({ ...(id ? moveStudio(id) : {}), here: pick, sesh: project.studio ?? null, lead: iLead(), owner: owner(), studios: studios().map((x) => x.id), moving: movingTo }),
-  /** The groove and its click on the shared beat, for everyone (P). */
-  groove: (on: boolean) => { playGroove(on); return harness.clock(); },
+  /** The groove and its click on the shared beat, for everyone (P); `click` false: without the click here, to measure the band alone. */
+  groove: (on: boolean, click = true) => { playGroove(on); if (!click) out?.send({ t: "metro", on: false }); return harness.clock(); },
   /** A live event as the sesh brings it from `peer` ({ t: 'wear', avatar, name }, { t: 'body', at: [x, 0, z], yaw, seat? }, note on/off): someone else in the room without a server. */
   live: (peer: number, e: Live) => { onLive(peer, e); return harness.state().others; },
 };

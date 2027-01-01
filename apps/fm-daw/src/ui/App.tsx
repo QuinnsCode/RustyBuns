@@ -5,7 +5,8 @@ import { AudioOut, START_DB, dbToGain, fetchWasm } from "./audio.ts";
 import { connect, roomName, shareBounce, type Net, type NetStatus } from "./net.ts";
 import { Cursors, dropAllCursors, dropCursor, moveCursor } from "./Cursors.tsx";
 import { FullCard } from "./Full.tsx";
-import { ChatDock, useChat } from "./Chat.tsx";
+import { useChat } from "./Chat.tsx";
+import { RoomChat, type ChatBox } from "./RoomChat.tsx";
 import { LockButton } from "./Lock.tsx";
 import { People } from "./People.tsx";
 import { InviteButton, NOT_NAMED, SeshStrip, TrackDots } from "./Sesh.tsx";
@@ -33,8 +34,9 @@ import { SongStrip } from "./SongStrip.tsx";
 import { Bpm, MuteSolo, PlayButton, RecButton } from "./Transport.tsx";
 import { useImports } from "./import.ts";
 import { withValue, type TrackPlugin } from "../plugin-track.ts";
-import { pageRack, type PageAudio } from "./wam.ts";
-import { pageStacks, useStacks, type StackPump } from "./stack-pump.ts";
+import { pageAudio, pageRack } from "./wam.ts";
+import { pageStacks, type StackPump } from "./stack-pump.ts";
+import { useStacks } from "./use-stacks.ts";
 import { StackPanel, type StackActs } from "./StackPanel.tsx";
 import { turnWeb, type StackDevice } from "../stack.ts";
 import { frontRig, segments } from "../amp/stack-rig.ts";
@@ -63,6 +65,7 @@ import { ClipLane } from "./ClipLane.tsx";
 import { apply, audible, voiceless, roomGain, lettingGo, loopBeats, punchLane, Take, BAR_CHOICES, BEATS_PER_BAR, byStart, type Live, type Note, type Op, type Project, type TrackDoc } from "../project.ts";
 import { KIT, newProject, randomPatch } from "../presets.ts";
 import { GROOVES, KITS, applyGroove, applyKit } from "../drums.ts";
+import { turnTone } from "../tone.ts";
 import { SONGS, fromAddress } from "../songs.ts";
 import { GRIDS, quantize, quantizeNote } from "../quantize.ts";
 import { clampView, fit, gridFor, snapView, windowNotes, zoomAbout, type View } from "./view.ts";
@@ -101,6 +104,8 @@ const UNDO_LIMIT = 100;
 const bounceLoops = (p: Project) => (p.bars > 32 ? 1 : 4);
 /** The jam room this page was opened from (its Open in QDAW), for Back to the room. */
 const roomBack = backToRoom(location.search);
+/** lucide (ISC) door-open: the way to the 3D room, where a phone's bar has no place for the words. */
+const DOOR = ["M11 20H2", "M11 4.562v16.157a1 1 0 0 0 1.242.97L19 20V5.562a2 2 0 0 0-1.515-1.94l-4-1A2 2 0 0 0 11 4.561z", "M11 4H8a2 2 0 0 0-2 2v14", "M14 12h.01", "M22 20h-3"];
 /** The 3D room of this sesh, for Walk in when the page wasn't opened from it. */
 const roomDoor = doors("desk", location.search).find((d) => d.to === "jam")?.href;
 
@@ -164,8 +169,6 @@ function opMsg(op: Op, next: Project): ToWorklet {
 
 /** The Shape tab's pick (`master`, a channel's id, `aux-<n>`) as the desk names it. */
 const shapeAtKey = (key: string): ShapeAt => (key === "master" ? { master: true } : key.startsWith("aux-") ? { aux: Number(key.slice(4)) } : { channel: key });
-/** What the page's web plugins play into, once the audio is on. */
-const pageAudio = (a: AudioOut | null): PageAudio | null => a && { ctx: a.ctx, taps: a.webTaps, webIn: a.webIn, web: (t, g) => a.web(t, g) };
 
 /** Whether the transport (`t`) fits in the bar's middle, beside what else is there: its parts' own widths, so the
  * answer is the same wherever it sits now. */
@@ -196,7 +199,7 @@ export function App({ scheme }: { scheme?: SchemeKeeper } = {}) {
   // once, its logo menu the top bar (a full-screen app keeps one slim row); index.html docks the busy chip in its faces
   const [shell] = useState(() => {
     mountPalette({ placeholder: PALETTE_WORDS, foot: "Every command here is a WebMCP tool an agent in the browser can call too." });
-    return mountShell({ slim: true, search: PALETTE_WORDS, menu: { word: "QDAW", room: roomName() ?? "My desk" } });
+    return mountShell({ page: "daw", slim: true, search: PALETTE_WORDS, menu: { room: roomName() ?? "My desk" } });
   });
   // the transport sits in the bar while it fits there, else in a row under it (a phone, a long account name)
   const transportEl = useRef<HTMLDivElement>(null);
@@ -314,7 +317,7 @@ export function App({ scheme }: { scheme?: SchemeKeeper } = {}) {
   const [rewound, setRewound] = useState<Rewound | null>(null);
   // the keyboard and MIDI handlers are registered once; they read these
   // the sesh's floor and the leader's grants (src/grants.ts): what this page may send; the rest stays in it
-  const chat = useChat();
+  const chat = useChat(), chatBox = useRef<ChatBox | null>(null);
   // the panel under the grid: how it shows and whether it is open are the person's (their profile, src/profile.ts)
   const panel = chat.me.panel;
   const setPanel = (p: PanelLayout) => chat.update({ ...chat.me, panel: p });
@@ -543,6 +546,17 @@ export function App({ scheme }: { scheme?: SchemeKeeper } = {}) {
   const move = (track: number, i: number, v: number, was: number) => {
     const { perfArmed: a, selected: s } = live.current;
     if (track === MASTER || (a.length ? a.includes(track) : track === s)) send({ t: "move", track, i, v, was });
+  };
+
+  /** Turns a track's Tone knob (../tone.ts): both its filters, as one undo step; `kept`: Rec takes it, as a pad's move. */
+  const tone = (track: number, x: number | null, kept: boolean) => {
+    const p = proj.current.tracks[track]?.params;
+    if (!p) return;
+    const to = turnTone({ hicut: p[P.HICUT], locut: p[P.LOCUT] }, x);
+    for (const [i, v] of [[P.HICUT, to.hicut], [P.LOCUT, to.locut]]) {
+      if (kept) move(track, i, v, p[i]);
+      commit({ t: "param", track, i, v }, { group: `tone:${track}` });
+    }
   };
 
   async function startAudio() {
@@ -1102,6 +1116,7 @@ export function App({ scheme }: { scheme?: SchemeKeeper } = {}) {
         const hit = onCc(n, x);
         const plug = proj.current.tracks[selected]?.plugin;
         if (hit && "plug" in hit) { if (plug) commit({ t: "plugin", track: selected, plugin: withValue(plug, hit.plug, hit.v) }, { group: `plug:${selected}:${hit.plug}` }); }
+        else if (hit && "tone" in hit) tone(selected, hit.tone, false);
         else if (hit) commit({ t: "param", track: selected, i: hit.i, v: hit.v }, { group: `p:${selected}:${hit.i}` });
       },
       devices: setMidiDevices,
@@ -1231,6 +1246,7 @@ export function App({ scheme }: { scheme?: SchemeKeeper } = {}) {
           onArm={(track, on) => setPerfArmed((a) => (on ? [...a.filter((x) => x !== track), track] : a.filter((x) => x !== track)))}
           onParam={(i, v) => commit({ t: "param", track: selected, i, v }, { group: `p:${selected}:${i}` })}
           onPad={(track, i, v) => { move(track, i, v, proj.current.tracks[track].params[i]); commit({ t: "param", track, i, v }, { group: `p:${track}:${i}` }); }}
+          onTone={(track, x) => tone(track, x, true)}
           onLanes={(lanes) => commit({ t: "auto", track: selected, lanes })} />
       );
       case "groove": return (
@@ -1258,7 +1274,7 @@ export function App({ scheme }: { scheme?: SchemeKeeper } = {}) {
       ) : (
         <PatchEditor track={t} color={color} duck={{ names: project.tracks.map((x) => x.name), self: selected }} head={trackSound}
           onSound={(s) => commit({ t: "replace", project: { ...project, tracks: project.tracks.map((x, i) => (i === selected ? { ...x, params: loadSound(x.params, s) } : x)) } })}
-          onParam={(i, v) => commit({ t: "param", track: selected, i, v }, { group: `p:${selected}:${i}` })}
+          onParam={(i, v, group) => commit({ t: "param", track: selected, i, v }, { group: group ? `${group}:${selected}` : `p:${selected}:${i}` })}
           onRandom={() => commit({ t: "replace", project: { ...project, tracks: project.tracks.map((x, i) => (i === selected ? { ...x, params: randomPatch(x.kind, x.params) } : x)) } })}
           onReset={() => commit({ t: "replace", project: { ...project, tracks: project.tracks.map((x, i) => (i === selected ? { ...x, params: KIT[i].params.slice() } : x)) } })}
           onAudition={() => audition(selected)} />);
@@ -1453,8 +1469,8 @@ export function App({ scheme }: { scheme?: SchemeKeeper } = {}) {
           <h1>QDAW</h1>
           <span className={`dot ${solo ? "online" : netStatus.state}`} role="img" aria-label={statusText} title={statusText} />
           {roomBack
-            ? <a className="room-back" href={roomBack} title="Back to the studio, at the instrument you left">Back to the room</a>
-            : roomName() && !solo && roomDoor && <a className="room-back" href={roomDoor} title="This sesh as a 3D room: walk about, and sit at an instrument to play its track">Walk in</a>}
+            ? <a className="room-back" href={roomBack} title="Back to the studio, at the instrument you left"><Glyph d={DOOR} /><span>Back to the room</span></a>
+            : roomName() && !solo && roomDoor && <a className="room-back" href={roomDoor} title="This sesh as a 3D room: walk about, and sit at an instrument to play its track"><Glyph d={DOOR} /><span>Walk in</span></a>}
         </div>, shell.menu.mid)}
       {narrow ? <div className="phone-bar">{transport}</div> : createPortal(transport, shell.menu.mid)}
       {createPortal(
@@ -1492,7 +1508,7 @@ export function App({ scheme }: { scheme?: SchemeKeeper } = {}) {
           {allowed.edit && <AddTrackButton open={adding?.ask === "kind"} onAdd={() => { markTried(); setAdding((a) => (a?.ask === "kind" ? null : { ask: "kind" })); }} />}
           {roomName() && !solo && (
             <SeshStrip on={onNow} chat={chat.view} you={you} trackNames={project.tracks.map((x) => x.name)} online={netStatus.state === "online" && !!chat.view.you} quiet={!allowed.speak} locked={!!netStatus.locked}
-              onSay={(text) => net.current?.chat({ t: "say", text })} onOpenChat={() => { if (!chat.me.chat.open) chat.update({ ...chat.me, chat: { ...chat.me.chat, open: true } }); }} />
+              onSay={(text) => net.current?.chat({ t: "say", text })} onOpenChat={() => chatBox.current?.open(true)} />
           )}
         </nav>
 
@@ -1602,7 +1618,7 @@ export function App({ scheme }: { scheme?: SchemeKeeper } = {}) {
       </div>
 
       <Cursors />
-      {roomName() && !solo && <ChatDock chat={chat} net={net.current} online={netStatus.state === "online"} quiet={!allowed.speak} />}
+      {roomName() && !solo && <RoomChat box={chatBox} chat={chat} net={net.current} online={netStatus.state === "online"} quiet={!allowed.speak} />}
       {netStatus.state === "full" && !solo && (
         <FullCard why={netStatus.full ?? "rooms"} room={roomName()} onSolo={goSolo}
           onRetry={() => { setSolo(false); setAttempt((a) => a + 1); }} />

@@ -198,7 +198,7 @@ export function mountDecks(o: { ctx: AudioContext; parent?: HTMLElement; onToggl
   const root = el("section", { id: "dj", role: "dialog", "aria-label": "The decks" });
   root.hidden = true;
   const head = el("header");
-  const title = el("h2", {}, "QDJs <small>+ Qone mixer</small>");
+  const title = el("h2", {}, "Q2Decks <small>+ Qone mixer</small>");
   const closeB = button(ICON.x, "Leave the decks (Esc)", "dj-close");
   const peopleB = button(ICON.users, "Who may play the decks: add the DJ for the night", "dj-people-open");
   const people = el("div", { class: "dj-people", role: "dialog", "aria-label": "Who may play the decks" });
@@ -268,7 +268,7 @@ export function mountDecks(o: { ctx: AudioContext; parent?: HTMLElement; onToggl
   const liveBox = el("div", { class: "dj-people dj-prefs dj-live", role: "dialog", "aria-label": "Listen link" });
   liveBox.hidden = true;
   const liveName = el("input", { class: "dj-live-name", maxlength: "80", "aria-label": "The set's name", placeholder: "The set's name" });
-  liveName.value = `QDJs set, ${new Date().toLocaleDateString()}`;
+  liveName.value = `Q2Decks set, ${new Date().toLocaleDateString()}`;
   const liveGo = button("Go live", "Start streaming the master to your listen link", "dj-live-go");
   const liveLink = el("input", { class: "dj-live-link", readonly: "", "aria-label": "Your listen link" });
   liveLink.value = live.link;
@@ -301,7 +301,7 @@ export function mountDecks(o: { ctx: AudioContext; parent?: HTMLElement; onToggl
     if (!on) { live.stop(); flash("The set is over: the link went quiet"); return true; }
     if (!canGoLive()) { flash("Going live needs Chrome, Edge or Firefox"); return false; }
     void o.ctx.resume();
-    const ok = await live.start(decks.stream, name.trim().slice(0, 80) || "QDJs set");
+    const ok = await live.start(decks.stream, name.trim().slice(0, 80) || "Q2Decks set");
     if (!ok && live.limit) { drawLive(); return false; }
     if (!ok) { flash("Couldn't reach the listen link: it needs the decks online, not the desktop app"); return false; }
     liveNow();

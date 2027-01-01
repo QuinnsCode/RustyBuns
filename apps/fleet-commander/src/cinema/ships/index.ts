@@ -9,13 +9,14 @@ import type { Side } from "../../names.ts";
 import { SHEETS } from "../../view/sheets.ts";
 import { graft, runt } from "./graft.ts";
 import { hive } from "./hive.ts";
+import { lean } from "./lean.ts";
 import { type Coat, Kit, type Lit, SOLID } from "./kit.ts";
 import { canopied } from "./canopy.ts";
 import { sniper } from "./sniper.ts";
 import { type FilmKind, type FilmSpec, filmSpec, wedgeOf } from "./specs.ts";
 import { type Skin, coats, scorches } from "./surface.ts";
 
-export type FilmShip = FilmSpec & { model: THREE.Object3D; deck: THREE.Mesh; dress: (copy: THREE.Object3D, skin: Skin) => void };
+export type FilmShip = FilmSpec & { model: THREE.Object3D; deck: THREE.Mesh; dress: (copy: THREE.Object3D, skin: Skin) => void; /** On a phone: lets go of all of it. The next to ask builds her again. */ free: () => void };
 
 /** Everything `draw` lays, one mesh for each kind of stuff, named after it. */
 function meshes(draw: (k: Kit) => void, detail: 1 | 2): THREE.Group {
@@ -38,7 +39,7 @@ function plain(draw: Lines, spec: FilmSpec): THREE.Mesh {
   return m;
 }
 
-function build(kind: FilmKind, draw: Lines, spec: FilmSpec): FilmShip {
+function build(kind: FilmKind, draw: Lines, spec: FilmSpec, light: boolean): Omit<FilmShip, "free"> {
   const burns = scorches(spec);
   const level = (detail: 1 | 2) => {
     const g = new THREE.Group(), one = draw.pod && meshes(draw.pod, detail); g.add(meshes(draw.hull, detail));
@@ -47,7 +48,7 @@ function build(kind: FilmKind, draw: Lines, spec: FilmSpec): FilmShip {
     return g;
   };
   // Told from her middle, so her near end can be half a ship closer: by here a bevel anywhere on her is less than a pixel.
-  const model = new THREE.LOD(); model.addLevel(level(2), 0); model.addLevel(level(1), SHEETS[kind === "sniper" ? "cruiser" : kind].gameLength * 1.15);
+  const model = new THREE.LOD(); if (light) model.addLevel(level(1), 0); else model.addLevel(level(2), 0).addLevel(level(1), SHEETS[kind === "sniper" ? "cruiser" : kind].gameLength * 1.15);
   return { ...spec, model, deck: plain(draw, spec), dress(copy, skin) {
     const of = coats(skin, draw.side, burns);
     copy.traverse((o) => { if (!(o instanceof THREE.Mesh)) return; const c = o.name as "solid" | Lit; o.material = of(c); o.castShadow = c === "solid"; o.receiveShadow = c === "solid" || c === "sign" || c === "mark"; });
@@ -59,10 +60,15 @@ function linesOf(kind: FilmKind): Lines | null {
   const wedge = wedgeOf(kind); return wedge ? { side: "navy", hull: (k) => canopied(k, wedge) } : null;
 }
 
-const built = new Map<FilmKind, Promise<FilmShip | null>>();
-/** A kind's film ship, built the first time it is asked for, or null when she has none. Shared: copy `model` before changing it. */
-export function filmShip(kind: FilmKind): Promise<FilmShip | null> {
-  let p = built.get(kind);
-  if (!p) { const draw = linesOf(kind), spec = filmSpec(kind); built.set(kind, (p = Promise.resolve(draw && spec ? build(kind, draw, spec) : null))); }
-  return p;
+const built = new Map<string, Promise<FilmShip | null>>();
+/** A kind's film ship, built the first time it is asked for, or null when she has none. Shared: copy `model` before changing it.
+ *  `light`: her plainer level alone (lean.ts). */
+export function filmShip(kind: FilmKind, light = lean()): Promise<FilmShip | null> {
+  const key = `${kind} ${light}`, had = built.get(key); if (had) return had;
+  const draw = linesOf(kind), spec = filmSpec(kind), ship = draw && spec && build(kind, draw, spec, light), p: Promise<FilmShip | null> = Promise.resolve(ship ? { ...ship, free() {
+    if (!light) return;
+    if (built.get(key) === p) built.delete(key);
+    for (const o of [ship.model, ship.deck]) o.traverse((m) => { if (m instanceof THREE.Mesh) m.geometry.dispose(); });
+  } } : null);
+  built.set(key, p); return p;
 }

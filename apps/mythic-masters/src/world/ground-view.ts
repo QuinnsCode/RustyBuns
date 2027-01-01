@@ -3,6 +3,7 @@
 // edge of your sight after dark, gone when you look. It also gives view.ts the mood of the place: the colour the ground
 // and the mist turn, the quiet, and how your own beasts take it. Two draw calls a den, and up to three round you. The
 // signs of what you are hunting (tracks.ts) are stood the same way, two draw calls each.
+import { turnToward } from "@rustybuns/util/angle";
 import * as THREE from "three";
 import { clamp, lerp } from "@rustybuns/util";
 import { clueAt, DENS, depthAt, held, hush, landAt, lookOf, NIGHT_REACH, printsOf, RINGS, spotsOf, taken, teller, type Den, type Drift, type Land, type Site } from "./ground-of.ts";
@@ -229,8 +230,8 @@ export function groundView(group: THREE.Group, camera: THREE.PerspectiveCamera, 
     turn(x: number, z: number, yaw: number, stand: boolean) {
       const w = clamp(((land?.depth ?? 0) - 0.8) / 1.2, 0, 1) * (stand ? 1 : 0.35);
       if (!land || !w) return yaw;
-      const to = Math.atan2(land.den.z - z, land.den.x - x), d = Math.atan2(Math.sin(to - yaw), Math.cos(to - yaw));
-      return yaw + d * w;
+      const to = Math.atan2(land.den.z - z, land.den.x - x);
+      return turnToward(yaw, to, w);
     },
     /** For the soundscape: the quiet, what sort of thing calls and how near, how many calls, and how many times the birds have come back. */
     sound() { return { hush: land ? hush(land.depth) : 0, kind: land?.look.kind ?? null, close: clamp((land?.depth ?? 0) / 4, 0, 1), calls: called, homes }; },

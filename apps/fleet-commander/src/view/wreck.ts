@@ -46,8 +46,13 @@ export function tear(level: THREE.Object3D): Piece[] {
   for (let f = 0; f < at.length; f += 9) {
     const x = (at[f]! + at[f + 3]! + at[f + 6]!) / 3, z = (at[f + 2]! + at[f + 5]! + at[f + 8]!) / 3;
     const chance = Math.abs(Math.sin(f * 12.9898 + x * 0.37) * 43758.5453) % 1;
-    const far = seeds.map(([sx, sz], i) => Math.hypot(x - sx, z - sz) * (1 + 0.1 * chance * (i % 2 ? 1 : -1))), order = far.map((_, i) => i).sort((a, b) => far[a]! - far[b]!);
-    const burnt = Math.min(1, (far[order[1]!]! - far[order[0]!]!) / (size.x * 0.16)), k = 0.1 + 0.4 * burnt, one = laid[order[0]!]!;
+    // The nearest seed and how much further the next one is, without a list per face: this runs as she dies.
+    let first = Infinity, next = Infinity, own = 0;
+    for (let i = 0; i < seeds.length; i++) {
+      const dx = x - seeds[i]![0], dz = z - seeds[i]![1], d = Math.sqrt(dx * dx + dz * dz) * (1 + 0.1 * chance * (i % 2 ? 1 : -1));
+      if (d < first) { next = first; first = d; own = i; } else if (d < next) next = d;
+    }
+    const k = 0.1 + 0.4 * Math.min(1, (next - first) / (size.x * 0.16)), one = laid[own]!;
     for (let i = 0; i < 9; i++) { one.at.push(at[f + i]!); one.tint.push(tint[f + i]! * k); }
   }
   const pieces = laid.filter((l) => l.at.length).map((l) => {

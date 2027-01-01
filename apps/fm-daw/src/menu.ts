@@ -141,7 +141,7 @@ const eq = eqosys({ app: APP, url: EQOSYS, from: SIGN_IN_FROM, prefix: "qollab-s
 void rolesFrom(eq); // which lessons are open (lesson-lock.ts), for Learn's landing
 // the shared bar (shell.ts), see-through over the sky: the logo menu, the look in settings, You and the account top
 // right where every page has them; the account chip is this page's own (it redraws on sign-in), in the bar's slot
-const qs = mountShell({ name: "Front door", see: true, eq, account: false, search: "Learn, Build, Event…" });
+const qs = mountShell({ page: "landing", see: true, eq, account: false, search: "Learn, Build, Event…" });
 const account = qs.slot("account");
 const join = joinDialog();
 const token = () => { const l = eq.login(); return l && eq.fresh(l, 5_000) ? l.token : null; };

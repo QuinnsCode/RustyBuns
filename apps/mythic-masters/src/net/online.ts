@@ -80,7 +80,7 @@ export interface OnlineOpts {
   opened?: () => readonly number[];
   /** Where we stand this instant (the world's pose): a den or contract taken mid-frame, after a jump and before the
    *  frame's `update`, is checked against it, not against the frame before (#3800). */
-  posed?: () => { region: number; x: number; z: number; yaw: number; lead: string; follow: readonly string[] } | null;
+  posed?: () => { region: number; x: number; z: number; yaw: number; lead: string; follow: readonly string[]; train?: boolean } | null;
   /** Where /ws is (default: this page's host). */
   base?: string;
   /** A fresh start ticket for `room` from eqosys's party (net/lobby.ts `freshTicket`), or null when the party won't hand
@@ -198,12 +198,12 @@ export class Online {
   }
 
   /** Where we are now (metres, radians), every frame: it goes out only when it changed and SEND_MS has passed. `colour`
-   *  is the one our ground hums in (world/hues.ts). */
-  update(region: number, x: number, z: number, yaw: number, lead: string, now: number, follow: readonly string[] = [], colour?: number) {
+   *  is the one our ground hums in (world/hues.ts); `train`, whether the Shay is carrying us. */
+  update(region: number, x: number, z: number, yaw: number, lead: string, now: number, follow: readonly string[] = [], colour?: number, train?: boolean) {
     if (this.status === "off") return; // open in another tab: that one has the room
     const was = this.here;
     if (was && (was.x !== Math.round(x * 10) || was.z !== Math.round(z * 10))) this.movedAt = now;
-    this.here = quantise(region, x, z, yaw, lead, follow, now - this.movedAt < STILL_MS, colour);
+    this.here = quantise(region, x, z, yaw, lead, follow, now - this.movedAt < STILL_MS, colour, train);
     // Just stopped: say so (and where) at once, out of turn, so a friend's page never coasts past where you stand.
     if (was?.m === 1 && this.here.m === 0 && this.nearby()) { this.sendPose(); return; }
     if (!this.link) this.open();
@@ -267,7 +267,7 @@ export class Online {
     if (!p || this.status === "off") return;
     const was = this.here;
     if (was && (was.x !== Math.round(p.x * 10) || was.z !== Math.round(p.z * 10))) this.movedAt = now;
-    this.here = quantise(p.region, p.x, p.z, p.yaw, p.lead, p.follow, now - this.movedAt < STILL_MS);
+    this.here = quantise(p.region, p.x, p.z, p.yaw, p.lead, p.follow, now - this.movedAt < STILL_MS, was?.c, p.train);
     this.claim();
   }
   /** Our pose now, out of turn, if it changed: true when the room has it. */

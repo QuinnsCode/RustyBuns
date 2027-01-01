@@ -73,7 +73,7 @@ export class Band {
   sound(from: number, track: number, b: number, pcm: Float32Array, plugin = false): ToWorklet[] {
     const at = !this.synced ? null : plugin && this.listen === "now" ? b + beatAt(DESK_MS, this.tempo().bpm) : playAt(b, this.listen, this.tempo().loopBeats);
     if (at === null) return [];
-    this.held.push({ t: "sound", peer: from, track, at, pcm });
+    this.held.push({ t: "sound", peer: from, track, at, pcm, ...(plugin ? { plugin } : {}) });
     return this.due();
   }
   /** Whether a slice of a guitar's sound (`plugin`: of a plugin track's) would be heard here now, before the page spends a decode on it. */

@@ -73,4 +73,4 @@ addCommands([
   { name: "qcourse_print", title: "Print the course", group: "Qollab Studio", description: "Opens the browser's print dialog for this page.", agent: false, execute: () => print() },
 ]);
 // the shared bar (shell.ts): the logo home (the old Front door link), the page's name, the look in settings; its search is Cmd+K
-mountShell({ name: "The course", search: "Course…" });
+mountShell({ page: "course", search: "Course…" });
