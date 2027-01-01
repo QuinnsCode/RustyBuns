@@ -10,7 +10,7 @@ import config from "../rustybuns.config.ts";
 import { local } from "./app-kit.ts";
 
 const STARTER = join(import.meta.dir, "../../starter-game");
-const FILES = ["index.html", "package.json", "content/first-screen.json", "src/eqosys.ts", "src/game.ts", "src/main.ts", "src/style.css"];
+const FILES = ["index.html", "package.json", "content/first-screen.json", "content/world.json", "src/eqosys.ts", "src/game.ts", "src/main.ts", "src/scene.ts", "src/style.css"];
 const read = (path: string) => readFileSync(join(STARTER, path), "utf8");
 /** What the config lets one address ask for in a minute. */
 const most = (name: "PLAY_LIMIT" | "AUTH_LIMIT") => { const b = config.bindings?.[name]; if (b?.type !== "ratelimit") throw new Error(`${name} is not a rate limit`); return b.simple.limit; };
