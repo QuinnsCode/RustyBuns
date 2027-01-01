@@ -23,7 +23,8 @@ import { tmpdir } from "node:os";
 import { arr, bool, nul, num, obj, opt, str } from "../packages/util/src/guard.ts";
 import { appDir, upFrom } from "./app-dirs.ts";
 import { help } from "./help.ts";
-import { main as builder, NOT_RUN } from "./remote-ci.ts";
+import { NOT_RUN } from "./battery.ts";
+import { main as builder } from "./remote-ci.ts";
 import { history, type Tested } from "./rings.ts";
 
 const RING = "hourly";

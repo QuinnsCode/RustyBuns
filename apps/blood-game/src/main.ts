@@ -1,5 +1,6 @@
 // The page: ticks the Blood sim 60 times a second, hands it the keys or the pointer, draws what it says.
 // `window.bloodGame` is the harness: `state()` says what is on screen, `play(seed)` starts a given night.
+import { Steps } from "@rustybuns/util/steps";
 import { addCommands, howToPlay } from "@rustybuns/util/commands";
 import { check, num, obj } from "@rustybuns/util/guard";
 import { mountPalette } from "@rustybuns/util/palette";
@@ -13,7 +14,8 @@ const canvas = document.querySelector("canvas")!, draw = drawer(canvas);
 const sim = await loadSim(await (await fetch(wasmUrl)).arrayBuffer());
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
 
-let seed = newSeed(), night: Night, playing = false, clock = 0, behind = 0, last = performance.now();
+let seed = newSeed(), night: Night, playing = false, clock = 0, last = performance.now();
+const steps = new Steps(1 / HZ, .1);
 let rings: Ring[] = [], trail: Scene["wake"] = [];
 function newSeed() { return Math.floor(Math.random() * 1e6) + 1; }
 sim.start(seed); night = sim.read();
@@ -46,7 +48,7 @@ for (const up of ["pointerup", "pointercancel"] as const) canvas.addEventListene
 
 function play(s = newSeed()) {
   seed = s; sim.start(seed); night = sim.read();
-  playing = true; behind = 0; rings = []; trail = []; keys.clear(); finger = null;
+  playing = true; steps.clear(); rings = []; trail = []; keys.clear(); finger = null;
   $("card").hidden = true; $("hud").hidden = false; hud();
 }
 function hud() {
@@ -86,9 +88,9 @@ function tick() {
 }
 function frame(now: number) {
   const dt = Math.min(.1, (now - last) / 1000); last = now;
-  if (playing) { behind += dt; while (behind >= 1 / HZ && playing) { behind -= 1 / HZ; tick(); } hud(); } else clock += dt;
+  if (playing) { steps.add(dt); while (playing && steps.next()) tick(); hud(); } else clock += dt;
   // Between ticks the boat is drawn a little further along, so a faster screen stays smooth.
-  const on = playing ? behind : 0;
+  const on = playing ? steps.owed : 0;
   draw({ night: { ...night, x: night.x + night.vx * on, y: night.y + night.vy * on }, rings, wake: trail, now: clock, calm: calm.matches });
   requestAnimationFrame(frame);
 }

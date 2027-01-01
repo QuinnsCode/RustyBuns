@@ -9,6 +9,7 @@
 // the notes sounding there, or what's touched at the decks.
 import { record } from "@rustybuns/util";
 import * as THREE from "three";
+import { paintedSkin } from "@rustybuns/models/human";
 import { FAR_CELL, FINGERS, HAND, HandSolver, NEAR_CELL, PALM, SKIN_TONE, gripFor, handMesh, localQuats, placeHand, type Finger, type HandMesh, type Side, type What } from "@rustybuns/rig/hand";
 import type { Play } from "@rustybuns/models/character";
 import type { Keys, Kit, Part } from "./played.ts";
@@ -107,8 +108,8 @@ export function hands(group: THREE.Group, root: THREE.Object3D, height: number, 
   // the character's hand, thumb and fingers stay (the page measures its palms from them) but aren't drawn
   for (const a of arms) for (const c of a.wrist.children) c.visible = false;
   const tone = tones[0] ?? new THREE.Color("#b57a58");
-  const skin = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.58, metalness: 0, color: new THREE.Color(tone.r / SKIN_TONE.r, tone.g / SKIN_TONE.g, tone.b / SKIN_TONE.b) });
-  const nail = new THREE.MeshStandardMaterial({ color: tone.clone().lerp(new THREE.Color("#f0d8d0"), 0.45), roughness: 0.35, metalness: 0 });
+  const skin = paintedSkin(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.58, metalness: 0, color: new THREE.Color(tone.r / SKIN_TONE.r, tone.g / SKIN_TONE.g, tone.b / SKIN_TONE.b) }));
+  const nail = paintedSkin(new THREE.MeshStandardMaterial({ color: tone.clone().lerp(new THREE.Color("#f0d8d0"), 0.45), roughness: 0.35, metalness: 0 }));
   const wood = new THREE.MeshStandardMaterial({ color: "#d9b98a", roughness: 0.55 });
   const stickGeo = new THREE.CylinderGeometry(0.006, 0.0095, STICK.length, 8);
   const k = Math.min(1.08, Math.max(0.9, height / 1.72));

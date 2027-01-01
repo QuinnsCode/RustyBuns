@@ -4,6 +4,7 @@
 //
 // Coordinates: x east, y north (metres in game), h = height above the zone's lowest point.
 
+import { Near } from "@rustybuns/util/near";
 import { hashString, rng } from "../geo.ts";
 import type { Landmark } from "../parks/types.ts";
 import { ZoneData } from "./types.ts";
@@ -93,8 +94,7 @@ export class Zone {
   readonly station: { x: number; y: number; yaw: number };
   /** 1 where you can walk to from the ranger cabin and back (the largest region not cut off by cliffs). */
   readonly reach: Uint8Array;
-  private buckets = new Map<number, Prop[]>();
-  private static BUCKET = 8;
+  private filed = new Near<Prop>(8);
 
   constructor(data: ZoneData) {
     this.data = data;
@@ -165,16 +165,7 @@ export class Zone {
   }
 
   /** Props near (x, y), from a coarse spatial hash. */
-  near(x: number, y: number, reach: number): Prop[] {
-    const B = Zone.BUCKET, out: Prop[] = [];
-    const c0 = Math.floor((x - reach) / B), c1 = Math.floor((x + reach) / B);
-    const r0 = Math.floor((y - reach) / B), r1 = Math.floor((y + reach) / B);
-    for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {
-      const b = this.buckets.get(r * 4096 + c);
-      if (b) out.push(...b);
-    }
-    return out;
-  }
+  near(x: number, y: number, reach: number): Prop[] { return this.filed.within(x, y, reach); }
 
   /** The bush you're standing in, if any. */
   bushAt(x: number, y: number): Prop | null {
@@ -184,10 +175,7 @@ export class Zone {
 
   private add(p: Prop) {
     this.props.push(p);
-    const B = Zone.BUCKET, key = Math.floor(p.y / B) * 4096 + Math.floor(p.x / B);
-    let b = this.buckets.get(key);
-    if (!b) this.buckets.set(key, (b = []));
-    b.push(p);
+    this.filed.add(p, p.x, p.y);
   }
 
   private free(x: number, y: number, r: number): boolean {

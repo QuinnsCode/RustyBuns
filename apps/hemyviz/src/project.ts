@@ -84,13 +84,3 @@ export function fitScale(c: Cam, vw: number, vh: number, w: number, d: number, t
   const ew = Math.max(1e-3, Math.max(...xs) - Math.min(...xs)), eh = Math.max(1e-3, Math.max(...ys) - Math.min(...ys));
   return 0.86 * Math.min(vw / ew, vh / eh);
 }
-
-/** Whether `p` is inside the polygon `poly`. */
-export function inside(p: Pt, poly: Pt[]): boolean {
-  let hit = false;
-  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
-    const [xi, yi] = poly[i]!, [xj, yj] = poly[j]!;
-    if ((yi > p[1]) !== (yj > p[1]) && p[0] < ((xj - xi) * (p[1] - yi)) / (yj - yi) + xi) hit = !hit;
-  }
-  return hit;
-}

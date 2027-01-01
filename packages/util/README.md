@@ -6,7 +6,8 @@ eqosys sign-in and more. Plain TypeScript files, one per job; import the one you
 
 ## Three sides
 
-Each module says where it runs, in [api.json](api.json):
+Each module says where it runs. A new one says it in its own first comment, `// Side: shared`, and needs no line in
+[api.json](api.json) or `package.json`, so two new modules never clash; the older ones are listed in api.json.
 
 | Side | Runs in | May import |
 | --- | --- | --- |
@@ -49,12 +50,17 @@ A PR that deletes more than it adds is the goal. codeSplitter's own helpers are 
   `@rustybuns/util/commands`: listed while that button is on screen. Agent Office keeps its own Cmd+K. The framework
   samples (`apps/frameworks/*`) have no menu, on purpose (owner, 2026-11-27): don't add one. The parked
   tscircuit-desktop gets one when it is brought back.
+- A character that chooses what to do, and says why: `@rustybuns/util/decide` ([card](pieces/decide.md), and geese to play with:
+  `bun packages/util/pieces/samples/decide.html`). Don't write another scorer.
 - A game's model credits (the `public/baked/credits.json` that `bun run bake <app> --go` writes) are a Cmd+K "Credits"
   entry from `creditsCommand()` in `@rustybuns/util/credits`; `isCredits` is the one guard for both ends.
+- Game pieces: `Steps` in `@rustybuns/util/steps` is the loop that runs a game at one steady rate; don't write another
+  accumulator. Each piece has a card with its good numbers in [pieces](pieces/README.md), and every mechanic our
+  games have is listed in [notes/GAME_PIECES.md](../../notes/GAME_PIECES.md).
 - `clamp`, `clamp01`, `lerp`, `esc`, `mulberry32` and `nextRandom` (a seeded stream kept on a sim's own state) are in
   `@rustybuns/util`: import them. A seeded sim that must play the same on every machine does its trig through
   `@rustybuns/util/dmath` (`sin`, `cos`, `atan2`, `exp`, `log`, `pow`, `hypot`: fdlibm in plain arithmetic), never `Math`,
-  whose last bit differs between macOS and Linux. A game world's `TokenBucket`, `RoomMintGate` and `originAllowed` are `@rustybuns/util/limits`; its socket type,
+  whose last bit differs between macOS and Linux. Chance that belongs to a place (what grows on this square) is `cellDice` in `@rustybuns/util/cell`, not a new hash. A game world's `TokenBucket`, `RoomMintGate` and `originAllowed` are `@rustybuns/util/limits`; its socket type,
   `WebSocketPair`, upgrade, attachment and fan-out are `Sockets` in `@rustybuns/util/room` (no `declare const WebSocketPair`, no `ws: any`);
   a page's socket (queue until open, decode every frame, retry after a close) is `connectSocket` in `@rustybuns/util/socket`.
   A JSON reply is `json` (or `privateJson`, which no cache may keep) in `@rustybuns/util/http`; a client's unchecked body is
@@ -76,6 +82,11 @@ A PR that deletes more than it adds is the goal. codeSplitter's own helpers are 
 - What a route answers is one guard that both the server and the page import (`apps/park-hide-seek/src/api.ts`,
   `CheckoutReply` in skate-tech-park's `shop.ts`): the server writes `json(x satisfies Reply)`, the page reads
   `getJson(url, Reply)`. Never a `Record<string, unknown>` or an `as { ... }` on each side of the wire.
+- Word search over texts in memory is `bm25Index` and `bm25` in `@rustybuns/util/bm25`: no server, no model, works in a page
+  offline. A game's compendium (mechanics, story, lore, rulings) is entries in markdown read by `@rustybuns/util/compendium`;
+  ask one with `bun run compendium <game> "..."`.
+- A shot, a blast or a pickup is one line of numbers, played by `effects()` in `@rustybuns/util/sound`; `place` turns where it
+  happened into how loud and which side. Its card, with the good numbers: [pieces/sound.md](pieces/sound.md).
 - An MCP server over a list of commands is `mcpAnswer(tools, msg, server)` in `@rustybuns/util/mcp`, with `McpMessage` the
   guard for what comes in: initialize, ping, tools/list, tools/call. The app keeps only its transport (a stdio line in
   fm-daw's `scripts/studio-mcp.ts`, one POST in Excalibrawl's `/api/mcp`).

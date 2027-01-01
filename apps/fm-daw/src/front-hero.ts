@@ -3,6 +3,7 @@
 // the mountain button stands a bank across the field, and Play loops a beat as the back of the field hears it: each
 // band turned down by what the field took from it there (hero.ts backSeat), against the low mids.
 import { clamp, mulberry32 } from "@rustybuns/util";
+import { inOutline } from "@rustybuns/util/floor";
 import { banks } from "@rustybuns/gear";
 import { heatRgb } from "./studio/coverage.ts";
 import { BACK, BANDS, BANK, FIELD, HERO_START, HUMIDITY_RANGE, STACKS, TEMP_RANGE, backSeat, heroMap, mapSummary, type HeroAir } from "./hero.ts";
@@ -56,17 +57,9 @@ export function mountHero(root: HTMLElement, lanes: readonly HeroLane[] = [], on
     card.addEventListener("pointerleave", () => { hover = null; draw(); });
     tags?.append(card); tagOf.set(s.id, card);
   }
-  const inQuad = (q: [number, number][], x: number, y: number) => {
-    let inside = false;
-    for (let i = 0, j = q.length - 1; i < q.length; j = i++) {
-      const [xi, yi] = q[i]!, [xj, yj] = q[j]!;
-      if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
-    }
-    return inside;
-  };
   const laneAt = (e: PointerEvent | MouseEvent) => {
     const r = canvas.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
-    return strips.find((s) => s.quad.length && inQuad(s.quad, x, y))?.id ?? null;
+    return strips.find((s) => s.quad.length && inOutline(x, y, s.quad))?.id ?? null;
   };
   canvas.addEventListener("pointermove", (e) => { const h = laneAt(e); if (h !== hover) { hover = h; canvas.style.cursor = h ? "pointer" : ""; draw(); } });
   canvas.addEventListener("pointerleave", () => { if (hover) { hover = null; draw(); } });

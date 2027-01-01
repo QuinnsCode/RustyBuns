@@ -25,6 +25,8 @@ export { writeCheck } from "../askfirst/ask.ts";
 // #3119: the hire and queue handlers ask what a task collides with before it starts
 export { anyway, clashMessage, flagOf, heldTasks, hireClash, hireLook, holdTask, titleOf } from "./overlap.ts";
 export { swapHold } from "./reaper.ts";
+// #8686: a hire refused because the office is full keeps its task
+export { keptLine } from "./kept.ts";
 
 /** What AGENT_OFFICE_PEOPLE_ONLY can hold, by the endpoint's action (the path after /office/workers). */
 const ACTIONS: Record<string, string> = { "": "hire", "/home": "home", "/tell": "tell", "/pr": "pr", "/queue": "queue", "/outbound": "outbound", "/write": "write" };

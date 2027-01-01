@@ -1,0 +1,8 @@
+/// The physics of Bubbling Muck: no host imports, no capabilities, three exports.
+Package {
+    name: "muck"
+    src: "."
+    entry: "muck.root"
+    caps: []
+    ffi: Ffi { symbols: ["muck_*"] }
+}

@@ -12,6 +12,7 @@
 // Every pose and camera is a function of the second alone, so a strip (scripts/film-strips.ts), a test and the page see the
 // same frame. No three.js and no DOM: src/entrance-view.ts and main.ts draw it, the tests read it. A new creature needs a
 // row in ENTRANCES (test/entrances.test.ts says so).
+import { turnToward } from "@rustybuns/util/angle";
 import { clamp, lerp, reel, smoothstep as smooth, type Shot, type Vec3 } from "@rustybuns/util";
 import type { Scene } from "./director.ts";
 import type { Sound } from "./films/script.ts";
@@ -180,7 +181,6 @@ const mix = (a: Vec3, b: Vec3, k: number): Vec3 => ({ x: lerp(a.x, b.x, k), y: l
 /** A bend from a to c pulled toward b. */
 const bend = (a: Vec3, b: Vec3, c: Vec3, k: number) => mix(mix(a, b, k), mix(b, c, k), k);
 const heading = (a: Vec3, b: Vec3) => Math.atan2(b.z - a.z, b.x - a.x);
-const turn = (a: number, b: number, k: number) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
 
 /** `id`'s entrance: its poses (`pose`) and its cameras. `still` (reduced motion): one held camera, and the creature comes to it. */
 export function staged(id: string, ring: Ring, still = false) {
@@ -214,7 +214,7 @@ export function staged(id: string, ring: Ring, still = false) {
     let q = path(t), yaw = goes ?? facing, pitch = 0, roll = 0, spin = 0, walks = true;
     if (r!.way === "still" && inA) yaw = facing + 1.9 * side; // its back half to you: a shape you take for something else
     if (r!.way === "above" || r!.way === "water") yaw = facing;
-    if (!inA) yaw = turn(yaw, facing, smooth((u - 0.45) / 0.4));
+    if (!inA) yaw = turnToward(yaw, facing, smooth((u - 0.45) / 0.4));
     const lift = (h: number) => { q = { ...q, y: q.y + h }; };
     const onFoot = r!.way !== "above" || !inA;
     switch (r!.habit) {
@@ -225,7 +225,7 @@ export function staged(id: string, ring: Ring, still = false) {
       case "rear": pitch = 0.42 * beat; break;
       case "sway": roll = Math.sin(t * 2.3) * 0.13; yaw += Math.sin(t * 1.5) * 0.12; break;
       case "flop": if (!inA) { roll = 1.25 * (1 - smooth(w * 4)); lift(Math.abs(Math.sin(u * Math.PI * 3)) * (0.25 + H * 0.5) * (1 - w)); } break;
-      case "circle": if (!inA && w === 0) { const o = (1 - smooth(u * 1.15)) * 2.4, far = 0.4 + S * 0.9, was = q; q = { x: was.x + Math.cos(facing + o * side) * far * Math.min(1, o), y: was.y, z: was.z + Math.sin(facing + o * side) * far * Math.min(1, o) }; yaw = turn(facing, facing + Math.PI / 2 * side, Math.min(1, o)); } break;
+      case "circle": if (!inA && w === 0) { const o = (1 - smooth(u * 1.15)) * 2.4, far = 0.4 + S * 0.9, was = q; q = { x: was.x + Math.cos(facing + o * side) * far * Math.min(1, o), y: was.y, z: was.z + Math.sin(facing + o * side) * far * Math.min(1, o) }; yaw = turnToward(facing, facing + Math.PI / 2 * side, Math.min(1, o)); } break;
       case "bow": pitch = -0.38 * beat; break;
       case "tilt": roll = 0.24 * smooth((u - 0.2) / 0.3) * (1 - smooth(w * 5)) * side; break;
       case "glide": walks = false; lift(0.1 + 0.05 * Math.sin(t * 2)); break;
@@ -261,7 +261,7 @@ export function staged(id: string, ring: Ring, still = false) {
     behind: (u) => ({ from: p(1.9 + Y * 1.1, 0.75 * wide, 0.35 + Y * 0.62), at: p(-1.5, -0.55 * wide, 0.2 + Math.max(Y * 0.62, H * 0.42)), fov: lens(lerp(44, 38, u)) }),
   };
   const face: Shot = (u) => {
-    const t = a + u * b, to = head(t, 0.72), e = pose(t), q = r.way === "behind" || r.way === "brush" ? turn(e.yaw, facing, 0.5) : facing, off = (0.62 - 0.22 * u) * side * (tallScreen ? 0.6 : 1), far = (0.7 + S * 1.05) * (1.12 - 0.14 * u) + foe.round * 0.6;
+    const t = a + u * b, to = head(t, 0.72), e = pose(t), q = r.way === "behind" || r.way === "brush" ? turnToward(e.yaw, facing, 0.5) : facing, off = (0.62 - 0.22 * u) * side * (tallScreen ? 0.6 : 1), far = (0.7 + S * 1.05) * (1.12 - 0.14 * u) + foe.round * 0.6;
     return { from: { x: to.x + Math.cos(q + off) * far, y: Math.max(0.22, H * (r.way === "far" ? lerp(0.16, 0.5, smooth(u * 1.6)) : 0.55)), z: to.z + Math.sin(q + off) * far }, at: to, fov: lens(38) };
   };
   const blow: Shot = (u) => {

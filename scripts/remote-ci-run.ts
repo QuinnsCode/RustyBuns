@@ -4,11 +4,12 @@
 // goes, then the slot. Loaded with a dynamic import from remote-ci.ts's `main`: build scripts import remote-ci.ts for
 // `offload` under filtered CI installs, and `effect` lives in packages/cli only.
 import { Cause, Data, Effect, Exit, Schedule, Stopped, runScoped, type Scope } from "../packages/cli/src/lifecycle.ts";
+import { NOT_RUN } from "./battery.ts";
 import { cutShort } from "./ci-test-count.ts";
 import { recordVerdict, type Tier } from "./ci-tier.ts";
 import {
-  claim, CUT, CUT_PCT, fallback, HEARTBEAT_MS, jobScript, LOG, LOST, NOT_RUN, outcome, plan, PUSH_MS, pushLock, q,
-  recordPass, release, remote, SERVING, snapshot, stream, teed, type Builder, type RunRecord, type Valve,
+  claim, CUT, CUT_PCT, fallback, HEARTBEAT_MS, jobScript, LOG, LOST, outcome, plan, PUSH_MS, pushLock, q,
+  recordPass, release, remote, snapshot, stream, teed, UP, type Builder, type RunRecord, type Valve,
 } from "./remote-ci.ts";
 
 /** Bob went away under the run (an ssh dropped, or the push to his slot failed or hung): wait for him, start over. */
@@ -32,7 +33,7 @@ export const ssh = (b: Builder, script: string, label: string, quiet = false) =>
     .pipe(Effect.flatMap((p) => Effect.promise(() => stream(p, label, quiet)))));
 
 /** One quick round trip, given up after 10 s: true only while Bob is serving. */
-const reachable = (b: Builder) => ssh(b, `[ -n "$(find ${SERVING} -mmin -2 2>/dev/null)" ]`, "serving", true)
+const reachable = (b: Builder) => ssh(b, UP, "serving", true)
   .pipe(Effect.map((r) => r.code === 0), Effect.timeoutOrElse({ duration: "10 seconds", orElse: () => Effect.succeed(false) }));
 
 /** Push `sha` to the slot's own repo (one push at a time from this Mac), given up after PUSH_MS. */
@@ -119,7 +120,7 @@ const tryOnce = (r: Run, cap: number) => Effect.scoped(Effect.gen(function* () {
     reachable(r.b).pipe(Effect.flatMap((up) => up
       ? Effect.promise(() => claim(r.b, { ...r.rec, started: (r.rec.started = Date.now()) }).catch(() => undefined))
       : Effect.succeed(undefined))),
-    (got, exit) => got ? giveBack(r, got.slot, exit, ran) : Effect.void,
+    (got, exit) => got?.slot ? giveBack(r, got.slot, exit, ran) : Effect.void,
   );
   const p = plan(r.v, !!got, got?.batt ?? { onPower: true, pct: 100 }, cap);
   if (p.where !== "bob" || !got) return { wait: p };
@@ -140,8 +141,10 @@ const attempt = (r: Run): Effect.Effect<number, Lost | Cut> => Effect.gen(functi
     if (t.wait.where === "here") return yield* Effect.promise(() => fallback(r.argv, r.cwd, why));
     // Without --wait, a shut valve and no Bob is one line and out, not a wait nobody knows how long is (#5839):
     // push and let GitHub CI run it, or ask again with --wait once he serves.
-    if (!r.wait) { console.error(`${why}: not waiting, nothing ran (push and let CI run it, or \`bun run builder --wait ...\`)`); return NOT_RUN; }
-    if (said !== why) console.log((said = why));
+    if (!r.wait) { console.error(t.wait.refused ? why : `${why}: not waiting, nothing ran (push and let CI run it, or \`bun run builder --wait ...\`)`); return NOT_RUN; }
+    // once, not again at every percent he loses
+    const gist = why.replace(/\d+%/, "");
+    if (said !== gist) { said = gist; console.log(why); }
     // the session that started this wait is gone (it was a background task): nobody reads the answer, so stop waiting
     // rather than poll for Bob for days under pid 1 (2026-11-23, leftovers that held the office to three workers)
     if (process.ppid === 1) { console.error("the session that asked for this run is gone: not waiting for the builder"); return NOT_RUN; }

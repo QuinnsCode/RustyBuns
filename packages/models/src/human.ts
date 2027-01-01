@@ -992,13 +992,20 @@ function head(m: Builder, d: Dims, o: Outfit, fc: Face) {
   };
   // The skull's own shape over its rings: narrower toward its front and wider toward its back by `egg`, and the
   // forehead reclining from the brow into the dome, as the norms' profile has it.
-  const shape = (p: THREE.Vector3) => {
-    const y = (p.y - eyeY) / hs, ring = sample(skull, clamp(p.y, Y(lowY), Y(topY))), zc = (ring.f + ring.b) / 2;
+  // All of it but the turn round the head hangs on the height alone, and points come many to a height, so the last
+  // height's answer is kept.
+  const levelAt = (py: number) => {
+    const y = (py - eyeY) / hs, ring = sample(skull, clamp(py, Y(lowY), Y(topY))), over = y - 0.035;
     // over the top ring the dome shrinks each ring as the tube lays it, so its front is still the front
-    const dome = Math.sqrt(Math.max(0.01, 1 - (Math.max(0, y - topY) / CROWN) ** 2)), zn = clamp((p.z - zc) / (((ring.f - ring.b) / 2) * dome), -1, 1);
-    p.x *= 1 - eggAt(y) * zn;
-    const over = y - 0.035;
-    p.z -= RECLINE * 0.5 * (over + Math.hypot(over, 0.012)) * hs * smooth(0, 1, zn);
+    const dome = Math.sqrt(Math.max(0.01, 1 - (Math.max(0, y - topY) / CROWN) ** 2));
+    return { py, ring, zc: (ring.f + ring.b) / 2, half: ((ring.f - ring.b) / 2) * dome, egg: eggAt(y), back: RECLINE * 0.5 * (over + Math.hypot(over, 0.012)) * hs };
+  };
+  let level = levelAt(eyeY);
+  const shape = (p: THREE.Vector3) => {
+    if (p.y !== level.py) level = levelAt(p.y);
+    const zn = clamp((p.z - level.zc) / level.half, -1, 1);
+    p.x *= 1 - level.egg * zn;
+    p.z -= level.back * smooth(0, 1, zn);
   };
   m.tube(skull, {
     tone: fur ? undefined : faceTone,
@@ -1016,7 +1023,8 @@ function head(m: Builder, d: Dims, o: Outfit, fc: Face) {
   });
   /** How far forward the front of the skull is at (x, y), in place: with the face on it, or bare. */
   const lay = (x: number, y: number, withFace: boolean) => {
-    const ring = sample(skull, y), v = new THREE.Vector3();
+    if (y !== level.py) level = levelAt(y);
+    const ring = level.ring, v = new THREE.Vector3();
     // the egg and the bones move points sideways, so start from the point that lands at x
     let from = x;
     for (let i = 0; i < 4; i++) {
@@ -1030,11 +1038,17 @@ function head(m: Builder, d: Dims, o: Outfit, fc: Face) {
     return v.z;
   };
   /** How far forward the skin of the face is at (x, y), in face units (y from the eye line). */
-  const surf = (yy: number, xx: number) => lay(FX(xx), FY(yy), true);
-  /** The face's own normal at (x, y) in place, from the slope of `surf` (a sheet laid on the face shades as the face does). */
+  const skinAt = (yy: number, xx: number) => lay(FX(xx), FY(yy), true);
+  // A sheet asks for each of its points up to three times (its place, its normal, its tone), so the last answer is kept.
+  let lastY = NaN, lastX = NaN, lastZ = 0;
+  const surf = (yy: number, xx: number) => {
+    if (yy !== lastY || xx !== lastX) { lastZ = skinAt(yy, xx); lastY = yy; lastX = xx; }
+    return lastZ;
+  };
+  /** The face's own normal at (x, y) in place, from the slope of `skinAt` (a sheet laid on the face shades as the face does). */
   const faceNormal = (x: number, y: number, out: THREE.Vector3) => {
     const E = 0.0004 * fs, sx = Math.sign(x) || 1, fx = Math.abs(x) / fs, fy = (y - eyeY) / fs, e = E / fs;
-    out.crossVectors(fnU.set(2 * E * sx, 0, surf(fy, fx + e) - surf(fy, fx - e)), fnV.set(0, 2 * E, surf(fy + e, fx) - surf(fy - e, fx))).normalize();
+    out.crossVectors(fnU.set(2 * E * sx, 0, skinAt(fy, fx + e) - skinAt(fy, fx - e)), fnV.set(0, 2 * E, skinAt(fy + e, fx) - skinAt(fy - e, fx))).normalize();
     if (out.z < 0) out.negate();
     return out;
   };
@@ -1698,6 +1712,36 @@ float hGlint = pow(saturate(dot(reflect(-geometryViewDir, normal), normalize(vec
 reflectedLight.directSpecular += hEye * (hGlint * 2.2 + 0.12 * pow(1.0 - saturate(dot(normal, geometryViewDir)), 3.0)) * vec3(1.0, 0.98, 0.95);`);
 };
 
+/** The painted look's bands and its range of light (below), in GLSL: wants `pBrush`, `hSkin`, `hHair`, `hEye` and `hOil`. */
+const BANDS = `
+const vec3 pY = vec3(0.299, 0.587, 0.114);
+// smoothing at a figure's edge can carry a colour just below zero, and a root or power of that is one broken pixel, which
+// the studio's glow spreads into a black block: so colour and light stop at zero
+vec3 pBase = max(diffuseColor.rgb, vec3(0.0));
+float pD = max(dot(reflectedLight.directDiffuse, pY), 0.0), pI = max(dot(reflectedLight.indirectDiffuse, pY), 0.0);
+float pS = pD / (pD + pI + 0.0001) + pBrush;
+float pT = sqrt((pD + pI) / (dot(pBase, pY) + 0.001));
+// skin's light, held between the least and the most this tone still shows its own colour in (pY0: how light the tone is)
+float pY0 = max(dot(pBase, pY), 0.02), pDark = hSkin * (1.0 - smoothstep(0.02, 0.35, pY0)), pPale = hSkin * smoothstep(0.35, 0.7, pY0), pX = pT * sqrt(pT);
+float pLow = 0.18 * mix(0.5, 0.8, pDark) * inversesqrt(pY0) / mix(0.41, 0.76, pDark), pHigh = (1.3 + 0.65 * pDark) * (0.76 + 0.5 * (1.0 - smoothstep(0.03, 0.13, pY0)) + 0.28 * pPale);
+// the middle tones sit higher and the one below them lower, so neighbours stay apart in shade as well as in light
+float pTan = smoothstep(0.4, 0.62, pY0), pUp = smoothstep(0.12, 0.33, pY0) * (1.0 - smoothstep(0.385, 0.545, pY0)), pDown = 0.1 * smoothstep(0.04, 0.1, pY0) * (1.0 - smoothstep(0.1, 0.2, pY0));
+pLow *= 1.0 + 0.42 * pUp + 0.2 * pTan - pDown; pHigh *= 1.0 + 0.36 * pUp - pDown;
+pT = mix(pT, mix(pLow, pHigh, pX / (1.0 + pX)) * smoothstep(0.0, 0.12, pT), hSkin);
+// hair and brows stop brightening before they are as light as a dark skin, or the brows go from its face
+pT = mix(pT, pT / sqrt(1.0 + pT * pT / 1.96), hHair);
+vec3 pCol = mix(pBase * mix(vec3(0.44, 0.38, 0.66), vec3(0.86, 0.72, 0.94), pDark), pBase * 0.97, smoothstep(0.17, 0.23, pS));
+// a dark face in flat shade has no nose or cheeks: there it darkens a little as it turns away, which draws them
+pCol *= mix(1.0, 0.55 + 0.65 * pow(saturate(dot(geometryNormal, geometryViewDir)), 1.5), pDark * (1.0 - smoothstep(0.17, 0.3, pS)));
+// tone mapping bleaches a pale skin as it brightens: its lit band is its own colour, stronger, and not a warmer one.
+// Green and blue skins (pCool) it bleaches more, so they get more
+float pCool = smoothstep(0.0, 0.12, max(pBase.g, pBase.b) - pBase.r);
+pCol = mix(pCol, pBase * mix(vec3(1.2, 1.13, 1.02), (1.1 - 0.05 * pCool) * pow(pBase / pY0 + 0.001, vec3(smoothstep(0.5, 1.2, pT) * (1.0 + 0.8 * pCool))), pPale), smoothstep(0.52, 0.58, pS));
+pCol = mix(pCol, pBase * vec3(1.12, 0.62, 0.52), hSkin * (smoothstep(0.12, 0.19, pS) - smoothstep(0.24, 0.34, pS)) * 0.8);
+vec2 pC = mat2(0.7071, -0.7071, 0.7071, 0.7071) * gl_FragCoord.xy / 5.0;
+pCol *= 1.0 - 0.3 * step(length(fract(pC) - 0.5), (1.0 - smoothstep(0.0, 0.2, pS)) * 0.45);
+outgoingLight = pCol * pT + reflectedLight.directSpecular * (hEye + 0.3 * hSkin * hOil);
+#include <opaque_fragment>`;
 /**
  * The painted look: real shapes drawn like a comic, so a figure reads as a character and not a shop dummy. The same
  * surfaces as above (pores, eyes, hair, weave), then:
@@ -1707,26 +1751,39 @@ reflectedLight.directSpecular += hEye * (hGlint * 2.2 + 0.12 * pow(1.0 - saturat
  * - on skin, a warm red line where the light turns to shade (light that went into the skin and came back out);
  * - a halftone of dots in the deepest shade, fixed to the screen like print;
  * - an ink line round the figure (`ink`, below).
+ * How bright the light on skin counts is held to a range (#8647): without one, the page's tone mapping turned the palest
+ * skin white under strong lamps and the darkest black in a dim room. More light is still brighter, and no light is still
+ * black. A darker skin's range sits higher and its shade is less deep, so its features have something to show against.
  * The eyes keep their wet glint and the T-zone a little shine.
  */
 const painted = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82 });
+const floors = new WeakMap<THREE.WebGLRenderer, THREE.Color>();
+/** The light a room's floor throws back on the painted people this renderer draws, for a room without a light of its own
+ *  for it (black, so none, until a room sets it). With only lamps overhead, all that faces down falls in the shade band
+ *  at one hard edge across the face. A floor is wide: a cheek facing it gets all of this, an upright one half, the top
+ *  of a head none. */
+export function floorLight(renderer: THREE.WebGLRenderer): THREE.Color {
+  let f = floors.get(renderer);
+  if (!f) floors.set(renderer, (f = new THREE.Color(0, 0, 0)));
+  return f;
+}
 painted.onBeforeCompile = (shader, renderer) => {
+  shader.uniforms.floorLight = { value: floorLight(renderer) };
+  shader.fragmentShader = "uniform vec3 floorLight;\n" + shader.fragmentShader.replace("#include <aomap_fragment>", `
+reflectedLight.directDiffuse += floorLight * (0.5 - 0.5 * dot(normal, (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz)) * BRDF_Lambert(diffuseColor.rgb);
+#include <aomap_fragment>`);
   material.onBeforeCompile(shader, renderer);
-  shader.fragmentShader = shader.fragmentShader.replace("#include <opaque_fragment>", `
-const vec3 pY = vec3(0.299, 0.587, 0.114);
-vec3 pBase = diffuseColor.rgb;
-float pD = dot(reflectedLight.directDiffuse, pY), pI = dot(reflectedLight.indirectDiffuse, pY);
-float pS = pD / (pD + pI + 0.0001) + hNoise(vRest * vec3(70.0, 240.0, 70.0)) * 0.16 - 0.08;
-float pT = sqrt((pD + pI) / (dot(pBase, pY) + 0.001));
-vec3 pCol = mix(pBase * vec3(0.44, 0.38, 0.66), pBase * 0.97, smoothstep(0.17, 0.23, pS));
-pCol = mix(pCol, pBase * vec3(1.2, 1.13, 1.02), smoothstep(0.52, 0.58, pS));
-pCol = mix(pCol, pBase * vec3(1.12, 0.62, 0.52), hSkin * (smoothstep(0.12, 0.19, pS) - smoothstep(0.24, 0.34, pS)) * 0.8);
-vec2 pC = mat2(0.7071, -0.7071, 0.7071, 0.7071) * gl_FragCoord.xy / 5.0;
-pCol *= 1.0 - 0.3 * step(length(fract(pC) - 0.5), (1.0 - smoothstep(0.0, 0.2, pS)) * 0.45);
-outgoingLight = pCol * pT + reflectedLight.directSpecular * (hEye + 0.3 * hSkin * hOil);
-#include <opaque_fragment>`);
+  shader.fragmentShader = shader.fragmentShader.replace("#include <opaque_fragment>", `float pBrush = hNoise(vRest * vec3(70.0, 240.0, 70.0)) * 0.16 - 0.08;${BANDS}`);
 };
 painted.customProgramCacheKey = () => "human-painted";
+/** The painted look's skin on a material of your own (the studio's hands), so it matches the arm it is on in any light. */
+export function paintedSkin(m: THREE.MeshStandardMaterial): THREE.MeshStandardMaterial {
+  m.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace("#include <opaque_fragment>", `const float hSkin = 1.0, hHair = 0.0, hEye = 0.0, hOil = 0.3, pBrush = 0.0;${BANDS}`);
+  };
+  m.customProgramCacheKey = () => "painted-skin";
+  return m;
+}
 /** The ink line: the figure again, pushed out along its normals by a couple of millimetres and drawn from behind. */
 const ink = new THREE.MeshBasicMaterial({ color: "#1b1410", side: THREE.BackSide });
 ink.onBeforeCompile = (shader) => {

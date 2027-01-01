@@ -75,3 +75,6 @@ export class Popups {
   }
   clear() { for (const el of [...this.host.querySelectorAll(".popup")]) el.remove(); }
 }
+
+/** What is left of a screen shake `dt` seconds on: a tenth goes every sixtieth of a second, on any screen. */
+export const shakeAfter = (shake: number, dt: number) => shake * 0.9 ** (dt * 60);

@@ -34,7 +34,7 @@ export class DeskFeed {
     const plays = deskPlays(p, who), aux2 = p.desk?.aux2;
     const msg: ToWorklet = {
       t: "desk", aux2: { gear, fader: aux2?.fader ?? UNITY, mute: aux2?.mute ?? false, ...(aux2?.eq ? { eq: aux2.eq } : {}) }, ...(p.desk?.space?.eq ? { space: p.desk.space.eq } : {}),
-      players: heard.flatMap((h) => { const channel = plays.players.find((c) => c.id === playerId(h.who)); return channel ? [{ peer: h.peer, channel }] : []; }),
+      players: heard.flatMap((h) => { const channel = plays.players.find((c) => c.id === playerId(h.who)); return channel ? [{ peer: h.peer, channel, ...(plays.soloedOut.includes(channel.id) ? { soloedOut: true } : {}) }] : []; }),
     };
     const key = JSON.stringify(msg);
     if (key !== this.last) { this.last = key; this.send(msg); }

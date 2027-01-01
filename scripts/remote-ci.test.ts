@@ -1,14 +1,17 @@
-import { expect, test } from "bun:test";
+import { expect, spyOn, test } from "bun:test";
 import { chmodSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, utimesSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { menu, readRuns } from "./builder-bar.ts";
 import { board, events, expected, GATHER, parseShot, view, type Shot, type SwarmQueue } from "./builder-board.ts";
 import { runScoped } from "../packages/cli/src/lifecycle.ts";
 import { load } from "./remote-ci-run.ts";
-import { battery, ciJobs, cutOff, jobScript, main, outcome, parseJobs, passedFile, passes, plan, recordPass, remoteScript, snapshot, targetedJobs, TYPECHECK, type Valve } from "./remote-ci.ts";
+import { battery } from "./battery.ts";
+import { beat, ciJobs, cutOff, jobScript, main, outcome, parseJobs, passedFile, passes, plan, recordPass, remoteScript, snapshot, targetedJobs, TYPECHECK, type Valve } from "./remote-ci.ts";
 
 const AC = "Now drawing from 'AC Power'\n -InternalBattery-0 (id=1)\t100%; charged; 0:00 remaining present: true";
 const DRAIN = (pct: number) => `Now drawing from 'Battery Power'\n -InternalBattery-0 (id=1)\t${pct}%; discharging; 3:10 remaining present: true`;
+
+const HELD = "Now drawing from 'AC Power'\n -InternalBattery-0 (id=1)\t80%; AC attached; not charging present: true";
 
 // The valve, whether Bob answers, and his battery decide where a run goes and how many suites at once.
 test.each<[Valve, boolean, string, string, number]>([
@@ -17,11 +20,10 @@ test.each<[Valve, boolean, string, string, number]>([
   ["off", true, AC, "bob", 4],
   ["off", false, "", "wait", 4],
   ["off", true, "", "bob", 4], // a Linux builder: no pmset
-  ["off", true, DRAIN(50), "bob", 3], // on battery: up to three at once
-  ["off", true, DRAIN(19), "wait", 4], // under 20%: nothing new starts
-  ["off", true, DRAIN(12), "wait", 4], // past the cut-off too
-  ["on", true, DRAIN(12), "here", 4],
-  ["on", true, DRAIN(15), "here", 4],
+  ["off", true, DRAIN(100), "wait", 4], // draining: nothing new, at any percent
+  ["off", true, DRAIN(12), "wait", 4],
+  ["off", true, HELD, "wait", 4], // a cable in that isn't charging
+  ["on", true, DRAIN(50), "here", 4],
   ["off", true, "Now drawing from 'AC Power'\n -InternalBattery-0 (id=1)\t12%; charging; 1:30 remaining", "bob", 4],
 ])("valve %s, Bob up %s: %#", (v, up, pmset, where, cap) => {
   expect(plan(v, up, battery(pmset), 4)).toMatchObject({ where, cap });
@@ -134,6 +136,41 @@ test("a run waits until Bob serves, takes back a dead run's slot and ends what i
     process.env = saved;
   }
 }, 30000);
+
+// Bob serving on a draining Mac: a run is refused with one line, whether a slot is free or every one is busy, and the
+// question about his battery still answers. A checkout from before this sees no `serving`, so it sends nothing either.
+test("a draining builder refuses a run at once and says why, and still answers how much charge it has", async () => {
+  const root = mkdtempSync(`${tmpdir()}/drain-`), builder = `${root}/home/builder`, ssh = `${root}/ssh`, pmset = `${root}/bin/pmset`;
+  mkdirSync(`${builder}/slot-1/.git`, { recursive: true });
+  await Bun.write(ssh, `#!/bin/sh\nshift\nexport PATH="${root}/bin:$PATH"\ncd "${root}/home" && exec sh -c "$*"\n`);
+  await Bun.write(pmset, `#!/bin/sh\ncat "${root}/says"\n`);
+  chmodSync(ssh, 0o755);
+  chmodSync(pmset, 0o755);
+  await Bun.write(`${root}/rb/valve`, "off\n");
+  const saved = { ...process.env }, err = spyOn(console, "error").mockImplementation(() => {}), log = spyOn(console, "log").mockImplementation(() => {});
+  Object.assign(process.env, { BUILDER_HOST: "bob", BUILDER_SSH: ssh, RUSTYBUNS_HOME: `${root}/rb`, BUILDER_POLL_MS: "60000" });
+  const says = async (out: string) => { await Bun.write(`${root}/says`, `${out}\n`); await beat(builder, battery(out)); err.mockClear(); log.mockClear(); };
+  const ask = () => main(["run", ".", "true"], `${import.meta.dir}/..`);
+  try {
+    await says(DRAIN(97));
+    expect(await Bun.file(`${builder}/serving`).exists()).toBe(false);
+    expect(await ask()).toBe(125);
+    expect(err.mock.calls).toEqual([["the builder Mac is on battery at 97%: push, CI runs the tests"]]);
+    expect(readdirSync(`${builder}/locks`)).toEqual([]);
+    mkdirSync(`${builder}/locks/slot-1`); // every slot busy
+    await says(HELD);
+    expect(await ask()).toBe(125);
+    expect(err.mock.calls).toEqual([["the builder Mac is at 80%, AC attached; not charging: push, CI runs the tests"]]);
+    expect(await main(["run", ".", "pmset", "-g", "batt"], `${import.meta.dir}/..`)).toBe(0);
+    expect(log.mock.calls.flat().join("\n")).toContain("80%; AC attached; not charging");
+    await says(AC);
+    expect(readdirSync(builder).filter((f) => f === "serving" || f === "draining")).toEqual(["serving"]);
+  } finally {
+    process.env = saved;
+    err.mockRestore();
+    log.mockRestore();
+  }
+}, 15000);
 
 // At 13% on battery, `serve`'s watcher cuts every running suite off: its shell, what that started and what that started
 // are all gone, and the run reads "cut off" (it waits for Bob and starts over), not "failed". Nothing new starts in that slot.
@@ -338,7 +375,7 @@ test.each<[string, Partial<Shot>, string[], string[], SwarmQueue?]>([
     batt: { onPower: false, pct: 54 },
     waiting: [{ who: "nib", cmd: "suites: eqosys", started: NOW - 90_000, at: NOW }, { who: "byte", cmd: "suites: qcrm", started: NOW - 30_000, at: NOW }],
     done: [{ who: "byte", cmd: "suites: wildclash", started: NOW - 200_000, ended: NOW - 158_000, code: 0 }, { who: "nib", cmd: ".: bun test x", started: NOW - 100_000, ended: NOW - 90_000, code: 1 }],
-  }, ["on battery 54%", "up to 3 suites at once", "1. nib", "2. byte", "✓ pass", "42s", "wildclash", "✗ fail 1"], ["swarm"]],
+  }, ["on battery at 54%", "no new runs until he is charging", "1. nib", "2. byte", "✓ pass", "42s", "wildclash", "✗ fail 1"], ["swarm"]],
   ["the test swarm's queue", {}, ["swarm", "1. ⠋ alice/1 typecheck aaaaaaaa office/nib · lease ends in 8m 0s", "2. queued eqosys bbbbbbbb office/nib · asked 1m 10s ago · try 2"], [], { jobs: [
     { ...swarmJob, sha: "a".repeat(40), suite: "typecheck", state: "leased", runner: "alice/1", until: NOW + 480_000, tries: 1 },
     { ...swarmJob, sha: "b".repeat(40), suite: "eqosys", tries: 1 },

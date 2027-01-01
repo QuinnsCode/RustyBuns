@@ -21,6 +21,8 @@
 // Coordinates as in terrain.ts: x east, z south, y up. Facing: yaw 0 looks
 // along -z; forward is (-sin yaw, -cos yaw).
 
+import { aloft, canJump, jump, keepPress, land, tickPress, weight, type JumpFeel } from "@rustybuns/util/jump";
+import { Near } from "@rustybuns/util/near";
 import { gateDir, mapRepo, mulberry32, reachable, SMOKE_SEE, type Block, type CodeMap, type RepoSnapshot } from "./codemap.ts";
 import { BRANCH_RADIUS, HEAD_RADIUS, OVERRUN, type Mission } from "./missions.ts";
 import { CLIFF, slope, wet, type Terrain } from "@rustybuns/terrain";
@@ -264,10 +266,8 @@ export const LEAN_REACH = 0.6, LEAN_RATE = 9;
 export const MANTLE = 2.4;
 /** The parachute: opens by itself falling this far above the ground, by hand (Space) above this much, then sinks and drifts at these speeds. */
 export const CHUTE_AUTO = 7, CHUTE_MIN = 3.5, CHUTE_FALL = 3.5, CHUTE_DRIFT = 6.5;
-/** Jumping feels fair: a jump still works this long after walking off a ledge, and one pressed this long before landing fires on touchdown. */
-export const COYOTE = 0.12, JUMP_BUFFER = 0.12;
-/** Falling is heavier than rising (gravity times this once you're on the way down), so a jump arcs instead of floating. */
-export const FALL_BOOST = 1.35;
+/** Jumping feels fair (util's jump piece): a little late off a ledge or early before landing still jumps, and falling is heavier than rising. A tap jumps as high as a hold. */
+export const FEEL: JumpFeel = { late: 0.12, early: 0.12, fall: 1.35, cut: 1 };
 /** Landing faster than this (metres per second) costs half your run, unless a dive-roll takes it. */
 export const HARD_LAND = 11;
 export const RADIUS = 0.45, HEIGHT = 1.8, CROUCH_HEIGHT = 1.2, PRONE_HEIGHT = 0.5, STEP = 0.6;
@@ -299,7 +299,7 @@ export const TRAIL_EVERY = 0.25, TRAIL_SECONDS = 3;
 /** The furthest back a battle player's rounds are checked against where soldiers were, in seconds. */
 export const MAX_REWIND = 0.3;
 /** The square, in metres, that near() bins soldiers by. */
-const NEAR_CELL = 4, nearCell = (v: number) => Math.floor(v / NEAR_CELL);
+const NEAR_CELL = 4;
 export const STASH_HP = 150, STASH_TTL = 30, STASHES = 2, BLAME_SECONDS = 20;
 /** What a crate gives. */
 export const HEALTH_CRATE = 40;
@@ -380,7 +380,7 @@ export class Game {
   /** In a battle, where each soldier has been over the last MAX_REWIND seconds: [time, x, y, z, height] per tick. */
   private past = new Map<number, number[]>();
   /** Who a shot can hit, by NEAR_CELL-metre square of ground: binned the first time a shot asks each tick (see near()). */
-  private nearBins: Map<number, Soldier[]> | null = null;
+  private nearBins: Near<Soldier> | null = null;
   /** A soldier a strike throws but doesn't finish (-1: nobody). */
   private spared = -1;
 
@@ -747,10 +747,10 @@ export class Game {
     }
     const carrying = this.objective.kind === "carry" && this.objective.carried && this.objective.by === s.id;
     this.walk(s, mx, mz, dt, (input.forward < 0 ? 0.75 : 1) * (carrying ? 0.85 : 1));
-    if (input.jump && (s.grounded || (s.air < COYOTE && s.vy <= 0.5 && !s.chute)) && s.roll <= 0 && !s.prone) s.vy = JUMP, s.grounded = false, s.air = COYOTE;
+    if (input.jump && canJump(s, FEEL) && (s.grounded || !s.chute) && s.roll <= 0 && !s.prone) jump(s, JUMP, FEEL);
     else if (input.jump && !s.grounded) {
       // Close to the ground the press waits for touchdown; higher up it works the parachute.
-      if (s.y - this.ground(s.x, s.z, Infinity) < CHUTE_MIN) s.jumpBuf = JUMP_BUFFER;
+      if (s.y - this.ground(s.x, s.z, Infinity) < CHUTE_MIN) keepPress(s, FEEL);
       else this.chute(s, !s.chute, CHUTE_MIN);
     }
     if (input.fire) this.fire(s, input.aim);
@@ -795,7 +795,7 @@ export class Game {
     s.cd = Math.max(0, s.cd - dt);
     s.roll = Math.max(0, s.roll - dt);
     s.rollCd = Math.max(0, s.rollCd - dt);
-    s.jumpBuf = Math.max(0, s.jumpBuf - dt);
+    tickPress(s, dt);
     s.tagged = Math.max(0, s.tagged - dt);
     s.heat = Math.max(0, s.heat - HEAT_COOL * dt);
     if (s.reload > 0 && (s.reload -= dt) <= 0) s.reload = 0, s.loaded[s.weapon] = full(s.weapon, s.ammo[s.weapon]);
@@ -837,7 +837,7 @@ export class Game {
     // Under a parachute you sink at a walking pace; otherwise you fall, and a long fall opens one by itself.
     if (s.chute) s.vy += (-CHUTE_FALL - s.vy) * Math.min(1, 4 * dt);
     else {
-      s.vy -= GRAVITY * (s.vy < 0 ? FALL_BOOST : 1) * dt;
+      s.vy -= GRAVITY * weight(s, FEEL) * dt;
       if (!s.grounded && !s.brain && s.vy < -9) this.chute(s, true, CHUTE_AUTO);
     }
     s.y += s.vy * dt;
@@ -847,11 +847,12 @@ export class Game {
     if (s.y <= g || (s.grounded && s.vy <= 0 && s.y - g < 0.4)) {
       // A hard landing takes the legs out from under a run; a dive-roll soaks it up, a chute never lands hard.
       if (!s.grounded && s.vy < -HARD_LAND && s.roll <= 0) s.vx *= 0.5, s.vz *= 0.5;
-      s.y = g, s.vy = Math.max(0, s.vy), s.grounded = true, s.air = 0;
+      s.y = g;
+      const kept = land(s);
       if (s.chute) this.chute(s, false, 0);
       // A jump pressed just before touchdown goes straight off the ground.
-      if (s.jumpBuf > 0 && s.roll <= 0 && !s.prone && !s.brain) s.vy = JUMP, s.grounded = false, s.air = COYOTE, s.jumpBuf = 0;
-    } else if (s.y > g + 0.05) s.grounded = false, s.air += dt;
+      if (kept && s.roll <= 0 && !s.prone && !s.brain) jump(s, JUMP, FEEL);
+    } else if (s.y > g + 0.05) aloft(s, dt);
   }
 
   /** A ledge just above you that you're pushing into: up and onto it. */
@@ -1181,20 +1182,16 @@ export class Game {
    */
   private near(x: number, z: number): Soldier[] {
     if (!this.nearBins) {
-      const bins = (this.nearBins = new Map<number, Soldier[]>()), pad = RADIUS + 0.1 + LEAN_REACH;
+      const bins = (this.nearBins = new Near<Soldier>(NEAR_CELL)), pad = RADIUS + 0.1 + LEAN_REACH;
       for (const s of this.soldiers) {
         if (!s.alive || s.vehicle >= 0) continue;
         let x0 = s.x, x1 = s.x, z0 = s.z, z1 = s.z;
         const p = this.past.get(s.id);
         if (p) for (let i = 0; i < p.length; i += 5) x0 = Math.min(x0, p[i + 1]!), x1 = Math.max(x1, p[i + 1]!), z0 = Math.min(z0, p[i + 3]!), z1 = Math.max(z1, p[i + 3]!);
-        for (let c = nearCell(x0 - pad); c <= nearCell(x1 + pad); c++) for (let r = nearCell(z0 - pad); r <= nearCell(z1 + pad); r++) {
-          const k = c * 4096 + r, bin = bins.get(k);
-          if (bin) bin.push(s);
-          else bins.set(k, [s]);
-        }
+        bins.addArea(s, x0 - pad, z0 - pad, x1 + pad, z1 + pad);
       }
     }
-    return this.nearBins.get(nearCell(x) * 4096 + nearCell(z)) ?? [];
+    return this.nearBins.at(x, z);
   }
 
   private land(p: Shot, direct: Soldier | null, head = false) {

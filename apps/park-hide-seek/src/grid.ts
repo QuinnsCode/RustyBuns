@@ -3,7 +3,8 @@
 // per-cell lookups. The server's answer for a hider and the shading drawn for
 // the seeker come from the same numbers, so they can never disagree.
 
-import { bounds, dist, inRing, ringArea, type Pt } from "./geo.ts";
+import { inOutline } from "@rustybuns/util/floor";
+import { bounds, dist, ringArea, type Pt } from "./geo.ts";
 import type { Landmark, ParkData } from "./parks/types.ts";
 
 /** Roughly how many cells the park itself covers, whatever its shape. */
@@ -161,7 +162,7 @@ function rasterRing(g: Grid, ring: Pt[], hit: (i: number) => void) {
   const r0 = Math.max(0, Math.floor((b.minY - g.y0) / g.cell)), r1 = Math.min(g.rows - 1, Math.floor((b.maxY - g.y0) / g.cell));
   for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {
     const i = r * g.cols + c;
-    if (inRing(cellX(g, i), cellY(g, i), ring)) hit(i);
+    if (inOutline(cellX(g, i), cellY(g, i), ring)) hit(i);
   }
 }
 

@@ -8,6 +8,7 @@
 // and a sting when a Mossback walks in (cutscenes.ts). Comrades talk in bubbles over their heads.
 import { record } from "@rustybuns/util";
 import * as THREE from "three";
+import { Steps } from "@rustybuns/util/steps";
 import { autoQuality, pickQuality, QUALITY } from "@rustybuns/util/quality";
 import { FACTION_COLORS, type BattleResult, type BattleSpec, type Side } from "./contract.ts";
 import { groundRecorder, groundRewind } from "./replay.ts";
@@ -21,6 +22,7 @@ import { groundLight } from "./light.ts";
 import { mission, sameMission, standing, type Mission, type Standing } from "./mission.ts";
 import { makeSfx } from "./sfx.ts";
 import { isTouch, mountTouch } from "./touch.ts";
+import { edgeMarker } from "@rustybuns/util/edge";
 import { keyName, lookTurn, settings, stickTurn } from "../settings.ts";
 import { type PadMove, battlePad, onPad, padButton, paused } from "../pad.ts";
 import { icon } from "../ui/icons.ts";
@@ -549,7 +551,8 @@ export function playBattle(spec: BattleSpec, canvas: HTMLCanvasElement, hud: HTM
   };
 
   return new Promise((resolve) => {
-    let last = performance.now(), acc = 0, hudAt = 0, raf = 0;
+    const steps = new Steps(DT, 0.25);
+    let last = performance.now(), hudAt = 0, raf = 0;
     const rec = groundRecorder(), rw = opts.rewind ? groundRewind(b, rec) : null;
     const stage = { scene, camera, render: draw, ground, sfx, host: section };
     // Cutscenes hold the battle: the sim doesn't step and the HUD steps aside till they're over.
@@ -576,13 +579,13 @@ export function playBattle(spec: BattleSpec, canvas: HTMLCanvasElement, hud: HTM
         return;
       }
       const dt = Math.min(0.25, (now - last) / 1000);
-      acc += dt;
+      steps.add(dt);
       last = now;
       // A rewind loads the battle of 3 s ago into `b`; its fx were seen then, so they don't fire again.
-      if (rewind && rw && !handOver && rw.back(3 / DT)) { for (const f of b.fx) spawned.add(f); acc = 0; }
+      if (rewind && rw && !handOver && rw.back(3 / DT)) { for (const f of b.fx) spawned.add(f); steps.clear(); }
       rewind = false;
       while (handOver && !b.over) step(b, null);
-      while (acc >= DT && !b.over) {
+      while (!b.over && steps.next()) {
         const input = rec.take({
           forward: Math.max(-1, Math.min(1, (keys.has(settings.keys.forward) ? 1 : 0) - (keys.has(settings.keys.back) ? 1 : 0) + stickF + padF)),
           right: Math.max(-1, Math.min(1, (keys.has(settings.keys.right) ? 1 : 0) - (keys.has(settings.keys.left) ? 1 : 0) + stickR + padR)),
@@ -593,7 +596,6 @@ export function playBattle(spec: BattleSpec, canvas: HTMLCanvasElement, hud: HTM
         strike = use = cover = nade = false;
         order = null;
         if (rw) rw.step(input); else step(b, input);
-        acc -= DT;
       }
 
       // Sync meshes.
@@ -918,18 +920,11 @@ export function playBattle(spec: BattleSpec, canvas: HTMLCanvasElement, hud: HTM
       if (wayIconOf !== job.verb) { wayIcon.innerHTML = icon(VERB_ICON[job.verb], 16); wayIconOf = job.verb; }
       wayDist.textContent = `${Math.round(jobDist)} m`;
       wayPos.set(job.x, ground(job.x, job.z) + 5, job.z).project(camera);
-      const W = canvas.clientWidth, H = canvas.clientHeight, EDGE = Math.max(44, W * 0.05 + 40), behind = wayPos.z > 1;
-      let wx = (behind ? -wayPos.x : wayPos.x) * 0.5 * W, wy = -(behind ? -wayPos.y : wayPos.y) * 0.5 * H; // from the centre
-      const off = behind || Math.abs(wx) > W / 2 - EDGE || Math.abs(wy) > H / 2 - EDGE;
-      if (off) {
-        if (behind && Math.hypot(wx, wy) < 1) wy = 1;
-        const k = Math.min((W / 2 - EDGE) / Math.max(1e-6, Math.abs(wx)), (H / 2 - EDGE) / Math.max(1e-6, Math.abs(wy)));
-        wx *= k; wy *= k;
-      }
-      wayEl.style.transform = `translate(${W / 2 + wx}px, ${H / 2 + wy}px)`;
-      wayEl.classList.toggle("off", off);
+      const W = canvas.clientWidth, H = canvas.clientHeight, EDGE = Math.max(44, W * 0.05 + 40), mark = edgeMarker(wayPos, W, H, { side: EDGE, top: EDGE, bottom: EDGE });
+      wayEl.style.transform = `translate(${mark.x}px, ${mark.y}px)`;
+      wayEl.classList.toggle("off", mark.off);
       wayEl.classList.toggle("here", stand === "in");
-      wayArrow.style.transform = `rotate(${Math.atan2(wy, wx)}rad)`;
+      wayArrow.style.transform = `rotate(${mark.angle}rad)`;
       // A marker over each heavy weapon in reach, with how far it is.
       const onScreen = (x: number, y: number, z: number) => {
         wayPos.set(x, y, z).project(camera);

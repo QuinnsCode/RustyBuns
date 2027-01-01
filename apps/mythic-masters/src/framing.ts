@@ -4,6 +4,7 @@
 // trail `turnTo` turns the camera to a thing, and its page opens after that, beside it.
 //
 // Pure functions of the second and the screen: no three.js and no DOM, so a test and the page see the same shot.
+import { wrapAngle } from "@rustybuns/util/angle";
 import { clamp, lerp, smoothstep as smooth, type Cam, type Vec3 } from "@rustybuns/util";
 import type { Scene, StageShot } from "./director.ts";
 
@@ -71,7 +72,7 @@ function sideOf(s: Subject3, v: View, shots: (round: number, way: number) => Sta
     if (shots(round, way).every(({ from }) => {
       if (!past && hidden(from)) return false;
       const off0 = Math.atan2(from.z - s.at.z, from.x - s.at.x) - at;
-      return (!you || Math.abs(Math.atan2(Math.sin(off0), Math.cos(off0))) >= block) && (v.within === undefined || Math.hypot(from.x, from.z) <= v.within);
+      return (!you || Math.abs(wrapAngle(off0)) >= block) && (v.within === undefined || Math.hypot(from.x, from.z) <= v.within);
     })) return { round, way };
   }
   return { round: s.yaw + 0.4, way: 1 };
