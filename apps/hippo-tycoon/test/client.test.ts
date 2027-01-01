@@ -3,9 +3,17 @@ import * as THREE from "three";
 import { COUNTDOWN_TICKS } from "../src/sim/rules.ts";
 import { cuesFor, newCues, type Cue } from "../src/client/cues.ts";
 import { DEFAULTS, PRESETS, QUALITIES, motionReduced, parseSettings, viewOf } from "../src/client/settings.ts";
+import { shakeAfter } from "../src/client/render/fx.ts";
 import { HippoRig } from "../src/client/render/hippo.ts";
 import { buildOffice } from "../src/client/render/office.ts";
 import { countDrawables, mergeChildren } from "../src/client/render/merge.ts";
+
+test("a screen shake lasts as long at 30, 60 and 120 frames a second", () => {
+  const left = (fps: number) => { let s = 0.8; for (let i = 0; i < fps / 2; i++) s = shakeAfter(s, 1 / fps); return s; };
+  expect(left(60)).toBeCloseTo(0.8 * 0.9 ** 30, 12);
+  expect(left(30)).toBeCloseTo(left(60), 12);
+  expect(left(120)).toBeCloseTo(left(60), 12);
+});
 
 describe("settings", () => {
   test("old saves keep what they had and pick up the new options' defaults", () => {

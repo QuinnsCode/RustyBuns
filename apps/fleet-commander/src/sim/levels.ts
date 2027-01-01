@@ -366,13 +366,13 @@ export const LEVELS: Level[] = [
     build: (seed) => {
       const w = level(seed, 290, "loss", "The gate closed with us outside it.", { name: "Thessaly", x: 9000, z: 0, r: 420, base: 9000 }, SMALL);
       const f = (w.field = newField(4500, 3000));
-      f.wells.push({ kind: "planet", name: "Vael", x: 0, z: 0, core: 420, r: 1800, pull: 14 });
+      f.wells.push({ kind: "planet", name: "Byrne", x: 0, z: 0, core: 420, r: 1800, pull: 14 });
       const fl = navy(w, [], { x: -2600, z: 300 });
       w.goal!.escort = { ship: fl.id, ...GATE, why: "Through the gate with it closing behind us." };
       // A picket far off the route: with no Lumidian hull left on the board, the battle would be won at once.
       rim(w, "corvette", "Free Wind", 3600, -2800, { auto: false });
       sensors(w);
-      say(w, "navy", "Helm", "The gate past Vael closes in under five minutes. We have no wings aboard, only the drive.");
+      say(w, "navy", "Helm", "The gate past Byrne closes in under five minutes. We have no wings aboard, only the drive.");
       return w;
     },
     plan: (w) => {

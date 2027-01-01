@@ -14,7 +14,7 @@ CI runs `bun run typecheck` repo-wide (`typecheck.yml`) and the tests of each ap
   images aside) on your committed branch and writes down a pass; `bun run builder passed` lists what is ready to merge.
   The valve (`bun run builder off|on`, bare `bun run builder` says which) is shut by default once `BUILDER_HOST` is set:
   tests and `build:native` go to Bob only while he serves (`~/builder/serve` on him: the owner turns him on for runs)
-  (on battery up to three suites at once, none new under 20%, and at 13% he cuts them all off). When he isn't serving, a run
+  (on battery up to three suites at once, none new under 20%, and at 13% he cuts them all off; at 5% `serve` itself stops, and so does any builder command or headless Chrome on either Mac). When he isn't serving, a run
   says so in one line and exits 125 (nothing ran): push and let CI run them. `bun run builder --wait run ...` waits for him
   instead, and with it losing him or a cut-off mid-run waits and starts over, never fails. Shut, the
   guard hook turns away `bun test`, `bun run build`, `vite build` and `cargo build` here with the `builder run` line to use,

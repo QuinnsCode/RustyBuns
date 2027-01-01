@@ -5,6 +5,7 @@
 // The wire is small on purpose: a pose is whole decimetres and a 256th of a turn, and a message carries only the
 // fields that changed since the last one. Nobody sends a frame per frame: SEND_MS apart at most, and nothing at all
 // while you stand still, so a party standing at a campfire costs nothing and lets the room hibernate.
+import { turnToward } from "@rustybuns/util/angle";
 import { clamp } from "@rustybuns/util";
 import { COLOURS } from "../world/hues.ts";
 import { LEGENDS, type LegendId } from "./event.ts";
@@ -388,7 +389,7 @@ export class Ghost {
     if (t <= s[0]!.at) return out(s[0]!.x, s[0]!.z, s[0]!.yaw);
     for (let i = s.length - 1; i > 0; i--) {
       const a = s[i - 1]!, b = s[i]!;
-      if (t >= a.at && t <= b.at) { const k = (t - a.at) / Math.max(1, b.at - a.at); return out(a.x + (b.x - a.x) * k, a.z + (b.z - a.z) * k, turnTo(a.yaw, b.yaw, k)); }
+      if (t >= a.at && t <= b.at) { const k = (t - a.at) / Math.max(1, b.at - a.at); return out(a.x + (b.x - a.x) * k, a.z + (b.z - a.z) * k, turnToward(a.yaw, b.yaw, k)); }
     }
     const prev = s[s.length - 2];
     if (!p.m || !prev) return out(last.x, last.z, last.yaw);
@@ -397,8 +398,3 @@ export class Ghost {
   }
 }
 
-/** From yaw a to b the short way round, k of the way. */
-function turnTo(a: number, b: number, k: number) {
-  const d = Math.atan2(Math.sin(b - a), Math.cos(b - a));
-  return a + d * k;
-}

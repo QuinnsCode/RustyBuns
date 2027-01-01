@@ -12,6 +12,7 @@
 // build leaves the old office running. A good one gets the old office a SIGTERM, which upstream treats as a
 // restart: the workers keep running in their pty host and the next office picks them back up. If an office
 // dies on its own she starts another, waiting a little longer each time it keeps dying.
+// An office that closed itself on a flat battery (live/charge.ts) stays closed, and she goes too.
 // Ctrl+C stops both, and like Ctrl+C on `bun run office` it closes the office and its workers.
 //
 // One caveat: a new Agent Office release that bumps its PTY_PROTOCOL makes the new office stop the old pty host,
@@ -19,6 +20,7 @@
 import { existsSync, realpathSync, statSync } from "node:fs";
 import path from "node:path";
 import { supervise } from "@rustybuns/util/supervise";
+import { NOT_RUN } from "../../../scripts/battery.ts";
 
 const root = path.dirname(import.meta.dir);
 const POLL_MS = 3000;
@@ -51,13 +53,19 @@ export const build = () =>
   Bun.spawnSync(["bun", path.join(root, "scripts/rustybunsify.ts")], { cwd: root, stdio: ["inherit", "inherit", "inherit"] }).exitCode === 0;
 
 /** Start the office from an already-built ./office and keep it running, swapping it on changes; her timer keeps this process alive. */
-export function watch(args: string[]) {
+export function watch(args: string[], run = ["bun", path.join(root, "office/bin/agent-office.js")]) {
   let swapping = false;
   let stopping = false;
   // upstream exits 300ms after SIGTERM; one that hangs after 5s gets a SIGKILL
-  const office = supervise(["bun", path.join(root, "office/bin/agent-office.js"), ...args], {
+  const office = supervise([...run, ...args], {
     cwd: root, env: { ...process.env, AGENT_OFFICE_RB_MAMA: "1" }, steadyMs: STEADY_MS, graceMs: 5000,
-    onExit: (code, signal, wait) => console.log(`🥐 mama: the office exited (${signal ?? code}); starting another in ${wait / 1000}s`),
+    onExit: (code, signal, wait) => {
+      if (code === NOT_RUN) {
+        console.log("🥐 mama: the battery is flat, so the office stays closed. Plug in, then start it again.");
+        process.exit(NOT_RUN);
+      }
+      console.log(`🥐 mama: the office exited (${signal ?? code}); starting another in ${wait / 1000}s`);
+    },
   });
 
   let seen = fingerprint(watched());

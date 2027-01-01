@@ -23,16 +23,16 @@ export const PHASE: Record<PhaseId, { name: string; goal: string; limit: number;
   convoy: { name: "Convoy raid", goal: "Catch their supply haulers before they make the lane. Each one slows their rally.", limit: 120, window: 0 },
   rescue: { name: "Rescue", goal: "The Steadfast is adrift. Break the corvettes closing on her and she joins you.", limit: 120, window: 0 },
 };
-/** A phase's name and goal where it is fought: at the Core the anchorage is the Speaker's flagship. */
-export const phaseSpec = (system: number, id: PhaseId) => (system === CORE && id === "anchorage" ? { ...PHASE.anchorage, name: "The Speaker", goal: "The Speaker's flagship. Kill her drive, then take her." } : PHASE[id]);
+/** A phase's name and goal where it is fought: at the Core the anchorage is the Vox's flagship. */
+export const phaseSpec = (system: number, id: PhaseId) => (system === CORE && id === "anchorage" ? { ...PHASE.anchorage, name: "The Vox", goal: "The Vox's flagship. Kill her drive, then take her." } : PHASE[id]);
 export const PATCH_EVERY = 70;
 /** The system clock's reinforcement times: the first, then one every `every` seconds. */
 export const REINFORCE = { first: 110, every: 80 };
 export const waveAt = (n: number) => REINFORCE.first + REINFORCE.every * n;
-/** Seconds the carrier takes to spool, the head start a warning gives it, and what the Speaker adds at the Core. On the
+/** Seconds the carrier takes to spool, the head start a warning gives it, and what the Vox adds at the Core. On the
  *  big map a strike is a long trip, so these are tuned with the drive in TUNE against scripts/balance.ts (#6889). */
 export const SPOOL = { time: 190, warned: 80, core: 20 };
-/** How far out your flagship drops in, on the chart: 1100 everywhere, but closer at the Speaker's anchorage, where the
+/** How far out your flagship drops in, on the chart: 1100 everywhere, but closer at the Vox's anchorage, where the
  *  Core's patch clock otherwise lands on whoever broke its line fastest. */
 const DROP = { out: 1100, speaker: 800 };
 /** How long after her engines die (and the cornered cat has had its say) a drifting carrier counts as taken. */
@@ -63,8 +63,8 @@ export interface PhaseState {
   mission?: MissionState;
 }
 
-/** What is strange about each system down the chain, one new kind in each: the Pyre's heat, the wrecks of Vael, Corvanth's
- *  storm, the dark at Hollow, and the Core's own star. The bonus missions are run past a nebula. */
+/** What is strange about each system down the chain, one new kind in each: Alkatra's heat, the wrecks of Byrne, Corvanth's
+ *  storm, the dark at Datrino, and Evercore's own star. The bonus missions are run past a nebula. */
 export const STRANGE = ["thermal", "wreck", "storm", "hole", "flare"] as const;
 /** Where it lies, phase by phase, off the straight road at them. */
 const STRANGE_AT = [{ x: -250, z: 560 }, { x: -200, z: -900 }, { x: 330, z: 800 }];
@@ -167,7 +167,7 @@ export function phaseWorld(c: Chase): World {
     p.goal.push(q.id);
     if (!core) add("cruiser", 620, -320, ["escort"]);
     if (rally >= BULWARK_RALLY) add("bulwark", 1500, -80, ["interceptor"]);
-    if (core) { const keep = theirs(w, "station", "The Core", redoubt.x, redoubt.z + 260, ["interceptor"]); keep.hull = keep.hullMax *= 0.6; keep.shield = keep.shieldMax *= 0.6; }
+    if (core) { const keep = theirs(w, "station", "Evercore", redoubt.x, redoubt.z + 260, ["interceptor"]); keep.hull = keep.hullMax *= 0.6; keep.shield = keep.shieldMax *= 0.6; }
     for (let i = 0; i < Math.floor(rally / 3); i++) add("cruiser", 900 + i * 90, 480 - i * 300, ["bomber"]);
     for (let i = 0; i < Math.floor(rally / 2); i++) p.mines.push({ x: 1150 * K + (i % 3) * 90 * K, z: -260 * K + ((i * 170) % 520) * K });
   }

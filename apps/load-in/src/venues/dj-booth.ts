@@ -5,6 +5,7 @@
 // `booth(kind)` gives the placed pieces for any level; `DJ_BOOTH` is a small room with one, two powered tops on stands
 // and a sub on a rack. `judgeBooth` runs the patch through packages/gear's compile and says which mixer channel each
 // deck is in, so the decks (src/audio/decks.ts) know what the faders and the crossfader do. Plain data, no DOM.
+import { wrapAngle } from "@rustybuns/util/angle";
 import { CIRCUIT_20A, type Cable, type Compiled, type Placed, compile, gear as catalog, jackKind } from "@rustybuns/gear";
 import { EYE, type Item, type Level, type World } from "../sim.ts";
 import { type Cables, plugged } from "../cables/cables.ts";
@@ -93,7 +94,7 @@ export const driverAt = (i: Item) => ({ x: i.x, y: i.y + catalog(i.gear).size.h 
 /** How far off its axis a monitor points from the DJ's head, in degrees, across and up. */
 export function aimOff(i: Item, head: Booth["head"]): { h: number; v: number } {
   const d = driverAt(i), dx = head.x - d.x, dz = head.z - d.z;
-  const want = Math.atan2(dx, dz), across = Math.atan2(Math.sin(want - i.rot), Math.cos(want - i.rot));
+  const want = Math.atan2(dx, dz), across = wrapAngle(want - i.rot);
   return { h: (Math.abs(across) * 180) / Math.PI, v: (Math.abs(Math.atan2(head.y - d.y, Math.hypot(dx, dz))) * 180) / Math.PI };
 }
 

@@ -12,7 +12,8 @@
 import { took, Record as RunGuard } from "./builder-bar.ts";
 import { fold, SH_LOCK_HOLDER, type Job as BlenderJob } from "./blender-queue.ts";
 import { check } from "../packages/util/src/guard.ts";
-import { battery, CUT_CHECK, GATE, plan, PUSH_MS, REMOTE_PATH, STALE_MIN, type Battery, type RunRecord } from "./remote-ci.ts";
+import { battery, type Battery } from "./battery.ts";
+import { CUT_CHECK, GATE, plan, PUSH_MS, REMOTE_PATH, STALE_MIN, type RunRecord } from "./remote-ci.ts";
 import type { QueueReply } from "../apps/test-swarm/src/api.ts";
 
 /** One pass over the builder folder, as `@kind ...` lines. Run in the folder; `PS` swaps the process list (tests). */

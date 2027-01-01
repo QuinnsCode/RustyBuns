@@ -389,7 +389,7 @@ export const sees = (w: World, side: Side, id: number) => (w.field ? w.field.see
 export function emptyWorld(seed: number, mode: World["mode"] = "flagship"): World {
   return {
     t: 0, rng: seed >>> 0, nextId: 1, mode, ships: [], wings: [], torps: [],
-    planet: { name: "Vael", x: 0, z: 0, r: 420, base: 2600, baseMax: 2600 }, lane: { x: 0, z: 0 },
+    planet: { name: "Byrne", x: 0, z: 0, r: 420, base: 2600, baseMax: 2600 }, lane: { x: 0, z: 0 },
     waves: [], fx: [], fxN: 0, comms: [], outcome: null, why: "",
     focus: 30, foresightUntil: 0, tranceUntil: 0, voiceUntil: 0, pending: [],
     rimTemper: "zealot", rimDoctrine: "steady", rimIntent: "", rimNext: 0,
