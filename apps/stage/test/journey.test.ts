@@ -114,21 +114,27 @@ test("add a clip, scrub it, drag a camera key and a light in the view, save: the
   expect(edit.addClip(1, "table", "salute")).toEqual(['clips.1.clip: "table" has no clip "salute" (it only moves)']);
   expect(edit.list.clips).toHaveLength(1);
 
-  // Stand back from the take and drag the dolly's end along its x arm, by the pixels that are 1.5 m there.
+  // Stand back from the take and drag the dolly's end along its x arm, by the pixels that are 1.5 m there. Where it ends
+  // is the scene's own business: read it, so a new camera path there doesn't break this.
+  const endOf = (e: Edit) => e.keys().find((k) => k.take === 0 && k.field === "to")!.at;
+  const end = endOf(edit), aside: Vec = [Math.round((end[0] + 1.5) * 100) / 100, end[1], end[2]], written = (at: Vec) => `"to": [ ${at.join(", ")} ]`;
+  expect(before).toContain(written(end));
+  cinema.hold(5.5);
+  const undragged = said(cinema).camera!.from[0]!;
   cinema.hold(2);
   const cam = new FreeCamera();
   cam.frame(edit.handles(cinema.t, 0).map((k) => k.at));
   const v = viewOf(cam.shot(), 1000, 600), to = edit.handles(cinema.t, 0).find((k) => k.id === "key.0.to")!;
-  expect(to.at).toEqual([0.2, 2.5, -1.5]);
+  expect(to.at).toEqual(end);
   const tip = arms(v, to.at).find((a) => a.part === "x")!.tip, slid: Vec = [tip[0] + 1.5, tip[1], tip[2]];
   expect(dragged(edit, cinema, v, "key.0.to", project(v, tip)!, project(v, slid)!, 0)).toBe("key.0.to");
-  const moved = edit.keys().find((k) => k.take === 0 && k.field === "to")!.at;
-  expect(moved).toEqual([1.7, 2.5, -1.5]);
+  const moved = endOf(edit);
+  expect(moved).toEqual(aside);
   cinema.hold(5.5);
-  expect(said(cinema).camera!.from[0]).toBeGreaterThan(1);
+  expect(said(cinema).camera!.from[0]).toBeGreaterThan(undragged + 0.8);
   // One drag is one undo.
   edit.undo();
-  expect(edit.keys().find((k) => k.take === 0 && k.field === "to")!.at).toEqual([0.2, 2.5, -1.5]);
+  expect(endOf(edit)).toEqual(end);
   expect(edit.moveKey({ path: ["takes", 0, "to"] }, moved)).toEqual([]);
 
   // A light on the Commander, dragged by its dot, stays on them and stands off by the drag.
@@ -146,12 +152,12 @@ test("add a clip, scrub it, drag a camera key and a light in the view, save: the
   expect((await call("/api/scene?app=fleet-commander&id=bridge-establish", { method: "PUT", body: edit.text() })).status).toBe(200);
   const after = file("bridge-establish"), had = new Set(before.split("\n")), has = new Set(after.split("\n"));
   expect(after.split("\n").filter((l) => !had.has(l))).toEqual([
-    expect.stringContaining('"to": [ 1.7, 2.5, -1.5 ]'),
+    expect.stringContaining(written(aside)),
     '  "clips": [',
     '    { "on": "commander", "clip": "salute", "at": 2, "seconds": 2, "mask": "upper", "fadeIn": 0.35, "fadeOut": 0.35 }',
     expect.stringMatching(/^ {2}"look": \{ "lights": \[ \{ "name": "lamp-1", "at": \{ "on": "commander", "offset": \[ [-0-9., ]+ \] \}, "color": "#ffd8a0", "intensity": 40 \} \] \}$/),
   ]);
-  expect(before.split("\n").filter((l) => !has.has(l))).toEqual([expect.stringContaining('"to": [ 0.2, 2.5, -1.5 ]'), "  ]"]);
+  expect(before.split("\n").filter((l) => !has.has(l))).toEqual([expect.stringContaining(written(end)), "  ]"]);
   expect((await open()).list.clips).toEqual(edit.list.clips);
 });
 

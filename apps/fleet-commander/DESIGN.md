@@ -68,7 +68,7 @@ there without the corner cutting your throat. And small films of the battle itse
 
 - **The Last Breath** is five short chapters, told on the radio. It never says who is right. The Commander's grief is one
   rule of a child's game ("you have to wave back"); the other side is people too, some of them children, and the last
-  shot is one pod with one small life sign. The battle leads into it, and only sinking the Speaker's ship earns the end:
+  shot is one pod with one small life sign. The battle leads into it, and only sinking the Vox's ship earns the end:
   board her, and it stays unsaid.
 - **Set pieces** come from what happens, never from a timer: a loss, a mine, sappers, a ship cut to a third. Four to six in a
   battle. They hold the battle, they never eat an order, and one switch turns them off.
@@ -226,8 +226,8 @@ Theater's veils and wells. Every rule is the same for both sides.
 The owner's direction: "rethink this like a top-down RTS, but with the fighters in gravity well areas". You know the
 Liberation is in the system, not where, and you hunt it like a hunted submarine: sensors, scouts and patience. Built:
 
-- **A big board in the fog.** The Pyre system (16k by 10k): a star, three planets, two rifts, four strongpoints, the
-  Liberation's home world Hollow at the east edge and its reinforcement lane. Dark until your sensors have been there,
+- **A big board in the fog.** The Alkatra system (16k by 10k): a star, three planets, two rifts, four strongpoints, the
+  Liberation's home world Datrino at the east edge and its reinforcement lane. Dark until your sensors have been there,
   dimmed where they were once, clear where they are now. A minimap in the corner; the camera is a free top-down table
   (screen edges, arrows, the minimap, the middle button), not one riding the flagship.
 - **Point and click.** Drag a box to pick ships and wings; right-click to move or attack; right-drag a route (ships fly
@@ -241,7 +241,7 @@ Liberation is in the system, not where, and you hunt it like a hunted submarine:
   what it holds (the Sower minelayer keeps sowing), ambushers that wait in the dark at a post and chase only what they
   see within 3.2k of it.
 - **Hold to win.** Strongpoints pay supply; supply buys wings and sensors. Win by holding every strongpoint for a
-  minute, burning Hollow's base, or breaking every Lumidian hull.
+  minute, burning Datrino's base, or breaking every Lumidian hull.
 
 Next on this line: the Liberation hunting you too (its own scouts, decoys that read as hulls), mining your routes, a
 dreadnought in the Theater (the Armada's captains on a big board), a co-op seat per destroyer, and the campaign map
