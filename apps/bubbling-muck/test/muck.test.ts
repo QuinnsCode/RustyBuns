@@ -89,7 +89,8 @@ test("a typing slip in a picture costs one shape", () => {
 
 test("a full muck born in one heap finds its places: each in its own lane, in order, none on top of another", async () => {
   const sim = await loadSim(readFileSync(join(app, "src/sim.wasm"))), home = (i: number) => ({ x: 60 + (i % 12) * 120, y: 160 + Math.floor(i / 12) * 60, r: 20 });
-  sim.size(390, 120, 640, 1);
+  // A floor under the last lane: one above a card's home would hold it off its place.
+  sim.size(390, 120, home(MOST - 1).y + 60, 1);
   for (let i = 0; i < MOST; i++) { const h = home(i); sim.birth(i, 450, 400); sim.want(i, h.x, h.y, h.r); }
   for (let t = 0; t < 900; t++) sim.step();
   for (let i = 0; i < MOST; i++) {
