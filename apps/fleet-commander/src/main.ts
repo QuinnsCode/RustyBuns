@@ -16,6 +16,7 @@ import { armada, quick } from "./sim/scenarios.ts";
 import { LEVELS, startLevel } from "./sim/levels.ts";
 import { PING, SENSORS_COST, eyes, fitSensors, ping, theater, theaterBrains } from "./sim/theater.ts";
 import { Bridge, reachRings, shipAt as anyShipAt, type Look, type Overlay } from "./view/scene.ts";
+import { loadSheet } from "./view/ship-sheet.ts";
 import { Minimap, mapBounds } from "./view/minimap.ts";
 import { Watch, type MomentKind } from "./cinema/moments.ts";
 import { setPiece } from "./cinema/setpiece.ts";
@@ -44,6 +45,7 @@ const params = new URLSearchParams(location.search);
 
 const canvas = $<HTMLCanvasElement>("stage");
 const bridge = new Bridge(canvas, 7);
+void loadSheet(bridge.renderer);
 const sound = makeSound();
 const minimap = new Minimap($<HTMLCanvasElement>("minimap"));
 
