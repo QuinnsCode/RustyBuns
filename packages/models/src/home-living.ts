@@ -18,7 +18,7 @@ function shade(at: V3, r0: number, r1: number, h: number, far: boolean): Bit[] {
   return out;
 }
 /** Between two colours, `k` of the way. */
-const mixed = (a: string, b: string, k: number) => `#${new Color(a).lerp(new Color(b), k).getHexString()}`;
+export const mixed = (a: string, b: string, k: number) => `#${new Color(a).lerp(new Color(b), k).getHexString()}`;
 /** A leaf from `at`, out along `a`, rising and then hanging over, creased down its middle and seen from both sides. */
 export function leaf([x, y, z]: V3, a: number, len: number, wide: number, rise: number, tint: string, n: number): Bit {
   return tinted(shaped("paint", [1, 1, 1], [x, y, z], [2, 1, n], (v) => {

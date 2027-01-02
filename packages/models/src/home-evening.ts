@@ -1,18 +1,18 @@
 // An evening in (home.ts builds them; home-list.ts is the whole list): a fire, something deep to sit in with a book, a
 // lamp over the page, and a guitar within reach.
-import { Euler, Matrix4, type Vector3 } from "three";
+import { Euler, Matrix4, Vector3 } from "three";
 import { both, Q, type Thing } from "./home-kit.ts";
 import { bar, bent, board, lathed, piping, plate, ring, shaped, soft, tinted, type Bit, type HomeSlot, type V3 } from "./home-look.ts";
-import { books, leaf } from "./home-living.ts";
+import { books, leaf, mixed } from "./home-living.ts";
 
 /** Turns a finished piece about its own middle and puts it at `at`. */
 function put(b: Bit, at: V3, rot: V3 = [0, 0, 0]): Bit { b.geo.applyMatrix4(new Matrix4().makeRotationFromEuler(new Euler(...rot)).setPosition(...at)); return b; }
 /** A tongue of fire `h` tall from `at`, blown a little to one side. */
 function flame(slot: HomeSlot, at: V3, r: number, h: number, sway: number, far: boolean): Bit {
-  return put(shaped(slot, [1, 1, 1], [0, 0, 0], far ? [2, 3, 1] : [6, 12, 3], (v) => {
+  return put(shaped(slot, [1, 1, 1], [0, 0, 0], far ? [2, 3, 1] : [6, 11, 1], (v) => {
     const u = v.y + 0.5, half = r * (Math.sin(Math.PI * Math.min(1, u * 0.72 + 0.18)) ** 1.3) * (1 - u) ** 0.75 * 1.5, a = v.x * Math.PI;
     const side = Math.sin(a), deep = v.z * 2 * Math.cos(a);
-    v.set(side * half + sway * u * u + Math.sin(u * 5 + sway * 40) * r * 0.16 * u, u * h, deep * half * 0.6);
+    v.set(side * half + sway * u * u + Math.sin(u * 5.5 + sway * 60) * r * 0.38 * u, u * h, deep * half * 0.6);
   }), at);
 }
 /** A loose cushion `w` across, thin at its edges, its corners drawn out into ears. */
@@ -38,9 +38,9 @@ function pillow(slot: HomeSlot, w: number, thick: number, at: V3, rot: V3, far: 
 const HOOD: V3 = [0, 0.43, -0.1], TILT = 0.55;
 /** An acoustic guitar's half width, `u` of the way up its body: wide hips, a waist, smaller shoulders. */
 const hips = (u: number) => {
-  const pts = [0, 0.1, 0.165, 0.191, 0.197, 0.188, 0.165, 0.138, 0.121, 0.12, 0.13, 0.142, 0.146, 0.138, 0.105, 0.03], at = Math.min(pts.length - 1.001, u * (pts.length - 1)), i = Math.floor(at), k = at - i;
-  const p = (j: number) => pts[Math.min(pts.length - 1, Math.max(0, j))]!, a = p(i - 1), b = p(i), c = p(i + 1), d = p(i + 2);
-  return Math.max(0, 0.5 * (2 * b + (c - a) * k + (2 * a - 5 * b + 4 * c - d) * k * k + (3 * b - a - 3 * c + d) * k ** 3));
+  const pts = [0.178, 0.19, 0.196, 0.197, 0.19, 0.172, 0.146, 0.126, 0.119, 0.124, 0.135, 0.143, 0.146, 0.146, 0.145], at = Math.min(pts.length - 1.001, u * (pts.length - 1)), i = Math.floor(at), k = at - i;
+  const p = (j: number) => pts[Math.min(pts.length - 1, Math.max(0, j))]!, a = p(i - 1), b = p(i), c = p(i + 1), d = p(i + 2), round = (v: number, n: number) => Math.max(0, 1 - (1 - Math.min(1, v)) ** n) ** (1 / n);
+  return 0.5 * (2 * b + (c - a) * k + (2 * a - 5 * b + 4 * c - d) * k * k + (3 * b - a - 3 * c + d) * k ** 3) * round(u / 0.36, 2.1) * round((1 - u) / 0.2, 2.3);
 };
 
 export const EVENING = {
@@ -73,7 +73,7 @@ export const EVENING = {
       // the firebox: sooty bricks at the back, splayed iron cheeks, a lintel
       for (const x of both) out.push(board("iron", [0.012, oh, 0.27], [x * (ow / 2 - 0.03), foot + oh / 2, 0.08], { edge: 0, rot: [0, x * -0.22, 0] }), board("iron", [tile, oh, 0.012], [x * (ow / 2 + 0.02), foot + oh / 2, fz + 0.04], { edge: 0 }));
       out.push(board("shadow", [ow, 0.01, deep - 0.04], [0, foot + oh + 0.004, mid], { edge: 0 }), board("shadow", [ow, oh, 0.01], [0, foot + oh / 2, back - 0.006], { edge: 0 }));
-      for (let r = 0; r < 8; r++) for (let i = 0; i < 4; i++) { const bw = 0.135, x = (i - 1.5) * bw + (r % 2 ? 0.034 : -0.034); out.push({ ...tinted(board("linen", [bw - 0.006, oh / 8 - 0.006, 0.02], [x, foot + (oh / 8) * (r + 0.5), back - 0.02], { edge: 0.002 }), "#6e4436"), tone: tone() * (1 - r * 0.07) }); }
+      for (let r = 0; r < 8; r++) for (let i = 0; i < 4; i++) { const bw = 0.135, x = (i - 1.5) * bw + (r % 2 ? 0.034 : -0.034); out.push({ ...tinted(board("linen", [bw - 0.006, oh / 8 - 0.006, 0.02], [x, foot + (oh / 8) * (r + 0.5), back - 0.02], { edge: 0.002 }), mixed("#553730", "#d9702f", 0.85 * Math.exp(-(x * x) / 0.03 - ((r - 2.5) / 3) ** 2))), tone: tone() }); }
       // a grate with its bars, and logs burning on it
       for (const y of [0.13, 0.185]) out.push(bar("iron", [-0.23, y, -0.04], [0.23, y, -0.04], 0.007, { seg: 8 }));
       for (let i = 0; i < 7; i++) out.push(bar("iron", [-0.21 + i * 0.07, 0.11, 0.13], [-0.21 + i * 0.07, 0.11, -0.04], 0.006, { seg: 6 }), bar("iron", [-0.21 + i * 0.07, 0.11, -0.04], [-0.21 + i * 0.07, 0.195, -0.045], 0.005, { seg: 6 }));
@@ -84,7 +84,7 @@ export const EVENING = {
         for (const [p, q] of [[a, b], [b, a]] as [V3, V3][]) { const d: V3 = [p[0] + (p[0] - q[0]) * 0.004, p[1], p[2] + (p[2] - q[2]) * 0.004]; out.push(bar("wood", p, d, r * 0.82, { seg: 12 })); }
       }
       for (let i = 0; i < 9; i++) out.push(soft(i % 3 ? "flame" : "iron", [0.05, 0.03, 0.045], [-0.18 + i * 0.045, 0.127, 0.02 + (i % 4) * 0.03], { r: 0.014, puff: 0, n: 2, rot: [0, i, 0.2] }));
-      for (const [x, z, r, h, s] of [[-0.13, 0.06, 0.045, 0.2, -0.02], [-0.055, 0.045, 0.06, 0.31, 0.02], [0.03, 0.07, 0.065, 0.37, -0.02], [0.105, 0.05, 0.05, 0.25, 0.02], [0.16, 0.07, 0.034, 0.15, 0.015]] as const) out.push(flame("flame", [x, 0.17, z], r, h, s, false), flame("light", [x, 0.175, z - r * 0.5], r * 0.5, h * 0.62, s * 0.6, false));
+      for (const [x, z, r, h, s] of [[-0.15, 0.07, 0.04, 0.15, -0.03], [-0.1, 0.05, 0.05, 0.25, 0.045], [-0.03, 0.08, 0.07, 0.38, -0.05], [0.035, 0.04, 0.055, 0.28, 0.05], [0.085, 0.08, 0.06, 0.33, 0.035], [0.135, 0.05, 0.042, 0.19, -0.035], [0.175, 0.07, 0.03, 0.12, 0.02]] as const) out.push(flame("flame", [x, 0.17, z], r, h, s, false), flame("light", [x, 0.175, z - r * 0.5], r * 0.5, h * 0.45, s * 0.35, false));
       return out;
     },
     spots: () => [{ does: "stand", at: [0.12, 0, -0.68], yaw: Math.PI, hands: [[-0.06, 0.82, -0.335], [0.3, 0.82, -0.335]] }],
@@ -106,14 +106,14 @@ export const EVENING = {
       for (const x of both) for (const z of both) out.push(far ? bar("wood", [x * (w / 2 - 0.05), 0, z * (d / 2 - 0.05)], [x * (w / 2 - 0.06), 0.24, z * (d / 2 - 0.06)], 0.014, { r2: 0.022, seg: 4 })
         : lathed("wood", [[0, 0], [0.011, 0], [0.014, 0.012], [0.012, 0.03], [0.02, 0.12], [0.024, 0.165], [0.016, 0.178], [0.026, 0.19], [0.026, 0.2], [0.02, 0.21], [0.02, 0.25]], [x * (w / 2 - 0.055), 0, z * (d / 2 - 0.055)], { seg: 20 }));
       if (far) return [...out, board("cloth", [w, 0.15, d], [0, 0.305, 0], { edge: 0.02 })];
-      out.push(soft("cloth", [w - 0.01, 0.085, d - 0.01], [0, 0.272, 0], { r: 0.02, puff: 0, n: 5, tone: 0.94 }), piping(w - 0.008, d - 0.008, [0, 0.312, 0], { r: 0.035 }), piping(w - 0.008, d - 0.008, [0, 0.236, 0], { r: 0.035 }));
+      out.push(soft("cloth", [w - 0.01, 0.085, d - 0.01], [0, 0.272, 0], { r: 0.02, puff: 0, n: 5, tone: 0.94 }), piping(w - 0.008, d - 0.008, [0, 0.312, 0], { r: 0.022 }), piping(w - 0.008, d - 0.008, [0, 0.236, 0], { r: 0.022 }));
       // the top is buttoned down in six places, and the stuffing stands up between them
       const nx = 3, nz = 2, px = (w - 0.06) / nx, pz = (d - 0.06) / nz, dots: [number, number][] = [];
       for (let i = 0; i < nx; i++) for (let k = 0; k < nz; k++) dots.push([(i - (nx - 1) / 2) * px, (k - (nz - 1) / 2) * pz]);
       const dip = (x: number, z: number) => dots.reduce((s, [a, b]) => s + Math.exp(-((x - a) ** 2 + (z - b) ** 2) / 0.0016), 0);
-      const lift = (x: number, z: number) => 0.088 * Math.max(0, (1 - Math.abs(x / (w / 2)) ** 5) * (1 - Math.abs(z / (d / 2)) ** 5)) ** 0.5 - 0.024 * dip(x, z);
+      const lift = (x: number, z: number) => 0.088 * Math.max(0, (1 - Math.abs(x / (w / 2)) ** 5) * (1 - Math.abs(z / (d / 2)) ** 5)) ** 0.5 - 0.032 * dip(x, z);
       out.push(shaped("cloth", [w - 0.008, 1, d - 0.008], [0, 0.31, 0], [26, 1, 20], (v: Vector3) => { v.y = v.y > 0 ? lift(v.x, v.z) + 0.002 : 0; }));
-      for (const [x, z] of dots) out.push(soft("piping", [0.022, 0.01, 0.022], [x, 0.31 + lift(x, z) + 0.004, z], { r: 0.005, puff: 0.002, n: 3 }));
+      for (const [x, z] of dots) out.push(soft("piping", [0.03, 0.013, 0.03], [x, 0.31 + lift(x, z) + 0.004, z], { r: 0.005, puff: 0.002, n: 3 }));
       return out;
     },
     spots: () => [{ does: "sit", at: [0, 0.395, 0], yaw: 0, sink: 0.03 }],
@@ -131,8 +131,8 @@ export const EVENING = {
       for (let i = 0; i < 12; i++) out.push(leaf([pot[0], pot[1] + 0.085, pot[2]], i * 0.55, 0.1 + rnd() * 0.05, 0.05, 0.09 + rnd() * 0.06, i % 3 ? "#5f8257" : "#86a368", 4));
       for (const [i, dx] of [-0.055, 0.0, 0.06].entries()) {
         const fall = 0.2 + i * 0.05 - (i === 2 ? 0.14 : 0), path: V3[] = [[pot[0] + dx * 0.4, top + 0.09, -0.03], [pot[0] + dx, top + 0.1, -0.08], [pot[0] + dx * 1.2, top + 0.02, -0.125], [pot[0] + dx * 1.4, top - fall * 0.5, -0.122], [pot[0] + dx * 1.1, top - fall, -0.115]];
-        out.push(tinted(bent("paint", path, 0.0022, { seg: 4, steps: 18 }), "#5f8257"));
-        for (let k = 0; k < 7; k++) { const u = k / 6, yy = top + 0.05 - (fall + 0.05) * u; out.push(leaf([pot[0] + dx * 1.3, yy, -0.12], -Q + (k % 2 ? 0.95 : -0.95), 0.062 - u * 0.016, 0.042 - u * 0.01, 0.018, k % 3 ? "#6b8f5c" : "#86a368", 3)); }
+        out.push(tinted(bent("paint", path, 0.0034, { seg: 4, steps: 18 }), "#5f8257"));
+        for (let k = 0; k < 8; k++) { const u = Math.min(1, (k + rnd() * 0.7) / 7), yy = top + 0.05 - (fall + 0.05) * u; out.push(leaf([pot[0] + dx * 1.3, yy, -0.12], -Q + (k % 2 ? 0.95 : -0.95) * (0.6 + rnd() * 0.7), 0.07 - u * 0.02, 0.05 - u * 0.014, 0.018, k % 3 ? "#6b8f5c" : "#86a368", 3)); }
       }
       const cup: V3 = [-w * 0.09, top, -0.01];
       out.push(tinted(lathed("ceramic", [[0, 0], [0.03, 0], [0.037, 0.008], [0.038, 0.078], [0.036, 0.08], [0.034, 0.077], [0.033, 0.012], [0, 0.01]], cup, { seg: 28 }), "#d8b26a"), tinted(bent("ceramic", [[cup[0] - 0.036, top + 0.064, -0.01], [cup[0] - 0.06, top + 0.06, -0.016], [cup[0] - 0.062, top + 0.032, -0.016], [cup[0] - 0.037, top + 0.02, -0.01]], 0.0046, { seg: 8, steps: 18 }), "#d8b26a"));
@@ -167,6 +167,10 @@ export const EVENING = {
       };
       const out: Bit[] = [shaped("cloth", [2, 2, 2], [0, 0, 0], [n, n, n], (v) => at(v))];
       if (far) return out;
+      for (let k = 0; k < seams; k++) {
+        const a = (k / seams) * Math.PI * 2, path = Array.from({ length: 13 }, (_, i): V3 => { const e = -0.9 + (i / 12) * 2.35, v = new Vector3(Math.cos(a) * Math.cos(e), Math.sin(e), Math.sin(a) * Math.cos(e)); at(v); return [v.x * 1.006, v.y + 0.003, v.z * 1.006]; });
+        out.push(bent("piping", path, 0.0045, { seg: 4, steps: 30 }));
+      }
       out.push(lathed("piping", [[0.05, 0], [0.045, 0.008], [0, 0.012]], [0, 0.535, 0.2], { seg: 20, rot: [-0.55, 0, 0] }));
       out.push(bent("piping", [[-0.06, 0.6, 0.27], [-0.055, 0.7, 0.33], [0, 0.735, 0.35], [0.055, 0.7, 0.33], [0.06, 0.6, 0.27]], 0.011, { seg: 8, steps: 20 }));
       return out;
@@ -176,14 +180,13 @@ export const EVENING = {
   "desk-lamp": {
     bits({ far }) {
       const seg = far ? 8 : 36, foot: V3 = [0, 0.03, 0.13], elbow: V3 = [0, 0.3, 0.2], [hx, hy, hz] = HOOD, neck: V3 = [hx, hy + 0.055, hz + 0.035], out: Bit[] = [lathed("iron", [[0, 0], [0.078, 0], [0.08, 0.006], [0.074, 0.018], [0.02, 0.026], [0, 0.026]], [0, 0, 0.13], { seg })];
-      if (far) out.push(bar("enamel", foot, elbow, 0.007, { seg: 4 }), bar("enamel", elbow, neck, 0.007, { seg: 4 }));
+      if (far) out.push(bar("enamel", foot, elbow, 0.012, { seg: 4 }), bar("enamel", elbow, neck, 0.012, { seg: 4 }));
       else {
         // two arms of paired rods, sprung, with a brass knuckle at each joint
         for (const [a, b] of [[foot, elbow], [elbow, neck]] as const) for (const x of both) out.push(bar("enamel", [x * 0.011, a[1], a[2]], [x * 0.011, b[1], b[2]], 0.0042, { seg: 10 }));
         for (const p of [foot, elbow, neck]) out.push(bar("brass", [-0.019, p[1], p[2]], [0.019, p[1], p[2]], 0.0095, { seg: 16 }));
         const coil: V3[] = Array.from({ length: 41 }, (_, i) => { const u = i / 40, a = u * Math.PI * 20; return [Math.cos(a) * 0.0055, foot[1] + (elbow[1] - foot[1]) * (0.1 + u * 0.3) + Math.sin(a) * 0.0015, foot[2] + (elbow[2] - foot[2]) * (0.1 + u * 0.3) + Math.sin(a) * 0.0055]; });
         out.push(bent("steel", coil, 0.0011, { seg: 4, steps: 120 }), bar("iron", [0, 0.02, 0.13], [0, 0.034, 0.13], 0.014, { seg: 16 }));
-        out.push(bent("iron", [[0.01, 0.01, 0.2], [0.02, 0.005, 0.225], [0.05, 0.004, 0.24]], 0.003, { seg: 6, steps: 10 }));
       }
       const head = (b: Bit) => put(b, HOOD, [TILT, 0, 0]);
       out.push(head(lathed("enamel", [[0.072, -0.05], [0.07, -0.035], [0.055, 0.015], [0.034, 0.045], [0.026, 0.05], [0.025, 0.082], [0.018, 0.088], [0, 0.088]], [0, 0, 0], { seg })), head(lathed("ceramic", [[0.022, 0.044], [0.052, 0.013], [0.067, -0.036], [0.07, -0.05]], [0, 0, 0], { seg })), head(lathed("light", [[0, -0.038], [0.02, -0.03], [0.028, -0.01], [0.02, 0.014], [0.012, 0.03]], [0, 0, 0], { seg: far ? 6 : 20 })));
@@ -228,7 +231,7 @@ export const EVENING = {
     bits({ far }) {
       const W = 0.3, H = 0.215, out: Bit[] = [board("cloth", [W, 0.003, H], [0, 0.0015, 0], { edge: 0 })];
       /** How high the open page is, `u` of the way from the spine to its edge. */
-      const rise = (u: number) => 0.005 + 0.019 * Math.sin(Math.PI * Math.min(1, u * 0.86 + 0.14)) ** 0.7 * (1 - 0.35 * u);
+      const rise = (u: number) => 0.011 + 0.019 * Math.sin(Math.PI * Math.min(1, u * 0.86 + 0.14)) ** 0.7 * (1 - 0.35 * u);
       const len = W / 2 - 0.006;
       for (const x of both) out.push(shaped("linen", [1, 1, H - 0.01], [0, 0, 0], [far ? 4 : 18, 1, 1], (v) => { const u = v.x + 0.5; v.y = v.y > 0 ? rise(u) : 0.0032; v.x = x * u * len; }));
       // shaped() turns one side inside out when it is mirrored: put its faces right
@@ -240,10 +243,10 @@ export const EVENING = {
         out.push(tinted(board("print", [Math.hypot(run, rise(b) - rise(a)) * 1.02, 0.0004, dz], [x * m * len, (rise(a) + rise(b)) / 2 + 0.0004, z], { edge: 0, rot: [0, 0, x * Math.atan2(rise(b) - rise(a), run)] }), tint)); } };
       ink(-1, 0.16, 0.86, 0.03, 0.105, "#8fb0a6"); ink(-1, 0.16, 0.86, -0.008, 0.03, "#6b8f5c"); ink(-1, 0.56, 0.7, 0.055, 0.02, "#f0d28c"); ink(-1, 0.3, 0.44, 0.018, 0.034, "#a9674a");
       if (far) { ink(1, 0.16, 0.86, 0, 0.15, "#b5ab98"); return out; }
-      ink(1, 0.16, 0.24, 0.075, 0.016, "#a9674a"); ink(1, 0.28, 0.86, 0.079, 0.0026, "#6a6258"); ink(1, 0.28, 0.86, 0.071, 0.0026, "#6a6258");
-      for (let i = 0; i < 17; i++) ink(1, 0.16, i === 7 || i === 16 ? 0.5 : 0.82 + (i % 3) * 0.02, 0.061 - i * 0.0083, 0.0026, "#6a6258");
-      for (let i = 0; i < 4; i++) ink(-1, 0.16, i === 3 ? 0.5 : 0.84, -0.041 - i * 0.0083, 0.0026, "#6a6258");
-      out.push(tinted(bent("linen", [[0.002, 0.0075, 0.1], [0.002, 0.0072, 0], [0.003, 0.0075, -0.1], [0.008, 0.004, -0.114], [0.014, 0.002, -0.135]], 0.0016, { seg: 5, steps: 18 }), "#9c3f34"));
+      ink(1, 0.16, 0.24, 0.075, 0.016, "#a9674a"); ink(1, 0.28, 0.86, 0.079, 0.0017, "#8a8174"); ink(1, 0.28, 0.86, 0.071, 0.0017, "#8a8174");
+      for (let i = 0; i < 17; i++) ink(1, 0.16, i === 7 || i === 16 ? 0.5 : 0.82 + (i % 3) * 0.02, 0.061 - i * 0.0083, 0.0017, "#8a8174");
+      for (let i = 0; i < 4; i++) ink(-1, 0.16, i === 3 ? 0.5 : 0.84, -0.041 - i * 0.0083, 0.0017, "#8a8174");
+      out.push(tinted(bent("linen", [[0.002, 0.0155, 0.1], [0.002, 0.0152, 0], [0.003, 0.0155, -0.1], [0.008, 0.004, -0.114], [0.014, 0.002, -0.135]], 0.0016, { seg: 5, steps: 18 }), "#9c3f34"));
       return out;
     },
     spots: () => [{ does: "sit", at: [0, -0.265, -0.44], yaw: Math.PI, bring: true, sink: 0.025, hands: both.map((x): V3 => [x * 0.13, 0.03, -0.06]) }],
@@ -262,7 +265,7 @@ export const EVENING = {
       all(board("woodDark", [0.155, 0.032, 0.008], [0, 0.155, zf - 0.007], { edge: far ? 0 : 0.003, tone: 0.55 }));
       if (!far) {
         for (const [R, r, slot] of [[0.052, 0.0016, "iron"], [0.057, 0.0022, "ceramic"], [0.062, 0.0016, "iron"]] as const) all(ring(slot, R, r, [0, hole, zf - 0.0038], { rot: [0, 0, 0], seg: 48, tube: 4 }));
-        const edge: V3[] = shape(1).filter((_, i) => i % 2 === 0).map(([x, y]) => [x * 0.985, y, zf - 0.0012]); all(bent("ceramic", edge, 0.0022, { seg: 5, steps: 110, closed: true }));
+        const edge: V3[] = shape(1).map(([x, y]) => [x * 0.985, y, zf - 0.0012]); all(bent("ceramic", edge, 0.0022, { seg: 4, steps: 130, closed: true }));
         // a pick guard, the frets closing up as they climb, and dots to find your place by
         all(plate("iron", [[0.05, 0.3], [0.058, 0.33], [0.072, 0.335], [0.1, 0.27], [0.112, 0.215], [0.085, 0.22], [0.058, 0.265]].map(([x = 0, y = 0]): [number, number] => [-x, y]), 0.0012, [0, 0, zf - 0.0046]));
         const scale = neckTop - 0.158; for (let i = 1; i <= 18; i++) { const y = 0.158 + scale * 2 ** (-i / 12); if (y > 0.37) all(board("brass", [fb(y) * 2 - 0.001, 0.0016, 0.0016], [0, y, zf - 0.0115], { edge: 0 })); if ([3, 5, 7, 9].includes(i)) all(lathed("ceramic", [[0.0032, 0], [0, 0.0003]], [0, y + 0.012, zf - 0.0111], { rot: [-Q, 0, 0], seg: 12 })); }
@@ -275,8 +278,9 @@ export const EVENING = {
         }
         all(plate("woodDark", [[-0.03, L - 0.055], [0.03, L - 0.055], [0.027, L + 0.01], [-0.027, L + 0.01]], 0.05, [0, 0, zf + 0.03], { edge: 0.003 }));
       }
-      return out;
+      // it leans back against whatever is behind it, on the back edge of its foot
+      return out.map((b) => { b.geo.translate(0, 0, zf); return put(b, [0, 0, 0.0], [0.17, 0, 0]); });
     },
-    spots: () => [{ does: "stand", at: [0.12, 0, -0.46], yaw: Math.PI, hands: [[0, 0.74, -0.06]] }],
+    spots: () => [{ does: "stand", at: [0.12, 0, -0.46], yaw: Math.PI, hands: [[0, 0.74, 0.02]] }],
   },
 } satisfies Record<string, Thing>;

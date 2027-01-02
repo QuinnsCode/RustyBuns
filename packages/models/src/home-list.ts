@@ -142,7 +142,7 @@ const LIST: Record<Room, readonly Row[]> = {
     ["upright-piano", "Upright piano", "play", 1.5, 0.62, 1.25, 1, "Sit on its stool, both hands on the keys"],
     ["piano-stool", "Piano stool", "sit", 0.6, 0.35, 0.5, 1, "Sit, facing the keys"],
     ["guitar", "Electric guitar", "play", 0.35, 0.05, 1, 1, "On a strap or a lap: one hand on the neck, one at the strings", gear("guitar")],
-    ["acoustic-guitar", "Acoustic guitar", "play", 0.4, 0.12, 1.02, 1, "On a lap: one hand on the neck, one at the sound hole"],
+    ["acoustic-guitar", "Acoustic guitar", "play", 0.4, 0.26, 1.02, 1, "On a lap: one hand on the neck, one at the sound hole"],
     ["guitar-stand", "Guitar stand", "keep", 0.35, 0.35, 0.7, 2, "Lift the guitar by the neck"],
     ["guitar-amp", "Guitar amp", "rehearse", 0.6, 0.27, 0.5, 1, "Stand in front, a hand on its knobs", weak("gear.ts guitar-combo: a flat black front with no grille cloth or speaker, so it reads as a case")],
     ["small-rack", "Small rack", "rehearse", 0.6, 0.4, 0.65, 3, "Bend in front, a hand on its knobs", weak("gear.ts amp-rack-4u: a flat bright screen and no separate units, so its use is not clear")],
