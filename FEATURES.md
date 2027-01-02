@@ -1586,8 +1586,9 @@ Every QDAW track has a **Stack**: amps and effects in a row, in any order, with 
 
 <details><summary>More</summary>
 
-- 21 pedals: fuzz, drive, compressor, wah, chorus, tape echo, spring reverb and more. Click a pedal for its knobs, or its footswitch to turn it off.
+- 23 pedals: fuzz, drive, compressor, wah, chorus, tape echo, spring reverb and more. Click a pedal for its knobs, or its footswitch to turn it off.
 - **Exciter** and **Leveler**, two studio effects for any track: press **+**, then pick one under Studio effects. The Exciter adds new sparkle above the point you set with Tune. The Leveler is a light-driven compressor: it lets go of a short hit fast and a long phrase slowly, so a voice or a bass sits at one level. Both work on a pedalboard too.
+- **Reel Echo** and **Hall**, two more studio effects in the same place. Reel Echo is a tape echo: its repeats cross from side to side, each one softer and darker, and **Age** makes the tape wobble more. Hall is a digital reverb, from a small room (**Decay** down) to a huge hall (Decay up). Both make a mono sound wide, and both go on ringing after the notes stop. Before an amp, or after one on the same board, they play in mono, because an amp hears one side.
 - Pedals next to an amp are wired straight into it, so a boost really does push the amp harder.
 - **Your own circuit:** a tscircuit board on Q Amp's bench goes on a pedalboard as a pedal, with a knob for each pot. It is saved in the song, so everyone in the sesh hears it.
 - **A web plugin inside the amp:** open QAmps and add one after the preamp and before the power tubes, with pedalboards on either side of it.

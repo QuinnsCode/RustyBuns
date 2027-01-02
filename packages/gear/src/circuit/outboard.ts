@@ -1,8 +1,9 @@
-// Studio outboard as effects-loop machines (machines.ts): an exciter and an optical leveling compressor. Behaviour
+// Studio outboard as effects-loop machines (machines.ts): an exciter, an optical leveling compressor and a digital reverb. Behaviour
 // written from published descriptions, not one unit's circuit, on the same line-level volts as the other machines.
 //
 // Sources: US 4,150,253 (expired; a high-pass into a harmonic generator, mixed back under the untouched sound); the
-// two-stage light memory of an electro-optical cell, as in DAFx 2023's paper 50 on vactrol compressors.
+// two-stage light memory of an electro-optical cell, as in DAFx 2023's paper 50 on vactrol compressors;
+// Jot & Chaigne (1991), "Digital delay networks for designing artificial reverberators".
 import { Biquad, butter8, chain } from "./filters.ts";
 import type { LoopSpec, Machine } from "./machines.ts";
 
@@ -109,4 +110,105 @@ export class OptoLeveler implements Machine {
     this.gain = 1 / (1 + AHEAD * (1 / DARK + (0.5 * this.quick + 0.5 * this.slow) ** GAMMA / LIT));
   }
   private tube(y: number): number { return this.dc.run(2 * lopsided((y * this.makeup) / 2, 0.15)); }
+}
+
+/** The hall's eight paths, seconds: no two share a beat, so the echoes never line up into a ring. */
+const PATHS = [0.0411, 0.0473, 0.0539, 0.0601, 0.0677, 0.0743, 0.0829, 0.0907];
+/** The little all-passes each side goes through first, seconds: one hit becomes a patter. */
+const SMEAR = [[0.0047, 0.0036, 0.0127, 0.0093], [0.0049, 0.0034, 0.0131, 0.0089]];
+/** The longest gap Pre can leave, seconds. */
+const PRE = 0.12;
+/** How long the room rings at a Decay, seconds to fall 60 dB: 0.3 at 0, 1.9 in the middle, 12 at 10. */
+export const hallSeconds = (decay: number) => 0.3 * 40 ** (decay / 10);
+
+class Ring {
+  private buf: Float32Array;
+  private at = 0;
+  constructor(readonly length: number) { this.buf = new Float32Array(length + 2); }
+  /** What was written `back` samples ago (a fraction is fine), at most `length`. */
+  read(back: number): number {
+    const n = this.buf.length, pos = this.at - back + n, i = Math.floor(pos), f = pos - i;
+    return this.buf[i % n] * (1 - f) + this.buf[(i + 1) % n] * f;
+  }
+  write(x: number): void { this.buf[this.at] = x; this.at = (this.at + 1) % this.buf.length; }
+}
+
+/**
+ * A digital reverb, wide out of one sound: the two sides are smeared, then run round eight delays that all feed each other
+ * through a matrix that keeps the energy, so the echoes thicken into a room. Each trip round loses what Decay says, and the
+ * highs sooner, as Tone says. Half the paths drift a few samples, which keeps a long tail from ringing like metal.
+ */
+export class Hall implements Machine {
+  readonly kind = "hall";
+  readonly misses = 0;
+  private pre: Ring[];
+  private smear: Ring[][];
+  private paths: Ring[];
+  private held = new Float64Array(8);
+  private out = new Float64Array(8);
+  private keep = new Float64Array(8);
+  private damp = 0.5;
+  private level = 0;
+  private mix = 0.4;
+  private gap = 0;
+  private gapTo = 0;
+  private t = 0;
+  private fresh = true;
+  private other = 0;
+  constructor(private sr: number) {
+    const ring = (s: number) => new Ring(Math.round(s * sr));
+    this.pre = [ring(PRE + 0.001), ring(PRE + 0.001)];
+    this.smear = SMEAR.map((side) => side.map(ring));
+    this.paths = PATHS.map((s) => ring(s + 0.001));
+  }
+  set(spec: LoopSpec): void {
+    if (spec.kind !== "hall") return;
+    const seconds = hallSeconds(spec.decay);
+    let all = 0;
+    PATHS.forEach((s, i) => { this.keep[i] = 10 ** ((-3 * s) / seconds); all += this.keep[i] ** 2 / 8; });
+    // a longer tail piles up more sound: turned down by as much, so Decay makes it longer, not louder
+    this.level = 1.4 * Math.sqrt(1 - all);
+    this.damp = 1 - Math.exp((-2 * Math.PI * Math.min(0.45 * this.sr, 1800 * 9 ** (spec.tone / 10))) / this.sr);
+    this.mix = spec.mix / 10;
+    this.gapTo = Math.max(1, (spec.pre / 10) * PRE * this.sr);
+    if (this.fresh) { this.gap = this.gapTo; this.fresh = false; }
+  }
+  /** One sound in, the left side of the room out (after an amp, which hears one side). */
+  run(x: number): number { return x + this.mix * this.room(x, x); }
+  pair(right: Machine, l: Float64Array, r: Float64Array, n: number): void {
+    if (!(right instanceof Hall)) return;
+    for (let s = 0; s < n; s++) {
+      const left = this.room(l[s], r[s]);
+      l[s] += this.mix * left; r[s] += this.mix * this.other;
+    }
+  }
+  private into(side: number, x: number): number {
+    const pre = this.pre[side];
+    pre.write(x);
+    let y = pre.read(this.gap);
+    this.smear[side].forEach((ring, k) => {
+      const was = ring.read(ring.length), g = k < 2 ? 0.72 : 0.6, v = y - g * was;
+      ring.write(v);
+      y = was + g * v;
+    });
+    return y;
+  }
+  /** Once round: the left side comes back, the right is kept in `other`. */
+  private room(l: number, r: number): number {
+    this.gap += (this.gapTo - this.gap) * 0.0002;
+    this.t += 1 / this.sr;
+    const a = this.into(0, l), b = this.into(1, r), { held, out, keep, paths } = this;
+    for (let i = 0; i < 8; i++) {
+      const drift = i % 2 ? 0 : 7 * Math.sin(2 * Math.PI * (0.31 + 0.11 * i) * this.t + i);
+      held[i] += (paths[i].read(PATHS[i] * this.sr + drift) - held[i]) * this.damp;
+      out[i] = held[i] * keep[i];
+    }
+    const left = held[0] - held[2] + held[4] - held[6] + 0.4 * (held[1] - held[5]);
+    this.other = held[1] - held[3] + held[5] - held[7] + 0.4 * (held[2] - held[6]);
+    // each path into every other, in pairs, then fours, then eights
+    for (let w = 1; w < 8; w *= 2) for (let i = 0; i < 8; i++) if (!(i & w)) { const p = out[i], q = out[i + w]; out[i] = p + q; out[i + w] = p - q; }
+    for (let i = 0; i < 8; i++) paths[i].write(out[i] * Math.SQRT1_2 * 0.5 + 0.5 * (i % 2 ? b : a));
+    this.other *= this.level;
+    return left * this.level;
+  }
 }

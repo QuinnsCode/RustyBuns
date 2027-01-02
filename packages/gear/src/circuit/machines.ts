@@ -11,7 +11,7 @@
 // "A combined model for a bucket brigade device and its input and output filters".
 import { Biquad, butter8, chain } from "./filters.ts";
 import { Circuit, type Netlist, type Part } from "./mna.ts";
-import { Exciter, OptoLeveler } from "./outboard.ts";
+import { Exciter, Hall, OptoLeveler } from "./outboard.ts";
 
 // @rustybuns/gear has no dependencies, so @rustybuns/util's seeded mulberry32 is copied here, not imported.
 function mulberry32(seed: number): () => number {
@@ -74,15 +74,21 @@ export function recordAmp(): Netlist {
 
 /** Knobs run 0 to 10, as on the panel. */
 export type SpringSpec = { kind: "spring"; dwell: number; mix: number };
-/** `heads` are which of the three playback heads play (1 is nearest the record head). */
-export type TapeSpec = { kind: "tape"; time: number; repeats: number; mix: number; heads: number[] };
+/**
+ * `heads` are which of the three playback heads play (1 is nearest the record head). `age` is how worn the machine is:
+ * more wobble and duller echoes (left out: a serviced one). `wide`, in a stereo slot: two tapes, each feeding the other,
+ * so the echoes cross from side to side.
+ */
+export type TapeSpec = { kind: "tape"; time: number; repeats: number; mix: number; heads: number[]; age?: number; wide?: boolean };
 export type BbdMode = "chorus" | "flanger" | "delay";
 export type BbdSpec = { kind: "bbd"; mode: BbdMode; rate: number; depth: number };
 /** `tune` is where the new harmonics start, `drive` how many there are, `mix` how much of them is added. */
 export type ExciterSpec = { kind: "exciter"; tune: number; drive: number; mix: number };
 /** `squeeze` is how far loud parts are held down, `level` the make-up after (4 adds none). */
 export type OptoSpec = { kind: "opto"; squeeze: number; level: number };
-export type LoopSpec = SpringSpec | TapeSpec | BbdSpec | ExciterSpec | OptoSpec;
+/** `decay` is how long the room rings, `pre` the gap before it starts, `tone` how bright it is, `mix` how much is added. */
+export type HallSpec = { kind: "hall"; decay: number; pre: number; tone: number; mix: number };
+export type LoopSpec = SpringSpec | TapeSpec | BbdSpec | ExciterSpec | OptoSpec | HallSpec;
 
 /** One machine in the loop: a line-level sample in, one out. `set` turns its knobs. */
 export interface Machine {
@@ -115,6 +121,7 @@ function made(kind: LoopSpec["kind"], sr: number, circuits: MachineCircuits): Ma
     case "bbd": return new Bbd(sr);
     case "exciter": return new Exciter(sr);
     case "opto": return new OptoLeveler(sr);
+    case "hall": return new Hall(sr);
   }
 }
 
@@ -300,6 +307,9 @@ export class TapeEcho implements Machine {
   private mix = 0.4;
   private heads = [1, 0, 1];
   private tuned = 0;
+  private wobble = 1;
+  private dull = 1;
+  private wide = false;
   constructor(private sr: number, circuits: MachineCircuits = {}) {
     this.record = new Stage(circuits.recordAmp ?? recordAmp(), sr);
     this.tapeM = new Hysteresis(sr);
@@ -316,33 +326,56 @@ export class TapeEcho implements Machine {
     this.repeats = (spec.repeats / 10) * 1.3;
     this.mix = spec.mix / 10;
     this.heads = [1, 2, 3].map((h) => (spec.heads.includes(h) ? 1 : 0));
+    this.wobble = spec.age === undefined ? 1 : 0.2 + 0.32 * spec.age;
+    this.dull = spec.age === undefined ? 1 : 1.15 * 0.87 ** spec.age;
+    this.wide = !!spec.wide;
+    // a studio echo is running before the song starts, so its first echo is on time
+    if (spec.age !== undefined && !this.t) this.speed = this.target;
   }
   get tapeSpeed(): number { return this.speed; }
   run(x: number): number {
+    const wet = this.play();
+    this.keep(x + this.fb * this.repeats, wet);
+    return x + this.mix * wet;
+  }
+  /** Side by side as two machines, or `wide`: the sound goes onto the left tape, each tape's echo onto the other. */
+  pair(right: Machine, l: Float64Array, r: Float64Array, n: number): void {
+    if (!(right instanceof TapeEcho)) return;
+    for (let s = 0; s < n; s++) {
+      if (!this.wide) { l[s] = this.run(l[s]); r[s] = right.run(r[s]); continue; }
+      const a = this.play(), b = right.play(), onward = this.fb * this.repeats;
+      this.keep((l[s] + r[s]) / 2 + right.fb * this.repeats, a);
+      right.keep(onward, b);
+      l[s] += this.mix * (0.95 * a + 0.3 * b); r[s] += this.mix * (0.95 * b + 0.3 * a);
+    }
+  }
+  /** What the playback heads read now. */
+  private play(): number {
     const { tape, sr } = this;
     this.speed += (this.target - this.speed) * this.glide;
     // The loss filter follows the speed (slow tape loses more highs); retuning per 64 samples is plenty.
     if (++this.tuned >= 64) {
       this.tuned = 0;
-      const hz = lossCorner(this.speed, 0.45 * sr);
+      const hz = lossCorner(this.speed, 0.45 * sr) * this.dull;
       this.loss[0].retune(Biquad.make("lp", hz, 0.6, sr)); this.loss[1].retune(Biquad.make("lp", hz, 1.3, sr));
     }
     // Wow (the capstan's wobble, slow) and flutter (fast, a bit random).
     this.t += 1 / sr;
     this.flutter += (this.rand() - 0.5 - this.flutter) * 0.002;
-    const wander = 1 + 0.0025 * Math.sin(2 * Math.PI * 0.55 * this.t) + 0.0008 * Math.sin(2 * Math.PI * 7.3 * this.t) + 0.004 * this.flutter;
+    const w = this.wobble, wander = 1 + w * (0.0025 * Math.sin(2 * Math.PI * 0.55 * this.t)) + w * (0.0008 * Math.sin(2 * Math.PI * 7.3 * this.t)) + w * (0.004 * this.flutter);
     let wet = 0;
     for (let h = 0; h < 3; h++) {
       if (!this.heads[h]) continue;
       wet += read(tape, this.at, ((HEAD_GAPS[h] / this.speed) * sr) * wander);
     }
-    wet = chain(this.loss, wet);
-    // Record: dry plus the repeats, through the record amp, as a field on the head, onto the tape.
-    const amp = this.record.run(x + this.fb * this.repeats);
+    return chain(this.loss, wet);
+  }
+  /** Record `x`, dry plus the repeats, through the record amp, as a field on the head, onto the tape. */
+  private keep(x: number, wet: number): void {
+    const amp = this.record.run(x), { tape } = this;
     tape[this.at] = this.tapeM.run(amp * 1.2e4) / 1.8e5; // unity echo below about 1 V
     this.at = (this.at + 1) % tape.length;
     this.fb = this.dc.run(wet);
-    return x + this.mix * wet;
   }
   get misses(): number { return this.record.misses; }
 }
