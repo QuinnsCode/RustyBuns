@@ -5,6 +5,7 @@ import { readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import * as THREE from "three";
 import { parseHull } from "../src/view/hull-glb.ts";
+import { Paints, undressed } from "../src/view/ship-sheet.ts";
 import { SHEETS } from "../src/view/sheets.ts";
 
 const tris = (o: THREE.Object3D) => {
@@ -42,4 +43,25 @@ test("every hull's GLB matches its sheet, glows at its drives, goes cheap far of
 test("a GLB without its two levels is turned away", async () => {
   const empty = new TextEncoder().encode(JSON.stringify({ asset: { version: "2.0" }, scenes: [{ nodes: [] }], scene: 0 }));
   await expect(parseHull(empty.buffer)).rejects.toThrow("near and far");
+});
+
+test("the six plain hulls wear the shared sheet as one mesh, and come apart into their flat paints for the films", async () => {
+  for (const kind of ["frigate", "sensor", "tender", "bulwark", "station", "minelayer"] as const) {
+    const bytes = readFileSync(join(import.meta.dir, "../public/ships", `${kind}.glb`));
+    const hull = await parseHull(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength));
+    for (const level of [hull.near, hull.far]) {
+      const solid: THREE.Mesh[] = [];
+      level.traverse((o) => { if (o instanceof THREE.Mesh && !o.userData.engine) solid.push(o); });
+      expect([kind, solid.length]).toEqual([kind, 1]);
+      const { geometry: g, userData } = solid[0]!, uv1 = g.getAttribute("uv1"), rgb = g.getAttribute("color"), { paints } = Paints(userData), used = new Set<string>();
+      for (let i = 0; i < uv1.count; i++) {
+        const cell = uv1.getX(i), of = paints[uv1.getY(i)]!;
+        if (!Number.isInteger(cell) || cell < 0 || cell > 15 || Math.abs(rgb.getX(i) - of.rgb[0]!) > 1e-6) throw new Error(`${kind}: corner ${i} has cell ${cell}`);
+        used.add(of.name);
+      }
+      const names = new Set<string>(), apart = undressed(level);
+      apart.traverse((o) => { if (o instanceof THREE.Mesh && o.material instanceof THREE.MeshStandardMaterial) names.add(o.material.name); });
+      expect([kind, tris(apart), [...names].sort()]).toEqual([kind, tris(level), [...used].sort()]);
+    }
+  }
 });

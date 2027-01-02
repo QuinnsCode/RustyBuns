@@ -255,6 +255,14 @@ shows the old pieces to compare. Test: `test/hull-glb.test.ts`.
 scorched pieces cut from it, which drift apart for 90 seconds among scraps in her side's colours. At most ten wrecks are up
 at once. Test: `test/wreck.test.ts`.
 
+**Six plain hulls share one texture sheet** (Anchor, Argus, Provender, Tidewall, Orbital bastion, Sower): 16 squares, each a
+surface that repeats (`src/view/ship-sheet.ts`), 2048 px, or 1024 px on a phone. `scripts/hull-cells.ts` says which part
+wears which square and never moves a point; `scripts/hulls.ts` runs it after Blender. `&paint=flat` on `ships.html` shows a
+hull without the sheet. Films take the hulls apart into flat paints again (`hullOf`) and shade those.
+
+*To paint the ships by hand:* paint over [`art/ship-sheet/template.png`](art/ship-sheet/template.png), save it beside it as
+`painting.png`, and run `bun scripts/ship-sheet.ts`. Leave a square alone and it keeps the paint it has.
+
 **Explosions:** read off the sim's own events (`boom`, `torphit`, `bigboom` in `w.fx`), so the sim stays seeded and
 DOM-free; the scatter is the view's own, seeded by the event's number, so a replay blows up the same way. A fighter
 pops (a flash, sparks, two splinters, as big beside it as the craft are drawn at that zoom); a torpedo hit throws a
