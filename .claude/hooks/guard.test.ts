@@ -246,7 +246,7 @@ test("tools that send a local file out (browser upload, artifact files and asset
   expect(send("mcp__claude-in-chrome__file_upload", { paths: "not a list" })).toBeNull();
 });
 
-// #8087: the image valve turns away a big PNG or JPEG and names the command for a smaller copy
+// #8087: the image valve turns away a big PNG or JPEG it can't copy (these are headers with no picture) and names the command
 const pngOf = (w: number, h: number) => {
   const b = new Uint8Array(33), v = new DataView(b.buffer);
   b.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
@@ -276,7 +276,7 @@ test("the image valve sends a big PNG or JPEG to a smaller copy", () => {
   expect(big.err).toContain("2048x1536");
   expect(big.err).toContain("sips -Z 1024 big.png --out");
   expect(hook(`${dir}/tall.jpg`).err).toContain("800x1600");
-  // a Read-only judge can't make the copy, so it opts out
+  // a judge needs full size, so it opts out
   expect(hook("big.png", "1").code).toBe(0);
   for (const f of ["ok.png", "small.jpeg", "fake.png", "missing.png"]) expect(hook(f).code).toBe(0);
 });

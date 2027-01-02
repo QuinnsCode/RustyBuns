@@ -1,6 +1,6 @@
 // Each app's rune, the mark cut into its black button in the Green Room's column (src/green-room.ts): sharp strokes in a
 // 24-unit box, lit in the house colours (green-room.css). Our own marks, after the old carved letters: Lessons an arrow that grows,
-// QDAW a jagged wave, Instruments a split diamond, Amps a bolt, Builder a diamond on two legs, Speakers waves going
+// QDAW a jagged wave, Instruments a split diamond, Amps a bolt, Builder a diamond on two legs, Eurorack a case of modules, Speakers waves going
 // out, the Planner a field's triangle, the Playground arms out to meet, Events a burst, your studio a roof and a door; and for the column's own sections, Favorites a star and
 // Recent a hand coming round the clock.
 import type { PathId } from "./paths.ts";
@@ -12,6 +12,7 @@ export const RUNES: Record<RuneId, { d: string }> = {
   instruments: { d: "M12 2l8 10-8 10-8-10zM12 2v20M7 7l10 10" },
   amps: { d: "M14 2 7 13h5l-2 9 7-11h-5z" },
   builder: { d: "M12 3l6 6-6 6-6-6zM6 21l6-6 6 6" },
+  eurorack: { d: "M4 3h16v18H4zM10 3v18M15 3v18M7 8v3M12 13v3M17 8v3" },
   speakers: { d: "M4 5v14M8 4l5 8-5 8M14 6l4 6-4 6" },
   planner: { d: "M2 21 12 3l10 18zM12 3v18M7 12h10" },
   playground: { d: "M5 3l14 18M19 3 5 21M3 12h4M17 12h4" },

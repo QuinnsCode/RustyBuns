@@ -7,10 +7,15 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import { mulberry32 } from "@rustybuns/util";
 import type { Act } from "./city-life.ts";
 import { BUILDS, hasBody, human, keepBody, type Ask, type Body, type BoneName, type Build, type Human, type Outfit, type Palette } from "@rustybuns/models/human";
+import { bearerModel } from "./bearer.ts";
+import type { Story } from "./road-clothes.ts";
+import { storyBody, storyCloth, storyMade } from "./story-folk.ts";
 
+/** The player's figure at rest, once it is loaded: `null` if it can't be. */
+let rest: THREE.Object3D | null | undefined;
 /** What they carry or wear over their clothes. */
 type Kit = "apron" | "bag" | "book" | "rod" | "tails" | "lantern";
-interface Look { build: Build; outfit: Outfit; palette: Palette; kit?: Kit; child?: boolean }
+interface Look { build: Build; outfit: Outfit; palette: Palette; kit?: Kit; child?: boolean; /** Drawn as the player is, in these clothes (story-folk.ts). */ story?: Story }
 
 const SKINS = ["#f0c8a4", "#d9a077", "#c68a5e", "#a86c44", "#8a5636", "#6a4028"], HAIR = ["#2a1b12", "#4a2e1a", "#6b4426", "#a8703a", "#8a8480", "#c9c2b8", "#1a1614", "#7a3420"], GREY = ["#8a8480", "#c9c2b8"];
 const COATS = ["#b0523a", "#3f6a78", "#6a7a4a", "#c08a3e", "#7a4a6a", "#4a5a8a", "#8a7a5e", "#a83a4a"], LEGS = ["#3b3f4a", "#5a4632", "#46503e", "#2e3440", "#6a5a48"];
@@ -116,13 +121,18 @@ export interface Folk {
   /** To hang things on: a hat on the head, a cup in a hand. */
   bones: Human["bones"];
   /** Stands or walks them at `at`, facing `yaw`, `off` metres from the camera. */
-  update(dt: number, at: { x: number; y: number; z: number; yaw: number; speed: number; /** What their hands are at (city-life.ts). */ act?: Act }, off: number): void;
+  update(dt: number, at: { x: number; y: number; z: number; yaw: number; speed: number; /** What their hands are at (city-life.ts). */ act?: Act; /** Has the last word on the pose, `t` seconds into their day. */ then?: (h: Human, t: number) => void }, off: number): void;
   dispose(): void;
 }
 const turned = new THREE.Euler();
-/** Puts both arms to the work, `t` seconds into it: each arm is how far forward it is raised, how far bent, and how far out. */
+/** Puts one arm where it is wanted: how far forward it is raised, how far bent, how far out, and how far the forearm turns in across the body. */
+export function armTo(h: Human, side: "L" | "R", up: number, bend: number, out = 0, inward = -0.2) {
+  const s = side === "L" ? 1 : -1;
+  h.bones[`arm${side}`].quaternion.setFromEuler(turned.set(-up, 0, (0.12 + out) * s, "ZXY")); h.bones[`fore${side}`].quaternion.setFromEuler(turned.set(-bend, -inward * s, 0, "YXZ"));
+}
+/** Puts both arms to the work, `t` seconds into it. */
 function work(h: Human, act: Act, t: number) {
-  const arm = (side: "L" | "R", up: number, bend: number, out = 0) => { const s = side === "L" ? 1 : -1; h.bones[`arm${side}`].quaternion.setFromEuler(turned.set(-up, 0, (0.12 + out) * s, "ZXY")); h.bones[`fore${side}`].quaternion.setFromEuler(turned.set(-bend, 0.2 * s, 0, "YXZ")); };
+  const arm = (side: "L" | "R", up: number, bend: number, out = 0) => armTo(h, side, up, bend, out);
   const s = Math.sin(t * 5);
   if (act === "saw") { arm("R", 0.75 + 0.35 * s, 0.75 - 0.35 * s); arm("L", 0.95, 0.35); }
   else if (act === "hammer") { const k = Math.max(0, Math.sin(t * 6)); arm("R", 0.8 + 0.9 * k, 0.6 + 0.8 * k); arm("L", 0.95, 0.4); }
@@ -135,9 +145,16 @@ const STOOP: Partial<Record<Act, number>> = { saw: 0.25, hammer: 0.15, stir: 0.1
 let sculptor: Worker | null = null, alone = typeof Worker === "undefined";
 const asked = new Set<string>();
 /** `folk`, once their body is sculpted: until then nobody, and a worker is at it. Without workers (none here, or it broke), at once. */
-export function folkSoon(role: string, seed: number, o: { coat?: number; lantern?: boolean } = {}): Folk | undefined {
-  const { build, outfit } = dressed(role, seed, o.coat), ask: Ask = { build, outfit, seed };
-  if (alone || hasBody(ask)) return folk(role, seed, o);
+export const folkSoon = (role: string, seed: number, o: { coat?: number; lantern?: boolean } = {}) => figureSoon(dressed(role, seed, o.coat), seed, o.lantern);
+/** Somebody in the player's own style, in these clothes; if the player's figure can't be had, a plain person in the same colours. */
+export function storySoon(build: Build, story: Story, seed: number, kit?: "rod"): Folk | undefined {
+  const { coat, trousers, skin, hair } = story.person;
+  return figureSoon({ build, outfit: { top: "shirt", hair: "short", hat: "none" }, palette: { ...cloth(hex(coat), hex(trousers)), skin: hex(skin), hair: hex(hair) }, story, ...(kit && { kit }) }, seed);
+}
+function figureSoon(look: Look, seed: number, lantern = false): Folk | undefined {
+  if (look.story && rest === undefined) { void bearerModel().then((m) => { rest = m?.scene ?? null; }); return undefined; }
+  const { build, outfit } = look, ask: Ask = { build, outfit, seed };
+  if (alone || hasBody(ask)) return look.story && rest && !storyMade(rest, look.story, () => human(build, outfit, look.palette, seed)) ? undefined : figure(look, seed, lantern);
   const key = JSON.stringify(ask);
   if (asked.has(key)) return undefined;
   if (!sculptor) { sculptor = new Worker(new URL("./people-worker.ts", import.meta.url), { type: "module" }); sculptor.onmessage = (e: MessageEvent<Body>) => keepBody(e.data); sculptor.onerror = () => { alone = true; }; }
@@ -152,12 +169,15 @@ export function folkInto(into: THREE.Object3D, role: string, seed: number, o: { 
   return { update(dt, at, off) { come()?.update(dt, at, off); }, dispose() { f?.dispose(); } };
 }
 /** A person: `role` picks the clothes ("doctor", "cook"; anything else is a passer-by), `seed` who they are. */
-export function folk(role: string, seed: number, o: { coat?: number; lantern?: boolean } = {}): Folk {
-  const look = dressed(role, seed, o.coat), h: Human = human(look.build, look.outfit, look.palette, seed), full = h.mesh.geometry, less = lite(full);
+export const folk = (role: string, seed: number, o: { coat?: number; lantern?: boolean } = {}) => figure(dressed(role, seed, o.coat), seed, o.lantern);
+function figure(look: Look, seed: number, lantern = false): Folk {
+  const h: Human = human(look.build, look.outfit, look.palette, seed), story = look.story && rest ? storyBody(rest, look.story, h) : undefined;
+  if (story) { h.mesh.geometry = story; h.mesh.material = storyCloth(); }
+  const full = h.mesh.geometry, less = lite(full);
   h.bones.head.scale.setScalar(look.child ? 1.42 : 1.24); h.bones.handL.scale.setScalar(1.18); h.bones.handR.scale.setScalar(1.18);
   h.bones.footL.scale.setScalar(1.12); h.bones.footR.scale.setScalar(1.12);
   h.mesh.frustumCulled = true; h.mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.9, 0), 1.3); h.mesh.castShadow = false; // a patch underfoot instead: a shadow would draw them all twice
-  const carried = o.lantern ? "lantern" : look.kit;
+  const carried = lantern ? "lantern" : look.kit;
   let held: THREE.Mesh | null = null;
   if (carried) {
     let k = kits.get(carried); if (!k) kits.set(carried, (k = kitOf(carried)));
@@ -183,6 +203,7 @@ export function folk(role: string, seed: number, o: { coat?: number; lantern?: b
       const stoop = at.act && STOOP[at.act];
       h.pose({ speed: at.speed, ...(stoop ? { crouch: stoop, pitch: -0.35 } : at.act === "reach" ? { pitch: 0.5 } : {}) }, Math.min(owed, 0.1)); owed = 0;
       if (at.act && at.act !== "wait") work(h, at.act, worked);
+      at.then?.(h, worked);
     },
     dispose() { h.root.removeFromParent(); less.dispose(); h.mesh.geometry = full; h.dispose(); },
   };

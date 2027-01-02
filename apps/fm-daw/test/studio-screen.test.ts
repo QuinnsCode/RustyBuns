@@ -1,7 +1,7 @@
 // The studio screen, curated (#7512, src/studio/curate.ts), in headless Chrome at a phone's, a tablet's and a laptop's
 // size: walking, only the logo menu, Plug in, the people and chat buttons and the You chip are there to press; the logo opens one panel
 // with the apps as the Green Room's rows and Keep that in it; sat at the keys, the dock rises with the instrument's own button
-// and Keep that; stood up, it goes. Nothing runs off the side at any size.
+// and Keep that; stood up, it goes, unless someone else is playing: then it has Record and Keep that (#7516). Nothing runs off the side at any size.
 import { expect, setDefaultTimeout, test } from "bun:test";
 import { load, openTab, until } from "../../../scripts/chrome.ts";
 import { chrome, hasChrome, noDraws, useBrowser, vite } from "./browser-kit.ts";
@@ -40,7 +40,7 @@ for (const [name, w, h] of [["phone", 390, 844], ["tablet", 820, 1180], ["laptop
       // the logo menu: the room's tools, Keep that, then the apps as the Green Room's rows; Esc closes it
       await page(`document.querySelector(".qs-logo-menu").click()`);
       await until(tab, `qjam.screen().menu`, "the menu open");
-      expect(await page<string[]>(`qjam.screen().apps`)).toEqual(["learn", "planner", "speakers", "playground", "event", "daw", "instruments", "amps", "builder"]);
+      expect(await page<string[]>(`qjam.screen().apps`)).toEqual(["learn", "planner", "speakers", "playground", "event", "daw", "instruments", "amps", "builder", "eurorack"]);
       // the room's own tools open first; the apps, which leave it, wait behind the second tab
       expect(await page<string[]>(`qjam.screen().sections`)).toEqual(["In this room", "This jam"]);
       expect(await page<boolean>(`!!document.querySelector(".qs-pm-jam #take-bar .tb-keep") && !!document.querySelector(".qs-panel #sources-open") && !!document.querySelector(".qs-panel .rs-pause-btn")`)).toBe(true);
@@ -68,6 +68,27 @@ for (const [name, w, h] of [["phone", 390, 844], ["tablet", 820, 1180], ["laptop
       // Stand up: the dock goes, and Keep that is back in the menu
       await page(`document.querySelector(".dock-stand").click()`);
       await until(tab, `!qjam.screen().docked && document.getElementById("qs-dock").hidden && !!document.querySelector(".qs-pm-jam #take-bar")`, "the dock gone");
+
+      // on your feet, someone else on the couch: nothing. At the drums, or with a guitar in: Record and Keep that alone
+      const seatOf = (kind: string) => page<string>(`qjam.state().spots.find((s) => s.kind === ${JSON.stringify(kind)}).id`);
+      const drums = await seatOf("drums"), couch = await seatOf("couch");
+      const sits = (seat: string | null) => page(`void qjam.live(7, { t: "body", at: [1, 0, 1], yaw: 0, seat: ${JSON.stringify(seat)} })`);
+      await sits(couch);
+      await page(`new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(() => ok(true))))`);
+      expect(await page<boolean>(`qjam.screen().docked`), "someone on the couch").toBe(false);
+      await sits(drums);
+      await until(tab, `qjam.screen().docked`, "the dock up for the drummer");
+      expect(await page<string[]>(`[...document.querySelectorAll("#qs-dock *")].flatMap((e) => [e, ...(e.shadowRoot?.querySelectorAll("button, a") ?? [])]).filter((e) => e.matches("button, a") && e.getClientRects().length).map((e) => e.className)`)).toEqual(["tb-jam", "tb-rec", "tb-keep"]);
+      expect(await page<boolean>(WIDE)).toBe(true);
+      await page(`document.querySelector("#qs-dock .tb-rec").click()`);
+      await until(tab, `document.querySelector("#qs-dock #take-bar")?.dataset.mode === "rec"`, "recording from the dock");
+      await page(`document.querySelector("#qs-dock .tb-jam").click()`);
+      await sits(null);
+      await until(tab, `!qjam.screen().docked && !!document.querySelector(".qs-pm-jam #take-bar")`, "the drummer up, the dock gone");
+      await page(`void qjam.live(7, { t: "guitar", track: -1 })`);
+      await until(tab, `qjam.screen().docked`, "the dock up for a guitar");
+      await page(`void qjam.live(7, { t: "guitar", track: null })`);
+      await until(tab, `!qjam.screen().docked`, "the guitar out, the dock gone");
     } finally { await tab.close(); }
   });
 }

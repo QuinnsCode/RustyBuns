@@ -7,6 +7,7 @@ import { check } from "@rustybuns/util/guard";
 import { LIVE_TYPE, SetSays, listenSocket, setFromPath } from "./live-wire.ts";
 import { stamp, type Cue } from "./record.ts";
 import { followTheme } from "../ui/theme.ts";
+import { setTitle } from "../page-names.ts";
 import { mountShell } from "../shell.ts";
 import { mountScope } from "../scope-button.ts";
 import { keepScheme } from "../scheme-client.ts";
@@ -14,7 +15,7 @@ import { waitlistCard } from "./waitlist.ts";
 
 // the shared bar (shell.ts), as on every Qollab Studio page: the logo home, the scope in tools, the look in settings
 followTheme();
-mountShell({ name: "QDJs, live" });
+mountShell({ page: "listen" });
 mountScope({ into: ".qs-tools" });
 keepScheme({ token: () => null }); // the scheme picked on this browser (#7370)
 const id = setFromPath(location.pathname);
@@ -37,8 +38,8 @@ const queue: ArrayBuffer[] = [];
 let level: AnalyserNode | null = null, actx: AudioContext | null = null;
 
 function draw() {
-  nameEl.textContent = name || "QDJs set";
-  document.title = `${name || "QDJs set"}: listen live`;
+  nameEl.textContent = name || "Q2Decks set";
+  setTitle("listen", name || "Q2Decks set");
   statusEl.textContent = !id ? "This isn't a listen link." : !canHear ? "This browser can't play the set. On an iPhone, update iOS, or open the link on a computer." : full !== null ? "This set is full." : over ? (endedByLimit ? "The set is over: it reached a free set's limit." : "The set is over.") : !live ? "Not live right now: this page plays as soon as the DJ goes live." : `Live${ears ? `: ${ears} listening` : ""}`;
   statusEl.classList.toggle("live", live && !over);
   playB.disabled = !canHear;

@@ -1,0 +1,60 @@
+{
+  "crews": [
+    {
+      "n": 1, "leader": "Foreman Ancel Grist", "crew": "The Deepcut Company", "pen": ["hidebehind", "teakettler"], "team": ["wampus-cat", "ozark-howler"],
+      "hail": "Claimant. This mine is leased. Two units are kept here for counting. You will be walked out.",
+      "won": "The lease is broken, then. Crew, up. Leave the pen.",
+      "lost": "Site is clear. Mind your head on the way out.",
+      "kin": "Granny Tallow", "thanks": "Two more for my count, Upstairs. And the three in your Book: safe for now. I pulled the company's stake out of the door."
+    },
+    {
+      "n": 2, "leader": "Foreman Ancel Grist", "crew": "The Deepcut Company", "pen": ["flatwoods-monster", "wampus-cat"], "team": ["champ", "agropelter"],
+      "hail": "Seam 2. Carts go down full and come up full. These two are on the next cart. Stand back from the rails.",
+      "won": "Seam 2 has stopped. I will have to write that down.",
+      "lost": "Seam 2 is running. Thank you for your time.",
+      "kin": "Burr", "thanks": "I know every road down here. They go by the river, the way we walked Old Brights. Nobody will hear them."
+    },
+    {
+      "n": 3, "leader": "The dog handler", "crew": "Foreman Grist's crew", "pen": ["squonk"], "team": ["beast-of-bray-road", "splintercat"],
+      "hail": "Three days, and the dogs smell nothing in here but salt. We found one. It has not stopped crying. Step back.",
+      "won": "Keep your jars. The dogs did not like it here.",
+      "lost": "One unit found. More to follow.",
+      "kin": "Granny Tallow", "thanks": "The jars held, and so did you. That is one more on my count. It is still crying. It does that when it is happy, too."
+    },
+    {
+      "n": 5, "leader": "Pruitt, the surveyor", "crew": "Foreman Grist's crew", "pen": ["dover-demon", "teakettler"], "team": ["loveland-frogman", "beast-of-bray-road", "splintercat"],
+      "hail": "Pruitt. Surveyor. I have two questions. What did this wreck carry in 1871, and who are you?",
+      "won": "Here. A page of my second map. The company has not seen it. You have not seen me.",
+      "lost": "Then I will put down 'unknown'. Both times.",
+      "kin": "Burr", "thanks": "Champ's young sleep down here. They like the barrels. The barrels are warm. We do not ask why."
+    },
+    {
+      "n": 4, "leader": "Foreman Ancel Grist", "crew": "The Deepcut Company", "pen": ["agropelter", "wampus-cat"], "team": ["splintercat", "hidebehind", "beast-of-bray-road"],
+      "hail": "The lower tube is shut. We shut it. Now we want the skylight. Tell the tall one to come down.",
+      "won": "The skylight stays, then. Crew, back up the tube. Quietly.",
+      "lost": "The skylight is ours by morning. Watch the glass.",
+      "kin": "Burr", "thanks": "Tall Aunt still has her skylight. She watched all of that. She does not clap for many people."
+    },
+    {
+      "n": 6, "leader": "Dr. Hesper Lusk", "crew": "The Assay", "pen": ["chupacabra", "chupacabra"], "team": ["hoop-snake", "lizard-man", "ozark-howler"],
+      "hail": "The sheet says thirty-four. Six left in a raid. You have come for the rest. Did you think I would not be in?",
+      "won": "Note the time. The pens are open. I would have liked one more day.",
+      "lost": "As expected. Close the door. It lets the warm out.",
+      "kin": "The Wicks", "thanks": "Twenty-eight, all walking. The Office will write 'in transfer' on a form. This time it means somewhere safe."
+    },
+    {
+      "n": 7, "leader": "The night-shift man", "crew": "Foreman Grist's crew", "pen": ["rougarou"], "team": ["lizard-man", "loveland-frogman", "hoop-snake"],
+      "hail": "The lake came in on top of us. They sent me back down for Pen 7. I have to take it up. I do not want to touch it.",
+      "won": "Let it go. I drew its blood once. I still hear it.",
+      "lost": "Pen 7 goes up tonight. Sorry. I am not allowed to say sorry.",
+      "kin": "The Wicks", "thanks": "Pen 7 is empty at last. The merchants keep the lamps lit, and we have the pole. Sit in the middle. Not you, Upstairs."
+    },
+    {
+      "n": 8, "leader": "Foreman Ancel Grist", "crew": "The Deepcut Company", "pen": ["ozark-howler"], "team": ["rougarou", "hoop-snake", "lizard-man"],
+      "hail": "Tours by day. Clearance by night. The howler stays. People pay to hear it.",
+      "won": "Tell the front desk the tour is off. Crew, out. All of you. By the front door.",
+      "lost": "The next tour is at nine. You may buy a ticket.",
+      "kin": "Granny Tallow", "thanks": "Listen. That is what it sounds like when nobody has paid. Behind the rope our road goes south. None of them will follow you there."
+    }
+  ]
+}

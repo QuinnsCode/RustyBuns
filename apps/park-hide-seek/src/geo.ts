@@ -2,6 +2,7 @@
 // y north, origin at the park's centre (see scripts/fetch-parks.ts).
 
 import { mulberry32 } from "@rustybuns/util";
+import { inOutline, toLine } from "@rustybuns/util/floor";
 
 export type Pt = [number, number];
 
@@ -16,32 +17,14 @@ export function dist(ax: number, ay: number, bx: number, by: number): number {
   return Math.hypot(ax - bx, ay - by);
 }
 
-/** Distance from p to segment ab. */
-export function segDist(px: number, py: number, ax: number, ay: number, bx: number, by: number): number {
-  const dx = bx - ax, dy = by - ay;
-  const len2 = dx * dx + dy * dy;
-  const t = len2 === 0 ? 0 : Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / len2));
-  return Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
-}
-
 export function lineDist(px: number, py: number, line: Pt[]): number {
   let best = Infinity;
-  for (let i = 1; i < line.length; i++) best = Math.min(best, segDist(px, py, line[i - 1][0], line[i - 1][1], line[i][0], line[i][1]));
+  for (let i = 1; i < line.length; i++) best = Math.min(best, toLine(px, py, line[i - 1][0], line[i - 1][1], line[i][0], line[i][1]));
   return line.length === 1 ? dist(px, py, line[0][0], line[0][1]) : best;
 }
 
-/** Even-odd test against one closed ring (first point need not repeat). */
-export function inRing(x: number, y: number, ring: Pt[]): boolean {
-  let inside = false;
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    const [xi, yi] = ring[i], [xj, yj] = ring[j];
-    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
-  }
-  return inside;
-}
-
 export function inRings(x: number, y: number, rings: Pt[][]): boolean {
-  for (const r of rings) if (inRing(x, y, r)) return true;
+  for (const r of rings) if (inOutline(x, y, r)) return true;
   return false;
 }
 
@@ -68,7 +51,7 @@ export function simplify(line: Pt[], tol: number): Pt[] {
     const [a, b] = stack.pop()!;
     let worst = -1, at = -1;
     for (let i = a + 1; i < b; i++) {
-      const d = segDist(line[i][0], line[i][1], line[a][0], line[a][1], line[b][0], line[b][1]);
+      const d = toLine(line[i][0], line[i][1], line[a][0], line[a][1], line[b][0], line[b][1]);
       if (d > worst) { worst = d; at = i; }
     }
     if (worst > tol) { keep[at] = 1; stack.push([a, at], [at, b]); }

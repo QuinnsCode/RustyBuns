@@ -2,6 +2,7 @@
 // Each edit hands back the new studio, or the same one and why not, so a studio is never left half built: a seat
 // out through a wall, a booth sticking out of the room. An edit is data (checked by `Edit`), so a sesh or an agent's
 // tool can send them like the room's other ops later.
+import { toLine } from "@rustybuns/util/floor";
 import { arr, Bad, bool, check, int, nul, num, obj, oneOf, opt, str, type Guard } from "@rustybuns/util/guard";
 import { inStage, onStage, stagesOf, PROP_KINDS, propBlocks, propBox, stageCorners, STAGE_SIZE, thingBox, type Prop, type Side, type Spot, type SpotKind, type ModelPiece, type StudioDef, type Venue, type Wall } from "./room.ts";
 import { AddedList } from "./addables.ts";
@@ -348,7 +349,7 @@ export function problems(def: StudioDef): string[] {
     if (ids.has(s.id)) out.push(`two spots called ${s.id}`);
     ids.add(s.id);
     if (!inRoom(s.at, WALL_ROOM)) out.push(`${s.id} is outside the room's walls`);
-    else if (def.walls.some((x) => toSegment(s.at, x) < WALL_ROOM)) out.push(`${s.id} is in a wall`);
+    else if (def.walls.some((x) => toLine(s.at[0], s.at[1], ...x.from, ...x.to) < WALL_ROOM)) out.push(`${s.id} is in a wall`);
   }
   for (let i = 0; i < def.spots.length; i++) for (let j = i + 1; j < def.spots.length; j++) {
     const a = def.spots[i], b = def.spots[j];
@@ -398,12 +399,6 @@ function gearProblems(def: StudioDef): string[] {
   for (const p of (def.props ?? []).filter(propBlocks)) { const b = propBox(p); if (near(b.cx, b.cz, Math.min(b.hw, b.hd))) out.push(`a ${p.kind} is in the gear wall's way`); }
   if (near(def.door.at[0], def.door.at[1], 0.6)) out.push("the gear wall blocks the way in");
   return out;
-}
-
-function toSegment(p: readonly number[], wl: Wall) {
-  const [x0, z0] = wl.from, [x1, z1] = wl.to, dx = x1 - x0, dz = z1 - z0, len2 = dx * dx + dz * dz || 1;
-  const t = Math.max(0, Math.min(1, ((p[0] - x0) * dx + (p[1] - z0) * dz) / len2));
-  return Math.hypot(p[0] - (x0 + t * dx), p[1] - (z0 + t * dz));
 }
 
 /** The middle of a booth, from its walls. */

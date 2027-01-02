@@ -2,21 +2,28 @@
 // windows, and damage. A wound scorches and glows where it was hit and cools with time; a hull that breaks is drawn
 // once per piece, each piece keeping its part of the length with a torn, white-hot edge and a burning inside.
 import * as THREE from "three";
-import type { ShipKind, Side } from "../names.ts";
+import type { Side } from "../names.ts";
 import { SHEETS } from "../view/sheets.ts";
 import { sheetModel } from "../view/ships.ts";
 import { hullOf } from "../view/hull-glb.ts";
-import { NOISE, type Vec } from "./fx.ts";
+import { bare, bells, type Nozzle } from "./nozzles.ts";
+import type { Vec } from "./fx.ts";
 import { Mounts } from "./mounts.ts";
+import { type FineLamps, fineGuns, fineLamps, fineShip, fineSpec, gameKind } from "./fine.ts";
+import type { FilmShip } from "./ships/index.ts";
+import type { FilmKind } from "./ships/specs.ts";
+import { TEAR } from "./tear.ts";
 
 /** Wounds one hull carries at once; a new one past that takes the oldest's place. */
 export const WOUNDS = 28;
 /** Battle units a hull is long, and how much of a metre one is. */
-export const lengthOf = (kind: ShipKind) => SHEETS[kind].gameLength;
-export const unitOf = (kind: ShipKind) => SHEETS[kind].gameLength / SHEETS[kind].length;
-export const beamOf = (kind: ShipKind) => SHEETS[kind].beam * unitOf(kind);
-export const heightOf = (kind: ShipKind) => SHEETS[kind].height * unitOf(kind);
-export const sideOf = (kind: ShipKind): Side => SHEETS[kind].side;
+export const lengthOf = (kind: FilmKind) => SHEETS[gameKind(kind)].gameLength;
+export const unitOf = (kind: FilmKind) => SHEETS[gameKind(kind)].gameLength / SHEETS[gameKind(kind)].length;
+/** How big a hull is in metres: the film ship's own size when the kind has one. */
+const sizeOf = (kind: FilmKind, fine: boolean): { length: number; height: number; beam: number } => fineSpec(kind, fine)?.size ?? SHEETS[gameKind(kind)];
+export const beamOf = (kind: FilmKind, fine: boolean) => sizeOf(kind, fine).beam * unitOf(kind);
+export const heightOf = (kind: FilmKind, fine: boolean) => sizeOf(kind, fine).height * unitOf(kind);
+export const sideOf = (kind: FilmKind): Side => SHEETS[gameKind(kind)].side;
 
 type Uniforms = {
   uT: { value: number };
@@ -38,11 +45,7 @@ type Uniforms = {
 const HEAD = /* glsl */ `
 uniform float uT, uBroke, uPower, uDrive, uLen; uniform vec2 uKeep; uniform vec4 uWound[${WOUNDS}]; uniform float uWoundAt[${WOUNDS}]; uniform vec3 uWindow;
 varying vec3 vHull;
-${NOISE}
-float torn(vec3 p){ vec3 q = floor(p * 46. / uLen); return (fbm(p * 11. / uLen) - .5) * uLen * .2 + (h13(q) - .5) * uLen * .045 + (vnoise(p * 130. / uLen) - .5) * uLen * .02; }
-/* Metres inside the piece's nearer torn end (negative: torn away). */
-float inside(vec3 p){ float x = p.x + torn(vec3(p.x * .5, p.yz)); return min(x - uKeep.x, uKeep.y - x); }
-`;
+${TEAR}`;
 
 function skin(src: THREE.MeshStandardMaterial, u: Uniforms): THREE.MeshStandardMaterial {
   const m = src.clone(), dark = /dark|iron/.test(src.name), painted = /accent|trim/.test(src.name);
@@ -80,7 +83,8 @@ function skin(src: THREE.MeshStandardMaterial, u: Uniforms): THREE.MeshStandardM
         if (an.y < .75) { vec2 wq = vec2(an.x > .7 ? vHull.z : vHull.x, vHull.y) / vec2(9., 11.), wc = floor(wq), wf = fract(wq);
           float row = step(.62, h13(vec3(wc.y, 3., 1.))), on = step(.6, h13(vec3(wc, 7.))) * step(.35, vnoise(vec3(wc * .13, 2.)));
           float cell = step(.3, wf.x) * step(wf.x, .7) * step(.35, wf.y) * step(wf.y, .62), sharp = clamp(1.6 - fwidth(wq.x) * 2., 0., 1.);
-          float dying = uPower >= .99 ? 1. : step(h13(vec3(wc, 11.)), uPower) * step(.3, fract(sin(floor(uT * 17.) * 12.9 + wc.x) * 43.));
+          /* A ship short of power puts some of them out and leaves them out. Only one that is dying flickers. */
+          float dying = uPower >= .99 ? 1. : uPower > .17 ? step(h13(vec3(wc, 11.)), .35 + uPower) : step(h13(vec3(wc, 11.)), uPower) * step(.3, fract(sin(floor(uT * 17.) * 12.9 + wc.x) * 43.));
           totalEmissiveRadiance += uWindow * row * on * mix(.09, cell, sharp) * 2.4 * dying * (1. - soot); }`}
         if (uBroke < 1e8) { float age = max(0., uT - uBroke), cool = .05 + .95 * exp(-age * .34);
           float edge = smoothstep(uLen * .03, 0., keep); totalEmissiveRadiance += burn(edge * cool * (crack * 1.9 - .25)) * .3; diffuseColor.rgb *= 1. - smoothstep(uLen * .14, 0., keep) * .8;
@@ -106,40 +110,32 @@ function shade(u: Uniforms) {
   return m;
 }
 
+/** Down a drive's mouth: a hot plate at the back behind its vanes, and walls that take its light, less towards the lip. Banked low it still burns. */
+const THROAT = /* glsl */ `
+varying vec3 vMouth;
+float throat() {
+  float r = length(vMouth.yx), burnt = sqrt(uDrive), wall = step(.001, vMouth.z);
+  vec2 vane = abs(fract(vMouth.xy * 3.5 + .5) - .5); float bars = smoothstep(.03, .1, min(vane.x, vane.y));
+  float back = (.2 + 1.5 * exp(-r * r * 4.5)) * mix(.3, 1., bars) * (.93 + .07 * sin(uT * 5. + vHull.z));
+  float side = pow(max(0., 1. - vMouth.z), 2.4) * .42 * mix(.45, 1., smoothstep(.02, .07, abs(fract(vMouth.z * 3. + .5) - .5))) + .01;
+  return burnt * mix(back, side, wall);
+}`;
+
 /** Lit things (drives, lamps) in light the bloom can take hold of, dimming with the ship's power. */
 function lamp(src: THREE.Material & { color?: THREE.Color }, u: Uniforms, drive: boolean) {
+  const throat = src.name === "glow-throat";
   const base = (src.color ?? new THREE.Color(1, 1, 1)).clone().multiplyScalar(drive ? 7 : 2.6);
-  const m = new THREE.MeshBasicMaterial({ color: base });
+  const m = new THREE.MeshBasicMaterial({ color: base, side: src.side });
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, u);
-    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vHull; uniform mat4 uToHull;")
-      .replace("#include <project_vertex>", "#include <project_vertex>\nvHull = (uToHull * modelMatrix * vec4(transformed, 1.)).xyz;");
-    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", `#include <common>\n${HEAD}`)
+    sh.vertexShader = sh.vertexShader.replace("#include <common>", `#include <common>\nvarying vec3 vHull; uniform mat4 uToHull;${throat ? " attribute vec3 aMouth; varying vec3 vMouth;" : ""}`)
+      .replace("#include <project_vertex>", `#include <project_vertex>\nvHull = (uToHull * modelMatrix * vec4(transformed, 1.)).xyz;${throat ? " vMouth = aMouth;" : ""}`);
+    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", `#include <common>\n${HEAD}${throat ? THROAT : ""}`)
       .replace("#include <clipping_planes_fragment>", "#include <clipping_planes_fragment>\nif (uBroke < 1e8 && inside(vHull) < 0.) discard;")
-      .replace("#include <color_fragment>", `#include <color_fragment>\ndiffuseColor.rgb *= ${drive ? "max(.004, uDrive) * " : ""}max(.015, uPower * (uPower > .17 ? 1. : mix(.35, 1., step(.45, fract(sin(floor(uT * 7.)) * 43758.5)))));`);
+      .replace("#include <color_fragment>", `#include <color_fragment>\ndiffuseColor.rgb *= ${throat ? "throat() * " : drive ? "max(.004, uDrive) * " : ""}max(.015, uPower * (uPower > .17 ? 1. : mix(.35, 1., step(.45, fract(sin(floor(uT * 7.)) * 43758.5)))));`);
   };
-  m.customProgramCacheKey = () => (drive ? "war-hull-drive" : "war-hull-lamp");
+  m.customProgramCacheKey = () => (throat ? "war-hull-throat" : drive ? "war-hull-drive" : "war-hull-lamp");
   return m;
-}
-
-/** A drive's mouth in hull metres: where the plume starts and how wide. */
-export type Nozzle = { x: number; y: number; z: number; r: number };
-/** The drive mouths, from the lit meshes at the stern: vertices near each other are one bell. */
-function nozzlesOf(level: THREE.Object3D, len: number): Nozzle[] {
-  const pts: THREE.Vector3[] = [], v = new THREE.Vector3();
-  level.updateMatrixWorld(true);
-  level.traverse((o) => {
-    if (!(o instanceof THREE.Mesh) || !(o.material instanceof THREE.Material) || !/engine|fire/.test(o.material.name)) return;
-    const p = o.geometry.getAttribute("position");
-    for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld); if (v.x < -len * 0.2) pts.push(v.clone()); }
-  });
-  const out: { n: number; x: number; y0: number; y1: number; z0: number; z1: number }[] = [], gap = len * 0.018;
-  for (const p of pts) {
-    const at = out.find((c) => p.y > c.y0 - gap && p.y < c.y1 + gap && p.z > c.z0 - gap && p.z < c.z1 + gap);
-    if (!at) out.push({ n: 1, x: p.x, y0: p.y, y1: p.y, z0: p.z, z1: p.z });
-    else { at.n++; at.x = Math.min(at.x, p.x); at.y0 = Math.min(at.y0, p.y); at.y1 = Math.max(at.y1, p.y); at.z0 = Math.min(at.z0, p.z); at.z1 = Math.max(at.z1, p.z); }
-  }
-  return out.flatMap((c) => { const r = Math.max(c.y1 - c.y0, c.z1 - c.z0) / 2; return r > len * 0.003 ? [{ x: c.x, y: (c.y0 + c.y1) / 2, z: (c.z0 + c.z1) / 2, r }] : []; }).sort((a, b) => b.r - a.r).slice(0, 8);
 }
 
 /** One ship on the war stage. */
@@ -154,26 +150,43 @@ export class HullModel {
   /** Its pieces: one until it breaks, then one for each part of its length. */
   private pieces: { group: THREE.Group; u: Uniforms; mid: number }[] = [];
   private level: THREE.Object3D | null = null;
+  private film: FilmShip | null = null;
+  /** Her searchlights, when she is a film ship that has some. */
+  lamps: FineLamps | null = null;
+  /** The film ship's plain faces, one after another in the same triangle, in hull metres: what a shot can land on. */
+  private *faces() {
+    const f = new THREE.Triangle(), g = this.film?.deck.geometry, p = g?.getAttribute("position"), at = g?.index, of = (i: number) => (at ? at.getX(i) : i); if (!p) return;
+    for (let i = 0; i < (at ?? p).count; i += 3) { f.a.fromBufferAttribute(p, of(i)); f.b.fromBufferAttribute(p, of(i + 1)); f.c.fromBufferAttribute(p, of(i + 2)); yield f; }
+  }
   private wounds = Array.from({ length: WOUNDS }, () => new THREE.Vector4());
   private woundAt = Array.from({ length: WOUNDS }, () => 1e9);
   private woundN = 0;
   private cuts = "";
 
-  constructor(readonly kind: ShipKind) {
-    this.side = sideOf(kind); this.unit = unitOf(kind); this.len = SHEETS[kind].length;
+  /** `fine`: she wears the film ships (fine.ts). */
+  constructor(readonly kind: FilmKind, readonly fine: boolean) {
+    this.side = sideOf(kind); this.unit = unitOf(kind); this.len = SHEETS[gameKind(kind)].length;
     this.root.scale.setScalar(this.unit);
   }
 
   /** The hull's near model, its Blender one or the sheet-built one when there is none. */
   async load(): Promise<void> {
     if (this.level) return;
-    const hull = await hullOf(this.kind);
+    const [film, guns] = await Promise.all([fineShip(this.kind, this.fine), fineGuns(this.side, this.fine)]);
+    if (film) {
+      this.film = film; this.level = film.model; this.nozzles = [...film.nozzles]; this.mounts = new Mounts(this.kind, this.fine, film.deck, guns, film.guns);
+      if (film.lamps?.length) { this.lamps = await fineLamps(film.lamps, this.side); this.root.add(this.lamps.root); }
+      this.cut([]);
+      return;
+    }
+    const hull = await hullOf(gameKind(this.kind));
     let near: THREE.Object3D | undefined = hull?.near;
-    if (!near) { const lod = sheetModel(this.kind).children[0]; near = lod instanceof THREE.LOD ? lod.levels[0]?.object : undefined; }
+    if (!near) { const lod = sheetModel(gameKind(this.kind)).children[0]; near = lod instanceof THREE.LOD ? lod.levels[0]?.object : undefined; }
     if (!near) return;
-    this.level = near;
-    this.nozzles = nozzlesOf(near, this.len);
-    this.mounts = new Mounts(this.kind, near);
+    const { level, nozzles } = bare(near, this.len);
+    if (nozzles.length) level.add(bells(nozzles, new THREE.Color(this.side === "navy" ? 0x9fd4ff : 0xff8a30)));
+    this.level = level; this.nozzles = nozzles;
+    this.mounts = new Mounts(this.kind, this.fine, level, guns);
     this.cut([]);
   }
 
@@ -191,11 +204,13 @@ export class HullModel {
       const u: Uniforms = { uT: { value: 0 }, uToHull: { value: new THREE.Matrix4() }, uKeep: { value: new THREE.Vector2(lo, hi) }, uBroke: { value: 1e9 }, uPower: { value: 1 }, uDrive: { value: 1 }, uWound: { value: this.wounds }, uWoundAt: { value: this.woundAt }, uLen: { value: this.len }, uWindow: { value: new THREE.Color(this.side === "navy" ? 0xffe2b4 : 0xffb060) } };
       const group = new THREE.Group(), model = this.level!.clone(true), depth = shade(u);
       const made = new Map<THREE.Material, THREE.Material>();
+      this.film?.dress(model, u);
       model.traverse((o) => {
+        if (this.film) { if (o instanceof THREE.Mesh) o.customDepthMaterial = depth; return; }
         if (!(o instanceof THREE.Mesh) || !(o.material instanceof THREE.Material)) return;
         const src = o.material;
         let m = made.get(src);
-        if (!m) { m = src instanceof THREE.MeshStandardMaterial ? skin(src, u) : lamp(src, u, /engine|fire/.test(src.name)); made.set(src, m); }
+        if (!m) { m = src instanceof THREE.MeshStandardMaterial ? skin(src, u) : lamp(src, u, /engine|fire|throat/.test(src.name)); made.set(src, m); }
         o.material = m; o.customDepthMaterial = depth;
         o.castShadow = o.receiveShadow = src instanceof THREE.MeshStandardMaterial;
       });
@@ -209,15 +224,33 @@ export class HullModel {
     if (!this.mounts) return;
     const ends = this.cuts.split(",").filter(Boolean).map((f) => (Number(f) * this.len) / 2).sort((a, b) => a - b), on = (x: number) => this.pieces[broke ? ends.filter((e) => x > e).length : 0]!.group;
     for (const m of this.mounts.all) { const g = on(m.at.x); if (m.root.parent !== g) g.add(m.root); }
+    this.lamps?.bolt(broke ? on : undefined);
     const whole = this.pieces[0]!.group; if (this.mounts.deck.parent !== whole) whole.add(this.mounts.deck); this.mounts.deck.visible = !broke;
   }
 
+  /** She is done with: on a phone, what she was drawn from goes too. */
+  free() { this.film?.free(); }
+
   /** Every wound gone. */
   heal() { for (let i = 0; i < WOUNDS; i++) { this.wounds[i]!.set(0, 0, 0, 0); this.woundAt[i] = 1e9; } this.woundN = 0; }
+  /** Where a shot meant for `at` (hull fractions) meets the ship. `from`: which way it comes from, in her own frame. The
+   *  film ships are open between their bays, so a place in her box can be thin air, or deep inside her. */
+  land(at: Vec, from?: THREE.Vector3): Vec {
+    if (!this.film) return at;
+    const s = sizeOf(this.kind, this.fine), p = new THREE.Vector3((at[0] * s.length) / 2, (at[1] * s.height) / 2, (at[2] * s.beam) / 2), hit = new THREE.Vector3(), best = new THREE.Vector3();
+    let far = Infinity;
+    if (from) {
+      const ray = new THREE.Ray(from.clone().normalize().multiplyScalar(s.length * 2).add(p), from.clone().normalize().negate());
+      for (const f of this.faces()) if (ray.intersectTriangle(f.a, f.b, f.c, false, hit)) { const d = hit.distanceTo(ray.origin); if (d < far) { far = d; best.copy(hit); } }
+    }
+    // Straight through a gap, or nobody says from where: the plate nearest it.
+    if (far === Infinity) for (const f of this.faces()) { f.closestPointToPoint(p, hit); const d = hit.distanceTo(p); if (d < far) { far = d; best.copy(hit); } }
+    return [(best.x * 2) / s.length, (best.y * 2) / s.height, (best.z * 2) / s.beam];
+  }
   /** A hit at hull fractions (length, height, beam: -1 to 1), `size` metres across, from second `born`. */
   wound(at: Vec, size: number, born: number) {
-    const s = SHEETS[this.kind], i = this.woundN++ % WOUNDS;
-    this.wounds[i]!.set((at[0] * s.length) / 2, (at[1] * s.height) / 2, (at[2] * s.beam) / 2, size);
+    const s = sizeOf(this.kind, this.fine), i = this.woundN++ % WOUNDS, on = this.land(at);
+    this.wounds[i]!.set((on[0] * s.length) / 2, (on[1] * s.height) / 2, (on[2] * s.beam) / 2, size);
     this.woundAt[i] = born;
   }
 
@@ -245,7 +278,7 @@ export class HullModel {
   }
   /** A point on the hull (fractions, as `wound`'s) in the world. */
   point(at: Vec, out = new THREE.Vector3()) {
-    const s = SHEETS[this.kind];
+    const s = sizeOf(this.kind, this.fine);
     return out.set((at[0] * s.length) / 2, (at[1] * s.height) / 2, (at[2] * s.beam) / 2).applyMatrix4(this.root.matrixWorld);
   }
 }

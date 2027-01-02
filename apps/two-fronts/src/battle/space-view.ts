@@ -7,6 +7,7 @@
 // goes up leaves a fireball, debris and a shock ring (space-fx.ts). Arrows at the screen's edge
 // point to the enemy's cruisers out of sight, and a bracket marks what your guns would hit.
 import * as THREE from "three";
+import { Steps } from "@rustybuns/util/steps";
 import { FACTION_COLORS, type Side, type SpaceBattleResult, type SpaceBattleSpec } from "./contract.ts";
 import { animate, cruiser, fighter } from "./models.ts";
 import { buildOrbit } from "./orbit.ts";
@@ -18,6 +19,8 @@ import { icon } from "../ui/icons.ts";
 import { settings } from "../settings.ts";
 import { battlePad, onPad, padButton, paused } from "../pad.ts";
 import { isTouch, mountTouch } from "./touch.ts";
+import { wrapAngle } from "@rustybuns/util/angle";
+import { edgeMarker } from "@rustybuns/util/edge";
 
 const BOLT_COLORS = { marines: 0xff4a4a, wooka: 0x8cff5a };
 // The glow out the back: the Thunder Marines' ion engines, the Wooka's bonfires.
@@ -266,11 +269,11 @@ export function playSpaceBattle(spec: SpaceBattleSpec, canvas: HTMLCanvasElement
       const s = toScreen(u);
       if (s.on) continue;
       // Pinned to the edge, on the line from the middle of the screen out towards it.
-      const cx = s.w / 2, cy = s.h / 2, dx = s.x - cx, dy = s.y - cy, k = Math.min((cx - 28) / Math.abs(dx || 1e-6), (cy - (dy < 0 ? 70 : 28)) / Math.abs(dy || 1e-6)); // clear of the score bar
+      const at = edgeMarker(proj, s.w, s.h, { side: 28, top: 70, bottom: 28 }); // clear of the score bar
       let a = arrows[n];
       if (!a) { a = document.createElement("div"); a.className = `sv-arrow ${spec.factions[u.side]}`; a.title = "Enemy cruiser"; over.append(a); arrows.push(a); }
       a.style.display = "";
-      a.style.transform = `translate(${cx + dx * k}px, ${cy + dy * k}px) rotate(${Math.atan2(dy, dx)}rad)`;
+      a.style.transform = `translate(${at.x}px, ${at.y}px) rotate(${at.angle}rad)`;
       a.style.opacity = String(0.5 + 0.5 * (u.hp / u.maxHp));
       n++;
     }
@@ -287,19 +290,19 @@ export function playSpaceBattle(spec: SpaceBattleSpec, canvas: HTMLCanvasElement
   };
 
   return new Promise((resolve) => {
-    let last = performance.now(), acc = 0, hudAt = 0, raf = 0, endAt = 0;
+    const steps = new Steps(DT, 0.25);
+    let last = performance.now(), hudAt = 0, raf = 0, endAt = 0;
     const rec = spaceRecorder();
     const frame = (now: number) => {
       if (paused.on) { battlePad.poll(); firing = padFire = false; keys.clear(); last = now; raf = requestAnimationFrame(frame); return; }
       readPad();
       const dt = Math.min(0.25, (now - last) / 1000);
-      acc += dt;
+      steps.add(dt);
       last = now;
       while (handOver && !b.over) stepSpace(b, null);
-      while (acc >= DT && !b.over) {
+      while (!b.over && steps.next()) {
         const input = rec.take({ yaw: aimYaw, pitch: aimPitch, throttle: (keys.has(settings.keys.forward) ? 1 : 0) - (keys.has(settings.keys.back) ? 1 : 0), fire: firing || padFire });
         stepSpace(b, opts.watch ? null : input);
-        acc -= DT;
       }
 
       // Sync meshes. Fighters bank into their turns; a cruiser rides a slow swell, and anything hit flashes.
@@ -308,7 +311,7 @@ export function playSpaceBattle(spec: SpaceBattleSpec, canvas: HTMLCanvasElement
         seen.add(u.id);
         let m = meshes.get(u.id);
         if (!m) meshes.set(u.id, (m = makeMesh(u)));
-        const turn = Math.atan2(Math.sin(u.yaw - (m.userData.yaw ?? u.yaw)), Math.cos(u.yaw - (m.userData.yaw ?? u.yaw)));
+        const turn = wrapAngle(u.yaw - (m.userData.yaw ?? u.yaw));
         m.userData.yaw = u.yaw;
         m.position.set(u.x, u.y, u.z);
         const swell = u.kind === "cruiser" ? Math.sin(now / 1700 + u.id) * 0.025 : m.rotation.z * 0.9 + Math.max(-0.9, Math.min(0.9, turn * 12)) * 0.1;
@@ -360,11 +363,11 @@ export function playSpaceBattle(spec: SpaceBattleSpec, canvas: HTMLCanvasElement
       // Bolts fly the gap; one that lands on something throws sparks.
       boltDraws.length = 0;
       for (const f of b.bolts) {
-        const at = Math.min(1, 1 - (f.t - acc) / f.life);
+        const at = Math.min(1, 1 - (f.t - steps.owed) / f.life);
         const o = muzzles.get(f);
         // A torpedo: a hot ball on a sputtering trail, slow enough to watch go in.
         if (f.torp) {
-          const k = Math.min(1, 1 - (f.t - acc) / f.life), px = f.x + (f.tx - f.x) * k, py = f.y + (f.ty - f.y) * k, pz = f.z + (f.tz - f.z) * k;
+          const k = Math.min(1, 1 - (f.t - steps.owed) / f.life), px = f.x + (f.tx - f.x) * k, py = f.y + (f.ty - f.y) * k, pz = f.z + (f.tz - f.z) * k;
           glows.add({ x: px, y: py, z: pz, vx: 0, vy: 0, vz: 0, life: 0.05, size: 4.5, grow: 0, color: 0xffffff });
           glows.add({ x: px, y: py, z: pz, vx: rnd(1), vy: rnd(1), vz: rnd(1), life: 0.5, size: 2.4, grow: -0.5, color: BOLT_COLORS[spec.factions[f.side]] });
           if (f.t <= DT + 1e-6 && !landed.has(f)) { landed.add(f); if (f.hit) { explode(f.tx, f.ty, f.tz, false); sparks(f.tx, f.ty, f.tz, 26, 45); } }

@@ -92,10 +92,11 @@
     "more": "A joke site, labelled as parody.\nGet a score, a verdict, the best and worst bits, and a share button."
   },
   "fm-daw": {
-    "name": "FM DAW",
-    "kicker": "FM Groovebox",
-    "blurb": "Twelve tracks of FM and analog synths, a drum machine, step sequencer and piano roll.",
-    "more": "Play it from the computer keyboard or a MIDI keyboard.\nThe sound engine is in Rust and in TypeScript: switch between them while the groove plays."
+    "name": "Qollab Studio",
+    "kicker": "Make Music Together",
+    "blurb": "A music studio in your browser: synths, drums, amps and DJ decks, alone or in a room with friends.",
+    "cta": "Open",
+    "more": "Jam in a room with friends, plan an event or learn an instrument.\nPlay it from the computer keyboard or a MIDI keyboard."
   },
   "motion-midi": {
     "name": "Motion MIDI",
@@ -197,5 +198,54 @@
     "blurb": "Let shoppers put their own picture on your hats and tops in 3D, right on your product page.",
     "cta": "Open",
     "more": "Your studio is your shop: set its sites and products in one page.\nOne tag on your page shows the product, and Save keeps each design."
+  },
+  "load-in": {
+    "name": "Sound Guy Simulator",
+    "kicker": "First-Person Sound Crew Sim",
+    "blurb": "Carry the gear, run the cable, wire it up and aim the speakers, from a garage to an arena.",
+    "more": "Real gear at its real weight, real power and real signal.\nBring a friend: the heavy boxes take two."
+  },
+  "fleet-commander": {
+    "name": "Fleet Commander",
+    "kicker": "Space Fleet Strategy",
+    "blurb": "Command a space fleet from the bridge of a wedge destroyer and hunt an enemy hiding in the fog.",
+    "more": "You don't fly, you command: send out wings, call plays and trade broadsides.\nOr take the Theater: a whole star system in the fog of war."
+  },
+  "agent-office": {
+    "name": "Agent Office",
+    "kicker": "AI Coders at Desks",
+    "blurb": "A cartoon 3D office where AI helpers sit at desks and write code. Made by WebDevCody, our build.",
+    "cta": "Open",
+    "more": "One file for Mac and Linux.\nThe original is WebDevCody's, at github.com/AgentSystemLabs/agent-office."
+  },
+  "hyperlamp": {
+    "name": "Hyperlamp",
+    "kicker": "4D Lava Lamp",
+    "blurb": "A tesseract traced by 512 lava lamps, where every wax bubble holds the tesseract again.",
+    "cta": "Open"
+  },
+  "pixel-rag": {
+    "name": "Pixel RAG",
+    "kicker": "Search Inside Pictures",
+    "blurb": "Drop in screenshots or photos and find the parts that look alike across all of them.",
+    "cta": "Open"
+  },
+  "hemyviz": {
+    "name": "hemyviz",
+    "kicker": "See What You Deployed",
+    "blurb": "Everything you have deployed, drawn live as a map, a city or a 3D scene.",
+    "cta": "Open"
+  },
+  "artstewengine": {
+    "name": "artstewengine",
+    "kicker": "Licence Desk",
+    "blurb": "Paid customers' copies open, and one click cuts one off without touching their code.",
+    "cta": "Open"
+  },
+  "geoboxq-shopify": {
+    "name": "GeoBoxQ for Shopify",
+    "kicker": "The Right Box at Checkout",
+    "blurb": "Turns a Shopify cart into the right box from the store's own box set.",
+    "cta": "Open"
   }
 }

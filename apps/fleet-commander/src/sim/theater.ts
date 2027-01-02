@@ -179,7 +179,7 @@ export function newField(wide: number, deep: number): Field {
   };
 }
 
-/** The Pyre system: you drop in at the west edge; the Liberation's home world, Hollow, is at the east. Between them a star
+/** The Alkatra system: you drop in at the west edge; the Liberation's home world, Datrino, is at the east. Between them a star
  *  whose heat shear hides ships, two planets, two rifts, and four strongpoints, two of them the Liberation's and mined. */
 export function theater(seed: number): World {
   const w = emptyWorld(seed);
@@ -187,12 +187,12 @@ export function theater(seed: number): World {
   w.limit = 900;
   const f = (w.field = newField(8000, 5000));
   w.supply = { navy: 6, rim: 6 };
-  w.planet = { name: "Hollow", x: 6000, z: 300, r: 520, base: 3200, baseMax: 3200 };
+  w.planet = { name: "Datrino", x: 6000, z: 300, r: 520, base: 3200, baseMax: 3200 };
   f.wells.push(
-    { kind: "star", name: "Pyre", x: 0, z: 400, core: 650, r: 3000, pull: 14 },
+    { kind: "star", name: "Alkatra", x: 0, z: 400, core: 650, r: 3000, pull: 14 },
     { kind: "planet", name: "Ostra", x: -4600, z: 2900, core: 380, r: 1500, pull: 8 },
     { kind: "planet", name: "Kesh", x: 2900, z: -3300, core: 360, r: 1500, pull: 8 },
-    { kind: "planet", name: "Hollow", x: 6000, z: 300, core: 520, r: 1800, pull: 9 },
+    { kind: "planet", name: "Datrino", x: 6000, z: 300, core: 520, r: 1800, pull: 9 },
     { kind: "rift", name: "The Drowned Eye", x: -1200, z: -3200, core: 0, r: 1100, pull: 5 },
     { kind: "rift", name: "Tessel Rift", x: 3400, z: 3200, core: 0, r: 950, pull: 5 },
   );
@@ -205,7 +205,7 @@ export function theater(seed: number): World {
   point("Ostra Station", -4300, 2300, null);
   point("Corona Relay", -300, -1700, null);
   point("Kesh Yards", 2500, -2800, "rim");
-  point("Hollow Gate", 4600, 2000, "rim");
+  point("Datrino Gate", 4600, 2000, "rim");
   w.lane = { x: 7200, z: 3800 };
 
   const fl = addShip(w, "navy", "destroyer", "Relentless", -6200, 0, 0, false);
@@ -226,7 +226,7 @@ export function theater(seed: number): World {
     wings.forEach((r, i) => addWing(w, s, r, nextCall(w, "rim"), r === "bomber" ? 4 : 5, 4 + i * 3));
     return s;
   };
-  rim("station", "Bastion of Hollow", 5500, -200, ["interceptor"]).reserve = 10;
+  rim("station", "Bastion of Datrino", 5500, -200, ["interceptor"]).reserve = 10;
   rim("carrier", "Hearthfire", 6300, 1200, ["interceptor", "bomber"]).reserve = 12;
   // The ambushes: hulls waiting where your sensors can't reach.
   rim("bulwark", "Tidewall", -1300, -3100, ["escort"]);
@@ -246,7 +246,7 @@ export function theater(seed: number): World {
     { at: 540, done: false, ships: [{ kind: "carrier", wings: ["bomber", "interceptor"] }, { kind: "bulwark", wings: [] }] },
   ];
   sensors(w);
-  say(w, "navy", "Helm", "Out of hyperspace at the edge of the Pyre system.");
+  say(w, "navy", "Helm", "Out of hyperspace at the edge of the Alkatra system.");
   say(w, "navy", "Sensors", "The Liberation is here, but the board is dark: nothing in the rifts or the star's heat. Send the Scobs.");
   return w;
 }

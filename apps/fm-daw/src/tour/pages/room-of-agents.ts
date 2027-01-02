@@ -11,11 +11,11 @@ export const page: TourPage = {
   id: "room-of-agents",
   order: 10,
   title: "Built by a room full of agents.",
-  promise: "This app is written by a floor of AI workers, one desk and one pull request each, while a person sets the direction. Watch the day the Tour was built.",
+  promise: "This app is written by a floor of AI workers, one desk and one pull request each, while a person sets the direction. Watch the day the Showcase was built.",
   description: "An office floor of AI coding agents builds Qollab Studio: one desk, one PR, checks going green, a page landing on main. Real history from the repo, played as a tune.",
   hero: {
     figure: "agent-floor",
-    say: "The floor on the day the Tour was built, from the real PRs. Tap Hear it: every PR opening is a tap, every merge a chord. Drag the clock to any moment.",
+    say: "The floor on the day the Showcase was built, from the real PRs. Tap Hear it: every PR opening is a tap, every merge a chord. Drag the clock to any moment.",
   },
   sections: [
     {
@@ -73,6 +73,6 @@ export const page: TourPage = {
   tryIt: {
     name: "Read the repo",
     href: REPO,
-    say: "Every page, PR, check and line you saw here is in the open. Start at the issue the Tour came from, or open any file.",
+    say: "Every page, PR, check and line you saw here is in the open. Start at the issue the Showcase came from, or open any file.",
   },
 };

@@ -18,7 +18,7 @@ export const VEHICLES = ["bus", "van", "hearse", "sidecar", "tandem", "trolley",
 export type Vehicle = (typeof VEHICLES)[number];
 export const PROPS = ["person", "cart", "light", "pie", "phone", "prints", "bird", "piano", "chair", "radio", "sign", "dog", "goat", "door", "scarecrow", "table", "box", "well", "scope",
   // the evenings' (src/world/evenings.ts)
-  "gate", "bog-dry", "bog-red", "canoe", "spruce", "hodag-bare", "hodag-done", "horns", "hide", "coil", "tent", "sky-plane", "sky-gold", "sky-eyes"] as const;
+  "gate", "bog-dry", "bog-red", "canoe", "spruce", "hodag-bare", "hodag-done", "horns", "hide", "coil", "tent", "sky-plane", "sky-gold", "sky-eyes", "nest", "nest-egg"] as const;
 export type Prop = (typeof PROPS)[number];
 
 const Person = obj({ name: str(40), sub: str(60) });

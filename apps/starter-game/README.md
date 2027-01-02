@@ -47,6 +47,7 @@ through the Rusty Buns CLI.
 
 | File | What it does |
 | --- | --- |
+| `AGENTS.md` | what an agent reads first: where things are, what to keep true, three good first asks. Yours to add to |
 | `src/game.ts` | the game: plain data and one `step`, no DOM. Rewrite this first. |
 | `src/main.ts` | the page: draws, reads input, the menu, `window.starterGame` (the harness), and its page commands `starter_game_how_to_play`, `_start` and `_state` (WebMCP tools for an agent, and the Cmd/Ctrl+K list). Keep how_to_play's words on the menu: it reads them from there |
 | `src/eqosys.ts` | the eqosys sign-in, the Qollab party client and the cloud save, with this game's id |

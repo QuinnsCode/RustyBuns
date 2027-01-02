@@ -3,7 +3,9 @@
 // the decks, the half stack, a club stack), at the thing's place, its front (+z here) turned to whoever added it.
 import * as THREE from "three";
 import { drumKit } from "@rustybuns/models/drums";
-import { gear } from "@rustybuns/models/gear";
+import { gear, STOMP_SIZE, stompbox, stompLook } from "@rustybuns/models/gear";
+import { boxOf, PEDAL_H, PEDAL_W, type Board } from "../amp/pedals.ts";
+import type { StackDevice } from "../stack.ts";
 import { ADDABLES, type Added } from "./addables.ts";
 import { bassSynth, keysSynth } from "./gear-models.ts";
 import { isSurface, surface } from "./look.ts";
@@ -27,6 +29,41 @@ const seatOf = (id: string, w: number, h: number): Spot => ({ id, kind: "keys", 
 /** A table the small boxes stand on. */
 const table = (w: number) => front({ kind: "table", w, d: 0.6, h: 0.78, color: "#2a2420" });
 
+/** The most pedals drawn on a placed board: past it the rest are heard, not seen. */
+const PEDALS_DRAWN = 40;
+/** A pedalboard on the floor: its own pedals in their colours, where you put them, drawn half as big again to find it across a room. */
+function pedalboard(b: Board): THREE.Group {
+  const g = new THREE.Group(), [w, , d] = STOMP_SIZE, px = w / PEDAL_W, pz = d / PEDAL_H, pedals = b.pedals.slice(0, PEDALS_DRAWN);
+  /** Each pedal's place from the middle of them all, and how far they reach across it. */
+  const spread = (at: number[]) => { const lo = Math.min(...at), hi = Math.max(...at); return { at: at.map((v) => v - (lo + hi) / 2), reach: at.length ? hi - lo : 0 }; };
+  const across = spread(pedals.map((p) => p.x * px)), down = spread(pedals.map((p) => p.y * pz));
+  const wide = Math.max(0.4, across.reach + w + 0.05), deep = down.reach + d + 0.05;
+  const plank = new THREE.Mesh(new THREE.BoxGeometry(wide, 0.03, deep), surface("tolex", "#1b1c1f"));
+  plank.position.y = 0.015; plank.castShadow = plank.receiveShadow = true;
+  g.add(plank);
+  pedals.forEach((p, i) => {
+    const s = stompbox(STOMP_SIZE, { look: stompLook(boxOf(p).color) });
+    s.position.set(across.at[i]!, 0.03, down.at[i]!);
+    g.add(s);
+  });
+  g.scale.setScalar(Math.min(1.5, 1.15 / wide, 0.6 / deep));
+  return g;
+}
+/** How big each cab stands beside a 4x12, [across, up]. */
+const CAB_SCALE = { "1x12": [0.72, 0.62], "2x12": [1, 0.62], "4x12": [1, 1] } as const;
+/** A saved setup: its amp's head on its cab, with any board in its loop on the floor in front; or its pedalboard alone. */
+function setupModel(d: StackDevice): THREE.Group {
+  const g = new THREE.Group();
+  if (d.kind === "pedals") { g.add(pedalboard(d.board)); return g; }
+  if (d.kind === "web") return g;
+  const cab = gear("cab-4x12"), head = gear("amp-head"), [x, y] = CAB_SCALE[d.amp.cab];
+  cab.scale.set(x, y, 1); cab.position.z = -0.1;
+  head.scale.setScalar(x); head.position.set(0, 0.755 * y, -0.1);
+  g.add(cab, head);
+  (d.inside ?? []).flatMap((i) => (i.kind === "pedals" ? [i.board] : [])).slice(0, 2).forEach((b, i) => { const p = pedalboard(b); p.position.set(0, 0, 0.3 + i * 0.4); g.add(p); });
+  return g;
+}
+
 function model(a: Added): THREE.Group {
   const g = new THREE.Group(), add = (o: THREE.Object3D, x = 0, y = 0, z = 0) => { o.position.add(new THREE.Vector3(x, y, z)); g.add(o); return o; }; // from where it stands: a prop has its own height and side
   switch (a.id) {
@@ -42,7 +79,7 @@ function model(a: Added): THREE.Group {
       break;
     }
     case "speaker-stack": add(clubStack([0, 0], 0)); break;
-    case "amp-pedals": add(sourceModel({ id: a.key, kind: "guitar", label: "", at: [0, 0], yaw: 0, thing: { w: 1.2, d: 0.6, h: 1.2, ahead: 0, color: "#1b1c1f" } })); break;
+    case "amp-pedals": add(a.setup ? setupModel(a.setup.device) : sourceModel({ id: a.key, kind: "guitar", label: "", at: [0, 0], yaw: 0, thing: { w: 1.2, d: 0.6, h: 1.2, ahead: 0, color: "#1b1c1f" } })); break;
     case "synth-wall": {
       add(front({ kind: "rack", w: 1.0, d: 0.5, h: 1.1, color: "#2a2c30", seed: 41 }));
       add(front({ kind: "modular", w: 0.84, d: 0.16, h: 0.3, y: 1.15, color: "#5a3a22", seed: 37 }));

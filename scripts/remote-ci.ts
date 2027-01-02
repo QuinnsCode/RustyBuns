@@ -18,6 +18,8 @@
 // Bob says when he takes work, not the runs: nothing is sent to him until `bun run builder serve` is running on him,
 // which keeps `serving` in his builder folder fresh. Off, asleep, or not serving (valve shut), a run says so in one line
 // and exits NOT_RUN (125) at once; `bun run builder --wait <...>` waits for him instead (#5839).
+// While his Mac drains (on battery, or a cable in that isn't charging) he takes nothing new, at any percent: a run says
+// so and exits NOT_RUN. `bun run builder run <dir> pmset -g batt` still answers then.
 // If he goes away mid-run (ssh drops, a push hangs), the run doesn't fail: it starts over once he is back (with --wait),
 // or says he is gone and exits NOT_RUN.
 //
@@ -43,6 +45,7 @@ import { homedir, tmpdir } from "node:os";
 import { basename, dirname, relative, resolve } from "node:path";
 import { arr, check, num, obj, opt, str, type Of } from "../packages/util/src/guard.ts";
 import { appDir, upFrom } from "./app-dirs.ts";
+import { battery, draining, drainWhy, NOT_RUN, readBattery, stopWhenFlat, type Battery } from "./battery.ts";
 import { Matrix, report } from "./builder-nightly.ts";
 import { cutShort, pump, runsBunTest } from "./ci-test-count.ts";
 import { classify, dial, readVerdicts, tierLine, type Tier } from "./ci-tier.ts";
@@ -92,29 +95,25 @@ export const valveOf = (text: string, host = process.env.BUILDER_HOST): Valve =>
   text.trim() === "on" ? "on" : text.trim() === "off" || host ? "off" : "on";
 export const valve = async (): Promise<Valve> => valveOf(await Bun.file(valveFile()).text().catch(() => ""));
 
-// `pmset -g batt`: on power (AC, charging or charged), or the battery's percent while it drains. No pmset (a Linux
-// builder) or no battery reads as on power.
-export type Battery = { onPower: boolean; pct: number };
-export function battery(pmset: string): Battery {
-  const pct = Number(pmset.match(/(\d+)%/)?.[1] ?? 100);
-  const draining = /Battery Power/.test(pmset) || /;\s*discharging/.test(pmset);
-  return { onPower: !draining, pct };
-}
-
-// Bob on battery (the owner's rule, 2026-11-24): up to BATTERY_CAP suites at once; under LOW_PCT no new suite starts
-// (a run already going finishes); at CUT_PCT `serve` cuts every running suite off (`cutOff`), and the run waits and starts over.
-export const BATTERY_CAP = 3, LOW_PCT = 20, CUT_PCT = 13;
+// Bob draining: no new run, at any percent (2026-12-31: he went from 100% to 29% in a night of runs). A run already going
+// finishes, but starts no further suite under LOW_PCT (the owner's rule, 2026-11-24); at CUT_PCT `serve` cuts
+// every running suite off (`cutOff`), and the run starts over once he is charging (with --wait) or says so and exits NOT_RUN.
+// At 5% `serve` itself stops, on this Mac or his (battery.ts).
+export const LOW_PCT = 20, CUT_PCT = 13;
 export const cutNow = (b: Battery) => !b.onPower && b.pct <= CUT_PCT;
 
-// Where a run goes: the builder (with how many suites at once), here, or wait for him. A builder draining under LOW_PCT counts as off.
-export type Plan = { where: "bob" | "here" | "wait"; cap: number; why?: string };
+// Where a run goes: the builder (with how many suites at once), here, or wait for him. A draining builder counts as off.
+/** `refused`: `why` is the whole line to say. */
+export type Plan = { where: "bob" | "here" | "wait"; cap: number; why?: string; refused?: true };
 export function plan(v: Valve, up: boolean, batt: Battery, cap: number): Plan {
-  const low = up && !batt.onPower && batt.pct < LOW_PCT;
-  if (!up || low) {
-    const why = low ? `builder is on battery at ${batt.pct}%` : "Bob isn't taking runs (on him: bun run builder serve)";
+  if (up && draining(batt)) {
+    const why = `the builder Mac is ${drainWhy(batt)}`;
+    return v === "off" ? { where: "wait", cap, why: `${why}: push, CI runs the tests`, refused: true } : { where: "here", cap, why };
+  }
+  if (!up) {
+    const why = "Bob isn't taking runs (on him: bun run builder serve)";
     return v === "off" ? { where: "wait", cap, why: `valve shut, waiting for Bob (${why})` } : { where: "here", cap, why };
   }
-  if (!batt.onPower) { const n = Math.min(cap, BATTERY_CAP); return { where: "bob", cap: n, why: `builder is on battery (${batt.pct}%): ${n} suite${n === 1 ? "" : "s"} at a time` }; }
   return { where: "bob", cap };
 }
 
@@ -174,7 +173,8 @@ export const remoteScript = (b: Pick<Builder, "dir">, script: string) => `${REMO
 
 // Claim a free slot, waiting while every slot is busy. The same round trip writes the slot's run record and
 // reads the builder's battery. A claim that finds every slot busy leaves its record in runs/wait for the builder board
-// (refreshed each try, gone once it gets a slot or a minute after it stops asking).
+// (refreshed each try, gone once it gets a slot or a minute after it stops asking). One that finds him busy and draining
+// answers no slot ("") instead of waiting for one.
 /** A builder slot's name, as the claim prints it. */
 const SLOT = /^slot-[\w-]+$/;
 // Taking a dead run's lock back ends what that run left running first: anything whose command line names the slot's
@@ -203,10 +203,11 @@ export async function claim(b: Builder, rec?: RunRecord): Promise<{ slot: string
   // every claim after it read rmdir's complaint as its slot name and ran nowhere, over and over, for hours: 2026-11-22)
   const script = `mkdir -p locks runs/done runs/wait && find runs/wait -type f -mmin +1 -exec rm -f {} + 2>/dev/null; find locks -mindepth 1 -maxdepth 1 ! -type d -exec rm -f {} + 2>/dev/null; ${REAP}`
     + `for d in slot-*; do [ -d "$d/.git" ] && mkdir "locks/$d" 2>/dev/null && { rm -f "runs/$d.cut"; ${write}${wait && `rm -f ${wait}; `}echo "$d"; pmset -g batt 2>/dev/null; exit 0; }; done; `
-    + `${wait && `printf '%s' ${q(JSON.stringify(rec))} > ${wait}; `}exit ${BUSY}`;
+    + `${wait && `printf '%s' ${q(JSON.stringify(rec))} > ${wait}; `}pmset -g batt 2>/dev/null; exit ${BUSY}`;
   for (let waited = false; ; waited = true) {
     const { code, out } = await stream(remote(b, script), "claim", true);
     if (code === 0) { const lines = out.trim().split("\n"), at = lines.findIndex((l) => SLOT.test(l)); return { slot: lines[at] ?? "", batt: battery(lines.slice(at + 1).join("\n")) }; }
+    if (code === BUSY && draining(battery(out))) return { slot: "", batt: battery(out) };
     if (code !== BUSY) throw new Error(`could not reach the builder (${code}): ${out.trim() || "no slots? run scripts/builder-setup.sh there"}`);
     if (!waited) console.log("every builder slot is busy; waiting");
     await Bun.sleep(5000);
@@ -262,17 +263,25 @@ export async function pushTo(b: Builder, path: string, sha: string, ref: string,
   return code;
 }
 
-/** The file `bun run builder serve` keeps fresh in Bob's builder folder while he takes runs, and how often. */
-export const SERVING = "serving";
+/** The file `bun run builder serve` keeps fresh in Bob's builder folder while he takes runs, and how often. While he
+ *  drains it is DRAINING instead: a checkout from before that file reads him as not serving, and sends nothing. */
+export const SERVING = "serving", DRAINING = "draining";
+export async function beat(dir: string, b: Battery): Promise<void> {
+  const [now, not] = draining(b) ? [DRAINING, SERVING] : [SERVING, DRAINING];
+  await Bun.write(`${dir}/${now}`, `${new Date().toISOString()}\n`);
+  rmSync(`${dir}/${not}`, { force: true });
+}
+/** Passes on Bob while `serve` runs there, draining or not. */
+export const UP = `[ -n "$(find ${SERVING} ${DRAINING} -mmin -2 2>/dev/null)" ]`;
 const SERVE_BEAT_MS = 20_000;
 const CUT_EVERY_MS = 15_000;
 /** An ssh exit that means the connection, not the command: Bob went away. */
 export const LOST = 255;
 
-// One quick ssh round trip: true only while Bob is serving (`serving` touched in the last 2 minutes). Off, asleep,
+// One quick ssh round trip: true only while Bob is serving (UP: touched in the last 2 minutes). Off, asleep,
 // or not serving reads false, so nothing is sent to him until he says he takes runs.
 export async function reachable(b: Builder): Promise<boolean> {
-  const p = remote(b, `[ -n "$(find ${SERVING} -mmin -2 2>/dev/null)" ]`);
+  const p = remote(b, UP);
   const timer = setTimeout(() => p.kill(), 10_000);
   try { return (await p.exited) === 0; } finally { clearTimeout(timer); }
 }
@@ -455,11 +464,11 @@ async function joinSwarm(argv: string[], cwd: string): Promise<number> {
 /** `bun run builder serve`, on Bob: he takes runs until Ctrl-C. `serving` stays fresh while this runs (a run is sent only
  *  then), and caffeinate keeps him awake so a run isn't cut off by sleep. Stopping lets running runs finish; new ones wait. */
 async function serve(): Promise<number> {
-  const dir = resolve(homedir(), process.env.BUILDER_DIR ?? "builder"), file = `${dir}/${SERVING}`;
+  const dir = resolve(homedir(), process.env.BUILDER_DIR ?? "builder");
   if (!(await Bun.file(`${dir}/slot-1/.git/HEAD`).exists())) { console.error(`no slots in ${dir}: run scripts/builder-setup.sh here first`); return 2; }
-  const beat = () => Bun.write(file, `${new Date().toISOString()}\n`);
-  await beat();
-  const timer = setInterval(beat, SERVE_BEAT_MS);
+  const tell = async () => beat(dir, await readBattery());
+  await tell();
+  const timer = setInterval(tell, SERVE_BEAT_MS);
   // His battery, his watcher: a client's ssh may be gone by the time he drains, so the cut-off happens here (CUT_PCT).
   const cut = Bun.which("pmset") ? setInterval(async () => { await cutOff(dir, await Bun.$`pmset -g batt`.quiet().nothrow().text()); }, CUT_EVERY_MS) : undefined;
   const awake = Bun.which("caffeinate") ? Bun.spawn(["caffeinate", "-i", "-w", String(process.pid)], { stdout: "ignore", stderr: "ignore" }) : null;
@@ -477,7 +486,7 @@ async function serve(): Promise<number> {
   clearInterval(timer);
   clearInterval(cut);
   awake?.kill();
-  await Bun.$`rm -f ${file}`.quiet().nothrow();
+  for (const f of [SERVING, DRAINING]) rmSync(`${dir}/${f}`, { force: true });
   console.log("not taking runs");
   return 0;
 }
@@ -504,14 +513,13 @@ export const builder = (host: string): Builder =>
 async function setValve(arg: string | undefined): Promise<number> {
   if (arg === "on" || arg === "off") await Bun.write(valveFile(), `${arg}\n`);
   const v = await valve(), host = process.env.BUILDER_HOST;
-  const bob = host ? ((await reachable(builder(host))) ? `builder ${host} is taking runs` : `builder ${host} isn't taking runs (off, asleep, or not serving: bun run builder serve on him)`) : "no BUILDER_HOST";
+  const up = !!host && await reachable(builder(host)), batt = battery(up ? (await stream(remote(builder(host), "pmset -g batt 2>/dev/null"), "battery", true)).out : "");
+  const bob = host ? (up ? draining(batt) ? `builder ${host} takes no new runs: it is ${drainWhy(batt)}` : `builder ${host} is taking runs` : `builder ${host} isn't taking runs (off, asleep, or not serving: bun run builder serve on him)`) : "no BUILDER_HOST";
   console.log(`valve ${v === "off" ? "shut: heavy work goes to the builder, and stops when he isn't serving (--wait to wait)" : "open: with no builder, work runs here"}; ${bob}`);
   return 0;
 }
 
 /** What `main` answers when it was given a commit (`at`) and the builder couldn't take it now: nothing ran. */
-export const NOT_RUN = 125;
-
 /** `at`: run that commit (it must be in `cwd`'s repo) instead of the working tree, on the builder only: no builder now
  *  (unset, off, charging) answers NOT_RUN at once instead of running here or waiting. scripts/ring-red.ts bisects with it. */
 export async function main(argv: string[], cwd: string, at?: string): Promise<number> {
@@ -524,9 +532,11 @@ export async function main(argv: string[], cwd: string, at?: string): Promise<nu
   if (argv[0] === "nightly") return nightly(host);
   if (argv[0] === "passed") return passed(cwd);
   if (argv[0] === "queue") return queue(argv[1] ?? "origin/main", cwd);
+  if (argv[0] === "watch") return watch(host);
+  // the rest is long work, on either Mac: none of it starts, or goes on, at 5% on battery
+  await stopWhenFlat("the builder");
   if (argv[0] === "join") return joinSwarm(argv, cwd);
   if (argv[0] === "serve") return serve();
-  if (argv[0] === "watch") return watch(host);
   const all = argv[0] === "all";
   if (all) argv = [argv[1] ?? "origin/main"];
   if (argv[0] === "run" && argv.length < 3) { console.error(usage); return 2; }
@@ -537,6 +547,11 @@ export async function main(argv: string[], cwd: string, at?: string): Promise<nu
     return fallback(argv, cwd, "BUILDER_HOST is not set, so there is no builder (scripts/builder-setup.sh sets one up)");
   }
   const b = builder(host);
+  // how we ask about his battery: no slot and no push, so it answers while he drains
+  if (argv[0] === "run" && argv.slice(2).join(" ") === "pmset -g batt" && await reachable(b)) {
+    const { code } = await stream(remote(b, "pmset -g batt"), argv[1]!);
+    if (code !== LOST) return code;
+  }
   const branch = (await Bun.$`git rev-parse --abbrev-ref HEAD`.cwd(cwd).quiet().nothrow().text()).trim();
   // Who, for the builder's menu bar and the trust dial: the worker (office/<name>), or the worktree's folder on a detached HEAD.
   const who = process.env.BUILDER_WHO || (branch && branch !== "HEAD" ? branch.replace(/^office\//, "") : basename(cwd));

@@ -7,6 +7,7 @@
 //
 // On the Wooka's end of the field the trees are lived in: huts up the trunks, rope bridges
 // between them, and totems wearing the helmets of Thunder Marines who came this way before.
+import { toLine } from "@rustybuns/util/floor";
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { FLOORS, buildFoliage, foliageQuality, instancer, makeWind, mergeAll, planter } from "./foliage.ts";
@@ -48,10 +49,6 @@ function noise(seed: number) {
   };
 }
 const smooth = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-const segDist = (px: number, pz: number, a: { x: number; z: number }, b: { x: number; z: number }) => {
-  const dx = b.x - a.x, dz = b.z - a.z, t = Math.max(0, Math.min(1, ((px - a.x) * dx + (pz - a.z) * dz) / (dx * dx + dz * dz || 1)));
-  return Math.hypot(px - a.x - dx * t, pz - a.z - dz * t);
-};
 const blockGap = (k: Block, x: number, z: number) => Math.hypot(Math.max(0, Math.abs(x - k.x) - k.w / 2), Math.max(0, Math.abs(z - k.z) - k.d / 2));
 
 // --- Textures, grey so a colour tints them. ---
@@ -143,7 +140,7 @@ export function buildWorld(scene: THREE.Scene, b: Battle, as?: Look): World {
   const onTrail = (x: number, z: number) => {
     const wx = wander(x, z);
     let d = Infinity;
-    for (let i = 1; i < trail.length; i++) d = Math.min(d, segDist(wx, z, trail[i - 1]!, trail[i]!));
+    for (let i = 1; i < trail.length; i++) d = Math.min(d, toLine(wx, z, trail[i - 1]!.x, trail[i - 1]!.z, trail[i]!.x, trail[i]!.z));
     return d;
   };
 

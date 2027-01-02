@@ -7,6 +7,9 @@
 //   PUT  /api/repos/:o/:r/play {path, content}   save one file whole (or PUT .../play/<path> with the text as the body): the
 //                                         lines that differ are edited, as any edit is, and it answers what won't run
 //   POST /api/repos/:o/:r/play-prompt     {prompt, play, solo, expires}: words to paste into any AI, with a week's token for this repo alone
+//   GET  /api/repos/:o/:r/play-agent      {key}: that token's {made, heard, expires}, or null; `heard` is when an AI last used it. DELETE ends it
+//   GET  /api/repos/:o/:r/play-now        {open, answering, latest, seconds, state, errors, say, page}: what the maker's open game last said of
+//                                         itself, for the AI that changes it. PUT {said} is the maker's own page passing it on
 //
 // Only a public repo plays: whoever has the link sees what a signed-out visitor sees, private lines blank. The game is the maker's
 // own code, so it runs as a profile page does (page.ts): in a sandbox with no origin, cookies or network but its own files. Inside
@@ -15,13 +18,14 @@
 import { transform } from "sucrase";
 import { fillCopy } from "@rustybuns/util/copy";
 import { check, isRecord, obj, str } from "@rustybuns/util/guard";
-import { readJson } from "@rustybuns/util/http";
+import { parseJson, readJson } from "@rustybuns/util/http";
 import { handleFor, listDir, materialize, toFile } from "./archive.ts";
 import { audit } from "./audit.ts";
 import { fail, json, type Env } from "./env.ts";
 import { reportPlay } from "./eqosys-ship.ts";
 import { FileDoc } from "./file-do.ts";
 import { actingAs, onBehalfOf } from "./identity.ts";
+import { ERROR_MAX, ERRORS_MAX, FRESH_MS, Kept, Report, STATE_MAX } from "./maker/said.ts";
 import { isPlayRead, LIBRARY_HOSTS, runsAsApp } from "./page.ts";
 import { repoRow } from "./repos.ts";
 import { edgeLimit } from "./security.ts";
@@ -31,7 +35,7 @@ import { byToken, mint } from "./tokens.ts";
 import { esc } from "./util.ts";
 
 /** The parts of @rustybuns/util a game may import when it plays from its repo: built by build.ts into /play-kit/<name>.js. */
-export const KIT = ["index", "commands", "dmath", "dom", "eqosys", "guard", "keys", "palette", "quality", "tutorial"] as const;
+export const KIT = ["index", "commands", "dmath", "dom", "eqosys", "guard", "keys", "palette", "quality", "steps", "tutorial"] as const;
 const UTIL = "@rustybuns/util";
 /** The most text one file of a game holds, and the biggest picture, sound or model it serves. */
 export const TEXT_MAX = 1_000_000, BINARY_MAX = 5_000_000;
@@ -39,6 +43,8 @@ export const TEXT_MAX = 1_000_000, BINARY_MAX = 5_000_000;
 export const PROMPT_DAYS = 7;
 /** What /play-guide hands over at most, in characters, so one read never floods an AI. */
 const GUIDE_MAX = 80_000;
+/** The most of a game's own AGENTS.md that goes with it. */
+const AGENTS_MAX = 16_000;
 
 const BINARY: Record<string, string> = {
   png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp", ico: "image/x-icon",
@@ -99,6 +105,8 @@ async function problemsIn(env: Env, owner: string, repo: string, path: string, t
   if (!SCRIPT.has(ext)) return [];
   let js: string;
   try { js = browserJs(path, text); } catch (e) { return [sayOf(e)]; }
+  // A test never runs here, so what it imports (bun:test) is no problem of the game's.
+  if (path.startsWith("test/")) return [];
   const out: string[] = [];
   let known: Record<string, string> | undefined;
   for (const from of new Set(importsOf(js))) {
@@ -126,9 +134,10 @@ async function find(env: Env, owner: string, repo: string, path: string): Promis
 /**
  * What runs before the game does, sent as text into its page, so it uses nothing from this file. It gives a page with no origin
  * a `localStorage` that lasts a reload (kept in the frame's own `window.name`), shows an error on the screen with a button that
- * copies it for an AI, and reloads when a file changes.
+ * copies it for an AI, reloads when a file changes, and tells the page around it how it is doing when that page asks (maker/said.ts).
  */
 const BOOT = `(() => {
+  const before = new Set(Object.keys(window));
   try { void localStorage; } catch {
     // window.name is whatever the last page here left in it: only a plain object's texts are taken.
     const texts = (v) => v && typeof v === "object" && !Array.isArray(v) ? Object.entries(v).filter(([, x]) => typeof x === "string") : [];
@@ -161,6 +170,18 @@ const BOOT = `(() => {
   const near = (u) => String(u ?? "").replace(/^.*\\/play\\//, "");
   addEventListener("error", (e) => oops(e instanceof ErrorEvent ? e.message + (e.filename ? " (" + near(e.filename) + ", line " + e.lineno + ")" : "") : "couldn't load " + near(e.target?.src ?? e.target?.href)), true);
   addEventListener("unhandledrejection", (e) => oops(String(e.reason?.message ?? e.reason)));
+  // How the game is, for the page around it. Answered once it has loaded, so an error on the way in is already among them.
+  addEventListener("message", (e) => {
+    if (parent === window || e.source !== parent || e.origin === "null" || e.data?.ask !== "play-now" || document.readyState !== "complete") return;
+    let state = null, wrong = errors;
+    try {
+      // The game's own handle: what it put on window that answers state().
+      const own = Object.keys(window).filter((k) => !before.has(k) && !k.startsWith("__")).map((k) => window[k]).find((v) => typeof v?.state === "function");
+      if (own) state = JSON.stringify(own.state()) ?? null;
+      if (state && state.length > ${STATE_MAX}) state = JSON.stringify("state() is too long to pass on: " + state.length + " characters, and the most is ${STATE_MAX}");
+    } catch (x) { wrong = ["state() stopped with an error: " + String(x?.message ?? x), ...errors]; }
+    parent.postMessage({ said: { version: String(window.__playAt ?? ""), running: Math.floor(performance.now() / 1000), state, errors: wrong.slice(0, ${ERRORS_MAX}).map((t) => t.slice(0, ${ERROR_MAX})) } }, e.origin);
+  });
   // Reload when a file changes: asked every 2 s while someone watches, slowing to 15 s when nothing has changed for a while.
   let was = window.__playAt ?? "", wait = 2000;
   const look = async () => {
@@ -174,15 +195,17 @@ const BOOT = `(() => {
   setTimeout(look, 500);
 })()`;
 
+/** A value as JSON inside a page's own script, where nothing in it can close the tag. */
+const inScript = (v: unknown) => JSON.stringify(v).replace(/</g, "\\u003c");
+
 /** index.html as it plays: addresses made relative, its words filled in, and the import map and BOOT first in the head. */
 function page(html: string, o: { copy: string | null; pkg: string | null; at: string; version: string; eqosys?: string; app: string | null }) {
   let out = html.replace(/((?:src|href)=["'])\/(?!\/)/g, "$1./");
   if (o.copy && out.includes("data-copy")) out = fillCopy(out, JSON.parse(o.copy));
   const imports: Record<string, string> = outside(o.pkg);
   for (const k of KIT) imports[k === "index" ? UTIL : `${UTIL}/${k}`] = `${o.at}/_kit/${k}.js`;
-  const safe = (v: unknown) => JSON.stringify(v).replace(/</g, "\\u003c");
   // The game's invite link is made from its canonical address: eqosys's page for it, not this frame's.
-  const head = `${o.eqosys && o.app ? `<link rel="canonical" href="${esc(`${o.eqosys}/play/${o.app}`)}">` : ""}<script>window.__playHost=${safe(o.eqosys ?? null)};window.__playVersion=${safe(`${o.at}-version`)};window.__playAt=${safe(o.version)};${BOOT}</script><script type="importmap">${safe({ imports })}</script>`;
+  const head = `${o.eqosys && o.app ? `<link rel="canonical" href="${esc(`${o.eqosys}/play/${o.app}`)}">` : ""}<script>window.__playHost=${inScript(o.eqosys ?? null)};window.__playVersion=${inScript(`${o.at}-version`)};window.__playAt=${inScript(o.version)};${BOOT}</script><script type="importmap">${inScript({ imports })}</script>`;
   const at = /<head[^>]*>/i.exec(out);
   return at ? out.slice(0, at.index + at[0].length) + head + out.slice(at.index + at[0].length) : head + out;
 }
@@ -240,7 +263,7 @@ export async function playRead(req: Request, env: Env, p: string[], onPagesHost 
     const at0 = game.counted ? game.version : (await plays(env, owner, repo))?.version ?? "0";
     const [copy, pkg, eq] = await Promise.all([textOf(env, owner, repo, "content/first-screen.json"), textOf(env, owner, repo, "package.json"), textOf(env, owner, repo, EQOSYS_FILE)]);
     try { return send(page((await textOf(env, owner, repo, f.path)) ?? f.text, { copy, pkg, at, version: at0, eqosys, app: eq ? eqosysApp(eq) : null }), "text/html; charset=utf-8"); }
-    catch (e) { return send(`<!doctype html><meta charset="utf-8"><script>window.__playVersion=${JSON.stringify(`${at}-version`)};${BOOT}</script><body style="font:16px system-ui;padding:24px"><b>The page can't be drawn.</b><p>${esc(sayOf(e))}`, "text/html; charset=utf-8"); }
+    catch (e) { return send(`<!doctype html><meta charset="utf-8"><script>window.__playVersion=${inScript(`${at}-version`)};window.__playAt=${inScript(at0)};${BOOT};window.__playErrors.push(${inScript(`The page can't be drawn: ${sayOf(e)}`)})</script><body style="font:16px system-ui;padding:24px"><b>The page can't be drawn.</b><p>${esc(sayOf(e))}`, "text/html; charset=utf-8"); }
   }
   // A file that can't be read still answers as a script, one that says what is wrong with it, so the game's own screen shows it.
   if (SCRIPT.has(kind)) { try { return js(browserJs(f.path, f.text)); } catch (e) { return js(`throw new Error(${JSON.stringify(sayOf(e))});`); } }
@@ -251,23 +274,40 @@ export async function playRead(req: Request, env: Env, p: string[], onPagesHost 
   return TEXT[kind] ? send(f.text, `${TEXT[kind]}; charset=utf-8`) : fail("NoSuchFile", "not a file a game serves");
 }
 
-/** How a game from the starter is put together, for whichever AI is changing it. */
-export const guide = (title: string, handle: string) => `# ${title}: how to change this game
+/** What holds for any game while it plays from its repo, whatever the game's own AGENTS.md says. */
+const PLAYED = `## While it plays from its repo
 
-- src/game.ts is the game itself: plain data and one step(world, dt, aim) function, with no DOM in it. Change this first.
-- src/main.ts draws it (canvas) and reads the mouse, touch and keys. Its draw() is where colours, shapes and words on the canvas are.
-- content/first-screen.json has the menu's words. src/style.css has the page's look. src/eqosys.ts is sign-in and saves: leave it be.
-- Saving a file changes the running game within a few seconds. There is no build, install or deploy step.
-- Write TypeScript or JavaScript. Import the game's own files by their full name ("./game.ts").
+- This is you if you were given a \`play-guide\` address and a key. Saving a file changes the running game within a few seconds: skip
+  the install, build and deploy steps the game's own files mention. Those are for a copy on your own machine, and for putting it online.
+- An empty "problems" means a file can be read and what it imports is there, not that the game works. So after each change ask the open
+  game itself: \`play-now\`, beside \`play-guide\`, with your key. \`errors\` is what stopped it, \`state\` is what its \`state()\` says, and \`say\`
+  is what that means. Wait until \`latest\` is true, about 15 seconds after a save: before that it is still the game from before.
+  When \`open\` is false nobody has it on their screen, so you don't know: give the person the \`page\` link.
+- No error so far covers only what has been played. You can't see the picture or run its tests from here: say what you couldn't check,
+  and ask the person what they see.
+- There is no undo. Before every change, not only the first, keep a copy of the files it touches, so you can put that one change back.
+- When you build one of the first asks, put a new one in its place: the person is shown them.
+- The game reloads after each save. When a change needs several files, have them all ready, then send them one straight after another.
+- \`files\` has each file as it was written, all but the README, AGENTS.md and the tests. Read one of those, or any file again, with
+  \`?source\` on its address: \`/play/README.md?source\`. Without it a script comes back with its types gone, so never save that copy.
+- When the game has an \`AGENTS.md\`, everything above this part is that file. To add to it, send all of it back with your part in it.
+- Every new game starts as the same star game, whatever it is called. When its name says something else, ask if they want that instead.
+- Write TypeScript or JavaScript.
 - A library such as three: add it to package.json's dependencies with its version, then import it by name. It loads from esm.sh.
 - The game has no network of its own and no other sites' pictures or sounds. Draw with code, and make sound with WebAudio.
-- Keep window.${handle}.state() true to what is on screen, and keep the party buttons and accounts working.
-- Friends: const p = party() from ./eqosys.ts. Sign-in and parties work from the play link, for whoever made the game and friends they send the invite link.
-  p.onStart(({ room, seat }) => …) runs for everyone when the host starts; room is the same text for all of them, so seed the random numbers from it and everyone gets the same round.
-  p.say(text) sends up to 280 characters to everyone, yourself included, and p.onSay(({ from: { id, name }, text }) => …) hears it: how a page tells the others its score. At most once a second each. p.me() is your own id.
-  p.game(text) and p.onGame(…) are the same for the host alone, for what the host decides. There is no faster channel: build races, turns and scores, not players moving in one shared world.
+- Sign-in and parties work from the play link, for whoever made the game and friends they send the invite link.`;
+
+/** How a game is put together, for whichever AI is changing it: its own AGENTS.md (a new one starts with apps/starter-game's), or
+ *  for a game made before the starter had one, the few lines that hold for any starter game. */
+export const guide = (title: string, handle: string, own?: string | null) => `${own?.trim() || `# ${title}: how to change this game
+
+- src/game.ts is the game itself: plain data and one step(world, dt, aim) function, with no DOM in it. Change this first.
+- src/main.ts draws it and reads the mouse, touch and keys. content/first-screen.json has the menu's words. Leave src/eqosys.ts be.
+- Keep window.${handle}.state() true to what is on screen, the menu's words true to the rules, and the party buttons working.
 - It must work with a mouse, with arrow keys and with a finger on a phone.
-- Keep the words on the menu true: when the rules or the controls change, change content/first-screen.json too.`;
+- There is no AGENTS.md here yet. Write one when you learn something the next agent needs.`}
+
+${PLAYED}`;
 
 /** The files an AI reads to change a game: its page, its words and its source; never packages, locks or tests. */
 const READS = /^(index\.html|package\.json|content\/[\w.-]+\.json|src\/[\w./-]+\.(ts|tsx|js|css|json))$/;
@@ -293,6 +333,9 @@ const handleIn = (files: Record<string, string>) => /\bwindow\.([A-Za-z_$][\w$]*
 
 const Save = obj({ path: str(200), content: str(TEXT_MAX, { min: 0 }) });
 
+/** The one key play-prompt makes for a person and a game: bound to their name, owner/repo and its label. */
+const THEIR_KEY = "name = ? AND repo = ? AND label = ? AND grant_id IS NULL";
+
 /** The words a maker pastes into any AI. */
 export function makerPrompt(o: { origin: string; owner: string; repo: string; title: string; play: string; token: string }) {
   const at = `${o.origin}/api/repos/${o.owner}/${o.repo}`;
@@ -302,28 +345,47 @@ I'm watching it here: ${o.play}
 It changes on my screen a few seconds after you save a file. There is nothing to install, build or deploy.
 
 How you work on it (from a shell):
-1. Read the guide and every file in one go:
-   curl -s ${at}/play-guide
-2. Save a file, whole:
+1. Read the guide and the game's files in one go, into a file so nothing gets cut off:
+   curl -s -o game.json -H "Authorization: Bearer ${o.token}" ${at}/play-guide
+   It is JSON. "guide" is what to read first, and "files" has the whole text of each file.
+2. To change a file, write all of it on your side, then send it to its own path:
    curl -s -T game.ts -H "Authorization: Bearer ${o.token}" ${at}/play/src/game.ts
    The answer lists "problems". Fix them until it is empty.
-If you have codeSplitter's own tools instead, do it in one execute program: tools.read_game({owner: "${o.owner}", repo: "${o.repo}"}), then tools.save_game_file({owner, repo, body: {path, content}}).
+3. After a save, wait 15 seconds and ask how the game on my screen is doing. Fix any error it names:
+   curl -s -H "Authorization: Bearer ${o.token}" ${at}/play-now
+If you have codeSplitter's own tools instead, do it in one execute program: tools.read_game({owner: "${o.owner}", repo: "${o.repo}"}), then tools.save_game_file({owner, repo, body: {path, content}}). tools.see_game({owner, repo}) is step 3.
+
+If you have neither (no shell, and no codeSplitter tools), you can't change my game. Don't pretend to: tell me so, and that I need an AI that can run commands, like Claude Code or Codex.
 
 That key opens this one game only and stops working in ${PROMPT_DAYS} days. Don't show it to anyone.
 
-Read the guide now. Then tell me in two sentences what the game is, and ask me what I'd like to change first. Make one change at a time and tell me what to look for.`;
+Read the guide now. Then tell me in two sentences what the game is, offer me the guide's first asks if it has some, and ask me what I'd like to change first. Make one change at a time and tell me what to look for.`;
+}
+
+/** The open game's last report as its maker's AI reads it. Nothing heard lately is never "fine": it says nobody has the game open. */
+export function gameNow(kept: string | null, version: string, now: number) {
+  const k = check(Kept, parseJson(kept)), none = { state: null, errors: [] as string[] };
+  if (!k || now - k.at > FRESH_MS) return { open: false, answering: false, latest: false, seconds: null, ...none, say: "Nobody has the game open on its page right now, so nothing is known about whether it works. Ask the person to open the page and keep it in sight, then ask again." };
+  const { said } = k;
+  if (!said) return { open: true, answering: false, latest: false, seconds: null, ...none, say: "The game is open but doesn't answer. It is still loading, or it is stuck, perhaps in a loop that never ends. Ask again in a few seconds." };
+  const latest = said.version === version;
+  return { open: true, answering: true, latest, seconds: said.running, state: parseJson(said.state) ?? null, errors: said.errors,
+    say: !latest ? "This is still the game from before the last save. It loads the new files within about 15 seconds: ask again."
+      : said.errors.length ? "The game hit a problem: see errors."
+      : `No error in the ${said.running} seconds since it loaded. That covers only what has been played so far.` };
 }
 
 /** The guide, saving a file, and the prompt. `can` is what the caller may do with this repo; `self` sends a request back into the app as them. */
 export async function playRoutes(req: Request, env: Env, p: string[], user: string | null, can: { write: boolean }, self: (r: Request) => Promise<Response>): Promise<Response | null> {
   const owner = p[2]!, repo = p[3]!, url = new URL(req.url), at = `${url.origin}/api/repos/${owner}/${repo}`;
+  const held = `${owner}/${repo}`, label = `my AI on ${repo}`.slice(0, 60);
   if (p[4] === "play-guide" && !p[5] && req.method === "GET") {
     // It reads every source and needs no sign-in, so it gets the tighter count.
     const flood = await edgeLimit(req, env, "play-guide");
     if (flood) return flood;
     if (!(await plays(env, owner, repo))) return fail("NoSuchRepo", "only a public repo plays: make it public first");
-    const files = await sources(env, owner, repo);
-    return json({ guide: guide(titleOf(files, repo), handleIn(files)), play: `${at}/play/`, files });
+    const [files, own] = await Promise.all([sources(env, owner, repo), textOf(env, owner, repo, "AGENTS.md")]);
+    return json({ guide: guide(titleOf(files, repo), handleIn(files), own?.slice(0, AGENTS_MAX)), play: `${at}/play/`, files });
   }
   if (p[4] === "play" && req.method === "PUT") {
     if (!user) return fail("SignInFirst", "sign in first");
@@ -356,14 +418,43 @@ export async function playRoutes(req: Request, env: Env, p: string[], user: stri
     if (!res.ok) return res;
     return json({ path, changed, problems: await problemsIn(env, owner, repo, path, next), play: `${at}/play/` });
   }
+  if (p[4] === "play-now" && !p[5] && (req.method === "GET" || req.method === "PUT")) {
+    if (!user) return fail("SignInFirst", "sign in first");
+    if (!can.write) return fail("NoWriteAccess", "no write access");
+    if (req.method === "PUT") {
+      // Only the maker's own page says how the game is: an AI that could would be telling itself.
+      if (byToken(req) || actingAs.has(req)) return fail("SignInFirst", "sign in first");
+      const flood = await edgeLimit(req, env, "play-now", env.PLAY_LIMIT);
+      if (flood) return flood;
+      const b = check(Report, parseJson(await req.text()));
+      if (!b) return fail("BadInput", "said: {version, running, state, errors}, or null when the game doesn't answer");
+      await env.DB.prepare(`UPDATE api_tokens SET game_said = ? WHERE ${THEIR_KEY}`).bind(JSON.stringify({ at: Date.now(), said: b.said }), user, held, label).run();
+      return json({ ok: true });
+    }
+    const game = await plays(env, owner, repo);
+    if (!game) return fail("NoSuchRepo", "only a public repo plays: make it public first");
+    const row = await env.DB.prepare(`SELECT game_said FROM api_tokens WHERE ${THEIR_KEY}`).bind(user, held, label).first<{ game_said: string | null }>();
+    return json({ ...gameNow(row?.game_said ?? null, game.version, Date.now()), page: `${url.origin}/make.html?repo=${held}` });
+  }
+  if (p[4] === "play-agent" && !p[5] && (req.method === "GET" || req.method === "DELETE")) {
+    if (!user || byToken(req) || actingAs.has(req)) return fail("SignInFirst", "sign in first");
+    if (!can.write) return fail("NoWriteAccess", "no write access");
+    if (req.method === "DELETE") {
+      const { meta } = await env.DB.prepare(`DELETE FROM api_tokens WHERE ${THEIR_KEY}`).bind(user, held, label).run();
+      if (meta.changes) await audit(env, req, { actor: user, action: "token.revoke", target: held, detail: label });
+      return json({ key: null });
+    }
+    // bearer() stamps last_used_at on any call the key makes, so `heard` is an AI that really has it.
+    const key = await env.DB.prepare(`SELECT created_at AS made, last_used_at AS heard, expires_at AS expires FROM api_tokens WHERE ${THEIR_KEY} AND expires_at > ?`).bind(user, held, label, Date.now()).first();
+    return json({ key: key ?? null });
+  }
   if (p[4] === "play-prompt" && !p[5] && req.method === "POST") {
     // A key for an AI is the person's to hand out, never a token's (tokens.ts keeps /api/tokens the same way).
     if (!user || byToken(req) || actingAs.has(req)) return fail("SignInFirst", "sign in first");
     if (!can.write) return fail("NoWriteAccess", "no write access");
     if (!(await plays(env, owner, repo))) return fail("BadInput", "only a public repo plays: make it public first");
-    const held = `${owner}/${repo}`, label = `my AI on ${repo}`.slice(0, 60);
     // One live key a game: a fresh prompt puts the last one out.
-    await env.DB.prepare("DELETE FROM api_tokens WHERE name = ? AND repo = ? AND label = ? AND grant_id IS NULL").bind(user, held, label).run();
+    await env.DB.prepare(`DELETE FROM api_tokens WHERE ${THEIR_KEY}`).bind(user, held, label).run();
     const t = await mint(env, user, label, "write", PROMPT_DAYS, held);
     await audit(env, req, { actor: user, action: "token.create", target: t.id, detail: `write on ${held}: ${label}` });
     const files = await sources(env, owner, repo), solo = `${at}/play/`, eqosys = eqosysAt(env), app = eqosysApp(files[EQOSYS_FILE] ?? "");

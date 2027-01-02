@@ -6,7 +6,7 @@ import { apply, decodeOp } from "../src/project.ts";
 import { demoProject } from "../src/presets.ts";
 import { MAX_ADDED, type Added } from "../src/studio/addables.ts";
 import { addedSolids } from "../src/studio/added-solids.ts";
-import { copied, nextTurn, posed, poseOf, settle } from "../src/studio/arrange-plan.ts";
+import { copied, nextTurn, posed, poseOf, settle, stepsOf, undone } from "../src/studio/arrange-plan.ts";
 import { chrome, hasChrome, noDraws, useBrowser, vite } from "./browser-kit.ts";
 
 setDefaultTimeout(240_000); // slow: the jam room is a 3D scene, drawn in software on CI's runners
@@ -39,7 +39,20 @@ test("copies make a row that stays in the room, off each other, until the room i
   for (const a of list) expect(Math.abs(a.at[0]!)).toBeLessThanOrEqual(4.7);
   for (const [i, a] of list.entries()) for (const b of list.slice(i + 1)) expect(Math.hypot(a.at[0]! - b.at[0]!, a.at[1]! - b.at[1]!)).toBeGreaterThan(1.1);
   const full = Array.from({ length: MAX_ADDED }, (_, i) => ({ ...kit, key: `k${i}` }));
-  expect(copied(full, "k0", "one-more", ROOM)).toEqual({ why: `The room is full: ${MAX_ADDED} things at most` });
+  expect(copied(full, "k0", "one-more", ROOM)).toEqual({ why: `The room is full (${MAX_ADDED} things): take one out first` });
+});
+
+test("undo goes back through your own edits one at a time, and leaves alone what someone else has changed since", () => {
+  const chair: Added = { ...kit, key: "chair", at: [2, 1] }, moved = (a: Added, x: number): Added => ({ ...a, at: [x, 1] });
+  const lists = [[kit], [kit, chair], [kit, moved(chair, 3)], [kit]], steps = lists.slice(1).map((l, i) => stepsOf(lists[i]!, l));
+  let room: Added[] = lists[3]!;
+  for (const want of [lists[2]!, lists[1]!, lists[0]!]) { room = undone(room, steps.pop()!)!; expect(room).toEqual(want); }
+  // a friend moved your chair after you did, and added a drum: your undo touches neither
+  const drum: Added = { ...kit, key: "drum" }, theirs = [kit, moved(chair, 4), drum];
+  expect(undone(theirs, stepsOf(lists[1]!, lists[2]!))).toBeNull();
+  // you took the kit out: undo puts it back beside what they did
+  expect(undone([moved(chair, 4), drum], stepsOf([kit, chair], [chair]))).toEqual([moved(chair, 4), drum, kit]);
+  expect(stepsOf([kit], [{ yaw: 0, at: [0, 0], form: "3d", id: "kit", key: "kit-1" }])).toEqual([]);
 });
 
 test("a thing lifted over your head is one you walk under", () => {
@@ -124,7 +137,15 @@ for (const [name, w, h] of [["laptop", 1280, 800], ["phone", 390, 844]] as const
       await page(`document.body.dispatchEvent(new KeyboardEvent("keydown", { code: "Escape", bubbles: true }))`);
       expect(await state()).toMatchObject({ picked: null, spot: null });
       expect(await page<string>(`qjam.state().phase`)).toBe("play");
-      if (!phone) return;
+      if (!phone) {
+        // with nothing in hand, Ctrl Z still goes back one edit at a time: the copy, the lift, the turn, the drag
+        const back = (what: string, done: string) => page(`document.body.dispatchEvent(new KeyboardEvent("keydown", { code: "KeyZ", ctrlKey: true, bubbles: true }))`).then(() => until(tab, done, what));
+        await back("the copy undone", `qjam.added().added.length === 1`);
+        await back("the lift undone", `!qjam.added().added[0].y`);
+        await back("the turn undone", `qjam.added().added[0].yaw === ${moved.yaw}`);
+        await back("the drag undone", `qjam.added().added[0].at.join() === ${JSON.stringify(drum!.at.join())}`);
+        return;
+      }
 
       // a slow page hears of a drag or a tap only after its hold timer ran: by the events' own stamps neither was a hold
       const heardLate = async (from: At, ms: number, to?: At) => {

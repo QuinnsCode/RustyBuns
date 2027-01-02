@@ -88,7 +88,7 @@ function dressed(h: Human, d: Dims, dress: Dress): void {
   const thick = (padded(u) ? 0.034 : 0.012) * k, mark = cloth(u.mark);
 
   if (u.coat) {
-    // belted at the waist, flaring to a hem under the knee (to the boots for state dress and the Speaker), open in front
+    // belted at the waist, flaring to a hem under the knee (to the boots for state dress and the Vox), open in front
     const hem = d.height * (u.insignia === 4 ? 0.09 : 0.2), top = t.crest.y - 0.004 * k, w = t.crest.w + 0.02 * k, f = t.crest.f + 0.02 * k, b = t.crest.b - 0.02 * k;
     const leg = k * (1 + 0.2 * d.fat + 0.1 * d.mu) * (1 + d.style.thighs);   // the coat clears the thighs, however thick
     const hip = Math.max(t.hip.w + 0.03 * k, d.hipX + 0.1 * leg), hf = Math.max(t.hip.f + 0.05 * k, 0.126 * leg), hb = Math.min(t.hip.b - 0.035 * k, -0.112 * leg), low = hip * 1.28;

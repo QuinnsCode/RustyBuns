@@ -29,7 +29,9 @@ export function floorGuardHooks(js: string) {
   // #3119: a task on files an open PR or a queued task is changing is refused (anyway: true starts it, hold: true
   // waits for that work to merge); asked before ask-first, so a person isn't asked about a hire that won't happen
   // #4905: with swap over 80% the Mac is about to stall, so a hire waits (503) until something is sent home
-  js = once(js, rel, hire, hire + "    const __rbSwap = __rbGuard.swapHold();\n    if (__rbSwap) {\n        ctx.toastFloor(floor, __rbSwap, 'warn');\n        return send(res, 503, { error: __rbSwap });\n    }\n" + clash("    ", "body") + ask("    ", "body") + "    ask.prompt = __rbGuard.fromWorker(who, ask.prompt);\n" +
+  // #8686: a refusal for want of room keeps the task, so the next try doesn't write it again
+  const keep = " + __rbGuard.keptLine(body) });\n";
+  js = once(js, rel, hire, hire.replace(" });\n", () => keep) + "    const __rbSwap = __rbGuard.swapHold();\n    if (__rbSwap) {\n        ctx.toastFloor(floor, __rbSwap, 'warn');\n        return send(res, 503, { error: __rbSwap" + keep + "    }\n" + clash("    ", "body") + ask("    ", "body") + "    ask.prompt = __rbGuard.fromWorker(who, ask.prompt);\n" +
     held("    ", "{ by: who, owner: floor.workers.ownerOf(me.id), prompt: ask.prompt, title: __rbGuard.titleOf(body), issue: ask.issue }"));
   js = once(js, rel, "            const { note, error } = await floor.sendHome(w.id, ask.cleanup);\n",
     "            const __rbHeld = await __rbGuard.forcedHome(floor, w, ask.cleanup, __rbDescribeWork);\n" +
@@ -52,6 +54,8 @@ export function floorGuardHooks(js: string) {
     "        const __rbInfo = floor.workers.get(w.id);\n        if (__rbInfo)\n            __rbInfo.lastInput = { by: who, at: Date.now() };\n" +
     "        ctx.toastFloor(floor, __rbGuard.toldToast(who, w.name, text));\n" +
     "        return send(res, 200, { ok: true, worker: row(w.id) });\n");
+  const spawned = "        return send(res, 400, { error: r });\n";
+  js = once(js, rel, spawned, spawned.replace(" });\n", () => keep));
   // #7069: a hire the office couldn't check against open PRs says so in its answer
   const hired = "    send(res, 200, { ok: true, worker: row(r.id) });\n";
   js = once(js, rel, hired, "    send(res, 200, { ok: true, worker: row(r.id), ...(__rbLook.blind ? { blind: __rbLook.blind } : {}) });\n");

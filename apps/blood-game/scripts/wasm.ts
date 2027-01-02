@@ -1,8 +1,9 @@
-// Builds the Blood sim (blood/) to src/sim.wasm, which is checked in: CI and `bun run dev` never need Blood.
+// Builds an app's Blood sim (its blood/) to its src/sim.wasm, which is checked in: CI and `bun run dev` never need Blood.
 //
 //   bun run wasm                 build it and write src/sim.wasm
 //   bun run wasm --check         build it and compare with src/sim.wasm; writes nothing, exits 1 when they differ
 //   bun run wasm --time          the README's numbers: Blood beside two of our Rust cores, on this machine, now
+//   bun run wasm --app <app>     another app's blood/ (bubbling-muck), in place of this one's
 //   bun run wasm --from <file>   use a release archive you already have (its checksum is checked all the same)
 //
 // It downloads one pinned Blood release into a new temporary folder, checks its SHA-256 before anything in it runs, and
@@ -20,8 +21,11 @@ import { help } from "../../../scripts/help.ts";
 help(import.meta.path);
 const VERSION = "0.0.22", SHA256 = "c25990eff1787df0a1be04a66173f5f46c32d0c9c90766ec3b28a70d6f17d5c4";
 const NAME = `blood-${VERSION}-macos-arm64.tar.gz`, URL_ = `https://github.com/anomalyco/blood/releases/download/v${VERSION}/${NAME}`;
-const app = join(import.meta.dir, ".."), root = join(app, "../.."), dest = join(app, "src/sim.wasm");
-const has = (f: string) => process.argv.includes(f), from = has("--from") ? process.argv[process.argv.indexOf("--from") + 1] : undefined;
+const has = (f: string) => process.argv.includes(f);
+const which = has("--app") ? process.argv[process.argv.indexOf("--app") + 1] ?? "" : "blood-game";
+if (!/^[a-z0-9-]+$/.test(which)) throw new Error("--app wants the name of a folder in apps/");
+const root = join(import.meta.dir, "../../.."), app = join(root, "apps", which), dest = join(app, "src/sim.wasm");
+const from = has("--from") ? process.argv[process.argv.indexOf("--from") + 1] : undefined;
 if (process.platform !== "darwin" || process.arch !== "arm64") throw new Error("this script builds on an Apple silicon Mac only");
 
 const box = realpathSync(mkdtempSync(join(tmpdir(), "blood-")));
@@ -67,7 +71,8 @@ async function setUp() {
 }
 const env = { HOME: home, TMPDIR: join(home, "tmp"), PATH: "/usr/bin:/bin", BLOOD_CC: join(tools, "cc"), BLOOD_WASM_LD: join(tools, "ld") };
 const blood = (...args: string[]) => run(["/usr/bin/sandbox-exec", "-f", join(tools, "box.sb"), join(box, "blood/blood"), ...args], { cwd: src, env });
-const build = () => blood("build", "buoys.root", "-o", "sim.wasm", "--emit", "cdylib", "--target", "wasm32-unknown-unknown");
+const entry = /entry: "([a-z_.]+)"/.exec(readFileSync(join(app, "blood/package.blood"), "utf8"))?.[1] ?? "";
+const build = () => blood("build", entry, "-o", "sim.wasm", "--emit", "cdylib", "--target", "wasm32-unknown-unknown");
 
 type Took = { ms: number; cpu: number };
 const median = (xs: number[]) => xs.toSorted((a, b) => a - b)[Math.floor(xs.length / 2)]!;

@@ -1,0 +1,15 @@
+<!doctype html>
+<!-- Smooth friends, to play: bun packages/util/pieces/samples/friend.html -->
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Smooth friends</title>
+<style>
+  body { margin: 0; min-height: 100vh; display: grid; place-content: center; gap: 12px; justify-items: center; background: #14171c; color: #e8e4da; font: 16px/1.4 system-ui, sans-serif; }
+  canvas { width: min(92vw, 640px); height: auto; border-radius: 12px; background: #1e232b; }
+  p { margin: 0; max-width: 60ch; text-align: center; }
+</style>
+<canvas id="stage" width="640" height="360" aria-label="One friend drawn twice from the same five updates a second: the top one jumps, the bottom one walks"></canvas>
+<p>One friend, five updates a second, some late and some lost. On top, drawn as they arrive. Below, drawn a quarter of a second in the past.</p>
+<script type="module" src="./friend.ts"></script>
+</html>

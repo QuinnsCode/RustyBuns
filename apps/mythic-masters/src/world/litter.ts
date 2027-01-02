@@ -3,6 +3,7 @@
 // that stand off it and catch the light). Laid like the grass (scatterTurf): a few ms a frame, copied in at once.
 import * as THREE from "three";
 import { clamp01 } from "@rustybuns/util";
+import { cellDice as hash } from "@rustybuns/util/cell";
 import type { Biome, Region } from "../regions.ts";
 import { FLORA, grove, plantBudget, TREELINE } from "./flora.ts";
 
@@ -35,11 +36,6 @@ const FADE = 20;        // from here out to R it thins to nothing, so the ring h
 const BLOCK = 2;        // metres a block: its region, trees and water are read once
 const CAP = 16000;      // pieces a kind can show at once
 
-function hash(x: number, y: number, s: number) {
-  let h = Math.imul(x | 0, 374761393) ^ Math.imul(y | 0, 668265263) ^ Math.imul(s, 1442695041);
-  h = Math.imul(h ^ (h >>> 13), 1274126177);
-  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
-}
 
 function geo(pos: number[], col: number[]) {
   const g = new THREE.BufferGeometry();

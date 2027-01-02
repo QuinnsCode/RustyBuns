@@ -574,7 +574,7 @@
           "fights": [
             "snallygaster"
           ],
-          "status": "idea"
+          "status": "built"
         },
         {
           "id": "feud-lines",
@@ -1005,79 +1005,79 @@
         {
           "id": "under-candle-shop",
           "title": "The candle shop under Batsto",
-          "text": "A candle stub burning at the back of the bog-iron mine leads to Granny Tallow's shop, the first Underkin house. She counts the Book's three as 'safe for now' and pulls a Deepcut surveyor's stake from the mouth. She calls you Upstairs.",
-          "at": "region:pine-barrens",
-          "status": "idea"
+          "text": "Granny Tallow keeps the first Underkin house at the back of the bog-iron mine, and Foreman Grist's crew has moved in on it with a pen. Beat them at the bottom and the pen is open. She counts the Book's three as 'safe for now' and pulls a Deepcut surveyor's stake from the mouth. She calls you Upstairs.",
+          "at": "cave:1",
+          "status": "built"
         },
         {
           "id": "under-seam-two",
           "title": "Seam 2",
           "text": "The played-out coal seam is Deepcut's first clearance site: carts of sedative going down, crates coming up, a lamp tower that glows like the Flatwoods light. Beat the clearance crew at the bottom and the Underkin walk what is left in the pens down the river road, the way they walked Old Brights.",
-          "at": "region:appalachian-hollows",
+          "at": "cave:2",
           "needs": [
             "under-candle-shop"
           ],
-          "status": "idea"
+          "status": "built"
         },
         {
           "id": "under-weeping-house",
           "title": "The Weeping House",
           "text": "In the talus cave, shelves of sealed jars of squonk tears keep Deepcut's dogs off the trail. A dog handler waits at the bottom. Win, and Granny's count of the hidden ones goes up by one.",
-          "at": "region:great-north-woods",
+          "at": "cave:3",
           "needs": [
             "under-seam-two"
           ],
-          "status": "idea"
+          "status": "built"
         },
         {
           "id": "under-wreck",
           "title": "The house under the keel",
-          "text": "The wreck in the sea cave is a shared house for the Ship Graveyards and the Underkin, and Champ's young sleep against its warm barrels. Pruitt the surveyor is down there asking what it carried in 1871. Beat his escort and he gives you a page of his second map.",
-          "at": "region:great-lakes-and-lake-champlain",
+          "text": "The wreck in the sea cave is a shared house for the Ship Graveyards and the Underkin, and Champ's young sleep against its warm barrels. Pruitt the surveyor is down there asking what it carried in 1871. Beat his escort and he hands over a page of his second map, and says you have not seen him.",
+          "at": "cave:5",
           "needs": [
             "under-weeping-house"
           ],
-          "status": "idea"
+          "status": "built"
         },
         {
           "id": "under-skylight",
           "title": "Tall Aunt's skylight",
-          "text": "The lava tube: Deepcut has blasted the lower tube shut and a Sasquatch holds the skylight of the upper. A larger crew is coming for it. Turn them back at the bottom; whether you bind the giant decides whether the company walks in the next morning.",
-          "at": "region:pacific-northwest-rainforest",
+          "text": "The lava tube: Deepcut has blasted the lower tube shut, and Tall Aunt, a Sasquatch nobody has penned, holds the skylight of the upper. A larger crew has come for it. Turn them back at the bottom and she keeps her skylight.",
+          "at": "cave:4",
           "needs": [
             "under-wreck"
           ],
-          "status": "idea"
+          "status": "built"
         },
         {
           "id": "under-assay",
           "title": "The Assay",
           "text": "Behind Annex 9's second door, Dr. Lusk's pens hold thirty-four chupacabras. The Lamplighters' raid carried six. Beat Lusk's team at the bottom of the slot canyon mine and the Underkin take the rest down the road; 'in transfer' on an Office form now means somewhere safe.",
-          "at": "region:southwest-desert",
+          "at": "cave:6",
           "needs": [
             "under-skylight"
           ],
-          "status": "idea"
+          "status": "built"
         },
         {
           "id": "under-drowned-pen",
           "title": "The drowned pen",
-          "text": "Deepcut drilled into a salt dome and the lake fell in. The Wicks pole the drowned sinkhole by the Lamp-Oil Merchants' lamps, looking for the rougarou from Pen 7, and for the crew man who drew its blood.",
-          "at": "region:bayou-and-everglades",
+          "text": "Deepcut drilled into a salt dome and the lake fell in. The crew man who drew the rougarou's blood has been sent back down for Pen 7. Beat him and the Wicks pole it home through the drowned sinkhole, by the Lamp-Oil Merchants' lamps.",
+          "at": "cave:7",
           "needs": [
             "under-assay"
           ],
-          "status": "idea"
+          "status": "built"
         },
         {
           "id": "under-behind-the-rope",
           "title": "Behind the rope",
-          "text": "The show cave is the head office's front door: tours by day, clearance by night, and the Ozark Howler chained in the last chamber so the tours can hear it. Beat Foreman Grist's crew past the No Entry rope and the road south opens, under the ground, where no faction follows.",
-          "at": "region:ozarks-and-the-southern-plains",
+          "text": "The show cave is the head office's front door: tours by day, clearance by night, and the Ozark Howler penned in the last chamber so the tours can hear it. Beat Foreman Grist's crew and Granny Tallow tells you where the No Entry rope goes: the road south, under the ground, where no faction follows.",
+          "at": "cave:8",
           "needs": [
             "under-drowned-pen"
           ],
-          "status": "idea"
+          "status": "built"
         }
       ]
     }

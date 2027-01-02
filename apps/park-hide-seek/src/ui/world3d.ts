@@ -5,6 +5,7 @@
 // colours, and ridge after ridge fading into the haze towards the horizon, so the
 // fog colour is the sky's horizon colour and far things melt into it.
 
+import { turnToward } from "@rustybuns/util/angle";
 import * as THREE from "three";
 import { autoQuality, pickQuality, QUALITY } from "@rustybuns/util/quality";
 import { loopShot } from "@rustybuns/util";
@@ -568,7 +569,7 @@ export class World3D {
       const k = Math.min(1, dt * 10);
       const ox = rem.x, oy = rem.y;
       rem.x += (rem.tx - rem.x) * k; rem.y += (rem.ty - rem.y) * k;
-      rem.yaw += Math.atan2(Math.sin(rem.tyaw - rem.yaw), Math.cos(rem.tyaw - rem.yaw)) * k;
+      rem.yaw = turnToward(rem.yaw, rem.tyaw, k);
       rem.speed = Math.hypot(rem.x - ox, rem.y - oy) / Math.max(dt, 1e-3);
       this.placeChar(rem.ch, z, rem.x, rem.y, rem.yaw, rem.pitch, rem.crouch, rem.speed, rem.light, dt, rem.caught, rem.climb, this.shot?.moods?.[id]);
       rem.ch.root.visible = !this.dress(rem, rem.disguise, z, rem.x, rem.y);
