@@ -39,7 +39,7 @@ const STUFF = {
   shadow: { color: "#15120f", rough: 1 },
   light: { color: "#ffe2b0", rough: 0.6, glow: 1.6 },
   /** A fire's tongues and its embers. */
-  flame: { color: "#f0823a", rough: 0.9, glow: 1.3 },
+  flame: { color: "#e4571a", rough: 0.9, glow: 0.85 },
 } as const satisfies Record<string, Stuff>;
 export type HomeSlot = keyof typeof STUFF;
 export const HOME_SLOTS = Object.keys(STUFF) as HomeSlot[];

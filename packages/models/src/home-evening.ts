@@ -52,6 +52,7 @@ export const EVENING = {
       for (const x of both) out.push(board("paint", [pw, top - foot, deep], [x * (hw - pw / 2), foot + (top - foot) / 2, mid], { edge: e }));
       const over = top - foot - oh - tile;
       out.push(board("paint", [ow + tile * 2, over, deep], [0, top - over / 2, mid], { edge: 0 }));
+      out.push(board("paint", [hw * 2 - 0.01, top - foot, 0.006], [0, foot + (top - foot) / 2, back + 0.002], { edge: 0 }));
       // the shelf over it, stepped out on two mouldings
       for (const [dw, dd, h, y] of [[-0.05, 0.03, 0.022, top + 0.011], [-0.02, 0.055, 0.022, top + 0.033], [0.06, 0.1, 0.045, top + 0.0665]] as const) out.push(board("paint", [hw * 2 + dw + 0.03, h, deep + dd], [0, y, back - (deep + dd) / 2], { edge: far ? 0 : 0.006 }));
       if (far) {
@@ -214,7 +215,10 @@ export const EVENING = {
       out.push(soft("cloth", [inner - 0.01, 0.14, 0.58], [0, 0.385, -0.075], { r: 0.045, puff: 0.026, n, rot: [-0.05, 0, 0], tone: 1.04 }));
       if (!far) {
         out.push(piping(inner - 0.012, 0.578, [0, 0.43, -0.075], { r: 0.05, rot: [-0.05, 0, 0] }), piping(inner - 0.012, 0.578, [0, 0.34, -0.075], { r: 0.05, rot: [-0.05, 0, 0] }));
-        for (const [x, y] of [[-0.12, 0.78], [0, 0.78], [0.12, 0.78], [-0.06, 0.66], [0.06, 0.66]] as const) out.push(soft("piping", [0.022, 0.022, 0.012], [x, y, 0.222 + (y - 0.66) * 0.2 + x * x * -1.1], { r: 0.006, puff: 0.002, n: 3, rot: [tip, 0, 0] }));
+        for (const [x, y] of [[-0.13, 0.13], [0, 0.13], [0.13, 0.13], [-0.065, 0.01], [0.065, 0.01]] as const) {
+          const a = x / ((inner + 0.08) / 2), face = -0.065 * (1 - 0.55 * a ** 6) + 0.035 * (1 - a * a) - 0.02 * Math.exp(-((y / 0.38 + 0.25) ** 2) / 0.1);
+          out.push(put(soft("piping", [0.024, 0.024, 0.012], [x, y, face - 0.002], { r: 0.006, puff: 0.002, n: 3 }), [0, 0.68, 0.29], [tip, 0, 0]));
+        }
       }
       return out;
     },
