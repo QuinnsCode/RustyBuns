@@ -186,7 +186,7 @@ test.skipIf(!browser)("the agent saves a file that breaks the game, reads the er
 test.skipIf(!browser)("the agent changes the game: the maker sees it beside the game as it was, puts the old one back, and keeps the next one", async () => {
   const { prompt } = await (await call("ana", `${at}/play-prompt`, { method: "POST" })).json() as { prompt: string };
   const headers = { authorization: `Bearer ${/Bearer (cst_[\w-]+)/.exec(prompt)![1]!}` }, page = "index.html";
-  const text = async () => (await call(null, `${at}/play/${page}?source`)).text(), good = await text(), snow = good.replace("<title>", "<title>Snowy ");
+  const text = async () => (await call(null, `${at}/play/${page}?source`)).text(), good = await text(), snow = good.replace("<title>", "<title>Snowy ").trimEnd();
   const save = async () => { expect((await call(null, `${at}/play/${page}`, { method: "PUT", headers, body: snow })).status).toBe(200); };
   // The page asks by itself every 20 s; here it is asked each time.
   const heading = (words: string) => until(`window.maker.look().then(() => document.querySelector("#next h2")?.textContent === ${JSON.stringify(words)})`, words);

@@ -19,6 +19,15 @@ export async function textAt(env: Env, owner: string, repo: string, path: string
   return doc ? doc.lines.map((l) => l.text).join("\n") : null;
 }
 
+/** A file's text as a save leaves it: plain line ends, and no blank last line. Two that differ in no more than that look the same to anyone. */
+export const asSaved = (text: string) => text.replace(/\r\n/g, "\n").replace(/\n$/, "");
+
+/** Whether a file says the same at two revs (`b` left out: as it is now). One that can't be read says nothing, so it is never the same. */
+async function same(env: Env, owner: string, repo: string, path: string, a: number, b?: number) {
+  const [x, y] = await Promise.all([a, b].map((rev) => textAt(env, owner, repo, path, rev, true)));
+  return typeof x === "string" && typeof y === "string" && asSaved(x) === asSaved(y);
+}
+
 /** The rev each file stood at when the maker last said yes. Null: nothing is kept yet. */
 export async function keptRevs(env: Env, owner: string, repo: string): Promise<Map<string, number> | null> {
   const { results } = await env.DB.prepare("SELECT path, rev FROM game_kept WHERE owner = ? AND repo = ?").bind(owner, repo).all<{ path: string; rev: number }>();
@@ -54,12 +63,13 @@ export async function changedSince(env: Env, owner: string, repo: string): Promi
   const kept = await keptRevs(env, owner, repo);
   if (!kept) return null;
   const now = await revsNow(env, owner, repo), moved = [...now].flatMap(([path, rev]) => kept.get(path) === rev ? [] : [{ path, was: kept.get(path) }]);
-  const same = await inBatches(moved, async ({ path, was }) => was !== undefined && await textAt(env, owner, repo, path, was, true) === await textAt(env, owner, repo, path, undefined, true));
-  return { changed: moved.filter((_, i) => !same[i]), seen: await sha256(JSON.stringify([...now])) };
+  const undone = await inBatches(moved, async ({ path, was }) => was !== undefined && same(env, owner, repo, path, was));
+  return { changed: moved.filter((_, i) => !undone[i]), seen: await sha256(JSON.stringify([...now])) };
 }
 
 /** The maker changed a file by hand, from `from` to `to`: nothing to ask them about, unless it already had a change they haven't judged. */
 export async function keepOwn(env: Env, owner: string, repo: string, path: string, from: number | null, to: number) {
-  const kept = await keptRevs(env, owner, repo);
-  if (kept && SEEN.test(path) && (kept.get(path) ?? null) === from) await put(env, owner, repo, path, to).run();
+  const kept = SEEN.test(path) ? await keptRevs(env, owner, repo) : null, was = kept?.get(path) ?? null;
+  // A change the agent made and undid moved the rev and nothing else, so it isn't one they have yet to judge.
+  if (kept && (was === from || (was !== null && from !== null && await same(env, owner, repo, path, was, from)))) await put(env, owner, repo, path, to).run();
 }

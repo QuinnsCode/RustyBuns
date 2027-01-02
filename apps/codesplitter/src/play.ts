@@ -30,7 +30,7 @@ import { FileDoc } from "./file-do.ts";
 import { actingAs, onBehalfOf } from "./identity.ts";
 import { ERROR_MAX, ERRORS_MAX, FRESH_MS, Kept, Report, STATE_MAX } from "./maker/said.ts";
 import { isPlayRead, LIBRARY_HOSTS, runsAsApp } from "./page.ts";
-import { changedSince, keep, keepOwn, keptRevs, textAt } from "./play-kept.ts";
+import { asSaved, changedSince, keep, keepOwn, keptRevs, textAt } from "./play-kept.ts";
 import { repoRow } from "./repos.ts";
 import { edgeLimit } from "./security.ts";
 import { eqosysApp, EQOSYS_FILE } from "./starter.ts";
@@ -429,7 +429,7 @@ export async function playRoutes(req: Request, env: Env, p: string[], user: stri
     const b = check(Save, body), path = b && gamePath(b.path.split("/"));
     if (!b || !path) return fail("BadInput", `path: a file of the game, like src/game.ts, and content: its whole text (up to ${TEXT_MAX / 1e6} MB)`);
     if (!SCRIPT.has(extOf(path)) && !TEXT[extOf(path)]) return fail("BadInput", "path: a text file (ts, js, json, css, html, svg, md, txt)");
-    const next = b.content.replace(/\r\n/g, "\n").replace(/\n$/, "");
+    const next = asSaved(b.content);
     const saved = await save(path, next, user);
     if (saved instanceof Response) return saved;
     // By hand, in World: the maker's own doing, so they aren't asked what they think of it.

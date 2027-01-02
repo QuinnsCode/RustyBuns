@@ -53,7 +53,7 @@ test("the starter plays from its repo as it is: page, types gone, words and kit 
 });
 
 test("the game before the agent's change still runs beside it, and only the maker says which one stays", async () => {
-  const at = "/api/repos/ana/fox-post", one = "export const fox = 1;", two = "export const fox = 2;";
+  const at = "/api/repos/ana/fox-post", one = "export const fox = 1;\n", two = "export const fox = 2;";
   await send("ana", "/api/repos", { name: "fox-post", visibility: "public" });
   for (const [path, content] of [["index.html", "<head></head>"], ["src/game.ts", one], ["content/world.json", "{}"]]) await send("ana", `${at}/files`, { path, content });
   await call(null, `${at}/play/`);
@@ -77,6 +77,13 @@ test("the game before the agent's change still runs beside it, and only the make
   expect(await changed()).toEqual(["src/game.ts"]);
   expect(await judge("back", await now())).toBe(200);
   expect([await text("play"), await text("play", "content/world.json"), await changed()]).toEqual([one, '{"hour":20}', []]);
+  // A change the agent undoes is nothing to ask about, though a save drops the blank last line these files began with; nor is what the maker does next.
+  const place = await text("play", "content/world.json");
+  for (const t of ['{"hour":3}', place]) await send(null, `${at}/play/content/world.json`, t, "PUT", auth);
+  for (const t of [two, one]) await send(null, `${at}/play/src/game.ts`, t, "PUT", auth);
+  expect(await changed()).toEqual([]);
+  await send("ana", `${at}/play/content/world.json`, '{"hour":21}', "PUT");
+  expect(await changed()).toEqual([]);
   // Said yes to, the change is what the next one is held up against.
   await send(null, `${at}/play/src/game.ts`, two, "PUT", auth);
   expect(await judge("keep", await now())).toBe(200);
