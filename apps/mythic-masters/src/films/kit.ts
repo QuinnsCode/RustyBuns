@@ -2,6 +2,7 @@
 // already ships, you, townspeople, and the Book. A film's set is built once, off the page's frame, and posed from the
 // film's second alone, so `?scene=<name>&t=<seconds>` holds any frame of it.
 import * as THREE from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { clone as cloneRig } from "three/examples/jsm/utils/SkeletonUtils.js";
 import { clamp01, lerp, mulberry32, span as over } from "@rustybuns/util";
 import { BUILDS, human, type Human, type Outfit, type Palette } from "@rustybuns/models/human";
@@ -9,7 +10,8 @@ import { tangentNormals } from "../arena.ts";
 import { type Beast, hangingLimbs, headAndTail, loadBeast, Puppet } from "../beasts.ts";
 import { creature, type Slot } from "../roster.ts";
 import { type Fighter, frames, newMatch } from "../sim.ts";
-import { bearerModel } from "../world/bearer.ts";
+import { bearerModel, BLOOD_HEX } from "../world/bearer.ts";
+import { dress } from "../world/bearer-dress.ts";
 import { grown, grownMaterial, isGrown, scenery, type Kind } from "../world/flora.ts";
 import type { Look } from "../lens.ts";
 import { ownShadows } from "./warm.ts";
@@ -189,15 +191,27 @@ export class Kit {
   }
   /** Bursts (snow, dust, spray): each `[second, where]` throws up a puff that settles; the answer shows second `t`. */
   puffs(color: number, all: readonly (readonly [at: number, p: P])[], size = 0.5, life = 0.8) {
-    const bursts = all.map(([at, p], i) => ({ at, p, bits: Array.from({ length: 6 }, (_, k) => { const s = this.glow(color, 1, 0); s.material.blending = THREE.NormalBlending; this.scene.add(s); return { s, a: (k / 6) * 6.28 + i, v: 0.6 + ((k * 7 + i) % 5) * 0.14 }; }) }));
+    const bits = all.flatMap(([at, p], i) => Array.from({ length: 6 }, (_, k) => ({ at, p, a: (k / 6) * 6.28 + i, v: 0.6 + ((k * 7 + i) % 5) * 0.14 })));
+    // one draw for all of them, not one each: a film's sand was 200 draws, and its sea mirrors them (#8620)
+    const g = new THREE.InstancedBufferGeometry(), quad = new THREE.PlaneGeometry(1, 1); g.setIndex(quad.index); for (const n of ["position", "uv"]) g.setAttribute(n, quad.getAttribute(n));
+    const spot = new THREE.InstancedBufferAttribute(new Float32Array(bits.length * 4), 4), fade = new THREE.InstancedBufferAttribute(new Float32Array(bits.length), 1); g.setAttribute("aSpot", spot); g.setAttribute("aFade", fade);
+    const m = new THREE.MeshBasicMaterial({ map: soft(), color, transparent: true, depthWrite: false });
+    m.onBeforeCompile = (s) => {
+      s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute vec4 aSpot; attribute float aFade; varying float vFade;")
+        .replace("#include <project_vertex>", "vFade = aFade; vec4 mvPosition = modelViewMatrix * vec4(aSpot.xyz, 1.0); mvPosition.xy += position.xy * aSpot.w; gl_Position = projectionMatrix * mvPosition;");
+      s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying float vFade;").replace("#include <map_fragment>", "#include <map_fragment>\ndiffuseColor.a *= vFade;");
+    };
+    m.customProgramCacheKey = () => "film-puffs";
+    const cloud = new THREE.Mesh(g, m), mid = new THREE.Vector3(); cloud.frustumCulled = false; this.scene.add(cloud);
     const show = (t: number) => {
-      for (const { at, p, bits } of bursts) for (const { s, a, v } of bits) {
+      const up = bits.filter(({ at }) => t > at && t < at + life); cloud.visible = up.length > 0; g.instanceCount = up.length;
+      if (!up.length) return;
+      mid.set(0, 0, 0); for (const { p } of up) mid.add(cloud.position.set(...p)); cloud.position.copy(mid.divideScalar(up.length)); // where it sorts among what else is see-through
+      up.forEach(({ at, p, a, v }, i) => {
         const u = (t - at) / life, d = size * v * (1 - (1 - u) ** 3);
-        s.visible = u > 0 && u < 1;
-        if (!s.visible) continue;
-        s.position.set(p[0] + Math.cos(a) * d, p[1] + size * 1.1 * v * u * (1.6 - u * 1.3), p[2] + Math.sin(a) * d);
-        s.scale.setScalar(size * (0.5 + u)); s.material.opacity = 0.5 * (1 - u);
-      }
+        spot.setXYZW(i, p[0] + Math.cos(a) * d - mid.x, p[1] + size * 1.1 * v * u * (1.6 - u * 1.3) - mid.y, p[2] + Math.sin(a) * d - mid.z, size * (0.5 + u)); fade.setX(i, 0.5 * (1 - u));
+      });
+      spot.needsUpdate = fade.needsUpdate = true;
     };
     this.cast.push({ hide: () => show(-99) });
     return show;
@@ -205,8 +219,8 @@ export class Kit {
   private join<T extends { hide: () => void; dispose?: () => void }>(o: T): T { this.cast.push(o); return o; }
   /** The beast the game ships, `size` times its own height. */
   beast(id: string, size = 1): Actor { return this.join(new Actor(this, id, size)); }
-  /** You, the bearer, the Book in your hand. */
-  you(): You { return this.join(new You(this)); }
+  /** You, the bearer, the Book in your hand: the black figure, or with `light` in what you wear in the world when you walk alone, its colours that much as bright. */
+  you(light = 0): You { return this.join(new You(this, light)); }
   person(build: keyof typeof BUILDS, outfit: Outfit, palette: Palette, seed: number): Person { return this.join(new Person(this, build, outfit, palette, seed)); }
   book(size = 1): Tome { return this.join(new Tome(this, size)); }
   /** A piece of the set only some shots have: hidden until `on()` in that frame. `dispose` frees what the set can't see is its own. */
@@ -234,6 +248,19 @@ export const box = (w: number, h: number, d: number, color: number, at: P = [0, 
 /** A post standing on `at`, `r` thick at its foot and `r2` at its head. */
 export const post = (r: number, h: number, color: number, at: P = [0, 0, 0], r2 = r) => { const m = solid(new THREE.CylinderGeometry(r2, r, h, 9), color); m.position.set(at[0], at[1] + h / 2, at[2]); return m; };
 export const group = (...o: THREE.Object3D[]) => new THREE.Group().add(...o);
+/** The solids in `g` that differ only in colour become one mesh: for things built of many small parts that never move apart. A part with a look of its own stays itself. */
+export function joined(g: THREE.Group) {
+  const alike = new Map<string, THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>[]>();
+  for (const o of g.children) if (o instanceof THREE.Mesh && o.material instanceof THREE.MeshStandardMaterial) { const m = o.material, k = [m.roughness, m.metalness, m.emissive.getHex(), m.emissiveIntensity, m.opacity].join(); alike.set(k, [...alike.get(k) ?? [], o]); }
+  for (const all of alike.values()) {
+    if (all.length < 2) continue;
+    const one = mergeGeometries(all.map((o) => { const { r, g: green, b } = o.material.color, n = o.geometry.getAttribute("position").count, c = new Float32Array(n * 3); for (let i = 0; i < n; i++) c.set([r, green, b], i * 3); o.updateMatrix(); return o.geometry.setAttribute("color", new THREE.BufferAttribute(c, 3)).applyMatrix4(o.matrix); }));
+    const m = all[0]!.material.clone(); m.color.setHex(0xffffff); m.vertexColors = true;
+    for (const o of all) { g.remove(o); o.geometry.dispose(); o.material.dispose(); }
+    const mesh = new THREE.Mesh(one, m); mesh.castShadow = mesh.receiveShadow = true; g.add(mesh);
+  }
+  return g;
+}
 /** A pitched roof along x: `w` long, `d` from eave to eave, `h` high, its eaves at y 0. */
 export function gable(w: number, d: number, h: number, color: number) {
   const a = Math.atan2(h, d / 2), l = Math.hypot(h, d / 2) + 0.35;
@@ -344,29 +371,44 @@ export class Actor {
 }
 
 export type Clip = "idle" | "look" | "walk" | "run" | "cast";
+/** Sat down hard: which way each limb goes, ahead, up and out to its own side. */
+const SEAT = [["UpLeg", "Leg", 0.86, 0.5, 0.2], ["Leg", "Foot", 0.72, -0.69, 0.05], ["Arm", "ForeArm", -0.55, -0.78, 0.32], ["ForeArm", "Hand", -0.35, -0.93, 0.12]] as const;
 export class You {
   private readonly body = new THREE.Group();
   /** You are dark, and so are most of these places: a light at your back keeps your edge in the picture. */
   private readonly rim = new THREE.PointLight(0xc4d4ff, 0, 3, 1.6);
   private mixer: THREE.AnimationMixer | null = null;
   private readonly acts = new Map<string, THREE.AnimationAction>();
-  constructor(kit: Kit) {
+  constructor(kit: Kit, light: number) {
     kit.scene.add(this.body, this.rim);
     kit.jobs.push(bearerModel().then((m) => {
       if (!m) return;
-      const fig = cloneRig(m.scene); fig.rotation.y = Math.PI / 2; fig.traverse((o) => { if (o instanceof THREE.Mesh) o.frustumCulled = false; });
+      const fig = cloneRig(m.scene); fig.rotation.y = Math.PI / 2; if (light) dress(m.scene, fig, { hex: BLOOD_HEX, room: false, dim: light }); fig.traverse((o) => { if (o instanceof THREE.Mesh) o.frustumCulled = false; });
       this.body.add(fig); this.mixer = new THREE.AnimationMixer(fig);
       for (const c of m.clips) { const a = this.mixer.clipAction(c); a.play(); this.acts.set(c.name, a); }
     }));
   }
   hide() { this.body.visible = false; this.rim.intensity = 0; }
   dispose() { this.mixer?.stopAllAction(); }
-  /** Stands you on a spot facing `yaw` (0 is +x), `clip` at its second `s`; `lie` tips you onto your back, 0 to 1. */
-  at([x, y, z]: P, yaw: number, clip: Clip, s: number, lie = 0) {
+  /** Stands you on a spot facing `yaw` (0 is +x), `clip` at its second `s`; `lie` tips you onto your back, 0 to 1; `sit` puts you on your backside, knees up, propped on your hands. */
+  at([x, y, z]: P, yaw: number, clip: Clip, s: number, lie = 0, sit = 0) {
     this.rim.position.set(x + 0.5, y + 2.3, z - 1.1); this.rim.intensity = 4;
     this.body.visible = true; this.body.position.set(x, y + 0.14 * lie, z); this.body.rotation.set(0, -yaw, (lie * Math.PI) / 2, "YXZ");
     for (const [n, a] of this.acts) { a.setEffectiveWeight(n === clip ? 1 : 0); if (n === clip) a.time = s % a.getClip().duration; }
     this.mixer?.update(0);
+    if (sit > 0) this.seat(yaw, y, sit);
+  }
+  private seat(yaw: number, floor: number, k: number) {
+    const bone = (n: string) => this.body.getObjectByName(n), hips = bone("Hips"); if (!hips) return;
+    for (const [name, out] of [["Left", -1], ["Right", 1]] as const) for (const [from, to, ahead, up, side] of SEAT) {
+      const a = bone(name + from), b = bone(name + to); if (!a?.parent || !b) continue;
+      this.body.updateMatrixWorld(true);
+      const is = b.getWorldPosition(new THREE.Vector3()).sub(a.getWorldPosition(new THREE.Vector3())).normalize(), want = new THREE.Vector3(ahead, up, side * out).normalize().applyAxisAngle(UP, -yaw);
+      const turn = new THREE.Quaternion().slerp(new THREE.Quaternion().setFromUnitVectors(is, want), k), frame = a.parent.getWorldQuaternion(new THREE.Quaternion());
+      a.quaternion.premultiply(frame.clone().invert().multiply(turn).multiply(frame));
+    }
+    // whatever is lowest is what it rests on
+    this.body.updateMatrixWorld(true); const low = Math.min(...([["Hips", 0.13], ["LeftFoot", 0.1], ["RightFoot", 0.1]] as const).map(([n, r]) => (bone(n)?.getWorldPosition(new THREE.Vector3()).y ?? 9) - r)); this.body.position.y += floor - low;
   }
 }
 

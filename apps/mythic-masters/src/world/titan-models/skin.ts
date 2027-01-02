@@ -204,8 +204,9 @@ export interface TitanSkin { material: THREE.MeshStandardMaterial; uniforms: Rec
 /** The one material a titan wears. `pelt` is the body of
  *  `void pelt(vec3 p, vec3 n, float kind, float px, inout vec3 col, inout float rough, inout vec3 glow, inout float h)`:
  *  p and n in the rest pose (metres), px metres a pixel, h a height in metres to bump by. `sea`: bent by a spine, wet and
- *  foaming at y = 0. `length` sets how far off its haze starts. */
-export function titanSkin(o: { pelt: string; helpers?: string; length: number; sea: boolean; uniforms?: Record<string, THREE.IUniform> }): TitanSkin {
+ *  foaming at y = 0. `length` sets how far off its haze starts. `slick`: the sea slides off it, with foam only at the very waterline. */
+export function titanSkin(o: { pelt: string; helpers?: string; length: number; sea: boolean; slick?: boolean; uniforms?: Record<string, THREE.IUniform> }): TitanSkin {
+  const foams = o.slick ? 0.3 : 1; // metres of it, against a rough hide's
   const uniforms: Record<string, THREE.IUniform> = {
     uTime: { value: 0 }, uLength: { value: o.length },
     ...(o.sea ? { uSpine: { value: Array.from({ length: JOINTS }, () => new THREE.Vector4()) }, uRun: { value: new THREE.Vector2(0, 1) }, uJaw: { value: 0 }, uHinge: { value: new THREE.Vector2() }, uUpper: { value: new THREE.Vector2() }, uPump: { value: 0 }, uFlap: { value: 0 } } : {}),
@@ -239,15 +240,16 @@ vec3 tBump( vec3 pos, vec3 n, float h, float face ) {
 tRough = vMat.x; tGlow = vColor * vMat.y; tH = 0.0;
 { float reach = clamp( uLength / 170.0, 0.35, 1.0 ), px = max( length( dFdx( vRest ) ), length( dFdy( vRest ) ) );
   pelt( vRest, normalize( vRestN ), vMat.z, px, diffuseColor.rgb, tRough, tGlow, tH );
-${o.sea ? `  float wave = ( tNoise( vec3( vRest.x * 0.35, uTime * 0.7, vRest.z * 0.35 ) ) - 0.5 ) * 2.4 * reach, wet = ( vHigh - wave ) / reach;
+${o.sea ? `  float wave = ( tNoise( vec3( vRest.x * 0.35, uTime * 0.7, vRest.z * 0.35 ) ) - 0.5 ) * ${(2.4 * foams).toFixed(2)} * reach, wet = ( vHigh - wave ) / reach;
   float under = 1.0 - exp( min( vHigh, 0.0 ) * 0.09 );
   diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.02, 0.1, 0.14 ), under * 0.85 );
   float lace = tFbm( vec3( vRest.x, vRest.y - uTime * 1.5, vRest.z ), 0.5, px );
-  float foam = smoothstep( 0.42, 0.62, lace + 0.42 * ( 1.0 - smoothstep( 0.0, 2.6, abs( wet ) ) ) - 0.24 ) * ( 1.0 - smoothstep( 0.6, 3.2, abs( wet ) ) );
+  float foam = smoothstep( 0.42, 0.62, lace + 0.42 * ( 1.0 - smoothstep( 0.0, ${(2.6 * foams).toFixed(2)}, abs( wet ) ) ) - 0.24 ) * ( 1.0 - smoothstep( ${(0.6 * foams).toFixed(2)}, ${(3.2 * foams).toFixed(2)}, abs( wet ) ) );
   float thread = abs( tNoise( vec3( vRest.x * 1.7 + 0.5 * tNoise( vRest * 0.8 ), vRest.y * 0.16 + uTime * 0.5, vRest.z * 1.7 ) ) - 0.5 ), run = ( 1.0 - smoothstep( 0.0, 0.035 + px * 0.2, thread ) ) * ( 1.0 - smoothstep( 0.5, 8.0, wet ) ) * step( 0.0, wet ) * ( 1.0 - smoothstep( 0.25, 0.7, px ) );
-  diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.86, 0.93, 0.95 ), max( foam * 0.9, run * 0.2 ) );
+  diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.86, 0.93, 0.95 ), max( foam * ${o.slick ? 0.3 : 0.9}, run * ${(0.2 * foams).toFixed(2)} ) );
   tRough = mix( tRough, 0.4, ( 1.0 - smoothstep( 0.0, 9.0, abs( wet ) ) ) * 0.7 ); tRough = max( tRough, foam * 0.9 );` : ""}
 }`)
+      .replace("#include <lights_fragment_end>", `#include <lights_fragment_end>${o.slick ? "\nreflectedLight.directSpecular *= 0.22;" : ""}`) // a low moon behind it would turn a wet back white
       .replace("#include <roughnessmap_fragment>", "float roughnessFactor = tRough;")
       .replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\nnormal = tBump( -vViewPosition, normal, tH, faceDirection );")
       .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance += tGlow;")

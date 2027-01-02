@@ -14,6 +14,9 @@ export interface TitanState {
   phase: Phase;
   /** 0 shut to 1 wide open. */
   jaw: number;
+  /** A serpent's own shape for a while: how high its middle is `d` metres behind its nose. `hook` lifts its tail out of that: how steeply it goes up there, radians. */
+  line?: (d: number) => number;
+  hook?: (d: number) => number;
   /** Yaw rate, rad/s, positive toward +z. */
   turn: number;
   /** The ox's hooves, front-left, front-right, back-left, back-right. Without them it walks by itself. */

@@ -1,12 +1,15 @@
-// The Leviathan: night on the Pacific coast. A lighthouse turns its light over the sea, and two lights out there look back.
-// They go under and come in. The beam finds one coil, then another, then it runs out of beam. It comes up level with the
-// lamp to see what has been staring at it, and the lamp goes out. Then it looks at you.
-// It is the world's own titan (src/world/titan-models/leviathan.ts), at its own size.
+// The Leviathan: night on the Pacific coast, one take from the beach. The lighthouse turns over the fishing fleet's lamps. One
+// of them is a little quicker than the rest; it turns, and it is two; they blink; they sink. A bump in the water shoves the
+// boats aside, and nothing. Then, further off, it goes over once like a dolphin, low, and the rest of it goes on over, further out and
+// further. The end of it is a long way off, and it comes down so fast that the air cracks: the lamps go out, the wind sits you down on the
+// sand, and the sea gets up with two lights in it. You run.
 import * as THREE from "three";
 import { giant, type Walk } from "./giant.ts";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { lantern, water } from "./props.ts";
 import { noise } from "../world/cavity.ts";
-import { type Film, group, Kit, lerp, mulberry32, over, type P, solid } from "./kit.ts";
+import { leviathan } from "../world/titan-models/leviathan.ts";
+import { type Film, group, joined, Kit, lerp, mulberry32, over, type P, solid, type Take } from "./kit.ts";
 
 /** The lighthouse on its rock: its foot, and how high the lamp is. */
 const TOWER: P = [-46, 7, -78], LAMP: P = [-46, 31, -78];
@@ -32,7 +35,7 @@ function tower() {
   for (const y of [22.8, 23.3]) all.add(solid(new THREE.TorusGeometry(2.8, 0.035, 6, 40).rotateX(Math.PI / 2).translate(0, y, 0), 0x2c2a2a));
   for (let i = 0; i < 14; i++) { const a = (i / 14) * 6.283; all.add(solid(new THREE.CylinderGeometry(0.03, 0.03, 1.1, 5).translate(Math.cos(a) * 2.8, 22.75, Math.sin(a) * 2.8), 0x2c2a2a)); }
   for (const [y, a] of [[4, 0.9], [11, 1.3], [17.5, 0.8]] as const) { const w = solid(new THREE.BoxGeometry(0.5, 1.1, 0.7), 0xffc46a, { emissive: 0xffa040, emissiveIntensity: 1.2 }); const r = 2.75 - y * 0.045; w.position.set(Math.cos(a) * r, y, Math.sin(a) * r); w.rotation.y = -a; all.add(w); }
-  return { all, glass };
+  return { all: joined(all), glass };
 }
 
 /** Broken cloud over the whole sky, lit round the moon. A flat layer seen from under it, so it closes up toward the horizon. */
@@ -51,24 +54,31 @@ function overcast() {
   return sky;
 }
 
-/** The lamp, `s` seconds into being looked at: it holds, it falters three times, and what is left of it goes red and out. */
-const dying = (s: number) => s > 6.2 ? 0.3 * Math.exp(-(s - 6.2) * 6) : Math.max(0.08, 1 - 0.45 * over(s, 4.9, 6.1) - 0.75 * [5.1, 5.5, 5.75].reduce((d, at) => d + Math.exp(-(((s - at) / 0.06) ** 2)), 0));
+/** A fishing boat 8 m long, bow to +x, in one piece: hull, mast, and a sail with some wind in it. */
+function sailboat(seed: number) {
+  const hull = new THREE.CylinderGeometry(1.25, 0.5, 8, 14, 8).rotateZ(Math.PI / 2), p = hull.getAttribute("position"), r = mulberry32(seed + 40);
+  for (let i = 0; i < p.count; i++) { const x = p.getX(i), n = Math.sqrt(Math.max(0, 1 - (Math.abs(x) / 4.2) ** 2.4)); p.setXYZ(i, x, Math.min(0.6, p.getY(i) * 0.9) + 0.35 * (x / 4) ** 2, p.getZ(i) * n); }
+  const sail = new THREE.PlaneGeometry(1, 1, 5, 6), q = sail.getAttribute("position");
+  for (let i = 0; i < q.count; i++) { const u = q.getX(i) + 0.5, v = q.getY(i) + 0.5, w = u * (1 - v * 0.94); q.setXYZ(i, 0.5 - w * 3.7, 1.7 + v * 5, 0.55 * Math.sin(w * Math.PI) * (1 - v * 0.6)); }
+  const paint = (g: THREE.BufferGeometry, hex: number) => { const c = new THREE.Color(hex), n = g.getAttribute("position").count; g.setAttribute("color", new THREE.Float32BufferAttribute(Array.from({ length: n }, () => [c.r, c.g, c.b]).flat(), 3)); g.computeVertexNormals(); return g; };
+  return mergeGeometries([paint(hull, [0x6a4a38, 0x3f5a62, 0x7a3a30][Math.floor(r() * 3)]!), paint(new THREE.CylinderGeometry(0.06, 0.09, 6.8, 6).translate(0.6, 3.6, 0), 0x5a4a38), paint(sail, 0xe6dcc6)]);
+}
 
 export function set(env: THREE.Texture | null, low: boolean) {
-  const HAZE = 0x22364a, kit = new Kit({ top: 0x070d1c, low: HAZE, fog: [90, 620], key: [9, 10, -14], keyColor: 0xb8ccf0, keyPower: 2.1, fill: 0.85, fillColor: 0x5f7fa8, stars: true, disc: { at: MOON, size: 17, color: 0xe8eefc, glow: 0.3 } }, env, low);
+  const HAZE = 0x22364a, kit = new Kit({ top: 0x070d1c, low: HAZE, fog: [90, 860], key: [9, 10, -14], keyColor: 0xb8ccf0, keyPower: 2.1, fill: 0.85, fillColor: 0x5f7fa8, stars: true, disc: { at: MOON, size: 17, color: 0xe8eefc, glow: 0.3 } }, env, low);
   const haze = new THREE.Color(HAZE); kit.add(overcast());
   const sand = kit.ground("sand", 0x6c675f, beach, 180, 5); sand.material.roughness = 0.62; const shore = kit.prop(sand);
-  const sea = kit.prop(water(new THREE.PlaneGeometry(1100, 900), low ? 512 : 1024, { deep: 0x081a26, chop: 0.12, scale: 7, fog: haze, far: 560 }));
+  const sea = kit.prop(water(new THREE.PlaneGeometry(1100, 900, low ? 110 : 220, low ? 180 : 360), low ? 512 : 1024, { deep: 0x04101a, chop: 0.12, scale: 7, fog: haze, far: 560, moon: new THREE.Vector3(...MOON) }));
   const swell = (t: number, chop = 0.12) => { sea.on([0, 0, -440]); sea.still(t, chop); };
   // the rocks: the lighthouse's own, and four stacks out in the water
   const rock = kit.layer("rock", 0x59606a, 6);
-  const rocks = [[TOWER[0], TOWER[2], 11, 8], [96, -104, 8, 21], [58, -142, 10, 27], [-92, -150, 12, 24], [-14, -196, 6, 14]].map(([x, z, r, h], i) => { const m = kit.prop(new THREE.Mesh(stack(r!, h!, i + 3), rock)); m.castShadow = m.receiveShadow = true; m.position.set(x!, 0, z!); return m; });
+  const rocks = [[TOWER[0], TOWER[2], 11, 8], [176, -118, 8, 21], [-150, -230, 12, 27], [-104, -160, 12, 24]].map(([x, z, r, h], i) => { const m = kit.prop(new THREE.Mesh(stack(r!, h!, i + 3), rock)); m.castShadow = m.receiveShadow = true; m.position.set(x!, 0, z!); return m; });
   const lit = tower(), house = kit.prop(lit.all);
   // the beam you see, and the light it throws
   const cone = new THREE.CylinderGeometry(13, 0.9, 300, 30, 24, true).rotateZ(-Math.PI / 2).translate(150, 0, 0), at = cone.getAttribute("position"), shade = new Float32Array(at.count * 3);
   for (let i = 0; i < at.count; i++) shade.fill(0.036 * (1 - at.getX(i) / 300) ** 1.7, i * 3, i * 3 + 3);
   cone.setAttribute("color", new THREE.BufferAttribute(shade, 3));
-  const air = new THREE.MeshBasicMaterial({ color: 0xffe6b8, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }), beam = kit.prop(group(...Array.from({ length: 16 }, (_, i) => 1 - i / 16.5).map((k) => { const m = new THREE.Mesh(cone, air); m.scale.set(1, k, k); return m; })));
+  const air = new THREE.MeshBasicMaterial({ color: 0xffe6b8, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }), beam = kit.prop(new THREE.Mesh(mergeGeometries(Array.from({ length: 16 }, (_, i) => cone.clone().scale(1, 1 - i / 16.5, 1 - i / 16.5))), air));
   const spot = new THREE.SpotLight(0xffe6b8, 0, 420, 0.13, 0.6, 0.55), flare = kit.prop(kit.glow(0xffdf9c, 26, 0.9)); spot.position.set(...LAMP); kit.scene.add(spot, spot.target);
   /** The lighthouse, its beam turned to `a` (0 is +x, toward you is +), dipped by `dip`, `k` as bright as it goes, `cast` how much of that lands on what it hits. */
   const shine = (a: number, k = 1, dip = 0.09, cast = 1) => {
@@ -76,45 +86,142 @@ export function set(env: THREE.Texture | null, low: boolean) {
     spot.intensity = 260 * k * cast; spot.target.position.set(LAMP[0] + Math.cos(a) * 100, LAMP[1] - 100 * Math.tan(dip), LAMP[2] + Math.sin(a) * 100);
     flare.on(LAMP); flare.material.opacity = 0.85 * k; if (lit.glass.material instanceof THREE.MeshStandardMaterial) lit.glass.material.emissiveIntensity = 0.02 + 1.6 * k;
   };
-  const you = kit.you(), lamp = lantern(kit), standing = (s: number) => { const y = beach(YOU[0], YOU[2]); you.at([YOU[0], y, YOU[2]], -Math.PI / 2, "idle", s); lamp.on([YOU[0] + 0.55, y + 0.02, YOU[2] + 0.2]); lamp.shine(2.6, 1); };
-  // someone fishing late: a hull, a lantern
-  const hull = new THREE.CylinderGeometry(1.1, 0.5, 6.4, 14, 6).rotateZ(Math.PI / 2), hp = hull.getAttribute("position");
-  for (let i = 0; i < hp.count; i++) { const x = hp.getX(i), n = Math.sqrt(Math.max(0, 1 - (Math.abs(x) / 3.4) ** 2.4)); hp.setXYZ(i, x, Math.min(0.5, hp.getY(i) * 0.8) + 0.25 * (x / 3.2) ** 2, hp.getZ(i) * n); } hull.computeVertexNormals();
-  const skiff = kit.prop(group(solid(hull, 0xb9ae98), solid(new THREE.CylinderGeometry(0.05, 0.05, 3.4, 6).translate(0.6, 2, 0), 0x5a4a38))), out = lantern(kit);
+  const you = kit.you(0.4), lamp = lantern(kit);
+  // the fleet: a hull, a mast, a sail each, and a lamp at the masthead
+  const FLEET: readonly P[] = [[-30, 0, -238], [52, 0, -188], [-10, 0, -168], [34, 0, -146], [92, 0, -226], [-4, 0, -262], [30, 0, -214], [70, 0, -152], [118, 0, -190], [-64, 0, -252], [66, 0, -264], [150, 0, -246]];
+  const fleet = FLEET.slice(0, low ? 9 : 12).map((at, i) => ({ at, way: 0.5 + 0.7 * Math.sin(i * 2.3), boat: kit.prop(new THREE.Mesh(sailboat(i), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: THREE.DoubleSide }))), lamp: kit.prop(kit.glow(0xff9a3a, 3.4, 0.9)) }));
+  // the splash of the dive, the smack far out, and the sand that the wind brings
+  const spit = mulberry32(9), about = (n: number, t: number, late: number, f: () => P) => Array.from({ length: low ? Math.ceil(n * 0.55) : n }, (): [number, P] => [t + spit() * late, f()]);
+  const dive = kit.puffs(0x8fa3b4, [...about(5, 26.7, 0.4, () => [30 + 8 * (spit() - 0.5), 0.3, -176 + 8 * (spit() - 0.5)]), ...about(7, 28.7, 0.6, () => [-24 + 9 * (spit() - 0.5), 0.3, -143 + 9 * (spit() - 0.5)])], 3.6, 1.4);
+  const smack = kit.puffs(0x8fa3b4, about(22, 36.4, 0.16, () => { const x = spit() * 2 - 1; return [236 + 46 * x, 2 + 18 * (1 - x * x) * spit(), -353 - 30 * x]; }), 26, 2.6);
+  const grit = kit.puffs(0x4a4d55, about(34, 38.2, 0.4, () => [1.5 + 9 * (spit() - 0.5), 0.05 + 0.5 * spit(), -3.5 + 5 * spit()]), 0.8, 0.8);
   const gaze = new THREE.SpotLight(0xffb040, 0, 160, 0.16, 0.8, 0.5); gaze.castShadow = !low; gaze.shadow.mapSize.set(1024, 1024); gaze.shadow.bias = -0.002; kit.scene.add(gaze, gaze.target);
 
-  const beast = giant(kit, "leviathan"), [hide, foam, spray, birds, , mouth] = beast.group.children, eyes = [-1, 1].map(() => kit.prop(kit.glow(0xffb63a, 7, 0)));
-  const bare = (on: boolean) => { for (const o of [foam, spray]) if (o) o.visible = on; if (hide) hide.visible = true; if (birds) birds.visible = false; };
-  /** Its eyes alight, `k` as bright as they go. */
-  const stare = (k: number) => { if (!mouth) return; beast.group.updateMatrixWorld(true); eyes.forEach((e, i) => { e.on(); e.position.set(mouth.position.x - 4.2, mouth.position.y + 5, mouth.position.z + (i ? 5.4 : -5.4)).applyMatrix4(beast.group.matrixWorld); e.material.opacity = 0.8 * k; }); };
-  // --- where it goes: it lies far out, comes in between the stacks, crosses behind them, rears at the tower, turns on you
-  const lies: Walk = { x: 30, y: 14.5, z: -236, yaw: Math.PI / 2, v: 0, settle: 8, phase: () => "omen" };
-  const comes: Walk = { x: 2, y: -3.5, z: -246, yaw: Math.PI / 2 + 0.25, v: 9, settle: 8, phase: () => "omen" };
-  const crosses: Walk = { x: -42, y: 0, z: -150, yaw: Math.PI, v: 9, settle: 14, phase: () => "hunt" };
-  const rears: Walk = { x: 26, y: 0, z: -80, yaw: Math.PI, v: 0.6, settle: 6, phase: (s) => (s < 0.2 ? "omen" : "rise") };
-  const looks: Walk = { x: -5, y: 0, z: -96, yaw: Math.PI / 2 - 0.08, v: 1.2, settle: 14, phase: () => "hunt", jaw: (s) => 0.35 * over(s, 2.6, 4) };
+  const beast = giant(kit, "leviathan"), eyes = [-1, 1].map(() => kit.prop(kit.glow(0xff9a3a, 7, 0)));
+  // --- when things happen, in seconds of the film
+  const T = { drift: 5.5, turn: [11, 12.6], blink: [13.1, 14], sink: 15, bump: 17.8, flat: 23.4, out: 25.6, tail: 33.4, snap: 36.4, felt: 38.3, up: 41.4, run: 42, end: 48.2 } as const;
+  const LANE = 14, FAR = -225;
+  /** A way through the water that stands still while the body runs along it: under, then up over a hump `high` and `wide`, and under again. */
+  const hump = (x: number, high: number, wide: number, low = -18) => low + (high - low) * Math.exp(-((x / wide) ** 2));
+  /** How far along the sea that way has got by metre `x` of it (it goes up and down as well): counted from the top of the hump. */
+  const along = (x: number, high: number, wide: number) => { let m = 0; const step = x / 24; for (let i = 0; i < 24; i++) { const a = step * i, rise = (hump(a + step, high, wide) - hump(a, high, wide)) / Math.max(0.01, Math.abs(step)); m += step * Math.sqrt(Math.max(0.1, 1 - rise * rise)); } return m; };
+  // further off, and low: over like a dolphin and in again, and then its back, and its back. Then more of it further out, and further, and further
+  // than that. The last of them is the end of it: that one slides through and what comes after it is the tail
+  const HIP = 70.2, LONG = 64, HUMPS = [[4, -160, 1.6, 2.6, T.out], [62, -208, 2.4, 2.55, 28], [120, -255, 3.4, 2.5, 29.6], [165, -300, 4.4, 2.5, 31.2]] as const, [TX, TZ, , TURN] = HUMPS[3];
+  /** How steeply the tail stands, `m` metres back from where it leaves the water, `s` seconds of the film: up, no more than it has to be to be the tallest part of it; a breath; and flat. */
+  const hook = (t: number, m: number) => (0.48 * over(t, T.tail, T.tail + 2) + 0.16 * over(t, T.snap - 1, T.snap - 0.35)) * (1 - over(t, T.snap - 0.26, T.snap)) * (over(m, -4, 22) + 0.3 * over(m, 40, 100));
+  const beasts = HUMPS.flatMap(([x, z, high, yaw, at], i) => {
+    if (low && i === 2) return [];
+    const end = i === 3, it = i ? giant(kit, "leviathan", leviathan(beast.model)) : beast, gone = end ? T.tail + 0.3 : T.tail - 1.5 + i * 0.6, up = (t: number) => lerp(-20, high, (i ? over(t, at, at + 1.5) : 1) * (1 - over(t, gone, gone + 1.7)));
+    const nose = (t: number) => i ? (end ? Math.min(165, 100 + 26 * (t - at)) : 92 + 26 * (t - at)) : -62 + 30 * (t - at);
+    const walk: Walk = { x, y: 0, z, yaw, v: 0.001, settle: 3, phase: () => "hunt", ahead: (s) => along(nose(at + s) - HIP, up(at + s), LONG), sunk: (s) => end ? 60 * over(at + s, T.snap + 0.4, T.snap + 2) : 0, line: (s, d) => hump(nose(at + s) - d, up(at + s), LONG), ...(end && { hook: (s: number, d: number) => hook(at + s, d - 204) }) };
+    // the end of it is a black shape on the sky, however far off: haze would hide it
+    const hide = it.group.children[0]; if (end && hide instanceof THREE.Mesh && hide.material instanceof THREE.Material) Object.assign(hide.material, { fog: false });
+    const last = end ? T.snap + 2 : gone + 1.8;
+    // each is drawn once under the water as the film opens, so that none of them costs a frame when it is wanted
+    return [(t: number) => { if (t > 0.2 && (t < at || t > last)) return; it.play(walk, Math.max(0, t - at)); it.group.children.forEach((o, k) => { if (k > (i ? 2 : 1)) o.visible = false; }); }];
+  });
 
-  const film: Pick<Film, "entrance"> = {
-    entrance: [
-      // the coast at night, the light going round, you on the sand
-      { cam: (u) => ({ from: [lerp(12, 10, u), lerp(4.6, 4, u), lerp(15, 12, u)], at: [-17, 9, -60], fov: 46 }), act: (_, s) => { gaze.intensity = 0; kit.lit([0, 0, -10], 40); shore.on(); swell(s); shine(-2.5 + s * 0.62); standing(s); } },
-      // over your shoulder: the beam goes by, and two lights out there don't
-      { cam: (u, _, tall) => ({ from: [tall ? 1.85 : lerp(2.5, 2.2, u), 1.75, lerp(2.3, 1.7, u)], at: [tall ? -1 : lerp(6, 9, u), 3.4, -80], fov: tall ? 32 : lerp(34, 27, u) }), act: (_, s) => { gaze.intensity = 0; kit.lit([0, 0, -2], 12); shore.on(); swell(8 + s); shine(-1.75 + s * 0.42); standing(s); beast.play(lies, s); bare(false); if (hide) hide.visible = false; } },
-      // from the lighthouse gallery, looking down: they have gone under, and they are coming in
-      { cam: (u) => ({ from: [lerp(-38, -36, u), 37, -82], at: [lerp(2, -4, u), lerp(2, -14, u), -172], fov: 50 }), act: (_, s) => { gaze.intensity = 0; kit.lit([0, 0, -120], 90); shore.on(); swell(16 + s, 0.1); shine(lerp(-1.9, -0.75, s / 5), 0.8, 0.2); beast.play(comes, s); bare(false); } },
-      // the beam runs along it
-      { cam: (u, _, tall) => ({ from: [lerp(14, 22, u), lerp(4, 5, u), lerp(-10, -14, u)], at: [lerp(36, 48, u) - (tall ? 16 : 0), 9, -150], fov: tall ? 58 : 48 }), act: (_, s) => {
-        gaze.intensity = 0; kit.lit([30, 0, -160], 150); swell(24 + s, 0.13); shine(lerp(-1.25, -0.62, over(s, 0.6, 7)), 1, 0.13); beast.play(crosses, s); bare(true);
-        skiff.on([25, 0.25 + 0.15 * Math.sin(s * 1.6), -52], 0.4); skiff.rotation.z = 0.05 * Math.sin(s * 1.6 + 1); out.on([25, 1.6, -52]); out.shine(14, 4);
-      } },
-      // it comes up level with the lamp, and the lamp goes out
-      { cam: (u, _, tall) => ({ from: [lerp(-18, -20, u), lerp(9, 13, u), lerp(-14, -20, u) + (tall ? 20 : 0)], at: [tall ? -24 : -26, lerp(17, 27, over(u, 0, 0.6)), -80], fov: tall ? 60 : 52 }), act: (_, s) => { gaze.intensity = 0; kit.lit([-20, 16, -80], 60); swell(34 + s, 0.17); shine(lerp(-1.4, 0, over(s, 1, 4.4)), dying(s), 0.03, 0.22); beast.play(rears, s); bare(true); stare(over(s, 6.4, 7)); } },
-      // then it looks at you
-      { cam: (u) => ({ from: [lerp(3.3, 2.9, u), lerp(0.95, 0.8, u), lerp(5.4, 4.6, u)], at: [-1.5, lerp(9, 11, u), -50], fov: 58 }), act: (_, s) => {
-        kit.lit([0, 0, -2], 14); shore.on(); swell(44 + s, 0.13); shine(0, 0); standing(s); beast.play(looks, s); bare(true); stare(1);
-        gaze.position.set(-2, 29, -56); gaze.target.position.set(YOU[0], 0.6, YOU[2]); gaze.intensity = 24 * over(s, 0.7, 1.6);
-      } },
-    ],
+  /** A light as big as it looks from the camera: every one on the water is the same dot, however far out it is. */
+  const eye = new THREE.Vector3(), dot = (m: THREE.Sprite) => m.scale.setScalar(Math.max(2.4, 0.022 * m.position.distanceTo(eye)));
+  /** How much of an eye you can see: it looks out and forward from the side of a head turned to `a` (toward you is PI / 2), so one side on is hidden by the head. */
+  const seen = (a: number, side: number, at: THREE.Vector3) => { const x = 0.62 * Math.cos(a) - 0.78 * side * Math.sin(a), z = 0.62 * Math.sin(a) + 0.78 * side * Math.cos(a), dx = eye.x - at.x, dz = eye.z - at.z; return over((x * dx + z * dz) / Math.hypot(dx, dz), 0.02, 0.32); };
+  const open = (t: number) => 1 - Math.max(...T.blink.map((b) => Math.max(0, 1 - Math.abs(t - b) / 0.2)));
+  /** Far out. Side on it is one light, a little quicker than the rest. Then it turns to look, and there are two. */
+  const two = (t: number) => {
+    const x = lerp(-46, LANE, over(t, T.drift, T.turn[0] + 0.6)), a = (Math.PI / 2) * over(t, ...T.turn), down = over(t, T.sink, T.sink + 2);
+    eyes.forEach((e, i) => { const side = i ? 1 : -1; e.on([x - side * 3.6 * Math.sin(a), lerp(6.8, -2.5, down) + 0.12 * Math.sin(t * 1.2), FAR + side * 3.6 * Math.cos(a)]); dot(e); e.material.opacity = 0.9 * seen(a, side, e.position) * (1 - over(down, 0.8, 1)); e.scale.y *= Math.max(0.04, open(t)); });
   };
+  /** The wave: it gets up on your side of the boats, with none of them in it, and it is thrown at you. */
+  const wave = (t: number) => { const k = over(t, T.felt - 0.4, T.end + 1.4) ** 1.5; return { z: lerp(-122, -7, k), high: 27 * over(t, T.felt - 0.4, T.felt + 5.6), x: lerp(34, 3, over(k, 0, 0.7)), wide: lerp(62, 125, k) }; };
+  /** In the wave: the same two dots, looking at you through it, until it is too big and too near to see into. */
+  const inside = (t: number) => {
+    const { z, high, x } = wave(t), k = over(t, T.felt + 0.9, T.felt + 1.9) * (1 - over(t, T.up - 0.3, T.run + 1.6)); for (const e of eyes) e.material.depthTest = k < 0.01; if (k < 0.01) return;
+    eyes.forEach((e, i) => { e.on([x - 8 + (i ? 3.2 : -3.2), high * 0.56 + 0.3 * Math.sin(t * 1.4), z + 10]); dot(e); e.scale.multiplyScalar(tallNow ? 2.3 : 1.35); e.material.opacity = 0.9 * k; });
+  };
+
+  // the smack. The air it lets go of gets to a thing when it gets to it: the lamps go out one after another
+  const CRACK: P = [TX - Math.cos(TURN) * 89, 0, TZ - Math.sin(TURN) * 89], reach = (t: number) => (t - T.snap) * Math.hypot(CRACK[0] - YOU[0], CRACK[2] - YOU[2]) / (T.felt - T.snap), hit = (t: number, x: number, z: number, wide = 10) => over(reach(t) - Math.hypot(x - CRACK[0], z - CRACK[2]), 0, wide);
+  /** Where the tail is, `m` metres back from where it leaves the water. */
+  const tailAt = (t: number, m: number, out: THREE.Vector3) => { let f = -39, y = -16; for (let q = 0; q < m; q += 6) { const a = hook(t, q), l = Math.min(6, m - q); f -= Math.cos(a) * l; y += Math.sin(a) * l; } return out.set(TX + Math.cos(TURN) * f, y, TZ + Math.sin(TURN) * f); };
+  // so fast that the air behind its edges turns to cloud, as off a wing in a hard turn: two sheets of it, that hang in the arc it came down
+  const SEEDS = low ? 420 : 1100, seed = mulberry32(77), wisps = Array.from({ length: SEEDS }, () => ({ m: 28 + 72 * Math.sqrt(seed()), s: T.snap - 0.27 + 0.28 * seed() ** 0.8, side: 2 * seed() - 1, edge: seed() ** 3, size: 0.7 + 0.8 * seed(), spin: seed() * 6.28 }));
+  const quad = new THREE.InstancedBufferGeometry(); quad.setAttribute("position", new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); quad.setIndex([0, 1, 2, 0, 2, 3]);
+  const spots = new THREE.InstancedBufferAttribute(new Float32Array(SEEDS * 4), 4), looks = new THREE.InstancedBufferAttribute(new Float32Array(SEEDS * 2), 2); quad.setAttribute("aAt", spots); quad.setAttribute("aLook", looks); quad.instanceCount = SEEDS;
+  const LUMP = "float dot_(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); } float lump(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); vec2 e = vec2(1.0, 0.0); return mix(mix(mix(dot_(i), dot_(i + e.xyy), f.x), mix(dot_(i + e.yxy), dot_(i + e.xxy), f.x), f.y), mix(mix(dot_(i + e.yyx), dot_(i + e.xyx), f.x), mix(dot_(i + e.yxx), dot_(i + 1.0), f.x), f.y), f.z); }";
+  const vapour = kit.prop(new THREE.Mesh(quad, new THREE.ShaderMaterial({ transparent: true, depthWrite: false,
+    vertexShader: "attribute vec4 aAt; attribute vec2 aLook; varying vec2 q; varying vec2 vLook; void main() { q = position.xy; vLook = aLook; vec4 at = viewMatrix * vec4(aAt.xyz, 1.0); at.xy += q * aAt.w; gl_Position = projectionMatrix * at; }",
+    fragmentShader: `${LUMP} varying vec2 q; varying vec2 vLook; void main() { float r = length(q); if (r > 1.0 || vLook.x < 0.004) discard; float n = 0.6 * lump(vec3(q * 1.8, vLook.y)) + 0.4 * lump(vec3(q * 4.6, vLook.y + 3.0)); gl_FragColor = vec4(vec3(0.36, 0.43, 0.52) * (0.75 + 0.5 * (q.y * 0.5 + 0.5)), vLook.x * smoothstep(1.0, 0.1, r) * smoothstep(0.25, 0.75, n)); }` }))); vapour.frustumCulled = false; vapour.renderOrder = 5;
+  // and the blow itself: a shell of the same cloud, there and gone, torn at the edges
+  const skinOf = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { uAge: { value: 0 } },
+    vertexShader: "varying float vRim; varying vec3 vP; void main() { vP = position; vec4 at = modelViewMatrix * vec4(position, 1.0); vRim = 1.0 - abs(dot(normalize(normalMatrix * normal), normalize(-at.xyz))); gl_Position = projectionMatrix * at; }",
+    fragmentShader: `${LUMP} varying float vRim; varying vec3 vP; uniform float uAge; void main() { float n = 0.55 * lump(vP * 5.0 + uAge) + 0.3 * lump(vP * 13.0) + 0.15 * lump(vP * 31.0), foot = 1.0 - smoothstep(0.0, 0.32 - 0.2 * uAge, vP.y); float a = (0.05 * vRim * vRim + 1.25 * foot * foot * foot) * (1.0 - smoothstep(0.72, 1.0, vRim)) * smoothstep(0.42 + 0.4 * uAge, 0.75 + 0.25 * uAge, n + 0.22 * foot) * (1.0 - smoothstep(0.55, 1.0, uAge)); gl_FragColor = vec4(vec3(0.44, 0.52, 0.62), a); }` });
+  const shell = kit.prop(new THREE.Mesh(new THREE.SphereGeometry(1, 72, 28, 0, Math.PI * 2, 0, Math.PI / 2), skinOf)), W = new THREE.Vector3(), W2 = new THREE.Vector3();
+  const crack = (t: number) => {
+    const after = t - T.snap; if (after < -0.32 || after > 2.6) return;
+    wisps.forEach((w, i) => {
+      const age = t - w.s; if (age < 0) { spots.setXYZW(i, 0, -99, 0, 0.01); looks.setXY(i, 0, 0); return; }
+      tailAt(w.s, w.m, W); tailAt(w.s - 0.02, w.m, W2); const fast = Math.min(1, W.distanceTo(W2) / 4), wide = (4 + 9 * over(w.m, 60, 88)) * (1 - 0.7 * w.edge) * w.side; // out along the edges of it, across the way it swings
+      spots.setXYZW(i, W.x - Math.sin(TURN) * wide, Math.max(1.5, W.y - 2.2 * age), W.z + Math.cos(TURN) * wide, (2.6 + 7 * Math.sqrt(age)) * w.size); looks.setXY(i, 0.6 * fast * over(age, 0, 0.04) * Math.exp(-age / 0.6), w.spin + age * 0.6);
+    });
+    spots.needsUpdate = looks.needsUpdate = true; vapour.on();
+    if (after > 0 && after < 2) { shell.on(CRACK); shell.scale.set(Math.max(1, reach(t)), Math.max(1, reach(t) * 0.8), Math.max(1, reach(t))); skinOf.uniforms.uAge!.value = after / 2; sea.ring(1, CRACK[0], CRACK[2], after, 340); }
+  };
+
+  /** The fleet at film second `t`, the hump got as far as `z` along x = LANE: each boat lies on the water as it stands, is shoved to its own side as that goes by, and loses its lamp to the crack. */
+  const sail = (t: number, z: number) => fleet.forEach(({ boat, lamp, at: [x, , bz], way }, i) => {
+    const by = over(z - bz, -22, 16), side = x < LANE ? -1 : 1, k = Math.exp(-(((x - LANE) / 34) ** 2)), px = x + t * 0.35 * Math.cos(i * 2.6) + side * 17 * k * by, blown = hit(t, px, bz, 60);
+    const roll = 0.05 * Math.sin(t * 1.3 + i * 2.1) + side * 0.95 * k * Math.sin(by * Math.PI) + 0.22 * k * by * Math.sin(t * 2.6 + i) * (1 - over(t, 26, 31)) + 0.6 * Math.sin(Math.min(1, blown) * Math.PI);
+    const y = 0.1 + 0.12 * Math.sin(t * 1.1 + i * 1.7) + sea.up(px, bz); boat.on([px, y, bz], way + side * 0.8 * k * by); boat.rotation.x = roll;
+    lamp.on([px + 7.2 * Math.sin(roll) * Math.sin(way), y + 7.2 * Math.cos(roll), bz + 7.2 * Math.sin(roll) * Math.cos(way)]); dot(lamp); lamp.material.opacity = 0.9 * (1 - hit(t, px, bz));
+  });
+  /** You: watching, until the wind of it gets to you and sits you down. You see what is in the wave, and you are up, round and off up the beach. The lantern stays. */
+  const legs = (t: number) => Math.max(0, t - T.run) * 6.6, person = (t: number) => {
+    const back = 1.1 * (1 - (1 - over(t, T.felt, T.felt + 0.7)) ** 2), z = YOU[2] + back + legs(t), x = YOU[0] + 0.03 * legs(t), sat = over(t, T.felt, T.felt + 0.34) * (1 - over(t, T.up, T.run + 0.15));
+    you.at([x, beach(x, z), z], lerp(-Math.PI / 2, Math.PI / 2, over(t, T.up + 0.1, T.run + 0.25)), t < T.run ? "idle" : "run", t < T.run ? t : t - T.run, sat * (0.2 + 0.5 * Math.max(0, 1 - Math.abs(t - T.felt - 0.36) / 0.42)), sat);
+    lamp.on([YOU[0] + 0.55, beach(YOU[0], YOU[2]) + 0.02, YOU[2] + 0.2]); lamp.shine(2.6, 1 - 0.85 * hit(t, 0, 0, 20) * (1 - over(t, T.run, T.run + 1)));
+  };
+  /** The beam goes round once in ten seconds. */
+  const turning = (t: number) => -2.05 + t * 0.628;
+
+  // --- one take, from the beach: where the camera is by the second
+  type Key = readonly [t: number, from: P, at: P, fov: number];
+  const WIDE: readonly Key[] = [[0, [7.5, 4.2, 13], [-3, 9, -90], 48], [5.5, [6.4, 3.6, 10], [2, 7.5, -90], 44], [11.4, [2.5, 2.1, 3.4], [11, 5.5, -120], 26], [17, [2.4, 2, 3.1], [13, 4, -120], 22], [20, [5, 11, 9], [14, 0, -110], 40], [22.8, [4.4, 8, 8], [10, -2, -80], 44], [24.6, [2.6, 1.7, 4.6], [14, 2.5, -100], 38], [26.4, [2.6, 1.6, 5], [9, 5, -100], 32], [28.4, [2.7, 1.6, 5.2], [16, 4.5, -100], 32],
+    [30.6, [2.8, 1.6, 5.4], [32, 5, -100], 34], [33, [2.8, 1.6, 5.6], [45, 6, -100], 32], [35.6, [2.8, 1.6, 5.7], [55, 7, -100], 28], [36.9, [2.8, 1.6, 5.8], [50, 7, -100], 32], [38, [2.8, 1.5, 6], [22, 4, -100], 46], [39.4, [2.7, 1.3, 5.6], [12, 3, -100], 46], [41.4, [2.7, 1.3, 5.2], [12, 6, -100], 36], [42.7, [3.1, 1.9, 11], [6, 8, -90], 52], [T.end, [3.4, 6.2, 47], [2.6, 7, -20], 54]];
+  const TALL: readonly Key[] = [[0, [7.5, 4.2, 13], [-20, 11, -90], 60], [5.5, [6.4, 3.6, 10], [-4, 8, -90], 54], [11.4, [2, 2.1, 3.4], [10, 5.5, -120], 34], [17, [1.9, 2, 3.1], [12, 4, -120], 30], [20, [5, 13, 9], [14, 0, -110], 50], [22.8, [4.4, 9, 8], [10, -2, -80], 56], [24.6, [2.2, 1.7, 4.8], [12, 2.5, -100], 52], [26.4, [2.2, 1.6, 5.2], [6, 6, -100], 46], [28.4, [2.3, 1.6, 5.4], [14, 5.5, -100], 46],
+    [30.6, [2.3, 1.6, 5.6], [32, 6, -100], 48], [33, [2.3, 1.6, 5.8], [48, 7, -100], 44], [35.6, [2.3, 1.6, 6], [59, 9, -100], 40], [36.9, [2.3, 1.6, 6], [54, 9, -100], 44], [38, [2.3, 1.5, 6.4], [12, 4, -100], 58], [39.4, [2.2, 1.3, 6], [8, 4, -100], 58], [41.4, [2.2, 1.3, 5.6], [11, 8, -100], 48], [42.7, [2.6, 1.9, 11.5], [2, 11, -90], 62], [T.end, [2.9, 6.2, 48], [2.4, 10, -20], 64]];
+  const mix = (a: P, b: P, k: number): P => [lerp(a[0], b[0], k), lerp(a[1], b[1], k), lerp(a[2], b[2], k)];
+  const shot = (t: number, tall: boolean) => {
+    const keys = tall ? TALL : WIDE, n = keys.findIndex((k) => k[0] > t), i = n < 0 ? keys.length - 2 : n - 1, a = keys[i]!, b = keys[i + 1]!, k = i === keys.length - 2 ? Math.min(1, (t - a[0]) / (b[0] - a[0])) : over(t, a[0], b[0]);
+    const jolt = 0.3 * (t < T.felt ? 0 : Math.max(0, 1 - (t - T.felt) / 0.9)), [x, y, z] = mix(a[1], b[1], k);
+    return { from: [x, y + jolt * Math.sin(t * 52) + 0.07 * over(t, T.run, T.run + 0.5) * Math.sin(t * 15), z] as const, at: mix(a[2], b[2], k), fov: lerp(a[3], b[3], k) };
+  };
+  let tallNow = false;
+  const all = (t: number) => {
+    eye.set(...shot(t, tallNow).from); gaze.intensity = 0; shore.on(); person(t); dive(t); smack(t); grit(t);
+    if (t < T.run + 0.5) kit.lit([0, 0, -2], 14); else {
+      const z = YOU[2] + legs(t); kit.lit([2, 0, z], 26); gaze.position.set(5, beach(5, z + 9) + 4, z + 9); gaze.target.position.set(2, beach(2, z) + 1, z); gaze.intensity = 9 * over(t, T.run + 0.5, T.run + 1.2);
+    }
+    const rough = lerp(0.06, 0.12, over(t, T.bump, T.flat)) * (1 - 0.55 * over(t, T.flat, T.flat + 1) * (1 - over(t, T.out, T.out + 1))) + 0.1 * over(t, T.felt - 0.4, T.felt + 1.5); swell(t, rough); shine(turning(t), 1 - 0.7 * hit(t, LAMP[0], LAMP[2]) * (1 - over(t, T.run, T.run + 0.6)), 0.105);
+    const z = lerp(FAR + 6, -70, over(t, T.bump - 1, T.flat + 0.2)), hump = 6.5 * over(t, T.bump - 0.6, T.bump + 1.6) * (1 - over(t, T.flat - 0.9, T.flat + 0.6)); if (hump > 0.01) sea.swell(LANE, z, 22, hump);
+    if (t > T.sink + 1.3 && t < T.sink + 6) sea.ring(0, LANE, FAR, t - T.sink - 1.3, 30);
+    if (t > T.felt - 0.4) { const w = wave(t); sea.wall(w.z, 13, w.high, w.x, w.wide); inside(t); }
+    crack(t); sail(t, z);
+    if (t < T.sink + 2.2) two(t);
+    for (const b of beasts) b(t);
+  };
+  let from = 0;
+  const film: Pick<Film, "entrance"> = { entrance: [
+    5.5, // the lighthouse, and a scatter of dots
+    7.2, // one is quicker than the rest; it turns, and it is two
+    5.1, // they blink, and they sink
+    5.6, // a bump in the water, and the boats get out of its way
+    2.2, // gone
+    7.8, // further off: over it goes, low, like a dolphin; and there is more of it, further out; and more
+    3, // the end of it, as far as you can see, a little higher than the rest
+    1.9, // down; and a cloud, and the lamps going out one by one, nearer and nearer
+    3.7, // the wind, and you are sitting down; and there are two lights in the wave
+    6.2, // up, and you run
+  ].map((long): Take => { const at = from; from += long; return { cam: (_, s, tall) => { tallNow = tall; return shot(at + s, tall); }, act: (_, s) => all(at + s) }; }) };
   return { kit, film };
 }

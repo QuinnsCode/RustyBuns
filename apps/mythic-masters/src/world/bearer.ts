@@ -53,7 +53,8 @@ const TIME = { value: 0 };
 export const POOL_LIGHT = { value: 1 };
 /** What the Book's own bearer stands in when nobody else is there to tell them apart from: a dark red, fainter than a
  *  party's colours, which have friends to tell apart. */
-const BLOOD = -1, BLOOD_HEX = 0x8a0a10;
+const BLOOD = -1;
+export const BLOOD_HEX = 0x8a0a10;
 const hexOf = (i: number) => (i === BLOOD ? BLOOD_HEX : PALETTE[i]!);
 const hums = new Map<number, THREE.ShaderMaterial>();
 /** Colour `i`'s disc material, made once and shared by every disc that wears it. */

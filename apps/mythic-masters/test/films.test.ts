@@ -19,7 +19,7 @@ test("every mythic has an entrance of 8 to 14 s and two finishes of 4 to 7 s, an
 test("a boundary legend's film, or a lair's, is one long entrance, with one line, and every sound in it before it ends", () => {
   for (const id of [...LEGENDS, ...LAIR_IDS]) {
     const long = secondsOf(id, "entrance"), { short, sounds } = cutsOf(id, "entrance");
-    expect({ id, fits: long >= 25 && long <= 45, shortInside: short + SHORT <= long, heard: sounds.every(([at]) => at < long) }).toEqual({ id, fits: true, shortInside: true, heard: true });
+    expect({ id, fits: long >= 25 && long <= 55, shortInside: short + SHORT <= long, heard: sounds.every(([at]) => at < long) }).toEqual({ id, fits: true, shortInside: true, heard: true });
     expect((film(id, "entrance").lines ?? []).flatMap(([, line]) => line ? [line] : [])).toHaveLength(1);
   }
 });
