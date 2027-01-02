@@ -14,7 +14,7 @@ export type Vec = readonly [x: number, y: number, z: number];
 /** What a puff is: burning gas, a bare flash, a flak burst, the thin shell a big blast throws, venting air, or
  *  ground rock, which only the sun lights. */
 export const PUFF = { fire: 0, flash: 1, flak: 2, shell: 3, vent: 4, dust: 5 } as const;
-export type Puff = { at: Vec; vel?: Vec; born: number; life: number; from: number; to: number; kind: keyof typeof PUFF; heat?: number; tint?: THREE.ColorRepresentation; seed: number };
+export type Puff = { at: Vec; vel?: Vec; born: number; life: number; from: number; to: number; kind: keyof typeof PUFF; heat?: number; tint?: THREE.ColorRepresentation; seed: number; /** It carries its own air: it burns as long in a vacuum as anywhere. */ fed?: true };
 /** A line of light: a tracer, a bolt, a torpedo's plume or a spark. `drag` (1/s) slows a spark. */
 export type Streak = { at: Vec; vel: Vec; born: number; life: number; len: number; width: number; tint: THREE.ColorRepresentation; glow: number; drag?: number; /** Its whole length is there from the start: it is a line left hanging, and hasn't had to fly it. */ laid?: true };
 /** A piece of wreckage, tumbling, glowing at its torn edge until it cools. What shape it is comes from its size and seed
@@ -133,7 +133,7 @@ export class Fire {
   }
 
   puff(p: Puff) {
-    if (this.airless && (p.kind === "fire" || p.kind === "shell")) p = { ...p, life: p.kind === "fire" ? Math.min(2.6, p.life) * FIRE_KEPT : p.life * 0.42 };
+    if (this.airless && !p.fed && (p.kind === "fire" || p.kind === "shell")) p = { ...p, life: p.kind === "fire" ? Math.min(2.6, p.life) * FIRE_KEPT : p.life * 0.42 };
     const v = p.vel ?? [0, 0, 0];
     this.puffs.put({ aAt: [...p.at, p.seed], aVel: [...v, PUFF[p.kind]], aTime: [p.born, p.life, p.heat ?? 1, 0], aSize: [p.from, p.to], aTint: rgb(p.tint ?? 0xffffff) });
   }

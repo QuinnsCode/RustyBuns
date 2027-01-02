@@ -1,8 +1,11 @@
 // A film played as in a real vacuum: drives light only to change speed, and the rocks turn without coming out of place.
 import { expect, test } from "bun:test";
+import { bake } from "../src/cinema/bake.ts";
 import { FILMS } from "../src/cinema/films/index.ts";
+import { Fire, type Puff, type Vec } from "../src/cinema/fx.ts";
+import { HullModel } from "../src/cinema/hull.ts";
 import { turned } from "../src/cinema/rocks.ts";
-import { minds, poseOf, swung, thrustOf } from "../src/cinema/staging.ts";
+import { minds, poseOf, swung, thrustOf, type Volley } from "../src/cinema/staging.ts";
 import { headOf, HIS, TURNS } from "../src/cinema/watcher.ts";
 
 const film = FILMS["byrne"]!, who = (id: string) => film.actors.find((a) => a.id === id)!, every = (from: number, to: number) => Array.from({ length: Math.round((to - from) / 0.5) }, (_, i) => from + i * 0.5);
@@ -24,6 +27,25 @@ test("the drives never jump, and nobody burns and brakes at once", () => {
 });
 
 test("the Anselm never brakes while she runs", () => { for (const t of every(56, 91)) expect([t, thrustOf(who("anselm"), t).brake]).toEqual([t, 0]); });
+
+test("the line sails three lengths of the flagship apart, and nothing slows the Anselm once she is a wreck", () => {
+  const x = (id: string, t: number) => poseOf(who(id), t).x, line = ["vanguard", "anselm", "flagship", "vigil"];
+  for (const t of [0, 23, 50]) line.slice(1).forEach((id, i) => expect(Math.abs(x(line[i]!, t) - x(id, t)) / 470).toBeGreaterThan(2.8));
+  const fast = (t: number) => { const a = poseOf(who("anselm"), t), b = poseOf(who("anselm"), t + 1); return Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z); };
+  for (const t of every(92, 188)) expect(Math.abs(fast(t) - fast(92))).toBeLessThan(0.5);
+});
+
+test("a slug through plate burns nothing, and one through her mains runs fire along her that outlives a flash", () => {
+  const slugs = film.volleys!.filter((v) => v.gun === "sling" && "on" in v.to && v.to.on === "anselm");
+  expect([slugs.filter((v) => v.finds === "plate").length, slugs.filter((v) => typeof v.finds === "object").length]).toEqual([5, 4]);
+  const puffs: Puff[] = [], fire = new Fire(), lay = fire.puff.bind(fire); fire.puff = (p) => { puffs.push(p); lay(p); };
+  const actors = film.actors.map(({ breaks: _, ...a }) => a), hulls = new Map(actors.map((a) => [a.id, new HullModel(a.kind, false)])), half = (): Vec => [95, 20, 30];
+  const burns = (finds: NonNullable<Volley["finds"]>) => { puffs.length = 0; bake(fire, { ...film, actors, rocks: [], volleys: [{ ...slugs[0]!, finds }] }, hulls, half); return puffs.filter((p) => p.kind === "fire"); };
+  expect(burns("plate").length).toBe(0);
+  const lit = burns({ mains: -1 }), born = lit.map((p) => p.born);
+  expect(lit.every((p) => p.fed)).toBe(true);
+  expect(Math.max(...born) - Math.min(...born)).toBeGreaterThan(3);
+});
 
 test("each blow swings the Anselm slowly, her thrusters answer, and she stays on her path", () => {
   const hit = who("anselm"), { shoves = [], ...calm } = hit;

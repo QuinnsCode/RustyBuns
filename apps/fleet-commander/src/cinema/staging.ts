@@ -86,6 +86,9 @@ export interface Volley {
   via?: { at: Vec; fan: Vec };
   /** A `sling` that meets a shield drawn up strong enough in front: it stops there. */
   held?: boolean;
+  /** What its rounds go through inside her: bare `plate`, which runs molten and does not burn, or the `mains` to her guns (1, toward
+   *  the bow) or her drives (-1), which carry the fire along her from one place to the next. */
+  finds?: "plate" | { mains: 1 | -1 };
   /** They go past instead of striking. */
   miss?: boolean;
   /** A missile's nose (a breaching charge if left out), and the share of them shot down on the way. */

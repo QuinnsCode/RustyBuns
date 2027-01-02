@@ -19,10 +19,14 @@ const SLY: Way = [[-10, 2500, 20, CHANNEL], [10, 2440, 26, -3660], [23, 2400, 22
 /** Ours, by the second: which way they look (radians to the left of the line) and how fast they go. They gather way into the
  *  turn, have the front of the field ahead of them as it starts to go, and are still coming round as the last of it does. */
 const HEADS: Way = [[-10, 0, 12, 0], [TURN - 7, 0, 13, 0], [TURN, 0.03, 22, 0], [TURN + 7, 0.42, 34, 0], [TURN + 14, 0.8, 32, 0], [WIPE, 0.98, 26, 0], [WIPE + 12, 1.3, 18, 0], [WIPE + 24, 1.62, 12, 0], [WIPE + 38, 1.8, 7, 0], [188, 1.84, 5, 0], [240, 1.84, 5, 0]];
-const comes = (x0: number, y: number): Way => { const out: [number, number, number, number][] = []; let x = x0 - 120, z = 0; for (let t = -10; t <= 230; t += 1) { out.push([t, x, y, z]); const [yaw, fast] = along(HEADS, t + 0.5); x += Math.cos(yaw) * fast; z -= Math.sin(yaw) * fast; } return out; };
-const PATHS = { vanguard: comes(1240, 105), flagship: comes(-260, 135), vigil: comes(-900, 105) } as const;
-/** The Anselm: in line, and then she runs for it, up and over and hard across. */
-const RUN: Way = [[-10, 210, 105, 0], [0, 330, 105, 0], [40, 810, 105, 0], [56, 1002, 105, 0], [62, 1090, 108, 4], [66, 1190, 122, 34], [71, 1375, 152, 104], [77, 1610, 168, 118], [83, 1830, 140, 46], [88, 1980, 112, 10], [94, 2080, 96, 0], [120, 2300, 70, -20], [220, 2900, 20, -60]];
+/** `swing`: how much further round than the flagship a ship comes, so the two ends of the line bend in on the field. */
+const comes = (x0: number, y: number, swing = 1): Way => { const out: [number, number, number, number][] = []; let x = x0 - 120, z = 0; for (let t = -10; t <= 230; t += 1) { out.push([t, x, y, z]); const [turned, fast] = along(HEADS, t + 0.5), yaw = turned * swing; x += Math.cos(yaw) * fast; z -= Math.sin(yaw) * fast; } return out; };
+/** Three lengths of the flagship from each ship to the next: 1400. */
+const PATHS = { vanguard: comes(2540, 105, 1.3), flagship: comes(-260, 135), vigil: comes(-1660, 105, 0.8) } as const;
+/** The Anselm: in line, and then she runs for it, up and over and hard across. Nothing stops a wreck out here: from her last
+ *  blow she keeps the way she had, outward, and the line has to turn inside her. */
+const LOST = 88, WAY: Vec = [36, -3.5, 7.2], FROM: Vec = [2830, 133, 232];
+const RUN: Way = [[-10, 1020, 105, 0], [0, 1140, 105, 0], [40, 1620, 105, 0], [56, 1812, 105, 0], [62, 1902, 108, 4], [66, 2005, 122, 34], [71, 2200, 148, 100], [77, 2430, 164, 152], [83, 2650, 150.5, 196], ...[0, 4, 8, 16, 32, 64, 132].map((k) => [LOST + k, FROM[0] + WAY[0] * k, FROM[1] + WAY[1] * k, FROM[2] + WAY[2] * k] as const)];
 const at = (who: keyof typeof PATHS, t: number): Vec => along(PATHS[who], t);
 
 /** Ice is not one thing: clear blue, white, dirty, and rock full of iron. */
@@ -48,13 +52,15 @@ const DOWNS = [
 ] as const;
 
 /** When she throws, where along the Anselm it goes in, and what she throws toward: past the ice, and it bends round behind it. The last is for the flagship. */
-type Throw = readonly [at: number, x: number, off: Vec, on?: "flagship"];
+type Throw = readonly [at: number, x: number, off: Vec, finds?: Volley["finds"], on?: "flagship"];
+/** What she is after is what runs along inside the Anselm: some go through plate, and some find the power to her guns or her drives. */
+const GUNS = { mains: 1 } as const, DRIVES = { mains: -1 } as const;
 const WIDE: Vec = [900, 420, 1700], BACK: Vec = [-2300, 520, 1500];
-const THROWS: readonly Throw[] = [[40, -0.3, WIDE], [66, 0.12, BACK], [70.2, 0.1, BACK], [73, 0.14, WIDE], [76.4, 0.1, WIDE], [79.7, 0.12, WIDE], [81.9, 0.1, WIDE], [83.6, 0.2, WIDE], [87.2, 0, WIDE], [118.4, 1.95, WIDE, "flagship"]];
+const THROWS: readonly Throw[] = [[40, -0.3, WIDE, "plate"], [66, 0.12, BACK, "plate"], [70.2, 0.1, BACK, GUNS], [73, 0.14, WIDE, "plate"], [76.4, 0.1, WIDE, DRIVES], [79.7, 0.12, WIDE, "plate"], [81.9, 0.1, WIDE, GUNS], [83.6, 0.2, WIDE, "plate"], [87.2, 0, WIDE, DRIVES], [118.4, 1.95, WIDE, undefined, "flagship"]];
 const EACH = 0.16, SWINGS = 0.34;
-const sent = ([t, x, off, on = undefined]: Throw) => {
+const sent = ([t, x, off, finds, on]: Throw) => {
   const me = along(SLY, t), via: Vec = [me[0] + off[0], me[1] + off[1], me[2] + off[2]], d = [via[0] - me[0], via[2] - me[2]] as const, turn = off[0] < 0 ? 1 : -1, n = EACH * SWINGS * turn;
-  return { t, x, on, me, at: via, turn, yaw: Math.atan2(d[1], d[0]), rise: off[1] / Math.hypot(...d), fan: [-d[1] * n, 0, d[0] * n] as Vec };
+  return { t, x, on, finds, me, at: via, turn, yaw: Math.atan2(d[1], d[0]), rise: off[1] / Math.hypot(...d), fan: [-d[1] * n, 0, d[0] * n] as Vec };
 };
 /** Her gun is the ship, so she aims by turning all of herself. Seen from close, it is a dance: she winds up, comes round
  *  slowly, sweeps through the throw and lets the sweep carry her on. */
@@ -78,7 +84,7 @@ const NOSE: Way = (() => {
 /** Nothing else in the way of a hull, a slug or a lens. */
 const struck = (s: ReturnType<typeof sent>) => (s.on ? at("flagship", s.t + 3.6) : along(RUN, s.t + 3.9));
 const LANES: Lane[] = [
-  { along: SLY.map(([, x, y, z]) => [x, y, z]), r: 135 }, { along: [[-1900, 110, 0], [3400, 110, 0]], r: 420 }, ...Object.values(PATHS).map((p): Lane => ({ along: p.filter(([t]) => t > TURN).map(([, x, y, z]) => [x, y, z]), r: 260 })),
+  { along: SLY.map(([, x, y, z]) => [x, y, z]), r: 135 }, { along: [[-2600, 110, 0], [4300, 110, 0]], r: 420 }, { along: RUN.map(([, x, y, z]) => [x, y, z]), r: 200 }, ...Object.values(PATHS).map((p): Lane => ({ along: p.filter(([t]) => t > TURN).map(([, x, y, z]) => [x, y, z]), r: 260 })),
   ...THROWS.map(sent).map((s): Lane => ({ along: Array.from({ length: 13 }, (_, i) => bow(s.me, s.at, struck(s), i / 12)), r: 46 })), ...[164, 168, 172, 178, 184].map((t): Lane => ({ along: [at("flagship", t), along(SLY, t)], r: 70 })), ...DOWNS.map(({ rock }): Lane => ({ along: [[rock.at[0], 120, -700], rock.at], r: 40 })),
   { along: [[300, 40, -4590], [-900, 60, -4760]], r: 150 }, { along: [[60, 110, -4330], [300, 40, -4590]], r: 60 },
   // The lens that runs ahead of her as she comes out.
@@ -109,24 +115,25 @@ const lifted = PEAKS.findIndex((r) => r.r > 265 && Math.hypot(r.at[0] - 850, r.a
 const ICE = [...PEAKS, ...LOOSE].map((r, i) => swept(i === lifted ? { ...r, at: [r.at[0], r.at[1] + 175, r.at[2]] } : r));
 
 /** Three slugs down one swing, each let go a little further round it, and all of them come in at one place. */
-const sling = (s: ReturnType<typeof sent>): Volley => ({ from: { on: "eel", where: [0.2, 0.6, 0] }, to: s.on ? { on: s.on, where: [s.x, 0.1, 0] } : { on: "anselm", where: [s.x, 0.05, -0.5] }, gun: "sling", side: "rim", start: s.t, end: s.t + EACH * 2.1, every: EACH, spread: [1.5, 1, 1], size: s.on ? 1.6 : 0.5, held: Boolean(s.on), via: { at: s.at, fan: s.fan } });
-/** How dark the side away from the sun is: 0 is the old blue light, 1 is one sun and nearly black. */
-export const SHADE = 1;
+const sling = (s: ReturnType<typeof sent>): Volley => ({ from: { on: "eel", where: [0.2, 0.6, 0] }, to: s.on ? { on: s.on, where: [s.x, 0.1, 0] } : { on: "anselm", where: [s.x, 0.05, -0.5] }, gun: "sling", side: "rim", start: s.t, end: s.t + EACH * 2.1, every: EACH, spread: [1.5, 1, 1], size: s.on ? 1.6 : 0.5, held: Boolean(s.on), ...(s.finds && { finds: s.finds }), via: { at: s.at, fan: s.fan } });
+/** How dark the side away from the sun is: 1 is one sun and nearly black, as it would be. The owner's rule for the games holds
+ *  here too: cheat the light just enough that everything can be seen. Only its strength is cheated, never its grey. */
+export const SHADE = 0.45;
 /** What turns heads on the bridge (the first wake in the ring, the Anselm coming apart, the sniper's end), and the orders the crew bend to: "Keep formation tight!" and "Destroy the field". */
 const STIRS = [{ at: 53.5, across: -1.2 }, { at: ENDS + 1.2, across: -0.1 }, { at: GONE + 1.6, across: 0 }], ORDERS = [94.9, 105.6];
 /** What each throw at the Anselm does to her as it goes through: she swings away from the blow and leans over, a little
  *  further each time, and a little longer before her thrusters have her back. The blows land ahead of her middle. */
-const SHOVES = THROWS.flatMap((thrown, i) => { if (thrown[3]) return []; const s = sent(thrown); const hard = 0.022 + i * 0.005; return [{ at: s.t + bowed(s.me, s.at, struck(s)) / 1000 + EACH, by: [-hard, hard * 0.25, hard * 1.6] as Vec, over: 2.6 + i * 0.35 }]; });
+const SHOVES = THROWS.flatMap((thrown, i) => { if (thrown[4]) return []; const s = sent(thrown); const hard = 0.022 + i * 0.005; return [{ at: s.t + bowed(s.me, s.at, struck(s)) / 1000 + EACH, by: [-hard, hard * 0.25, hard * 1.6] as Vec, over: 2.6 + i * 0.35 }]; });
 /** Held on one spot of her, from the front of the flagship, however she turns. */
 const SPOT = 0.12;
 const beam = (start: number, end: number, from: number): Volley => ({ from: { on: "flagship", where: [0.5, 0.3, from] }, to: { on: "eel", where: [SPOT, 0.2, 0.4] }, gun: "phase", side: "navy", start, end, every: 1, size: 1.1 });
-const rod = (lands: number, x: number, on: "flagship" | "vigil" = "flagship"): Volley => ({ from: { on, where: [0.6, 0.45, 0.2] }, to: { on: "eel", where: [x, 0.05, 0] }, gun: "ballista", side: "navy", size: 2, fast: 2300, start: lands - 0.8, end: lands - 0.79, every: 9, spread: [4, 3, 3] });
+const rod = (lands: number, x: number, finds: NonNullable<Volley["finds"]>, on: "flagship" | "vigil"): Volley => ({ finds, from: { on, where: [0.6, 0.45, 0.2] }, to: { on: "eel", where: [x, 0.05, 0] }, gun: "ballista", side: "navy", size: 2, fast: 2300, start: lands - 0.8, end: lands - 0.79, every: 9, spread: [4, 3, 3] });
 /** When the slugs thrown at the flagship get to her. */
 const HELD = 122;
 const lost = { shield: { until: 1e4 } };
 const FIELD = [2100, 30, -2700] as const, seeks = (from: number) => [{ from, to: TURN + 6, at: FIELD, bright: 0.45 }, { from: 150, to: 183, at: { on: "eel" }, bright: 0.35 }];
 export const byrne: Staging = {
-  sky: { deep: "#04070c", dust: "#1d2c3a", glow: "#0d1c28", sun: [-0.78, 0.36, 0.3], sunTint: "#e6f2ff", sunSize: 0.9, fill: 0.4 - 0.35 * SHADE, around: 1.6 - SHADE, ...(SHADE && { thrown: { tint: "#9fb4c4", k: 0.9 - 0.6 * SHADE } }) },
+  sky: { deep: "#04070c", dust: "#1d2c3a", glow: "#0d1c28", sun: [-0.78, 0.36, 0.3], sunTint: "#e6f2ff", sunSize: 0.9, fill: 0.4 - 0.35 * SHADE, around: 1.6 - SHADE, thrown: { tint: "#9fb4c4", k: 0.9 - 0.6 * SHADE } },
   world: { at: [7000, 0, -21000], r: 8300, land: "#4a5c6a", sea: "#2c4458", air: "#6f9cc4", seed: 8.1, shine: 0.12, ring: { inner: 10600, outer: 36000, tint: "#64798a" } },
   grade: { exposure: 1.1, dark: "#1f3a52", light: "#f0f6ff", bleach: 0.24 }, hand: 0.05, still: true, vacuum: true, adrift: [0.24, 0, 0.03], ice: true, rocks: ICE, dust: { y: 0, thick: 20, tint: "#b9d2e4", cover: 0.26 },
   actors: [
@@ -147,7 +154,7 @@ export const byrne: Staging = {
     ...THROWS.map((s) => sling(sent(s))), { ...sling({ ...sent(THROWS[0]!), t: 900 }), from: { on: "other", where: [0.2, 0.6, 0] }, to: { on: "vanguard" } },
     ...DOWNS.flatMap((d) => d.volleys),
     beam(164.5, DOWN + 0.8, 0.27), beam(166, DOWN + 0.8, -0.27),
-    ...[175.4, 176.4, 177.4, 178.3, 179.8, 181.2, 182.6].map((t, i) => rod(t, [0.12, 0.05, 0.2, -0.1, 0.3, -0.3, 0.1][i]!, i % 3 === 2 ? "vigil" : "flagship")),
+    ...[175.4, 176.4, 177.4, 178.3, 179.8, 181.2, 182.6].map((t, i) => rod(t, [0.12, 0.05, 0.2, -0.1, 0.3, -0.3, 0.1][i]!, i === 1 ? GUNS : i === 4 ? DRIVES : "plate", i % 3 === 2 ? "vigil" : "flagship")),
   ],
   bridge: ([[10, 23], [52, 61], [92, 107], [185, 194]] as const).map(([from, to]) => ({ from, to, tall: 1.35, side: -0.82, who: "cast.recruit", ahead: 0.3, others: [{ who: "cast.admiral", side: 0.62, ahead: 0.9 }, { who: "cast.flagcaptain", side: 1.5, ahead: 0.5 }], stirs: STIRS, orders: ORDERS })),
 };
