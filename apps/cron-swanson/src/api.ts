@@ -7,14 +7,16 @@ import { Cadence } from "./bacron.ts";
 const Remind = obj({ kind: oneOf(["remind"]) });
 const Webhook = obj({ kind: oneOf(["webhook"]), url: str(2000, { re: /^https?:\/\/\S+$/ }), method: oneOf(["POST", "GET"], "POST") });
 const Elsewhere = obj({ kind: oneOf(["elsewhere"]), by: str(60, { re: /\S/ }) });
+/** Runs the checked-in script of this name (gates.ts GATES) and wakes an office worker when it prints something. */
+const Gate = obj({ kind: oneOf(["gate"]), script: str(40, { re: /^[a-z][a-z0-9-]*$/ }) });
 /**
  * What a job does when it fires: shows up as a reminder in the feed, calls a URL (and still shows up), or nothing
  * here because something else runs it (a Cloudflare cron trigger): it sits in its lane with its next run, no runs.
  */
-type Action = Of<typeof Remind> | Of<typeof Webhook> | Of<typeof Elsewhere>;
+type Action = Of<typeof Remind> | Of<typeof Webhook> | Of<typeof Elsewhere> | Of<typeof Gate>;
 const Action: Guard<Action> = (v) => {
-  const { kind } = obj({ kind: oneOf(["remind", "webhook", "elsewhere"]) })(v);
-  return kind === "webhook" ? Webhook(v) : kind === "elsewhere" ? Elsewhere(v) : Remind(v);
+  const { kind } = obj({ kind: oneOf(["remind", "webhook", "elsewhere", "gate"]) })(v);
+  return kind === "webhook" ? Webhook(v) : kind === "elsewhere" ? Elsewhere(v) : kind === "gate" ? Gate(v) : Remind(v);
 };
 
 const Tag: Guard<string> = (v) => {
@@ -53,7 +55,8 @@ const KEY = str(80, { re: /^\S(?:.*\S)?$/ });
 export const Job = obj({ ...INPUT, id: str(40), key: str(80, { min: 0, dflt: "" }), createdAt: TIME, updatedAt: TIME, anchor: TIME, nextAt: nul(TIME) });
 export type Job = Of<typeof Job>;
 
-const STATUSES = ["ok", "failed", "reminded"] as const;
+/** A gate is ok when its script printed nothing, woke when it told someone, skipped when the Mac wasn't charging. */
+const STATUSES = ["ok", "failed", "reminded", "woke", "skipped"] as const;
 
 /** One firing: when it was due, when it went, and what came back. Drift is firedAt - scheduledAt. */
 export const Run = obj({

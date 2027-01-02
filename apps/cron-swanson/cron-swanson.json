@@ -1,0 +1,9 @@
+// Cron Swanson's own jobs. Nothing sends this by itself: see "Gates" in the README.
+{
+  "app": "cron-swanson",
+  "jobs": [
+    // How often: change `minutes` (720 is every 12 hours).
+    { "key": "vitamins", "name": "Vitamins", "why": "Catch bloat, test swelling and issue creep while they're small", "tags": ["repo"],
+      "cadence": { "kind": "every", "minutes": 720 }, "action": { "kind": "gate", "script": "vitamins" } }
+  ]
+}

@@ -2239,7 +2239,7 @@ A story opens when you reach its part of the trail. A gold mark on the map shows
 
 ### People and odd things on the road
 
-In Mythic Masters, three con artists called the Second Opinion wait for you once in every region. In the first one, they turn up as soon as you win a fight. One says the Earth is hollow, one says it is flat, and one says there is no Earth. They want the Book for their show. Between the stones you also find 42 chance meetings, and your answers come back to you later on the road.
+In Mythic Masters, three con artists called the Second Opinion wait for you once in every region. In the first one, they turn up as soon as you win a fight. One says the Earth is hollow, one says it is flat, and one says there is no Earth. They want the Book for their show. The three look different, dress up for each show, and move and turn to look at you. Between the stones you also find 42 chance meetings, and your answers come back to you later on the road.
 
 <details><summary>More</summary>
 
@@ -2616,12 +2616,12 @@ On every Qollab Studio page the logo at the top left opens that app's menu. It n
 
 ### The studio room shows one thing at a time; the logo holds the menus
 
-In the studio room, walking around shows only the Qollab logo at the top left, the faces of who is here and your You chip at the top right, and one prompt at the bottom ("E or click: sit at the bass synth"). Press the logo to open one panel with everything else, in two tabs. **Studio** has this room's tools (Add, Sources, Mixer, Decks, Mic, Guitar), then Keep that and Record. **Apps** has every app under its heading, and the remotes. The Green Room, Search and Keys stay along the bottom. Esc or a click on the room closes it. Sit at an instrument and a small dock comes up at the bottom with the instrument's name, your mic and guitar, the instrument's own button and Keep that / Record. Stand up and it goes. While someone else is at an instrument, or has a mic or guitar in, the dock stays up as you walk, with just Record and Keep that.
+In the studio room, walking around shows only the Qollab logo at the top left, the faces of who is here and your You chip at the top right, and one prompt at the bottom ("E or click: sit at the bass synth"). Press the logo to open one panel over the room. On top is a row for this room: Add, Decks, Mixer, Invite, and Room setup if the room is yours. Under it is every app, on the same coloured plates as the Green Room, with your studio, your pinned places and the remotes, so any app is one press away. The **Studio** tab has the rest: Sources, Pause, Keep that and Record. The Green Room, Search and Keys stay along the bottom. Esc or a click on the room closes it. Sit at an instrument and a small dock comes up at the bottom with the instrument's name, your mic and guitar, the instrument's own button and Keep that / Record. Stand up and it goes. While someone else is at an instrument, or has a mic or guitar in, the dock stays up as you walk, with just Record and Keep that.
 
 <details><summary>More</summary>
 
 - The room clock is hidden until the last 15 minutes, then shows at the top in clay. The key hints show on your first visit only; after that they are behind `?`. A status line fades 4 seconds after it changes. The account is in You > Character, sign-out too, so your name shows once.
-- The logo menu's Apps tab is the Green Room's sidebar: the same rows from `apps/fm-daw/src/app-column.ts`, in the order you arranged them there, with the app you're in marked.
+- Over a 3D room (the studio, the lobby, the gear room) the logo menu's Apps tab is the Green Room's plates (`apps/fm-daw/src/plate.ts`); on every other page it is the Green Room's sidebar (`apps/fm-daw/src/app-column.ts`). Both are in the order you arranged there, with the app you're in marked.
 - The logo menu is in `src/shell.ts`; `mountShell({ menu })` also folds the page's search, tools and sound into it, as the studio, the gear room and QDAW do. QDAW is one slim row with Play, Rec, BPM, Bars and All off, and Master is in its menu. `src/studio/curate.ts` moves the room's own buttons into the menu and the dock. `qjam.screen()` reads it; `test/studio-screen.test.ts` walks, opens the menu, sits and stands at a phone's, a tablet's and a laptop's size.
 
 </details>

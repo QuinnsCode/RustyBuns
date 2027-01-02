@@ -71,7 +71,7 @@ export async function exportFor(env: Env, handle: string) {
     cuts: await all(env, "SELECT * FROM cuts WHERE by = ?", handle),
     deploys: await all(env, "SELECT owner, repo, stage, trigger, status, commit_hash, url, at FROM deploys WHERE by = ?", handle),
     agent_runs: await all(env, "SELECT r.owner, r.repo, r.path, r.harness, r.task, r.model, r.status, r.started FROM agent_runs r JOIN repos o ON o.owner = r.owner AND o.name = r.repo WHERE o.owner = ?", handle),
-    api_tokens: await all(env, "SELECT label, scope, last4, created_at, expires_at, last_used_at FROM api_tokens WHERE name = ? AND grant_id IS NULL", handle),
+    api_tokens: await all(env, "SELECT label, scope, last4, created_at, expires_at, last_used_at, game_said FROM api_tokens WHERE name = ? AND grant_id IS NULL", handle),
     connected_apps: await all(env, "SELECT client_name, scope, created_at, last_used_at FROM oauth_grants WHERE name = ?", handle),
     // The security audit log (audit.ts): what you did, and what was done in your repos.
     audit: await all(env, "SELECT at, actor, via, token, action, owner, repo, target, detail, country FROM audit WHERE actor = ? OR owner = ? ORDER BY id", handle, handle),

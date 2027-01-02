@@ -4,11 +4,12 @@
 // the same things inside `a && b`, `$(...)`, `FOO=1 env`, `git -C dir push`, and Read/Grep paths.
 // A speed bump, not a sandbox: a script the agent writes can still read a file. Exit 2 blocks the
 // call and shows stderr to the agent.
-import { closeSync, openSync, readFileSync, readSync } from "node:fs";
+import { closeSync, openSync, readFileSync, readSync, realpathSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, relative, resolve } from "node:path";
 import { valveFile, valveOf } from "../../scripts/remote-ci.ts";
 import { blockers } from "../../scripts/after-line.ts";
+import { smallCopy } from "./small-image.ts";
 import { firstTry, hireTask, thin } from "./thin-hire.ts";
 import { type Of, arr, maybe, obj, opt, or, raw, rec, str } from "../../packages/util/src/guard.ts";
 
@@ -399,8 +400,9 @@ export function wideRead(cmd: string, cwd: string, root: string, linesOf: (abs: 
 }
 
 // The image valve (#8087): an agent reading a PNG or JPEG pays for every pixel up to the model's own limit, and 72% of
-// the images read in Blender and 3D sessions had a long edge over 1,024 px. Turn a big one away with the command that
-// makes a smaller copy to read instead; the file itself, and anything people see in a PR, stays full size.
+// the images read in Blender and 3D sessions had a long edge over 1,024 px. The Read of a big one is pointed at a smaller
+// copy (small-image.ts), or turned away with the command that makes one where no copy can go; the file itself, and
+// anything people see in a PR, stays full size.
 export const IMAGE_CAP = 1024;
 /** Width and height from a PNG's IHDR or a JPEG's start-of-frame, or null for anything else. */
 export function imageSize(head: Uint8Array): { w: number; h: number } | null {
@@ -570,15 +572,24 @@ if (import.meta.main) {
     const pr = /\bgh\b[^|;&]*\bpr\s+create\b/.test(cmd) ? prCreate(cmd, cwd, preflightStamp) : null;
     if (pr) { console.error(`Blocked by .claude/hooks/guard.ts: ${pr}.`); process.exit(2); }
   }
-  // a judge (apps/mythic-masters/scripts/judge-loop.ts) may Read and nothing else, so it can't make the smaller copy:
-  // it reads full size, because a shrunk sheet changes its verdict (#8091: 1,600 px said worse 4 of 4, 1,024 px better 4 of 4)
-  const readPath = input.tool_name === "Read" && Bun.env.RUSTYBUNS_FULL_IMAGES !== "1" ? input.tool_input?.file_path : undefined;
-  const img = typeof readPath === "string" ? bigImage(readPath, input.cwd ?? process.cwd()) : null;
-  if (img) { console.error(`Blocked by .claude/hooks/guard.ts: ${img}.`); process.exit(2); }
   const why = check(input);
   if (why) {
     console.error(`Blocked by .claude/hooks/guard.ts: ${why}. Secrets stay in 1Password and resolve through varlock at deploy; read .env.schema for names. main, tags, rulesets and release workflows are the owner's. See AGENTS.md "Secrets and pushes".`);
     process.exit(2);
+  }
+  // a judge (apps/mythic-masters/scripts/judge-loop.ts) reads full size, because a shrunk sheet changes its verdict
+  // (#8091: 1,600 px said worse 4 of 4, 1,024 px better 4 of 4)
+  const readPath = input.tool_name === "Read" && Bun.env.RUSTYBUNS_FULL_IMAGES !== "1" ? input.tool_input?.file_path : undefined;
+  const cwd = input.cwd ?? process.cwd();
+  const img = typeof readPath === "string" ? bigImage(readPath, cwd) : null;
+  if (img && typeof readPath === "string") {
+    // where the file really is: a link's own folder says nothing about what it leads to
+    const abs = realpathSync(resolve(cwd, atHome(readPath)));
+    const copy = secretPath(abs) ? null : await smallCopy(abs, IMAGE_CAP);
+    if (!copy) { console.error(`Blocked by .claude/hooks/guard.ts: ${img}.`); process.exit(2); }
+    const was = imageSize(headOf(abs)), now = imageSize(headOf(copy));
+    const note = `The image valve: ${readPath} is ${was?.w}x${was?.h}, so this Read shows a ${now?.w}x${now?.h} copy (${copy}). The original is unchanged. For fine detail, crop the original (\`sips -c <h> <w>\`) and Read the crop.`;
+    console.log(JSON.stringify({ hookSpecificOutput: { hookEventName: "PreToolUse", updatedInput: { ...input.tool_input, file_path: copy }, additionalContext: note } }));
   }
   // steer's call on a hire, as a line beside it (#6201): advice only, it never holds the hire, and any failure leaves it out
   if (hire) {

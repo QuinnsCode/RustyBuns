@@ -25,12 +25,13 @@ export function conductorHooks(js: string) {
   // the list's rows see the floor's workers, for what a conductor oversees
   const view = "    const view = { pulls: floor.github.pulls.items, tasks: floor.queue.state().tasks, pullsOf: (id) => ctx.floors.get(id)?.github.pulls.items };\n";
   js = once(js, rel, view, view.replace(" };\n", ", workers: floor.workers.list() };\n"));
-  // the hire limit says which desks could be freed
+  // the hire limit says which desks could be freed. floorGuardHooks ran first and ends both refusals with the kept task
+  // (#8686), so only the message itself is the anchor (#8705)
   const desks = "__rbC.deskLine(floor.workers.list(), (x) => floor.landed(x), notLeaving)";
-  const full = "        return send(res, 409, { error: 'Every desk and bean bag is taken: send someone home first' });\n";
-  js = once(js, rel, full, `        return send(res, 409, { error: \`Every desk and bean bag is taken: send someone home first. \${${desks}}\` });\n`);
-  const spawned = "    if (typeof r === 'string')\n        return send(res, 400, { error: r });\n";
-  js = once(js, rel, spawned, `    if (typeof r === 'string')\n        return send(res, 400, { error: floor.workers.capacity?.full() ? \`\${r}. \${${desks}}\` : r });\n`);
+  const full = "'Every desk and bean bag is taken: send someone home first'";
+  js = once(js, rel, full, `\`Every desk and bean bag is taken: send someone home first. \${${desks}}\``);
+  const spawned = "    if (typeof r === 'string')\n        return send(res, 400, { error: r";
+  js = once(js, rel, spawned, `    if (typeof r === 'string')\n        return send(res, 400, { error: (floor.workers.capacity?.full() ? \`\${r}. \${${desks}}\` : r)`);
   return IMPORT("../") + js;
 }
 

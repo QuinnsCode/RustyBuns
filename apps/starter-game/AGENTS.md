@@ -10,6 +10,7 @@ Asked for a whole new game, get the smallest version that plays on screen first,
 | --- | --- |
 | the rules, speeds, lives, what falls | `src/game.ts`: plain data and one `step(world, dt, aim)`. No page or drawing in it. Start here |
 | how it looks, and the mouse, touch and keys | `src/main.ts`: `draw()` is the picture |
+| the place behind it: the hour, the houses and trees | `content/world.json` says what stands where; `src/scene.ts` draws it. The person moves these themselves in their World panel, so read the file again before you save it |
 | the words on the menu | `content/first-screen.json`. `data-copy="play"` in `index.html` shows its `play`, so a new word is a new line there and an element that names it |
 | words during a round | `src/main.ts`, with the drawing |
 | the page around it | `src/style.css`, `index.html` |
@@ -20,7 +21,7 @@ Asked for a whole new game, get the smallest version that plays on screen first,
 
 `window.starterGame` is how you look at the running game without a screenshot. `state()` says what is on screen
 (phase, score, lives, stars), `start()` begins a round, `aim(x)` sends the basket towards x (0 to 400), at the speed `step()`
-allows. With the repo on your own machine, `bun install`, then `bun run dev` shows it and `bun test` plays a round.
+allows. While the game plays from its repo, `play-now` gives you that `state()` and any error from the person's screen. With the repo on your own machine, `bun install`, then `bun run dev` shows it and `bun test` plays a round.
 
 ## Keep these true
 
@@ -29,7 +30,7 @@ allows. With the repo on your own machine, `bun install`, then `bun run dev` sho
 - When the rules or the controls change, so do the menu's words, the `_state` command's description at the end of
   `src/main.ts`, and the rules in `README.md`.
 - `index.html` keeps the ids `goal`, `desktop`, `phone` and `play`: the how-to-play command reads them.
-- A best score is kept on the player's account. If new rules make old scores mean nothing, ask before you drop them.
+- A best score is kept on the player's account, and the higher one wins. Where fewer is better, like golf, set `FEWER_IS_BETTER` in `src/game.ts`. If new rules make old scores mean nothing, ask before you drop them.
 - In `step()`, random numbers come from `world.rand`, never `Math.random`, so a round can be played again the same.
 - The page runs `step()` in steady steps of a sixtieth of a second (`advance`), so every screen plays the same round. Multiply all
   that moves by `dt`. `draw()` adds the bit of time since the last step (`since`), so new moving things look smooth too.

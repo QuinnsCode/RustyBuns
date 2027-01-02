@@ -3,6 +3,7 @@
 // for two seconds, and the Mac ran flat; and a weak charger can be in while the charge still falls. So only what
 // `pmset -g batt` says about the flow of power counts.
 //   await stopWhenFlat("the builder");   // a long job's first line
+//   bun scripts/battery.ts               exits 125 and says why while this Mac drains (the builder's nightly sweep asks)
 import { execFile } from "node:child_process";
 
 /** At this percent or less and not charging, everything stops. */
@@ -25,7 +26,11 @@ export function battery(pmset: string): Battery {
 export const readBattery = () => new Promise<Battery>((done) =>
   execFile("pmset", ["-g", "batt"], { timeout: 5000 }, (_err, out) => done(battery(String(out ?? "")))));
 
-export const flat = (b: Battery) => (!b.onPower || !!b.weak) && b.pct <= STOP_PCT;
+/** On battery, or a cable is in and the battery still isn't charging. */
+export const draining = (b: Battery) => !b.onPower || !!b.weak;
+/** How it drains, in pmset's own words when a cable is in. */
+export const drainWhy = (b: Battery) => b.onPower ? `at ${b.pct}%, AC attached; not charging` : `on battery at ${b.pct}%`;
+export const flat = (b: Battery) => draining(b) && b.pct <= STOP_PCT;
 
 /** Everything `pid` started, and what that started. */
 async function below(pid: number): Promise<number[]> {
@@ -67,4 +72,9 @@ export async function stopWhenFlat(job: string, everyMs = LOOK_MS) {
     await endSelf();
   }, everyMs);
   timer.unref();
+}
+
+if (import.meta.main) {
+  const b = await readBattery();
+  if (draining(b)) { console.log(`this Mac is ${drainWhy(b)}`); process.exit(NOT_RUN); }
 }

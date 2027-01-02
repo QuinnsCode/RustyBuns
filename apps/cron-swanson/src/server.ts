@@ -6,7 +6,8 @@ import { getJson, parseJson, privateJson } from "@rustybuns/util/http";
 import type { Claims } from "@rustybuns/util/token";
 import { next } from "./bacron.ts";
 import { AppJobs, AppName, Declared, JobInput, NOT_OWNER, SIGN_IN, Snooze, TimerInput, type Job, type JobsReply, type SyncReply, type Timer, type TimersReply } from "./api.ts";
-import { fire, deliver, type Deliver } from "./ticker.ts";
+import { GATES } from "./gates.ts";
+import { fire, deliver, GATES_OFF, type Deliver } from "./ticker.ts";
 import type { Store } from "./store.ts";
 import { turn } from "./timers.ts";
 import { sameToken, ticket } from "./live.ts";
@@ -27,6 +28,8 @@ export interface Options {
   token?: string;
   owner?: Owner;
   send?: Deliver; now?: () => number;
+  /** Gates run here (gates.ts). Otherwise a job that is one is refused. */
+  gates?: boolean;
   /** The relay's socket URL the page should hold (wss://.../live), or none to poll each minute. */
   live?: string;
   /** Called after anything a page shows changed: the nudge to the relay. */
@@ -78,6 +81,16 @@ async function body<T>(req: Request, guard: Guard<T>): Promise<T | Response> {
     if (e instanceof Bad) return refuse(e.message, 400);
     throw e;
   }
+}
+
+/** Why these jobs are refused: a gate where gates are off, or one that names a script that isn't checked in. */
+function shutGate(jobs: Pick<Job, "action">[], on = false): Response | null {
+  for (const { action: a } of jobs) {
+    if (a.kind !== "gate") continue;
+    if (!on) return refuse(GATES_OFF, 403);
+    if (!GATES.has(a.script)) return refuse(`action.script: one of ${[...GATES.keys()].join(", ")}`, 400);
+  }
+  return null;
 }
 
 /** A job's next run from `now`, or none while it's paused. */
@@ -144,6 +157,8 @@ function route(store: Store, o: Options, now: () => number, send: Deliver): (req
     if (path === "/api/jobs" && req.method === "POST") {
       const input = await body(req, JobInput);
       if (input instanceof Response) return input;
+      const no = shutGate([input], o.gates);
+      if (no) return no;
       const t = now();
       const job = plan({ ...input, id: crypto.randomUUID(), key: "", createdAt: t, updatedAt: t, anchor: t, nextAt: null }, t);
       store.put(job);
@@ -194,7 +209,7 @@ function route(store: Store, o: Options, now: () => number, send: Deliver): (req
       const input = await body(req, AppJobs);
       if (input instanceof Response) return input;
       if (new Set(input.jobs.map((d) => d.key)).size < input.jobs.length) return refuse("jobs: each key once", 400);
-      return privateJson(sync(store, app, input.jobs, now()));
+      return shutGate(input.jobs, o.gates) ?? privateJson(sync(store, app, input.jobs, now()));
     }
 
     const m = /^\/api\/jobs\/([\w-]{1,40})(\/run|\/runs)?$/.exec(path);
@@ -210,6 +225,8 @@ function route(store: Store, o: Options, now: () => number, send: Deliver): (req
     if (req.method === "PUT") {
       const input = await body(req, JobInput);
       if (input instanceof Response) return input;
+      const no = shutGate([input], o.gates);
+      if (no) return no;
       const t = now();
       // A new cadence starts its "every" count again; a rename or a pause doesn't.
       const anchor = JSON.stringify(input.cadence) === JSON.stringify(job.cadence) ? job.anchor : t;

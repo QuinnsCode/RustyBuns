@@ -19,7 +19,7 @@ per person. Everyone of a rank looks the same.
 
 | Duskwing | Lumidian |
 | --- | --- |
-| `uni.navy.state` (the Director only) | `uni.rim.speaker` (the Speaker only) |
+| `uni.navy.state` (the Director only) | `uni.rim.speaker` (the Vox only) |
 | `uni.navy.flag` (admirals) | `uni.rim.captain` |
 | `uni.navy.command`; your career: `uni.navy.recruit`, `uni.navy.engineer`, `uni.navy.blackwing` | `uni.rim.mate` |
 | `uni.navy.officer` (with `dept`: tactical, comms, helm, sensors) | `uni.rim.crew` |
