@@ -21,7 +21,7 @@
 //   GET  /api/cuts/:id/share        a page for link previews (og:image), sending people on to the cut
 
 import { checkEnv, runDirs, sandboxUser, spawnAs } from "./check-env.ts";
-import { fileDoc, materialize, toFile } from "./archive.ts";
+import { fileDoc, materialize, notLanded, toFile } from "./archive.ts";
 import { cardFont, renderCard, type CardLine } from "./card.ts";
 import { fail, json, type Body, type Env, unread } from "./env.ts";
 import { num, obj, opt, str, type Of } from "@rustybuns/util/guard";
@@ -342,15 +342,19 @@ export async function createCut(env: Env, owner: string, repo: string, user: str
     byPath.set(path, [...(byPath.get(path) ?? []), [from, to]]);
   }
   const picked: { path: string; doc: Doc; ranges: [number, number][] }[] = [];
-  for (const [path, ranges] of byPath) {
-    const m = await materialize(env, owner, repo, path);
-    if ("error" in m) return unread({ ...m, error: `${path}: ${m.error}` });
-    const main = await doc(env, owner, repo, path);
-    if (ranges.some(([a]) => !main.lines[a - 1])) return fail("BadInput", `${path} has no such lines`);
-    picked.push({ path, doc: main, ranges });
-  }
-  // A file a relative import points at, if the repo has it.
-  const files = await follow(picked, async (path) => "error" in (await materialize(env, owner, repo, path)) ? null : doc(env, owner, repo, path));
+  let files: Awaited<ReturnType<typeof follow>>;
+  // Every read of the repo's git is in here, before the cut's first row: one still landing leaves nothing half cut.
+  try {
+    for (const [path, ranges] of byPath) {
+      const m = await materialize(env, owner, repo, path);
+      if ("error" in m) return unread({ ...m, error: `${path}: ${m.error}` });
+      const main = await doc(env, owner, repo, path);
+      if (ranges.some(([a]) => !main.lines[a - 1])) return fail("BadInput", `${path} has no such lines`);
+      picked.push({ path, doc: main, ranges });
+    }
+    // A file a relative import points at, if the repo has it.
+    files = await follow(picked, async (path) => "error" in (await materialize(env, owner, repo, path)) ? null : doc(env, owner, repo, path));
+  } catch (e) { return notLanded(env, owner, repo, e); }
   if (files.reduce((n, f) => n + f.doc.lines.length, 0) > MAX_LINES) return fail("BadInput", `cut at most ${MAX_LINES} lines`);
 
   const id = crypto.randomUUID().replace(/-/g, "").slice(0, 10), branch = `cut-${id}`, now = Date.now();

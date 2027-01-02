@@ -32,6 +32,8 @@ import {
   revokeSockets,
   CommitReply,
   toFile,
+  notLanded,
+  unopened,
 } from "./archive.ts";
 import { repoRow, live, branchOf } from "./repos.ts";
 import { handOut, recall } from "./share-tokens.ts";
@@ -40,7 +42,6 @@ import {
   fail,
   unread,
   copying,
-  stillCopying,
   json,
   NAME,
   named,
@@ -906,13 +907,7 @@ async function route(req: Request, env: Env): Promise<Response> {
       if (branch && p[5] === "private") return fail("BadInput", "mark lines private on main");
       let m: Awaited<ReturnType<typeof materialize>>;
       try { m = branch ? await materializeOn(env, owner, repo, branch, path) : await materialize(env, owner, repo, path); }
-      catch (e) {
-        if (copying(e)) return stillCopying();
-        // No git behind the repo's row: its import failed. Asked of the repo itself, so a NOT_FOUND from anything else stays an error.
-        if (code(e) === "NOT_FOUND" && await handleFor(env, owner, repo).then(() => false, (x) => code(x) === "NOT_FOUND"))
-          return fail("CopyFailed", "this repo's copy never landed: dig it up again under another name");
-        throw e;
-      }
+      catch (e) { return notLanded(env, owner, repo, e); }
       if ("error" in m) return unread(m);
       const writes = p[5] === "ops" || p[5] === "commit" || ((p[5] === "private" || p[5] === "claims" || p[5] === "release") && req.method === "POST");
       if (writes && !a.write) return fail("NoWriteAccess", "no write access");
@@ -1052,8 +1047,8 @@ async function route(req: Request, env: Env): Promise<Response> {
     if (typeof t.owner !== "string" || typeof t.repo !== "string" || typeof t.path !== "string" || typeof t.from !== "number" || typeof t.to !== "number"
       || (t.note !== undefined && typeof t.note !== "string")) return fail("BadInput", "owner, repo, path, from and to required");
     if (!(await access(env, t.owner, t.repo, user)).read) return fail("NoSuchRepo", "not found");
-    const m = await materialize(env, t.owner, t.repo, t.path);
-    if ("error" in m) return unread(m);
+    const no = await unopened(env, t.owner, t.repo, t.path);
+    if (no) return no;
     const from = Math.max(1, Math.floor(t.from)), to = Math.max(from, Math.floor(t.to));
     const lines = await fileLines(env, t.owner, t.repo, t.path, user!, true);
     const first = lines[from - 1], last = lines[Math.min(to, lines.length) - 1];
