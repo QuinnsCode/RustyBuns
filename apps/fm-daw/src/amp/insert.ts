@@ -5,6 +5,7 @@ import { applySettings, heard, limit, type Live } from "./live.ts";
 import type { AmpSettings } from "./messages.ts";
 import type { TakeDeck } from "../take.ts";
 import { TRACKS } from "../engine/params.ts";
+import type { TakeStrip } from "../engine/take-strip.ts";
 
 /** Quieter than this the whole block, a track's synth gives its amp nothing to play. */
 const HUSH = 1e-6;
@@ -47,18 +48,21 @@ export class AmpInserts {
    * `to`: where a track's sound goes instead of `out` when more of its stack plays in the page (src/stack.ts): the same
    * sound, amped or not, before its pan and the master. `sides`: each track's synth in stereo (FmEngine.render's), for a
    * track with no amp here; a take, the input and a player's guitar are in the middle of it.
+   * `strip`: the mixer of the tracks marked for it (src/engine/take-strip.ts), `send` the Space bus; any other track's
+   * take and rig skip the track's mixer, as they did before the mark.
    */
-  mix(deck: TakeDeck, out: Float32Array, frames: number, pos: number, bpm: number, loopBeats: number, audible: (t: number) => boolean, gain: number, playing: boolean, input?: LiveIn, synth?: Float32Array, remote?: RemoteIn, duck?: (t: number) => Float32Array | undefined, to?: (t: number) => Sides | undefined, sides?: Float32Array) {
+  mix(deck: TakeDeck, out: Float32Array, frames: number, pos: number, bpm: number, loopBeats: number, audible: (t: number) => boolean, gain: number, playing: boolean, input?: LiveIn, synth?: Float32Array, remote?: RemoteIn, duck?: (t: number) => Float32Array | undefined, to?: (t: number) => Sides | undefined, sides?: Float32Array, strip?: TakeStrip, send?: Float32Array) {
     const n = TRACKS;
-    if (playing && deck.any) deck.mix(out, frames, pos, bpm, loopBeats, (t) => audible(t) && !this.live[t] && !to?.(t), gain, duck);
+    if (playing && deck.any) deck.mix(out, frames, pos, bpm, loopBeats, (t) => audible(t) && !this.live[t] && !to?.(t) && !strip?.has(t), gain, duck);
     if (this.dry.length < frames) for (const k of ["dry", "wet", "dryR", "wetR"] as const) this[k] = new Float32Array(frames);
     for (let t = 0; t < this.live.length; t++) {
-      const l = this.live[t], sent = to?.(t);
+      const l = this.live[t], sent = to?.(t), own = strip?.has(t) ? strip : undefined;
       sent?.[0].fill(0, 0, frames); sent?.[1].fill(0, 0, frames);
-      if (!(l || sent) || !audible(t)) continue;
+      if (!(l || sent || own) || !audible(t)) continue;
       const hear = input?.track === t, take = playing && deck.has(t), far = !!remote?.has(t);
       let voice = false;
-      if (synth) for (let f = 0; f < frames && !voice; f++) voice = Math.abs(synth[f * n + t]) > HUSH;
+      // with nothing in its stack the track's synth is in the engine's sum already: only its take plays here
+      if (synth && (l || sent)) for (let f = 0; f < frames && !voice; f++) voice = Math.abs(synth[f * n + t]) > HUSH;
       if (!hear && !take && !voice && !far) continue;
       const dry = this.dry, wet = this.wet;
       if (hear) dry.set(input.input.subarray(0, frames)); else dry.fill(0, 0, frames);
@@ -67,6 +71,7 @@ export class AmpInserts {
       // the sidechain where the engine ducks the synth: into the amp (the synth's tap is ducked already)
       const g = duck?.(t);
       if (g) for (let f = 0; f < frames; f++) dry[f] *= g[f];
+      own?.before(t, dry, frames);
       const amp = l && !this.unity[t], { dryR, wetR } = this;
       if (!amp) dryR.set(dry.subarray(0, frames));
       // the tap is (L+R)/√2, as an amp hears it; without one (L+R)/2, so a centred track comes back as loud
@@ -79,7 +84,10 @@ export class AmpInserts {
       if (l) l.rig.process(dry, wet, frames, amp ? undefined : wetR, amp ? undefined : dryR);
       const right = amp ? wet : wetR;
       if (sent) for (let f = 0; f < frames; f++) { sent[0][f] = l ? limit(wet[f] / l.scale) : dry[f]; sent[1][f] = l ? limit(right[f] / l.scale) : dryR[f]; }
-      else if (l) for (let f = 0; f < frames; f++) {
+      else if (own) {
+        if (l) for (let f = 0; f < frames; f++) { wet[f] = limit(wet[f] / l.scale); if (!amp) wetR[f] = limit(wetR[f] / l.scale); }
+        own.after(t, l ? wet : dry, l ? right : dryR, out, frames, send);
+      } else if (l) for (let f = 0; f < frames; f++) {
         out[f * 2] += limit(wet[f] / l.scale) * gain; out[f * 2 + 1] += limit(right[f] / l.scale) * gain;
       }
     }

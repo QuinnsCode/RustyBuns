@@ -5,6 +5,7 @@
 // pump (src/ui/stack-pump.ts), the engine's load and the bounce all read their stacks from here.
 import { guitarSettings } from "../guitar.ts";
 import type { AmpDevice, PedalsDevice, StackDevice, Stacked, WebDevice } from "../stack.ts";
+import { clipsOf } from "../take.ts";
 import type { AmpSettings, ChainSlot } from "./messages.ts";
 import { boardSlots } from "./pedals.ts";
 
@@ -73,6 +74,8 @@ export function frontRig(t: Stacked): AmpSettings | null {
   const front = frontOf(t, segments(t));
   return front?.kind === "rig" ? front.settings : null;
 }
+/** An older track (src/project.ts `mixed`) whose recordings, or pedals or amp at the front, skip its own mixer. */
+export const skipsMixer = (t: Stacked & Parameters<typeof clipsOf>[0] & { mixed?: true }): boolean => !t.mixed && (clipsOf(t).length > 0 || !!frontRig(t));
 const DRY = guitarSettings(undefined), guitarRigs = new WeakMap<readonly StackDevice[], AmpSettings>();
 /** What a guitar plugged into a track meets first: its stack's front rig, or straight through. The rest is `pageStack({ stack })`. Asked every frame, so kept by stack. */
 export function guitarRig(stack: StackDevice[] | undefined): AmpSettings {

@@ -39,7 +39,7 @@ import { pageStacks, type StackPump } from "./stack-pump.ts";
 import { useStacks } from "./use-stacks.ts";
 import { StackPanel, type StackActs } from "./StackPanel.tsx";
 import { turnWeb, type StackDevice } from "../stack.ts";
-import { frontRig, segments } from "../amp/stack-rig.ts";
+import { frontRig, segments, skipsMixer } from "../amp/stack-rig.ts";
 import ampWorkletUrl from "../amp/worklet.ts?worker&url";
 import { loadMine, loadSoloTakes, saveMine, saveSoloTakes } from "./mine.ts";
 import { lastTick, pushEqPlayed, pushTick, useTick } from "./store.ts";
@@ -62,7 +62,7 @@ import { Perform, STUTTERS } from "./Perform.tsx";
 import { loadSound } from "../sounds.ts";
 import { TAKE_RATE, TakeShelf, clipsOf, encodeTake, newTakeId, toChunks } from "../take.ts";
 import { ClipLane } from "./ClipLane.tsx";
-import { apply, audible, voiceless, roomGain, lettingGo, loopBeats, punchLane, Take, BAR_CHOICES, BEATS_PER_BAR, byStart, type Live, type Note, type Op, type Project, type TrackDoc } from "../project.ts";
+import { apply, audible, mixed, voiceless, roomGain, lettingGo, loopBeats, punchLane, Take, BAR_CHOICES, BEATS_PER_BAR, byStart, type Live, type Note, type Op, type Project, type TrackDoc } from "../project.ts";
 import { KIT, newProject, randomPatch } from "../presets.ts";
 import { GROOVES, KITS, applyGroove, applyKit } from "../drums.ts";
 import { turnTone } from "../tone.ts";
@@ -153,6 +153,7 @@ function opMsg(op: Op, next: Project): ToWorklet {
     // what plays a track decides where its front amp runs too (src/stack.ts), so all of it goes when it has a stack
     case "plugin": return next.tracks[op.track].stack ? loadMsg(next) : { t: "plugin", track: op.track, on: !!next.tracks[op.track].plugin };
     case "voiceless": return { t: "voiceless", mask: voiceless(next) };
+    case "mixed": return { t: "mixed", mask: mixed(next) };
     case "global":
       if (op.bpm === undefined && op.swing === undefined && op.bars === undefined) {
         const one = [op.space, op.squash, op.warmth].filter((v) => v !== undefined).length;
@@ -392,6 +393,8 @@ export function App({ scheme }: { scheme?: SchemeKeeper } = {}) {
     proj.current = next;
     setProject(next);
     send(opMsg(op, next));
+    // a track's first clip or device puts it on its own mixer
+    if (op.t !== "mixed" && next.tracks.some((t, i) => t.mixed !== prev.tracks[i]?.mixed)) send({ t: "mixed", mask: mixed(next) });
     syncTakes(next);
   }
 
@@ -1544,6 +1547,9 @@ export function App({ scheme }: { scheme?: SchemeKeeper } = {}) {
               <button className="ghost" onClick={desk.clear} title={`Clear ${t.name}: every note off it (undo puts them back)`}>Clear</button>
               {clipsOf(t).length > 0 && <button className="ghost" onClick={() => commit({ t: "take", track: selected, take: null })} title={`Take the recorded audio off ${t.name}`}>Clear take</button>}
             </div>
+            {skipsMixer(t) && <div className="tool-group" role="group" aria-label="Mixer">
+              <button className="ghost" data-use-mixer="" onClick={() => commit({ t: "mixed", track: selected })} title={`${t.name} is from before its recordings, pedals and amp used the mixer, so they skip its fader, Shape, Pan or Space. Press to use them: it will sound different (undo brings the old sound back)`}>Use the mixer</button>
+            </div>}
             <span className="spacer" />
             <div className="tool-group" role="group" aria-label="History">
               <button className="icon-btn" onClick={desk.undo} title="Undo (⌘Z)" aria-label="Undo"><Icon>{ICONS.undo}</Icon></button>
