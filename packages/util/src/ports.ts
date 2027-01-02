@@ -22,6 +22,8 @@ export const PORTS = {
   flow: 4708,
   // Bubbling Muck: the decisions on this computer that wait for a person (apps/bubbling-muck)
   muck: 4709,
+  // Page Ninja: a game on any web page (apps/page-ninja)
+  pageNinja: 4710,
   terravizDemo: 4730,
   // codeSplitter
   mervinWatch: 4177,
