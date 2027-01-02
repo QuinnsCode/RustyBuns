@@ -1,13 +1,13 @@
 {
   "id": "bridge-establish",
-  "about": "A slow dolly down the bridge to the holo table, then onto the Commander’s hands.",
+  "about": "A slow dolly up behind the Commander at the holo table, then over the right shoulder onto the Commander’s hands.",
   "seconds": 12,
   "order": 1,
   "cast": { "table": "bridge.table", "commander": "bridge.commander", "hands": "bridge.hands" },
   "assets": { "set.bridge": "bridge.floor", "prop.holotable": "bridge.table", "cast.commander": "bridge.commander", "prop.hands": "bridge.hands" },
   "takes": [
-    { "shot": "dolly", "seconds": 7, "from": [ 0.4, 3.2, 11.5 ], "to": [ 0.2, 2.5, -1.5 ], "look": { "on": "table", "offset": [ 0, 1.2, 0 ] }, "lens": [ 46, 40 ] },
-    { "shot": "dolly", "seconds": 5, "into": { "blend": 1.4 }, "from": [ 1.7, 2.4, -3.9 ], "to": [ 0.6, 1.9, -5.4 ], "look": "hands", "lens": [ 38, 30 ] }
+    { "shot": "dolly", "seconds": 7, "from": [ -2.4, 4.2, -13.2 ], "to": [ -1.2, 2.6, -9.6 ], "look": { "on": "table", "offset": [ 0, 1.2, 0 ] }, "lens": [ 46, 40 ] },
+    { "shot": "dolly", "seconds": 5, "into": { "blend": 1.4 }, "from": [ -1.1, 2.5, -9.1 ], "to": [ -0.45, 2.4, -8.1 ], "look": "hands", "lens": [ 40, 36 ] }
   ],
   "events": [
     { "at": 0.8, "card": { "text": "The Table", "sub": "Duskwing flag destroyer, middle watch" }, "seconds": 4 },

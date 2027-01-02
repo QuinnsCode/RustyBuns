@@ -38,6 +38,7 @@
 //     command line; a test runner's worker pool is one copy per core (16 to 32). `AGENT_OFFICE_RUNAWAY=off` turns it off.
 import { existsSync, readdirSync, readFileSync, readlinkSync, realpathSync } from "node:fs";
 import path from "node:path";
+import { NOT_RUN } from "../../../scripts/battery.ts";
 import { NAME as BOX } from "../sandbox/box.ts";
 import { every } from "./every.ts";
 import { WORKTREES } from "./sweep.ts";
@@ -141,9 +142,12 @@ export function trackHome<T>(p: Promise<T>): Promise<T> {
 
 /** As long as a `git worktree remove` may take (scripts/checkout.ts). */
 export const HOME_WAIT_MS = 5 * 60_000;
+/** When a flat battery closes the office (live/charge.ts): this Mac has used 1% a minute, so the folder is left as it is. */
+export const FLAT_HOME_WAIT_MS = 30_000;
+export const homeWait = (code = process.exitCode) => (code === NOT_RUN ? FLAT_HOME_WAIT_MS : HOME_WAIT_MS);
 
 /** Waits for every send-home under way, up to `capMs`, saying first how many (`say`). Resolves with that count. */
-export async function homeSettled(capMs = HOME_WAIT_MS, say?: (n: number) => void): Promise<number> {
+export async function homeSettled(capMs = homeWait(), say?: (n: number) => void): Promise<number> {
   const n = goingHome.size;
   if (!n) return 0;
   say?.(n);

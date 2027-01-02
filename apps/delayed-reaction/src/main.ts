@@ -3,6 +3,7 @@
 import { DEFAULTS, mountControls, volumeOf } from "@rustybuns/game-controls";
 import { CircleHelp, RotateCcw, createElement } from "lucide";
 import { Music } from "./audio.ts";
+import { readBest } from "./best.ts";
 import { accountChip, achieve, achievements, finishSignIn, reportButton } from "./eqosys.ts";
 import { burst, drawTunnel, echoBursts, LANE_X, sway, view, type Burst } from "./hallway.ts";
 import { drawRunner } from "./runner.ts";
@@ -27,7 +28,7 @@ let paused = false; // the Controls dialog is open: the run waits and the music 
 let music: Music | null = null;
 let run: Run | null = null;
 let best: Record<number, number> = {};
-try { best = JSON.parse(localStorage.getItem("delayed-reaction.best") ?? "{}"); } catch { best = {}; }
+try { best = readBest(localStorage.getItem("delayed-reaction.best")); } catch {} // storage can be switched off
 const bursts: Burst[] = [];
 const down = new Set<Lane>();
 let judgeUntil = 0;

@@ -18,6 +18,7 @@ import { esc } from "@rustybuns/util";
 import { icon } from "../icons.ts";
 import { folkSoon, type Folk } from "./people.ts";
 import { hash } from "./poi.ts";
+import { placeTag } from "./tag-place.ts";
 
 /** Whose clothes a figure wears: a faction's, a believers' group's, or a leader's on the rival ladder. */
 export type Wear = FactionId | BelieverId | LadderWear;
@@ -197,7 +198,7 @@ export function rivalsView(scene: THREE.Scene, groundY: (x: number, z: number) =
       s.tag.style.setProperty("--tier", COAT_CSS[f.faction]);
       s.tag.innerHTML = `<b>${f.quest ? icon("sparkle") : ""}${esc(f.name!)}</b>${f.sub ? `<small>${esc(f.sub)}${f.resting ? " · resting" : ""}</small>` : ""}`;
     }
-    s.tag.style.left = `${((at.x + 1) / 2) * innerWidth}px`; s.tag.style.top = `${((1 - at.y) / 2) * innerHeight}px`;
+    placeTag(s.tag, at);
   }
 
   return {

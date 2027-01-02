@@ -3,8 +3,8 @@
 // shutter, the radio's dial, and the thing that is wrong after dark.
 import * as THREE from "three";
 import { clamp, lerp, mulberry32 } from "@rustybuns/util";
-import { place, shade, type Bag, type Bags } from "./city-view.ts";
-import { standY, type City, type P3 } from "./cities.ts";
+import { earthAt, place, shade, type Bag, type Bags } from "./city-view.ts";
+import { standY, type City, type P3, type Plan } from "./cities.ts";
 import { pickup } from "./desert-props.ts";
 import { TRACKS, trackOf, type Life, type Put, type Span } from "./city-life.ts";
 
@@ -47,13 +47,23 @@ function goat(b: Bag, i: number) {
 }
 
 // --- at your feet ------------------------------------------------------------------------------------------------------------
+/** Water lying in a dip, and the ground damp just round it. */
+function puddle(g: Bags, w: number, earth: number, r: () => number) {
+  const a = r() * TAU, b = r() * TAU, long = 1.35 + r() * 0.35;
+  const pool = (k: number, y: number) => {
+    const q = new THREE.CircleGeometry(1, 22).rotateX(-Math.PI / 2), p = q.getAttribute("position");
+    for (let i = 1; i < p.count; i++) { const t = Math.atan2(p.getZ(i), p.getX(i)), d = w * k * (1 + 0.2 * Math.sin(t * 2 + a) + 0.12 * Math.sin(t * 3 + b)); p.setXYZ(i, Math.cos(t) * d, 0, Math.sin(t) * d * long); }
+    return q.translate(0, y, 0);
+  };
+  g.solid.add(pool(1.13, 0.046), shade(earth, 0.74), 0.03); g.wet.add(pool(1, 0.05), 0x8a959c, 0.03);
+}
 /** What the wind leaves along each city's ground. */
 const DRIFT: Record<number, readonly [number, number] | undefined> = { 1: [0x8a6a44, 0x9a7a4c], 2: [0x2e2a2a, 0x3c3836], 3: [0xd8b078, 0xc89a60], 6: [0xe0c08a, 0xd0a870], 8: [0xb07a3a, 0x9a8a4a], 9: [0xd86a9a, 0xe8903a] };
-function foot(g: Bags, t: Put, n: number, i: number) {
+function foot(g: Bags, t: Put, n: number, i: number, plan: Plan) {
   const s = g.solid, r = mulberry32(i * 57 + n * 1009), cc = CLOTH[i % CLOTH.length]!;
   place(g, t.x, t.y, t.z, t.yaw);
   switch (t.kind) {
-    case "puddle": { const w = 0.38 + r() * 0.24; g.wet.add(new THREE.CylinderGeometry(1, 1, 0.012, 13).scale(w, 1, w * 1.5).translate(0, 0.05, 0), 0x8298a6, 0.03); g.wet.add(new THREE.CylinderGeometry(1, 1, 0.012, 9).scale(w * 0.5, 1, w * 0.6).translate(w * 0.7, 0.048, -w), 0x8298a6, 0.03); break; }
+    case "puddle": puddle(g, 0.4 + r() * 0.24, earthAt(plan, t.x, t.z, t.y), r); break;
     case "rut": for (const k of [-0.42, 0.42]) for (let j = 0; j < 4; j++) s.box(k + Math.sin(j * 1.3) * 0.03, 0.045, (j - 1.5) * 0.7, 0.1, 0.012, 0.72, n === 6 || n === 1 ? 0xb09a6c : 0x66523a, 0.02); break;
     case "drift": { const [a, b] = DRIFT[n] ?? [0x7a6a4a, 0x8a7a54]; for (let j = 0; j < 26; j++) { const q = r() * TAU, d = Math.sqrt(r()) * 0.85; s.box(Math.cos(q) * d, 0.05 + r() * 0.02, Math.sin(q) * d * 1.4, 0.05 + r() * 0.05, 0.012, 0.1 + r() * 0.1, j % 2 ? a : b, 0.12, r() * 6); } break; }
     case "chalk": for (let j = 0; j < 6; j++) for (const x of j % 3 === 1 ? [-0.24, 0.24] : [0]) { const z = (j - 2.5) * 0.42; for (const k of [-1, 1]) { s.box(x + k * 0.2, 0.05, z, 0.025, 0.01, 0.4, 0xf0ece0, 0); s.box(x, 0.05, z + k * 0.2, 0.4, 0.01, 0.025, 0xf0ece0, 0); } } break;
@@ -187,7 +197,7 @@ function overhead(g: Bags, t: Span, n: number, i: number) {
 /** Everything of the street's that stays still, into the city's bags. */
 export function dressStreets(g: Bags, c: City, life: Life) {
   const light: Bags = { ...g, solid: g.small };
-  life.feet.forEach((t, i) => foot(light, t, c.n, i)); life.mids.forEach((t, i) => mid(g, t, c.n, i)); life.afloat.forEach((t, i) => afloat(g, t, i)); life.spans.forEach((t, i) => overhead(light, t, c.n, i));
+  life.feet.forEach((t, i) => foot(light, t, c.n, i, c.plan)); life.mids.forEach((t, i) => mid(g, t, c.n, i)); life.afloat.forEach((t, i) => afloat(g, t, i)); life.spans.forEach((t, i) => overhead(light, t, c.n, i));
   for (const t of life.reacts) if (t.kind === "radio") { place(g, t.x, t.y, t.z, t.yaw + Math.PI); const s = g.solid; s.box(0, 0.24, 0, 0.62, 0.48, 0.46, 0xb08a58); for (const y of [0.1, 0.26, 0.42]) s.box(0, y, 0.24, 0.62, 0.025, 0.02, 0x86643c); s.box(0, 0.66, 0, 0.48, 0.34, 0.22, 0x8a4a2c); s.add(new THREE.CylinderGeometry(0.17, 0.17, 0.48, 12, 1, false, 0, Math.PI).rotateZ(Math.PI / 2).rotateX(-Math.PI / 2).translate(0, 0.8, 0).scale(1, 1, 0.65), 0x8a4a2c); s.add(new THREE.CylinderGeometry(0.11, 0.11, 0.02, 12).rotateX(Math.PI / 2).translate(-0.1, 0.7, 0.115), 0xd8c090); for (const x of [0.08, 0.18]) s.add(new THREE.CylinderGeometry(0.025, 0.025, 0.04, 7).rotateX(Math.PI / 2).translate(x, 0.58, 0.12), 0xe8dcc4); }
   wrongPrints(g, c, life);
 }

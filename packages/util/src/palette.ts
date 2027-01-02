@@ -80,12 +80,15 @@ export function mountPalette(o: PaletteOptions = {}): Palette {
   const open = () => {
     asking = null; askTag.hidden = true; input.placeholder = placeholder; say("");
     if (el.hidden) back = document.activeElement;
+    // A modal dialog lies over the whole page and holds everything outside it still, so the palette opens inside it.
+    const home = [...document.querySelectorAll("dialog:modal")].at(-1) ?? document.body;
+    if (el.parentElement !== home) home.append(el);
     // A first-person game holds the mouse: let it go, so the list can be clicked.
     if (document.pointerLockElement) document.exitPointerLock();
     el.hidden = false; input.value = ""; at = 0; render(); input.focus();
     ready = Promise.resolve(o.onOpen?.()).catch(() => {}).then(render);
   };
-  const close = () => { el.hidden = true; if (back instanceof HTMLElement) back.focus(); back = null; };
+  const close = () => { el.hidden = true; if (el.parentElement !== document.body) document.body.append(el); if (back instanceof HTMLElement) back.focus(); back = null; };
   const run = async (c: Command | undefined) => {
     if (!c) return;
     if (c.ask && !asking) { asking = c; askTag.hidden = false; askTag.textContent = c.title; input.value = ""; input.placeholder = c.ask; say(""); render(); return; }

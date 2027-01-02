@@ -93,7 +93,7 @@ export const page: TourPage = {
         "Press Play. A swinging push shoves the cone in and out, and the cone pushes the air into sound.",
       ],
       why: "Last stop before ears. In the studio, a whole band's worth of these fill one 3D room.",
-      more: { name: "Speaker Plans", href: "/speakers.html" },
+      more: { name: "Speaker Builder", href: "/speakers.html" },
     },
   ],
   forWho: [

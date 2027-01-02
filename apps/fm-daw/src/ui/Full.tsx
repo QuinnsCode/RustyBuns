@@ -38,7 +38,7 @@ function SignupCard(props: CardProps) {
             ? "The host opens this room, and each pass gets in at its own time. Try again nearer the start."
           : props.why === "blocked"
             ? "Someone who runs this sesh's guest list blocked you. Play on alone (saved here), or start your own sesh."
-            : "FM DAW keeps a few rooms open at once while it grows. Leave your email and you're on the list for more."}</p>
+            : "QDAW keeps a few rooms open at once while it grows. Leave your email and you're on the list for more."}</p>
         {props.why === "closed" || props.why === "blocked" || props.why === "over" || props.why === "busy" || props.why === "early" || props.why === "time" || props.why === "day" ? null : state.place
           ? <p role="status">You're on the list, number {state.place}.</p>
           : <form className="signup" onSubmit={signUp}>

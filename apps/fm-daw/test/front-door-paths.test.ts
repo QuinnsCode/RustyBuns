@@ -4,7 +4,7 @@
 import { expect, setDefaultTimeout, test } from "bun:test";
 import { load, openTab, until as pageUntil } from "../../../scripts/chrome.ts";
 import { chrome, hasChrome, noDraws, useBrowser, vite } from "./browser-kit.ts";
-import { DEMOS, DOOR, FLOWS, LESSONS, PATHS, SECTORS, pathOf, type PathId } from "../src/paths.ts";
+import { DEMOS, DOOR, FLOWS, LESSONS, PATHS, SECTORS, pathOf, type PathId, PAGE } from "../src/paths.ts";
 
 // the gear room and the jam room are 3D scenes, drawn in software on CI's runners; nothing here reads their pixels, so each
 // tab's WebGL draws do nothing (browser-kit's noDraws), across every page it loads
@@ -26,6 +26,7 @@ const FIRST: Record<PathId, { ready: string; back: string }> = {
   instruments: { ready: "!!window.qdecks && qdecks.start().library.length >= 2", back: ".qs-pm-green" },
   planner: { ready: "!!window.qrooms && !!qrooms.state()", back: ".qs-pm-green" },
   amps: { ready: "!!window.fmdaw && !!document.querySelector('.stack[aria-label^=\"Stack on\"]')", back: ".qs-pm-green" },
+  eurorack: { ready: "!!window.qrack", back: ".qs-pm-green" },
   speakers: { ready: "!!window.qspeakers", back: ".qs-pm-green" },
   builder: { ready: "!!window.qbuilder && !!qbuilder.state().probe", back: ".qs-pm-green" },
 };
@@ -60,7 +61,7 @@ test.skipIf(!hasChrome)("each card opens on its first step and leads back", asyn
       // the way back is on the page, and it goes home
       await until(tab, `!!document.querySelector(${JSON.stringify(FIRST[p.id].back)})`);
       await tab.eval(`document.querySelector(${JSON.stringify(FIRST[p.id].back)}).click()`);
-      await until(tab, `location.pathname === ${JSON.stringify(DOOR)} && !!window.qdoor`);
+      await until(tab, `location.pathname === ${JSON.stringify(PAGE.landing.at)} && !!window.qdoor`);
     }
   } finally { await tab.close(); }
 });

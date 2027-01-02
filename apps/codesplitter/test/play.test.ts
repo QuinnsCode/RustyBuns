@@ -5,12 +5,13 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { buildPlayKit } from "../src/play-kit.ts";
+import { ERROR_MAX, ERRORS_MAX, FRESH_MS, teller } from "../src/maker/said.ts";
 import { KIT, outside } from "../src/play.ts";
 import config from "../rustybuns.config.ts";
 import { local } from "./app-kit.ts";
 
 const STARTER = join(import.meta.dir, "../../starter-game");
-const FILES = ["index.html", "package.json", "content/first-screen.json", "src/eqosys.ts", "src/game.ts", "src/main.ts", "src/style.css"];
+const FILES = ["index.html", "package.json", "content/first-screen.json", "content/world.json", "src/eqosys.ts", "src/game.ts", "src/main.ts", "src/scene.ts", "src/style.css"];
 const read = (path: string) => readFileSync(join(STARTER, path), "utf8");
 /** What the config lets one address ask for in a minute. */
 const most = (name: "PLAY_LIMIT" | "AUTH_LIMIT") => { const b = config.bindings?.[name]; if (b?.type !== "ratelimit") throw new Error(`${name} is not a rate limit`); return b.simple.limit; };
@@ -53,6 +54,8 @@ test("the starter plays from its repo as it is: page, types gone, words and kit 
 
 test("the prompt's key saves a file of this game and nothing else, and a file that won't run says why", async () => {
   const made = await (await send("ana", `${at}/play-prompt`, {})).json() as { prompt: string; play: string };
+  // An AI with no shell is told to say so, not to act as if it had changed the game.
+  expect(made.prompt).toContain("tell me so, and that I need an AI that can run commands");
   const key = /Bearer (cst_[\w-]+)/.exec(made.prompt)![1]!, auth = { authorization: `Bearer ${key}` };
   const { files, guide } = await (await call(null, `${at}/play-guide`)).json() as { files: Record<string, string>; guide: string };
   expect(Object.keys(files).sort()).toEqual([...FILES].sort());
@@ -68,6 +71,8 @@ test("the prompt's key saves a file of this game and nothing else, and a file th
   expect((await linesOf()).filter((l) => l.rev > last).length).toBe(1);
   expect((await put("src/bad.ts", "export const a = ;")).problems[0]).toMatch(/src\/bad\.ts/);
   expect((await put("src/bad.ts", 'import * as T from "three"; import "./gone.ts"; T;')).problems).toHaveLength(2);
+  // The game's own test runs somewhere else: an agent told to clear every problem must not be sent to add bun:test to package.json.
+  expect((await put("test/game.test.ts", 'import { test } from "bun:test"; test("a round", () => {});')).problems).toEqual([]);
   // Another game of hers, a stranger's save, and a prompt asked for by a token are all refused.
   await send("ana", "/api/repos", { name: "other", visibility: "public" });
   expect((await send(null, "/api/repos/ana/other/play/src/a.ts", "1", "PUT", auth)).ok).toBe(false);
@@ -76,6 +81,91 @@ test("the prompt's key saves a file of this game and nothing else, and a file th
   // A fresh prompt ends the last one's key.
   await send("ana", `${at}/play-prompt`, {});
   expect((await send(null, `${at}/play/src/game.ts`, "1", "PUT", auth)).status).toBe(401);
+});
+
+test("a maker takes back their own key for one game: it stops at once, the rest stays, and a new line can be made", async () => {
+  const other = "/api/repos/ana/two-keys";
+  await send("ana", "/api/repos", { name: "two-keys", visibility: "public" });
+  await send("ana", `${other}/files`, { path: "index.html", content: "<h1>hi</h1>" });
+  const line = async (game: string) => ({ authorization: `Bearer ${/Bearer (cst_[\w-]+)/.exec((await (await send("ana", `${game}/play-prompt`, {})).json() as { prompt: string }).prompt)![1]!}` });
+  const save = async (game: string, auth: Record<string, string>, text: string) => (await send(null, `${game}/play/src/note.ts`, text, "PUT", auth)).status;
+  const one = await line(at), two = await line(other);
+  expect([await save(at, one, "export const n = 1;"), await save(other, two, "export const n = 1;")]).toEqual([200, 200]);
+  // The key can't take itself back, and a stranger can't either.
+  expect((await send(null, `${at}/play-agent`, {}, "DELETE", one)).status).toBe(401);
+  expect((await send("bo", `${at}/play-agent`, {}, "DELETE")).status).toBe(403);
+  expect(await (await send("ana", `${at}/play-agent`, {}, "DELETE")).json()).toEqual({ key: null });
+  expect([await save(at, one, "export const n = 2;"), await save(other, two, "export const n = 2;")]).toEqual([401, 200]);
+  // What the agent saved is still in the game.
+  expect(await (await call(null, `${at}/play/src/note.ts`)).text()).toContain("n = 1");
+  expect(await save(at, await line(at), "export const n = 3;")).toBe(200);
+});
+
+test("an AI reads how its maker's open game is doing, with its key: never fine when nobody has it open, and never in its own words", async () => {
+  const { prompt } = await (await send("ana", `${at}/play-prompt`, {})).json() as { prompt: string };
+  const auth = { authorization: `Bearer ${/Bearer (cst_[\w-]+)/.exec(prompt)![1]!}` };
+  expect(prompt).toContain("/play-now");
+  const now = async () => (await call(null, `${at}/play-now`, { headers: auth })).json() as Promise<{ open: boolean; answering: boolean; latest: boolean; state: unknown; errors: string[]; say: string; page: string }>;
+  const version = async () => ((await (await call(null, `${at}/play-version`)).json()) as { version: string }).version;
+  const tell = (said: unknown, user: string | null = "ana", headers: Record<string, string> = {}) => send(user, `${at}/play-now`, { said }, "PUT", headers).then((r) => r.status);
+  // A page that plays starts the count of its saves.
+  await (await call(null, `${at}/play/`)).text();
+  expect(await now()).toMatchObject({ open: false, answering: false, state: null, errors: [], page: expect.stringContaining("/make.html?repo=ana/moon-golf") });
+
+  const oops = 'boom <img src=x onerror="alert(1)"> (src/main.ts, line 3)', said = { version: await version(), running: 4, state: '{"phase":"menu"}', errors: [oops] };
+  expect(await tell(said)).toBe(200);
+  const res = await call(null, `${at}/play-now`, { headers: auth });
+  expect(res.headers.get("content-type")).toStartWith("application/json");
+  expect(await res.json()).toMatchObject({ open: true, answering: true, latest: true, state: { phase: "menu" }, errors: [oops] });
+
+  // Only the maker's page says it: not the key, a stranger, or nobody. And only the maker's side reads it.
+  const fine = { ...said, errors: [] };
+  expect([await tell(fine, null, auth), await tell(fine, "bo"), await tell(fine, null)]).toEqual([401, 403, 401]);
+  expect([(await call("bo", `${at}/play-now`)).status, (await call(null, `${at}/play-now`)).status]).toEqual([403, 401]);
+  // The wrong shape is refused, and what was known stands.
+  for (const bad of [undefined, "fine", { ...said, errors: "none" }, { ...said, errors: Array(ERRORS_MAX + 1).fill("x") }, { ...said, errors: ["x".repeat(ERROR_MAX + 1)] }, { ...said, state: {} }]) expect(await tell(bad)).toBe(400);
+  expect((await now()).errors).toEqual([oops]);
+
+  // Open and silent is not fine, nor is the game from before a save, nor one nobody has looked at lately.
+  await tell(null);
+  expect(await now()).toMatchObject({ open: true, answering: false, state: null });
+  await tell({ ...fine, version: "before" });
+  expect(await now()).toMatchObject({ open: true, latest: false });
+  await tell(fine);
+  expect(await now()).toMatchObject({ latest: true, errors: [] });
+  await call.env.DB.prepare("UPDATE api_tokens SET game_said = ? WHERE game_said IS NOT NULL").bind(JSON.stringify({ at: Date.now() - FRESH_MS - 1, said: fine })).run();
+  expect(await now()).toMatchObject({ open: false, state: null });
+});
+
+test("the maker's page passes on a new answer at once, the same one seldom, and says when the game stops answering", () => {
+  const t = teller(), ok = { version: "1", running: 1, state: null, errors: [] };
+  expect(t.tick(0)).toBeNull();
+  t.heard(ok);
+  expect(t.tick(2_500)).toEqual({ said: ok });
+  t.heard({ ...ok, running: 4 });
+  expect(t.tick(5_000)).toBeNull();
+  const broken = { ...ok, running: 6, errors: ["boom"] };
+  t.heard(broken);
+  expect(t.tick(7_500)).toEqual({ said: broken });
+  const after = [10_000, 12_500, 15_000, 17_500].map((at) => t.tick(at));
+  expect(after.at(-1) ?? after.at(-2)).toEqual({ said: null });
+  // Out of sight and back: nothing old is passed on as if it were now.
+  t.heard(ok); t.rest();
+  expect(t.tick(60_000)).toBeNull();
+});
+
+test("the guide is the game's own AGENTS.md: a new game's says what to try first, and what a maker writes there reaches the next agent", async () => {
+  const guideNow = async () => (await (await call(null, `${at}/play-guide`)).json() as { guide: string; files: Record<string, string> });
+  await send("ana", `${at}/files`, { path: "AGENTS.md", content: read("AGENTS.md") });
+  const first = await guideNow();
+  expect(first.guide).toContain("Three good first asks");
+  expect(first.guide).toContain("Saving a file changes the running game");
+  // Said once, not again among the files.
+  expect(first.files["AGENTS.md"]).toBeUndefined();
+  expect((await send("ana", `${at}/play/AGENTS.md`, "# Moon Golf\n\nThe moon is made of cheese.", "PUT")).status).toBe(200);
+  const then = await guideNow();
+  expect(then.guide).toContain("made of cheese");
+  expect(then.guide).toContain("Saving a file changes the running game");
 });
 
 test("a code-mode program reads the game and saves a change in one go", async () => {

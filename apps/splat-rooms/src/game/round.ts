@@ -4,6 +4,7 @@
 //
 // This is all geometry over labels.json + structure.json, so it runs (and is
 // tested) without a GPU.
+import { inOutline } from "@rustybuns/util/floor";
 import { toObb, rayObb, type Obb, type Vec3 } from "../viewer/boxes.ts";
 import type { SceneDetail, SceneObject } from "../actions/scenes.ts";
 
@@ -89,15 +90,6 @@ export function rng(seed: number) {
   return () => { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; return ((s >>> 0) % 1e6) / 1e6; };
 }
 
-function inPolygon(p: [number, number], poly: number[][]): boolean {
-  let inside = false;
-  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
-    const [xi, yi] = poly[i], [xj, yj] = poly[j];
-    if ((yi > p[1]) !== (yj > p[1]) && p[0] < ((xj - xi) * (p[1] - yi)) / (yj - yi) + xi) inside = !inside;
-  }
-  return inside;
-}
-
 /** Standing spots: inside the room outline, not inside the furniture. */
 export function standingSpots(scene: Pick<SceneDetail, "structure">, all: Candidate[], step = 0.5): Vec3[] {
   // Prefer the real room outline; without structure.json, fall back to the
@@ -112,7 +104,7 @@ export function standingSpots(scene: Pick<SceneDetail, "structure">, all: Candid
   const spots: Vec3[] = [];
   for (let x = Math.min(...xs) + step; x < Math.max(...xs); x += step) {
     for (let y = Math.min(...ys) + step; y < Math.max(...ys); y += step) {
-      if (!inPolygon([x, y], poly)) continue;
+      if (!inOutline(x, y, poly)) continue;
       const p: Vec3 = [x, y, EYE_HEIGHT];
       const clear = solid.every((c) => {
         const d = sub(p, c.obb.center);

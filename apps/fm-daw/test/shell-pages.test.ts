@@ -21,7 +21,7 @@ const PAGES: { page: string; ready: string; first: string | null }[] = [
   { page: "builder.html", ready: "!!window.qbuilder && !!document.querySelector('.qs-panel .col-secs') && !!document.querySelector('.qs-tools #q-scope')", first: ".qb-head" },
   { page: "speakers.html", ready: "!!window.qspeakers && !!document.querySelector('.qs-panel .col-secs') && !!document.querySelector('.qs-tools #q-scope')", first: ".sp-tabs" },
   { page: "decks.html", ready: "!!window.qdecks && !!document.getElementById('q-scope')", first: "#start button" },
-  { page: "course.html", ready: "!!document.querySelector('#course header') && document.querySelector('.qs-lm-words b').textContent === 'The course'", first: "#course header" },
+  { page: "course.html", ready: "!!document.querySelector('#course header') && document.querySelector('.qs-lm-words b').textContent === 'Course'", first: "#course header" },
   { page: "listen.html", ready: "!!document.getElementById('status')?.textContent && !!document.querySelector('.qs-tools #q-scope')", first: "main > small" },
   { page: `${DOOR.slice(1)}?map=1`, ready: "!!window.qdoor", first: null },
   { page: `${DOOR.slice(1)}?menu=1`, ready: "!!window.qmenu", first: null },

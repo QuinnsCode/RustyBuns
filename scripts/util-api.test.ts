@@ -17,9 +17,14 @@ test("imports that go the wrong way, and a module with no side, are named", () =
     [{ w: 'import { idea } from "./lab/idea.ts";' }, "only lab may import lab"],
     [{ a: 'export * from "./b.ts";' }, "so b is stable too"],
     [{ extra: "" }, "src/extra.ts has no side"],
+    [{ extra: '// Extra.\n// Side: shared\nimport { w } from "./w.ts";' }, "extra.ts is shared but imports w (web)"],
+    [{ b: "// Side: shared\n" }, '"b" names its side twice'],
+    [{ b: "// Side: web\n" }, '"b" is both shared and web'],
   ];
   for (const [extra, want] of cases) expect(sideProblems(manifest, mods(extra)).join("\n")).toContain(want);
   expect(sideProblems(manifest, mods({ w: 'import { a } from "./a.ts";\nimport { ui } from "@rustybuns/ui";', s: 'import { b } from "./b.ts";' }))).toEqual([]);
+  // A new module names its own side and touches no list.
+  expect(sideProblems(manifest, mods({ extra: '// Extra.\n// Side: web\nimport { a } from "./a.ts";' }))).toEqual([]);
 });
 
 test("a stable export that changed or went away is a break; a new one is not", () => {

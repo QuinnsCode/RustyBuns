@@ -891,7 +891,7 @@ function redraw() {
 }
 const peak = (wave: Float32Array) => wave.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
 // The shared bar first: its account chip reads the login before myPedals' own sign-in takes an older page's one out of storage.
-const qs = mountShell({ search: "Add a pedal, load a board…" });
+const qs = mountShell({ page: "amps", search: "Add a pedal, load a board…" });
 const mine = myPedals();
 const host = rackHost({
   state: S,

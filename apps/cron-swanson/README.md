@@ -83,7 +83,20 @@ bun test test
 | `EQOSYS_URL` | Which eqosys signs people in (default `https://eqosys.qntbr.com`). A page signs in against a local one with `localStorage["cron-swanson.eqosys"] = "http://localhost:<port>"`. |
 | `CRON_SWANSON_TOKEN` | The bearer for scripts and apps (`src/sync.ts`): `Authorization: Bearer <token>`. Also the relay's secret. With neither this nor `CRON_SWANSON_OWNER` set, the API is open. |
 | `CRON_SWANSON_RELAY` | The relay Worker's URL (`https://cron-swanson-relay.<you>.workers.dev`). The server nudges it after each change; pages hold a socket to it. |
+| `CRON_SWANSON_GATES` | `1` lets gate jobs run ([Gates](#gates)). Ignored unless the server answers this machine only and was started in an Agent Office terminal. |
 | `CRON_SWANSON_NTFY` | An ntfy topic URL (`https://ntfy.sh/<a long random name>`). Each reminder is pushed there. Anyone who knows the name can read the topic, so make it long. |
+
+## Gates
+
+A gate job (`{ kind: "gate", script: "vitamins" }`) runs a plain script. If it prints nothing, it's done and no AI ran. Each
+line it prints goes to the office worker on that app, or to the PR agent: one prompt each, the three worst things. It never hires.
+
+- **Only scripts on the list run** (`GATES` in `src/gates.ts`). A job names one and can't add a command, path or argument.
+- **Off by default.** Start the server in an Agent Office terminal with `CRON_SWANSON_GATES=1`. The hosted copy refuses gate jobs.
+- **Only while the Mac charges.** Otherwise the run is logged as skipped.
+- **`vitamins`** (`scripts/vitamins.ts`) looks for bloat, test swelling and issue creep. `bun scripts/vitamins.ts --all` shows
+  everything, `--table` the sizes per app. Its job is in `cron-swanson.json`, where `minutes` is how often. Add it with
+  `bun src/sync.ts .`
 
 ## Live pages: the relay
 
@@ -139,8 +152,8 @@ Every route but health wants `Authorization: Bearer <...>`: the owner's eqosys t
 A cadence is one of `{ kind: "once", at: "2026-11-20T09:00" }`, `{ kind: "every", minutes }`,
 `{ kind: "daily", time: "09:00" }`, `{ kind: "weekly", time, days: [1,2,3,4,5] }` (0 is Sunday),
 `{ kind: "monthly", time, day }` (`-1` is the last day), `{ kind: "yearly", time, month, day }` or
-`{ kind: "cron", expr }`. An action is `{ kind: "remind" }`, `{ kind: "webhook", url, method: "POST" | "GET" }` or `{ kind: "elsewhere", by }`
-(something else runs it; it shows its next run and logs none).
+`{ kind: "cron", expr }`. An action is `{ kind: "remind" }`, `{ kind: "webhook", url, method: "POST" | "GET" }`, `{ kind: "elsewhere", by }`
+(something else runs it; it shows its next run and logs none) or `{ kind: "gate", script }` ([Gates](#gates)).
 
 ## An app's own jobs
 
@@ -168,6 +181,7 @@ triggers come in as "Cloudflare cron trigger" jobs keyed by their line.
 
 - `src/bacron.ts`: the engine. Cadences, next run on a wall clock, cron lines, lanes, plain words. No clock, no storage.
 - `src/ticker.ts`: fires what's due each minute, books the next run first, calls URLs.
+- `src/gates.ts`: runs a gate's script and tells the office.
 - `src/sync.ts`: reads an app folder's own list and wrangler crons and sends them.
 - `src/store.ts`: SQLite. `src/server.ts`: the API. `src/api.ts`: the wire shapes both sides check.
 - `src/page.*`: the page, bundled by Bun from the HTML import in `src/main.ts`. `src/every.ts`: the + line (every N of a unit to a cadence, three months at most). `src/roll.ts`: the busses, the clouds and the playhead. `src/calendar.ts`: the week view. `src/reminders.ts`: which alarm a name means and what's waiting (the page and the CLI share it). `src/cli.ts`: the terminal commands. `src/boom.ts`: the 808. `src/yule.ts`: the pixel fire.

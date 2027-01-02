@@ -4,19 +4,12 @@
 // patch and the same roost, and a test can say where they are. src/world/life.ts draws the patches and the
 // birds; src/world/view.ts turns the day and the wind into light and sway.
 import { clamp, lerp } from "@rustybuns/util";
+import { cellDice as hash, cellNoise } from "@rustybuns/util/cell";
 import type { Biome } from "../regions.ts";
 import { dry, regionAt, type World } from "./world.ts";
 
-function hash(x: number, y: number, s: number) {
-  let h = Math.imul(x | 0, 374761393) ^ Math.imul(y | 0, 668265263) ^ Math.imul(s, 1442695041);
-  h = Math.imul(h ^ (h >>> 13), 1274126177);
-  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
-}
 /** Smooth noise along one axis, 0 to 1. */
-function smooth1(t: number, s: number) {
-  const i = Math.floor(t), f = t - i, u = f * f * (3 - 2 * f);
-  return lerp(hash(i, 0, s), hash(i + 1, 0, s), u);
-}
+const smooth1 = (t: number, s: number) => cellNoise(t, 0, s);
 
 // --- the day --------------------------------------------------------------------------------------------------------
 import { DAY, hourAt } from "./day.ts";

@@ -18,7 +18,7 @@ import { TAKE_RATE, TakeCapture, TakeDeck } from "../take.ts";
 import { SOUND_FRAMES, gridBeatAt } from "../clock.ts";
 import { AmpInserts } from "../amp/insert.ts";
 import type { AmpSettings } from "../amp/messages.ts";
-import { Mixer, RigReturn, shapeStage, trackId } from "../mixer.ts";
+import { Mixer, RigReturn, shapeStage, trackId, type Wide } from "../mixer.ts";
 import type { FromWorklet, ToWorklet } from "./messages.ts";
 import { clipCurve, dbGain, shaped } from "../studio/limiter.ts";
 import type { Lane } from "../project.ts";
@@ -90,7 +90,7 @@ class FmProcessor extends AudioWorkletProcessor {
   /** Frames rendered, for the context's time where the platform gives none (tests). */
   private frames = 0;
   /** Each other player's sound coming in, on its beats, one line per player and track (a guitar and a plugin apart). */
-  private remotes = new Map<string, { line: RemoteLine; peer: number; track: number }>();
+  private remotes = new Map<string, { line: RemoteLine; peer: number; track: number; plugin: boolean }>();
   private wasm: Exports | null = null;
   private far = new Float32Array(256);
   /** The listener's ceiling on everyone else's slices, as the jam room's per-person limiter's curve (null: as they come). */
@@ -99,7 +99,11 @@ class FmProcessor extends AudioWorkletProcessor {
   private desk = new Mixer(sampleRate);
   private deskOf = new Map<number, string>();
   private deskIn = new Map<string, Float32Array>();
+  /** The channels only someone else's solo quiets: a plugin's track there still plays (its track's own solo decides), nothing else does. */
+  private soloedOut = new Set<string>();
   private deskFed = false;
+  /** Players' plugin tracks on those channels, down each track's own strip. */
+  private deskWide = new Map<string, Wide>();
   private deskOut = new Float32Array(256);
   private rig: RigReturn | null = null;
   /** The Space return's Shape, on Space's wet signal before its limiter (as the gear room's desk plays it); null while flat. */
@@ -123,7 +127,7 @@ class FmProcessor extends AudioWorkletProcessor {
   private blockBpf = 0;
   /** The remote sound bound for amped tracks, as the Amp inserts ask for it. */
   private remoteIn = {
-    has: (t: number) => { if (!this.played(t)) return false; for (const r of this.remotes.values()) if (r.track === t) return true; return false; },
+    has: (t: number) => { if (!this.played(t)) return false; for (const r of this.remotes.values()) if (r.track === t && !r.plugin) return true; return false; },
     add: (t: number, dry: Float32Array, n: number) => { this.remoteInto(t, dry, n, this.blockBeat, this.blockBpf); },
   };
   /** Your input going out in slices, each stamped with its beat. */
@@ -143,6 +147,9 @@ class FmProcessor extends AudioWorkletProcessor {
   private returnStrip = { gain: () => this.master, pan: (t: number) => this.strip.pan(t), send: (t: number) => this.strip.send(t), duck: (t: number) => (this.plugins.has(t) ? this.ducks.gain(t) : undefined) };
   /** A plugin track's Shape on its return (#5641), as the bounce's plugin route plays it (an FM voice's is in the engine, before its tap). */
   private returnEq: (TsEq | null)[] = Array.from({ length: TRACKS }, () => null);
+  /** The same track's Shape and strip for a plugin playing on another player's page, whose slices left before both (#8619). */
+  private farEq: (TsEq | null)[] = Array.from({ length: TRACKS }, () => null);
+  private farReturns = new InsertReturns();
   private shaped = { dry: new Float64Array(256), l: new Float32Array(128), r: new Float32Array(128) };
   /** The channel whose Shape is open, copied to the third output for its spectrum: a track (its engine tap), the Space return, or (`desk.listen`) a player's channel or aux 2. */
   private listenTrack = -1;
@@ -221,7 +228,7 @@ class FmProcessor extends AudioWorkletProcessor {
       case "due": s.liveAt(m.at, m.track, m.midi, m.vel); break;
       case "dueBend": s.liveAt(m.at, m.track, BEND, m.semis); break;
       case "dueRepeat": s.liveAt(m.at, 0, REPEAT, m.beats); break;
-      case "sound": this.hearSound(m.peer, m.track, m.at, m.pcm); break;
+      case "sound": this.hearSound(m.peer, m.track, m.at, m.pcm, !!m.plugin); break;
       case "desk": this.setDesk(m); break;
       case "quiet": this.quiet(m.peer, m.track); break;
       case "peerCeiling": this.peerCurve = m.db === null ? null : clipCurve(dbGain(m.db)); break;
@@ -239,10 +246,10 @@ class FmProcessor extends AudioWorkletProcessor {
   /** Samples a beat at TAKE_RATE, at the sesh's tempo: what a remote line plays at before it fits the far end. */
   private nominal() { return (TAKE_RATE * 60) / this.seq.bpm; }
 
-  private hearSound(peer: number, track: number, at: number, pcm: Float32Array) {
-    const key = `${peer}:${track}`;
+  private hearSound(peer: number, track: number, at: number, pcm: Float32Array, plugin: boolean) {
+    const key = `${peer}:${track}${plugin ? ":plugin" : ""}`;
     let r = this.remotes.get(key);
-    if (!r) { r = { line: this.newRemote(), peer, track }; this.remotes.set(key, r); }
+    if (!r) { r = { line: this.newRemote(), peer, track, plugin }; this.remotes.set(key, r); }
     r.line.setNominal(this.nominal());
     const c = this.peerCurve;
     if (c) for (let i = 0; i < pcm.length; i++) pcm[i] = shaped(c, pcm[i]);
@@ -293,11 +300,12 @@ class FmProcessor extends AudioWorkletProcessor {
 
   /** The players' channels and the aux 2 return as the page worked them out; a new rig only when gear is first cabled in. */
   private setDesk(m: Extract<ToWorklet, { t: "desk" }>) {
-    this.desk.set({ channels: m.players.map((p) => p.channel), returns: [{ aux: 2, name: "Aux 2", fx: "cabled", fader: m.aux2.fader, mute: m.aux2.mute, ...(m.aux2.eq ? { eq: m.aux2.eq } : {}) }] });
+    this.desk.set({ channels: m.players.map((p) => (p.soloedOut ? { ...p.channel, mute: false } : p.channel)), returns: [{ aux: 2, name: "Aux 2", fx: "cabled", fader: m.aux2.fader, mute: m.aux2.mute, ...(m.aux2.eq ? { eq: m.aux2.eq } : {}) }] });
     this.spaceEq = m.space ? shapeStage(this.spaceEq, m.space, sampleRate) : null;
+    this.soloedOut = new Set(m.players.flatMap((p) => (p.soloedOut ? [p.channel.id] : [])));
     this.deskOf.clear();
     for (const p of m.players) this.deskOf.set(p.peer, p.channel.id);
-    for (const id of this.deskIn.keys()) if (!m.players.some((p) => p.channel.id === id)) this.deskIn.delete(id);
+    for (const id of this.deskIn.keys()) if (!m.players.some((p) => p.channel.id === id)) { this.deskIn.delete(id); this.deskWide.delete(id); }
     for (const p of m.players) if (!this.deskIn.has(p.channel.id)) this.deskIn.set(p.channel.id, new Float32Array(this.far.length));
     if (!m.aux2.gear) this.rig = null;
     else if (this.rig) this.rig.set(m.aux2.gear);
@@ -306,17 +314,31 @@ class FmProcessor extends AudioWorkletProcessor {
   }
 
   /**
-   * Everyone else's sound for this block, from beat `beat0`: through its track's amp when it has one, else onto its
-   * player's channel on the desk (or straight in, for a player the desk has no channel for yet).
+   * Everyone else's sound for this block, from beat `beat0`: a guitar through its track's amp when it has one, else onto its
+   * player's channel on the desk (or straight in, for a player the desk has no channel for yet). A plugin's sound is the
+   * track's own, so it goes down the track's Shape, pan and Space send first, as its player hears it, and through no amp:
+   * a page plugin's stack is in it already, and a desktop plugin's track has none (src/amp/stack-rig.ts).
    */
   private mixRemote(frames: number, beat0: number, bpf: number) {
     this.deskFed = false;
     for (const [id, b] of this.deskIn) { if (b.length < frames) this.deskIn.set(id, new Float32Array(frames)); else b.fill(0, 0, frames); }
+    for (const w of this.deskWide.values()) { w.out.fill(0); w.send.fill(0); }
     if (!this.remotes.size) return;
     if (this.far.length < frames) this.far = new Float32Array(frames);
     for (const r of this.remotes.values()) {
-      if ((r.track >= 0 && (this.muted[r.track] || this.played(r.track)))) continue;
+      if (r.track >= 0 && (this.muted[r.track] || (!r.plugin && this.played(r.track)))) continue;
       const id = this.deskOf.get(r.peer), strip = id === undefined ? undefined : this.deskIn.get(id), duck = this.ducks.gain(r.track);
+      if (r.plugin && r.track >= 0) {
+        this.far.fill(0, 0, frames);
+        r.line.mix(this.far, frames, beat0, bpf, 1);
+        const [l, rt] = this.shapeReturn(r.track, this.far, this.far, frames, this.farEq);
+        let wide = id === undefined || !strip ? undefined : this.deskWide.get(id);
+        if (id !== undefined && strip && !wide) this.deskWide.set(id, (wide = { out: new Float32Array(2 * strip.length), send: new Float32Array(2 * strip.length) }));
+        this.farReturns.mix(r.track, l, rt, 0, wide?.out ?? this.buf, frames, this.returnStrip, wide?.send ?? this.send);
+        if (wide) this.deskFed = true;
+        continue;
+      }
+      if (id !== undefined && this.soloedOut.has(id)) continue;
       if (strip && !duck) { r.line.mix(strip, frames, beat0, bpf, this.master); this.deskFed = true; continue; }
       this.far.fill(0, 0, frames);
       r.line.mix(this.far, frames, beat0, bpf, this.master);
@@ -331,12 +353,12 @@ class FmProcessor extends AudioWorkletProcessor {
     if (!this.deskFed && !this.rig && !this.tap) return;
     if (this.deskOut.length < frames * 2) this.deskOut = new Float32Array(frames * 2);
     this.blockFrames = frames;
-    this.desk.process(this.deskIn, this.deskOut, frames, this.buses, this.desk.listen === null ? undefined : this.heard);
+    this.desk.process(this.deskIn, this.deskOut, frames, this.buses, this.desk.listen === null ? undefined : this.heard, this.deskWide);
     for (let f = 0; f < frames * 2; f++) this.buf[f] += this.deskOut[f];
   }
   /** The remote sound bound for track `t`'s amp, added into its dry input. */
   private remoteInto(t: number, dry: Float32Array, frames: number, beat0: number, bpf: number) {
-    for (const r of this.remotes.values()) if (r.track === t) r.line.mix(dry, frames, beat0, bpf, 1);
+    for (const r of this.remotes.values()) if (r.track === t && !r.plugin) r.line.mix(dry, frames, beat0, bpf, 1);
   }
 
   /** Your input into slices of SOUND_FRAMES (at TAKE_RATE), each stamped with the beat you heard as you played it. */
@@ -394,6 +416,7 @@ class FmProcessor extends AudioWorkletProcessor {
     sendTrackEq(this.engine, t, doc, this.trackLast[t]);
     this.plugins.shape(t, doc);
     this.returnEq[t]?.set(doc);
+    this.farEq[t]?.set(doc);
   }
 
   /**
@@ -491,11 +514,11 @@ class FmProcessor extends AudioWorkletProcessor {
   }
 
   /** A web plugin track's return through its Shape: the page's sound never passed the engine's, so it gets it here. */
-  private shapeReturn(t: number, l: Float32Array, r: Float32Array, frames: number): [Float32Array, Float32Array] {
-    let eq = this.returnEq[t];
+  private shapeReturn(t: number, l: Float32Array, r: Float32Array, frames: number, eqs = this.returnEq): [Float32Array, Float32Array] {
+    let eq = eqs[t];
     if (!eq) {
       if (!this.trackEq[t].some((b) => b?.on)) return [l, r];
-      eq = this.returnEq[t] = new TsEq(sampleRate);
+      eq = eqs[t] = new TsEq(sampleRate);
       eq.set(this.trackEq[t]); eq.reset();
     }
     if (!eq.live()) return [l, r];

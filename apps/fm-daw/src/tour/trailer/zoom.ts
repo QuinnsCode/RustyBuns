@@ -16,6 +16,7 @@ import { defaultAvatar, randomAvatar } from "@rustybuns/util/avatar";
 import { figure } from "../../studio/figure.ts";
 import { board, closeDiode, crystal, electronCloud, fitted, own, pedal, PINE_LIT, siAtom, SKY, VIEW } from "../../learn/figures/electron-zoom.ts";
 import { put, slab, stack } from "../../menu-scene.ts";
+import { titleOf } from "../../page-names.ts";
 import { BEAMS } from "../../studio/open-air.ts";
 import { acrossAt, BPM, cues, CUTS, cutSeconds, frameAt, LAYERS, localeAt, LOCALES, readout, seconds, timeline, TURN, type Cut, type LayerId } from "./scenes.ts";
 
@@ -512,7 +513,7 @@ export function mountTrailer(host: HTMLElement, cut: Cut = CUTS.out, zones: Read
   const width = el("b", ""), ruler = el("div", "qt-ruler"), mark = el("span", "qt-mark");
   ruler.append(mark);
   scale.append(width, el("span", "", "view across"), ruler);
-  card.append(el("small", "", "Qollab Studio Tour"), el("b", "", cut.card.title), el("span", "", cut.card.line));
+  card.append(el("small", "", titleOf("showcase")), el("b", "", cut.card.title), el("span", "", cut.card.line));
   end.append(el("b", "", cut.end.title), el("span", "", cut.end.line));
   host.append(cap, scale, card, end);
   // the ruler runs from the smallest layer's width to the biggest's, in log

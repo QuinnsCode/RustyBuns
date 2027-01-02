@@ -54,7 +54,7 @@ export const lesson: ConceptLesson = {
   ],
   check: { say: "In the gear room, cable Q Keys' Clock into Q Steps' Clock. Turn the Div knob slowly from one end to the other: the steps go from quarters to eighths to sixteenths at about a third and two thirds of its turn. Those are the ADC's codes 342 and 683.", href: "/studio.html" },
   why: { say: "Why does each bit add about 6 dB? Each bit doubles the number of levels and halves the noise's voltage, and a factor of 2 in voltage is 20 × log₁₀(2) ≈ 6.02 dB.", lesson: "decibels" },
-  gear: { say: "Q Keys: the ATtiny1614's ADC reads the Div knob, and its MCP4822 DAC makes the pitch and velocity voltages in 1 mV steps. Q Amp and FM DAW run on your computer's own converters, at 44.1 or 48 kHz.", href: "/studio.html" },
+  gear: { say: "Q Keys: the ATtiny1614's ADC reads the Div knob, and its MCP4822 DAC makes the pitch and velocity voltages in 1 mV steps. Amps & Pedals and QDAW run on your computer's own converters, at 44.1 or 48 kHz.", href: "/studio.html" },
   canNow: "pick a sample rate, find an alias, and work out a converter's step and its best SNR",
   readMore: [
     { name: "MIT OpenCourseWare 6.003: Signals and Systems", href: "https://ocw.mit.edu/courses/6-003-signals-and-systems-fall-2011/" },

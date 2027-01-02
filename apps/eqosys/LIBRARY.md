@@ -30,7 +30,7 @@ A studio's game is a **listing**, a row in D1 with the same fields plus its stud
 A listing's id is a plain slug (`rocket-golf`), unique across the Library and kept by its studio once taken (even after
 a pull): an id in `APPS` can't be taken, and two studios can't collide. (Studios have no slug of their own yet, and an id
 rides in URLs, `aud` and labels, so it has no `/`.) The names a token's `aud` already means something by (`eqosys`,
-`erase`, `qlave`, `qlave-admin`) and our games not yet in `APPS` (`load-in`, `fleet-commander`) can't be taken either.
+`erase`, `qlave`, `qlave-admin`) can't be taken either.
 
 ## The steps
 

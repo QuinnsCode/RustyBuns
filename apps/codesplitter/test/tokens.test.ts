@@ -153,7 +153,7 @@ describe("GET /api/openapi.json", () => {
     // Only a public repo plays (play.ts), and lab is private: the game read is asked of this one.
     await send("ryan", "/api/repos", { name: "game", visibility: "public" });
     await send("ryan", "/api/repos/ryan/game/files", { path: "index.html", content: "<h1>hi</h1>" });
-    const repoOf: Record<string, string> = { "/repos/{owner}/{repo}/play-guide": "game" };
+    const repoOf: Record<string, string> = { "/repos/{owner}/{repo}/play-guide": "game", "/repos/{owner}/{repo}/play-now": "game" };
     const car = await queueCar(call.env, "ryan", "lab", ["b"], "ryan", "");
     // A beam needs a git branch: one commit past main, made in the repo's git.
     await send("ryan", "/api/repos/ryan/lab/do/commit?path=a.ts", { message: "a" });

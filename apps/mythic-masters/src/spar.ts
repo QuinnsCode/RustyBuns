@@ -4,6 +4,7 @@
 // radar jumps to its drill. One see-through canvas over the page draws all five (a scissor a card), never five
 // WebGL views, and only while the Book's page is up.
 import * as THREE from "three";
+import { Steps } from "@rustybuns/util/steps";
 import { loadBeast, Puppet } from "./beasts.ts";
 import { FX_AMOUNT } from "./effects.ts";
 import { tierOf } from "./tiers.ts";
@@ -112,13 +113,14 @@ export function sparring(roster: readonly Creature[], windows: (id: string) => H
     s.height = Math.max(b.sheet.height, size.y); s.long = Math.max(size.x, size.z);
     scene.add(s.p.group);
   }).catch(() => {});
-  let on = false, acc = 0, tick = 0, last = 0, hold: { id: string; stat: Stat } | null = null;
+  const steps = new Steps(1 / HZ, 0.1);
+  let on = false, tick = 0, last = 0, hold: { id: string; stat: Stat } | null = null;
   const size = () => { renderer.setSize(innerWidth, innerHeight, false); };
   function frame(now: number) {
     if (!on) return;
     const dt = Math.min(0.1, (now - (last || now)) / 1000); last = now;
-    acc += dt;
-    while (acc >= 1 / HZ) { acc -= 1 / HZ; tick++; for (const s of slots) s.m = sparStep(s.m, s.d, hold?.id === s.c.id ? hold.stat : null); }
+    steps.add(dt);
+    while (steps.next()) { tick++; for (const s of slots) s.m = sparStep(s.m, s.d, hold?.id === s.c.id ? hold.stat : null); }
     if (canvas.width !== Math.round(innerWidth * renderer.getPixelRatio())) size();
     renderer.setScissorTest(false); renderer.clear(); renderer.setScissorTest(true);
     // each fills its own window, and a small one still looks a little smaller next to a big one

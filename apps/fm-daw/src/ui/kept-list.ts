@@ -44,7 +44,14 @@ export function keptList<T extends Named, B>(o: {
   const mine = () => (client ??= o.account());
   const take = (l: Item<B>[] | null) => { if (l) { account = l.map(o.from); changed(); } return !!l; };
 
+  const watch = (f: () => void) => {
+    subs.add(f);
+    if (!asked) { asked = true; void mine().list().then(take); }
+    return () => { subs.delete(f); };
+  };
   return {
+    /** The list as it is now, and `f` called when it changes (the account's half comes a moment after the first ask). */
+    now, watch,
     /** Saves `x` over the one it is the `same` as, and says where it went. */
     async save(x: T): Promise<string> {
       const kept = keepHere([...local().filter((s) => !o.same(s, x)), x]);
@@ -67,10 +74,6 @@ export function keptList<T extends Named, B>(o: {
       const i = l?.find((x) => x.id === id);
       return i ? o.from(i) : null;
     },
-    use: (): T[] => useSyncExternalStore((f) => {
-      subs.add(f);
-      if (!asked) { asked = true; void mine().list().then(take); }
-      return () => { subs.delete(f); };
-    }, now),
+    use: (): T[] => useSyncExternalStore(watch, now),
   };
 }

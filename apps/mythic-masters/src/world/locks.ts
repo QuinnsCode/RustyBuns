@@ -31,7 +31,7 @@ const Words = obj({
     /** Why a way is shut, by way id. */
     ways: rec(said, 12),
     /** Each device: its name, and what using it says, one line for each way it can go. */
-    devices: rec(obj({ name: str(60), says: arr(said, 8, { min: 1 }) }), 16),
+    devices: rec(obj({ name: str(60), says: arr(said, 9, { min: 1 }) }), 16),
   }), 9, { min: 9 }),
 });
 type Words = Of<typeof Words>;
@@ -44,7 +44,7 @@ export type State = Readonly<Record<string, number>>;
 export type Beast = "swimmer" | "flier" | "heavy" | "quick";
 /** What shuts a way, for the view. */
 export type Barrier = "flood" | "float" | "steel" | "perch" | "lift" | "dark" | "slab" | "heat" | "roots" | "curtain" | "rubble";
-export type DeviceLook = "sign" | "wheel" | "boards" | "mirror" | "bucket" | "stone" | "log" | "chain" | "bell" | "cart" | "trough" | "stand" | "jar" | "beads" | "note" | "post" | "horn";
+export type DeviceLook = "sign" | "wheel" | "boards" | "mirror" | "bucket" | "stone" | "log" | "chain" | "bell" | "cart" | "trough" | "stand" | "jar" | "beads" | "note" | "post" | "horn" | "seat";
 
 export interface Way {
   id: string;
@@ -121,17 +121,32 @@ const boarded: Device["use"] = (s) => { const w = v(s, "w") ? 0 : v(s, "b") ? 1 
 /** A lantern stand in `room`: puts yours down, or picks it up. */
 const stand = (room: number): Device["use"] => (s) => v(s, "c") ? [{ ...s, c: 0, l: room }, 1] : v(s, "l") === room ? [{ ...s, c: 1 }, 2] : [s, 0];
 /** What each curtain of the singing cave wants, room by room: 0 low, 1 middle, 2 high. The first is the tune itself, the
- *  rest are its echo; the last leaves out the howl. The tunes are TUNES. */
-export const ANSWERS = [[0, 2], [2, 1, 0], [1, 2, 0, 0], [1, 2, 0]] as const;
-/** What the cave sings in each room (3 is the howl that is not the cave's). */
-export const TUNES = [[0, 2], [0, 1, 2], [0, 0, 2, 1], [0, 2, 3, 1]] as const;
+ *  rest are its echo; the last leaves out each howl and the note after it, which is the howler's too. The tunes are TUNES. */
+export const ANSWERS = [[0, 2], [2, 1, 0], [1, 2, 0, 0], [2, 0, 1, 2, 0, 2, 0, 0, 1]] as const;
+/** How many of the last room's answer are its first verse: then the cave sings the last of TUNES, where the howler's note comes before its howl. */
+export const VERSE = 5;
+/** What the cave sings in each room (3 is the howl that is not the cave's); the last is the fourth room's second verse. */
+export const TUNES = [[0, 2], [0, 1, 2], [0, 0, 2, 1], [0, 2, 3, 1, 1, 0, 3, 2, 2], [1, 2, 3, 0, 0, 2, 1, 3]] as const;
 const NOTE = ["low", "mid", "high"] as const;
-/** Touching note `x` in `room`: the next of its answer goes on, a wrong one starts it again (from this one if it is the first). */
+/** Touching note `x` in `room`: the next of its answer goes on, a wrong one starts its verse again (from this one if it is the first). */
 const touch = (room: number, x: number): Device["use"] => (s) => {
-  const want: readonly number[] = ANSWERS[room]!, k = `q${room}`, at = v(s, k);
+  const want: readonly number[] = ANSWERS[room]!, k = `q${room}`, at = v(s, k), from = room === 3 && at >= VERSE ? VERSE : 0;
   if (at >= want.length) return [s, 1];
-  if (want[at] === x) return [{ ...s, [k]: at + 1 }, at + 1 === want.length ? 2 : 1];
-  return [{ ...s, [k]: want[0] === x ? 1 : 0 }, 0];
+  if (want[at] === x) return [{ ...s, [k]: at + 1 }, at + 1 === want.length ? 2 : room === 3 && at + 1 === VERSE ? 4 : 1];
+  return want[from] === x ? [{ ...s, [k]: from + 1 }, 3] : [{ ...s, [k]: from }, 0];
+};
+/** What the thing in the dark tube says in the knocking hall. You answer each in turn, never with its number or with your own
+ *  last one, and end on three, "come on": only 2, 3, 1, 2, 3 does all of that, and it is found from the end backwards. */
+export const SAYS = [1, 2, 3, 1, 2] as const;
+/** The great log: one more knock, up to three; a fourth is no word, and you start that answer again. */
+const knock: Device["use"] = (s) => { if (v(s, "g") === SAYS.length) return [s, 4]; const n = (v(s, "n") + 1) % 4; return [{ ...s, n }, n]; };
+/** The sitting stump: with nothing knocked you hear what it says, else you have said your answer. */
+const sit: Device["use"] = (s) => {
+  const { n = 0, g = 0, a = 0 } = s;
+  if (g === SAYS.length) return [s, g];
+  if (!n) return [s, 0];
+  const wrong = n === SAYS[g] ? 6 : n === a ? 7 : g === SAYS.length - 1 && n !== 3 ? 8 : 0;
+  return wrong ? [{ ...s, n: 0, g: 0, a: 0 }, wrong] : [{ ...s, n: 0, g: g + 1, a: n }, g + 1];
 };
 /** The three stones round the far side of `room`, low to high from the left, on the side (1 is +x) its ways leave free. */
 const notes = (room: number, side: 1 | -1): Raw["devices"] => ([[0.4, -3.7], [2.5, -2.7], [3.7, -0.8]] as const).map(([dx, dz], i): Raw["devices"][number] => {
@@ -200,7 +215,8 @@ const RAW: Record<number, Raw> = {
     ],
     start: { b0: 0, b1: 2, b2: 3, b4: 0, x: 0 },
   },
-  // k0 to k2: whether you have knocked in that room and heard which way answers. k3: how many times you knocked.
+  // k0 to k2: whether you have knocked in that room and heard which way answers. n: the knocks of the answer
+  // you are on, g: how many answers it has taken, a: the last of them.
   4: {
     theme: { light: "glow", rock: 0x2e2a2a, floor: 0x2a2624, lamp: 0x9ad8c8, props: [], fog: { color: 0x050807, near: 4, far: 20 } },
     rooms: [[0, -10, 5, -0.6], [-3, -25, 5, -1.4], [14, -33, 5.2, -2], [30, -42, 5.4, -2.6], [30, -58, 5, -2]],
@@ -212,13 +228,14 @@ const RAW: Record<number, Raw> = {
       { id: "loop2", a: 2, b: 2, look: "dark", to: [14, -46], shut: (s) => !v(s, "k2") },
       { id: "loop3", a: 2, b: 2, look: "dark", to: [2, -42], shut: (s) => !v(s, "k2") },
       { id: "sky", a: 0, b: 2, look: "rubble", only: "flier" },
-      { id: "last", a: 3, b: 4, look: "slab", shut: (s) => v(s, "k3") !== 3 },
+      { id: "last", a: 3, b: 4, look: "slab", shut: (s) => v(s, "g") < SAYS.length },
     ],
     devices: [
       ["plate", "sign", 0, -3.2, 1.2, read], ["k0", "log", 0, -2.8, -2, once("k0")], ["k1", "log", 1, -2.8, 1.8, once("k1")],
-      ["folk", "sign", 2, -0.6, 3.2, read], ["k2", "log", 2, 2.6, 2.4, once("k2")], ["k3", "log", 3, 3, 0.8, turn("k3", 5)],
+      ["folk", "sign", 2, -0.6, 3.2, read], ["k2", "log", 2, 2.6, 2.4, once("k2")], ["rule", "sign", 3, 2, 3.4, read],
+      ["k3", "log", 3, 3.3, 0.9, knock], ["seat", "seat", 3, 2.4, -2.9, sit],
     ],
-    start: { k0: 0, k1: 0, k2: 0, k3: 0 },
+    start: { k0: 0, k1: 0, k2: 0, n: 0, g: 0, a: 0 },
   },
   // p: the tide, 0 out, 1 rising, 2 in, 3 falling. h: the gate holds it where it is. b: the bell has been rung.
   5: {
@@ -283,13 +300,13 @@ const RAW: Record<number, Raw> = {
       { id: "ticket", a: 0, b: 1, look: "curtain", shut: (s) => v(s, "q0") < 2 },
       { id: "organ", a: 1, b: 2, look: "curtain", shut: (s) => v(s, "q1") < 3 },
       { id: "curtain", a: 2, b: 3, look: "curtain", by: "heavy", shut: (s) => v(s, "q2") < 4 },
-      { id: "choir", a: 3, b: 4, look: "curtain", shut: (s) => v(s, "q3") < 3 },
+      { id: "choir", a: 3, b: 4, look: "curtain", shut: (s) => v(s, "q3") < ANSWERS[3].length },
     ],
     devices: [
       ["plate", "sign", 0, -3.7, 1.4, read], ["sing0", "post", 0, 3.4, 1.6, read], ["low0", "note", 0, -3, -1.6, touch(0, 0), "low"], ["high0", "note", 0, -0.6, -3.3, touch(0, 2), "high"],
       ["sing1", "post", 1, 3.3, 2.2, read], ...notes(1, 1),
       ["sing2", "post", 2, -3.3, 2.2, read], ...notes(2, -1), ["folk", "sign", 2, -0.6, 3.9, read],
-      ["sing3", "post", 3, 3.3, 2.2, read], ...notes(3, 1),
+      ["sing3", "post", 3, 3.3, 2.2, (s) => [s, v(s, "q3") < VERSE ? 0 : 1]], ...notes(3, 1), ["guest", "sign", 3, 0.6, 3.9, read],
     ],
     start: { q0: 0, q1: 0, q2: 0, q3: 0 },
   },

@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { compare, count, findings } from "./lint.ts";
+import { compare, count, findings, lintPages } from "./lint.ts";
 
 const at = (filename: string, code: string, line: number) => ({ code, message: "m", filename, labels: [{ span: { line } }] });
 
@@ -16,4 +16,10 @@ test("a new finding fails, a fixed one asks for a lower allowance, the same coun
 
 test("a report that isn't oxlint's shape is refused", () => {
   expect(() => findings({ diagnostics: [{ code: 1 }] })).toThrow();
+});
+
+test("two members of one name in a page's own script are refused, at their line in the page", () => {
+  const html = (second: string) => `<html>\n<script type="application/json">{ "a": 1, "a": 2 }</script>\n<script>\nconst views = {\n  t(id) { return id; },\n  ${second}() { return 1; },\n};\n</script>`;
+  expect(lintPages([{ file: "a.html", html: html("terminal") }, { file: "b.html", html: html("t") }])).toMatchObject([{ file: "b.html", rule: "no-dupe-keys" }]);
+  expect(lintPages([{ file: "b.html", html: html("t") }])[0]!.line).toBe(5);
 });

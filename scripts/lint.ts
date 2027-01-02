@@ -10,9 +10,9 @@
 //
 // Fix a finding rather than adding it to the allowance. A rule that is wrong for this repo gets
 // turned off in .oxlintrc.json with a line saying why.
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { arr, int, obj, opt, rec, str } from "../packages/util/src/guard.ts";
 import { help } from "./help.ts";
 
@@ -70,14 +70,46 @@ export function compare(now: Allowance, allowed: Allowance, all: Finding[]): str
 
 // Through bun, not the bin's `node` shebang: CI has no Node new enough to load the .ts plugin.
 // The report goes to a file: through a pipe, oxlint exits before the end is written (cut JSON on Linux CI).
-export function lint(paths: string[]): Finding[] {
+function oxlint(args: string[], cwd: string): Finding[] {
   const dir = mkdtempSync(join(tmpdir(), "lint-"));
   const file = join(dir, "report.json");
-  const run = Bun.spawnSync([process.execPath, `${ROOT}node_modules/oxlint/bin/oxlint`, "--format=json", ...(paths.length ? paths : ["."])], { cwd: ROOT, stdout: Bun.file(file) });
+  const run = Bun.spawnSync([process.execPath, `${ROOT}node_modules/oxlint/bin/oxlint`, "--format=json", ...args], { cwd, stdout: Bun.file(file) });
   const out = readFileSync(file, "utf8");
   rmSync(dir, { recursive: true });
   if (!out.trim()) throw new Error(run.stderr.toString() || "oxlint printed nothing");
   return findings(JSON.parse(out));
+}
+
+/** The scripts written inside an HTML page, each on the lines it has there; JSON and import maps are left out. */
+export function inlineScripts(html: string): string[] {
+  return [...html.matchAll(/<script(?![^>]*\bsrc=)(?![^>]*\btype=["']?(?!module|text\/javascript))[^>]*>([\s\S]*?)<\/script>/g)]
+    .map((m) => "\n".repeat(html.slice(0, m.index + m[0].indexOf(">") + 1).split("\n").length - 1) + m[1]!);
+}
+
+/**
+ * Two members of one name in an HTML page's script: the later one silently wins (a page of codeSplitter's was gone for
+ * four weeks that way, #8622). oxlint doesn't read .html, so its scripts are copied out and checked for this one rule.
+ */
+export function lintPages(pages: { file: string; html: string }[]): Finding[] {
+  const dir = mkdtempSync(join(tmpdir(), "lint-pages-"));
+  const from = new Map<string, string>();
+  for (const p of pages) for (const js of inlineScripts(p.html)) {
+    const name = `${from.size}.js`;
+    from.set(name, p.file);
+    writeFileSync(join(dir, name), js);
+  }
+  try { return from.size ? oxlint(["-A", "all", "-D", "no-dupe-keys", "."], dir).map((f) => ({ ...f, file: from.get(f.file) ?? f.file })) : []; }
+  finally { rmSync(dir, { recursive: true }); }
+}
+
+export function lint(paths: string[]): Finding[] {
+  const html = paths.length ? paths.filter((p) => p.endsWith(".html"))
+    : Bun.spawnSync(["git", "ls-files", "*.html"], { cwd: ROOT }).stdout.toString().split("\n").filter((f) => f && existsSync(join(ROOT, f)));
+  const code = paths.filter((p) => !p.endsWith(".html"));
+  return [
+    ...(paths.length && !code.length ? [] : oxlint(paths.length ? code : ["."], ROOT)),
+    ...lintPages(html.map((file) => ({ file, html: readFileSync(resolve(ROOT, file), "utf8") }))),
+  ];
 }
 
 if (import.meta.main) {
