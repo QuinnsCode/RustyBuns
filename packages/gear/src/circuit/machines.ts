@@ -309,7 +309,8 @@ export class TapeEcho implements Machine {
   private tuned = 0;
   private wobble = 1;
   private dull = 1;
-  private wide = false;
+  /** Only while `wide`: otherwise the rig plays each side's block by itself, as it always has (the sides can share `rand`, so the order is heard). */
+  pair?: Machine["pair"];
   constructor(private sr: number, circuits: MachineCircuits = {}) {
     this.record = new Stage(circuits.recordAmp ?? recordAmp(), sr);
     this.tapeM = new Hysteresis(sr);
@@ -328,7 +329,7 @@ export class TapeEcho implements Machine {
     this.heads = [1, 2, 3].map((h) => (spec.heads.includes(h) ? 1 : 0));
     this.wobble = spec.age === undefined ? 1 : 0.2 + 0.32 * spec.age;
     this.dull = spec.age === undefined ? 1 : 1.15 * 0.87 ** spec.age;
-    this.wide = !!spec.wide;
+    this.pair = spec.wide ? this.cross : undefined;
     // a studio echo is running before the song starts, so its first echo is on time
     if (spec.age !== undefined && !this.t) this.speed = this.target;
   }
@@ -338,11 +339,10 @@ export class TapeEcho implements Machine {
     this.keep(x + this.fb * this.repeats, wet);
     return x + this.mix * wet;
   }
-  /** Side by side as two machines, or `wide`: the sound goes onto the left tape, each tape's echo onto the other. */
-  pair(right: Machine, l: Float64Array, r: Float64Array, n: number): void {
+  /** `wide`: the sound goes onto the left tape, each tape's echo onto the other. */
+  private cross(right: Machine, l: Float64Array, r: Float64Array, n: number): void {
     if (!(right instanceof TapeEcho)) return;
     for (let s = 0; s < n; s++) {
-      if (!this.wide) { l[s] = this.run(l[s]); r[s] = right.run(r[s]); continue; }
       const a = this.play(), b = right.play(), onward = this.fb * this.repeats;
       this.keep((l[s] + r[s]) / 2 + right.fb * this.repeats, a);
       right.keep(onward, b);
