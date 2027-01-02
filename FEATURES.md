@@ -2239,7 +2239,7 @@ A story opens when you reach its part of the trail. A gold mark on the map shows
 
 ### People and odd things on the road
 
-In Mythic Masters, three con artists called the Second Opinion wait for you once in every region. In the first one, they turn up as soon as you win a fight. One says the Earth is hollow, one says it is flat, and one says there is no Earth. They want the Book for their show. Between the stones you also find 42 chance meetings, and your answers come back to you later on the road.
+In Mythic Masters, three con artists called the Second Opinion wait for you once in every region. In the first one, they turn up as soon as you win a fight. One says the Earth is hollow, one says it is flat, and one says there is no Earth. They want the Book for their show. The three look different, dress up for each show, and move and turn to look at you. Between the stones you also find 42 chance meetings, and your answers come back to you later on the road.
 
 <details><summary>More</summary>
 

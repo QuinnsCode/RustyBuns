@@ -10,11 +10,14 @@ import { nightFeathers } from "./night-feathers.ts";
 import { modelled, roadModel } from "./road-things.ts";
 import type { Ask, Built } from "./road-things-worker.ts";
 import { placeTag } from "./tag-place.ts";
+import { peopled, roadPeople } from "./road-people.ts";
 
 export interface RoadThing { id: string; x: number; z: number; yaw: number; name: string; sub: string; crew?: Vehicle; prop?: Prop; /** Metres off the ground. */ up?: number; /** Turns this fast, radians a second. */ spin?: number }
 const SEE_R = 170, TAG_R = 40;
 /** Nearer than this a model is built there and then; further off a worker has it ready before you get here. */
 const NOW_R = 40;
+/** The room somebody standing there takes, for `size`. */
+const BODY = new THREE.Box3(new THREE.Vector3(-0.35, 0, -0.3), new THREE.Vector3(0.35, 1.95, 0.35));
 
 /** Collects parts in one colour-by-vertex geometry. */
 export function kit() {
@@ -42,34 +45,10 @@ export function kit() {
       const m = va.add(vb).multiplyScalar(0.5);
       add(g, hex, [m.x, m.y, m.z]);
     },
-    done: () => mergeGeometries(parts)!,
+    done: () => (parts.length ? mergeGeometries(parts)! : new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute([], 3))),
   };
 }
 export type Kit = ReturnType<typeof kit>;
-
-interface Look { coat: number; legs: number; skin: number; hair: number; tall?: number; wide?: number; armL?: [number, number, number]; armR?: [number, number, number] }
-/** A person about 1.75 m tall facing +z: boots, trousers, a coat with a hem and collar, arms with hands, a head with a face. */
-function person(k: Kit, x: number, z: number, l: Look) {
-  const t = l.tall ?? 1, w = l.wide ?? 1, p = (a: number, b: number, c: number): [number, number, number] => [x + a * w, b * t, z + c];
-  for (const s of [-1, 1]) {
-    k.limb(p(s * 0.1, 0.12, 0), p(s * 0.1, 0.8, 0), 0.075, l.legs);
-    k.ball(0.1, 0x2a2320, p(s * 0.1, 0.06, 0.05), [0.8, 0.65, 1.5]);
-  }
-  k.turn([[0.25 * w, 0.62 * t], [0.215 * w, 0.95 * t], [0.24 * w, 1.25 * t], [0.2 * w, 1.42 * t], [0.07, 1.48 * t]], l.coat, [x, 0, z], [1, 1, 0.72]);
-  k.ring(0.085, 0.03, l.coat, p(0, 1.48, 0), [Math.PI / 2, 0, 0]);
-  for (const i of [0, 1, 2]) k.ball(0.014, 0xe8dcc0, p(0, 0.98 + i * 0.14, 0.17 - i * 0.004));
-  const hand = (s: number, to?: [number, number, number]) => {
-    const h = to ?? [s * 0.34, 0.78, 0.08], el: [number, number, number] = [s * 0.34, (1.36 + h[1]) / 2 - 0.05, h[2] * 0.35];
-    k.limb(p(s * 0.23, 1.36, 0), p(...el), 0.06, l.coat); k.limb(p(...el), p(...h), 0.05, l.coat); k.ball(0.055, l.skin, p(h[0], h[1], h[2] + 0.03));
-  };
-  hand(-1, l.armL); hand(1, l.armR);
-  k.limb(p(0, 1.46, 0), p(0, 1.54, 0), 0.055, l.skin);
-  k.ball(0.13, l.skin, p(0, 1.66, 0.005), [0.88, 1.12, 0.98]);
-  k.ball(0.135, l.hair, p(0, 1.71, -0.035), [0.95, 0.95, 0.95]);
-  k.ball(0.022, l.skin, p(0, 1.645, 0.13));
-  for (const s of [-1, 1]) { k.ball(0.021, 0xf4efe4, p(s * 0.045, 1.685, 0.108)); k.ball(0.011, 0x1c1614, p(s * 0.045, 1.685, 0.127)); k.ball(0.03, l.skin, p(s * 0.115, 1.66, 0)); }
-  k.box(0.05, 0.01, 0.01, 0x7a3a30, p(0, 1.59, 0.122));
-}
 
 /** Their vehicle, along x behind them. Each is a step down from the last. */
 function vehicle(k: Kit, v: Vehicle) {
@@ -100,45 +79,19 @@ function vehicle(k: Kit, v: Vehicle) {
   else if (v === "barrow") { k.add(new THREE.CylinderGeometry(0.62, 0.36, 0.4, 4), 0x4f6a4a, [0, 0.66, z], [0, Math.PI / 4, 0], [1.3, 1, 0.9]); k.tube(0.24, 0.24, 0.1, 0x22201e, [0.85, 0.24, z], [Math.PI / 2, 0, 0]); for (const s of [-1, 1]) { k.limb([0.85, 0.24, z + s * 0.08], [-1.2, 0.8, z + s * 0.32], 0.03, 0x8a6a44); k.limb([-0.4, 0.55, z + s * 0.28], [-0.45, 0.04, z + s * 0.3], 0.025, 0x8a6a44); } k.box(0.5, 0.5, 0.4, 0x6a6258, [0, 1, z], [0, 0.4, 0]); k.tube(0.2, 0.04, 0.4, 0xc49a4a, [0.2, 1.35, z], [0, 0, -0.7]); }
 }
 
-function crew(k: Kit, v: Vehicle) {
-  const foil = v === "trolley", admiral = v === "sidecar", tree = v === "tandem", shirt = v === "hearse", plain = v === "feet" || v === "barrow";
-  const coat = (own: number) => (foil ? 0xc8ccd2 : admiral ? 0x24365a : tree ? 0x5a4a34 : shirt ? 0xa8342a : own);
-  // the Professor of the hollow Earth: short, wide, white hair straight up, round glasses, a microphone
-  person(k, -1.15, 0, { coat: coat(0xd9d2c0), legs: 0x4a4440, skin: 0xe0b090, hair: 0xe8e6e0, tall: 0.92, wide: 1.2, armR: [0.36, 1.12, 0.36] });
-  for (const s of [-1, 1]) k.ring(0.042, 0.008, 0x3a3028, [-1.15 + s * 0.055, 1.55, 0.13]);
-  for (let i = 0; i < 7; i++) k.add(new THREE.ConeGeometry(0.05, 0.24, 6), 0xe8e6e0, [-1.27 + i * 0.04, 1.72, -0.04], [0, 0, (3 - i) * 0.24]);
-  k.tube(0.016, 0.016, 0.24, 0x2a2624, [-0.72, 1.12, 0.42], [0.6, 0, 0]); k.ball(0.05, 0x8a8e92, [-0.72, 1.23, 0.49]);
-  // the Captain of the flat one: very tall, thin, a moustache you could hang coats on, a spirit level, always pointing
-  person(k, 0, 0.35, { coat: coat(0x2f5a6a), legs: 0xd8ceb8, skin: 0xb07a58, hair: 0x3a2a20, tall: 1.17, wide: 0.92, armR: [0.62, 1.5, 0.3], armL: [-0.3, 1.0, 0.3] });
-  for (const s of [-1, 1]) k.limb([0, 1.89, 0.48], [s * 0.15, 1.93, 0.45], 0.022, 0x3a2a20);
-  k.tube(0.17, 0.17, 0.05, 0x23303a, [0, 2.09, 0.35]); k.tube(0.12, 0.14, 0.09, 0xe8e2d2, [0, 2.13, 0.35]); k.box(0.2, 0.02, 0.12, 0x23303a, [0, 2.07, 0.5]);
-  k.box(0.6, 0.08, 0.05, 0xd8b23a, [-0.28, 1.17, 0.7]); k.tube(0.02, 0.02, 0.1, 0x8ad08a, [-0.28, 1.17, 0.73], [0, 0, Math.PI / 2]);
-  // Miss Nil: grey on grey, a veil of a fringe, hands folded, a sign with nothing on it
-  person(k, 1.1, 0, { coat: coat(0x6e6c74), legs: 0x55535a, skin: 0xd8c8c0, hair: 0x28262c, tall: 0.98, wide: 0.86, armL: [-0.1, 1.0, 0.26], armR: [0.1, 1.0, 0.26] });
-  k.ball(0.14, 0x28262c, [1.1, 1.62, -0.07], [0.95, 1.5, 0.7]); k.box(0.2, 0.05, 0.03, 0x28262c, [1.1, 1.71, 0.115]);
-  if (!plain) { k.tube(0.018, 0.018, 1.5, 0x8a6a44, [1.1, 1.3, 0.34]); k.box(0.6, 0.4, 0.03, 0xf2ead8, [1.1, 2.15, 0.34]); }
-  if (admiral) for (const [x, y, z] of [[-1.15, 1.75, 0], [1.1, 1.87, 0]] as const) k.box(0.42, 0.1, 0.12, 0x24365a, [x, y, z]);
-  if (tree) for (const [x, y, z, n] of [[-1.15, 1.9, 0, 9], [0, 2.3, 0.35, 11], [1.1, 0.95, 0, 16]] as const) for (let i = 0; i < n; i++) { const a = i * 2.4; k.ball(0.17, i % 3 ? 0x4c7a3a : 0x628f42, [x + Math.cos(a) * 0.3, y + ((i % 4) - 1) * 0.13, z - 0.1 + Math.sin(a) * 0.22]); }
-  if (foil) for (const [x, y, z] of [[-1.15, 1.95, 0], [0, 2.3, 0.35], [1.1, 1.95, 0]] as const) { k.add(new THREE.ConeGeometry(0.14, 0.34, 8), 0xd8dce2, [x, y, z]); k.ball(0.04, 0x9ae070, [x, y + 0.2, z]); }
-  if (shirt) k.box(2.2, 0.5, 0.06, 0xa8342a, [0, 1.1, -0.14]);
-  vehicle(k, v);
-}
-
-function prop(k: Kit, p: Prop, id: string) {
+function prop(k: Kit, p: Prop, id: string) { // whoever is with it is road-people.ts's
   const wood = 0x7a5c3c, dark = 0x3a3028;
-  const someone = (seed: number, more: Partial<Look> = {}) => person(k, 0, 0, { coat: [0x6a7a4a, 0x8a4a3a, 0x3f5a78, 0xb08a4a][seed % 4]!, legs: [0x4a4238, 0x3a3f4a][seed % 2]!, skin: [0xc89068, 0x7a5038, 0xe2b896][seed % 3]!, hair: [0x3a2a1e, 0x8a8480, 0x1e1a18, 0xa86a34][(seed >> 1) % 4]!, tall: 0.94 + (seed % 5) * 0.03, ...more });
-  let seed = 7; for (const ch of id) seed = (seed * 31 + ch.charCodeAt(0)) % 9973;
   switch (p) {
-    case "person": someone(seed, { armR: [0.32, 1.2, 0.34] }); k.tube(0.02, 0.02, 1.5, wood, [0.32, 0.76, 0.4]); k.ball(0.2, 0x7a6a48, [0, 1.2, -0.26], [1.1, 1.4, 0.7]); k.tube(0.23, 0.23, 0.02, 0x8a6a3e, [0, 1.76, 0]); k.tube(0.12, 0.14, 0.12, 0x8a6a3e, [0, 1.82, 0]); break;
-    case "cart": someone(seed); k.box(1.9, 0.08, 1.1, wood, [1.9, 0.8, 0]); for (const s of [-1, 1]) { k.box(1.9, 0.35, 0.06, wood, [1.9, 1, s * 0.55]); k.limb([1, 0.8, s * 0.4], [0.35, 0.85, s * 0.3], 0.035, wood); k.ring(0.5, 0.05, dark, [2.1, 0.5, s * 0.66]); for (let i = 0; i < 4; i++) k.box(0.04, 0.96, 0.03, wood, [2.1, 0.5, s * 0.66], [0, 0, (i * Math.PI) / 4]); } for (let i = 0; i < 9; i++) k.ball(0.2, [0xb8a468, 0x5a7a48, 0x8a4a3a][i % 3]!, [1.25 + (i % 5) * 0.33, 1.05, (i % 2) * 0.5 - 0.25], [1, 0.9, 1]); break;
+    case "person": break;
+    case "cart": k.box(1.9, 0.08, 1.1, wood, [1.9, 0.8, 0]); for (const s of [-1, 1]) { k.box(1.9, 0.35, 0.06, wood, [1.9, 1, s * 0.55]); k.limb([1, 0.8, s * 0.4], [0.35, 0.85, s * 0.3], 0.035, wood); k.ring(0.5, 0.05, dark, [2.1, 0.5, s * 0.66]); for (let i = 0; i < 4; i++) k.box(0.04, 0.96, 0.03, wood, [2.1, 0.5, s * 0.66], [0, 0, (i * Math.PI) / 4]); } for (let i = 0; i < 9; i++) k.ball(0.2, [0xb8a468, 0x5a7a48, 0x8a4a3a][i % 3]!, [1.25 + (i % 5) * 0.33, 1.05, (i % 2) * 0.5 - 0.25], [1, 0.9, 1]); break;
     case "phone": k.box(0.95, 0.12, 0.95, 0x8a2a22, [0, 0.06, 0]); k.box(0.95, 0.22, 0.95, 0xa8342a, [0, 2.3, 0]); k.box(0.7, 0.13, 0.04, 0xfff0c0, [0, 2.3, 0.48]); k.ball(0.48, 0xa8342a, [0, 2.4, 0], [1, 0.25, 1]); for (const x of [-1, 1]) for (const z of [-1, 1]) k.box(0.08, 2.2, 0.08, 0xa8342a, [x * 0.43, 1.2, z * 0.43]); for (let i = 1; i < 5; i++) for (const z of [-0.43, 0.43]) k.box(0.8, 0.03, 0.03, 0xa8342a, [0, i * 0.45, z]); k.box(0.3, 0.45, 0.14, 0x23211f, [0, 1.4, -0.34]); k.limb([-0.1, 1.55, -0.22], [0.1, 1.55, -0.22], 0.035, 0x141210); break;
     case "prints": for (let i = 0; i < 9; i++) k.ball(0.13, 0x4a4030, [(i % 2) * 0.28 - 0.14, 0.02, i * 0.42 - 1.6], [0.7, 0.14, 1.35]); break;
-    case "piano": k.box(1.5, 1.2, 0.5, 0x4a2c1e, [0, 0.62, -0.2]); k.box(1.5, 0.1, 0.35, 0x4a2c1e, [0, 0.72, 0.2]); k.box(1.36, 0.04, 0.2, 0xf2ead8, [0, 0.79, 0.24]); for (let i = 0; i < 17; i++) if (i % 7 !== 2 && i % 7 !== 6) k.box(0.035, 0.04, 0.11, 0x141210, [-0.62 + i * 0.078, 0.82, 0.2]); k.box(0.5, 0.35, 0.02, 0xf2ead8, [0, 1.05, 0.08], [-0.2, 0, 0]); for (const s of [-1, 1]) k.box(0.08, 0.7, 0.08, 0x4a2c1e, [s * 0.68, 0.35, 0.32]); if (id === "band") person(k, 0, 0.95, { coat: 0x5a2a4a, legs: 0x2a2830, skin: 0x7a5038, hair: 0x1e1a18 }); break;
+    case "piano": k.box(1.5, 1.2, 0.5, 0x4a2c1e, [0, 0.62, -0.2]); k.box(1.5, 0.1, 0.35, 0x4a2c1e, [0, 0.72, 0.2]); k.box(1.36, 0.04, 0.2, 0xf2ead8, [0, 0.79, 0.24]); for (let i = 0; i < 17; i++) if (i % 7 !== 2 && i % 7 !== 6) k.box(0.035, 0.04, 0.11, 0x141210, [-0.62 + i * 0.078, 0.82, 0.2]); k.box(0.5, 0.35, 0.02, 0xf2ead8, [0, 1.05, 0.08], [-0.2, 0, 0]); for (const s of [-1, 1]) k.box(0.08, 0.7, 0.08, 0x4a2c1e, [s * 0.68, 0.35, 0.32]); break;
     case "chair": k.box(0.48, 0.05, 0.48, wood, [0, 0.46, 0]); for (const x of [-1, 1]) { for (const z of [-1, 1]) k.tube(0.022, 0.018, 0.46, wood, [x * 0.2, 0.23, z * 0.2]); k.tube(0.022, 0.022, 0.6, wood, [x * 0.2, 0.76, -0.21], [-0.1, 0, 0]); } for (let i = 0; i < 3; i++) k.box(0.4, 0.07, 0.02, wood, [0, 0.66 + i * 0.15, -0.21 - i * 0.012]); break;
     case "door": for (const s of [-1, 1]) k.box(0.12, 2.2, 0.16, 0xe8e0d0, [s * 0.52, 1.1, 0]); k.box(1.16, 0.14, 0.18, 0xe8e0d0, [0, 2.24, 0]); k.box(0.92, 2.12, 0.07, 0x2f5a4a, [0, 1.09, 0]); for (const x of [-0.2, 0.2]) for (const y of [0.55, 1.5]) k.box(0.28, 0.65, 0.02, 0x3c6e5b, [x, y, 0.045]); k.ball(0.04, 0xd8b04a, [0.36, 1.05, 0.08]); k.box(0.24, 0.05, 0.02, 0xd8b04a, [0, 1.06, 0.05]); k.box(0.9, 0.03, 0.5, 0x8a6a44, [0, 0.02, 0.5]); break;
     case "box": k.box(0.09, 1.1, 0.09, wood, [0, 0.55, 0]); k.box(0.26, 0.2, 0.46, 0x4a6a8a, [0, 1.2, 0]); k.tube(0.13, 0.13, 0.46, 0x4a6a8a, [0, 1.3, 0], [Math.PI / 2, 0, 0]); k.box(0.02, 0.22, 0.03, 0xc8402e, [0.15, id === "mailbox-2" ? 1.22 : 1.42, 0.05], [id === "mailbox-2" ? Math.PI / 2 : 0, 0, 0]); break;
     case "well": k.turn([[0.6, 0], [0.62, 0.75], [0.7, 0.78], [0.7, 0.88], [0.5, 0.88], [0.48, 0.3], [0, 0.3]], 0x8a8478, [0, 0, 0]); for (const s of [-1, 1]) k.box(0.09, 1.7, 0.09, wood, [s * 0.6, 1.4, 0]); k.tube(0.05, 0.05, 1.25, wood, [0, 1.75, 0], [0, 0, Math.PI / 2]); for (const s of [-1, 1]) k.box(1.6, 0.05, 0.75, 0x6a3a2a, [0, 2.4, s * 0.3], [s * 0.6, 0, 0]); k.tube(0.012, 0.012, 0.7, 0xb8a478, [0, 1.4, 0]); k.tube(0.13, 0.1, 0.2, wood, [0, 1, 0]); break;
-    case "scope": someone(seed, { armR: [0.24, 1.2, 0.36] }); for (let i = 0; i < 3; i++) { const a = (i / 3) * Math.PI * 2; k.limb([0.5, 1.15, 0.35], [0.5 + Math.cos(a) * 0.4, 0.02, 0.35 + Math.sin(a) * 0.4], 0.022, wood); } k.limb([0.36, 1.05, 0.2], [0.75, 1.6, 0.75], 0.065, 0xb08a4a); break;
+    case "scope": for (let i = 0; i < 3; i++) { const a = (i / 3) * Math.PI * 2; k.limb([0.5, 1.15, 0.35], [0.5 + Math.cos(a) * 0.4, 0.02, 0.35 + Math.sin(a) * 0.4], 0.022, wood); } k.limb([0.36, 1.05, 0.2], [0.75, 1.6, 0.75], 0.065, 0xb08a4a); break;
     default: eveningProp(k, p);
   }
 }
@@ -153,7 +106,7 @@ export function roadView(scene: THREE.Scene, groundY: (x: number, z: number) => 
   const lit = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, side: THREE.DoubleSide });
   lit.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n  totalEmissiveRadiance = vColor.rgb * vColor.a * 1.5;"); };
   const glow = new THREE.MeshBasicMaterial({ vertexColors: true, fog: false }), feathers = nightFeathers(mat);
-  const shapes = new Map<string, THREE.BufferGeometry>(), up = new Map<string, { mesh: THREE.Mesh; tag: HTMLElement }>();
+  const shapes = new Map<string, THREE.BufferGeometry>(), up = new Map<string, { mesh: THREE.Mesh; tag: HTMLElement; who?: ReturnType<typeof roadPeople> }>();
   const asked = new Set<string>();
   let worker: Worker | undefined;
   /** Whether `t`, `d` metres away, is a model still being built. */
@@ -171,12 +124,13 @@ export function roadView(scene: THREE.Scene, groundY: (x: number, z: number) => 
     if (!asked.has(t.id)) { asked.add(t.id); worker.postMessage({ prop: t.prop, id: t.id } satisfies Ask); }
     return true;
   }
-  function drop(id: string) { const u = up.get(id); if (!u) return; group.remove(u.mesh); u.tag.remove(); up.delete(id); }
+  let last = 0;
+  function drop(id: string) { const u = up.get(id); if (!u) return; u.who?.dispose(); group.remove(u.mesh); u.tag.remove(); up.delete(id); }
   function raise(t: RoadThing) {
     const key = t.crew ? `crew:${t.crew}` : t.id;
     let g = shapes.get(key);
     if (!g && t.prop) g = roadModel(t.prop, t.id);
-    if (!g) { const k = kit(); if (t.crew) crew(k, t.crew); else if (t.prop) prop(k, t.prop, t.id); g = k.done(); g.computeVertexNormals(); }
+    if (!g) { const k = kit(); if (t.crew) vehicle(k, t.crew); else if (t.prop) prop(k, t.prop, t.id); g = k.done(); g.computeVertexNormals(); }
     shapes.set(key, g);
     const mesh = new THREE.Mesh(g, t.prop && GLOWS.has(t.prop) ? glow : t.prop === "light" || t.prop === "radio" ? lit : t.prop === "bird" ? feathers.mat : mat), tag = document.createElement("div");
     mesh.castShadow = mesh.receiveShadow = true;
@@ -184,7 +138,7 @@ export function roadView(scene: THREE.Scene, groundY: (x: number, z: number) => 
     tag.style.setProperty("--tier", t.crew ? "#e0b84a" : "#d8c8a0");
     tag.innerHTML = `<b>${esc(t.name)}</b>${t.sub ? `<small>${esc(t.sub)}</small>` : ""}`;
     group.add(mesh); tags.append(tag);
-    const u = { mesh, tag };
+    const u = { mesh, tag, ...(peopled(t) && { who: roadPeople(mesh, t, kit, mat) }) };
     up.set(t.id, u);
     return u;
   }
@@ -192,6 +146,7 @@ export function roadView(scene: THREE.Scene, groundY: (x: number, z: number) => 
     /** `night` is 0 by day and 1 in the dark. */
     update(things: readonly RoadThing[], clock: number, me: { x: number; z: number }, night = 0) {
       group.visible = true; feathers.night.value = night;
+      const dt = Math.min(0.1, Math.max(0, clock - last)); last = clock;
       const near = things.filter((t) => Math.hypot(t.x - me.x, t.z - me.z) < SEE_R);
       for (const id of [...up.keys()]) if (!near.some((t) => t.id === id)) drop(id);
       for (const t of near) {
@@ -199,10 +154,11 @@ export function roadView(scene: THREE.Scene, groundY: (x: number, z: number) => 
         if (!up.has(t.id) && coming(t, d)) continue;
         const u = up.get(t.id) ?? raise(t), y = Math.max(0, groundY(t.x, t.z));
         // a lamp bobs where a hand would hold it; the living breathe
-        const live = !!t.crew || t.prop === "person" || t.prop === "dog" || t.prop === "goat" || t.prop === "pie" || t.prop === "bird";
+        const live = t.prop === "dog" || t.prop === "goat" || t.prop === "pie" || t.prop === "bird";
         u.mesh.position.set(t.x, y + (t.up ?? 0) + (t.prop === "light" ? Math.sin(clock * 1.7) * 0.06 : 0), t.z);
         u.mesh.rotation.y = t.yaw + (t.spin ?? 0) * clock;
         u.mesh.scale.set(1, live ? 1 + Math.sin(clock * 2.1 + t.x) * 0.006 : 1, 1);
+        if (u.who) { const c = Math.cos(t.yaw), s = Math.sin(t.yaw), x = me.x - t.x, z = me.z - t.z; u.who.update(dt, { x: x * c - z * s, z: x * s + z * c }, camera.position.distanceTo(u.mesh.position)); }
         at.set(t.x, y + (t.crew ? 2.75 : 2.3), t.z).project(camera);
         const show = t.name !== "" && d < TAG_R && at.z < 1 && Math.abs(at.x) <= 1 && Math.abs(at.y) <= 1;
         if (u.tag.hidden === show) u.tag.hidden = !show;
@@ -211,10 +167,10 @@ export function roadView(scene: THREE.Scene, groundY: (x: number, z: number) => 
     },
     /** Thing `id` as built, a pedlar and their cart or a pie: its middle on the ground, how tall it stands, how far it reaches. Undefined while it is not up. */
     size(id: string) {
-      const mesh = up.get(id)?.mesh, g = mesh?.geometry;
+      const mesh = up.get(id)?.mesh, who = up.get(id)?.who, g = mesh?.geometry;
       if (!g) return undefined;
       if (!g.boundingBox) g.computeBoundingBox();
-      const { min, max } = g.boundingBox!, { x, z } = mesh.localToWorld(new THREE.Vector3((min.x + max.x) / 2, 0, (min.z + max.z) / 2));
+      const { min, max } = who ? g.boundingBox!.clone().union(BODY) : g.boundingBox!, { x, z } = mesh.localToWorld(new THREE.Vector3((min.x + max.x) / 2, 0, (min.z + max.z) / 2));
       return { x, z, tall: max.y, reach: Math.max(max.x - min.x, max.z - min.z) / 2 };
     },
     hide() { group.visible = false; for (const u of up.values()) u.tag.hidden = true; },
