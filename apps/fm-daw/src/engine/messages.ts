@@ -8,13 +8,15 @@ import type { AmpSettings } from "../amp/messages.ts";
 import type { DeckClip } from "../take.ts";
 
 export type ToWorklet =
-  | { t: "load"; params: number[]; notes: Note[][]; auto: Lane[][]; bpm: number; swing: number; loopBeats: number; audible: boolean[]; space: number; squash: number; warmth: number; eq: EqDoc; eqAuto: Lane[]; trackEq: EqDoc[]; eqLinear: boolean; amps: (AmpSettings | null)[]; plugins: boolean[]; voiceless: boolean[] }
+  | { t: "load"; params: number[]; notes: Note[][]; auto: Lane[][]; bpm: number; swing: number; loopBeats: number; audible: boolean[]; space: number; squash: number; warmth: number; eq: EqDoc; eqAuto: Lane[]; trackEq: EqDoc[]; eqLinear: boolean; amps: (AmpSettings | null)[]; plugins: boolean[]; voiceless: boolean[]; mixed: boolean[] }
   | { t: "param"; track: number; i: number; v: number }
   | { t: "notes"; track: number; notes: Note[] }
   | { t: "auto"; track: number; lanes: Lane[] }
   | { t: "audible"; mask: boolean[] }
   /** Tracks with no instrument: their notes reach no voice (src/project.ts `voiceless`). */
   | { t: "voiceless"; mask: boolean[] }
+  /** Tracks whose recordings and front rig go down their own mixer (src/engine/take-strip.ts). */
+  | { t: "mixed"; mask: boolean[] }
   | { t: "tempo"; bpm: number; swing: number; loopBeats: number }
   | { t: "space"; amount: number }
   | { t: "squash"; amount: number }
