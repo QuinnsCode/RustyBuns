@@ -193,12 +193,16 @@ test.skipIf(!browser)("the agent changes the game: the maker sees it beside the 
   await ev("window.maker.look()");
   expect(await ev(`document.querySelector("#before") === null && window.maker.state().changed.length`)).toBe(0);
 
+  // Busy in World, the maker still hears of it, and is taken to it.
+  await ev(`window.__commands.run("maker_world")`);
+  await until(`window.maker.state().space === "world"`, "World");
   await save();
-  await heading("Your game changed");
-  await press("See before and after");
+  const told = "Your game changed. See before and after";
+  await until(`window.maker.look().then(() => [...document.querySelectorAll("#next button")].some((b) => b.textContent === ${JSON.stringify(told)}))`, "the change, told in World");
+  await press(told);
   await heading("Which one stays?");
   // Two games, and the one that was playing is still the same one.
-  expect(await ev(`[...document.querySelectorAll("iframe")].map((f) => f.getAttribute("src")).join()`)).toBe(`${at}/play-before/,${at}/play/`);
+  expect(await ev(`[...document.querySelectorAll("iframe")].map((f) => f.getAttribute("src").split("#")[0]).join()`)).toBe(`${at}/play-before/,${at}/play/`);
   expect(await ev(`[...document.querySelectorAll("figcaption")].every((c) => c.getBoundingClientRect().height > 0)`)).toBe(true);
   await press("Put the old one back");
   await until(`document.querySelector(".said").textContent.startsWith("It's back")`, "the old one back");

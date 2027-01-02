@@ -94,6 +94,8 @@ export function mountMaker(root: HTMLElement, host: Host) {
     two.classList.toggle("compare", on);
     note = ""; draw();
   }
+  /** Before and after is in Play, so from anywhere else it goes there first. */
+  const see = () => { go("play"); compare(true); };
   async function judge(what: "keep" | "back") {
     if (judging) return;
     judging = true; note = what === "keep" ? "Keeping it…" : "Putting it back…"; draw();
@@ -114,7 +116,7 @@ export function mountMaker(root: HTMLElement, host: Host) {
     ];
     if (changed.length) return [
       el("h2", { textContent: "Your game changed" }), p("See it next to how it was, then choose which one stays."),
-      button("See before and after", () => compare(true), "go"), p("Or keep talking to your agent. It all adds up until you choose.", "dim"),
+      button("See before and after", see, "go"), p("Or keep talking to your agent. It all adds up until you choose.", "dim"),
     ];
     if (now === "none") return [el("h2", { textContent: "Bring your agent" }), p("Paste one line to Claude Code, Codex, or any AI that can run commands."), button("Copy the line", () => void copyLine(), "go"), p("It opens this game only, for a week.", "dim")];
     if (now === "waiting" || now === "help") return [
@@ -159,7 +161,7 @@ export function mountMaker(root: HTMLElement, host: Host) {
     const said = p(note, "said");
     said.setAttribute("role", "status");
     side.className = space;
-    side.replaceChildren(...(space === "world" ? world.draw() : step()), ...(space === "play" && friends && (now === "here" || now === "quiet") ? [el("a", { href: friends, target: "_blank", rel: "noopener", textContent: "Play with friends" })] : []), said);
+    side.replaceChildren(...(space === "world" ? [...(changed.length ? [button("Your game changed. See before and after", see)] : []), ...world.draw()] : step()), ...(space === "play" && friends && (now === "here" || now === "quiet") ? [el("a", { href: friends, target: "_blank", rel: "noopener", textContent: "Play with friends" })] : []), said);
   }
   async function look() {
     // Out of reach: what was known stands, and time alone turns "here" into "quiet".
@@ -199,7 +201,7 @@ export function mountMaker(root: HTMLElement, host: Host) {
     { name: "maker_copy_line", title: "Copy a new line for an agent", group: "Agent", agent: false, description: "Make a new line to paste to an AI. The last line's key stops working.", execute: async () => { await copyLine(true); return { copied: true }; } },
     { name: "maker_take_back", title: "Take my agent's key back", group: "Agent", agent: false, description: "End the key the last line holds, so that agent can't change the game any more.", execute: async () => { await takeBack(); return { light: now }; } },
     { name: "maker_state", title: "Is my agent here?", group: "Agent", description: "The game's name, the light (none, waiting, help, here or quiet) and when the agent was last heard.", annotations: { readOnlyHint: true }, execute: () => state() },
-    { name: "maker_compare", title: "See before and after", group: "Play", agent: false, description: "Put the game as it was beside the game as it is, and choose which one stays.", execute: async () => { await look(); go("play"); if (changed.length) compare(true); else { note = "Nothing has changed since you last chose."; draw(); } return { changed: changed.length }; } },
+    { name: "maker_compare", title: "See before and after", group: "Play", agent: false, description: "Put the game as it was beside the game as it is, and choose which one stays.", execute: async () => { await look(); if (changed.length) see(); else { note = "Nothing has changed since you last chose."; draw(); } return { changed: changed.length }; } },
     { name: "maker_world", title: "Put a house or a tree in the world", group: "World", description: "Open the World workspace: the time of day, and the things standing in the game's place. Answers with them.", execute: async () => { await world.look(); if (!world.has()) { note = "This game has no place yet. Ask your agent to give it one."; draw(); return { place: null }; } go("world"); return world.state(); } },
     { name: "maker_code", title: "View the code", group: "More", description: "Open this game's code.", execute: () => open(host.code) },
   ]);
