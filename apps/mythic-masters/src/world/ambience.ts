@@ -22,12 +22,14 @@ export interface Ambient { wind: number; rain: number; night: number; birds: num
   hum?: number;
   /** In a city's streets (city-life-view.ts): a shutter closed or a radio was switched off this frame, and how near one that is playing you are, 0 to 1. */
   clack?: boolean; radio?: number;
+  /** Sparrow's radio, in your bag (tools.ts): how many times it has crackled before somebody spoke, and only hissed. */
+  air?: { crackles: number; hisses: number };
   /** Whose land you are on (ground-of.ts): how quiet the birds and insects are there (0 to 1), what sort of thing lives there and how close, how many times it has made itself heard, and how many times the birds have come back as you left. */
   land?: { hush: number; kind: Kind | null; close: number; calls: number; homes: number } }
 
 export function ambience(loudness: () => number) {
   let ctx: AudioContext | null = null, out: GainNode | null = null, windG: GainNode | null = null, rainG: GainNode | null = null, cricketG: GainNode | null = null, waterG: GainNode | null = null, rumbleG: GainNode | null = null, humG: GainNode | null = null, windF: BiquadFilterNode | null = null;
-  let nextPop = 0, nextChirp = 0, nextBeat = 0, nextWhip = 4, nextFrog = 2, nextThunder = 6, nextNote = 0, note = 0, heard: number | null = null, calls: number | null = null, homes: number | null = null;
+  let nextPop = 0, nextChirp = 0, nextBeat = 0, nextWhip = 4, nextFrog = 2, nextThunder = 6, nextNote = 0, note = 0, heard: number | null = null, calls: number | null = null, homes: number | null = null, aired: Ambient["air"];
 
   /** A loop of noise through a filter into a gain at 0. */
   function bed(c: AudioContext, into: GainNode, type: BiquadFilterType, freq: number, q: number, brown: boolean) {
@@ -135,6 +137,15 @@ export function ambience(loudness: () => number) {
 
   /** A knock of wood on wood: a shutter pulled to, a switch turned off. */
   function clack(c: AudioContext, vol: number) { pop(c, vol * 0.5); setTimeout(() => pop(c, vol * 0.3), 90); }
+  /** Sparrow's radio: a click, then static through a small speaker. It breaks up when somebody is there, and only fades when nobody is. */
+  function staticOn(c: AudioContext, vol: number, someone: boolean) {
+    const t = c.currentTime, secs = someone ? 1 : 2.4, len = Math.floor(c.sampleRate * secs), buf = c.createBuffer(1, len, c.sampleRate), d = buf.getChannelData(0), grain = Math.floor(c.sampleRate * 0.035);
+    let open = 1;
+    for (let i = 0; i < len; i++) { const u = i / len; if (someone && i % grain === 0) open = Math.random() < 0.45 ? 0.12 : 0.5 + Math.random() * 0.5; d[i] = (Math.random() * 2 - 1) * open * Math.min(1, u * 30, (1 - u) * (someone ? 12 : 2)); }
+    const src = new AudioBufferSourceNode(c, { buffer: buf }), g = new GainNode(c, { gain: vol * (someone ? 0.22 : 0.12) });
+    src.connect(new BiquadFilterNode(c, { type: "bandpass", frequency: someone ? 1900 : 2600, Q: 0.8 })).connect(g).connect(out!);
+    src.start(t + 0.05); pop(c, vol * 0.3);
+  }
   /** One note of a small tune on a small radio, thin as its speaker. */
   function tinny(c: AudioContext, vol: number) {
     const TUNE = [0, 4, 7, 9, 7, 4, 2, 4, 0, -3, 0, 2, 4, 2, 0, -5], t = c.currentTime, step = TUNE[note++ % TUNE.length]!, g = new GainNode(c, { gain: 0 }), o = new OscillatorNode(c, { type: "sawtooth", frequency: 392 * 2 ** (step / 12) });
@@ -192,6 +203,8 @@ export function ambience(loudness: () => number) {
       const vol = loudness(), cried = heard !== null && a.shrieks > heard, l = a.land, near = !!l && calls !== null && l.calls > calls, home = !!l && homes !== null && l.homes > homes, hush = l?.hush ?? 0;
       heard = a.shrieks;
       if (l) { calls = l.calls; homes = l.homes; }
+      const spoke = !!aired && !!a.air && a.air.crackles > aired.crackles, hissed = !!aired && !!a.air && a.air.hisses > aired.hisses;
+      aired = a.air && { ...a.air };
       if (!ctx && vol <= 0) return;
       const c = wake();
       if (!c || !out || !windG || !rainG || !cricketG || !waterG || !rumbleG || !windF) return;
@@ -214,6 +227,7 @@ export function ambience(loudness: () => number) {
       if (a.flush) flap(c, vol);
       if (a.startle) hooves(c, vol);
       if (a.clack) clack(c, vol);
+      if (spoke || hissed) staticOn(c, vol, spoke);
       nextNote -= dt;
       if ((a.radio ?? 0) > 0 && nextNote <= 0) { tinny(c, vol * a.radio! ** 2); nextNote = note % 4 === 3 ? 0.56 : 0.28; }
       nextPop -= dt;

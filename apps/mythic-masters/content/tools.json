@@ -1,4 +1,14 @@
 { "tools": [
   { "id": "lamp", "icon": "lamp", "name": "Wren's lamp", "won": "Wren gave me a lamp: after dark, it shows the way back to the lights. It lights itself. I have not asked it why." },
-  { "id": "canoe", "icon": "sailboat", "name": "The folding canoe", "won": "The canoe is mine now: when I walk into deep water, I am in a boat. It folds up after. Nobody could tell me how, and one man left the room." }
-], "marks": "There are marks in the lamplight, and they go back to the lights. Somebody drew them low down, as if they were lying on their front." }
+  { "id": "canoe", "icon": "sailboat", "name": "The folding canoe", "won": "The canoe is mine now: when I walk into deep water, I am in a boat. It folds up after. Nobody could tell me how, and one man left the room." },
+  { "id": "radio", "icon": "radio", "name": "Sparrow's radio", "won": "Sparrow gave me a radio: people see things out here, and it tells me where. Near Green Bank it only hisses. I have had worse company." }
+], "marks": "There are marks in the lamplight, and they go back to the lights. Somebody drew them low down, as if they were lying on their front.", "rumours": [
+  "Sparrow to all lamps. Something is out there, {far} metres {way}. It is not a cow. We asked.",
+  "Sparrow here. A man saw a beast, {far} metres {way}. He ran home. He left his boots.",
+  "One sighting, {far} metres {way}. The dog saw it first. The dog wants a different job.",
+  "Sparrow to the Bearer. There is a noise, {far} metres {way}. It stops when you listen. So do not listen.",
+  "Go {way}, {far} metres. It is very big, or it was very close. The man did not stay to measure.",
+  "Long Haul saw eyes, {far} metres {way}. I asked how many. Long Haul turned the engine up.",
+  "They tell me to talk less. So. {far} metres {way}. I would not go. That is all.",
+  "Sparrow again. Something sat down, {far} metres {way}. It has been sitting there all day. I think it is waiting for somebody."
+] }
