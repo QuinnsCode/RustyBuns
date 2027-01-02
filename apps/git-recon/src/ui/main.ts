@@ -30,7 +30,8 @@ import { KEYS, keyLabel, WEAPONS, type WeaponId } from "../sim/weapons.ts";
 import { isRole, nextRole, ROLE_ORDER, ROLES, type RoleId } from "../sim/roles.ts";
 import { STREAKS, VEHICLES, vehicleName } from "../sim/vehicles.ts";
 import { weaponIcon } from "./icons.ts";
-import { FIELD, muffle, place, play, VOICES, type Voice, wake } from "./audio.ts";
+import { type Effect, place } from "@rustybuns/util/sound";
+import { FIELD, muffle, play, VOICES, wake } from "./audio.ts";
 import { BUILDS, type BuildId } from "./figure.ts";
 import { Battle } from "./net.ts";
 import { joinParty, makeParty, partyCode, ROOM } from "./lobby.ts";
@@ -1245,7 +1246,7 @@ function results(game: Game) {
 /* ---------------- sound ---------------- */
 
 /** A sound through the cog's effects settings: loudness, effects on or off, and the piece switched off. */
-const sfx = (piece: string, v: Voice, vol = 1, pan = 0, inHead = false) => play(v, vol * volumeOf(ctl, "sfx", piece), pan, inHead);
+const sfx = (piece: string, v: Effect, vol = 1, pan = 0, inHead = false) => play(v, vol * volumeOf(ctl, "sfx", piece), pan, inHead);
 
 function sound(game: Game, e: GameEvent) {
   const you = game.you(), me = game.me;

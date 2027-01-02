@@ -3,6 +3,7 @@
 import { appLinkRow, foldButton, keptLayout, rowLink } from "./app-column.ts";
 import { appsIn, SECTION_SAY } from "./green-room-layout.ts";
 import { pathOf, type PathId } from "./paths.ts";
+import { appBlock, plate, yourBlocks, type Block } from "./plate.ts";
 import { doors, placeAt, PLACES, type Here } from "./way.ts";
 
 /** The pages that carry this room along (?room, ?studio), so their Back comes here. */
@@ -31,6 +32,25 @@ function section(say: string, shut: boolean, rows: HTMLElement[]): HTMLElement {
   return s;
 }
 
+/** You are on `id`'s page. An app that is a panel of another's page (Live Show, #party in Stage Builder) isn't where you are. */
+function isHere(id: PathId): boolean {
+  const here = placeAt(location.pathname), at = new URL(pathOf(id).href, location.href);
+  return here ? CARRY[id] === here : !at.hash && at.pathname === location.pathname;
+}
+
+/** Over a 3D room: the same apps as Home's plates, in the order you arranged them, then what's yours and the remotes. */
+export function appPlates(): HTMLElement {
+  const layout = keptLayout(), here = placeAt(location.pathname), box = document.createElement("div");
+  box.className = "gr-map";
+  for (const s of layout.order) {
+    const ids = s === "recent" ? [] : appsIn(layout, s);
+    if (ids.length) box.append(plate(SECTION_SAY[s], s, ids.map((id) => ({ ...appBlock(id, appLink(id, pathOf(id).href)), here: isHere(id) }))));
+  }
+  const remotes = doors("paths", location.search).flatMap((d): Block[] => (REMOTES.includes(d.to) ? [{ mark: MARK[d.to], word: PLACES[d.to].label, href: d.href, tip: d.title, opens: null, here: d.to === here }] : []));
+  box.append(plate("Yours", "yours", yourBlocks(layout.places)), plate("Remotes", "remotes", remotes));
+  return box;
+}
+
 /** The sidebar as you arranged it in the Green Room (its order, what's folded, your favorites), then the remotes. */
 export function appsList(): HTMLElement {
   const here = placeAt(location.pathname), layout = keptLayout(), box = document.createElement("div");
@@ -39,9 +59,8 @@ export function appsList(): HTMLElement {
     const ids = s === "recent" ? [] : appsIn(layout, s);
     if (!ids.length) continue; // Recent is the Green Room's: every app is listed here already
     box.append(section(SECTION_SAY[s], layout.folded.includes(s), ids.map((id) => {
-      const a = appLinkRow(id, appLink(id, pathOf(id).href)), at = new URL(pathOf(id).href, location.href);
-      // an app that is a panel of another's page (Live Show, #party in Stage Builder) isn't where you are
-      if (here ? CARRY[id] === here : !at.hash && at.pathname === location.pathname) a.setAttribute("aria-current", "page");
+      const a = appLinkRow(id, appLink(id, pathOf(id).href));
+      if (isHere(id)) a.setAttribute("aria-current", "page");
       return a;
     })));
   }

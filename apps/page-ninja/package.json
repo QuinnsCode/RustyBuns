@@ -1,0 +1,16 @@
+{
+  "name": "page-ninja",
+  "private": true,
+  "type": "module",
+  "version": "0.0.1",
+  "scripts": {
+    "dev": "bun src/serve.ts",
+    "test": "bun test test"
+  },
+  "dependencies": {
+    "@rustybuns/util": "^0.1.12"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.4.0"
+  }
+}

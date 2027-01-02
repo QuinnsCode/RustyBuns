@@ -1,13 +1,12 @@
 // Signing in through eqosys, and the Qollab party, page side: the shared client (@rustybuns/util/eqosys) with this game's id.
-// Before anyone can sign in from your site, add the game on the eqosys Studio page (Add a game: this id, your site) and put
-// that site in SIGN_IN_FROM. A page on localhost stays a guest unless the `fleet-commander.eqosys` setting names a local eqosys.
+// eqosys lists it in APPS (apps/eqosys/src/apps.ts); a new address goes there and in SIGN_IN_FROM. A page on localhost stays a guest unless the `fleet-commander.eqosys` setting names a local eqosys.
 import { eqosys } from "@rustybuns/util/eqosys";
 
 /** This game's id in eqosys. */
 export const APP = "fleet-commander";
 export const EQOSYS = "https://eqosys.qntbr.com";
 /** The origins eqosys sends players back to: your deployed site, once eqosys lists it. */
-export const SIGN_IN_FROM: string[] = [];
+export const SIGN_IN_FROM: string[] = ["https://fleet-commander.notryanquinn.workers.dev"];
 
 export type { Login, PartyMember } from "@rustybuns/util/eqosys";
 const account = eqosys({ app: APP, url: EQOSYS, from: SIGN_IN_FROM, prefix: APP });

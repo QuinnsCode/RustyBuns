@@ -2,7 +2,7 @@ import { afterAll, expect, setDefaultTimeout, spyOn, test } from "bun:test";
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { end, endWorker, OLD_ORPHAN_S, parseEtime, parseHeavy, parseSwap, processes, type Proc, reapOnce, reaperStats, runaways, swapHold, swapNote } from "../live/reaper.ts";
+import { end, endWorker, homeSettled, homeWait, OLD_ORPHAN_S, parseEtime, parseHeavy, parseSwap, processes, type Proc, reapOnce, reaperStats, runaways, swapHold, swapNote, trackHome } from "../live/reaper.ts";
 import { WORKTREES } from "../live/sweep.ts";
 
 setDefaultTimeout(30_000);
@@ -242,4 +242,13 @@ test("a seated worker's fork loop, or a branch past the memory cap, is ended and
   expect({ server: alive(server), claude: alive(claude) }).toEqual({ server: false, claude: true });
   expect(told[0]).toContain("9.0 GB in all, over 8.0 GB");
   for (const p of [...forks(shell, "sleep 120"), claude, shell]) try { process.kill(p, "SIGKILL"); } catch {}
+});
+
+test("the office waits for a send-home under way, 5 minutes at most, and 30 seconds when a flat battery closes it", async () => {
+  expect([homeWait(undefined), homeWait(0), homeWait(125)]).toEqual([300_000, 300_000, 30_000]);
+  const home = Promise.withResolvers<void>();
+  void trackHome(home.promise);
+  expect(await homeSettled(20)).toBe(1); // never settled: it gives up
+  home.resolve();
+  await home.promise;
 });

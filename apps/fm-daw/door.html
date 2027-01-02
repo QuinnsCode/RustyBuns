@@ -2,9 +2,8 @@
 <html lang="en"><head><meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="theme-color" content="#0f1013" />
-<title>Qollab Studio</title>
 <script>
-  // ?menu=1 is the level select (src/menu.ts); signed in (the name eqosys keeps here), the Green Room (src/green-room.ts) unless ?map=1 asks for the door
+  // ?menu=1 is the level select (src/menu.ts); signed in (the name eqosys keeps here), the Green Room (src/green-room.ts) unless ?map=1 asks for the landing page
   (function () {
     var q = new URLSearchParams(location.search), s = function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } };
     if (q.get("menu") === "1") document.documentElement.classList.add("menu");

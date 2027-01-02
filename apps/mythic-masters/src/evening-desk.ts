@@ -9,7 +9,7 @@ import type { Spot as Place } from "./road.ts";
 import { walkedUp } from "./world/posts.ts";
 import { roadView, type RoadThing } from "./world/road-view.ts";
 import { shayView } from "./world/shay-view.ts";
-import { beside, newTrain, rideAt, run, SHAY_N, TOP } from "./world/shay.ts";
+import { beside, HALT, newTrain, onBoards, rideAt, run, SHAY_N, TOP, UP_V, upAt, type Train } from "./world/shay.ts";
 import { icon } from "./icons.ts";
 import type { Carried, MapPin } from "./world/view.ts";
 
@@ -19,6 +19,8 @@ export interface Desk {
   journey(): Journey | null;
   pose(): { x: number; z: number; region: number; yaw: number };
   dark(): boolean;
+  /** The friends the train is carrying, where they are at `now`. */
+  riders?(now: number): readonly { x: number; z: number }[];
   /** Something else has the screen, or a wild one is close (nothing is, to somebody `aboard` a train). */
   busy(aboard?: boolean): boolean;
   /** The train carries you there this frame; null puts you down, at `off` when it is given, looking at `see`. */
@@ -48,11 +50,12 @@ export function eveningDesk(scene: THREE.Scene, groundY: (x: number, z: number) 
   let at = -1e9, things: RoadThing[] = [], open: Call[] = [], look = 0, ran = 0;
   const again = () => { at = -1e9; };
   // --- the Shay (world/shay.ts): it waits at Cass, carries you to the step's spot, and rolls home when you get off ------------------
-  const line = EVENINGS.find((e) => e.driver), shay = shayView(scene, groundY), train = newTrain();
+  const line = EVENINGS.find((e) => e.driver), shay = shayView(scene, groundY), train = newTrain(), onIt = () => onBoards(train.s, groundY);
   /** The spot whose page has opened at this stop: still open when you are back, you turned it down or lost its fight. */
   let asked = "", was = 0, off: HTMLElement | undefined;
   const upLine = (j: Journey) => line && line.n === SHAY_N && ready(j, line) ? line.steps[stepOf(j, line)]?.spots.find((s) => s.stop !== undefined) : undefined;
   function board(spot: { stop?: number }) {
+    if (train.to === null) { train.s = HALT; train.v = 0; } // it may be halfway home, or up the hill with a friend on it
     train.to = rideAt(spot.stop ?? 1); asked = ""; was = 0; reached.add(`${line!.id}/${line!.steps.flatMap((s) => s.spots).find((s) => s.stop === spot.stop)?.id}`);
     if (!off) { off = Object.assign(document.createElement("aside"), { className: "coop-ask" }); off.innerHTML = `<button>${icon("footprints")} Get off</button>`; off.querySelector("button")!.onclick = () => getOff(beside(train.s, -5.5)); document.body.append(off); }
   }
@@ -61,13 +64,13 @@ export function eveningDesk(scene: THREE.Scene, groundY: (x: number, z: number) 
     const spot = line && upLine(j), done = !!line && over(j, line);
     if (!line) return;
     if (train.to !== null) {
-      const on = shay.aboard(train);
+      const on = onIt();
       if (p.region !== SHAY_N || Math.hypot(p.x - on.x, p.z - on.z) > 25 && was > 0) getOff(); // knocked off it, or taken elsewhere
       else if (!spot) getOff(TOP, line.things.filter((t) => t.from === "end").map((t) => spotAt(line, t))[0]);
       else {
         train.to = rideAt(spot.stop!);
         const there = run(train, dt), far = (train.s - rideAt(0)) / (rideAt(1) - rideAt(0));
-        d.ride?.(shay.aboard(train));
+        d.ride?.(onIt());
         for (const q of line.steps[stepOf(j, line)]?.passing ?? []) if (was < q.at && far >= q.at) d.say?.(q.line);
         was = Math.max(far, 1e-6);
         if (off) off.hidden = there || d.busy(true);
@@ -75,8 +78,12 @@ export function eveningDesk(scene: THREE.Scene, groundY: (x: number, z: number) 
       }
     } else run(train, dt, done ? rideAt(1) : undefined);
     if (p.region !== SHAY_N) { shay.hide(); return; }
+    // a friend's ride: the train you are not on is theirs, and rolls home from where they got off; any more bring their own
+    const theirs = (d.riders?.(now) ?? []).flatMap((f): Train[] => { const s = upAt(f.x, f.z); return s === undefined ? [] : [{ s, to: s, v: UP_V }]; });
+    const first = train.to === null ? theirs.shift() : undefined;
+    if (first) { train.s = first.s; train.v = 0; }
     const left = spot?.fight && train.to !== null ? rideAt(spot.stop!) - train.s : Infinity;
-    shay.update(train, p, now / 1000, left < 16 ? 1 - left / 16 : 0);
+    shay.update([first ?? train, ...theirs], p, now / 1000, left < 16 ? 1 - left / 16 : 0);
   }
   /** A step may have ended: kept, drawn at once, and the Book has its word when that was the last. */
   function moved(j: Journey, e: Evening) { d.saved(); again(); const now = e.steps[stepOf(j, e)]?.id; const next = upLine(j); if (e === line && next && train.to === null) board(next); if (now && train.to === null && e.things.some((t) => t.from === now)) look = LOOK_MS; if (over(j, e)) { d.murmur(e.book); reached.add(`${e.id}/after`); } } // what they say from then on is for when you come back
@@ -148,6 +155,6 @@ export function eveningDesk(scene: THREE.Scene, groundY: (x: number, z: number) 
     again,
     /** The train, for an agent: how far up it is and whether you are on it; `hurry()` puts it a few metres short of its next stop. */
     train: () => ({ s: +train.s.toFixed(1), v: +train.v.toFixed(2), aboard: train.to !== null, to: train.to }),
-    hurry: () => { if (train.to === null) return false; train.s = Math.max(train.s, train.to - 4); d.ride?.(shay.aboard(train)); return true; },
+    hurry: () => { if (train.to === null) return false; train.s = Math.max(train.s, train.to - 4); d.ride?.(onIt()); return true; },
   };
 }

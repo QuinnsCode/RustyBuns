@@ -1,6 +1,7 @@
 // The arena's look. The layout (a ring of radius ARENA.radius, a lake past x = ARENA.lake.x, a low
 // ceiling for flyers) is the sim's and never changes; a skin only repaints it, so a new stadium is a
 // new entry in SKINS, not new rules.
+import { wrapAngle } from "@rustybuns/util/angle";
 import * as THREE from "three";
 import { mulberry32 } from "@rustybuns/util";
 import { mergeGeometries, toCreasedNormals } from "three/examples/jsm/utils/BufferGeometryUtils.js";
@@ -424,7 +425,7 @@ function hills(skin: Skin, horizon: Horizon = "hills"): THREE.Mesh {
     const t = (i / N) * Math.PI * 2;
     let y = horizon === "flat" ? 0.5 : horizon === "mesas" ? 1.5 : horizon === "treeline" ? 9 : 3;
     // ridges are pointed (a tent of |d|), hills round (a bell of d²)
-    for (const [at, hgt, w] of peaks) { const d = Math.atan2(Math.sin(t - at), Math.cos(t - at)) / w; y += hgt * (horizon === "ridges" ? Math.exp(-Math.abs(d) * 1.6) : Math.exp(-d * d)); }
+    for (const [at, hgt, w] of peaks) { const d = wrapAngle(t - at) / w; y += hgt * (horizon === "ridges" ? Math.exp(-Math.abs(d) * 1.6) : Math.exp(-d * d)); }
     // a treeline's tops: spires and crowns at random heights, every few metres
     if (horizon === "treeline") y += 2.5 * Math.abs(Math.sin(i * 1.7)) * (0.5 + 0.5 * Math.sin(i * 0.37)) + (i % 3 === 0 ? 1.8 : 0);
     pos.push(Math.cos(t) * r, -8, Math.sin(t) * r, Math.cos(t) * r, y, Math.sin(t) * r);

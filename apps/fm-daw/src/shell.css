@@ -124,12 +124,30 @@
 .qs-pm-body:not(:has(> :not([hidden]))) { display: none; }
 .qs-pm-sec { display: flex; flex-direction: column; gap: 6px; }
 .qs-pm-sec > h3 { margin: 0; font: 600 12px var(--q-thin, sans-serif); color: var(--qs-soft); letter-spacing: .05em; text-transform: uppercase; }
+.qs-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+/* the room's own buttons (Sources, Mixer, Decks) as tiles: out of their fixed corners, into the menu */
+.qs-panel .qs-tile, .qs-panel #sources-open.qs-tile, .qs-panel #desk-open.qs-tile, .qs-panel #decks-open.qs-tile {
+  position: static; box-sizing: border-box; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+  width: auto; height: 58px; padding: 6px; border: 0; border-radius: 12px; background: var(--qs-bg); color: var(--qs-text);
+  box-shadow: inset 0 0 0 1px var(--qs-line); font: 600 12px var(--q-thin, sans-serif); cursor: pointer; transform: none; }
+.qs-panel .qs-tile:is(:hover, :focus-visible) { box-shadow: inset 0 0 0 1px var(--qs-main); outline: none; }
+.qs-panel .qs-tile[hidden] { display: none; }
+.qs-panel .qs-tile svg { flex: none; width: 20px; height: 20px; }
+/* over a 3D room (#8174): a row for this room, then Home's plates, the room in sight around them */
+.qs-panel.plates { width: min(716px, calc(100vw - 2 * var(--qs-inset))); --bg: var(--qs-panel); --text: var(--qs-text); --soft: var(--qs-soft); --plate-ink: var(--qs-text); }
+.qs-pm-here { flex: none; display: flex; flex-wrap: wrap; gap: 8px; }
+.qs-pm-here .qs-tiles { flex: 1 1 260px; grid-template-columns: repeat(auto-fit, minmax(56px, 1fr)); }
+.qs-pm-here .qs-tiles:not(:has(> :not([hidden]))), .qs-pm-here:not(:has(.qs-tile:not([hidden]), .qs-slot:not(:empty))) { display: none; }
+.qs-panel.plates .gr-plate { flex: 1 1 auto; }
+.qs-panel.plates .qs-pm-foot { flex-direction: row; gap: 4px; }
+/* a phone: the words alone, so every plate fits over the foot */
+@media (max-width: 520px) { .qs-panel.plates .gr-plate small { display: none; } .qs-panel.plates .gr-map { gap: 6px; } .qs-panel.plates .gr-plate { padding: 7px 10px 6px; } }
 /* what a folded bar's slots hold (Master, a scope): a row under the app's own sections */
 .qs-pm-extra { display: flex; flex-wrap: wrap; align-items: center; gap: var(--qs-gap); }
 .qs-pm-extra:not(:has(.qs-slot:not(:empty))) { display: none; }
 .qs-pm-extra .qs-tools:empty { display: none; }
 /* on the apps the panel is the Green Room's sidebar: as narrow, its foot rows too */
-.qs-panel:has(> #qs-pm-apps:not([hidden])) { width: min(212px, calc(100vw - 2 * var(--qs-inset))); }
+.qs-panel:not(.plates):has(> #qs-pm-apps:not([hidden])) { width: min(212px, calc(100vw - 2 * var(--qs-inset))); }
 .qs-pm-foot { flex: none; display: flex; flex-direction: column; padding-top: 8px; border-top: 1px solid var(--qs-line); }
 .qs-pm-foot > * { box-sizing: border-box; display: flex; align-items: center; gap: 10px; height: 30px; padding: 0 7px; border: 0; border-radius: 8px; background: none; color: var(--qs-text); font: inherit; text-decoration: none; white-space: nowrap; cursor: pointer; }
 .qs-pm-foot > :hover { background: color-mix(in srgb, var(--qs-line) 55%, var(--qs-panel)); }
@@ -140,12 +158,12 @@
 #qs-pm-apps { background: linear-gradient(var(--qs-panel), var(--qs-panel)) bottom / 100% 22px no-repeat local, linear-gradient(transparent, color-mix(in srgb, var(--qs-soft) 32%, transparent)) bottom / 100% 22px no-repeat scroll; }
 /* a phone or a short window: the foot is one line, so every app fits over it */
 @media (pointer: coarse), (max-height: 720px) {
-  .qs-panel:has(> #qs-pm-apps:not([hidden])) { width: min(284px, calc(100vw - 2 * var(--qs-inset))); }
+  .qs-panel:not(.plates):has(> #qs-pm-apps:not([hidden])) { width: min(284px, calc(100vw - 2 * var(--qs-inset))); }
   .qs-panel:has(> #qs-pm-apps:not([hidden])) .qs-pm-foot { flex-direction: row; justify-content: space-between; }
   .qs-panel:has(> #qs-pm-apps:not([hidden])) .qs-pm-foot > * { gap: 7px; }
 }
 /* a finger needs a taller row */
-@media (pointer: coarse) { .qs-panel .col-sec .app, .qs-pm-foot > * { height: 40px; } .qs-panel .col-head { height: 36px; } .qs-panel .col-head .fold { min-height: 36px; } }
+@media (pointer: coarse) { .qs-panel .col-sec .app, .qs-pm-foot > * { height: 40px; } .qs-panel .col-head { height: 30px; } .qs-panel .col-head .fold { min-height: 30px; } }
 /* a folded bar shows only the busy warning; the scope is in Cmd+K */
 .qs-shell.has-menu .qs-faces #q-scope, .qs-shell.has-menu .qs-faces #q-scope-bar:not(:has([data-show])) { display: none; }
 /* the account in You > Character: its chip as a row */

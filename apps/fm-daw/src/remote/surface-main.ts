@@ -25,7 +25,7 @@ void eq.finishSignIn().then((back) => { if (back?.login) location.reload(); });
 await eq.ready;
 const token = () => { const l = eq.login(); return l && eq.fresh(l, 5_000) ? l.token : null; };
 keepScheme({ token });
-const shell = mountShell({ slim: true, search: "Search the deck remote", account: false });
+const shell = mountShell({ page: "surface", slim: true, search: "Search the deck remote", account: false });
 shell.slot("name").append($("net"));
 eq.accountChip(shell.slot("account"), { onSignIn: () => location.reload(), onSignOut: () => location.reload() });
 const name = eq.login()?.name || localMe().name || "Someone";

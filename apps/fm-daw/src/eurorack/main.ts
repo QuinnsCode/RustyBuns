@@ -26,7 +26,7 @@ import { QWERTY } from "../ui/input.ts";
 import { RACK_KEY } from "../visits.ts";
 import { RACK_LESSONS, type RackAt, lessonStart } from "./lessons.ts";
 
-const shell = mountShell({ name: "Eurorack builder", search: "Add a module, try a demo…" });
+const shell = mountShell({ page: "eurorack", search: "Add a module, try a demo…" });
 const SVG = "http://www.w3.org/2000/svg";
 
 // ---- the plan: from the link, else this browser, else the first demo ----

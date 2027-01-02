@@ -40,10 +40,10 @@ test.skipIf(!hasChrome)("Green Room to the gear room: the logo and the You chip 
     const off = green.map((b, i) => Math.max(...b.map((v, j) => Math.abs(v - gear[i]![j]!))));
     expect(Math.max(...off), JSON.stringify({ green, gear })).toBeLessThanOrEqual(1);
     expect(gear[2]![3]).toBe(64);
-    // a 3D world keeps the screen: the apps, search and Controls wait in the logo's panel, and the scope in Cmd+K
-    const seen = () => tab.eval<boolean[]>(`["[aria-controls=qs-pm-apps]", ".qs-pm-find", ".gc-cog", "#q-scope"].map((q) => !!document.querySelector(".qs-shell " + q)?.getClientRects().length)`);
-    expect(await seen()).toEqual([false, false, false, false]);
+    // a 3D world keeps the screen: the apps (Home's plates), this room's row, search and Controls wait in the logo's panel, and the scope in Cmd+K
+    const seen = () => tab.eval<boolean[]>(`["#qs-pm-apps [data-app=amps]", "[data-tile=add]", "[data-tile=mixer]", ".qs-pm-find", ".gc-cog", "#q-scope"].map((q) => !!document.querySelector(".qs-shell " + q)?.getClientRects().length)`);
+    expect(await seen()).toEqual([false, false, false, false, false, false]);
     await tab.eval(`document.querySelector(".qs-logo-menu").click()`);
-    expect(await seen()).toEqual([true, true, true, false]);
+    expect(await seen()).toEqual([true, true, true, true, true, false]);
   } finally { await tab.close(); }
 });

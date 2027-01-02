@@ -548,8 +548,8 @@ body:has(.gate) :is(.lesson-ask, .lesson-menu).lesson-float { display: none; }
 .xy .axis { position: absolute; font: 600 calc(.6 * var(--rem, 1rem)) var(--silk); letter-spacing: .06em; text-transform: uppercase; color: var(--dim); pointer-events: none; }
 .xy .axis.up { left: calc(6 * var(--u, 1px)); top: calc(4 * var(--u, 1px)); }
 .xy .axis.across { right: calc(6 * var(--u, 1px)); bottom: calc(4 * var(--u, 1px)); }
-/* four studio knobs a card, the desk's (desk-knob.css) at card size */
-.perf-col .desk-knobs { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: calc(4 * var(--u, 1px)) calc(2 * var(--u, 1px)); }
+/* three studio knobs a card, the desk's (desk-knob.css) at card size */
+.perf-col .desk-knobs { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: calc(4 * var(--u, 1px)) calc(2 * var(--u, 1px)); }
 .perf-col .desk-dial { width: calc(36 * var(--u, 1px)); height: calc(36 * var(--u, 1px)); }
 .perf-col .desk-knob .desk-label, .perf-col .desk-knob .desk-val { font-size: calc(.62 * var(--rem, 1rem)); white-space: nowrap; }
 .perf-col .desk-knob .desk-val { color: var(--ink); font-variant-numeric: tabular-nums; }

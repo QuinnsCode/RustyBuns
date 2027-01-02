@@ -4,6 +4,7 @@
 // draws as a white sugar-sand road there, two wheel ruts and puddles the colour of tea. Each sight is laid near its section's keeper stone on the flattest dry ground that keeps clear of the
 // trail, the stones and the region's other places (the tower takes the highest instead), the same every time.
 // No three.js and no DOM: pines-view.ts draws them, flora.ts keeps the trees out of their clearings, the tests walk to them.
+import { cellDice as hash } from "@rustybuns/util/cell";
 import { POIS } from "./poi.ts";
 import { dry, heightAt, ownerAt } from "./world.ts";
 import { TRAILS, WORLD, type Pt } from "./trail.ts";
@@ -17,7 +18,6 @@ export type PartKind = "mansion" | "tower" | "mill" | "gristmill" | "cottage" | 
 export interface Part { kind: PartKind; x: number; z: number; yaw: number; w: number; d: number }
 export interface Sight { id: "batsto" | "glassworks" | "atsion" | "harrisville" | "fire-tower" | "diner" | "bogs"; name: string; k: number; x: number; z: number; yaw: number; r: number; parts: Part[] }
 
-const hash = (a: number, b: number) => { let h = Math.imul(a | 0, 374761393) ^ Math.imul(b | 0, 668265263); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 
 /** Metres from (x, z) to a polyline. */
 export function lineDist(pts: readonly Pt[], x: number, z: number) {

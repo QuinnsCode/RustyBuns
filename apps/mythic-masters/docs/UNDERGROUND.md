@@ -8,8 +8,8 @@ first person from up top who can go down, fight a Deepcut team and come back up 
 This page is the bible for both: who they are, what they want, where they stand in each region's cave
 (`src/world/caves.ts`, one per playable region) and how they cross the three factions and the eight societies. The
 per-cryptid papers that carry their story are in `content/lore/<id>.json` (shape: `src/lore/corpus.ts`), and
-`bun scripts/lore.ts` scores the corpus in [LORE.md](LORE.md). Everything here is **idea** status in the story bible
-until the owner says yes.
+`bun scripts/lore.ts` scores the corpus in [LORE.md](LORE.md). The owner said yes to the under-roads
+(#7701): each cave's last room is played (`src/under-roads.ts`, words in `content/under-roads.json`). The rest here is still an idea.
 
 Nothing here says what the Book is, or what the seam is. Both are the owner's to write.
 
@@ -89,7 +89,7 @@ behind the show cave and comes up in the south, so a southern trail (#4317) can 
 
 ## The thread the bearer walks
 
-The arc is **The under-roads** in `content/story.json` (sub, idea): one beat in each playable region's cave, in road
+The arc is **The under-roads** in `content/story.json` (sub, built): one beat in each playable region's cave, in road
 order. Each cave visit is a rescue or a lease broken: you go down, beat a Deepcut team at the bottom, and the
 Underkin take the cryptids in the pens down the road. What the bearer finds in the caves fills the per-cryptid papers:
 a clearance order with a house name crossed out, an assay sheet, a counting song with one more name in it.

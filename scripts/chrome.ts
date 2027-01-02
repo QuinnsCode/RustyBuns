@@ -5,6 +5,7 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSyn
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { check, obj, opt, raw, rec, str } from "../packages/util/src/guard.ts";
+import { stopWhenFlat } from "./battery.ts";
 
 /** Just enough of the protocol to load a page, run a script and take a picture. */
 export class Cdp {
@@ -93,6 +94,7 @@ export const chromeStartMs = warmMs + startWaits.reduce((a, b) => a + b + openMs
 export async function launchChrome(flags: string[] = []): Promise<Chrome> {
   const bin = chromePath();
   if (!bin) throw new Error("no Chrome found: set CHROME=/path/to/chrome");
+  await stopWhenFlat("headless Chrome");
   const stalls: string[] = [];
   await warmDisk(bin);
   for (const wait of startWaits) {

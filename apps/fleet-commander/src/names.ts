@@ -45,17 +45,20 @@ export const WING_CALLS: Record<Side, string[]> = {
  *  the voice every wing hears at once. */
 export const POWER_NAME = { foresight: "Foresight", trance: "Fleet Trance", voice: "Command Voice" };
 
-/** Your career through the chase, one step per stretch of the chain (src/chase/campaign.ts CHAIN): the rank a player
- *  reads, the first system it holds from, who you are in the story scenes then (src/story/wardrobe.json, so their
- *  uniform is one `wears` line), and the scene that plays at its first battle. */
+/** Your rank at each system of the chain (src/chase/campaign.ts CHAIN), one a system. */
+export const RANKS = ["Recruit", "Strategist", "Officer", "Leader", "Commander"] as const;
+
+/** Your career through the chase, one step per stretch of the chain: its first system, your rank there, who you are in
+ *  the story scenes then (src/story/wardrobe.json, so their uniform is one `wears` line), and the scene that plays at
+ *  its first battle. */
 export const CAREER = [
-  { id: "recruit", rank: "Recruit", from: 0, person: "cast.recruit", scene: "drill-lesson" },
-  { id: "engineer", rank: "Instructor in training", from: 2, person: "cast.engineer", scene: "leapfrog" },
-  { id: "strategist", rank: "Blackwing strategist", from: 4, person: "cast.strategist", scene: "blackwing" },
+  { id: "recruit", rank: RANKS[0], from: 0, person: "cast.recruit", scene: "drill-lesson" },
+  { id: "engineer", rank: RANKS[2], from: 2, person: "cast.engineer", scene: "leapfrog" },
+  { id: "strategist", rank: RANKS[4], from: 4, person: "cast.strategist", scene: "blackwing" },
 ] as const;
 export type CareerStep = (typeof CAREER)[number];
 
-/** Each system's film, before its first battle. The Core's is `the-long-run`, as the Speaker's ship goes. */
+/** Each system's film, before its first battle. The Core's is `the-long-run`, as the Vox's ship goes. */
 export const SYSTEM_FILM: readonly (string | undefined)[] = ["alkatra", "byrne", "corvanth", "datrino"];
 
 /** Where you stand in your career at `system` of the chain. */

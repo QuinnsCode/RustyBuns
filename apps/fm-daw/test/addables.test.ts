@@ -2,7 +2,8 @@
 // refuses anything else, a saved room keeps them, an undo leaves them standing, and Cmd+K's words find the thing.
 import { expect, test } from "bun:test";
 import * as THREE from "three";
-import { addableNamed, ADDABLE_IDS, type Added } from "../src/studio/addables.ts";
+import { addableNamed, ADDABLE_IDS, tooMuch, type Added } from "../src/studio/addables.ts";
+import { copied } from "../src/studio/arrange-plan.ts";
 import { addedThing } from "../src/studio/added-3d.ts";
 import { useKit } from "../src/studio/look.ts";
 import { PICKS } from "../src/join-picks.ts";
@@ -23,6 +24,19 @@ test("a saved room keeps what's added, and an undo leaves it standing", () => {
   expect(sanitize(JSON.parse(JSON.stringify(p)))?.added).toEqual([drum]);
   expect(apply(p, { t: "replace", project: demoProject() }).added).toEqual([drum]);
   expect(apply(p, { t: "added", added: [] }).added).toBeUndefined();
+});
+
+test("a saved setup goes in whole, one nobody can read costs only itself, and a room has a limit to how big they get", () => {
+  const board = { name: "Mine", pedals: [{ id: "p1", box: "fuzz" as const, x: 300, y: 60, on: true, knobs: [7] }], cables: [{ from: "in", to: "p1" }, { from: "p1", to: "out" }] };
+  const amp: Added = { key: "amp-1", id: "amp-pedals", form: "3d", at: [0, 0], yaw: 0, setup: { name: "Mine", device: { id: "b", on: true, kind: "pedals", board } } };
+  expect(decodeOp({ t: "added", added: [amp] })).toEqual({ t: "added", added: [amp] });
+  expect(decodeOp({ t: "added", added: [drum, { ...amp, setup: { name: "Mine", device: { kind: "toaster" } } }] })).toEqual({ t: "added", added: [drum] });
+  // 300 pedals on one board: one fits, a room full of copies doesn't
+  const big: Added = { ...amp, setup: { name: "Big", device: { id: "b", on: true, kind: "pedals", board: { ...board, pedals: Array.from({ length: 300 }, (_, i) => ({ ...board.pedals[0]!, id: `p${i}` })) } } } };
+  expect(tooMuch([big])).toBeNull();
+  const room = Array.from({ length: 12 }, (_, i) => ({ ...big, key: `amp-${i}` }));
+  expect(tooMuch(room)).toContain("too big");
+  expect(copied(room, "amp-0", "amp-new", { w: 20, d: 20, up: 3 })).toHaveProperty("why");
 });
 
 test("every join pick names a catalog thing, and Cmd+K's words find them", () => {

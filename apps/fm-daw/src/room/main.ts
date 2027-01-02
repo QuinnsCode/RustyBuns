@@ -16,6 +16,7 @@ import { hear as toScope } from "../scope-tap.ts";
 import "../brand.css";
 import "./studio.css";
 import "./spots.css";
+import { PAGE } from "../page-names.ts";
 import { mountShell } from "../shell.ts";
 import { mountScope } from "../scope-button.ts";
 import * as THREE from "three";
@@ -216,7 +217,7 @@ const states = mountRoomStates({
     { id: "keys", label: "Keys", icon: "keyboard", detail: keysList },
     { id: "settings", label: "Settings", icon: "settings", run: () => controls.open() },
     { id: "sound", label: speakersUp ? "Sound: speakers down" : "Sound: speakers up", icon: "volume-2", run: () => void speakers(!speakersUp).then(() => states.refresh()) },
-    { id: "leave", label: "Leave room", icon: "log-out", run: () => { location.href = sesh ? `/jam.html?room=${encodeURIComponent(sesh)}` : "/door.html"; } },
+    { id: "leave", label: "Leave room", icon: "log-out", run: () => { location.href = sesh ? `/jam.html?room=${encodeURIComponent(sesh)}` : PAGE.green.at; } },
   ],
   resume: () => play(),
   back: () => play(),
@@ -805,7 +806,8 @@ lessonShown();
 tapTips(document);
 // the shared bar (shell.ts), see-through over the room and folded into the logo menu, as in the studio (#7512): the
 // speakers' mute and Controls are in its panel, the scope in Cmd+K, so the room has the screen
-const shell = mountShell({ see: true, slim: true, search: "Search the gear room", menu: { word: "Qollab Studio", room: "Gear room" } });
+const shell = mountShell({ page: "gear", see: true, slim: true, search: "Search the gear room", menu: { plates: true } });
+shell.menu.row(shell.menu.tile("add", "Add", "plus", () => openModules(true)), shell.menu.tile("mixer", "Mixer", "sliders-horizontal", () => openDesk(true)));
 shell.menu.onToggle((open) => { if (open) { keys.clear(); document.exitPointerLock?.(); } });
 mountScope({ into: ".qs-faces" });
 const letters = mountKeyMode({
