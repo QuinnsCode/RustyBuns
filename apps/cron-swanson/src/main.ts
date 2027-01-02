@@ -17,6 +17,7 @@ import { Store } from "./store.ts";
 import { gatesOff, PARTS, withGates } from "./gates.ts";
 import { deliver, startTicker, withPush } from "./ticker.ts";
 import { relay } from "./live.ts";
+import { ringPhone, startTimers } from "./timers.ts";
 import { PORTS } from "@rustybuns/util/ports";
 
 const file = process.env.CRON_SWANSON_DB ?? "data/cron-swanson.sqlite";
@@ -28,7 +29,9 @@ const owner = email ? { email, checker: new TokenChecker((process.env.EQOSYS_URL
 const relayUrl = process.env.CRON_SWANSON_RELAY || undefined;
 const live = relayUrl ? relay(relayUrl, token) : null;
 const topic = process.env.CRON_SWANSON_NTFY || undefined;
-const changed = live ? () => live.poke() : undefined;
+const nudge = live ? () => live.poke() : undefined;
+const timers = startTimers(store, topic ? ringPhone(topic) : async () => "", console.error, nudge);
+const changed = () => { timers.poke(); nudge?.(); };
 
 // Open (neither set), it listens on this machine only, unless HOST says otherwise (HOST=0.0.0.0 for a box on the LAN).
 const hostname = process.env.HOST || (token || owner ? undefined : "127.0.0.1");
@@ -39,10 +42,10 @@ const server = Bun.serve({
   port: Number(process.env.PORT ?? PORTS.cronSwanson),
   ...(hostname && { hostname }),
   routes: { "/": page },
-  fetch: api(store, { send, gates: !off, ...(token && { token }), ...(owner && { owner }), ...(changed && { changed }), ...(relayUrl && { live: new URL("/live", relayUrl.replace(/^http/, "ws")).href }) }),
+  fetch: api(store, { send, gates: !off, ...(token && { token }), ...(owner && { owner }), changed, ...(relayUrl && { live: new URL("/live", relayUrl.replace(/^http/, "ws")).href }) }),
   development: process.env.NODE_ENV !== "production",
 });
-startTicker(store, send, console.error, changed);
+startTicker(store, send, console.error, nudge);
 
 console.log(`Cron Swanson on ${server.url} (bacron ticking each minute, ${file})`);
 if (owner) console.log(`The page signs in through ${owner.checker.eqosys} and lets in ${owner.email} only.`);
