@@ -52,6 +52,44 @@ test("the starter plays from its repo as it is: page, types gone, words and kit 
   expect((await call(null, `${at}/play/src/nope.ts`)).status).toBe(404);
 });
 
+test("the game before the agent's change still runs beside it, and only the maker says which one stays", async () => {
+  const at = "/api/repos/ana/fox-post", one = "export const fox = 1;\n", two = "export const fox = 2;";
+  await send("ana", "/api/repos", { name: "fox-post", visibility: "public" });
+  for (const [path, content] of [["index.html", "<head></head>"], ["src/game.ts", one], ["content/world.json", "{}"]]) await send("ana", `${at}/files`, { path, content });
+  await call(null, `${at}/play/`);
+  expect((await call(null, `${at}/play-before/`)).status).toBe(404);
+  const { prompt } = await (await send("ana", `${at}/play-prompt`, {})).json() as { prompt: string };
+  const auth = { authorization: `Bearer ${/Bearer (cst_[\w-]+)/.exec(prompt)![1]!}` };
+  const kept = async () => await (await call("ana", `${at}/play-kept`)).json() as { changed: string[]; seen: string };
+  const changed = async () => (await kept()).changed, now = async () => (await kept()).seen;
+  const text = async (where: string, path = "src/game.ts") => (await call(null, `${at}/${where}/${path}?source`)).text();
+  const judge = (what: string, seen: string, user: string | null = "ana", headers: Record<string, string> = {}) => send(user, `${at}/play-kept`, { do: what, seen }, "POST", headers).then((r) => r.status);
+
+  const first = await now();
+  expect((await send(null, `${at}/play/src/game.ts`, two, "PUT", auth)).status).toBe(200);
+  expect(await changed()).toEqual(["src/game.ts"]);
+  expect([await text("play"), await text("play-before")]).toEqual([two, one]);
+  // The agent can't mark its own work, a stranger can't either, and a change that landed after the maker looked isn't judged unseen.
+  const second = await now();
+  expect([await judge("keep", second, null, auth), await judge("back", second, "bo"), await judge("keep", first)]).toEqual([401, 403, 409]);
+  // What the maker does by hand isn't asked about, and stays when the agent's change goes.
+  await send("ana", `${at}/play/content/world.json`, '{"hour":20}', "PUT");
+  expect(await changed()).toEqual(["src/game.ts"]);
+  expect(await judge("back", await now())).toBe(200);
+  expect([await text("play"), await text("play", "content/world.json"), await changed()]).toEqual([one, '{"hour":20}', []]);
+  // A change the agent undoes is nothing to ask about, though a save drops the blank last line these files began with; nor is what the maker does next.
+  const place = await text("play", "content/world.json");
+  for (const t of ['{"hour":3}', place]) await send(null, `${at}/play/content/world.json`, t, "PUT", auth);
+  for (const t of [two, one]) await send(null, `${at}/play/src/game.ts`, t, "PUT", auth);
+  expect(await changed()).toEqual([]);
+  await send("ana", `${at}/play/content/world.json`, '{"hour":21}', "PUT");
+  expect(await changed()).toEqual([]);
+  // Said yes to, the change is what the next one is held up against.
+  await send(null, `${at}/play/src/game.ts`, two, "PUT", auth);
+  expect(await judge("keep", await now())).toBe(200);
+  expect([await text("play-before"), await changed()]).toEqual([two, []]);
+});
+
 test("the prompt's key saves a file of this game and nothing else, and a file that won't run says why", async () => {
   const made = await (await send("ana", `${at}/play-prompt`, {})).json() as { prompt: string; play: string };
   // An AI with no shell is told to say so, not to act as if it had changed the game.

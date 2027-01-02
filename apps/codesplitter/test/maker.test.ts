@@ -183,6 +183,41 @@ test.skipIf(!browser)("the agent saves a file that breaks the game, reads the er
   await see("the game well again", (n) => n.latest && field(n.state, "phase") === "menu" && !n.errors.length);
 }, 60_000); // slow: two reloads of the open game, each up to 15 s after the save
 
+test.skipIf(!browser)("the agent changes the game: the maker sees it beside the game as it was, puts the old one back, and keeps the next one", async () => {
+  const { prompt } = await (await call("ana", `${at}/play-prompt`, { method: "POST" })).json() as { prompt: string };
+  const headers = { authorization: `Bearer ${/Bearer (cst_[\w-]+)/.exec(prompt)![1]!}` }, page = "index.html";
+  const text = async () => (await call(null, `${at}/play/${page}?source`)).text(), good = await text(), snow = good.replace("<title>", "<title>Snowy ").trimEnd();
+  const save = async () => { expect((await call(null, `${at}/play/${page}`, { method: "PUT", headers, body: snow })).status).toBe(200); };
+  // The page asks by itself every 20 s; here it is asked each time.
+  const heading = (words: string) => until(`window.maker.look().then(() => document.querySelector("#next h2")?.textContent === ${JSON.stringify(words)})`, words);
+  await ev("window.maker.look()");
+  expect(await ev(`document.querySelector("#before") === null && window.maker.state().changed.length`)).toBe(0);
+
+  // Busy in World, the maker still hears of it, and is taken to it.
+  await ev(`window.__commands.run("maker_world")`);
+  await until(`window.maker.state().space === "world"`, "World");
+  await save();
+  const told = "Your game changed. See before and after";
+  await until(`window.maker.look().then(() => [...document.querySelectorAll("#next button")].some((b) => b.textContent === ${JSON.stringify(told)}))`, "the change, told in World");
+  await press(told);
+  await heading("Which one stays?");
+  // Two games, and the one that was playing is still the same one.
+  expect(await ev(`[...document.querySelectorAll("iframe")].map((f) => f.getAttribute("src").split("#")[0]).join()`)).toBe(`${at}/play-before/,${at}/play/`);
+  expect(await ev(`[...document.querySelectorAll("figcaption")].every((c) => c.getBoundingClientRect().height > 0)`)).toBe(true);
+  await press("Put the old one back");
+  await until(`document.querySelector(".said").textContent.startsWith("It's back")`, "the old one back");
+  expect(await ev(`document.querySelector("#before") === null`)).toBe(true);
+  expect(await text()).toBe(good);
+
+  await save();
+  await heading("Your game changed");
+  await press("See before and after");
+  await press("Keep the new one");
+  await until(`document.querySelector(".said").textContent.startsWith("Kept")`, "the new one kept");
+  expect(await text()).toBe(snow);
+  expect(await ev("window.maker.state().changed.length")).toBe(0);
+});
+
 test("someone who can't change the game is told so, not shown a key", async () => {
   await call("bo", "/api/login", { method: "POST", body: JSON.stringify({ name: "bo" }) });
   expect((await call("bo", `${at}/play-agent`)).status).toBe(403);

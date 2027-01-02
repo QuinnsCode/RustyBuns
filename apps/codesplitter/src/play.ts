@@ -10,6 +10,9 @@
 //   GET  /api/repos/:o/:r/play-agent      {key}: that token's {made, heard, expires}, or null; `heard` is when an AI last used it. DELETE ends it
 //   GET  /api/repos/:o/:r/play-now        {open, answering, latest, seconds, state, errors, say, page}: what the maker's open game last said of
 //                                         itself, for the AI that changes it. PUT {said} is the maker's own page passing it on
+//   GET  /api/repos/:o/:r/play-kept       {kept, changed, seen}: the files that differ from the game its maker last said yes to. POST {do, seen}
+//                                         says yes to it as it is ("keep"), or puts it back as it was ("back"): the maker's choice, never an AI's
+//   GET  /api/repos/:o/:r/play-before/[path]   that kept game, running, to put beside the one there is now (play-kept.ts)
 //
 // Only a public repo plays: whoever has the link sees what a signed-out visitor sees, private lines blank. The game is the maker's
 // own code, so it runs as a profile page does (page.ts): in a sandbox with no origin, cookies or network but its own files. Inside
@@ -17,9 +20,9 @@
 // the party and the saves, so the same source deploys later with the real one and no line changed.
 import { transform } from "sucrase";
 import { fillCopy } from "@rustybuns/util/copy";
-import { check, isRecord, obj, str } from "@rustybuns/util/guard";
+import { check, int, isRecord, obj, oneOf, str } from "@rustybuns/util/guard";
 import { parseJson, readJson } from "@rustybuns/util/http";
-import { handleFor, listDir, materialize, toFile } from "./archive.ts";
+import { fileDoc, handleFor, listDir, materialize, toFile } from "./archive.ts";
 import { audit } from "./audit.ts";
 import { fail, json, type Env } from "./env.ts";
 import { reportPlay } from "./eqosys-ship.ts";
@@ -27,6 +30,7 @@ import { FileDoc } from "./file-do.ts";
 import { actingAs, onBehalfOf } from "./identity.ts";
 import { ERROR_MAX, ERRORS_MAX, FRESH_MS, Kept, Report, STATE_MAX } from "./maker/said.ts";
 import { isPlayRead, LIBRARY_HOSTS, runsAsApp } from "./page.ts";
+import { asSaved, changedSince, keep, keepOwn, keptRevs, textAt } from "./play-kept.ts";
 import { repoRow } from "./repos.ts";
 import { edgeLimit } from "./security.ts";
 import { eqosysApp, EQOSYS_FILE } from "./starter.ts";
@@ -68,12 +72,12 @@ export const playCsp = (eqosys?: string) => [
   `frame-ancestors 'self' ${eqosys ? `${eqosys} ` : ""}http://127.0.0.1:* http://localhost:*`,
 ].join("; ");
 
-/** The live text of a public repo's file as a signed-out visitor sees it; null when there is none. */
-async function textOf(env: Env, owner: string, repo: string, path: string) {
-  if ("error" in await materialize(env, owner, repo, path)) return null;
-  const res = await toFile(env, owner, repo, path, "anon", "file", { headers: { "x-codesplitter-crew": "0" } }).catch(() => null);
-  const doc = res?.ok ? await readJson(res, FileDoc) : null;
-  return doc ? doc.lines.map((l) => l.text).join("\n") : null;
+/** A kept game's files, by the rev each stood at (play-kept.ts). Left out: the game as it is now. */
+type Before = ReadonlyMap<string, number>;
+/** The live text of a public repo's file as a signed-out visitor sees it, or as it was in the game `before`; null when there is none. */
+async function textOf(env: Env, owner: string, repo: string, path: string, before?: Before) {
+  if (before) return before.has(path) ? textAt(env, owner, repo, path, before.get(path)) : null;
+  return "error" in await materialize(env, owner, repo, path) ? null : textAt(env, owner, repo, path);
 }
 
 const dependencies = (pkg: string | null) => { try { const v: unknown = JSON.parse(pkg ?? "null"); return isRecord(v) && isRecord(v.dependencies) ? v.dependencies : {}; } catch { return {}; } };
@@ -125,9 +129,9 @@ async function problemsIn(env: Env, owner: string, repo: string, path: string, t
 }
 
 /** The game's file a request means: the path itself, the same with a script's ending, or the one in public/ (as Vite serves it). */
-async function find(env: Env, owner: string, repo: string, path: string): Promise<{ path: string; text: string } | null> {
+async function find(env: Env, owner: string, repo: string, path: string, before?: Before): Promise<{ path: string; text: string } | null> {
   const tries = extOf(path) ? [path, `public/${path}`] : [`${path}.ts`, `${path}.tsx`, `${path}.js`, `${path}/index.ts`];
-  for (const at of tries) { const text = await textOf(env, owner, repo, at); if (text !== null) return { path: at, text }; }
+  for (const at of tries) { const text = await textOf(env, owner, repo, at, before); if (text !== null) return { path: at, text }; }
   return null;
 }
 
@@ -167,7 +171,7 @@ const BOOT = `(() => {
     }
     document.getElementById("play-oops-words").textContent = "The game hit a problem.\\n" + errors.join("\\n");
   };
-  const near = (u) => String(u ?? "").replace(/^.*\\/play\\//, "");
+  const near = (u) => String(u ?? "").replace(/^.*\\/play(-before)?\\//, "");
   addEventListener("error", (e) => oops(e instanceof ErrorEvent ? e.message + (e.filename ? " (" + near(e.filename) + ", line " + e.lineno + ")" : "") : "couldn't load " + near(e.target?.src ?? e.target?.href)), true);
   addEventListener("unhandledrejection", (e) => oops(String(e.reason?.message ?? e.reason)));
   // How the game is, for the page around it. Answered once it has loaded, so an error on the way in is already among them.
@@ -192,20 +196,21 @@ const BOOT = `(() => {
     }
     setTimeout(look, wait);
   };
-  setTimeout(look, 500);
+  // The game from before never changes, so it has nothing to ask.
+  if (window.__playVersion) setTimeout(look, 500);
 })()`;
 
 /** A value as JSON inside a page's own script, where nothing in it can close the tag. */
 const inScript = (v: unknown) => JSON.stringify(v).replace(/</g, "\\u003c");
 
 /** index.html as it plays: addresses made relative, its words filled in, and the import map and BOOT first in the head. */
-function page(html: string, o: { copy: string | null; pkg: string | null; at: string; version: string; eqosys?: string; app: string | null }) {
+function page(html: string, o: { copy: string | null; pkg: string | null; at: string; poll: string | null; version: string; eqosys?: string; app: string | null }) {
   let out = html.replace(/((?:src|href)=["'])\/(?!\/)/g, "$1./");
   if (o.copy && out.includes("data-copy")) out = fillCopy(out, JSON.parse(o.copy));
   const imports: Record<string, string> = outside(o.pkg);
   for (const k of KIT) imports[k === "index" ? UTIL : `${UTIL}/${k}`] = `${o.at}/_kit/${k}.js`;
   // The game's invite link is made from its canonical address: eqosys's page for it, not this frame's.
-  const head = `${o.eqosys && o.app ? `<link rel="canonical" href="${esc(`${o.eqosys}/play/${o.app}`)}">` : ""}<script>window.__playHost=${inScript(o.eqosys ?? null)};window.__playVersion=${inScript(`${o.at}-version`)};window.__playAt=${inScript(o.version)};${BOOT}</script><script type="importmap">${inScript({ imports })}</script>`;
+  const head = `${o.eqosys && o.app ? `<link rel="canonical" href="${esc(`${o.eqosys}/play/${o.app}`)}">` : ""}<script>window.__playHost=${inScript(o.eqosys ?? null)};window.__playVersion=${inScript(o.poll)};window.__playAt=${inScript(o.version)};${BOOT}</script><script type="importmap">${inScript({ imports })}</script>`;
   const at = /<head[^>]*>/i.exec(out);
   return at ? out.slice(0, at.index + at[0].length) + head + out.slice(at.index + at[0].length) : head + out;
 }
@@ -220,7 +225,7 @@ const eqosysAt = (env: Env) => env.EQOSYS_ISSUER ? new URL(env.EQOSYS_ISSUER).or
 /** GET the game: its page, a file of it, or a part of the kit. Answered the same to anyone, so it never asks who is there. */
 export async function playRead(req: Request, env: Env, p: string[], onPagesHost = false): Promise<Response | null> {
   if (!isPlayRead(req, p)) return null;
-  const owner = p[2]!, repo = p[3]!, url = new URL(req.url), at = `/api/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/play`;
+  const owner = p[2]!, repo = p[3]!, url = new URL(req.url), live = `/api/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/play`, at = p[4] === "play-before" ? `${live}-before` : live;
   // Anyone may ask, so a flood stops here, before it reads a thing.
   const flood = await edgeLimit(req, env, "play", env.PLAY_LIMIT);
   if (flood) return flood;
@@ -249,21 +254,23 @@ export async function playRead(req: Request, env: Env, p: string[], onPagesHost 
     const bytes = got ? await got.arrayBuffer() : null;
     return bytes && bytes.byteLength <= BINARY_MAX ? send(bytes, binary) : fail("NoSuchFile", "no such file");
   }
-  const f = await find(env, owner, repo, want);
+  const before = p[4] === "play-before" ? await keptRevs(env, owner, repo) : undefined;
+  if (before === null) return fail("NoSuchFile", "nothing is kept of this game yet, so there is no before");
+  const f = await find(env, owner, repo, want, before);
   if (!f) return fail("NoSuchFile", "no such file");
   if (url.searchParams.has("source")) return send(f.text, "text/plain; charset=utf-8");
   const kind = extOf(f.path);
   if (kind === "html") {
     // Its first play ever starts the count. Opening a file for the first time moves it, so the source is opened before.
-    if (!game.counted) {
+    if (!game.counted && !before) {
       await sources(env, owner, repo);
       await env.DB.prepare("UPDATE repos SET play_rev = ? WHERE owner = ? AND name = ? AND play_rev IS NULL").bind(Date.now(), owner, repo).run();
     }
     // Read before the files are, so a save landing while they are read reloads the page rather than going unseen.
-    const at0 = game.counted ? game.version : (await plays(env, owner, repo))?.version ?? "0";
-    const [copy, pkg, eq] = await Promise.all([textOf(env, owner, repo, "content/first-screen.json"), textOf(env, owner, repo, "package.json"), textOf(env, owner, repo, EQOSYS_FILE)]);
-    try { return send(page((await textOf(env, owner, repo, f.path)) ?? f.text, { copy, pkg, at, version: at0, eqosys, app: eq ? eqosysApp(eq) : null }), "text/html; charset=utf-8"); }
-    catch (e) { return send(`<!doctype html><meta charset="utf-8"><script>window.__playVersion=${inScript(`${at}-version`)};window.__playAt=${inScript(at0)};${BOOT};window.__playErrors.push(${inScript(`The page can't be drawn: ${sayOf(e)}`)})</script><body style="font:16px system-ui;padding:24px"><b>The page can't be drawn.</b><p>${esc(sayOf(e))}`, "text/html; charset=utf-8"); }
+    const at0 = before ? "before" : game.counted ? game.version : (await plays(env, owner, repo))?.version ?? "0", poll = before ? null : `${live}-version`;
+    const [copy, pkg, eq] = await Promise.all(["content/first-screen.json", "package.json", EQOSYS_FILE].map((x) => textOf(env, owner, repo, x, before)));
+    try { return send(page((await textOf(env, owner, repo, f.path, before)) ?? f.text, { copy, pkg, at, poll, version: at0, eqosys, app: eq ? eqosysApp(eq) : null }), "text/html; charset=utf-8"); }
+    catch (e) { return send(`<!doctype html><meta charset="utf-8"><script>window.__playVersion=${inScript(poll)};window.__playAt=${inScript(at0)};${BOOT};window.__playErrors.push(${inScript(`The page can't be drawn: ${sayOf(e)}`)})</script><body style="font:16px system-ui;padding:24px"><b>The page can't be drawn.</b><p>${esc(sayOf(e))}`, "text/html; charset=utf-8"); }
   }
   // A file that can't be read still answers as a script, one that says what is wrong with it, so the game's own screen shows it.
   if (SCRIPT.has(kind)) { try { return js(browserJs(f.path, f.text)); } catch (e) { return js(`throw new Error(${JSON.stringify(sayOf(e))});`); } }
@@ -285,7 +292,9 @@ const PLAYED = `## While it plays from its repo
   When \`open\` is false nobody has it on their screen, so you don't know: give the person the \`page\` link.
 - No error so far covers only what has been played. You can't see the picture or run its tests from here: say what you couldn't check,
   and ask the person what they see.
-- There is no undo. Before every change, not only the first, keep a copy of the files it touches, so you can put that one change back.
+- You have no undo. Before every change, not only the first, keep a copy of the files it touches, so you can put that one change back.
+- The person can: they see the game as it was beside the game as it is, and keep yours or put the old one back. So read a file again
+  before you change it, and when your change is gone ask what was wrong with it. Never save the same change a second time.
 - When you build one of the first asks, put a new one in its place: the person is shown them.
 - The game reloads after each save. When a change needs several files, have them all ready, then send them one straight after another.
 - \`files\` has each file as it was written, all but the README, AGENTS.md and the tests. Read one of those, or any file again, with
@@ -332,6 +341,9 @@ const titleOf = (files: Record<string, string>, repo: string) => /<title>([^<]{1
 const handleIn = (files: Record<string, string>) => /\bwindow\.([A-Za-z_$][\w$]*) = harness\b/.exec(files["src/main.ts"] ?? "")?.[1] ?? "game";
 
 const Save = obj({ path: str(200), content: str(TEXT_MAX, { min: 0 }) });
+/** What the maker says of the changes since they last said yes, and which game they were looking at. */
+const Judge = obj({ do: oneOf(["keep", "back"]), seen: str(64) });
+const Edited = obj({ rev: int(0, Number.MAX_SAFE_INTEGER) });
 
 /** The one key play-prompt makes for a person and a game: bound to their name, owner/repo and its label. */
 const THEIR_KEY = "name = ? AND repo = ? AND label = ? AND grant_id IS NULL";
@@ -379,6 +391,29 @@ export function gameNow(kept: string | null, version: string, now: number) {
 export async function playRoutes(req: Request, env: Env, p: string[], user: string | null, can: { write: boolean }, self: (r: Request) => Promise<Response>): Promise<Response | null> {
   const owner = p[2]!, repo = p[3]!, url = new URL(req.url), at = `${url.origin}/api/repos/${owner}/${repo}`;
   const held = `${owner}/${repo}`, label = `my AI on ${repo}`.slice(0, 60);
+  /** Saves one file whole, through the same doors any edit takes, so claims, protected lines and policies answer as they do there. Its rev before (null: it is new) and after, or what refused it. */
+  const save = async (path: string, text: string, by: string): Promise<{ from: number | null; to: number } | Response> => {
+    const send = (to: string, payload: unknown) => {
+      const r = new Request(`${at}${to}`, { method: "POST", body: JSON.stringify(payload) });
+      actingAs.set(r, by);
+      onBehalfOf.set(r, req);
+      return self(r);
+    };
+    if ("error" in await materialize(env, owner, repo, path)) {
+      const res = await send("/files", { path, content: text });
+      return res.ok ? { from: null, to: (await fileDoc(env, owner, repo, path, by)).rev } : res;
+    }
+    const doc = await readJson(await toFile(env, owner, repo, path, by, "file"), FileDoc);
+    if (!doc) return fail("NoSuchFile", "that file can't be read");
+    const ops = diffToOps(doc.lines, text.split("\n"));
+    if (!ops.length) return { from: doc.rev, to: doc.rev };
+    const res = await send(`/do/edit?path=${encodeURIComponent(path)}`, { ops, ifRev: doc.rev, task: "changing the game" });
+    // Still in line behind someone's claim (202): nothing is saved yet, and the caller must hear that.
+    if (res.status === 202) return fail("LinesChanged", "someone else is changing those lines right now: read the file again and save in a moment");
+    if (!res.ok) return res;
+    const { rev } = Edited(await res.json());
+    return { from: doc.rev, to: rev };
+  };
   if (p[4] === "play-guide" && !p[5] && req.method === "GET") {
     // It reads every source and needs no sign-in, so it gets the tighter count.
     const flood = await edgeLimit(req, env, "play-guide");
@@ -394,29 +429,37 @@ export async function playRoutes(req: Request, env: Env, p: string[], user: stri
     const b = check(Save, body), path = b && gamePath(b.path.split("/"));
     if (!b || !path) return fail("BadInput", `path: a file of the game, like src/game.ts, and content: its whole text (up to ${TEXT_MAX / 1e6} MB)`);
     if (!SCRIPT.has(extOf(path)) && !TEXT[extOf(path)]) return fail("BadInput", "path: a text file (ts, js, json, css, html, svg, md, txt)");
-    const next = b.content.replace(/\r\n/g, "\n").replace(/\n$/, "");
-    const send = (to: string, payload: unknown) => {
-      const r = new Request(`${at}${to}`, { method: "POST", body: JSON.stringify(payload) });
-      actingAs.set(r, user);
-      onBehalfOf.set(r, req);
-      return self(r);
-    };
-    // Through the same doors any edit takes, so claims, protected lines and policies answer as they do there.
-    let changed = true, res: Response;
-    if ("error" in await materialize(env, owner, repo, path)) res = await send("/files", { path, content: next });
-    else {
-      const doc = await readJson(await toFile(env, owner, repo, path, user, "file"), FileDoc);
-      if (!doc) return fail("NoSuchFile", "that file can't be read");
-      const ops = diffToOps(doc.lines, next.split("\n"));
-      changed = ops.length > 0;
-      if (changed) {
-        res = await send(`/do/edit?path=${encodeURIComponent(path)}`, { ops, ifRev: doc.rev, task: "changing the game" });
-        // Still in line behind someone's claim (202): nothing is saved yet, and the caller must hear that.
-        if (res.status === 202) return fail("LinesChanged", "someone else is changing those lines right now: read the file again and save in a moment");
-      } else res = json({});
+    const next = asSaved(b.content);
+    const saved = await save(path, next, user);
+    if (saved instanceof Response) return saved;
+    // By hand, in World: the maker's own doing, so they aren't asked what they think of it.
+    if (saved.to !== saved.from && !byToken(req) && !actingAs.has(req)) await keepOwn(env, owner, repo, path, saved.from, saved.to);
+    return json({ path, changed: saved.to !== saved.from, problems: await problemsIn(env, owner, repo, path, next), play: `${at}/play/` });
+  }
+  if (p[4] === "play-kept" && !p[5] && (req.method === "GET" || req.method === "POST")) {
+    // Whether a change stays is the maker's to say: an AI that could would be marking its own work.
+    if (!user || byToken(req) || actingAs.has(req)) return fail("SignInFirst", "sign in first");
+    if (!can.write) return fail("NoWriteAccess", "no write access");
+    if (!(await plays(env, owner, repo))) return fail("NoSuchRepo", "only a public repo plays: make it public first");
+    const since = await changedSince(env, owner, repo);
+    if (req.method === "GET") return json({ kept: since !== null, changed: (since?.changed ?? []).map((c) => c.path), seen: since?.seen ?? "" });
+    const b = check(Judge, parseJson(await req.text()));
+    if (!b) return fail("BadInput", 'do: "keep" or "back", and seen: what GET said of the game they were looking at');
+    if (!since) return fail("NoSuchFile", "nothing is kept of this game yet, so there is no before");
+    // Said of the game they saw: a save that landed since hasn't been looked at.
+    if (b.seen !== since.seen) return fail("LinesChanged", "The game changed again just now. Have another look first.");
+    if (b.do === "back") {
+      // The page last, so it never asks for a file that isn't back yet. A file that is new since stays, and nothing asks for it any more.
+      for (const { path, was } of since.changed.toSorted((a, c) => Number(a.path === "index.html") - Number(c.path === "index.html"))) {
+        if (was === undefined) continue;
+        const text = await textAt(env, owner, repo, path, was, true);
+        if (text === null) return fail("HistoryTrimmed", `${path} can't be read as it was any more, so it can't be put back`);
+        const saved = await save(path, text, user);
+        if (saved instanceof Response) return saved;
+      }
     }
-    if (!res.ok) return res;
-    return json({ path, changed, problems: await problemsIn(env, owner, repo, path, next), play: `${at}/play/` });
+    await keep(env, owner, repo);
+    return json({ kept: true });
   }
   if (p[4] === "play-now" && !p[5] && (req.method === "GET" || req.method === "PUT")) {
     if (!user) return fail("SignInFirst", "sign in first");
@@ -457,6 +500,8 @@ export async function playRoutes(req: Request, env: Env, p: string[], user: stri
     await env.DB.prepare(`DELETE FROM api_tokens WHERE ${THEIR_KEY}`).bind(user, held, label).run();
     const t = await mint(env, user, label, "write", PROMPT_DAYS, held);
     await audit(env, req, { actor: user, action: "token.create", target: t.id, detail: `write on ${held}: ${label}` });
+    // The game as it is before the agent's first change is what that change is held up against.
+    if (!(await keptRevs(env, owner, repo))) await keep(env, owner, repo);
     const files = await sources(env, owner, repo), solo = `${at}/play/`, eqosys = eqosysAt(env), app = eqosysApp(files[EQOSYS_FILE] ?? "");
     // Started from eqosys, the game has a page there too, with friends and saves; else it is played here, alone.
     const there = eqosys && app && await reportPlay(env, user, { id: app, repo: held });
