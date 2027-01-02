@@ -1571,10 +1571,15 @@ A recording used to ignore its track's mixer, and a pedalboard or an amp ignored
 
 - **Your saved songs sound the same.** A track that already had a recording, pedals or an amp keeps its old sound, in the page and in a bounce.
 - To move an old track over, pick it and press **Use the mixer**, over the grid. Undo brings the old sound back. The button shows only on tracks that need it.
+
+<details><summary>More</summary>
+
 - A new recording is quieter than before when its fader is down. Turn the fader up for more.
 - The fader and Shape come before the pedals and the amp, as they do for a synth, so a lower fader also drives the amp less.
 - In a shared sesh, everyone hears the same after they reload the page.
 - The rule is one mark on the track (`mixed` in `apps/fm-daw/src/project.ts`), and the sound is `src/engine/take-strip.ts` for both the page and the bounce. `test/take-strip.test.ts` checks both.
+
+</details>
 
 ### QDAW: stack as many amps and effects as you like
 
