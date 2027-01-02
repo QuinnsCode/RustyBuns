@@ -35,7 +35,7 @@ function cutAmp(boards: readonly PedalsDevice[], d: AmpDevice): Segment[] {
   rig("power");
   return out;
 }
-const boardRig = (boards: readonly PedalsDevice[]): AmpSettings => ({ ...guitarSettings(undefined), bypass: false, direct: true, unity: true, chain: boards.flatMap((b) => boardSlots(b.board)) });
+const boardRig = (boards: readonly PedalsDevice[]): AmpSettings => ({ ...guitarSettings(undefined), bypass: false, direct: true, unity: true, chain: boards.flatMap((b) => boardSlots(b.board, true)) });
 
 /** The stack as it plays. A board that's off, empty or not cabled through isn't in it: the sound passes it by. */
 export function segments(t: Stacked): Segment[] {

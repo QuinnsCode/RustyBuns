@@ -9,7 +9,7 @@ import type { ChainSlot } from "./messages.ts";
 import { Circuit, circuitNet, MAX_POTS } from "./own-circuit.ts";
 
 /** The loop's machines and the studio's outboard, as pedals of their own. */
-const MACHINE_BOXES = ["bbd", "tape", "spring", "exciter", "opto"] as const;
+const MACHINE_BOXES = ["bbd", "tape", "spring", "exciter", "opto", "reel", "hall"] as const;
 export const BOX_IDS = [...PEDAL_IDS, ...MACHINE_BOXES] as const;
 export type BoxId = (typeof BOX_IDS)[number];
 
@@ -38,6 +38,8 @@ export const BOXES: Record<BoxId, Box> = {
   tape: { name: "Tape", color: "#846740", is: "Tape echo", knobs: [k("Time", 4), k("Repeats", 4), k("Mix", 4)] },
   spring: { name: "Spring", color: "#5d6774", is: "Spring reverb", knobs: [k("Dwell"), k("Mix", 4)] },
   exciter: { name: "Exciter", color: "#a8791a", is: "Adds new sparkle above Tune", knobs: [k("Tune"), k("Drive"), k("Mix")] },
+  reel: { name: "Reel Echo", color: "#8c5a34", is: "Studio tape echo: repeats cross from side to side, each one softer and darker", knobs: [k("Time", 4), k("Repeats", 4), k("Age", 4), k("Mix", 4)] },
+  hall: { name: "Hall", color: "#3f6f8f", is: "Digital reverb: from a small room to a huge hall", knobs: [k("Decay"), k("Pre", 2), k("Tone", 6), k("Mix", 3)] },
   opto: { name: "Leveler", color: "#6b5b8c", is: "Studio compressor: smooths a voice, a bass or a whole take", knobs: [k("Squeeze"), k("Level")] },
 };
 
@@ -147,20 +149,24 @@ export function shift(b: Board, id: string, by: -1 | 1): Board {
   return { ...b, cables: [...b.cables.filter((c) => !on.has(c.from)), ...(through ? row : row.slice(0, -1))] };
 }
 
-function machineOf(box: BoxId, [a = 5, b = 5, c = 5]: readonly number[]): LoopSpec | null {
+function machineOf(box: BoxId, [a = 5, b = 5, c = 5, d = 5]: readonly number[], wide: boolean): LoopSpec | null {
   switch (box) {
     case "bbd": return { kind: "bbd", mode: "chorus", rate: a, depth: b };
     case "tape": return { kind: "tape", time: a, repeats: b, mix: c, heads: [1, 3] };
     case "spring": return { kind: "spring", dwell: a, mix: b };
     case "exciter": return { kind: "exciter", tune: a, drive: b, mix: c };
     case "opto": return { kind: "opto", squeeze: a, level: b };
+    case "reel": return { kind: "tape", time: a, repeats: b, mix: d, heads: [2], age: c, wide };
+    case "hall": return { kind: "hall", decay: a, pre: b, tone: c, mix: d };
     default: return null;
   }
 }
 const isPedal = (box: BoxId): box is PedalId => (PEDAL_IDS as readonly string[]).includes(box);
 
-/** What the board plays, in order: the pedals that are on and cabled. None when no cable path runs from In to Out. */
-export function boardSlots(b: Board): ChainSlot[] {
+/** The pedals that make two sides out of one sound. */
+const WIDE: readonly BoxId[] = ["reel", "hall"];
+/** What the board plays, in order: the pedals that are on and cabled. None when no cable path runs from In to Out. `wide`: there is no amp beside it, which would hear only one side. */
+export function boardSlots(b: Board, wide = false): ChainSlot[] {
   const { ids, through } = route(b), by = new Map(b.pedals.map((p) => [p.id, p]));
   if (!through) return [];
   return ids.flatMap((id): ChainSlot[] => {
@@ -168,8 +174,8 @@ export function boardSlots(b: Board): ChainSlot[] {
     if (!p?.on) return [];
     const knobs = boxOf(p).knobs.map((q, i) => p.knobs[i] ?? q.dflt);
     if (p.box === "own") return [{ pedal: "bench", drive: 0, bench: circuitNet(p.circuit, knobs) }];
-    const machine = machineOf(p.box, knobs);
-    if (machine) return [{ machine }];
+    const two = wide && WIDE.includes(p.box), machine = machineOf(p.box, knobs, two);
+    if (machine) return [{ machine, ...(two ? { stereo: true } : {}) }];
     if (!isPedal(p.box)) return [];
     const [drive = 5, ...more] = knobs;
     return [{ pedal: p.box, drive, ...(more.length ? { turns: Object.fromEntries(BOXES[p.box].knobs.slice(1).map((q, i) => [q.key, more[i] ?? q.dflt])) } : {}) }];

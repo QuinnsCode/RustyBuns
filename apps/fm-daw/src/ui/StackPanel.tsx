@@ -75,7 +75,7 @@ export interface StackActs {
 }
 
 /** Pedals a mix wants on their own: each goes on in one press, a board with just it. */
-const STUDIO = ["exciter", "opto"] as const;
+const STUDIO = ["reel", "hall", "exciter", "opto"] as const;
 
 /** The + in a gap: what can go there. */
 function Add(props: { at: number; effects: PluginChoice[]; onAdd(d: StackDevice, at: number): void; onLink(at: number): void }) {

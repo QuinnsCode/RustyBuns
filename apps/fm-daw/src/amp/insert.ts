@@ -7,6 +7,10 @@ import type { TakeDeck } from "../take.ts";
 import { TRACKS } from "../engine/params.ts";
 import type { TakeStrip } from "../engine/take-strip.ts";
 
+/** A rig with a studio echo or reverb in it goes on after its track is quiet, until it has been this quiet for this long (seconds): past the longest gap between two echoes. */
+const RUNG = 1e-5, RING_FOR = 1.5;
+const rings = (amp: AmpSettings) => !!amp.chain?.some((c) => "machine" in c && (c.machine.kind === "hall" || (c.machine.kind === "tape" && c.machine.age !== undefined)));
+
 /** Quieter than this the whole block, a track's synth gives its amp nothing to play. */
 const HUSH = 1e-6;
 
@@ -22,6 +26,8 @@ export class AmpInserts {
   private live: (Live | null)[];
   /** Tracks whose rig is a pedalboard alone: as loud out as in. */
   private unity: boolean[] = [];
+  /** Samples each track's rig still plays on for with nothing going in; absent where its tail stops with the track. */
+  private tail = new Map<number, number>();
   private dry = new Float32Array(256);
   private wet = new Float32Array(256);
   private dryR = new Float32Array(256);
@@ -33,6 +39,7 @@ export class AmpInserts {
     if (track < 0 || track >= this.live.length) return;
     this.live[track] = amp ? applySettings(amp, this.live[track], this.sampleRate) : null;
     this.unity[track] = !!amp?.unity;
+    if (amp && rings(amp)) this.tail.set(track, this.tail.get(track) ?? 0); else this.tail.delete(track);
   }
 
   has(track: number) { return !!this.live[track]; }
@@ -63,7 +70,8 @@ export class AmpInserts {
       let voice = false;
       // with nothing in its stack the track's synth is in the engine's sum already: only its take plays here
       if (synth && (l || sent)) for (let f = 0; f < frames && !voice; f++) voice = Math.abs(synth[f * n + t]) > HUSH;
-      if (!hear && !take && !voice && !far) continue;
+      const fed = hear || take || voice || far, left = this.tail.get(t) ?? 0;
+      if (!fed && left <= 0) continue;
       const dry = this.dry, wet = this.wet;
       if (hear) dry.set(input.input.subarray(0, frames)); else dry.fill(0, 0, frames);
       if (take) deck.one(t, dry, frames, pos, bpm, loopBeats, 1);
@@ -83,6 +91,11 @@ export class AmpInserts {
       }
       if (l) l.rig.process(dry, wet, frames, amp ? undefined : wetR, amp ? undefined : dryR);
       const right = amp ? wet : wetR;
+      if (this.tail.has(t)) {
+        let loud = fed;
+        for (let f = 0; f < frames && !loud; f++) loud = Math.abs(wet[f]) > RUNG || Math.abs(right[f]) > RUNG;
+        this.tail.set(t, loud ? RING_FOR * this.sampleRate : left - frames);
+      }
       if (sent) for (let f = 0; f < frames; f++) { sent[0][f] = l ? limit(wet[f] / l.scale) : dry[f]; sent[1][f] = l ? limit(right[f] / l.scale) : dryR[f]; }
       else if (own) {
         if (l) for (let f = 0; f < frames; f++) { wet[f] = limit(wet[f] / l.scale); if (!amp) wetR[f] = limit(wetR[f] / l.scale); }
