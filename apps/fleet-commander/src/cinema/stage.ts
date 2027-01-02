@@ -25,13 +25,14 @@ import { Missiles, type Missile } from "./missiles.ts";
 import { HullModel, beamOf, heightOf, lengthOf, sideOf } from "./hull.ts";
 import { Breaking, Field, carve } from "./rocks.ts";
 import { Shield } from "./shield.ts";
+import { Veil } from "./veil.ts";
 import { Ranks } from "./ranks.ts";
 import { measure, software } from "./ships/lean.ts";
 import { Watcher } from "./watcher.ts";
-import { along, burnOf, chance, diesAt, poseOf, present, powerOf, swung, type Pose, type Sky, type Staging, type Strike, type World3 } from "./staging.ts";
+import { along, burnOf, chance, diesAt, inWheelhouse, poseOf, present, powerOf, swung, thrustOf, type Pose, type Sky, type Staging, type Strike, type World3 } from "./staging.ts";
 
 /** A ship as it is this frame. `broke`: the second it came apart, along `cuts`. */
-export type ShipNow = Pose & { id: string; kind: FilmKind; power: number; drive: number; broke: number; cuts: readonly number[]; apart: number; /** How hard its thrusters are swinging its nose: yaw, pitch. */ swing?: readonly [number, number] };
+export type ShipNow = Pose & { id: string; kind: FilmKind; power: number; drive: number; broke: number; cuts: readonly number[]; apart: number; /** How hard its thrusters are swinging its nose: yaw, pitch. */ swing?: readonly [number, number]; /** How hard the jets at her bow are slowing her, 0 to 1. */ brake?: number };
 export type CraftNow = { side: Side; role: Role; x: number; y: number; z: number; /** The way it is going, and its bank. */ dx: number; dy: number; dz: number; bank: number; /** Which way it points, when that isn't just the way it is going, and its drive, 0 to 1. */ set?: Omit<Flown, "at"> };
 export type Air = { sky: Sky; world?: World3 | undefined; grade?: Staging["grade"]; hand: number };
 const airOf = (s: Staging): Air => ({ sky: s.sky, world: s.world, grade: s.grade, hand: s.hand ?? 0.4 });
@@ -131,6 +132,9 @@ export class WarStage {
   private ring: THREE.Mesh<THREE.RingGeometry, THREE.ShaderMaterial> | null = null;
   private watcher: Watcher | null = null;
   private shields = new Map<string, Shield>();
+  private veils = new Map<string, Veil>();
+  /** The scene without whoever is veiled: what is seen where she is. */
+  private bare: THREE.WebGLRenderTarget | null = null;
   private back = new THREE.Matrix4();
   /** This frame's beams, laid with its other lines of light. */
   private beams: { at: Vec; back: Vec; k: number; wide: number }[] = [];
@@ -203,6 +207,8 @@ export class WarStage {
     this.ranks = [];
     for (const w of this.shields.values()) { this.fire.scene.remove(w.mesh); w.mesh.material.dispose(); }
     this.shields.clear();
+    for (const v of this.veils.values()) { this.fire.scene.remove(v.root); v.dispose(); }
+    this.veils.clear();
     if (this.dangers) { this.scene.remove(this.dangers.solid); this.dangers.dispose(); this.dangers = null; }
     this.missiles = []; this.booms = [];
     if (this.watcher) this.watcher.root.visible = false; this.fire.clear(); this.staged = null;
@@ -233,7 +239,7 @@ export class WarStage {
     s = landed(s, this.hulls);
     const kinds = new Map(s.actors.map((a) => [a.id, wornBy(a)]));
     ({ struck: this.struck, missiles: this.missiles, booms: this.booms } = bake(this.fire, s, this.hulls, (who) => this.half(kinds.get(who) ?? "destroyer"), this.fine));
-    this.strew(s.rocks ?? [], s.ice);
+    this.strew(s);
     if (s.dust) { this.dust = new Dust(s.dust, s.world?.at ?? [0, 0, 0]); this.scene.add(this.dust.group); }
     if (s.hazards) { this.dangers = new Dangers(s.hazards, this.fire, this.cube.texture); this.scene.add(this.dangers.solid); this.dangers.lay(); }
     this.staged = { id, s };
@@ -272,7 +278,7 @@ export class WarStage {
     const s = this.staged?.s;
     if (!s) return;
     this.rush = shot && was ? [(shot.from.x - was.shot.from.x) / was.ago, (shot.from.y - was.shot.from.y) / was.ago, (shot.from.z - was.shot.from.z) / was.ago] : [0, 0, 0];
-    const ships = s.actors.flatMap((a): ShipNow[] => (present(a, t) ? [{ id: a.id, kind: wornBy(a), ...poseOf(a, t), power: powerOf(a, t).lights, drive: burnOf(a, t), swing: swung(a, t), broke: a.breaks?.at ?? Infinity, cuts: a.breaks?.cuts ?? [], apart: a.breaks?.apart ?? 1 }] : []));
+    const ships = s.actors.flatMap((a): ShipNow[] => (present(a, t) ? [{ id: a.id, kind: wornBy(a), ...poseOf(a, t), power: powerOf(a, t).lights, ...(s.vacuum && a.path ? (({ burn, brake }) => ({ drive: burn, brake }))(thrustOf(a, t)) : { drive: burnOf(a, t) }), swing: swung(a, t), broke: a.breaks?.at ?? Infinity, cuts: a.breaks?.cuts ?? [], apart: a.breaks?.apart ?? 1 }] : []));
     const crafts = (s.flights ?? []).flatMap((f) => Array.from({ length: f.count }, (_, i): CraftNow | null => {
       if (t >= diesAt(f, i) || t < (f.path[0]?.[0] ?? 0)) return null;
       const c = flightOf(f, i, t);
@@ -335,6 +341,14 @@ export class WarStage {
       if (!a.shield || !h) continue;
       this.shieldOf(a).at(h.root, this.struck.get(a.id) ?? [], t, Math.min(1, Math.max(0, 1 - (a.shield.until - t) / (a.shield.failing ?? 5))), t - a.shield.until, a.shield.tuned?.findLast((k) => k.at <= t));
     }
+    for (const a of this.staged?.s.actors ?? []) {
+      const h = this.hulls.get(a.id);
+      if (!a.veil || !h) continue;
+      this.bare ??= new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 });
+      let v = this.veils.get(a.id);
+      if (!v) { v = new Veil(this.fire.shared, h.root, this.half(wornBy(a)), this.bare.texture); this.veils.set(a.id, v); this.fire.scene.add(v.root); }
+      v.at(h.root, this.camera.position, t - a.veil.from, a.veil.over, a.veil.show);
+    }
     this.fly(crafts); this.dangers?.lines(t);
     if (this.missiles.length && !this.rounds) { this.rounds = new Missiles(); this.scene.add(this.rounds.mesh); }
     this.rounds?.at(this.staged ? this.missiles : [], t, this.fire);
@@ -343,12 +357,12 @@ export class WarStage {
     this.aim(shot, air.hand, t, w / Math.max(1, h));
     this.streak();
     // In the wheelhouse only while the lens is: over her own keel line. A cut outside in the middle of a speech has no glass round it.
-    const helm = this.staged?.s.actors.find((a) => a.id === "flagship"), sat = helm && poseOf(helm, t), eye = this.camera.position, inside = sat && Math.abs(eye.z - sat.z) < 14 && eye.x > sat.x && eye.x < sat.x + 95;
+    const helm = this.staged?.s.actors.find((a) => a.id === "flagship"), eye = this.camera.position, inside = helm && inWheelhouse(poseOf(helm, t), eye);
     const on = inside ? this.staged?.s.bridge?.find((b) => t >= b.from && t < b.to) : undefined;
     this.fire.shared.uRoom.value = on ? 9 : 0;
     if (on && !this.watcher) { this.watcher = new Watcher(); this.scene.add(this.watcher.root); }
     this.watcher?.at(this.camera, on, t);
-    this.field?.look(this.camera); this.dust?.at(t, this.camera, this.fire.shared.uSun.value, this.size.y / 2);
+    this.field?.look(this.camera, t); this.dust?.at(t, this.camera, this.fire.shared.uSun.value, this.size.y / 2);
     this.dangers?.at(t, this.camera.position, this.camera.quaternion);
     const flare = this.dangers?.flare(t) ?? 0, at = this.canopy.copy(this.fire.shared.uSun.value).multiplyScalar(1000).add(this.camera.position).project(this.camera);
     this.grade.uniforms["uFlare"]!.value = flare; this.grade.uniforms["uSunAt"]!.value.set(at.x / 2 + 0.5, at.y / 2 + 0.5, at.z < 1 ? 1 : 0);
@@ -386,6 +400,12 @@ export class WarStage {
       this.fire.trail(at, [-nose.x * r * 0.4, -nose.y * r * 0.4, -nose.z * r * 0.4], r * 0.95, c, 0.5 + 2.2 * k);
     });
     const [yaw, pitch] = s.swing ?? [0, 0], e = m.root.matrixWorld, way = new THREE.Vector3(), h = this.half(s.kind);
+    // Losing way: a pair of jets each side of her bow, forward and a little out, so they don't wash back over her.
+    if (s.brake) for (const side of [1, -1]) for (const slip of [0, 0.06]) {
+      const k = s.brake * (0.9 + 0.1 * Math.sin(t * 7 + side + slip * 40));
+      way.set(0.94, 0, side * 0.34).applyQuaternion(m.root.quaternion); p.set(((0.66 - slip) * h[0]) / m.unit, 0, (side * h[2] * 0.34) / m.unit).applyMatrix4(e);
+      this.fire.jet([p.x, p.y, p.z], [way.x, way.y, way.z], h[0] * 0.34 * k, h[0] * 0.011, 0xdfeaff, 2.4 * k, 6);
+    }
     for (const [hard, across] of [[yaw, 2], [pitch, 1]] as const) {
       const k = Math.min(1, Math.abs(hard) / 0.012);
       if (k < 0.12) continue;
@@ -399,10 +419,10 @@ export class WarStage {
   }
 
   /** The asteroids, a few shapes many times over. */
-  private strew(rocks: NonNullable<Staging["rocks"]>, ice = false) {
+  private strew({ rocks = [], ice, adrift, vacuum }: Staging) {
     if (!rocks.length) return;
-    this.field = new Field(rocks.filter((r) => r.gone === undefined), ice); this.scene.add(this.field.group);
-    for (const rock of rocks) if (rock.gone !== undefined) { const b = new Breaking(rock, ice); this.breaking.push(b); this.scene.add(b.group); }
+    this.field = new Field(rocks.filter((r) => r.gone === undefined), ice, adrift); this.scene.add(this.field.group);
+    for (const rock of rocks) if (rock.gone !== undefined) { const b = new Breaking(rock, ice, Boolean(adrift), vacuum); this.breaking.push(b); this.scene.add(b.group); }
   }
   /** A lifepod: a stubby can with a heat shield, two rings and one lit port. */
   private can() {
@@ -495,7 +515,7 @@ export class WarStage {
     const sun = new THREE.Vector3(...sky.sun).normalize(), u = this.sky.uniforms, tint = new THREE.Color(sky.sunTint);
     u["uDeep"]!.value.set(sky.deep); u["uDust"]!.value.set(sky.dust); u["uGlow"]!.value.set(sky.glow); u["uSun"]!.value.copy(sun); u["uSunTint"]!.value.copy(tint);
     this.fire.shared.uSun.value.copy(sun); this.fire.shared.uSunTint.value.copy(tint);
-    this.sun.color.copy(tint); this.edge.position.set(-sun.x, 0.35, -sun.z); this.fill.intensity = sky.fill ?? 0.16;
+    this.sun.color.copy(tint); this.edge.position.set(-sun.x, 0.35, -sun.z); this.edge.color.set(sky.thrown?.tint ?? 0x7fb0ff); this.edge.intensity = sky.thrown?.k ?? 0.9; if (sky.thrown && world) this.edge.position.set(...world.at).normalize(); this.fill.intensity = sky.fill ?? 0.16;
     const size = (sky.sunSize ?? 1) * 420;
     this.disc.position.copy(sun).multiplyScalar(38_000); this.disc.scale.setScalar(size); this.disc.material.color.copy(tint).multiplyScalar(40);
     const cam = new THREE.CubeCamera(1, 1000, this.cube);
@@ -503,7 +523,7 @@ export class WarStage {
     this.scene.background = this.cube.texture;
     this.env?.dispose();
     this.env = this.pmrem.fromCubemap(this.cube.texture);
-    this.scene.environment = this.env.texture; this.scene.environmentIntensity = 1.6;
+    this.scene.environment = this.env.texture; this.scene.environmentIntensity = sky.around ?? 1.6;
     this.planet.visible = !!world;
     this.dots.material.color.setScalar(sky.stars ?? 1);
     if (this.ring) { this.scene.remove(this.ring); this.ring.geometry.dispose(); this.ring.material.dispose(); this.ring = null; }
@@ -532,8 +552,13 @@ export class WarStage {
   private render() {
     const r = this.renderer, was = { tone: r.toneMapping, clear: r.autoClear, shadow: r.shadowMap.enabled, colour: r.getClearColor(new THREE.Color()), alpha: r.getClearAlpha() };
     r.toneMapping = THREE.NoToneMapping; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap; r.autoClear = true;
+    const gone = [...this.veils].flatMap(([id, v]) => (v.root.visible && v.whole ? [this.hulls.get(id)!.root] : [])).filter((h) => h.visible);
+    for (const h of gone) h.visible = false;
     r.setRenderTarget(this.solid); r.setClearColor(0x000000, 1); r.render(this.scene, this.camera);
+    for (const h of gone) h.visible = true;
     this.fire.shared.uDepth.value = this.solid.depthTexture; this.fire.shared.uSolid.value = this.solid.texture;
+    const hid = [...this.veils].flatMap(([id, v]) => (v.root.visible && !v.whole ? [this.hulls.get(id)!.root] : []));
+    if (hid.length && this.bare) { this.bare.setSize(this.solid.width, this.solid.height); for (const h of hid) h.visible = false; r.setRenderTarget(this.bare); r.setClearColor(0x000000, 1); r.render(this.scene, this.camera); for (const h of hid) h.visible = true; }
     r.setRenderTarget(this.over); r.setClearColor(0x000000, 0); r.clear(); r.render(this.fire.scene, this.camera);
     this.quad.material = this.mixer; r.setRenderTarget(this.mixed); r.render(this.quad, this.flat);
     this.bloom.render(r, this.over, this.mixed, 0, false);
