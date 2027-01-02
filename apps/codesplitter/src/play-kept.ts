@@ -53,7 +53,7 @@ export async function keep(env: Env, owner: string, repo: string) {
 export async function changedSince(env: Env, owner: string, repo: string): Promise<{ changed: { path: string; was: number | undefined }[]; seen: string } | null> {
   const kept = await keptRevs(env, owner, repo);
   if (!kept) return null;
-  const now = await revsNow(env, owner, repo), moved = [...now].filter(([path, rev]) => kept.get(path) !== rev).map(([path]) => ({ path, was: kept.get(path) }));
+  const now = await revsNow(env, owner, repo), moved = [...now].flatMap(([path, rev]) => kept.get(path) === rev ? [] : [{ path, was: kept.get(path) }]);
   const same = await inBatches(moved, async ({ path, was }) => was !== undefined && await textAt(env, owner, repo, path, was, true) === await textAt(env, owner, repo, path, undefined, true));
   return { changed: moved.filter((_, i) => !same[i]), seen: await sha256(JSON.stringify([...now])) };
 }
