@@ -18,9 +18,9 @@ function shade(at: V3, r0: number, r1: number, h: number, far: boolean): Bit[] {
   return out;
 }
 /** Between two colours, `k` of the way. */
-const mixed = (a: string, b: string, k: number) => `#${new Color(a).lerp(new Color(b), k).getHexString()}`;
+export const mixed = (a: string, b: string, k: number) => `#${new Color(a).lerp(new Color(b), k).getHexString()}`;
 /** A leaf from `at`, out along `a`, rising and then hanging over, creased down its middle and seen from both sides. */
-function leaf([x, y, z]: V3, a: number, len: number, wide: number, rise: number, tint: string, n: number): Bit {
+export function leaf([x, y, z]: V3, a: number, len: number, wide: number, rise: number, tint: string, n: number): Bit {
   return tinted(shaped("paint", [1, 1, 1], [x, y, z], [2, 1, n], (v) => {
     const u = v.z + 0.5, half = wide * Math.sin(Math.PI * Math.min(1, u * 0.96 + 0.04)) ** 0.8 * 0.5, side = v.x * 2;
     const out = len * u * (1 - 0.16 * u), up = rise * u - len * 0.75 * u * u * u, lift = Math.abs(side) * half * 0.35 + v.y * 0.004;
@@ -35,7 +35,7 @@ const pleats = (slot: HomeSlot, w: number, h: number, at: V3, folds: number, far
     v.x *= 0.94 + 0.08 * down;
   });
 /** Books along a shelf from `x0` to `x1`, their backs toward you, one now and then leaning on the rest. */
-function books(x0: number, x1: number, y: number, z: number, tall: number, { rnd, far }: Making): Bit[] {
+export function books(x0: number, x1: number, y: number, z: number, tall: number, { rnd, far }: Making): Bit[] {
   const out: Bit[] = [];
   if (far) { for (let x = x0; x < x1 - 0.05; x += 0.075) out.push(tinted(board("linen", [0.072, tall * (0.68 + rnd() * 0.28), 0.16], [x + 0.036, y + tall * 0.43, z], { edge: 0 }), dye(rnd))); return out; }
   for (let x = x0; ;) {

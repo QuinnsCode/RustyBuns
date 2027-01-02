@@ -3,7 +3,7 @@
 // `destroyer~far` (the far level the Theater's board draws), seen from `&view=three|top|side|front|below|stern`. A
 // craft is `ships.html?ship=navy-bomber` (`rim-scout`, …), and `?ship=craft` lines all eight up, navy over Lumidian.
 // A whole hull (and its far level) wears its Blender GLB when there is one (`src/view/hull-glb.ts`); `&hull=sheet` keeps
-// the sheet-built pieces, to compare.
+// the sheet-built pieces, to compare, and `&paint=flat` leaves off the texture sheet (`src/view/ship-sheet.ts`).
 // `window.fleetShips` is the harness (scripts/probe.ts HANDLES): state() says what is shown, show(id, view) changes it.
 import * as THREE from "three";
 import type { ShipKind } from "./names.ts";
@@ -11,6 +11,7 @@ import { craftGeometry, craftMaterial } from "./view/craft.ts";
 import { CRAFT_SHEETS, type CraftSheet } from "./view/craft-sheets.ts";
 import { SHEETS } from "./view/sheets.ts";
 import { wearHull } from "./view/hull-glb.ts";
+import { loadSheet } from "./view/ship-sheet.ts";
 import { isShip, sheetModel, shipPieces } from "./view/ships.ts";
 
 type View = "three" | "top" | "side" | "front" | "below" | "stern";
@@ -31,6 +32,7 @@ const camera = new THREE.PerspectiveCamera(30, 1, 1, 20000);
 
 let shown: THREE.Object3D | null = null, now = { id: "destroyer", view: "three" as View };
 const sheetOnly = new URLSearchParams(location.search).get("hull") === "sheet";
+const painted = new URLSearchParams(location.search).get("paint") === "flat" ? Promise.resolve(false) : loadSheet(renderer);
 /** The hull shown wearing its GLB, once it has come in (`state().from` says which). */
 let worn: Promise<boolean> = Promise.resolve(false);
 
@@ -97,7 +99,7 @@ function frame() {
 }
 
 /** Waits for the hull shown to wear its GLB (or not have one), then says what is shown. */
-async function ready() { await worn; return state(); }
+async function ready() { await worn; await painted; return state(); }
 
 const harness = { state, show, ready };
 declare global { interface Window { fleetShips: typeof harness } }

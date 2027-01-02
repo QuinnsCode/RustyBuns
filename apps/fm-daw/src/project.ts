@@ -57,6 +57,11 @@ export interface TrackDoc {
   plugin?: TrackPlugin;
   /** No instrument: the notes stay, show, record and go out (MIDI out, the live line) but make no sound here; absent for a voice. */
   voiceless?: true;
+  /**
+   * Its recordings and its front pedals and amp go down the track's own mixer: fader, Shape, Pan and Space (#8627). New
+   * work gets the mark with its first clip or device; a track saved before it has none, and keeps the sound it had.
+   */
+  mixed?: true;
   mute: boolean;
   solo: boolean;
 }
@@ -105,6 +110,8 @@ export type Op =
   | { t: "plugin"; track: number; plugin: TrackPlugin | null }
   /** No instrument on a track (its notes kept, unheard here), or its sound back. */
   | { t: "voiceless"; track: number; on: boolean }
+  /** An older track's recordings and front rig onto its own mixer, as a new track's are. */
+  | { t: "mixed"; track: number }
   /** A new instrument in the jam room: its track gets this patch and its name, emptied of notes, and the room a seat at it. */
   | { t: "instrument"; inst: Instrument; params: number[]; root: number }
   /** A track's whole patch at once: the keys seat switched between piano and synth (src/studio/keys-voice.ts). */
@@ -356,14 +363,18 @@ export const deleteClip = (clips: readonly Clip[], i: number): readonly Clip[] =
 
 /** voiceless only when on, so a track with a voice reads as it did before tracks could have none. */
 const voicelessOf = (on: boolean): { voiceless?: true } => (on ? { voiceless: true } : {});
+/** mixed only when marked, so an older track reads, and sounds, as it did. */
+const mixedOf = (on: boolean | undefined): { mixed?: true } => (on ? { mixed: true } : {});
+/** The mark a track gets with its first clip or device: one that already had either keeps what it has. */
+const firstWork = (t: TrackDoc) => mixedOf(t.mixed || (!clipsOf(t).length && !t.stack?.length));
 /** stack only when there's something in it, so a plain track reads as it did before stacks. */
 const stackOf = (stack: StackDevice[] | undefined): { stack?: StackDevice[] } => (stack?.length ? { stack } : {});
 
 function track(v: unknown, ti: number, beats: number): TrackDoc {
   const t = obj({ name: str(24, { min: 0, dflt: `Track ${ti + 1}` }), kind: oneOf(["drum", "synth"], "drum"), root: int(0, 127, 60),
-    params: arr(raw, NPARAMS, { drop: true }), notes: raw, auto: raw, eq: raw, take: maybe(takeRef(beats)), clips: maybe(arr(ClipGuard, MAX_CLIPS, { drop: true })), stack: raw, amp: raw, insert: raw, plugin: maybe(TrackPlugin), voiceless: bool(false), mute: bool(false), solo: bool(false) })(typeof v === "object" && v ? v : {});
-  const { eq, take, clips, stack, amp, insert, plugin, voiceless, ...rest } = t;
-  return withTrackEq(withClips({ ...rest, ...stackOf(readStack({ stack, amp, insert })), ...(plugin ? { plugin } : {}), ...voicelessOf(voiceless), params: Array.from({ length: NPARAMS }, (_, i) => clampParam(i, Number(t.params[i]))), notes: sanitizeNotes(t.notes, beats), auto: sanitizeLanes(t.auto, beats) }, (clips?.length ? clips : take ? [take] : []).filter((c) => c.beat < beats)), sanitizeEq(eq));
+    params: arr(raw, NPARAMS, { drop: true }), notes: raw, auto: raw, eq: raw, take: maybe(takeRef(beats)), clips: maybe(arr(ClipGuard, MAX_CLIPS, { drop: true })), stack: raw, amp: raw, insert: raw, plugin: maybe(TrackPlugin), voiceless: bool(false), mixed: bool(false), mute: bool(false), solo: bool(false) })(typeof v === "object" && v ? v : {});
+  const { eq, take, clips, stack, amp, insert, plugin, voiceless, mixed, ...rest } = t;
+  return withTrackEq(withClips({ ...rest, ...stackOf(readStack({ stack, amp, insert })), ...(plugin ? { plugin } : {}), ...voicelessOf(voiceless), ...mixedOf(mixed), params: Array.from({ length: NPARAMS }, (_, i) => clampParam(i, Number(t.params[i]))), notes: sanitizeNotes(t.notes, beats), auto: sanitizeLanes(t.auto, beats) }, (clips?.length ? clips : take ? [take] : []).filter((c) => c.beat < beats)), sanitizeEq(eq));
 }
 
 const tag = <T extends string>(t: T) => oneOf([t]);
@@ -386,6 +397,7 @@ const OPS: Guard<Op>[] = [
   obj({ t: tag("voice"), track: TRACK, params: arr(real, NPARAMS, { min: NPARAMS }) }),
   obj({ t: tag("plugin"), track: TRACK, plugin: nul(TrackPlugin) }),
   obj({ t: tag("voiceless"), track: TRACK, on: bool() }),
+  obj({ t: tag("mixed"), track: TRACK }),
   obj({ t: tag("instrument"), inst: Instrument, params: arr(real, NPARAMS, { min: NPARAMS }), root: int(0, 127) }),
   obj({ t: tag("desk"), player: maybe(DeskEdit.player), aux2: maybe(DeskEdit.aux2), space: maybe(DeskEdit.space) }),
   obj({ t: tag("studio"), id: STUDIO_ID, built: opt(Studio) }),
@@ -649,13 +661,13 @@ function applyOp(p: Project, op: Op): Project {
       const others = soundIds({ tracks: p.tracks.filter((_, i) => i !== op.track) });
       for (const c of clips) others.add(c.id);
       if (others.size > MAX_TAKES) return p;
-      return withTrack(p, op.track, (t) => withClips(t, clips));
+      return withTrack(p, op.track, (t) => withClips(clips.length ? { ...t, ...firstWork(t) } : t, clips));
     }
     case "voice":
       // the patch only: the desk's own settings (level, pan, sends, cuts, sidechain) stay as the track has them
       return withTrack(p, op.track, (t) => ({ ...t, params: t.params.map((was, i) => (MIX_PARAMS.includes(i) ? was : clampParam(i, op.params[i] ?? was))) }));
     case "device":
-      return withTrack(p, op.track, (t) => ({ ...t, stack: withDevice(t.stack ?? [], op.device, op.at) }));
+      return withTrack(p, op.track, (t) => ({ ...t, ...firstWork(t), stack: withDevice(t.stack ?? [], op.device, op.at) }));
     case "undevice":
       return withTrack(p, op.track, (t) => { const { stack, ...rest } = t; return { ...rest, ...stackOf(stack?.filter((d) => d.id !== op.id)) }; });
     case "plugin":
@@ -663,10 +675,12 @@ function applyOp(p: Project, op: Op): Project {
     case "voiceless":
       if (!!p.tracks[op.track]?.voiceless === op.on) return p;
       return withTrack(p, op.track, (t) => { const { voiceless: _, ...rest } = t; return { ...rest, ...voicelessOf(op.on) }; });
+    case "mixed":
+      return p.tracks[op.track]?.mixed ? p : withTrack(p, op.track, (t) => ({ ...t, mixed: true }));
     case "instrument": {
       const { inst } = op;
       const was = (p.instruments ?? []).filter((x) => x.id !== inst.id && x.track !== inst.track);
-      const next = withTrack(p, inst.track, (t) => ({ name: inst.name, kind: "synth", root: op.root, params: op.params.map((v, i) => clampParam(i, v)), notes: [], auto: [], mute: false, solo: false, ...(t.eq ? { eq: t.eq } : {}), ...stackOf(t.stack) }));
+      const next = withTrack(p, inst.track, (t) => ({ name: inst.name, kind: "synth", root: op.root, params: op.params.map((v, i) => clampParam(i, v)), notes: [], auto: [], mute: false, solo: false, ...(t.eq ? { eq: t.eq } : {}), ...stackOf(t.stack), ...(t.stack?.length ? mixedOf(t.mixed) : {}) }));
       // the oldest goes when the room is full
       return { ...next, ...madeOf([...was, inst].slice(-MAX_MADE)) };
     }
@@ -731,3 +745,5 @@ export function audible(p: Project): boolean[] {
 
 /** Which tracks have no instrument: the sequencer plays their notes to nothing (their take still sounds). */
 export const voiceless = (p: Project): boolean[] => p.tracks.map((t) => !!t.voiceless);
+/** Which tracks' recordings and front rig go down their own mixer. */
+export const mixed = (p: Project): boolean[] => p.tracks.map((t) => !!t.mixed);

@@ -95,6 +95,23 @@ export type Stats = Of<typeof Stats>;
 export const JobsReply = obj({ jobs: arr(obj({ job: Job, last: nul(Run), stats: Stats }), 10_000), runs: arr(Run, 1000), now: TIME, live: nul(str(2000)), ticket: nul(str(200)) });
 export type JobsReply = Of<typeof JobsReply>;
 
+/** The longest timer: a day. Anything further off is a reminder. */
+export const MAX_TIMER_S = 86_400;
+
+/** POST /api/timers: start one now. */
+export const TimerInput = obj({ name: str(120, { re: /\S/, dflt: "Timer" }), seconds: int(1, MAX_TIMER_S) });
+
+/**
+ * One countdown (timers.ts). Running: `endsAt` is the moment it rings. Paused: `endsAt` is null and `leftMs` is
+ * what's left. Over: `rangAt` says when it rang; rangAt - endsAt is how late.
+ */
+export const Timer = obj({ id: str(40), name: str(120), seconds: int(1, MAX_TIMER_S), startedAt: TIME, endsAt: nul(TIME), leftMs: TIME, rangAt: nul(TIME) });
+export type Timer = Of<typeof Timer>;
+
+/** GET /api/timers: the open ones and the last few that rang, soonest end first, and the server's clock. */
+export const TimersReply = obj({ timers: arr(Timer, 10_000), now: TIME });
+export type TimersReply = Of<typeof TimersReply>;
+
 const { app: _app, enabled: _enabled, ...DECLARED } = INPUT;
 
 /**

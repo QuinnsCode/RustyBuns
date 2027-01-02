@@ -9,7 +9,7 @@ import { LinearEq, linearLatency } from "./linear.ts";
 import { P, TRACKS } from "./params.ts";
 import { PluginRoute } from "./plugin-route.ts";
 import type { PluginEvent } from "../plugin-track.ts";
-import { audible, loopBeats, voiceless, type Project } from "../project.ts";
+import { audible, loopBeats, mixed, voiceless, type Project } from "../project.ts";
 import { TakeDeck, clipsOf, deckClips } from "../take.ts";
 import { AmpInserts, type Sides } from "../amp/insert.ts";
 import type { AmpSettings } from "../amp/messages.ts";
@@ -17,6 +17,7 @@ import { faderGain, RigReturn, shapeStage, UNITY } from "../mixer.ts";
 import { frontRig, pageStack } from "../amp/stack-rig.ts";
 import { InsertReturns, sides } from "./insert-return.ts";
 import { Ducks } from "./duck.ts";
+import { TakeStrip } from "./take-strip.ts";
 
 /**
  * The part of a bounce's stacks after an amp at the front (src/stack.ts), in two passes. `tap`: each such track is tapped out of
@@ -116,15 +117,18 @@ export function renderProject(engine: FmEngine, p: Project, sampleRate: number, 
   const param = (t: number, i: number) => now[t]?.[i] ?? 0;
   const duck = (t: number) => ducks.gain(t);
   const strip = { gain: (t: number) => (hears[t] ? param(t, P.GAIN) * masterGain : 0), pan: (t: number) => param(t, P.PAN), send: (t: number) => param(t, P.SEND), duck };
+  const takeStrip = new TakeStrip(sampleRate, { fader: (t) => param(t, P.GAIN), gain: () => masterGain, pan: strip.pan, send: strip.send });
+  takeStrip.set(mixed(p));
+  p.tracks.forEach((t, ti) => takeStrip.shape(ti, t.eq ?? flatEq()));
   let at = 0, keys: Float32Array | undefined;
   const pos = () => (at / sampleRate) * (p.bpm / 60);
   // what the engine doesn't play of a track something ducks under, before the engine renders the block
   const hear = (n: number) => (keys = ducks.hear(n, (t, mono) => {
     if (!hears[t]) return;
-    deck.one(t, mono, n, pos(), p.bpm, beats, 1);
+    deck.one(t, mono, n, pos(), p.bpm, beats, takeStrip.has(t) ? param(t, P.GAIN) : 1);
     route.peek(t, mono, n, param(t, P.GAIN));
   }));
-  const all = renderPattern(route.any || ducks.any ? route.wrap(engine, (t, i, v) => { const row = now[t]; if (row) row[i] = v; }) : engine, sampleRate, (frames + late) / sampleRate, (seq) => {
+  const all = renderPattern(route.any || ducks.any || takeStrip.any ? route.wrap(engine, (t, i, v) => { const row = now[t]; if (row) row[i] = v; }) : engine, sampleRate, (frames + late) / sampleRate, (seq) => {
     p.tracks.forEach((t, ti) => { t.params.forEach((v, i) => engine.setParam(ti, i, v)); seq.setNotes(ti, t.notes); seq.setAuto(ti, t.auto ?? []); engine.setTap(ti, tapOf(ti)); });
     // each track's Shape plays from the first sample, not fading in
     if (p.tracks.some((t) => t.eq)) { p.tracks.forEach((t, ti) => { if (t.eq) sendTrackEq(engine, ti, t.eq, []); }); engine.panic(); }
@@ -134,7 +138,7 @@ export function renderProject(engine: FmEngine, p: Project, sampleRate: number, 
     seq.onEq = (i, v) => { const d = withEqLane(played, i, v); if (d !== played) { played = d; eq.set(d); } };
   }, send, (block, n, taps, wide) => {
     if (ducks.any && taps) { ducks.set(param); ducks.run(taps, n, keys); }
-    if (deck.any || tapping) amps.mix(deck, block, n, pos(),p.bpm, beats, (t) => hears[t], masterGain, true, undefined, taps, undefined, duck, (t) => leaving(t, n), wide);
+    if (deck.any || tapping) amps.mix(deck, block, n, pos(),p.bpm, beats, (t) => hears[t], masterGain, true, undefined, taps, undefined, duck, (t) => leaving(t, n), wide, takeStrip, send.subarray(at * 2, (at + n) * 2));
     if (rig && send2) {
       for (let f = 0; f < n; f++) bus[f] = (send2[(at + f) * 2] + send2[(at + f) * 2 + 1]) * 0.5;
       rig.process(bus, wet, n);

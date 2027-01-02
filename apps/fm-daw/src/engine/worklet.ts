@@ -17,6 +17,7 @@ import { Ducks } from "./duck.ts";
 import { TAKE_RATE, TakeCapture, TakeDeck } from "../take.ts";
 import { SOUND_FRAMES, gridBeatAt } from "../clock.ts";
 import { AmpInserts } from "../amp/insert.ts";
+import { TakeStrip } from "./take-strip.ts";
 import type { AmpSettings } from "../amp/messages.ts";
 import { Mixer, RigReturn, shapeStage, trackId, type Wide } from "../mixer.ts";
 import type { FromWorklet, ToWorklet } from "./messages.ts";
@@ -178,6 +179,7 @@ class FmProcessor extends AudioWorkletProcessor {
         s.bpm = m.bpm; s.setSwing(m.swing); s.setLoopBeats(m.loopBeats);
         this.setAudible(m.audible);
         s.setVoiceless(m.voiceless);
+        this.takeStrip.set(m.mixed);
         this.space.setTempo(m.bpm); this.space.setAmount(m.space);
         this.squash.setAmount(m.squash);
         this.warmth.setAmount(m.warmth);
@@ -199,6 +201,7 @@ class FmProcessor extends AudioWorkletProcessor {
       case "auto": s.setAuto(m.track, m.lanes); break;
       case "audible": this.setAudible(m.mask); break;
       case "voiceless": s.setVoiceless(m.mask); break;
+      case "mixed": this.takeStrip.set(m.mask); break;
       case "tempo": s.bpm = m.bpm; s.setSwing(m.swing); s.setLoopBeats(m.loopBeats); this.space.setTempo(m.bpm); break;
       case "space": this.space.setAmount(m.amount); break;
       case "squash": this.squash.setAmount(m.amount); break;
@@ -282,6 +285,9 @@ class FmProcessor extends AudioWorkletProcessor {
     send: (t: number) => this.params[t * NPARAMS + P.SEND],
     duck: this.duck,
   };
+
+  /** The same strip for a marked track's recordings and front rig, which are ducked before it. */
+  private takeStrip = new TakeStrip(sampleRate, { fader: (t) => this.params[t * NPARAMS + P.GAIN], gain: () => this.master, pan: this.strip.pan, send: this.strip.send });
 
   /** Each plugin track down its strip into the mix and the Space send, then asks the host for what comes next. */
   private mixPlugins(frames: number, beat0: number, bpf: number) {
@@ -415,6 +421,7 @@ class FmProcessor extends AudioWorkletProcessor {
     this.trackEq[t] = doc;
     sendTrackEq(this.engine, t, doc, this.trackLast[t]);
     this.plugins.shape(t, doc);
+    this.takeStrip.shape(t, doc);
     this.returnEq[t]?.set(doc);
     this.farEq[t]?.set(doc);
   }
@@ -468,7 +475,7 @@ class FmProcessor extends AudioWorkletProcessor {
    */
   private outside(t: number, mono: Float32Array, frames: number, pos: number, beat0: number, bpf: number, back: Float32Array[] | undefined) {
     if (this.muted[t]) return;
-    if (this.seq.playing) this.deck.one(t, mono, frames, pos, this.seq.bpm, this.seq.loopBeats, 1);
+    if (this.seq.playing) this.deck.one(t, mono, frames, pos, this.seq.bpm, this.seq.loopBeats, this.takeStrip.has(t) ? this.params[t * NPARAMS + P.GAIN] : 1);
     if (this.plugins.has(t)) {
       this.plugins.peek(t, mono, frames, this.params[t * NPARAMS + P.GAIN]);
       const l = back?.[2 * t], r = back?.[2 * t + 1] ?? l;
@@ -589,7 +596,7 @@ class FmProcessor extends AudioWorkletProcessor {
       this.blockBeat = abs0; this.blockBpf = bpf;
       this.toPage = outputs[1];
       if (this.toPage) for (const ch of this.toPage) ch.fill(0);
-      this.amps.mix(this.deck, this.buf, frames, pos, this.seq.bpm, this.seq.loopBeats, (t) => !this.muted[t], this.master, playing, hear, taps, this.remotes.size ? this.remoteIn : undefined, this.duck, this.rest, wide);
+      this.amps.mix(this.deck, this.buf, frames, pos, this.seq.bpm, this.seq.loopBeats, (t) => !this.muted[t], this.master, playing, hear, taps, this.remotes.size ? this.remoteIn : undefined, this.duck, this.rest, wide, this.takeStrip, this.send);
       this.mixRemote(frames, abs0, bpf);
       this.tap = inputs[2]?.length ? inputs[2] : null;
       this.heard.fill(0, 0, frames);

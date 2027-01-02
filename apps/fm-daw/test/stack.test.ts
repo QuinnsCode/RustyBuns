@@ -119,7 +119,7 @@ test("an amp that loads after it was taken off is stopped, not joined", async ()
   expect(d.told).toEqual(["stop amp1"]);
 });
 
-test("the audio thread hands the page the track after its front amp, its take in it, and nothing of it is summed dry", () => {
+test("the audio thread hands the page the track after its front amp, its take in it, and nothing of it is summed dry: new work at its fader, a song saved before the mixer fix as it was", () => {
   const { p, say } = processor();
   const pcm = Float32Array.from({ length: SR }, (_, i) => 0.3 * Math.sin((2 * Math.PI * 220 * i) / SR));
   const play = (project: Project) => {
@@ -137,11 +137,17 @@ test("the audio thread hands the page the track after its front amp, its take in
     say({ t: "stop" });
     return { sent, mix };
   };
-  const dry = play(stacked(web("a"))), amped = play(stacked(amp("m", true, 10), web("a")));
-  expect(dry.sent).toBeCloseTo(0.3, 2);
-  expect(dry.mix).toBeLessThan(0.001);
-  expect(Math.abs(amped.sent - dry.sent)).toBeGreaterThan(0.02);          // through the amp first
-  expect(amped.mix).toBeLessThan(0.001);
+  // a saved song's track has no mark (#8627), and comes back through `sanitize` still without one
+  const saved = (p: Project) => sanitize({ ...p, tracks: p.tracks.map(({ mixed: _, ...t }) => t) })!;
+  const fader = demoProject().tracks[T]!.params[P.GAIN]!;
+  expect(fader).toBeLessThan(0.9);
+  for (const [as, level] of [[(p: Project) => p, 0.3 * fader], [saved, 0.3]] as const) {
+    const dry = play(as(stacked(web("a")))), amped = play(as(stacked(amp("m", true, 10), web("a"))));
+    expect(dry.sent).toBeCloseTo(level, 2);
+    expect(dry.mix).toBeLessThan(0.001);
+    expect(Math.abs(amped.sent - dry.sent)).toBeGreaterThan(0.02);        // through the amp first
+    expect(amped.mix).toBeLessThan(0.001);
+  }
 });
 
 test("a bounce plays the stack in order: an effect before an amp drives it, after it only turns it down", async () => {

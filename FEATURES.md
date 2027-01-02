@@ -1277,6 +1277,16 @@ Watch them in a row at `/?film=the-war`. Any key skips. The lines are in `apps/f
 
 </details>
 
+### Paint a picture, and Fleet Commander's ships wear it
+
+Six ships share one picture of 16 squares: plate, rust, girders, tanks, soot. Paint over a square of [the blank template](apps/fleet-commander/art/ship-sheet/template.png), and every part made of it changes on all six ships. No ship changes shape.
+
+<details><summary>More</summary>
+
+Save the picture as `painting.png` beside the template and run `bun scripts/ship-sheet.ts` in `apps/fleet-commander`. It makes each square repeat, and turns its light and dark into raised and sunk metal. Squares you leave alone keep the paint they have. A phone gets a picture half the size. Look at a ship close up at `/ships.html?ship=bulwark`.
+
+</details>
+
 ### Fleet Commander has a battle about reading the enemy
 
 Press Alkatra. Their fighters guard a carrier in one of three ways, and you have three calls. Each call beats one kind of guard. Keep a wing or two at home, or their bombers can sink your carriers. The battle never stops, so you pick your next call while your wings rearm.
@@ -1562,6 +1572,21 @@ For someone who wants only the DAW. QDAW's Start card asks what you play: **Guit
 
 - A sesh has a fixed set of tracks, so a new one is the next synth track with no notes, no audio and no plugin. With none left it says so.
 - The rules are `apps/fm-daw/src/instrument-pick.ts`, the panel `src/ui/AddTrack.tsx`, and Mine `src/ui/my-instruments.ts` (a `src/ui/kept-list.ts`, as saved pedalboards and amps are). The account keeps 24. What a sesh shares is `src/shared-instruments.ts`, kept by its World beside the groove: up to 64, added by anyone who may edit, taken out by whoever shared it or a leader. Families come from each sound's `group` in `src/sounds.ts`: a new family shows up by itself. The tests are `test/add-track-journey.test.ts`, `test/shared-instruments-journey.test.ts` and `test/shared-instruments.test.ts`.
+
+</details>
+
+### QDAW: the mixer works on recordings, pedals and amps
+
+A recording used to ignore its track's mixer, and a pedalboard or an amp ignored the track's Pan and Space. Now new work follows the whole mixer: the fader, Shape, Pan and Space. Your saved songs sound the same until you press **Use the mixer** on a track.
+
+<details><summary>More</summary>
+
+- **Your saved songs sound the same.** A track that already had a recording, pedals or an amp keeps its old sound, in the page and in a bounce.
+- To move an old track over, pick it and press **Use the mixer**, over the grid. Undo brings the old sound back. The button shows only on tracks that need it.
+- A new recording is quieter than before when its fader is down. Turn the fader up for more.
+- The fader and Shape come before the pedals and the amp, as they do for a synth, so a lower fader also drives the amp less.
+- In a shared sesh, everyone hears the same after they reload the page.
+- The rule is one mark on the track (`mixed` in `apps/fm-daw/src/project.ts`), and the sound is `src/engine/take-strip.ts` for both the page and the bounce. `test/take-strip.test.ts` checks both.
 
 </details>
 

@@ -8,6 +8,8 @@ const Prompt = obj({ prompt: str(20_000), play: str(2_000), solo: str(2_000) });
 const Guide = obj({ guide: str(200_000), files: rec(str(2_000_000, { min: 0 })) });
 const Saved = obj({ problems: arr(str(2_000), 50) });
 const Ok = obj({ ok: bool() });
+const Changed = obj({ changed: arr(str(200), 5_000), seen: str(64, { min: 0 }) });
+const Judged = obj({ kept: bool() });
 const Version = obj({ version: str(100) });
 
 async function ask<T>(url: string, guard: Guard<T>, method = "GET", body?: string): Promise<T> {
@@ -32,7 +34,7 @@ export async function openMaker(root: HTMLElement, search = location.search) {
     const title = /<title>([^<]{1,80})<\/title>/.exec(files["index.html"] ?? "")?.[1]?.trim() || repo[2]!;
     document.title = title;
     const host: Host = {
-      title, code, play: `${at}/play/`, asks: asksIn(guide),
+      title, code, play: `${at}/play/`, before: `${at}/play-before/`, asks: asksIn(guide),
       key: async () => (await ask(`${at}/play-agent`, Agent)).key,
       line: async () => { const r = await ask(`${at}/play-prompt`, Prompt, "POST"); return { line: r.prompt, friends: r.play === r.solo ? null : r.play }; },
       read: async (path) => {
@@ -46,6 +48,8 @@ export async function openMaker(root: HTMLElement, search = location.search) {
         if (problems.length) throw new Error(problems[0]);
       },
       version: async () => (await ask(`${at}/play-version`, Version)).version,
+      changed: () => ask(`${at}/play-kept`, Changed),
+      judge: async (what, seen) => { await ask(`${at}/play-kept`, Judged, "POST", JSON.stringify({ do: what, seen })); },
       tell: async (report) => { await ask(`${at}/play-now`, Ok, "PUT", JSON.stringify(report)); },
       takeBack: async () => { await ask(`${at}/play-agent`, Agent, "DELETE"); },
     };

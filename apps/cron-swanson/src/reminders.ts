@@ -1,17 +1,17 @@
 // What the page's commands and the CLI both ask: which alarm a name means, and which reminders are waiting to be
 // ticked off or snoozed. No DOM, no Bun: the page and src/cli.ts import it.
 import { Bad } from "@rustybuns/util/guard";
-import type { Job, Run } from "./api.ts";
+import type { Run } from "./api.ts";
 
 const DAY = 86_400_000;
 
-/** The alarm `name` means: an exact name first, then the one name that holds the words. Says why when none or several do. */
-export function findJob(jobs: Job[], name: string): Job {
+/** The alarm (or timer) `name` means: an exact name first, then the one name that holds the words. Says why when none or several do. */
+export function findJob<T extends { name: string }>(jobs: T[], name: string, kind = "alarm"): T {
   const q = name.trim().toLowerCase();
   const exact = jobs.filter((j) => j.name.toLowerCase() === q);
   const near = exact.length ? exact : jobs.filter((j) => j.name.toLowerCase().includes(q));
   if (near.length === 1) return near[0]!;
-  throw new Bad(near.length ? `${near.length} alarms match "${q}": ${near.slice(0, 5).map((j) => j.name).join(", ")}` : `no alarm called "${q}"`);
+  throw new Bad(near.length ? `${near.length} ${kind}s match "${q}": ${near.slice(0, 5).map((j) => j.name).join(", ")}` : `no ${kind} called "${q}"`);
 }
 
 /**
