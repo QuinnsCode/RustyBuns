@@ -5,7 +5,7 @@ import { expect, setDefaultTimeout, test } from "bun:test";
 import { lodgeIn } from "../src/world/lodges.ts";
 import { chromePath, launchChrome, load, openTab, startVite, waitFor } from "./chrome-kit.ts";
 
-setDefaultTimeout(240_000); // vite serves the game cold, then the world builds in headless Chrome
+setDefaultTimeout(240_000); // slow: vite serves the game cold, then the world builds in headless Chrome
 
 test.skipIf(!chromePath())("light the Pine Barrens lodge's things in order, go in, hear them out, and the Book keeps the token", async () => {
   const l = lodgeIn(1)!;
