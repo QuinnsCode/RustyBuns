@@ -8,16 +8,23 @@ import SCRIPT from "../../content/cutscenes.json";
 import type { Faction } from "./contract.ts";
 import { buildOrbit } from "./orbit.ts";
 import { DAY, NIGHT, groundLight } from "./light.ts";
-import { cabin, crystals, flames, stump } from "./film-sets.ts";
-import { animate, cruiser, dropship, fighter, fire, hut, marine, wooka } from "./models.ts";
+import { flames } from "./film-sets.ts";
+import { animate, hut } from "./models.ts";
+import { dress, mist, undergrowth } from "../film/forest.ts";
+import type { Lens } from "../film/grade.ts";
+import { marine } from "../film/marine.ts";
+import { moon } from "../film/moon.ts";
+import { cabin, crystals, hearth as fire, holdMap, sparks, stump } from "../film/sets.ts";
+import { cruise, dropship } from "../film/ships.ts";
+import { wooka } from "../film/wooka.ts";
 import { startBattle, type Trooper, type WookaRole } from "./sim.ts";
 import { buildWorld } from "./terrain.ts";
 import { DOREN_NIGHT, DOREN_STORM, type Look } from "./worlds.ts";
 
 export interface Studio { renderer: THREE.WebGLRenderer; scene: THREE.Scene; camera: THREE.PerspectiveCamera }
 type Pose = (t: number) => void;
-/** `say` and `name` are when the line and the title show, in seconds; `black` is how black the picture is, 0 to 1. */
-export interface Shot { id: string; faction: Faction; dur: number; still: number; who: string; line: string; title?: string; say: readonly [number, number]; name?: readonly [number, number]; black?: (t: number) => number; build: (s: Studio) => Pose }
+/** `say` and `name` are when the line and the title show, in seconds, and `row2` when the line's second row joins it; `black` is how black the picture is, 0 to 1. */
+export interface Shot { id: string; faction: Faction; dur: number; still: number; who: string; line: string; title?: string; say: readonly [number, number]; row2?: number; name?: readonly [number, number]; black?: (t: number) => number; build: (s: Studio) => Pose }
 type V3 = readonly [number, number, number];
 
 const S = SCRIPT.opening;
@@ -42,16 +49,6 @@ function soft() {
   g.fillStyle = r, g.fillRect(0, 0, 128, 128);
   return (softMap = new THREE.CanvasTexture(c));
 }
-/** A doorway full of light: white in the middle, falling off to cold blue at its edges. */
-function glare() {
-  const c = document.createElement("canvas"), g = c.getContext("2d")!, r = g.createRadialGradient(64, 74, 6, 64, 70, 84);
-  c.width = c.height = 128;
-  r.addColorStop(0, "#fff"), r.addColorStop(0.45, "#cfe6f4"), r.addColorStop(1, "#4a6c84");
-  g.fillStyle = r, g.fillRect(0, 0, 128, 128);
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
-}
 const halo = (color: number, size: number, opacity: number) => {
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: soft(), color, transparent: true, opacity, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
   s.scale.setScalar(size);
@@ -69,7 +66,7 @@ function torch(on: THREE.Object3D, from: V3, to: V3, color: number, power: numbe
   }));
   cone.position.set(...from);
   cone.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), new THREE.Vector3(...to).sub(cone.position).normalize());
-  const lamp = halo(color, 0.7, 0.9);
+  const lamp = halo(color, 0.3, 0.9);
   lamp.position.set(...from);
   on.add(spot, spot.target, cone, lamp);
 }
@@ -104,11 +101,17 @@ function walk(g: THREE.Object3D, t: number, far: number) {
   g.userData.walked = { t, far };
   animate(g, { t, dt: Math.max(0.01, Math.abs(t - was.t)), moved: far - was.far, since: 9 });
 }
+/** Light coming back out of an eye: hottest in the middle, deep orange at the rim, and a slip of dark down the pupil. */
+const eyeshine = (k: number) => new THREE.ShaderMaterial({
+  uniforms: { k: { value: k } },
+  vertexShader: `varying vec3 vP; void main() { vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+  fragmentShader: `uniform float k; varying vec3 vP; void main() { float d = length(vP.xy), iris = 0.75 + 0.25 * sin(atan(vP.y, vP.x) * 26.0); vec3 c = mix(vec3(2.6, 1.35, 0.32), vec3(0.75, 0.16, 0.015), smoothstep(0.15, 0.95, d)) * mix(1.0, iris, smoothstep(0.25, 0.6, d)); float slit = smoothstep(0.10, 0.17, length(vP.xy * vec2(1.0, 0.24))); gl_FragColor = vec4(c * k * mix(0.12, 1.0, slit), 1.0); }`,
+});
 /** Eyes that hand the light back, over the black ones, for a Wooka that is only eyes yet. Hands back their lids: 0 shut, 1 open. */
 function shine(g: THREE.Object3D, k: number, asleep = true) {
   const head = joint(g, "head"), pairs: [THREE.Mesh, THREE.Sprite][] = [], lids: THREE.Mesh[] = [];
   for (const s of [-1, 1]) {
-    const e = new THREE.Mesh(new THREE.SphereGeometry(0.066, 14, 10), new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffb648).multiplyScalar(k), fog: false }));
+    const e = new THREE.Mesh(new THREE.SphereGeometry(0.066, 24, 16), eyeshine(k));
     e.position.set(s * 0.14, 0.05, -0.36), e.scale.set(1, 1.15, 0.45);
     const h = halo(0xffa838, 0.6, 0.3 * k);
     h.position.set(s * 0.14, 0.05, -0.42);
@@ -154,12 +157,16 @@ function woods({ renderer, scene, camera }: Studio, look: Look, trunks: readonly
   world.sun.position.set(0.42, 0.8, 0.43);
   groundLight(renderer, scene, world.sun, look.night ? NIGHT : DAY);
   at.rotation.y = Math.PI;
-  scene.add(at);
+  scene.add(at), dress(scene);
+  const y = (x: number, z: number) => world.heightAt(-x, -z);
+  // Something growing underfoot, wherever nobody has to stand on it.
+  if (look.night) undergrowth(at, y, (x, z) => Math.hypot(x, z) < 1.45 || Math.hypot(x, z + 2) < 1.2 || Math.hypot(x + 2.6, z + 2.2) < 1.3);
+  const drift = look.night ? mist(at, soft(), 0x6f98a0, 0.055, [[-5, 0.7, -6, 11], [5, 0.9, -8, 13], [0, 1.1, -12, 16], [-9, 1.4, -14, 18], [9, 1.2, -13, 17]]) : undefined;
   return {
-    at,
-    y: (x: number, z: number) => world.heightAt(-x, -z),
-    /** Points the camera, in the set's frame; the wind, the moon's shadow and the motes follow it. */
-    shoot(t: number, from: V3, to: V3, fov: number) {
+    at, y,
+    /** Points the camera, in the set's frame, and says what is sharp; the wind, the moon's shadow and the motes follow it. */
+    shoot(t: number, from: V3, to: V3, fov: number, lens?: Lens) {
+      camera.userData.lens = lens, drift?.(t);
       at.updateMatrixWorld();
       camera.fov = fov, camera.updateProjectionMatrix();
       camera.position.copy(at.localToWorld(v.set(...from)));
@@ -185,57 +192,44 @@ function field(on: THREE.Object3D, y: (x: number, z: number) => number, at: read
 
 export const OPENING: Shot[] = [
   {
-    id: "quiet-moon", faction: "marines", dur: 6, still: 0.7, who: S.who1, line: S.line1, say: [0.9, 5.7], black: (t) => 1 - over(t, 0, 1.1),
+    id: "quiet-moon", faction: "marines", dur: 7, still: 4.2 / 7, who: S.who1, line: S.line1, say: [0.6, 6.9], black: (t) => 1 - over(t, 0, 1.1),
     build({ renderer, scene, camera }) {
-      const { planet, clouds, air, glowTex } = buildOrbit(renderer, scene, 7), at = new THREE.Group(), fleet = new THREE.Group(), r = seeded(3);
+      const { planet, clouds, air } = buildOrbit(renderer, scene, 7), at = new THREE.Group(), fleet = new THREE.Group();
       // Seen with the sun over the shoulder, so the moon is in daylight and green.
-      const K = 0.62, R = 1420 * K;
+      const K = 0.62;
       planet.scale.setScalar(K), air.scale.setScalar(K), planet.rotation.z = 0.35, planet.rotation.y = 2.2;
       planet.position.set(-420, -330, 3000), air.position.copy(planet.position);
-      // The one storm, wound up on its face: three arms of cloud on a sheet bent to the moon's curve.
-      const c = document.createElement("canvas"), g = c.getContext("2d")!;
-      c.width = c.height = 512;
-      for (let arm = 0; arm < 3; arm++) for (let i = 0; i < 420; i++) {
-        const k = i / 420, a = arm * 2.094 + k * 7.5 + (r() - 0.5) * 0.5, d = 14 + k * 225 + (r() - 0.5) * 26;
-        g.fillStyle = `rgba(255,255,255,${0.2 * (1 - k) + 0.03})`;
-        g.beginPath(), g.ellipse(256 + Math.cos(a) * d, 256 + Math.sin(a) * d, 8 + r() * 20, 4 + r() * 9, a + 1.4, 0, 7), g.fill();
-      }
-      g.globalCompositeOperation = "destination-out", g.beginPath(), g.arc(256, 256, 9, 0, 7), g.fill();
-      const storm = new THREE.Mesh(new THREE.PlaneGeometry(1050 * K, 1050 * K, 40, 40), new THREE.MeshLambertMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false }));
-      const p = storm.geometry.attributes.position as THREE.BufferAttribute;
-      for (let i = 0; i < p.count; i++) p.setZ(i, Math.sqrt(Math.max(0, R * R - p.getX(i) ** 2 - p.getY(i) ** 2)) - R);
-      storm.geometry.computeVertexNormals();
-      const out = new THREE.Vector3(-0.28, 0.5, -0.82).normalize(), face = new THREE.Group();
-      face.position.copy(planet.position).addScaledVector(out, R), face.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), out);
-      face.add(storm), at.rotation.y = Math.PI, at.add(fleet), scene.add(face, at);
-      // Left to right: the flagship across half the sky, the line behind it, and fighters off its bow.
-      const COURSE = -1.78;
-      const ships = ([[-16, 13, -92, 1.3], [-150, 58, -250, 1.2], [40, 104, -400, 1.2], [-330, 20, -470, 1.2], [-250, 150, -640, 1.2]] as const).map(([x, y, z, s]) => {
-        const ship = stand(fleet, cruiser("marines"), x, y, z, COURSE, s), glow = halo(0x5ab8ff, 36, 0.7);
-        ship.rotation.order = "YXZ", ship.rotation.z = -0.5; // banked, to show its deck
-        glow.material.map = glowTex, joint(ship, "flame")?.add(glow);
-        return ship;
-      });
-      const WING = [[44, 2, -92], [36, -4, -98], [54, -6, -108], [40, 10, -116]] as const;
-      const wing = WING.map(([x, y, z]) => stand(fleet, fighter("marines"), x, y, z, COURSE, 1.3));
+      // The one storm, wound up on its face.
+      const out = new THREE.Vector3(-0.28, 0.5, -0.82).normalize();
+      planet.updateMatrixWorld();
+      const globe = moon(new THREE.Vector3(-0.35, 0.62, -0.7).normalize(), out.clone().applyQuaternion(planet.quaternion.clone().invert()));
+      Object.assign(planet, { material: globe }), clouds.visible = air.visible = false;
+      at.rotation.y = Math.PI, at.add(fleet), scene.add(at);
+      // The landing: wave behind wave of the same craft that puts Drop Two down, the near one across half the sky.
+      const COURSE = -2.2, r = seeded(14), boats: { g: THREE.Group; x: number; y: number; z: number; i: number; lead: number }[] = [];
+      const boat = (x: number, y: number, z: number, lead: number) => { boats.push({ g: stand(fleet, cruise(dropship(), 1), x, y, z, COURSE, 3.8), x, y, z, i: boats.length, lead }); };
+      boat(-11, 11, -70, 0);
+      for (let wave = 0; wave < 9; wave++) for (let k = -4; k <= 4; k++) boat(4 + k * 58 + (wave % 2) * 29 + (r() - 0.5) * 14, 22 + wave * 17 + (r() - 0.5) * 16 - k * 4, -150 - wave * 62 + k * 9, (k + 4) / 8);
+      const sun = new THREE.DirectionalLight(0xfff2e0, 3.2);
+      sun.position.set(-0.5, 0.75, 0.75), at.add(sun, sun.target);
       return (t) => {
+        camera.userData.lens = undefined;
         camera.fov = 42, camera.near = 1, camera.updateProjectionMatrix();
         camera.position.set(0, 0, 0), camera.lookAt(-20 - (t - 4.2) * 9, 20 - (t - 4.2) * 5, 1000);
-        const slide = (4.2 - t) * 26;
+        const slide = (4.2 - t) * 15;
         fleet.position.set(Math.sin(COURSE) * slide, 0, Math.cos(COURSE) * slide);
-        storm.rotation.z = -t * 0.04, clouds.rotation.y = t * 0.0025;
-        for (const s of [...ships, ...wing]) still(s, t);
-        // The fighters pull ahead of the flagship, each rocking in its own time, and tip over towards the moon.
-        for (const [i, s] of wing.entries()) {
-          const ahead = (t - 4.2) * (5 + i * 1.5), dive = over(t, 4.4, 6.4);
-          s.position.set(WING[i]![0] - Math.sin(COURSE) * ahead, WING[i]![1] + Math.sin(t * 1.3 + i * 2) * 0.7 * clamp01(Math.abs(t - 4.2)) - dive * (5 + i), WING[i]![2] - Math.cos(COURSE) * ahead);
-          s.rotation.set(-dive * 0.35, COURSE, Math.sin(t * 1.1 + i * 1.9) * 0.16 - dive * 0.7, "YXZ");
+        globe.uniforms.t!.value = t;
+        // Each rides in its own time. Then they tip over towards the moon, the leaders first.
+        for (const { g, x, y, z, i, lead } of boats) {
+          still(g, t), cruise(g, 1), bend(g, "ramp", -0.86);
+          const dive = i ? over(t, 4.6 - lead * 0.6, 6.6) : over(t, 5, 7);
+          g.position.set(x, y + Math.sin(t * 1.1 + i * 2) * 0.8 - dive * 9, z), g.rotation.set(-dive * 0.3, COURSE, -0.36 + Math.sin(t * 0.9 + i * 1.9) * 0.07 - dive * 0.35, "YXZ");
         }
       };
     },
   },
   {
-    id: "drop-two", faction: "marines", dur: 7, still: 0.45, who: S.who2, line: S.line2, say: [0.4, 6.6],
+    id: "drop-two", faction: "marines", dur: 8, still: 3.15 / 8, who: S.who2, line: S.line2, say: [0.2, 7.9],
     build({ renderer, scene, camera }) {
       scene.background = new THREE.Color(0x07090b);
       scene.fog = new THREE.FogExp2(0x1a0c0a, 0.05);
@@ -246,7 +240,7 @@ export const OPENING: Shot[] = [
       const red = [0.4, -2.2, -4.8].map((z) => lit(scene, 0xff4a30, 9, 6, [0, 2.6, z]));
       lit(scene, 0xbfe2ff, 16, 7, [0, 1.8, -5.7]);
       const kits: Trooper[] = ["assault", "engineer", "sniper", "heavy"];
-      const bench = [-1, 1].flatMap((s) => kits.map((kit, i) => ({ s, i, g: stand(scene, marine(false, kit), s * 1.28, 0, -1.35 - i * 1.22 - (s < 0 ? 0.55 : 0), s * Math.PI / 2) })));
+      const bench = [-1, 1].flatMap((s) => kits.map((kit, i) => ({ s, i, g: stand(scene, marine(kit), s * 1.28, 0, -1.35 - i * 1.22 - (s < 0 ? 0.55 : 0), s * Math.PI / 2) })));
       key(scene, 0xffe2bc, 34, 0.55, [-0.9, 2.5, 0.9], bench[kits.length]!.g);
       return (t) => {
         camera.fov = 44, camera.updateProjectionMatrix();
@@ -258,7 +252,7 @@ export const OPENING: Shot[] = [
         for (const { s, i, g } of bench) {
           sit(g, t, Math.sin(t * 2.4 - i * 0.5) * 0.05 * s + bump * 0.06 * (i % 2 ? 1 : -1));
           g.position.y = Math.abs(bump) * 0.06;
-          // Everybody is looking at Okafor, first on the right, who has both hands out: that big.
+          // Everybody is looking at Oak, first on the right, who has both hands out: that big.
           if (s > 0 && i === 0) {
             const big = over(t, 1.7, 2.7), teeth = over(t, 4.5, 5.1), say = talk(t, 0.4, 6.3), measure = Math.sin(t * 5) * 0.06 * big * clamp01(Math.abs(t - 3.15) * 2);
             bend(g, "torso", -0.3 - teeth * 0.08, mix(0.35, 0.62, big), 0), bend(g, "head", 0.1 + say, 0.3, 0.1 + say * 0.8);
@@ -278,13 +272,13 @@ export const OPENING: Shot[] = [
     },
   },
   {
-    id: "into-the-gale", faction: "marines", dur: 5, still: 0.5, who: S.who3, line: S.line3, say: [0.3, 4.8],
+    id: "into-the-gale", faction: "marines", dur: 6, still: 2.5 / 6, who: S.who3, line: S.line3, say: [0.3, 5.8], row2: 3.75,
     build(studio) {
       const r = seeded(5), TOP = 98;
       const trunks = Array.from({ length: 70 }, (_, i): V3 => [(r() - 0.5) * 120, -14 - r() * 110 + (i % 5), 2 + r() * 1.6]).filter(([x, z]) => Math.abs(x) > 9 || z < -46);
       const { at, shoot } = woods(studio, DOREN_STORM, trunks, CLEARING);
       const ship = stand(at, dropship(), 1.5, TOP + 6, -25, 0);
-      ship.rotation.set(-0.3, 0.95, 0.24, "YXZ");
+      ship.rotation.set(-0.3, 0.95, 0.24, "YXZ"), cruise(ship, 0.3);
       torch(ship, [0, -1.2, -4.2], [0, -14, -26], 0xe8f6ff, 900, 0.2, 0.5, 34);
       key(at, 0xb8dcf0, 900, 0.5, [-6, TOP + 14, -4], ship);
       // Lightning: forked down behind the trees, and the whole cloud lit from inside by it.
@@ -351,19 +345,20 @@ export const OPENING: Shot[] = [
       hide(hearth, "flame"), blaze.position.set(0, g0 + 0.16, 0), at.add(blaze);
       const glow = lit(at, 0xffa05a, 46, 24, [0, g0 + 1.3, 0.1], true), front = lit(at, 0xffc890, 16, 12, [0.3, g0 + 2.2, 4.6]);
       warm.position.set(0, g0 + 0.8, 0), at.add(warm);
+      const fly = sparks(at, 170, [0, g0 + 0.1, 0]), after_ = (t: number) => clamp01((t - 4.4) * 3);
       field(at, y, [[-5.6, -3.4, 1.15], [6, -4.4, 1.3], [-9.5, -9, 1.5], [3.6, -10.5, 1.1], [11.5, -11, 1.4], [-4, -14, 1.2]], 7);
       // Huts up the trunks, somebody in.
       for (const [x, z, h, a] of [[-7.5, -8, 9.5, 2.2], [8.2, -9.5, 11.5, 0.8], [2.5, -17, 13, 2.6]] as const) stand(at, hut(), x, y(x, z) + h, z, a, 0.8);
       const ring: [WookaRole, number, number, number][] = [["chub", 2.55, -0.9, 1], ["fodder", -2.5, -0.75, 1], ["sticky", 1.5, -2.1, 1], ["fodder", -1.6, -2.15, 0.95], ["fodder", -2.75, 1.0, 0.62], ["fodder", -3.6, 0.1, 0.66], ["fodder", 3.7, 0.2, 0.6]];
-      const kin = ring.map(([role, x, z, s]) => stand(at, wooka(false, role), x, y(x, z), z, Math.atan2(x, z), s));
-      const elder = stand(at, wooka(false, "shanti"), 0, g0 + 0.74, -2.0, BACK, 1.15);
+      const kin = ring.map(([role, x, z, s]) => stand(at, wooka(role), x, y(x, z), z, Math.atan2(x, z), s));
+      const elder = stand(at, wooka("shanti", 2), 0, g0 + 0.74, -2.0, BACK, 1.15);
       stand(at, stump(), 0, g0, -2.0, 0.9);
       // The one who will not go to bed, off the ground, and the one who has been asking.
-      const small = stand(at, wooka(), 1.15, g0 + 0.36, 1.7, BACK - 0.35, 0.55), mum = stand(at, wooka(), 2.35, g0, 2.1, BACK + 0.05 - 1.1 + 2.2, 0.95);
+      const small = stand(at, wooka("fodder", 2), 1.15, g0 + 0.36, 1.7, BACK - 0.35, 0.55), mum = stand(at, wooka("fodder", 2), 2.35, g0, 2.1, BACK + 0.05 - 1.1 + 2.2, 0.95);
       small.rotation.z = 0.12;
       return (t) => {
-        still(hearth, t), blaze.userData.lick(t);
-        // "And box became...": up go the arms, up goes the fire, and everybody small goes back a step.
+        still(hearth, t), blaze.userData.lick(t), hearth.userData.glow(t), fly(t, 1 + after_(t));
+        // "Box became...": up go the arms, up goes the fire, and everybody small goes back a step.
         const angry = over(t, 3.7, 4.3), after = clamp01((t - 4.4) * 3), say = talk(t, 1.1, 3.7);
         // Five letters, five shakes.
         const letters = after * (1 - over(t, 7.1, 7.5)) * Math.sin(Math.max(0, t - 4.4) * 2 * Math.PI * 1.85);
@@ -390,7 +385,7 @@ export const OPENING: Shot[] = [
         bend(small, "armL", 2.7 + wave, 0, -0.4), bend(small, "armR", 2.7 - wave, 0, 0.4), bend(small, "head", 0.1, after * 0.5, 0.15, after);
         bend(mum, "armR", 1.4 + Math.sin(t * 2.6) * 0.15 * (1 - angry), 0, -0.1);
         const near = (t - 4.4) * 0.16;
-        shoot(t, [0.25, g0 + 1.75, 7.2 - near], [0, g0 + 1.5, -2], 40);
+        shoot(t, [0.25, g0 + 1.75, 7.2 - near], [0, g0 + 1.5, -2], 40, { focus: 7.6, open: 0.4 });
       };
     },
   },
@@ -403,14 +398,15 @@ export const OPENING: Shot[] = [
       hide(embers, "flame");
       lit(at, 0xff5a20, 3, 4, [-2.6, g0 + 0.5, -2.2]);
       smoke.position.set(-2.5, g0 + 1.7, -2.4), at.add(smoke);
+      const fly = sparks(at, 26, [-2.6, g0, -2.2], 2.2);
       field(at, y, [[2.5, -2.2, 0.75], [-4.6, -4.2, 1.2], [4.6, -5.2, 1.4], [-1.2, -8.5, 1.2], [8, -9, 1.5], [-9, -8, 1.4]], 9);
-      const small = stand(at, wooka(), 0, g0, 0.9, BACK - 0.28, 0.6);
+      const small = stand(at, wooka("fodder", 2), 0, g0, 0.9, BACK - 0.28, 0.6);
       // What it hears is above it: a cold light through the leaves, on its face and in its eyes.
       const beam = key(at, 0xcfe8ff, 46, 0.5, [1.6, g0 + 5, 5], small), eyes: { g: THREE.Group; lids: (open: number) => void; wake: number }[] = [];
       for (let i = 0; i < 15; i++) {
         const x = (i / 14 - 0.5) * 13 + (r() - 0.5), z = -2.6 - r() * 5, turn = (r() - 0.5) * 0.5, size = 0.75 + r() * 0.35;
         if (Math.abs(x) < 0.5) continue; // nobody right behind its head
-        const g = stand(at, wooka(false, i % 5 === 2 ? "chub" : "fodder"), x, y(x, z), z, BACK + turn, size);
+        const g = stand(at, wooka(i % 5 === 2 ? "chub" : "fodder"), x, y(x, z), z, BACK + turn, size);
         eyes.push({ g, lids: shine(g, 0.85), wake: 1.3 + ((i * 7) % 15) * 0.09 });
       }
       const leaves: { l: THREE.Mesh; x: number; y: number; z: number }[] = [];
@@ -421,7 +417,7 @@ export const OPENING: Shot[] = [
         at.add(l), leaves.push({ l, x: l.position.x, y: l.position.y, z: l.position.z });
       }
       return (t) => {
-        still(small, t);
+        still(small, t), embers.userData.glow(t), fly(t, 0.7);
         // Asleep by the embers. Then something big goes over: the light comes down through the leaves, the little one
         // looks up at it, and behind it, one after another, so does everybody else.
         const hear = over(t, 1.0, 1.5), up = over(t, 1.5, 2.6), nod = Math.sin(t * 1.9) * 0.05 * (1 - hear), say = talk(t, 2.5, 3.4);
@@ -436,7 +432,7 @@ export const OPENING: Shot[] = [
           l.visible = t > 1.2 + (i % 5) * 0.2;
           l.position.set(x + Math.sin(t * 1.6 + i) * 0.14, y0, z), l.rotation.x = t * 1.7 + i, l.rotation.y = i * 2 + t;
         }
-        shoot(t, [0.1, g0 + 0.62, 3.35 - (t - 3.5) * 0.07], [0.12, g0 + 0.74, 0], 34);
+        shoot(t, [0.1, g0 + 0.62, 3.35 - (t - 3.5) * 0.07], [0.12, g0 + 0.74, 0], 34, { focus: 2.25, open: 0.95 });
       };
     },
   },
@@ -446,33 +442,33 @@ export const OPENING: Shot[] = [
       const { at, y, shoot } = woods(studio, DOREN_NIGHT, GROVE.filter(([x, z]) => Math.abs(x) > 6 || z > -5 || z < -30), [[0, 0], [0, -8], [0, -14], [0, 4]]), g0 = y(0, -10), K = 2.1;
       const ship = stand(at, dropship(), 0, g0 + 1.98 * K, -17, 0, K);
       // The hold: white, and spilling out over the ramp and into the mist.
-      const hold = new THREE.Mesh(new THREE.PlaneGeometry(2.3, 2.1), new THREE.MeshBasicMaterial({ map: glare(), color: new THREE.Color(0xeaf8ff).multiplyScalar(2.2), fog: false })), wash = halo(0xd8f0ff, 17, 0.55);
+      const hold = new THREE.Mesh(new THREE.PlaneGeometry(2.3, 2.1), new THREE.MeshBasicMaterial({ map: holdMap(), color: 0xeaf8ff, fog: false })), wash = halo(0xd8f0ff, 15, 0.26);
       // It opens on the underside of the tail, which slopes up and back.
       hold.position.set(0, -0.84, 4.62), hold.rotation.x = 0.72, ship.add(hold);
-      wash.position.set(0, g0 + 2.9, -6.6);
+      wash.position.set(0, g0 + 2.4, -4.6);
       const back = new THREE.SpotLight(0xe4f4ff, 420, 40, 0.75, 0.7, 1.5);
       back.position.set(0, g0 + 2.9, -6.9), back.target.position.set(0, g0, 3), back.castShadow = true, back.shadow.mapSize.set(2048, 2048), back.shadow.bias = -0.001;
       at.add(wash, back, back.target);
       // Each one's kit, where they are when the still was shot, which way they face, and when they step out.
       const squad = ([["heavy", -2.15, -0.6, 0.12, 1.35], ["assault", 2.0, -0.3, -0.14, 1.2], ["engineer", 3.9, -2.4, -0.3, 1.75], ["sniper", -3.9, -2.8, 0.25, 1.95], ["assault", 0.1, -4.4, 0, 2.7]] as const).map(([kit, x, z, a, go]) => {
-        const lamp = new THREE.Group(), g = stand(at, marine(false, kit), x, y(x, z), z, BACK + a, 1.05);
+        const lamp = new THREE.Group(), g = stand(at, marine(kit), x, y(x, z), z, BACK + a, 1.05);
         at.add(lamp);
         return { g, x, z, a, go, lamp };
       });
       // The torches walk with whoever holds them.
-      torch(squad[0]!.lamp, [-1.95, g0 + 1.75, 0.1], [-9, g0 + 2.6, 7], 0xeaf6ff, 260, 0.13, 0.5, 16);
-      torch(squad[1]!.lamp, [2.1, g0 + 1.5, 0.5], [0.6, g0 + 0.2, 9], 0xeaf6ff, 260, 0.14, 0.5, 14);
-      torch(squad[2]!.lamp, [3.8, g0 + 1.6, -1.6], [11, g0 + 4.5, 6], 0xeaf6ff, 260, 0.13, 0.5, 16);
+      torch(squad[0]!.lamp, [-2.27, g0 + 1.69, 0.1], [-9, g0 + 2.6, 7], 0xeaf6ff, 260, 0.13, 0.34, 16);
+      torch(squad[1]!.lamp, [1.85, g0 + 1.42, 0.5], [0.6, g0 + 0.2, 9], 0xeaf6ff, 260, 0.14, 0.3, 14);
+      torch(squad[2]!.lamp, [3.78, g0 + 1.48, -1.6], [11, g0 + 4.5, 6], 0xeaf6ff, 260, 0.13, 0.34, 16);
       // Down the ramp from the hold's sill, out to where the still has them, and a few steps more.
       const SILL = -8.2, SHOT = 4.5;
       const gone = (z: number, go: number, t: number) => { const v = (z - SILL) / (SHOT - go); return t < SHOT ? Math.max(0, t - go) * v : z - SILL + 0.8 * (1 - Math.exp((SHOT - t) * v / 0.8)); };
-      lit(at, 0xa8c8dc, 26, 14, [0.4, g0 + 2.2, 4.6]);
+      lit(at, 0xa8c8dc, 46, 14, [0.4, g0 + 2.2, 4.6]);
       field(at, y, [[-5.4, 0.2, 0.9], [5.6, -0.6, 1]], 6);
       return (t) => {
         // The ramp drops, lands with a thump, and the light comes out ahead of them.
         const open = clamp01((t - 0.2) / 1.0) ** 2, thump = jolt(t, 1.2);
         still(ship, t), bend(ship, "ramp", mix(-0.5, 0.115, open) - Math.abs(thump) * 0.05);
-        hold.material.color.set(0xeaf8ff).multiplyScalar(2.2 * mix(0.02, 1, open)), wash.material.opacity = 0.55 * open, back.intensity = 420 * open;
+        hold.material.color.set(0xeaf8ff).multiplyScalar(2.6 * mix(0.02, 1, open)), wash.material.opacity = 0.26 * open, back.intensity = 420 * open;
         for (const { g, x, z, a, go, lamp } of squad) {
           const d = gone(z, go, t), k = clamp01(d / (z - SILL)), px = mix(x * 0.4, x, over(k, 0.15, 1)) + (d > z - SILL ? (d - z + SILL) * -Math.sin(a) : 0), pz = SILL + d;
           // Boots on the ramp while there is ramp, on the moss after.
@@ -482,7 +478,7 @@ export const OPENING: Shot[] = [
           bend(g, "head", 0, Math.sin(t * 1.4 + x) * 0.4, 0, over(t, 3.2, 3.8) * clamp01(Math.abs(t - SHOT) * 2) * 0.8);
           lamp.visible = g.visible, lamp.position.set(px - x, g.position.y - y(x, z), pz - z);
         }
-        shoot(t, [-0.5, g0 + 0.55 + thump * 0.03, 5.1 + (SHOT - t) * 0.06], [0.15, g0 + 1.85 + thump * 0.04, -4], 46);
+        shoot(t, [-0.5, g0 + 0.55 + thump * 0.03, 5.1 + (SHOT - t) * 0.06], [0.15, g0 + 1.85 + thump * 0.04, -4], 46, { focus: 5.6, open: 0.5 });
       };
     },
   },
@@ -491,10 +487,10 @@ export const OPENING: Shot[] = [
     build(studio) {
       const { at, y, shoot } = woods(studio, DOREN_NIGHT, GROVE, CLEARING), g0 = y(0, 0);
       stand(at, stump(), 0.85, g0, 0, 0.4);
-      const small = stand(at, wooka(), 0.85, g0 + 0.74, 0, BACK - 0.55, 0.66), hale = stand(at, marine(false, "assault"), -0.36, g0, -0.32, -1.95);
-      const squad = ([["heavy", -2.9, -2.6, 0.5], ["engineer", 2.9, -3.4, -0.5], ["sniper", -0.7, -4.4, 0.1]] as const).map(([kit, x, z, a]) => stand(at, marine(false, kit), x, y(x, z), z, BACK + a));
+      const small = stand(at, wooka("fodder", 2), 0.85, g0 + 0.74, 0, BACK - 0.55, 0.66), hale = stand(at, marine("assault"), -0.36, g0, -0.32, -1.95);
+      const squad = ([["heavy", -2.9, -2.6, 0.5], ["engineer", 2.9, -3.4, -0.5], ["sniper", -0.7, -4.4, 0.1]] as const).map(([kit, x, z, a]) => stand(at, marine(kit), x, y(x, z), z, BACK + a));
       // The squad's torches meet on the little face.
-      torch(at, [-2.7, g0 + 1.6, -2.1], [0.85, g0 + 1.2, 0.1], 0xeaf6ff, 50, 0.13, 0.22, 7);
+      torch(at, [-2.76, g0 + 2.0, -2.0], [0.85, g0 + 1.2, 0.1], 0xeaf6ff, 50, 0.13, 0.22, 7);
       key(at, 0xfff0dc, 62, 0.5, [0.2, g0 + 3.2, 4.2], small);
       lit(at, 0x9fd0ff, 5, 6, [2.6, g0 + 2, -1.4]);
       field(at, y, [[3.7, -1.9, 0.9], [-5, -5, 1.2], [5.5, -7, 1.3]], 8);
@@ -514,16 +510,16 @@ export const OPENING: Shot[] = [
         bend(small, "earL", 0, 0, 0.15 + rub * 0.25, pet), bend(small, "earR", 0, 0, -0.15 + rub * 0.2, pet);
         bend(small, "armL", 0.4, 0, 0.1), bend(small, "armR", 0.2, 0, -0.1);
         const near = (t - 4.2) * 0.09;
-        shoot(t, [0.6, g0 + 1.42, 3.2 - near], [0.3 + near * 0.3, g0 + 1.4, 0], 38);
+        shoot(t, [0.6, g0 + 1.42, 3.2 - near], [0.3 + near * 0.3, g0 + 1.4, 0], 38, { focus: 3.1 - near, open: 0.75 });
       };
     },
   },
   {
-    id: "eyes", faction: "marines", dur: 6, still: 0.7, who: S.who8, line: S.line8, title: S.title8, say: [0.8, 4.9], name: [3.7, 6], black: (t) => (t < 5 ? 0 : 1),
+    id: "eyes", faction: "marines", dur: 6.5, still: 4.2 / 6.5, who: S.who8, line: S.line8, title: S.title8, say: [0.8, 4.9], name: [4.55, 6.5], black: (t) => (t < 5 ? 0 : 1),
     build(studio) {
       const { at, y, shoot } = woods(studio, DOREN_NIGHT, GROVE, CLEARING), g0 = y(0, 0), r = seeded(21);
       stand(at, stump(), 0, g0, 0.4, 0.4);
-      const small = stand(at, wooka(), 0, g0 + 0.74, 0.4, BACK, 0.62), kin: { g: THREE.Group; lids: (open: number) => void; wake: number; close: boolean }[] = [];
+      const small = stand(at, wooka("fodder", 2), 0, g0 + 0.74, 0.4, BACK, 0.62), kin: { g: THREE.Group; lids: (open: number) => void; wake: number; close: boolean }[] = [];
       const lamp = key(at, 0xfff0dc, 34, 0.3, [-1, g0 + 2.6, 4.6], small), stare = shine(small, 1, false);
       field(at, y, [[-5, -3.5, 0.9], [5.6, -4.6, 1.1]], 5);
       // Row on row of them back into the trees, and more up on the limbs.
@@ -531,7 +527,7 @@ export const OPENING: Shot[] = [
         const x = (i / (n - 1) - 0.5) * (7 + row * 3.4) + (r() - 0.5) * 0.7, z = -1.8 - row * 2.1 - r() * 1.2;
         if (Math.abs(x) < 0.55 && row < 1) continue;
         const role: WookaRole = r() < 0.16 ? "chub" : r() < 0.2 ? "sticky" : "fodder", limb = row > 3 && r() < 0.45 ? 1.2 + r() * 3.6 : 0, up = Math.abs(x) < 1.6 ? 0 : limb; // none behind the title
-        const g = stand(at, wooka(false, role), x, y(x, z) + up, z, BACK + (r() - 0.5) * 0.3, 0.8 + r() * 0.4);
+        const g = stand(at, wooka(role, row < 2 ? 1 : 0), x, y(x, z) + up, z, BACK + (r() - 0.5) * 0.3, 0.8 + r() * 0.4);
         still(g, kin.length * 0.37);
         kin.push({ g, lids: shine(g, 1), wake: 0.9 + row * 0.3 + (up ? 0.25 : 0) + ((i * 5) % 7) * 0.08, close: row < 2 });
         // Up on the limbs, too far into the dark for anything but eyes.
@@ -548,7 +544,7 @@ export const OPENING: Shot[] = [
         // The torch on the little one fails at the end, and its eyes are the same as theirs.
         const out = over(t, 4.55, 4.7);
         lamp.intensity = 34 * (1 - out) * (1 - 0.25 * clamp01(Math.sin(t * 9) * 4 - 3) * clamp01(4 - t)), stare(out);
-        shoot(t, [0, g0 + 1.35, 5.4 + (t - 4.2) * 0.12], [0, g0 + 1.62, -2], 42);
+        shoot(t, [0, g0 + 1.35, 5.4 + (t - 4.2) * 0.12], [0, g0 + 1.62, -2], 42, { focus: 5, open: 0.6 });
       };
     },
   },

@@ -3,17 +3,29 @@
 // through it, &words=0 leaves the lettering off. The game doesn't open this page or link to it.
 import * as THREE from "three";
 import { OPENING, type Shot } from "./battle/film.ts";
+import { camera35 } from "./film/grade.ts";
 
 const q = new URLSearchParams(location.search), host = document.getElementById("film")!, canvas = host.querySelector("canvas")!, one = q.get("shot");
 const words = q.get("words") !== "0", starts = OPENING.map((_, i) => OPENING.slice(0, i).reduce((n, s) => n + s.dur, 0)), total = OPENING.reduce((n, s) => n + s.dur, 0);
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+const renderer = new THREE.WebGLRenderer({ canvas });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.shadowMap.enabled = true;
+// ?fine=2 draws every pixel from four, for stills and the final render.
+const film = camera35(renderer, Number(q.get("fine") ?? 1));
 
 const ui = document.createElement("div");
 ui.innerHTML = `<div class="film-black"></div><div class="cut-bar top"></div><div class="cut-bar bottom"></div><div class="cut-title"><b></b></div><div class="cut-caption"><b></b><span></span></div>`;
 host.append(ui);
 const find = (sel: string) => ui.querySelector<HTMLElement>(sel)!;
+/** A line's text, with each s p e l l e d  out word in an <i> that never splits over two rows (a phone is narrow). */
+const lineParts = (line: string) => line.split(/((?<!\S)(?:\S ){2,}\S(?!\S))/).map((s, i) => i % 2 ? Object.assign(document.createElement("i"), { textContent: s }) : s);
+/** The line, its second row in a span of its own that holds its place until it is said. */
+const lineRows = (line: string) => {
+  const cut = line.indexOf("\n"), later = document.createElement("span");
+  if (cut < 0) return lineParts(line);
+  later.className = "row2", later.append(...lineParts(line.slice(cut)));
+  return [...lineParts(line.slice(0, cut)), later];
+};
 const title = find(".cut-title"), caption = find(".cut-caption"), black = find(".film-black");
 
 /** One scene, built and ready: its own world, camera and light, and a way to put it at a time. */
@@ -30,7 +42,7 @@ function ready(shot: Shot) {
       if (t < was || t - was > 0.2) for (let s = Math.max(0, t - 0.8); s < t; s += 1 / 30) pose(s);
       pose(was = t);
       camera.updateProjectionMatrix();
-      renderer.render(scene, camera);
+      film.shoot(scene, camera, t, toneMappingExposure);
     },
   };
 }
@@ -41,10 +53,12 @@ let shown: Shot | undefined;
 function letter(shot: Shot, t: number) {
   if (shot !== shown) {
     shown = shot, ui.className = `cut ${shot.faction}`;
-    title.querySelector("b")!.textContent = shot.title ?? "", caption.querySelector("b")!.textContent = shot.who, caption.querySelector("span")!.textContent = shot.line;
+    title.querySelector("b")!.textContent = shot.title ?? "", caption.querySelector("b")!.textContent = shot.who, caption.querySelector("span")!.replaceChildren(...lineRows(shot.line));
   }
   const within = (span: readonly [number, number] | undefined) => words && !!span && t >= span[0] && t < span[1] + 1e-6;
   caption.classList.toggle("show", within(shot.say)), title.classList.toggle("show", !!shot.title && within(shot.name));
+  const row2 = caption.querySelector<HTMLElement>(".row2");
+  if (row2) row2.style.visibility = t >= (shot.row2 ?? 0) ? "" : "hidden";
   black.style.opacity = String(shot.black?.(t) ?? 0);
 }
 function show(shot: Shot, t: number) { set(shot).draw(t), letter(shot, t); }
@@ -53,7 +67,7 @@ function seek(at: number) {
   const i = Math.max(0, starts.findLastIndex((s) => s <= at)), shot = OPENING[i]!;
   show(shot, Math.min(shot.dur, at - starts[i]!));
 }
-const size = () => renderer.setSize(innerWidth, innerHeight, false);
+const size = () => { renderer.setSize(innerWidth, innerHeight, false), film.size(canvas.width, canvas.height); };
 
 size();
 await document.fonts.ready;
