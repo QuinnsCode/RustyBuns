@@ -236,7 +236,7 @@ const character = characterDialog({
 });
 // the shared bar (shell.ts), see-through over the room, folded into its logo menu (#7512). Your own
 // settings (the room mute in Sound, the key bindings in Controls) are in You, top right. Its search is the page's Cmd+K.
-const qs = mountShell({ page: here ? "studio" : "lobby", see: true, slim: true, search: "Sit, stand, graphics…", menu: { ...(here ? { room: here.name || def.name } : {}), keys: () => help.open() } });
+const qs = mountShell({ page: here ? "studio" : "lobby", see: true, slim: true, search: "Sit, stand, graphics…", menu: { plates: true, ...(here ? { room: here.name || def.name } : {}), keys: () => help.open() } });
 qs.menu.onToggle((open) => { if (open) { releaseAll(); document.exitPointerLock?.(); } });
 /** The studio screen, curated (curate.ts): made once the room's own buttons are, in a room (not the lobby). */
 let curated: ReturnType<typeof curateStudio> | null = null;
@@ -2725,7 +2725,9 @@ function addCardOnce() {
     addCard.show();
   });
 }
-if (here && peopleBtn) curated = curateStudio({ shell: qs, add: () => addPanel?.toggle(true), room: [$("sources-open"), $("desk-open"), decksBtn, states.button], take: takeBar.el, strip: strip.el, stand: () => { if (jam.me.seat) sitOrStand(); }, seat: $("seat"), main: $("source-near"), people: peopleBtn, heard: $("heard") });
+if (here && peopleBtn) curated = curateStudio({ shell: qs, add: () => addPanel?.toggle(true), room: [$("sources-open"), states.button], desks: [decksBtn, $("desk-open")],
+  invite: () => { if (phase === "play") social?.open(true); else tabs.go("tab-people"); },
+  setup: { yours: owner, open: () => { phase = "menu"; releaseAll(); document.exitPointerLock?.(); states.pause(false); menu(); tabs.go("tab-setup"); } }, take: takeBar.el, strip: strip.el, stand: () => { if (jam.me.seat) sitOrStand(); }, seat: $("seat"), main: $("source-near"), people: peopleBtn, heard: $("heard") });
 
 if (chatBox) qs.slot("faces").append(chatBox.button);
 // Live or Learning mode (learning-mode.ts), in a room: a lesson picked starts as a link's does (`play`). The build sheet's is the gear room's alone

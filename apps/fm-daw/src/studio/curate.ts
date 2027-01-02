@@ -1,6 +1,6 @@
 // The studio screen, curated (#7512): one thing at a time over the 3D room. Walking, only the logo menu (shell.ts), the
-// faces of who's here with your You chip, and one prompt show. The logo menu's Studio tab holds the rest: this room's
-// tools, then this jam's Keep that and Record. Sat at an instrument
+// faces of who's here with your You chip, and one prompt show. The logo menu opens over the room with a row for it (Add, Decks, Mixer,
+// Invite, Room setup) and Home's plates; its Studio tab holds the rest: Sources, Pause, Keep that and Record. Sat at an instrument
 // (or with your mic or guitar in), a dock rises at the bottom centre: QDAW's own Play, Rec, BPM and your track
 // (daw-strip.tsx), the seat's buttons, the instrument's own main button, Keep that, and Stand up, the way back to walking.
 // On your feet while someone else plays, the dock has Record and Keep that alone (#7516). The room clock waits for the last 15 minutes; status lines fade after 4 s.
@@ -16,10 +16,16 @@ export const STATUS_MS = 4_000;
 
 export interface CurateParts {
   shell: Shell;
-  /** This room's tools for "In this room": Sources, the mixer, the decks, Pause (their own buttons, moved in). */
+  /** This room's tools for "In this room": Sources and Pause (their own buttons, moved in). */
   room: HTMLElement[];
-  /** Open the Add panel (add-panel.ts): the one Add entry, first in "In this room". */
+  /** The mixer's and the decks' own buttons, for the row on top. */
+  desks: HTMLElement[];
+  /** Open the Add panel (add-panel.ts): the one Add entry, first in the row. */
   add: () => void;
+  /** The people panel, with this room's link and your friends to invite. */
+  invite: () => void;
+  /** This room's setup, and whether it's yours to change. */
+  setup: { yours: () => boolean; open: () => void };
   /** Keep that and Record (jam-take-bar.ts). */
   take: HTMLElement;
   /** The seat's buttons (seat-bar.ts) and the instrument's own main button (source-apps.ts' near button). */
@@ -49,18 +55,14 @@ export function curateStudio(p: CurateParts) {
   // ---- the logo menu ----
   const roomSec = menu.section("In this room");
   const tiles = document.createElement("div"); tiles.className = "qs-tiles";
-  const tile = (id: string, label: string, ic: string, run: () => void) => {
-    const b = document.createElement("button");
-    b.type = "button"; b.className = "qs-tile"; b.dataset.tile = id; b.title = label;
-    b.append(icon(ic), Object.assign(document.createElement("span"), { textContent: label }));
-    b.addEventListener("click", () => { menu.open(false); run(); });
-    return b;
-  };
-  const addTile = tile("add", "Add", "plus", p.add);
   // an icon-only button (the pause button) gets its name under the icon, like the rest
   for (const e of p.room) if (!e.textContent?.trim()) e.append(Object.assign(document.createElement("span"), { textContent: e.getAttribute("aria-label") ?? "" }));
   for (const e of p.room) { e.classList.add("qs-tile"); e.addEventListener("click", () => menu.open(false)); }
-  tiles.append(addTile, ...p.room);
+  tiles.append(...p.room);
+  const setup = menu.tile("setup", "Room setup", "settings", p.setup.open);
+  menu.row(menu.tile("add", "Add", "plus", p.add), ...p.desks, menu.tile("invite", "Invite", "user-plus", p.invite), setup);
+  const showSetup = () => { setup.hidden = !p.setup.yours(); };
+  menu.onToggle((open) => { if (open) showSetup(); });
   roomSec.append(tiles);
   const jamSec = menu.section("This jam", "qs-pm-jam");
   jamSec.append(p.take);
@@ -93,6 +95,7 @@ export function curateStudio(p: CurateParts) {
   return {
     /** Each frame: the dock up or down, Keep that / Record in the dock or the menu, the status line's fade. */
     frame(n: Now, now = performance.now()) {
+      if (menu.isOpen()) showSetup(); // the room can become yours with the menu open
       const mine = !!n.seat || n.busy, want = n.playing && (mine || n.jam);
       dock.classList.toggle("dock-jam", !mine);
       if (want !== docked) {
@@ -116,7 +119,7 @@ export function curateStudio(p: CurateParts) {
       if (names.length > 3) faceRow.append(Object.assign(document.createElement("i"), { className: "more", textContent: `+${names.length - 3}` }));
       p.people.classList.toggle("has-faces", names.length > 0);
     },
-    state: () => ({ menu: menu.isOpen(), sections: [...menu.panel.querySelectorAll<HTMLElement>(":scope > .qs-pm-sec > h3")].map((h) => h.textContent ?? ""), docked, apps: [...document.querySelectorAll<HTMLElement>(".qs-panel .app[data-app]")].map((a) => a.dataset.app ?? ""), label: label.textContent, faces: faceRow.childElementCount, heardFaded: p.heard.classList.contains("qs-faded") }),
+    state: () => ({ menu: menu.isOpen(), sections: [...menu.panel.querySelectorAll<HTMLElement>(":scope > .qs-pm-sec > h3")].map((h) => h.textContent ?? ""), docked, apps: [...document.querySelectorAll<HTMLElement>(".qs-panel [data-app]")].map((a) => a.dataset.app ?? ""), label: label.textContent, faces: faceRow.childElementCount, heardFaded: p.heard.classList.contains("qs-faded") }),
   };
 }
 
