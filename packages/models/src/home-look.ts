@@ -38,6 +38,8 @@ const STUFF = {
   print: { color: "#ffffff", rough: 0.95 },
   shadow: { color: "#15120f", rough: 1 },
   light: { color: "#ffe2b0", rough: 0.6, glow: 1.6 },
+  /** A fire's tongues and its embers. */
+  flame: { color: "#f0823a", rough: 0.9, glow: 1.3 },
 } as const satisfies Record<string, Stuff>;
 export type HomeSlot = keyof typeof STUFF;
 export const HOME_SLOTS = Object.keys(STUFF) as HomeSlot[];
@@ -133,6 +135,11 @@ export function holed(slot: HomeSlot, [w, h, d]: V3, at: V3, [hw, hd, hz]: V3, e
   shape.holes.push(new THREE.Path(loop(hw / 2 + edge, hz - hd / 2 - edge, hz + hd / 2 + edge)));
   const g = new THREE.ExtrudeGeometry(shape, { depth: h - edge * 2, bevelEnabled: edge > 0, bevelThickness: edge, bevelSize: edge, bevelSegments: 1 });
   return { ...loose(g.translate(0, 0, -h / 2 + edge).rotateX(Math.PI / 2).translate(...at), slot), grain: 0 };
+}
+/** A flat thing cut to `outline` (x and y, going round), `t` thick about `at`: a guitar's body, a headstock. */
+export function plate(slot: HomeSlot, outline: readonly (readonly [x: number, y: number])[], t: number, at: V3, { edge = 0 }: { edge?: number } = {}): Bit {
+  const shape = new THREE.Shape(outline.map(([x, y]) => new THREE.Vector2(x, y)));
+  return loose(new THREE.ExtrudeGeometry(shape, { depth: t - edge * 2, bevelEnabled: edge > 0, bevelThickness: edge, bevelSize: edge, bevelOffset: -edge, bevelSegments: 2 }).translate(0, 0, -t / 2 + edge).translate(...at), slot);
 }
 /** A round bar from `a` to `b`; `r2`: its radius at `b`, when it tapers. */
 export function bar(slot: HomeSlot, a: V3, b: V3, r: number, { seg = 10, r2 = r }: { seg?: number; r2?: number } = {}): Bit {

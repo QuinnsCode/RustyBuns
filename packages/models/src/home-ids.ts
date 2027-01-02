@@ -70,6 +70,16 @@ export const HOME = {
   "coat-hooks": { wide: [0.7, 0.9, 1.6], main: "wood", budget: [7600, 420], goes: "wall", up: 0.86 },
   "upright-piano": { wide: [1.5, 1.5, 1.5], main: "wood", budget: [6000, 420] },
   "piano-stool": { wide: [0.5, 0.6, 0.8], main: "cloth", budget: [2200, 160] },
+  fireplace: { wide: [1.2, 1.4, 1.7], main: "paint", budget: [10000, 420] },
+  "side-table": { wide: [0.4, 0.45, 0.6], main: "wood", budget: [1500, 260] },
+  footstool: { wide: [0.5, 0.6, 0.9], main: "cloth", budget: [5600, 140] },
+  "wall-shelf": { wide: [0.7, 0.9, 1.4], main: "wood", budget: [5200, 420], goes: "wall", up: 1.29 },
+  cushions: { wide: [0.8, 0.8, 0.8], main: "cloth", budget: [8400, 260], goes: "top", up: 0.43 },
+  beanbag: { wide: [0.8, 0.9, 1], main: "cloth", budget: [4600, 260] },
+  "desk-lamp": { wide: [0.16, 0.16, 0.16], main: "enamel", budget: [3400, 340], goes: "top", up: 0.74 },
+  "reading-chair": { wide: [0.76, 0.8, 0.9], main: "cloth", budget: [7900, 480] },
+  "book-open": { wide: [0.3, 0.3, 0.3], main: "cloth", budget: [2600, 300], goes: "top", up: 0.74 },
+  "acoustic-guitar": { wide: [0.39, 0.39, 0.39], main: "wood", budget: [7600, 420] },
 } as const satisfies Record<string, HomeFacts>;
 export type HomeId = keyof typeof HOME;
 export const HOME_IDS = Object.keys(HOME) as HomeId[];
