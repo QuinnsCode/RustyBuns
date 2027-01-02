@@ -23,8 +23,8 @@ import { DOREN_NIGHT, DOREN_STORM, type Look } from "./worlds.ts";
 
 export interface Studio { renderer: THREE.WebGLRenderer; scene: THREE.Scene; camera: THREE.PerspectiveCamera }
 type Pose = (t: number) => void;
-/** `say` and `name` are when the line and the title show, in seconds; `black` is how black the picture is, 0 to 1. */
-export interface Shot { id: string; faction: Faction; dur: number; still: number; who: string; line: string; title?: string; say: readonly [number, number]; name?: readonly [number, number]; black?: (t: number) => number; build: (s: Studio) => Pose }
+/** `say` and `name` are when the line and the title show, in seconds, and `row2` when the line's second row joins it; `black` is how black the picture is, 0 to 1. */
+export interface Shot { id: string; faction: Faction; dur: number; still: number; who: string; line: string; title?: string; say: readonly [number, number]; row2?: number; name?: readonly [number, number]; black?: (t: number) => number; build: (s: Studio) => Pose }
 type V3 = readonly [number, number, number];
 
 const S = SCRIPT.opening;
@@ -192,7 +192,7 @@ function field(on: THREE.Object3D, y: (x: number, z: number) => number, at: read
 
 export const OPENING: Shot[] = [
   {
-    id: "quiet-moon", faction: "marines", dur: 6, still: 0.7, who: S.who1, line: S.line1, say: [0.6, 5.9], black: (t) => 1 - over(t, 0, 1.1),
+    id: "quiet-moon", faction: "marines", dur: 7, still: 4.2 / 7, who: S.who1, line: S.line1, say: [0.6, 6.9], black: (t) => 1 - over(t, 0, 1.1),
     build({ renderer, scene, camera }) {
       const { planet, clouds, air } = buildOrbit(renderer, scene, 7), at = new THREE.Group(), fleet = new THREE.Group();
       // Seen with the sun over the shoulder, so the moon is in daylight and green.
@@ -229,7 +229,7 @@ export const OPENING: Shot[] = [
     },
   },
   {
-    id: "drop-two", faction: "marines", dur: 7, still: 0.45, who: S.who2, line: S.line2, say: [0.2, 6.9],
+    id: "drop-two", faction: "marines", dur: 8, still: 3.15 / 8, who: S.who2, line: S.line2, say: [0.2, 7.9],
     build({ renderer, scene, camera }) {
       scene.background = new THREE.Color(0x07090b);
       scene.fog = new THREE.FogExp2(0x1a0c0a, 0.05);
@@ -272,7 +272,7 @@ export const OPENING: Shot[] = [
     },
   },
   {
-    id: "into-the-gale", faction: "marines", dur: 5, still: 0.5, who: S.who3, line: S.line3, say: [0.3, 4.8],
+    id: "into-the-gale", faction: "marines", dur: 6, still: 2.5 / 6, who: S.who3, line: S.line3, say: [0.3, 5.8], row2: 3.75,
     build(studio) {
       const r = seeded(5), TOP = 98;
       const trunks = Array.from({ length: 70 }, (_, i): V3 => [(r() - 0.5) * 120, -14 - r() * 110 + (i % 5), 2 + r() * 1.6]).filter(([x, z]) => Math.abs(x) > 9 || z < -46);
@@ -515,7 +515,7 @@ export const OPENING: Shot[] = [
     },
   },
   {
-    id: "eyes", faction: "marines", dur: 6, still: 0.7, who: S.who8, line: S.line8, title: S.title8, say: [0.8, 4.9], name: [3.7, 6], black: (t) => (t < 5 ? 0 : 1),
+    id: "eyes", faction: "marines", dur: 6.5, still: 4.2 / 6.5, who: S.who8, line: S.line8, title: S.title8, say: [0.8, 4.9], name: [4.55, 6.5], black: (t) => (t < 5 ? 0 : 1),
     build(studio) {
       const { at, y, shoot } = woods(studio, DOREN_NIGHT, GROVE, CLEARING), g0 = y(0, 0), r = seeded(21);
       stand(at, stump(), 0, g0, 0.4, 0.4);

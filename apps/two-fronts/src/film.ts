@@ -19,6 +19,13 @@ host.append(ui);
 const find = (sel: string) => ui.querySelector<HTMLElement>(sel)!;
 /** A line's text, with each s p e l l e d  out word in an <i> that never splits over two rows (a phone is narrow). */
 const lineParts = (line: string) => line.split(/((?<!\S)(?:\S ){2,}\S(?!\S))/).map((s, i) => i % 2 ? Object.assign(document.createElement("i"), { textContent: s }) : s);
+/** The line, its second row in a span of its own that holds its place until it is said. */
+const lineRows = (line: string) => {
+  const cut = line.indexOf("\n"), later = document.createElement("span");
+  if (cut < 0) return lineParts(line);
+  later.className = "row2", later.append(...lineParts(line.slice(cut)));
+  return [...lineParts(line.slice(0, cut)), later];
+};
 const title = find(".cut-title"), caption = find(".cut-caption"), black = find(".film-black");
 
 /** One scene, built and ready: its own world, camera and light, and a way to put it at a time. */
@@ -46,10 +53,12 @@ let shown: Shot | undefined;
 function letter(shot: Shot, t: number) {
   if (shot !== shown) {
     shown = shot, ui.className = `cut ${shot.faction}`;
-    title.querySelector("b")!.textContent = shot.title ?? "", caption.querySelector("b")!.textContent = shot.who, caption.querySelector("span")!.replaceChildren(...lineParts(shot.line));
+    title.querySelector("b")!.textContent = shot.title ?? "", caption.querySelector("b")!.textContent = shot.who, caption.querySelector("span")!.replaceChildren(...lineRows(shot.line));
   }
   const within = (span: readonly [number, number] | undefined) => words && !!span && t >= span[0] && t < span[1] + 1e-6;
   caption.classList.toggle("show", within(shot.say)), title.classList.toggle("show", !!shot.title && within(shot.name));
+  const row2 = caption.querySelector<HTMLElement>(".row2");
+  if (row2) row2.style.visibility = t >= (shot.row2 ?? 0) ? "" : "hidden";
   black.style.opacity = String(shot.black?.(t) ?? 0);
 }
 function show(shot: Shot, t: number) { set(shot).draw(t), letter(shot, t); }
